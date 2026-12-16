@@ -5,7 +5,9 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from ".
 import { decideReplay } from "../../../lib/idempotency.js";
 import { isPrismaUniqueErrorOn } from "../../../lib/prisma-errors.js";
 import { GetPagination } from "../../../lib/utils/pagination.js";
-import { proposeTarget } from "../../../lib/working-time.js";
+import { addCalendarDays, fromCalendarDate, toCalendarDate } from "../../../lib/calendar-date.js";
+import { logger } from "../../../lib/logger.js";
+import { jakartaToday, proposeTarget, workingDayPredicate } from "../../../lib/working-time.js";
 import type {
     ParsedTicketAssignDTO, ParsedTicketChangePriorityDTO, ParsedTicketChangeTypeDTO, ParsedTicketReassignDTO, ParsedTicketRejectDTO,
     QueryTicketAssignmentDTO, QueryTicketChangeDTO, QueryTicketDTO, QueryTicketTargetSuggestionDTO, RequestTicketCancelDTO,
@@ -344,15 +346,41 @@ export async function suggestTarget(
     now: Date = new Date(),
 ): Promise<ResponseTicketTargetSuggestionDTO> {
     await requirePerson(sub);
-    const [ticket, defaults] = await Promise.all([
+    // S8 (flow.md → Target proposal 4a): one read of the holiday dates from today in Asia/Jakarta through 400 days later.
+    const today = jakartaToday(now);
+    const [ticket, defaults, holidayRows] = await Promise.all([
         prisma.ticket.findUnique({ where: { number }, select: { type: true } }),
         prisma.ticketTargetDefault.findUnique({ where: { priority: query.priority }, select: { resolution_hours: true } }),
+        prisma.holiday.findMany({
+            where: { date: { gte: fromCalendarDate(today), lt: fromCalendarDate(addCalendarDays(today, HOLIDAY_READ_DAYS)) } },
+            select: { date: true },
+        }),
     ]);
     if (!ticket) throw ticketNotFound();
     // A data fault, not a client error: a plain Error reaches the unhandled path of errorHandler, which logs it and answers a generic 500 (E04).
     if (!defaults) throw new Error(`ticket_target_defaults row is missing for priority ${query.priority}`);
     const hours = defaults.resolution_hours;
-    return { priority: query.priority, hours, suggested_at: ticket.type === "project" ? null : proposeTarget(now, hours) };
+    if (ticket.type === "project") return { priority: query.priority, hours, suggested_at: null };
+    const isWorkingDay = workingDayPredicate(new Set(holidayRows.map((row) => toCalendarDate(row.date))));
+    return { priority: query.priority, hours, suggested_at: proposeWithHolidays(now, hours, isWorkingDay) };
+}
+
+/** 400 days cover the 720 hours of the largest default (30 days) and the 366 steps of the guard (ADR 0017 decision 4, flow.md 4a). */
+const HOLIDAY_READ_DAYS = 400;
+
+/**
+ * `proposeTarget` with the holiday predicate. When the guard of ADR 0015 decision 2 stops the search (no working day in 366 days),
+ * the answer is `null` and a warning is logged: a data state never gives a server error on a read (ADR 0017 decision 4).
+ * A `RangeError` is a wrong input, not a data state, so it stays an error.
+ */
+function proposeWithHolidays(now: Date, hours: number, isWorkingDay: ReturnType<typeof workingDayPredicate>): Date | null {
+    try {
+        return proposeTarget(now, hours, isWorkingDay);
+    } catch (error) {
+        if (error instanceof RangeError || !(error instanceof Error)) throw error;
+        logger.warn("Target proposal: no working day found in the guard window", { from: now.toISOString(), hours });
+        return null;
+    }
 }
 
 /** A JSON column holds an object for the rows of S2. Anything else reads as no value. */
