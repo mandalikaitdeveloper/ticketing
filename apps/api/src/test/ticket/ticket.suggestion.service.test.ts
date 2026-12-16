@@ -1,5 +1,7 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import prisma from "../../config/prisma.js";
+import { logger } from "../../lib/logger.js";
+import { addHolidays } from "../../modules/application/holiday/holiday.service.js";
 import { ResponseTicketTargetSuggestionSchema } from "../../modules/application/ticket/ticket.schema.js";
 import { suggestTarget } from "../../modules/application/ticket/ticket.service.js";
 import { cleanupTickets, createPerson, insertTicket, seedCategory, type TestPerson } from "./ticket.fixture.js";
@@ -130,4 +132,121 @@ describe("suggestTarget: defaults, ticket, and session", () => {
         await expect(suggestTarget(`${PREFIX}nobody`, ticket.number, { priority: "high" }, wib("2027-01-11T10:00:00")))
             .rejects.toMatchObject({ statusCode: 403 });
     });
+});
+
+// ---- S8: the proposal skips holidays (ADR 0017 decision 3, holiday AC11 and AC14 to AC19) ----
+// The holiday rows come from the test. Every case passes a fixed `now` (N6) and empties the table before and after.
+const holiday = (text: string, name = "Libur") => prisma.holiday.create({ data: { date: new Date(`${text}T00:00:00.000Z`), name } });
+
+describe("suggestTarget: holidays (S8)", () => {
+    beforeEach(async () => {
+        await prisma.holiday.deleteMany();
+    });
+    afterEach(async () => {
+        await prisma.holiday.deleteMany();
+    });
+
+    test("AC11: a holiday on a Saturday changes nothing: Friday 15 Jan 2027 10.00 with medium gives Monday 18 Jan 10.00", async () => {
+        const ticket = await insertTicket(rina, category);
+        await holiday("2027-01-16");
+
+        const result = await suggestTarget(admin.sub, ticket.number, { priority: "medium" }, wib("2027-01-15T10:00:00"));
+
+        expect(result.suggested_at).toEqual(wib("2027-01-18T10:00:00"));
+    });
+
+    test("AC14: a ticket assigned before the holidays keeps its target (Fri 25 Dec 10.00) after 24 and 25 Dec are added", async () => {
+        const staff = await createPerson(PREFIX, "staff", { name: "Staff" });
+        const stored = wib("2026-12-25T10:00:00");
+        const ticket = await insertTicket(rina, category, { assignee_id: staff.person.id, priority: "low", target_at: stored });
+
+        // The add goes through the holiday service, as the IT Admin does it. The date window follows the fixed `now` (N6).
+        const now = wib("2026-12-23T10:00:00");
+        const added = await addHolidays({ start_date: "2026-12-24", end_date: "2026-12-25", name: "Cuti Natal" }, now);
+        // A new proposal for the same ticket skips the holidays; the stored target of the ticket does not move (BR10).
+        const proposal = await suggestTarget(admin.sub, ticket.number, { priority: "low" }, now);
+
+        expect(added.items).toHaveLength(2);
+        expect(proposal.suggested_at).toEqual(wib("2026-12-28T10:00:00"));
+        expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).target_at).toEqual(stored);
+    });
+
+    test("AC15: Wednesday 23 Dec 2026 10.00 with low and holidays 24 and 25 Dec gives Monday 28 Dec 10.00", async () => {
+        const ticket = await insertTicket(rina, category);
+        await holiday("2026-12-24");
+        await holiday("2026-12-25");
+
+        const result = await suggestTarget(admin.sub, ticket.number, { priority: "low" }, wib("2026-12-23T10:00:00"));
+
+        expect(result).toEqual({ priority: "low", hours: 48, suggested_at: wib("2026-12-28T10:00:00") });
+    });
+
+    test("AC16: Friday 15 Jan 2027 20.00 with high and the holiday 18 Jan gives Tuesday 19 Jan 04.00", async () => {
+        const ticket = await insertTicket(rina, category);
+        await holiday("2027-01-18");
+
+        const result = await suggestTarget(admin.sub, ticket.number, { priority: "high" }, wib("2027-01-15T20:00:00"));
+
+        expect(result.suggested_at).toEqual(wib("2027-01-19T04:00:00"));
+    });
+
+    test("AC17: Thursday 24 Dec 2026 10.00 with high and holidays 24 and 25 Dec gives Monday 28 Dec 18.00", async () => {
+        const ticket = await insertTicket(rina, category);
+        await holiday("2026-12-24");
+        await holiday("2026-12-25");
+
+        const result = await suggestTarget(admin.sub, ticket.number, { priority: "high" }, wib("2026-12-24T10:00:00"));
+
+        expect(result.suggested_at).toEqual(wib("2026-12-28T18:00:00"));
+    });
+
+    test("AC18: Thursday 31 Dec 2026 10.00 with medium and the holiday 1 Jan 2027 gives Monday 4 Jan 10.00", async () => {
+        const ticket = await insertTicket(rina, category);
+        await holiday("2027-01-01");
+
+        const result = await suggestTarget(admin.sub, ticket.number, { priority: "medium" }, wib("2026-12-31T10:00:00"));
+
+        expect(result.suggested_at).toEqual(wib("2027-01-04T10:00:00"));
+    });
+
+    test("AC19: after the delete of 25 Dec the proposal is Friday 25 Dec 10.00 again (no cache)", async () => {
+        const ticket = await insertTicket(rina, category);
+        await holiday("2026-12-24");
+        await holiday("2026-12-25");
+        const now = wib("2026-12-23T10:00:00");
+        expect((await suggestTarget(admin.sub, ticket.number, { priority: "low" }, now)).suggested_at).toEqual(wib("2026-12-28T10:00:00"));
+
+        await prisma.holiday.delete({ where: { date: new Date("2026-12-25T00:00:00.000Z") } });
+
+        expect((await suggestTarget(admin.sub, ticket.number, { priority: "low" }, now)).suggested_at).toEqual(wib("2026-12-25T10:00:00"));
+    });
+
+    test("a holiday before today does not matter: only dates from today are read", async () => {
+        const ticket = await insertTicket(rina, category);
+        await holiday("2027-01-04");
+
+        const result = await suggestTarget(admin.sub, ticket.number, { priority: "high" }, wib("2027-01-11T10:00:00"));
+
+        expect(result.suggested_at).toEqual(wib("2027-01-11T18:00:00"));
+    });
+
+    test("every weekday of 400 days is a holiday: suggested_at is null, nothing throws, and a warning is logged (ADR 0017 decision 4)", async () => {
+        const ticket = await insertTicket(rina, category);
+        const start = Date.UTC(2027, 0, 11);
+        const days = Array.from({ length: 400 }, (_, index) => new Date(start + index * 86_400_000)).filter((day) => day.getUTCDay() !== 0 && day.getUTCDay() !== 6);
+        await prisma.holiday.createMany({ data: days.map((date) => ({ date, name: "Libur panjang" })) });
+        const warn = spyOn(logger, "warn");
+
+        try {
+            const result = await suggestTarget(admin.sub, ticket.number, { priority: "high" }, wib("2027-01-11T10:00:00"));
+
+            expect(result).toEqual({ priority: "high", hours: 8, suggested_at: null });
+            expect(warn).toHaveBeenCalledTimes(1);
+        } finally {
+            warn.mockRestore();
+        }
+    });
+
+    // D09 (one holiday read for each call) holds by structure: one `findMany` inside the `Promise.all` of `suggestTarget`, and no loop.
+    // A `spyOn` on the Prisma delegate does not see the call, so no test counts reads.
 });
