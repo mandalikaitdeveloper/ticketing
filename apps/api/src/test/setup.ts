@@ -14,9 +14,9 @@ export async function resetDatabase(): Promise<void> {
   await prisma.loggingActivity.deleteMany();
   await prisma.refreshToken.deleteMany();
   await prisma.ssoSession.deleteMany();
-  // A ticket restricts its person, and its history, replies, and files restrict the ticket. One TRUNCATE clears all of them and restarts the number (AC14).
-  // Child tables come first (L144). storage_cleanup has no FK.
-  await prisma.$executeRaw`TRUNCATE ticket_attachment_links, ticket_attachments, ticket_replies, storage_cleanup, ticket_changes, tickets RESTART IDENTITY`;
+  // A ticket restricts its person, and its history, replies, files, and notifications restrict the ticket. One TRUNCATE clears all of them and restarts the number (AC14).
+  // Child tables come first (L144). notifications restrict both tickets and persons, so they are first. storage_cleanup has no FK.
+  await prisma.$executeRaw`TRUNCATE notifications, ticket_attachment_links, ticket_attachments, ticket_replies, storage_cleanup, ticket_changes, tickets RESTART IDENTITY`;
   // A test changes the default hours (AC28, AC29), and the migration seeds them once. Put the three rows back to 8, 24, and 48 (N3).
   await prisma.$executeRaw`
     INSERT INTO ticket_target_defaults (priority, resolution_hours, updated_at)
