@@ -1,0 +1,254 @@
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import prisma from "../../config/prisma.js";
+import {
+    ResponseTicketCategoryListSchema, ResponseTicketChangeListSchema, ResponseTicketListSchema, ResponseTicketSchema,
+    type QueryTicketChangeDTO, type QueryTicketDTO,
+} from "../../modules/application/ticket/ticket.schema.js";
+import { getTicket, listCategories, listTicketChanges, listTickets } from "../../modules/application/ticket/ticket.service.js";
+import { cleanupTickets, createCategory, createPerson, insertTicket, seedCategory, type TestPerson } from "./ticket.fixture.js";
+
+// Fixture prefix `trs-`: cleanup deletes only these rows. Explicit ticket numbers start at 880000 to stay away from the sequence.
+const PREFIX = "trs-";
+const BASE_NUMBER = 880_000;
+
+let rina: TestPerson;
+let dani: TestPerson;
+let category: Awaited<ReturnType<typeof seedCategory>>;
+
+const query = (overrides: Partial<QueryTicketDTO> = {}): QueryTicketDTO => ({ page: 1, take: 20, ...overrides });
+const changeQuery = (overrides: Partial<QueryTicketChangeDTO> = {}): QueryTicketChangeDTO => ({ page: 1, take: 20, ...overrides });
+
+beforeEach(async () => {
+    rina = await createPerson(PREFIX, "rina", { name: "Rina", departmentSlug: `${PREFIX}gudang` });
+    dani = await createPerson(PREFIX, "dani", { name: "Dani", departmentSlug: `${PREFIX}gudang` });
+    category = await seedCategory();
+});
+afterEach(async () => {
+    await cleanupTickets(PREFIX);
+    await prisma.ticket.deleteMany({ where: { number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
+});
+
+describe("listTickets", () => {
+    test("AC13 and AC17: the list holds the ticket, with an empty priority and target, in the shared list schema", async () => {
+        const gita = await createPerson(PREFIX, "gita", { departmentSlug: null });
+        await insertTicket(gita, category, { title: "Gita ticket" });
+
+        const result = await listTickets(gita.sub, query());
+
+        expect(ResponseTicketListSchema.safeParse(result).success).toBe(true);
+        expect(result.items).toHaveLength(1);
+        expect(result.items[0]).toMatchObject({ title: "Gita ticket", status: "new", priority: null, target_at: null, target_mark: null });
+        expect(Object.keys(result.items[0]!).sort()).toEqual(["number", "priority", "status", "target_at", "target_mark", "title", "type", "updated_at"]);
+    });
+
+    test("AC21: only the own rows", async () => {
+        await insertTicket(rina, category, { title: "Rina one" });
+        await insertTicket(dani, category, { title: "Dani one" });
+
+        const result = await listTickets(rina.sub, query());
+
+        expect(result.items.map((item) => item.title)).toEqual(["Rina one"]);
+        expect(result.total).toBe(1);
+    });
+
+    test("AC24: 25 rows give 20 on page 1, 5 on page 2, total 25", async () => {
+        for (let index = 0; index < 25; index += 1) await insertTicket(rina, category, { title: `Row ${index}` });
+
+        const first = await listTickets(rina.sub, query());
+        const second = await listTickets(rina.sub, query({ page: 2 }));
+
+        expect([first.items.length, second.items.length, first.total, second.total]).toEqual([20, 5, 25, 25]);
+        expect(new Set([...first.items, ...second.items].map((item) => item.number)).size).toBe(25);
+    });
+
+    test("AC26: order by updated_at descending, then number descending", async () => {
+        const same = new Date("2026-12-01T10:00:00Z");
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "old", updated_at: new Date("2026-11-01T10:00:00Z") });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "same low number", updated_at: same });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 3, title: "same high number", updated_at: same });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 4, title: "newest", updated_at: new Date("2026-12-10T10:00:00Z") });
+
+        const result = await listTickets(rina.sub, query());
+
+        expect(result.items.map((item) => item.title)).toEqual(["newest", "same high number", "same low number", "old"]);
+    });
+
+    test("AC27: filter by type and by status", async () => {
+        await insertTicket(rina, category, { title: "incident new", type: "incident", status: "new" });
+        await insertTicket(rina, category, { title: "service new", type: "service", status: "new" });
+        await insertTicket(rina, category, { title: "incident cancelled", type: "incident", status: "cancelled", version: 2 });
+
+        expect((await listTickets(rina.sub, query({ type: "service" }))).items.map((item) => item.title)).toEqual(["service new"]);
+        expect((await listTickets(rina.sub, query({ status: "cancelled" }))).items.map((item) => item.title)).toEqual(["incident cancelled"]);
+        expect((await listTickets(rina.sub, query({ type: "incident", status: "new" }))).items.map((item) => item.title)).toEqual(["incident new"]);
+    });
+
+    test("AC27: search by title in any case", async () => {
+        await insertTicket(rina, category, { title: "Printer lantai 2 mati" });
+        await insertTicket(rina, category, { title: "Akun email terkunci" });
+
+        expect((await listTickets(rina.sub, query({ search: "PRINTER" }))).items.map((item) => item.title)).toEqual(["Printer lantai 2 mati"]);
+        expect((await listTickets(rina.sub, query({ search: "email" }))).items.map((item) => item.title)).toEqual(["Akun email terkunci"]);
+    });
+
+    test("AC27 (N11): search by TKT-<n>, tkt-<n>, and <n> finds the number", async () => {
+        const target = await insertTicket(rina, category, { number: BASE_NUMBER + 12, title: "Target" });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 13, title: "Other" });
+
+        for (const search of [`TKT-${target.number}`, `tkt-${target.number}`, `${target.number}`]) {
+            expect((await listTickets(rina.sub, query({ search }))).items.map((item) => item.number)).toEqual([target.number]);
+        }
+    });
+
+    test("a search for a number of another person finds nothing", async () => {
+        const theirs = await insertTicket(dani, category, { number: BASE_NUMBER + 20, title: "Dani private" });
+
+        expect((await listTickets(rina.sub, query({ search: `TKT-${theirs.number}` }))).items).toEqual([]);
+    });
+
+    test("AC28 (N11): %, _, quotes, and SQL text are plain text", async () => {
+        await insertTicket(rina, category, { title: "Disk 100% penuh" });
+        await insertTicket(rina, category, { title: "Disk penuh" });
+        await insertTicket(rina, category, { title: "file_name error" });
+        await insertTicket(rina, category, { title: "fileXname error" });
+        await insertTicket(rina, category, { title: "x'; --" });
+        await insertTicket(rina, category, { title: String.raw`C:\temp error` });
+
+        expect((await listTickets(rina.sub, query({ search: "\\" }))).items.map((item) => item.title)).toEqual([String.raw`C:\temp error`]);
+        expect((await listTickets(rina.sub, query({ search: "%" }))).items.map((item) => item.title)).toEqual(["Disk 100% penuh"]);
+        expect((await listTickets(rina.sub, query({ search: "_" }))).items.map((item) => item.title)).toEqual(["file_name error"]);
+        expect((await listTickets(rina.sub, query({ search: "'; --" }))).items.map((item) => item.title)).toEqual(["x'; --"]);
+    });
+
+    test("a number that does not fit the column does not break the search", async () => {
+        await insertTicket(rina, category, { title: "plain" });
+
+        expect((await listTickets(rina.sub, query({ search: "99999999999999999999" }))).items).toEqual([]);
+    });
+
+    test("AC45: a session sub with no person row gives 403", async () => {
+        await expect(listTickets(`${PREFIX}nobody`, query())).rejects.toMatchObject({ statusCode: 403 });
+    });
+});
+
+describe("getTicket", () => {
+    test("AC13, AC16, AC17: own ticket in the shared schema, priority and target null, department as copied", async () => {
+        const ticket = await insertTicket(rina, category, { title: "Detail" });
+
+        const result = await getTicket(rina.sub, ticket.number);
+
+        expect(ResponseTicketSchema.safeParse(result).success).toBe(true);
+        expect(result).toMatchObject({
+            number: ticket.number, status: "new", priority: null, target_at: null, version: 1, allowed_actions: ["edit", "cancel"],
+            requester: { id: rina.person.id, name: "Rina" }, department: { slug: `${PREFIX}gudang` }, category: { id: category.id },
+        });
+    });
+
+    test("the detail never names idempotency_key, request_hash, requester_id, or the sub (H04)", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const text = JSON.stringify(await getTicket(rina.sub, ticket.number));
+
+        for (const secret of ["idempotency_key", "request_hash", "requester_id", "sub", rina.sub]) expect(text).not.toContain(secret);
+    });
+
+    test("AC34: allowed_actions is empty for a cancelled ticket", async () => {
+        const ticket = await insertTicket(rina, category, { status: "cancelled", version: 2 });
+
+        expect((await getTicket(rina.sub, ticket.number)).allowed_actions).toEqual([]);
+    });
+
+    test("AC22, AB2, AB10: another person's number and a missing number give the same 404", async () => {
+        const theirs = await insertTicket(dani, category);
+
+        const foreign = await getTicket(rina.sub, theirs.number).catch((error: unknown) => error);
+        const missing = await getTicket(rina.sub, BASE_NUMBER + 999).catch((error: unknown) => error);
+
+        expect(foreign).toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+        expect(missing).toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+        expect((foreign as Error).message).toBe((missing as Error).message);
+    });
+
+    test("AC45: a session sub with no person row gives 403", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        await expect(getTicket(`${PREFIX}nobody`, ticket.number)).rejects.toMatchObject({ statusCode: 403 });
+    });
+});
+
+describe("listTicketChanges", () => {
+    const addEdits = async (ticketNumber: number, actorId: string, count: number) => {
+        for (let version = 2; version < 2 + count; version += 1) {
+            await prisma.ticketChange.create({
+                data: { ticket_number: ticketNumber, type: "edited", version, actor_id: actorId, before: { title: `t${version - 1}` }, after: { title: `t${version}` } },
+            });
+        }
+    };
+
+    test("AC29: oldest first, with the actor name, in the shared list schema", async () => {
+        const ticket = await insertTicket(rina, category);
+        await addEdits(ticket.number, rina.person.id, 2);
+
+        const result = await listTicketChanges(rina.sub, ticket.number, changeQuery());
+
+        expect(ResponseTicketChangeListSchema.safeParse(result).success).toBe(true);
+        expect(result.items.map((item) => [item.type, item.version])).toEqual([["created", 1], ["edited", 2], ["edited", 3]]);
+        expect(result.items[0]).toMatchObject({ actor: { name: "Rina" }, before: null, after: { status: "new" } });
+        expect(result.items[1]).toMatchObject({ before: { title: "t1" }, after: { title: "t2" } });
+        expect(result.total).toBe(3);
+    });
+
+    test("AC29: paged", async () => {
+        const ticket = await insertTicket(rina, category);
+        await addEdits(ticket.number, rina.person.id, 4);
+
+        const second = await listTicketChanges(rina.sub, ticket.number, changeQuery({ page: 2, take: 2 }));
+
+        expect(second.items.map((item) => item.version)).toEqual([3, 4]);
+        expect(second).toMatchObject({ total: 5, page: 2, take: 2 });
+    });
+
+    test("the actor shows the current name of the person (S1 A6)", async () => {
+        const ticket = await insertTicket(rina, category);
+        await prisma.person.update({ where: { id: rina.person.id }, data: { name: "Rina Baru" } });
+
+        expect((await listTicketChanges(rina.sub, ticket.number, changeQuery())).items[0]!.actor).toEqual({ name: "Rina Baru" });
+    });
+
+    test("AC22, AB2: the history of another person's ticket and of a missing ticket gives 404", async () => {
+        const theirs = await insertTicket(dani, category);
+
+        await expect(listTicketChanges(rina.sub, theirs.number, changeQuery())).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+        await expect(listTicketChanges(rina.sub, BASE_NUMBER + 999, changeQuery())).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+    });
+
+    test("AC45: a session sub with no person row gives 403", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        await expect(listTicketChanges(`${PREFIX}nobody`, ticket.number, changeQuery())).rejects.toMatchObject({ statusCode: 403 });
+    });
+});
+
+describe("listCategories", () => {
+    test("holds only active categories, ordered by sort order then name, as id and name", async () => {
+        await createCategory(`${PREFIX}active`, true);
+        await createCategory(`${PREFIX}inactive`, false);
+
+        const result = await listCategories();
+
+        expect(ResponseTicketCategoryListSchema.safeParse(result).success).toBe(true);
+        const names = result.items.map((item) => item.name);
+        expect(names).toContain(`${PREFIX}active`);
+        expect(names).not.toContain(`${PREFIX}inactive`);
+        expect(names.slice(0, 5)).toEqual(["Akun dan akses", "Aplikasi", "Jaringan", "Perangkat kerja", "Lainnya"]);
+        expect(Object.keys(result.items[0]!).sort()).toEqual(["id", "name"]);
+    });
+
+    test("holds at most 100 rows", async () => {
+        await prisma.category.createMany({
+            data: Array.from({ length: 105 }, (_, index) => ({ name: `${PREFIX}bulk-${String(index).padStart(3, "0")}`, sort_order: 950, is_active: true })),
+        });
+
+        expect((await listCategories()).items.length).toBe(100);
+    });
+});

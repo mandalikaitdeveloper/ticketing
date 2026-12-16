@@ -1,8 +1,12 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "../../../config/prisma.js";
-import { ConflictError, ForbiddenError, ValidationError } from "../../../lib/errors.js";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../../lib/errors.js";
 import { isPrismaUniqueErrorOn } from "../../../lib/prisma-errors.js";
-import type { RequestTicketCreateDTO, ResponseTicketCreateDTO, ResponseTicketDTO } from "./ticket.schema.js";
+import { GetPagination } from "../../../lib/utils/pagination.js";
+import type {
+    QueryTicketChangeDTO, QueryTicketDTO, RequestTicketCreateDTO, ResponseTicketCategoryListDTO, ResponseTicketChangeListDTO,
+    ResponseTicketCreateDTO, ResponseTicketDTO, ResponseTicketListDTO,
+} from "./ticket.schema.js";
 import { allowedActions, createRequestHash, transition } from "./ticket.utils.js";
 
 const TX_OPTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
@@ -99,6 +103,105 @@ async function findReplay(requesterId: string, key: string, hash: string): Promi
         throw new ConflictError("Kunci idempotensi sudah dipakai untuk permintaan lain", "IDEMPOTENCY_CONFLICT");
     }
     return { ...toTicketDetail(found), replayed: true };
+}
+
+const ticketNotFound = () => new NotFoundError("Tiket tidak ditemukan", "TICKET_NOT_FOUND");
+
+/** Largest value of the Postgres `integer` column `tickets.number`. A longer number cannot match a row. */
+const MAX_TICKET_NUMBER = 2_147_483_647;
+
+/**
+ * The search filter of the list (N11, A3). Trim, then drop an optional leading `TKT-` (any case).
+ * Match the title (contains, case-insensitive) OR, when the rest is digits only, the number.
+ * Prisma `contains` does NOT escape `%`, `_`, or `\` (AC28 showed it: the plan N11 guess was wrong). The text goes into
+ * an ILIKE pattern, so `escapeLike` puts a backslash (the Postgres default escape) before each of them.
+ * The caller already filters by `requester_id` (S22).
+ */
+const escapeLike = (text: string): string => text.replace(/[\\%_]/g, (character) => `\\${character}`);
+
+function searchFilter(search: string | undefined): Prisma.TicketWhereInput {
+    const trimmed = (search ?? "").trim();
+    if (trimmed === "") return {};
+    const withoutPrefix = trimmed.replace(/^tkt-/i, "");
+    const text = withoutPrefix === "" ? trimmed : withoutPrefix;
+    const or: Prisma.TicketWhereInput[] = [{ title: { contains: escapeLike(text), mode: "insensitive" } }];
+    if (/^\d+$/.test(text) && Number(text) <= MAX_TICKET_NUMBER) or.push({ number: Number(text) });
+    return { OR: or };
+}
+
+/** List the own tickets, paged (BR14). Fixed order: `updated_at` descending, then `number` descending (D10). */
+export async function listTickets(sub: string, query: QueryTicketDTO): Promise<ResponseTicketListDTO> {
+    const person = await requirePerson(sub);
+    const where: Prisma.TicketWhereInput = {
+        requester_id: person.id,
+        ...(query.status ? { status: query.status } : {}),
+        ...(query.type ? { type: query.type } : {}),
+        ...searchFilter(query.search),
+    };
+    const { skip, take } = GetPagination(query.page, query.take);
+    const [rows, total] = await Promise.all([
+        prisma.ticket.findMany({
+            where,
+            select: { number: true, title: true, status: true, type: true, priority: true, target_at: true, updated_at: true },
+            orderBy: [{ updated_at: "desc" }, { number: "desc" }],
+            skip,
+            take,
+        }),
+        prisma.ticket.count({ where }),
+    ]);
+    // S6 BR24 computes target_mark at the read.
+    const items = rows.map((row) => ({ ...row, target_mark: null }));
+    return { items, total, page: query.page, take, query };
+}
+
+/** One own ticket. A ticket of another person and a missing number give the same 404 (BR12, AB10). */
+export async function getTicket(sub: string, number: number): Promise<ResponseTicketDTO> {
+    const person = await requirePerson(sub);
+    const row = await prisma.ticket.findFirst({ where: { number, requester_id: person.id }, select: DETAIL_SELECT });
+    if (!row) throw ticketNotFound();
+    return toTicketDetail(row);
+}
+
+/** A JSON column holds an object for the rows of S2. Anything else reads as no value. */
+const asRecord = (value: Prisma.JsonValue | null): Record<string, unknown> | null =>
+    typeof value === "object" && value !== null && !Array.isArray(value) ? value : null;
+
+/** The history of one own ticket, oldest first (flow.md → History rows). The actor name is the current one (S1 A6). */
+export async function listTicketChanges(sub: string, number: number, query: QueryTicketChangeDTO): Promise<ResponseTicketChangeListDTO> {
+    const person = await requirePerson(sub);
+    const own = await prisma.ticket.findFirst({ where: { number, requester_id: person.id }, select: { number: true } });
+    if (!own) throw ticketNotFound();
+    const { skip, take } = GetPagination(query.page, query.take);
+    const [rows, total] = await Promise.all([
+        prisma.ticketChange.findMany({
+            where: { ticket_number: number },
+            select: { type: true, version: true, before: true, after: true, created_at: true, actor: { select: { name: true } } },
+            orderBy: { version: "asc" },
+            skip,
+            take,
+        }),
+        prisma.ticketChange.count({ where: { ticket_number: number } }),
+    ]);
+    const items = rows.map((row) => ({
+        type: row.type,
+        version: row.version,
+        actor: row.actor,
+        before: asRecord(row.before),
+        after: asRecord(row.after) ?? {},
+        created_at: row.created_at,
+    }));
+    return { items, total, page: query.page, take, query };
+}
+
+/** The active categories for the form fields: a bounded options read of at most 100 rows, no paging (api.md). */
+export async function listCategories(): Promise<ResponseTicketCategoryListDTO> {
+    const items = await prisma.category.findMany({
+        where: { is_active: true },
+        select: { id: true, name: true },
+        orderBy: [{ sort_order: "asc" }, { name: "asc" }],
+        take: 100,
+    });
+    return { items };
 }
 
 /**

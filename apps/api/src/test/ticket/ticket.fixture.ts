@@ -38,7 +38,7 @@ export const createBody = (categoryId: string, overrides: Partial<RequestTicketC
     ...overrides,
 });
 
-type TicketOverrides = Partial<Pick<Ticket, "title" | "description" | "type" | "status" | "version" | "updated_at" | "assignee_id" | "priority" | "target_at">>;
+type TicketOverrides = Partial<Pick<Ticket, "number" | "title" | "description" | "type" | "status" | "version" | "updated_at" | "assignee_id" | "priority" | "target_at">>;
 
 /** A ticket row with its `created` history row, written straight through Prisma. Used to start a test from any status. */
 export async function insertTicket(owner: TestPerson, category: Category, overrides: TicketOverrides = {}): Promise<Ticket> {
@@ -47,6 +47,7 @@ export async function insertTicket(owner: TestPerson, category: Category, overri
     const type = overrides.type ?? "incident";
     const ticket = await prisma.ticket.create({
         data: {
+            ...(overrides.number !== undefined ? { number: overrides.number } : {}),
             requester_id: owner.person.id, department_id: owner.person.department_id, category_id: category.id,
             type, title, description, status: overrides.status ?? "new", version: overrides.version ?? 1,
             idempotency_key: crypto.randomUUID(),
