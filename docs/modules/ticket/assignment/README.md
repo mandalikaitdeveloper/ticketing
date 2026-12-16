@@ -1,6 +1,6 @@
 # Ticket assignment
 
-Status: discovery draft, rounds 1 and 2 answered (2026-12-16). No open question. Not Ready yet: the Ready stop waits for the user. Feature folder of the module `ticket` (`docs/modules/ticket/`). Slice S5, milestone `ticket-assignment`.
+Status: Ready (2026-12-16). Design in progress: `SA` wrote [ui.md](ui.md) (part A). Design choices D1 to D4 are pending with defaults applied (Clarifications). Feature folder of the module `ticket` (`docs/modules/ticket/`). Slice S5, milestone `ticket-assignment`.
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Base path: `/api/app/tickets` (endpoints come with the design)
 Plans: none yet
@@ -213,7 +213,7 @@ QA scope: black box AC1 to AC70, white box BR1 to BR23. Persons: Rina and Dani (
 | AC40 | BR13 | Given a ticket is `in_progress` (fixture), assigned to S1, with priority `high` and target Monday 11 Jan 18:00, when A1 changes the priority to `low` and the target to Wednesday 13 Jan 10:00 with the current version, then both values change, the version rises by 1, and the history keeps the old and the new values. | edit priority dialog | route test (TG-09) |
 | AC41 | BR13 | Given a ticket is `waiting_requester` (fixture), when A1 changes the priority only, then the answer is 200. When A1 changes the target, then the answer is 409 and the target stays. | edit priority dialog | route test (HK-12) |
 | AC42 | BR13, BR7 | Given the ticket of AC40 and the time of the request Monday 11 Jan 10:00, when A1 sends the target Monday 11 Jan 09:00, then the answer is 422. | edit priority dialog | route test |
-| AC43 | BR13 | Given a ticket is `new` with an assignee, when A1 changes its priority without a reassign, then the answer is 200, the version rises by 1, and the history holds the old and the new values (A1). | ticket detail | route test (draft, A1) |
+| AC43 | BR13 | Given a ticket is `new` with an assignee, when A1 changes its priority without a reassign, then the answer is 200, the version rises by 1, and the history holds the old and the new values (A1). | edit priority dialog, ticket detail | route test (draft, A1) |
 | AC44 | BR14 | Given Rina's ticket is `new` with type `incident`, when A1 changes the type to `access` and the category to "Akun dan akses", then the status stays `new`, the version rises by 1, and the history holds the old and the new values. | change type dialog | route test |
 | AC45 | BR14 | Given the ticket of AC44 has type `access`, when A1 changes the type back to `incident`, then the answer is 200 and the status stays `new` (issue 7 is void). | change type dialog | route test |
 | AC46 | BR14 | Given a category is inactive (set by a test), when A1 picks it, then the answer is 422. Given a ticket in `in_progress` (fixture), when A1 changes its type, then the answer is 409. | change type dialog | route test (A3; S2 A7) |
@@ -327,12 +327,36 @@ ASSUMPTION rows (the start bundle shows them):
 - ASSUMPTION A12 (range of the default hours): a whole number of hours from 1 to 720. Source: [Guessing]; the FRM gives no range (§VIII). Applied to BR10, AC29.
 - ASSUMPTION A11 ("bebas diubah", Q2): the IT Admin may change the proposed target to any time later than the time of the request. A past time stays refused. Source: FRM-IT-03 TG-03 (W: "Isi target yang sudah lewat → Ditolak"); user Q2. Applied to BR7, BR8, AC18.
 
+Design choices (asked by the design session, 2026-12-16). The user has not answered yet. The docs use the default (marked `(default, Dn pending)`). The coordinator asks the user for a number, "default", or free text.
+
+- D1 (home page of the IT Admin) → pending, default option 1. Applied to `ui.md` → Screen flow, Menu and home.
+- D2 (actions in a queue row) → pending, default option 1. Applied to `ui.md` → Queue, Screen flow.
+- D3 (order of the tab "Sudah Ditugaskan") → pending, default option 1. Applied to `ui.md` → Queue, List loading mode; [api.md](api.md) → List query.
+- D4 (what "tiket terbuka" counts in the staff picker) → pending, default option 1. Applied to `ui.md` → Assign dialog; [api.md](api.md); [data.md](data.md).
+
 ## Ready
 
 Ready: 2026-12-16, user (Mikael, SA). The user approved the summary with every ASSUMPTION row.
 
-SA hand-off: none yet. The slice has screens, so `SA` writes the `ui.md` requirements next (`feature-design` step 6 part A).
+### SA hand-off (2026-12-16, `SA` Mikael, `feature-design` step 6 part A)
+
+Files: `ui.md` (new) and this README (status line, the `Screen` of AC43, Clarifications, this note). Next: `ARC` writes `api.md`, `data.md`, `flow.md`, `SOP decisions`, and ADR 0015, and fills the `ARC` cells of `ui.md`.
+
+Self-review of part A, run on the files at this commit:
+
+- [x] Every user answer appears. Q1 in the detail (no new screen, reject reason block, no edit and cancel after an assignment). Q2 and Q3 in the assign dialog helper text and the proposal. Q4, Q4b, and Q4c in the permission matrix (`is_system` allow for IT Admin actions, deny for Requester actions). Q5 in the settings screen. A5 in the queue list mode. A7 in the staff picker. A11 and A12 in the target field and the settings fields.
+- [x] No business rule or term is invented. New UI text only: labels, tab names, confirm questions, and messages, written with `docs/DESIGN.md` wording. "Penugasan Tiket" and "Target Bawaan" are the FRM-IT-03 names in title case (DS-W02). Four design choices (D1 to D4) are open, each with a default.
+- [x] Each AC names its screen or `-`. Each AC stays testable. Every AC with a screen appears in an `Elements` row of `ui.md`.
+- [x] Every screen is in the Screen flow. Every `Elements` row names the data it shows or sends. The Permission matrix has no empty cell.
+
+Questions for `ARC` (design tasks, not user questions):
+
+1. Decide the endpoints. The queue, the detail for the IT Admin, the target proposal, the settings, the staff options with the open count, and the five actions need a consumer each (Consumer rule).
+2. The detail answer needs `assignee` and `reject_reason`, and the action list needs five more actions. The S2 contract changes. Name each change (H06).
+3. The history needs five new change types. Decide the `before` and `after` shape of each.
+4. The validator checks the status pair only. A `new` ticket with an assignee needs a second key (ADR 0013 → Revisit when). Write the decision record (ADR 0015) with the working-time calculation.
+5. The queue search covers all tickets. S2 left the search index open for this slice (S2 `SOP decisions`, "Search index").
 
 ## Open questions
 
-None. Q1 to Q5 are answered (Clarifications). The queue list mode (A5) is an ASSUMPTION that the orchestrator confirms at design.
+None for the rules. Q1 to Q5 are answered (Clarifications). Four design choices (D1 to D4) are pending with a default. The docs use the default until the user answers.
