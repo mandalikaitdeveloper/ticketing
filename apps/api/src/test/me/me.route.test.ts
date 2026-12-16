@@ -2,6 +2,7 @@ import { describe, test, expect } from "bun:test";
 import app from "../../app.js";
 import { env } from "../../config/env.js";
 import { encryptAccess } from "../../lib/paseto.js";
+import { PERMISSIONS } from "../../lib/permissions.js";
 import { ResponseMeSessionSchema } from "../../modules/application/me/me.schema.js";
 import { erpProfileUrl } from "../../modules/application/me/me.service.js";
 import { createSessionToken } from "../helpers/session.js";
@@ -27,7 +28,40 @@ describe("GET /api/app/me", () => {
             sub: session.sub, email: "dev@erp.local", name: "Dev", is_system: true,
             division: "it", position: "lead", permissions: ["ticketing:integration:read"],
             erp_profile_url: erpProfileUrl(env.ERP_WEB_URL), erp_web_url: env.ERP_WEB_URL,
+            role: "it_admin",
         });
+    });
+
+    const requester = PERMISSIONS.ticketing.roleRequester;
+    const itStaff = PERMISSIONS.ticketing.roleItStaff;
+    const itAdmin = PERMISSIONS.ticketing.roleItAdmin;
+
+    test.each([
+        ["AC1: Requester key only", { permissions: [requester] }, "requester"],
+        ["AC2: IT Staff key only", { permissions: [itStaff] }, "it_staff"],
+        ["AC3: IT Admin key only", { permissions: [itAdmin] }, "it_admin"],
+        ["AC4: the three role keys give IT Admin", { permissions: [requester, itStaff, itAdmin] }, "it_admin"],
+        ["AC5: Requester and IT Staff keys give IT Staff", { permissions: [requester, itStaff] }, "it_staff"],
+        ["AC7: no division, Requester key", { permissions: [requester], division: null }, "requester"],
+        ["AC22: is_system without a role key gives IT Admin", { permissions: [], is_system: true }, "it_admin"],
+        ["AC22: is_system with the Requester key keeps the key order", { permissions: [requester], is_system: true }, "requester"],
+        ["AC24: the IT division gives no extra role", { permissions: [requester], division: "it" }, "requester"],
+    ] as const)("role: %s", async (_name, options, expected) => {
+        const { accessToken } = await createSessionToken({ is_system: false, ...options, permissions: [...options.permissions] });
+
+        const res = await get(accessToken);
+
+        expect(res.status).toBe(200);
+        expect((await res.json()).data.role).toBe(expected);
+    });
+
+    test("AC6: no role key and not is_system gives 200 with role null", async () => {
+        const { accessToken } = await createSessionToken({ is_system: false, permissions: ["ticketing:activity-log:read"] });
+
+        const res = await get(accessToken);
+
+        expect(res.status).toBe(200);
+        expect(ResponseMeSessionSchema.parse((await res.json()).data).role).toBeNull();
     });
 
     test("erp_profile_url is the ERP /me page and erp_web_url is the ERP root", async () => {
