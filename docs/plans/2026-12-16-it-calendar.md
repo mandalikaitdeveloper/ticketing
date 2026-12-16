@@ -141,5 +141,7 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | self-review SA | – | claude:claude-opus-5-5 | b753c19 → 95fc500 | feature-design step 6 part A | – | pass (README ## Ready → SA hand-off) |
 | review DESIGN r1 | – | codex:gpt-6-luna medium | 95fc500 | codex exec -s read-only | 0 | REVISE, 1 medium 2 low, all accepted; fixed in dcd316f (candidate cap, D02, no polling claim) |
 | review DESIGN r2 | – | codex:gpt-6-luna medium | d65f9ea | codex exec -s read-only | 0 | APPROVED, no finding; PRD row `designed`, `Next: ARC` (18ed090) |
-| plan | – | claude:claude-opus-5-5 | 18ed090 → (this commit) | design-board render | 0 | 28 tasks (T1–T29, T12 removed), notes N1–N12; per-position PR flow of the coordinator (N12) |
-| self-review ARC | – | claude:claude-opus-5-5 | 18ed090 → (this commit) | feature-plan checklist | – | pass, 12 of 12 items; every AC of AC1 to AC47 maps to a track Verification (L007, checked by script); L024, L067, L105, L111, L115, L120, L121, L135, L148 checked; no caller breaks (N2) |
+| plan | – | claude:claude-opus-5-5 | 18ed090 → e3e8072 | design-board render | 0 | 28 tasks (T1–T29, T12 removed), notes N1–N12; per-position PR flow of the coordinator (N12) |
+| self-review ARC | – | claude:claude-opus-5-5 | 18ed090 → e3e8072 | feature-plan checklist | – | pass, 12 of 12 items; every AC of AC1 to AC47 maps to a track Verification (L007, checked by script); L024, L067, L105, L111, L115, L120, L121, L135, L148 checked; no caller breaks (N2) |
+| review PLAN r1 | – | codex:gpt-6-luna medium | e3e8072 | codex exec -s read-only | 0 | REVISE, 2 medium accepted (L024 build in T4, AC21 wire assertion in T11); fixed before d66df9f |
+| review PLAN r2 | – | codex:gpt-6-luna medium | d66df9f | codex exec -s read-only | 0 | APPROVED, no finding |
