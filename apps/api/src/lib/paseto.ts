@@ -9,7 +9,7 @@ export type AccessClaims = {
     perms: string[];
     is_system: boolean;
     email: string;
-    // DRP session id (SsoSession.id). Missing only on tokens that tests build by hand.
+    // Ticketing session id (SsoSession.id). Missing only on tokens that tests build by hand.
     fid?: string;
     type: "access";
 };

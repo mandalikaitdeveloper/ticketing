@@ -162,8 +162,8 @@ describe("POST /api/auth/sso/backchannel-logout", () => {
         const live = await createSessionToken({ sub: "acc-1", sid: "sid-fail-end" });
         const token = await logoutToken({ sub: "acc-1", sid: "sid-fail-end", jti: "jti-retry" });
         // A real failure: a trigger of the test database refuses the update of this session.
-        await prisma.$executeRaw`CREATE OR REPLACE FUNCTION drp_test_fail_end() RETURNS trigger AS $$ BEGIN IF NEW.sid = 'sid-fail-end' THEN RAISE EXCEPTION 'forced failure'; END IF; RETURN NEW; END; $$ LANGUAGE plpgsql`;
-        await prisma.$executeRaw`CREATE TRIGGER drp_test_fail_end BEFORE UPDATE ON sso_sessions FOR EACH ROW EXECUTE FUNCTION drp_test_fail_end()`;
+        await prisma.$executeRaw`CREATE OR REPLACE FUNCTION ticketing_test_fail_end() RETURNS trigger AS $$ BEGIN IF NEW.sid = 'sid-fail-end' THEN RAISE EXCEPTION 'forced failure'; END IF; RETURN NEW; END; $$ LANGUAGE plpgsql`;
+        await prisma.$executeRaw`CREATE TRIGGER ticketing_test_fail_end BEFORE UPDATE ON sso_sessions FOR EACH ROW EXECUTE FUNCTION ticketing_test_fail_end()`;
         try {
             const failed = await send(token);
 
@@ -171,8 +171,8 @@ describe("POST /api/auth/sso/backchannel-logout", () => {
             expect(await redisClient.get("sso:logout-jti:jti-retry")).toBeNull();
             expect((await active(live.session.id)).ended_at).toBeNull();
         } finally {
-            await prisma.$executeRaw`DROP TRIGGER IF EXISTS drp_test_fail_end ON sso_sessions`;
-            await prisma.$executeRaw`DROP FUNCTION IF EXISTS drp_test_fail_end()`;
+            await prisma.$executeRaw`DROP TRIGGER IF EXISTS ticketing_test_fail_end ON sso_sessions`;
+            await prisma.$executeRaw`DROP FUNCTION IF EXISTS ticketing_test_fail_end()`;
         }
 
         const resent = await send(token);

@@ -2,7 +2,7 @@ import prisma from '../config/prisma.js';
 import { redisClient } from '../config/redis.js';
 import { assertCurrentTestEnvironment } from './test-environment.js';
 
-// Fixed subjects for route tests. DRP keeps no account table: a token carries the identity.
+// Fixed subjects for route tests. Ticketing keeps no account table: a token carries the identity.
 export const TEST_SUPERADMIN_ID = "aaaaaaaa-0000-0000-0000-000000000001";
 export const TEST_STAFF_ID      = "aaaaaaaa-0000-0000-0000-000000000002";
 

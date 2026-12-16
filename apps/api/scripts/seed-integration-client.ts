@@ -11,7 +11,7 @@ import { create, createKey, detail } from "../src/modules/application/integratio
 const targetDb = assertSeedTarget(process.env.DATABASE_URL, process.env.SEED_TARGET_DB);
 const code = process.argv[2] ?? "dev_pos";
 const name = process.argv[3] ?? "Dev POS (lokal)";
-const ACTOR = "seed@drp.local";
+const ACTOR = "seed@ticketing.local";
 
 const client = await detail(code).catch((error: unknown) => {
     if (!(error instanceof NotFoundError)) throw error;

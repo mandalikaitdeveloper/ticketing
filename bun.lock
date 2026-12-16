@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "drp",
+      "name": "ticketing",
       "devDependencies": {
         "@types/bun": "1.4.4",
         "@types/node": "26.6.6",

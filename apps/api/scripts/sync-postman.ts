@@ -3,7 +3,7 @@ import { resolve } from "node:path";
 
 // Postman collection of Ticketing. `postman:validate` checks the JSON; `postman:push` sends it to the
 // collection named by POSTMAN_COLLECTION_UID. There is no default UID: the DRP foundation default
-// pointed at the DRP collection (ADR 0011, plan AC10).
+// of the DRP foundation pointed at its own collection (ADR 0011, plan AC10).
 export const COLLECTION_PATH = resolve(import.meta.dir, "..", "docs", "postman", "ticketing.postman_collection.json");
 const API_BASE = "https://api.getpostman.com";
 
@@ -29,7 +29,10 @@ export function resolvePushTarget(env: PushEnv): PushTarget {
     return { ok: true, apiKey, uid };
 }
 
-type PushInput = { collection: unknown; env: PushEnv; fetchImpl?: typeof fetch };
+/** The part of `fetch` that the push uses; tests pass a fake. */
+export type FetchLike = (input: string, init: RequestInit) => Promise<Response>;
+
+type PushInput = { collection: unknown; env: PushEnv; fetchImpl?: FetchLike };
 type PushResult = { ok: true; message: string } | { ok: false; message: string };
 
 /** Sends the collection with one PUT, only after `resolvePushTarget` accepts the settings. */
@@ -63,7 +66,8 @@ async function main(mode: string): Promise<number> {
     console.log(`✓ JSON valid (${(raw.length / 1024).toFixed(1)} KB)`);
     if (mode === "validate") return 0;
 
-    const result = await pushCollection({ collection, env: process.env });
+    const env: PushEnv = { POSTMAN_API_KEY: process.env.POSTMAN_API_KEY, POSTMAN_COLLECTION_UID: process.env.POSTMAN_COLLECTION_UID };
+    const result = await pushCollection({ collection, env });
     if (!result.ok) {
         console.error(`✗ ${result.message}`);
         return 1;

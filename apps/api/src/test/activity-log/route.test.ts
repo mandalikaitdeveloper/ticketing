@@ -44,7 +44,7 @@ describe("GET /api/app/activity-logs", () => {
   test("401 without token", async () => {
     expect((await app.request("/api/app/activity-logs")).status).toBe(401);
   });
-  test("403 without drp:activity-log:read", async () => {
+  test("403 without ticketing:activity-log:read", async () => {
     expect((await app.request("/api/app/activity-logs", { headers: auth(noPermToken) })).status).toBe(403);
   });
   test("200 returns paginated shape", async () => {
@@ -60,7 +60,7 @@ describe("GET /api/app/activity-logs", () => {
 });
 
 describe("POST /api/app/activity-logs/clean", () => {
-  test("401 without token, and 403 for a token with only drp:activity-log:read", async () => {
+  test("401 without token, and 403 for a token with only ticketing:activity-log:read", async () => {
     const send = (headers: Record<string, string>) => app.request("/api/app/activity-logs/clean", {
       method: "POST", headers: { ...headers, "content-type": "application/json" }, body: JSON.stringify({ mode: "olderThan", days: 30 }),
     });
@@ -105,7 +105,7 @@ describe("POST /api/app/activity-logs/clean", () => {
     expect(res.status).toBe(422);
   });
 
-  test("403 without drp:activity-log:clean", async () => {
+  test("403 without ticketing:activity-log:clean", async () => {
     const res = await app.request("/api/app/activity-logs/clean", {
       method: "POST",
       headers: { ...auth(noPermToken), "content-type": "application/json" },

@@ -15,7 +15,7 @@ type SessionOptions = {
     endedAt?: Date | null;
 };
 
-/** Create an SsoSession with one refresh token and return both tokens. DRP has no account to seed. */
+/** Create an SsoSession with one refresh token and return both tokens. Ticketing has no account to seed. */
 export async function createSessionToken(options: SessionOptions = {}) {
     const startedAt = options.startedAt ?? new Date();
     const unique = crypto.randomUUID();

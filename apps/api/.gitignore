@@ -65,7 +65,7 @@ Desktop.ini
 .remember
 
 # ── postman desktop sync (saat pull dari Postman Cloud workspace) ─────────
-# Hanya `docs/postman/drp.postman_collection.json` yang di-track.
+# Hanya `docs/postman/ticketing.postman_collection.json` yang di-track.
 docs/postman/.postman/
 docs/postman/postman/
 

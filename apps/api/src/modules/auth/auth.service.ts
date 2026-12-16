@@ -57,7 +57,7 @@ async function issueTokens(session: SsoSession, jti: string, refreshExpiresAt: D
     };
 }
 
-/** Start a DRP session from verified ID token claims (BR3, BR6). Used by the SSO callback. */
+/** Start a Ticketing session from verified ID token claims (BR3, BR6). Used by the SSO callback. */
 export async function startSession(identity: SessionIdentity, device: DeviceMeta) {
     const now = new Date();
     const jti = newJti();

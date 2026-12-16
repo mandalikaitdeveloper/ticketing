@@ -86,7 +86,7 @@ describe("POST /api/auth/logout (plan AC24)", () => {
         expect((await prisma.ssoSession.findUniqueOrThrow({ where: { id: session.id } })).ended_at).toBeNull();
     });
 
-    test("still ends the DRP session when ERP discovery is down, and falls back to the signed-out page", async () => {
+    test("still ends the Ticketing session when ERP discovery is down, and falls back to the signed-out page", async () => {
         const { session, refreshToken } = await createSessionToken({ email: "down@test.local" });
         provider.state.networkDown = true;
 

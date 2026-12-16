@@ -316,7 +316,7 @@ describe("env in production", () => {
     async function importEnv(overrides: Record<string, string>) {
         const child = Bun.spawn([process.execPath, "-e", SCRIPT], {
             cwd: API_DIR,
-            env: { ...process.env, NODE_ENV: "production", ERP_OIDC_CLIENT_SECRET: "prod-secret", ERP_OIDC_ISSUER: "https://erp.example/api/oidc", ERP_OIDC_REDIRECT_URI: "https://drp.example/api/auth/sso/callback", ERP_POST_LOGOUT_REDIRECT_URI: "https://drp.example/auth/signed-out", ERP_WEB_URL: "https://erp.example", WEB_APP_URL: "https://drp.example", ...overrides },
+            env: { ...process.env, NODE_ENV: "production", ERP_OIDC_CLIENT_SECRET: "prod-secret", ERP_OIDC_ISSUER: "https://erp.example/api/oidc", ERP_OIDC_REDIRECT_URI: "https://ticketing.example/api/auth/sso/callback", ERP_POST_LOGOUT_REDIRECT_URI: "https://ticketing.example/auth/signed-out", ERP_WEB_URL: "https://erp.example", WEB_APP_URL: "https://ticketing.example", ...overrides },
             stdout: "pipe", stderr: "pipe",
         });
         const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);

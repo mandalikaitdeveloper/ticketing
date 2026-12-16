@@ -147,7 +147,7 @@ export function logLoginFailure(failure: SsoLoginFailure): void {
 }
 
 /**
- * The ERP end-session URL for "Keluar" (RP-Initiated Logout 1.0). The DRP session has ended already, so an ERP
+ * The ERP end-session URL for "Keluar" (RP-Initiated Logout 1.0). The Ticketing session has ended already, so an ERP
  * that cannot be reached must not fail the logout: the browser then goes to the signed-out page directly.
  */
 export async function buildEndSessionUrl(idToken: string): Promise<string> {

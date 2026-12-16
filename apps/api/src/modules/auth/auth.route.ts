@@ -12,7 +12,7 @@ import {
 
 const authRoute = new Hono();
 
-// S15: one bucket per IP and one per session (the session is the account-level key; DRP has no account).
+// S15: one bucket per IP and one per session (the session is the account-level key; Ticketing has no account).
 const refreshIpLimit = rateLimiter({ namespace: "auth-refresh-ip", maxRequests: 120, interval: 60, temporaryBlockDuration: 120, enableBlocking: env.isProduction, identify: clientIp });
 const refreshSessionLimit = rateLimiter({ namespace: "auth-refresh", maxRequests: 60, interval: 60, temporaryBlockDuration: 120, enableBlocking: env.isProduction });
 

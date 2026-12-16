@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { sanitizeReturnTo, statesMatch } from "../../../modules/auth/sso/sso.utils.js";
 
-const WEB = "https://drp.example";
+const WEB = "https://ticketing.example";
 
 describe("sanitizeReturnTo (README BR7)", () => {
     test("keeps a same-origin path, query, and fragment-free form", () => {

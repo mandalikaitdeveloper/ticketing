@@ -20,7 +20,7 @@ const BASE = "/api/app/integration-clients";
 const integrationApp = integrationTestApp();
 
 beforeAll(async () => {
-    // The actor is an SSO session: the token carries the session email and the DRP keys of the ID token.
+    // The actor is an SSO session: the token carries the session email and the Ticketing keys of the ID token.
     superToken = (await createSessionToken({ is_system: true, permissions: ALL_PERMS, email: SUPER_EMAIL })).accessToken;
     readToken = (await createSessionToken({ permissions: ["ticketing:integration:read"], email: "ic-read@test.local" })).accessToken;
     noneToken = (await createSessionToken({ email: "ic-none@test.local" })).accessToken;
@@ -34,7 +34,7 @@ const post = (path: string, token: string, body?: object) =>
     app.request(`${BASE}${path}`, { method: "POST", headers: auth(token), ...(body ? { body: JSON.stringify(body) } : {}) });
 
 describe("integration-client routes", () => {
-    test("create with drp:integration:manage writes one CREATE row with the session email (plan AC5)", async () => {
+    test("create with ticketing:integration:manage writes one CREATE row with the session email (plan AC5)", async () => {
         const res = await post("", manageToken, { code: "it_ac5", name: "AC5 client", scopes: [] });
 
         expect(res.status).toBe(201);
@@ -43,7 +43,7 @@ describe("integration-client routes", () => {
         expect(rows[0]?.description).toContain("it_ac5");
     });
 
-    test("a token with only drp:activity-log:read gets 403 on create and writes no row (plan AC17)", async () => {
+    test("a token with only ticketing:activity-log:read gets 403 on create and writes no row (plan AC17)", async () => {
         const res = await post("", activityReadToken, { code: "it_ac17", name: "AC17 client", scopes: [] });
 
         expect(res.status).toBe(403);
@@ -55,7 +55,7 @@ describe("integration-client routes", () => {
         expect((await app.request(BASE, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code: "it_401", name: "No token", scopes: [] }) })).status).toBe(401);
     });
 
-    test("read needs drp:integration:read; writes need manage", async () => {
+    test("read needs ticketing:integration:read; writes need manage", async () => {
         expect((await app.request(BASE, { headers: auth(noneToken) })).status).toBe(403);
         expect((await app.request(BASE, { headers: auth(readToken) })).status).toBe(200);
         expect((await post("", readToken, { code: "it_x", name: "X1", scopes: [] })).status).toBe(403);

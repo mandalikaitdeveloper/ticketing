@@ -73,7 +73,7 @@ test("R002: exempt handlers (refreshHandler) are not flagged", () => {
     expect(r002.check(p)).toEqual([]);
 });
 
-test("R002: flags previewHandler and enqueueHandler, which DRP does not exempt", () => {
+test("R002: flags previewHandler and enqueueHandler, which Ticketing does not exempt", () => {
     const p = withFiles(
         `const r: any = {};
 r.post("/preview", previewHandler);
