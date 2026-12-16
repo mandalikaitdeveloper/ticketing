@@ -8,6 +8,8 @@ export * from "@ticketing/shared/ticket/notification/notification.schema";
 export const TICKET_EVENT_TYPES = [
     "ticket_created", "ticket_cancelled", "ticket_rejected", "ticket_assigned", "ticket_reassigned", "work_started", "info_requested",
     "requester_replied", "it_replied", "ticket_resolved", "ticket_reopened", "ticket_closed",
+    // S10 (BR4, BR7, BR16). The reminder and the drop come from the waiting job, which has no actor.
+    "priority_reminder", "priority_dropped", "ticket_closed_no_response",
 ] as const satisfies readonly NotificationTypeDTO[];
 export type TicketEventType = (typeof TICKET_EVENT_TYPES)[number];
 
@@ -17,14 +19,17 @@ export type TicketEvent = {
     ticket_number: number;
     /** The ticket version after the change (the dedupe key holds it). */
     version: number;
-    actor_id: string;
-    /** The derived role of the session of the actor. */
-    actor_role: TicketSenderRoleDTO;
+    /** Null for an event of the waiting job (S10): nobody is removed from the recipients. */
+    actor_id: string | null;
+    /** The derived role of the session of the actor. Null together with `actor_id`. */
+    actor_role: TicketSenderRoleDTO | null;
     requester_id: string;
     /** The assignee after the change. */
     assignee_id: string | null;
     /** The assignee before the change: reassign only. Omitted for every other event. */
     previous_assignee_id?: string | null;
+    /** `requester_replied` only (S10 BR12): true when a priority drop happened in the wait that this answer ends. */
+    priority_dropped_in_wait?: boolean;
 };
 
 export type ResolvedRecipient = { recipient_id: string; audience: NotificationAudienceDTO };

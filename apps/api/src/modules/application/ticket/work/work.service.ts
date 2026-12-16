@@ -279,6 +279,11 @@ export async function closeWithoutResponse(
             },
             select: { type: true, after: true },
         });
+        // BR16: the Requester, and the assignee when an IT Admin closes. The actor never gets a notice (S9 BR2).
+        await notifyTicketEvent(tx, {
+            type: "ticket_closed_no_response", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: role,
+            requester_id: current.requester_id, assignee_id: current.assignee_id,
+        });
         return answerOf({ ...updated, changes: [change] }, person.id, session, now);
     }, TX_OPTIONS);
 }

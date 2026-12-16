@@ -26,14 +26,20 @@ const RULES: Record<TicketEventType, Rule> = {
     ticket_resolved:   { requester: true,  assignee: "never",  previous_assignee: false, it_admin: "never" },
     ticket_reopened:   { requester: false, assignee: "always", previous_assignee: false, it_admin: "always" },
     ticket_closed:     { requester: true,  assignee: "when_it_admin_acts", previous_assignee: false, it_admin: "never" },
+    // S10 (flow.md → Branches in the writers of other slices).
+    priority_reminder: { requester: true,  assignee: "never",  previous_assignee: false, it_admin: "never" },
+    priority_dropped:  { requester: true,  assignee: "always", previous_assignee: false, it_admin: "always" },
+    ticket_closed_no_response: { requester: true, assignee: "when_it_admin_acts", previous_assignee: false, it_admin: "never" },
 };
 
 const isTicketEventType = (type: string): type is TicketEventType => (TICKET_EVENT_TYPES as readonly string[]).includes(type);
 
 /** True when the resolver needs the IT Admin set for this event: the only case that costs a read (flow.md → IT Admin set). */
-export function needsItAdminSet(event: Pick<TicketEvent, "type" | "assignee_id">): boolean {
+export function needsItAdminSet(event: Pick<TicketEvent, "type" | "assignee_id"> & { priority_dropped_in_wait?: boolean }): boolean {
     if (!isTicketEventType(event.type)) return false;
     const rule = RULES[event.type];
+    // S10 BR12: an answer that ends a wait with a drop also goes to every IT Admin.
+    if (event.type === "requester_replied" && event.priority_dropped_in_wait === true) return true;
     return rule.it_admin === "always" || (rule.it_admin === "when_no_assignee" && event.assignee_id === null);
 }
 
@@ -52,7 +58,7 @@ export function resolveRecipients(event: TicketEvent, itAdminIds: readonly strin
     if (rule.previous_assignee && previous !== null) candidates.push({ recipient_id: previous, audience: "previous_assignee" });
     if (needsItAdminSet(event)) for (const id of itAdminIds) candidates.push({ recipient_id: id, audience: "it_admin" });
 
-    const seen = new Set<string>([event.actor_id]);
+    const seen = new Set<string>(event.actor_id === null ? [] : [event.actor_id]);
     const result: ResolvedRecipient[] = [];
     for (const candidate of candidates) {
         if (seen.has(candidate.recipient_id)) continue;

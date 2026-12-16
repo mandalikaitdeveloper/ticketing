@@ -327,6 +327,8 @@ export async function postReply(
             await notifyTicketEvent(tx, {
                 type: role === "requester" ? "requester_replied" : "it_replied", ticket_number: number, version: nextVersion,
                 actor_id: person.id, actor_role: role, requester_id: locked.requester_id, assignee_id: locked.assignee_id,
+                // S10 BR12: the flag was read under the lock, before the update cleared it.
+                priority_dropped_in_wait: answer && locked.wait_priority_dropped,
             });
             const row = await tx.ticketReply.findUniqueOrThrow({ where: { id: created.id }, select: REPLY_SELECT });
             return { ...toReplyItem(row, person.id, answer ? { ...state, status: "in_progress" } : state, role), replayed: false };
