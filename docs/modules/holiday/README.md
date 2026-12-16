@@ -1,6 +1,6 @@
 # Holiday
 
-Status: planned ([`docs/plans/2026-12-16-ticket-holiday-category.md`](../../plans/2026-12-16-ticket-holiday-category.md), approved 2026-12-16; slice S8)
+Status: contract-locked (2026-12-16, contract `6986cff`, [plan](../../plans/2026-12-16-ticket-holiday-category.md); slice S8)
 Owner modules: backend `apps/api/src/modules/application/holiday/`, contract `packages/shared/src/holiday/`, frontend `apps/web/src/features/holiday/` 
 Base path: `/api/app/holidays` (web route `/holiday`). Design: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md)
 Decision records: [ADR 0015](../../architecture/0015-working-time-and-assignment-validator.md) (working time), [ADR 0017](../../architecture/0017-holiday-calendar-date.md) (calendar date, predicate, today)
