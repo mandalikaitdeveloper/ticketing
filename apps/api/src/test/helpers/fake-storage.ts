@@ -103,7 +103,7 @@ export function installFakeStorage(): FakeStorage {
                 next_cursor: rest.length > pageSize && last !== undefined ? last : null,
             };
         }),
-        spyOn(s3Lib, "presignGetUrl").mockImplementation((input) => {
+        spyOn(s3Lib, "presignGetUrl").mockImplementation(async (input) => {
             fake.presigns.push(input);
             const ttl = input.ttlSec ?? 300;
             return { url: `https://fake-storage.test/${input.key}?X-Amz-Expires=${ttl}&X-Amz-Signature=fake`, expires_at: new Date(Date.now() + ttl * 1000) };
