@@ -100,7 +100,7 @@ describe("the path params", () => {
 describe("answers", () => {
   const file = { id: ID, kind: "png", original_name: "foto.png", size_bytes: 10, created_at: at, deleted_at: null, removable: true };
   const live = {
-    id: ID, sender: { name: "Rina" }, sender_role: "requester", body: "isi", created_at: at, deleted_at: null, removable: true, attachments: [file],
+    id: ID, sender: { name: "Rina" }, sender_role: "requester", kind: "reply", body: "isi", created_at: at, deleted_at: null, removable: true, attachments: [file],
   };
   const deleted = { ...live, body: null, deleted_at: at, removable: false, attachments: [{ ...file, original_name: null, deleted_at: at, removable: false }] };
 
@@ -120,6 +120,14 @@ describe("answers", () => {
     expect(ResponseTicketReplySchema.safeParse({ ...live, sender: { name: "Rina", id: "p1" } }).success).toBe(false);
     expect(ResponseTicketReplySchema.safeParse({ ...live, sender_role: "owner" }).success).toBe(false);
     expect(ResponseTicketReplySchema.safeParse({ ...live, attachments: [file, file, file, file] }).success).toBe(false);
+  });
+
+  test("the reply item needs a kind of the four values (BR16)", () => {
+    const { kind: _kind, ...withoutKind } = live;
+    expect(ResponseTicketReplySchema.safeParse(withoutKind).success).toBe(false);
+    expect(ResponseTicketReplyCreateSchema.safeParse({ ...withoutKind, replayed: false }).success).toBe(false);
+    for (const kind of ["reply", "question", "solution", "explanation"]) expect(ResponseTicketReplySchema.safeParse({ ...live, kind }).success).toBe(true);
+    expect(ResponseTicketReplySchema.safeParse({ ...live, kind: "note" }).success).toBe(false);
   });
 
   test("the create answer adds replayed", () => {

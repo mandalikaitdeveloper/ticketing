@@ -10,9 +10,10 @@ export const TICKET_STATUS = ["new", "in_progress", "waiting_requester", "resolv
 export const TICKET_OPEN_STATUSES = ["new", "in_progress", "waiting_requester"] as const satisfies readonly (typeof TICKET_STATUS)[number][];
 export const TICKET_TYPE = ["incident", "service", "access", "project"] as const;
 export const TICKET_PRIORITY = ["high", "medium", "low"] as const;
-export const TICKET_CHANGE_TYPE = ["created", "edited", "cancelled", "replied", "reply_deleted", "attachment_deleted", "assigned", "reassigned", "rejected", "reclassified", "reprioritized"] as const;
+export const TICKET_CHANGE_TYPE = ["created", "edited", "cancelled", "replied", "reply_deleted", "attachment_deleted", "assigned", "reassigned", "rejected", "reclassified", "reprioritized", "started", "info_requested", "answered", "resolved", "reopened", "closed"] as const;
 export const TICKET_ATTACHMENT_KIND = ["pdf", "jpg", "png", "txt"] as const;
 export const TICKET_SENDER_ROLE = ["requester", "it_staff", "it_admin"] as const;
+export const TICKET_REPLY_KIND = ["reply", "question", "solution", "explanation"] as const;
 export const NOTIFICATION_TYPE = ["ticket_created", "ticket_cancelled", "ticket_rejected", "ticket_assigned", "ticket_reassigned", "work_started", "info_requested", "requester_replied", "it_replied", "target_missed", "ticket_resolved", "ticket_reopened", "ticket_closed"] as const;
 export const NOTIFICATION_AUDIENCE = ["requester", "assignee", "previous_assignee", "it_admin"] as const;
 
@@ -25,6 +26,7 @@ export const TicketPriorityEnumSchema = z.enum(TICKET_PRIORITY);
 export const TicketChangeTypeEnumSchema = z.enum(TICKET_CHANGE_TYPE);
 export const TicketAttachmentKindEnumSchema = z.enum(TICKET_ATTACHMENT_KIND);
 export const TicketSenderRoleEnumSchema = z.enum(TICKET_SENDER_ROLE);
+export const TicketReplyKindEnumSchema = z.enum(TICKET_REPLY_KIND);
 export const NotificationTypeEnumSchema = z.enum(NOTIFICATION_TYPE);
 export const NotificationAudienceEnumSchema = z.enum(NOTIFICATION_AUDIENCE);
 
@@ -37,5 +39,6 @@ export type TicketPriorityDTO = z.infer<typeof TicketPriorityEnumSchema>;
 export type TicketChangeTypeDTO = z.infer<typeof TicketChangeTypeEnumSchema>;
 export type TicketAttachmentKindDTO = z.infer<typeof TicketAttachmentKindEnumSchema>;
 export type TicketSenderRoleDTO = z.infer<typeof TicketSenderRoleEnumSchema>;
+export type TicketReplyKindDTO = z.infer<typeof TicketReplyKindEnumSchema>;
 export type NotificationTypeDTO = z.infer<typeof NotificationTypeEnumSchema>;
 export type NotificationAudienceDTO = z.infer<typeof NotificationAudienceEnumSchema>;

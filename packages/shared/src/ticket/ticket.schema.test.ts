@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { TICKET_ATTACHMENT_KIND, TICKET_CHANGE_TYPE, TICKET_OPEN_STATUSES, TICKET_PRIORITY, TICKET_SENDER_ROLE, TICKET_STATUS, TICKET_TYPE } from "../enums.js";
+import { TICKET_ATTACHMENT_KIND, TICKET_CHANGE_TYPE, TICKET_OPEN_STATUSES, TICKET_PRIORITY, TICKET_REPLY_KIND, TICKET_SENDER_ROLE, TICKET_STATUS, TICKET_TYPE } from "../enums.js";
 import {
   QueryTicketAssignmentSchema,
   QueryTicketChangeSchema,
@@ -27,6 +27,9 @@ import {
   TICKET_ATTACHMENT_MAX_BYTES,
   TICKET_ATTACHMENT_MAX_FILES,
   TICKET_ATTACHMENT_MIN_BYTES,
+  TICKET_TARGET_MARK,
+  TICKET_WORKLIST_TABS,
+  TicketTargetMarkEnumSchema,
 } from "./ticket.schema.js";
 
 const KEY = "3f0c1b9e-6d1a-4c55-9a53-2f4f1f0a7b11";
@@ -42,14 +45,20 @@ describe("enum lists", () => {
     expect([...TICKET_CHANGE_TYPE]).toEqual([
       "created", "edited", "cancelled", "replied", "reply_deleted", "attachment_deleted",
       "assigned", "reassigned", "rejected", "reclassified", "reprioritized",
+      "started", "info_requested", "answered", "resolved", "reopened", "closed",
     ]);
     expect([...TICKET_ACTIONS]).toEqual([
       "edit", "cancel", "reply", "remove",
       "assign", "reassign", "reject", "change_type", "change_priority", "change_target",
+      "start", "request_info", "resolve", "reopen", "close",
     ]);
     expect([...TICKET_OPEN_STATUSES]).toEqual(["new", "in_progress", "waiting_requester"]);
     expect([...TICKET_ATTACHMENT_KIND]).toEqual(["pdf", "jpg", "png", "txt"]);
     expect([...TICKET_SENDER_ROLE]).toEqual(["requester", "it_staff", "it_admin"]);
+    expect([...TICKET_REPLY_KIND]).toEqual(["reply", "question", "solution", "explanation"]);
+    expect([...TICKET_TARGET_MARK]).toEqual(["overdue", "on_time"]);
+    expect([...TICKET_WORKLIST_TABS]).toEqual(["active", "to_close", "history"]);
+    expect(TicketTargetMarkEnumSchema.safeParse("late").success).toBe(false);
   });
 });
 
@@ -185,7 +194,7 @@ describe("answers", () => {
     department: { slug: "gudang", display_name: null },
     requester: { id: "p1", name: "Rina" },
     assignee: null, reject_reason: null,
-    priority: null, target_at: null, version: 1, allowed_actions: ["edit", "cancel", "reply", "remove"], attachments: [], created_at: at, updated_at: at,
+    priority: null, target_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, solution: null, version: 1, allowed_actions: ["edit", "cancel", "reply", "remove"], attachments: [], created_at: at, updated_at: at,
   };
 
   test("the detail accepts a null department, priority, and target, and returns Dates", () => {
@@ -202,13 +211,29 @@ describe("answers", () => {
     }
   });
 
+  test("the detail holds the work fields, all required (BR16, BR19, BR21, BR24)", () => {
+    const solution = { body: "Sudah diperbaiki", sender: { name: "Dani" }, created_at: at };
+    const full = { ...detail, target_mark: "overdue", first_responded_at: at, resolved_at: at, close_allowed_at: at, solution };
+    const parsed = ResponseTicketSchema.parse(full);
+    expect(parsed.solution?.created_at).toBeInstanceOf(Date);
+    expect(parsed.close_allowed_at).toBeInstanceOf(Date);
+    for (const key of ["target_mark", "first_responded_at", "resolved_at", "close_allowed_at", "solution"]) {
+      const { [key]: _gone, ...rest } = full as Record<string, unknown>;
+      expect(ResponseTicketSchema.safeParse(rest).success).toBe(false);
+    }
+    expect(ResponseTicketSchema.safeParse({ ...full, target_mark: "late" }).success).toBe(false);
+    expect(ResponseTicketSchema.safeParse({ ...full, solution: { ...solution, id: "x" } }).success).toBe(false);
+    expect(ResponseTicketSchema.safeParse({ ...full, solution: { ...solution, sender: { name: "Dani", id: "p" } } }).success).toBe(false);
+    expect(ResponseTicketSchema.safeParse({ ...full, waiting_since: at }).success).toBe(false);
+  });
+
   test("the create answer adds replayed", () => {
     expect(ResponseTicketCreateSchema.parse({ ...detail, replayed: false }).replayed).toBe(false);
     expect(ResponseTicketCreateSchema.safeParse(detail).success).toBe(false);
   });
 
   test("the list answer holds the paging fields and the echoed query", () => {
-    const item = { number: 1, title: "t", status: "new", type: "incident", priority: null, target_at: null, updated_at: at };
+    const item = { number: 1, title: "t", status: "new", type: "incident", priority: null, target_at: null, target_mark: null, updated_at: at };
     const list = { items: [item], total: 1, page: 1, take: 20, query: { page: 1, take: 20 } };
     expect(ResponseTicketListSchema.safeParse(list).success).toBe(true);
     expect(ResponseTicketListSchema.safeParse({ ...list, items: [{ ...item, description: "x" }] }).success).toBe(false);
@@ -278,7 +303,7 @@ describe("ResponseTicketAttachmentSchema", () => {
       category: { id: CATEGORY, name: "Aplikasi", is_active: true },
       department: null, requester: { id: "p1", name: "Rina" },
       assignee: null, reject_reason: null,
-      priority: null, target_at: null, version: 1, allowed_actions: ["reply"], created_at: at, updated_at: at,
+      priority: null, target_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, solution: null, version: 1, allowed_actions: ["reply"], created_at: at, updated_at: at,
     };
     expect(ResponseTicketSchema.safeParse({ ...detail, attachments: [live, live, live] }).success).toBe(true);
     expect(ResponseTicketSchema.safeParse({ ...detail, attachments: [live, live, live, live] }).success).toBe(false);
@@ -461,7 +486,7 @@ describe("QueryTicketAssignmentSchema (AC6, AC8)", () => {
 describe("assignment answers", () => {
   const at = "2026-12-16T01:00:00.000Z";
   const item = {
-    number: 1, title: "t", status: "new", type: "incident", priority: null, target_at: null,
+    number: 1, title: "t", status: "new", type: "incident", priority: null, target_at: null, target_mark: null, close_allowed_at: null,
     assignee: null, requester: { name: "Rina" }, department: { slug: "gudang", display_name: null },
     version: 1, allowed_actions: ["assign", "reject"], created_at: at, updated_at: at,
   };
@@ -485,7 +510,7 @@ describe("assignment answers", () => {
     const detail = {
       number: 1, title: "t", description: "d", status: "rejected", type: "incident",
       category: { id: CATEGORY, name: "Aplikasi", is_active: true }, department: null,
-      requester: { id: "p1", name: "Rina" }, priority: "high", target_at: at, version: 3,
+      requester: { id: "p1", name: "Rina" }, priority: "high", target_at: at, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, solution: null, version: 3,
       allowed_actions: [], attachments: [], created_at: at, updated_at: at,
     };
     const full = { ...detail, assignee: { id: PERSON, name: "Dani" }, reject_reason: "Di luar lingkup" };
