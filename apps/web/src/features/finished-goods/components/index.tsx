@@ -10,7 +10,7 @@ import { DataTable } from "@/components/ui/table/data";
 import { TableSkeleton } from "@/components/ui/usage/table.skeleton";
 import { ApiClientError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import type { ResponseFinishedGoodsDTO } from "@drp/shared/finished-goods/finished-goods.schema";
+import type { ResponseFinishedGoodsDTO } from "@ticketing/shared/finished-goods/finished-goods.schema";
 import { isAuthError } from "@/lib/list-page";
 import { hasActiveCriteria } from "../finished-goods.utils";
 import { useFinishedGoodsAccess, useFinishedGoodsCatalog, useFinishedGoodsTableState } from "../use.finished-goods";

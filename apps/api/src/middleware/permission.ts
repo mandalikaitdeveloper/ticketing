@@ -1,6 +1,6 @@
 // src/middleware/permission.ts
 import type { MiddlewareHandler } from 'hono';
-import type { PermissionKey } from '@drp/shared/rbac/permissions';
+import type { PermissionKey } from '@ticketing/shared/rbac/permissions';
 import { ForbiddenError } from '../lib/errors.js';
 import type { RequestUser } from '../types/index.js';
 

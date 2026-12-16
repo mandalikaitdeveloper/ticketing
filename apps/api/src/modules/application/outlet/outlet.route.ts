@@ -10,14 +10,14 @@ const outletRoute = new Hono();
 
 outletRoute.get(
   "/",
-  requirePerm(PERMISSIONS.drp.outletRead),
+  requirePerm(PERMISSIONS.ticketing.outletRead),
   validate("query", QueryOutletListSchema),
   listOutletsHandler
 );
 
 outletRoute.get(
   "/:code",
-  requirePerm(PERMISSIONS.drp.outletRead),
+  requirePerm(PERMISSIONS.ticketing.outletRead),
   validate("param", ParamOutletSchema),
   getOutletHandler
 );

@@ -10,7 +10,7 @@ import {
     createRouter,
 } from "@tanstack/react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ResponseWarehouseDTO } from "@drp/shared/warehouse/warehouse.schema";
+import type { ResponseWarehouseDTO } from "@ticketing/shared/warehouse/warehouse.schema";
 
 vi.mock("@/features/warehouse/warehouse.service", () => ({
     list: vi.fn(),

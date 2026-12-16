@@ -1,2 +1,2 @@
-export * from "@drp/shared/integration/client/client.schema";
-export * from "@drp/shared/integration/scope";
+export * from "@ticketing/shared/integration/client/client.schema";
+export * from "@ticketing/shared/integration/scope";

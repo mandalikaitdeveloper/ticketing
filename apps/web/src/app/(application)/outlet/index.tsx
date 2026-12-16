@@ -1,5 +1,5 @@
 import { createFileRoute, type SearchSchemaInput } from "@tanstack/react-router";
-import type { QueryOutletListDTO } from "@drp/shared/outlet/outlet.schema";
+import type { QueryOutletListDTO } from "@ticketing/shared/outlet/outlet.schema";
 import { OutletListPage } from "@/features/outlet/components";
 import { OutletListRouteError } from "@/features/outlet/components/route-error";
 import { OutletListSkeleton } from "@/features/outlet/components/skeleton";

@@ -1,13 +1,13 @@
 const CATALOG = {
-  drp: {
-    activityLogRead: { key: "drp:activity-log:read", description: "Lihat log aktivitas" },
-    activityLogClean: { key: "drp:activity-log:clean", description: "Bersihkan log aktivitas lama" },
-    integrationRead: { key: "drp:integration:read", description: "Lihat client & API key integrasi" },
-    integrationManage: { key: "drp:integration:manage", description: "Kelola client & API key integrasi" },
-    finishedGoodsRead: { key: "drp:finished-goods:read", description: "Lihat katalog barang jadi" },
-    warehouseRead: { key: "drp:warehouse:read", description: "Lihat gudang" },
-    outletRead: { key: "drp:outlet:read", description: "Lihat outlet" },
-    fgGroupingRead: { key: "drp:fg-grouping:read", description: "Lihat FG Grouping" },
+  ticketing: {
+    activityLogRead: { key: "ticketing:activity-log:read", description: "Lihat log aktivitas" },
+    activityLogClean: { key: "ticketing:activity-log:clean", description: "Bersihkan log aktivitas lama" },
+    integrationRead: { key: "ticketing:integration:read", description: "Lihat client & API key integrasi" },
+    integrationManage: { key: "ticketing:integration:manage", description: "Kelola client & API key integrasi" },
+    finishedGoodsRead: { key: "ticketing:finished-goods:read", description: "Lihat katalog barang jadi" },
+    warehouseRead: { key: "ticketing:warehouse:read", description: "Lihat gudang" },
+    outletRead: { key: "ticketing:outlet:read", description: "Lihat outlet" },
+    fgGroupingRead: { key: "ticketing:fg-grouping:read", description: "Lihat FG Grouping" },
   },
 } as const satisfies Record<string, Record<string, { key: string; description: string; group?: string }>>;
 

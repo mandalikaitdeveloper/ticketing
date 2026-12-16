@@ -3,7 +3,7 @@ import app from "../../app.js";
 import prisma from "../../config/prisma.js";
 import { env } from "../../config/env.js";
 import { decryptAccess, decryptRefresh } from "../../lib/paseto.js";
-import { ResponseRefreshSchema } from "@drp/shared/auth/auth.schema";
+import { ResponseRefreshSchema } from "@ticketing/shared/auth/auth.schema";
 import { getActiveRefreshRateLimitSession } from "../../modules/auth/auth.service.js";
 import { createSessionToken } from "../helpers/session.js";
 
@@ -41,7 +41,7 @@ describe("POST /api/auth/refresh", () => {
 
     test("rotates the token and builds the access token from the session claims", async () => {
         const { session, refreshToken, jti } = await createSessionToken({
-            is_system: false, permissions: ["drp:integration:read"], division: "ops", position: "staff",
+            is_system: false, permissions: ["ticketing:integration:read"], division: "ops", position: "staff",
         });
 
         const res = await post("/refresh", { cookie: cookie(refreshToken) });
@@ -49,7 +49,7 @@ describe("POST /api/auth/refresh", () => {
         expect(res.status).toBe(200);
         const { data } = await res.json();
         const access = await decryptAccess(data.accessToken);
-        expect(access).toMatchObject({ sub: session.sub, fid: session.id, perms: ["drp:integration:read"], is_system: false, role: "ops/staff", email: session.email });
+        expect(access).toMatchObject({ sub: session.sub, fid: session.id, perms: ["ticketing:integration:read"], is_system: false, role: "ops/staff", email: session.email });
         const next = await decryptRefresh(cookieToken(res));
         expect(next.jti).not.toBe(jti);
         const setCookie = res.headers.get("set-cookie") ?? "";

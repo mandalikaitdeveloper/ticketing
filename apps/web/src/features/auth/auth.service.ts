@@ -1,7 +1,7 @@
 // app/src/features/auth/auth.service.ts
 import { ApiClientError, type ApiEnvelope } from "@/lib/api";
 import { backendOrigin, forwardedCookieHeader } from "@/lib/ssr";
-import type { ResponseRefreshDTO } from "@drp/shared/auth/auth.schema";
+import type { ResponseRefreshDTO } from "@ticketing/shared/auth/auth.schema";
 import type { ResponseLogoutDTO } from "./auth.schema";
 
 // Client (dev): VITE_API_URL="" → same-origin "/api/auth" via Vite proxy.

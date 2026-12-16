@@ -8,7 +8,7 @@ import {
   isSuperAdminAtom,
   setTokensAtom,
 } from "@/features/auth/auth.store";
-import type { ResponseRefreshDTO } from "@drp/shared/auth/auth.schema";
+import type { ResponseRefreshDTO } from "@ticketing/shared/auth/auth.schema";
 import { makeSession } from "./session.fixture";
 
 const tokens: ResponseRefreshDTO = {

@@ -1,5 +1,5 @@
 import { createFileRoute, type SearchSchemaInput } from "@tanstack/react-router";
-import type { QueryWarehouseListDTO } from "@drp/shared/warehouse/warehouse.schema";
+import type { QueryWarehouseListDTO } from "@ticketing/shared/warehouse/warehouse.schema";
 import { WarehouseListPage } from "@/features/warehouse/components";
 import { WarehouseListRouteError } from "@/features/warehouse/components/route-error";
 import { WarehouseListSkeleton } from "@/features/warehouse/components/skeleton";

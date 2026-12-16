@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import type { QueryOutletListDTO } from "@drp/shared/outlet/outlet.schema";
+import type { QueryOutletListDTO } from "@ticketing/shared/outlet/outlet.schema";
 import * as outletService from "./outlet.service";
 
 // Default page size (docs/modules/outlet/ui.md → List loading mode).

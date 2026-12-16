@@ -2,9 +2,9 @@ import { z } from "zod";
 import {
   ResponseWarehouseDetailSchema,
   ResponseWarehouseSchema,
-} from "@drp/shared/warehouse/warehouse.schema";
+} from "@ticketing/shared/warehouse/warehouse.schema";
 
-export * from "@drp/shared/warehouse/warehouse.schema";
+export * from "@ticketing/shared/warehouse/warehouse.schema";
 
 // Internal schemas of the two ERP warehouse reads. They are not part of the DRP wire contract:
 // the service validates one upstream body with them, then maps it to the shared list and detail schemas.

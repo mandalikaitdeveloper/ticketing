@@ -8,7 +8,7 @@ import { Can } from "@/components/auth/can";
 import { ConfirmDialog } from "@/components/ui/dialog/dialog.confirm";
 import { cn } from "@/lib/utils";
 import { PERMISSIONS } from "@/shared/permissions";
-import { MAX_ACTIVE_INTEGRATION_KEYS } from "@drp/shared/integration/client/client.schema";
+import { MAX_ACTIVE_INTEGRATION_KEYS } from "@ticketing/shared/integration/client/client.schema";
 import { INTEGRATION_CLIENT_STATUS_LABELS, INTEGRATION_SCOPE_LABELS } from "../integration-client.labels";
 import { useActionIntegrationClient, useIntegrationClient } from "../use.integration-client";
 import { lastUsedLabel, pill } from "./table/columns";
@@ -40,7 +40,7 @@ export function IntegrationClientDetail({ code }: { code: string }) {
                     </div>
                     <p className="font-mono text-sm text-muted-foreground">{client.code}</p>
                 </div>
-                <Can perm={PERMISSIONS.drp.integrationManage}>
+                <Can perm={PERMISSIONS.ticketing.integrationManage}>
                     <div className="flex flex-wrap gap-2">
                         <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}><Pencil className="mr-1 size-3.5" /> Ubah</Button>
                         {suspended ? (
@@ -83,7 +83,7 @@ export function IntegrationClientDetail({ code }: { code: string }) {
                         <h2 className="text-base font-bold">API Key</h2>
                         <p className="text-[11px] text-muted-foreground">{client.active_key_count} dari {MAX_ACTIVE_INTEGRATION_KEYS} key aktif</p>
                     </div>
-                    <Can perm={PERMISSIONS.drp.integrationManage}>
+                    <Can perm={PERMISSIONS.ticketing.integrationManage}>
                         <Button size="sm" disabled={keyLimitReached} onClick={() => setKeyOpen(true)}>
                             <KeyRound className="mr-1 size-3.5" /> Buat API Key
                         </Button>

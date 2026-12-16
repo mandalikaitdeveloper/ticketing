@@ -21,23 +21,23 @@ describe("permission levels", () => {
     });
 
     test("read keys are view; clean and manage keys are full", () => {
-        expect(permissionLevel("drp:activity-log:read")).toBe("view");
-        expect(permissionLevel("drp:integration:read")).toBe("view");
-        expect(permissionLevel("drp:finished-goods:read")).toBe("view");
-        expect(PERMISSION_LEVELS["drp:finished-goods:read" as keyof typeof PERMISSION_LEVELS]).toBe("view");
-        expect(permissionLevel("drp:warehouse:read")).toBe("view");
-        expect(PERMISSION_LEVELS["drp:warehouse:read" as keyof typeof PERMISSION_LEVELS]).toBe("view");
-        expect(permissionLevel("drp:outlet:read")).toBe("view");
-        expect(PERMISSION_LEVELS["drp:outlet:read" as keyof typeof PERMISSION_LEVELS]).toBe("view");
-        expect(permissionLevel("drp:fg-grouping:read")).toBe("view");
-        expect(PERMISSION_LEVELS["drp:fg-grouping:read" as keyof typeof PERMISSION_LEVELS]).toBe("view");
-        expect(permissionLevel("drp:activity-log:clean")).toBe("full");
-        expect(permissionLevel("drp:integration:manage")).toBe("full");
+        expect(permissionLevel("ticketing:activity-log:read")).toBe("view");
+        expect(permissionLevel("ticketing:integration:read")).toBe("view");
+        expect(permissionLevel("ticketing:finished-goods:read")).toBe("view");
+        expect(PERMISSION_LEVELS["ticketing:finished-goods:read" as keyof typeof PERMISSION_LEVELS]).toBe("view");
+        expect(permissionLevel("ticketing:warehouse:read")).toBe("view");
+        expect(PERMISSION_LEVELS["ticketing:warehouse:read" as keyof typeof PERMISSION_LEVELS]).toBe("view");
+        expect(permissionLevel("ticketing:outlet:read")).toBe("view");
+        expect(PERMISSION_LEVELS["ticketing:outlet:read" as keyof typeof PERMISSION_LEVELS]).toBe("view");
+        expect(permissionLevel("ticketing:fg-grouping:read")).toBe("view");
+        expect(PERMISSION_LEVELS["ticketing:fg-grouping:read" as keyof typeof PERMISSION_LEVELS]).toBe("view");
+        expect(permissionLevel("ticketing:activity-log:clean")).toBe("full");
+        expect(permissionLevel("ticketing:integration:manage")).toBe("full");
     });
 
     test("the default maps read keys to view, daily writes to manage, and the rest to full", () => {
-        expect(defaultPermissionLevel("drp:integration:read")).toBe("view");
-        expect(defaultPermissionLevel("drp:thing:create")).toBe("manage");
-        expect(defaultPermissionLevel("drp:thing:clean")).toBe("full");
+        expect(defaultPermissionLevel("ticketing:integration:read")).toBe("view");
+        expect(defaultPermissionLevel("ticketing:thing:create")).toBe("manage");
+        expect(defaultPermissionLevel("ticketing:thing:clean")).toBe("full");
     });
 });

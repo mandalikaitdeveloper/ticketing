@@ -1,5 +1,5 @@
 import { RotateCcw, Search } from "lucide-react";
-import type { QueryWarehouseListDTO } from "@drp/shared/warehouse/warehouse.schema";
+import type { QueryWarehouseListDTO } from "@ticketing/shared/warehouse/warehouse.schema";
 import { Button } from "@/components/ui/button";
 import { SelectFilter } from "@/components/ui/form/select";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";

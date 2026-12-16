@@ -1,1 +1,1 @@
-export * from "@drp/shared/me/me.schema";
+export * from "@ticketing/shared/me/me.schema";

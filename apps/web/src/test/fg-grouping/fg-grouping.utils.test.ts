@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { ResponseFgGroupingItemDTO } from "@drp/shared/fg-grouping/fg-grouping.schema";
+import type { ResponseFgGroupingItemDTO } from "@ticketing/shared/fg-grouping/fg-grouping.schema";
 import {
     UNGROUPED_LABEL,
     groupTitle,

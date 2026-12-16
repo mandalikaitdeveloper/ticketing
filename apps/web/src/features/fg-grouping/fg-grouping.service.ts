@@ -1,5 +1,5 @@
 import { apiFetch } from "@/lib/api";
-import type { QueryFgGroupingDTO, ResponseFgGroupingListDTO } from "@drp/shared/fg-grouping/fg-grouping.schema";
+import type { QueryFgGroupingDTO, ResponseFgGroupingListDTO } from "@ticketing/shared/fg-grouping/fg-grouping.schema";
 
 const BASE = "/fg-grouping";
 

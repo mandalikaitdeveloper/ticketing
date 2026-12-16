@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import type {
     ResponseFgGroupingItemDTO,
     ResponseFgGroupingMemberDTO,
-} from "@drp/shared/fg-grouping/fg-grouping.schema";
+} from "@ticketing/shared/fg-grouping/fg-grouping.schema";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/table/data";
 import type { DataTableColumnDef } from "@/components/ui/table/table-features";

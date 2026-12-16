@@ -1,10 +1,10 @@
 import { describe, test, expect } from "bun:test";
 import { Hono } from "hono";
-import type { PermissionKey } from "@drp/shared/rbac/permissions";
+import type { PermissionKey } from "@ticketing/shared/rbac/permissions";
 import { requirePerm, requireAnyPerm } from "../../middleware/permission.js";
 
 // @ts-expect-error permission middleware must reject keys outside the shared registry
-requirePerm("drp:integration:mange");
+requirePerm("ticketing:integration:mange");
 import { errorHandler } from "../../middleware/error.handler.js";
 import type { RequestUser } from "../../types/index.js";
 
@@ -14,7 +14,7 @@ import type { RequestUser } from "../../types/index.js";
  * isolation from the auth stack.
  */
 
-function appWith(user: RequestUser | undefined, key: PermissionKey = "drp:integration:read") {
+function appWith(user: RequestUser | undefined, key: PermissionKey = "ticketing:integration:read") {
     const app = new Hono<{ Variables: { user: RequestUser } }>();
     app.onError(errorHandler);
     app.use("*", async (c, next) => {
@@ -46,12 +46,12 @@ const baseUser: RequestUser = {
 
 describe("requirePerm", () => {
     test("403 when user lacks the permission", async () => {
-        const res = await appWith({ ...baseUser, perms: ["drp:activity-log:read"] }).request("/guarded");
+        const res = await appWith({ ...baseUser, perms: ["ticketing:activity-log:read"] }).request("/guarded");
         expect(res.status).toBe(403);
     });
 
     test("200 when user holds the permission", async () => {
-        const res = await appWith({ ...baseUser, perms: ["drp:integration:read"] }).request("/guarded");
+        const res = await appWith({ ...baseUser, perms: ["ticketing:integration:read"] }).request("/guarded");
         expect(res.status).toBe(200);
     });
 
@@ -75,12 +75,12 @@ describe("requirePerm", () => {
 });
 
 describe("requireAnyPerm", () => {
-    const keyA: PermissionKey = "drp:activity-log:clean";
-    const keyB: PermissionKey = "drp:integration:manage";
+    const keyA: PermissionKey = "ticketing:activity-log:clean";
+    const keyB: PermissionKey = "ticketing:integration:manage";
     const keys: PermissionKey[] = [keyA, keyB];
 
     test("403 when user holds neither key", async () => {
-        const res = await appWithAny({ ...baseUser, perms: ["drp:activity-log:read"] }, ...keys).request("/guarded");
+        const res = await appWithAny({ ...baseUser, perms: ["ticketing:activity-log:read"] }, ...keys).request("/guarded");
         expect(res.status).toBe(403);
     });
 

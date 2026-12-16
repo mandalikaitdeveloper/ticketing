@@ -1,6 +1,6 @@
 import { Link, useParams } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import type { ResponseOutletDetailDTO } from "@drp/shared/outlet/outlet.schema";
+import type { ResponseOutletDetailDTO } from "@ticketing/shared/outlet/outlet.schema";
 import { Can } from "@/components/auth/can";
 import { usePageTitle } from "@/components/providers/page-title";
 import { RouteError } from "@/components/route-error";
@@ -73,7 +73,7 @@ function KeyFacts({ outlet }: { outlet: ResponseOutletDetailDTO }) {
 function SupplierName({ supplier }: { supplier: ResponseOutletDetailDTO["suppliers"][number] }) {
     const name = <span className="min-w-0 truncate font-semibold text-foreground">{supplier.name}</span>;
     return (
-        <Can perm={PERMISSIONS.drp.warehouseRead} fallback={name}>
+        <Can perm={PERMISSIONS.ticketing.warehouseRead} fallback={name}>
             <Link
                 to="/warehouse/$slug"
                 params={{ slug: supplier.slug }}

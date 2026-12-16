@@ -1,4 +1,4 @@
-import type { ResponseMeSessionDTO } from "@drp/shared/me/me.schema";
+import type { ResponseMeSessionDTO } from "@ticketing/shared/me/me.schema";
 
 export function makeSession(overrides: Partial<ResponseMeSessionDTO> = {}): ResponseMeSessionDTO {
   return {

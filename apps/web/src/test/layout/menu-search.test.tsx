@@ -255,7 +255,7 @@ describe("menu search dialog", () => {
     });
 
     it("removes revoked permissions before Enter can use a stale selection", async () => {
-        state.permissions = [PERMISSIONS.drp.integrationRead];
+        state.permissions = [PERMISSIONS.ticketing.integrationRead];
         const view = render(<SearchFixture />);
         const { input } = await openSearch();
         search(input, "integrasi");
@@ -272,7 +272,7 @@ describe("menu search dialog", () => {
         const view = render(<SearchFixture />);
         await openSearch();
         expect(screen.queryByRole("option", { name: /^Log Aktivitas/ })).toBeNull();
-        state.permissions = [PERMISSIONS.drp.activityLogRead];
+        state.permissions = [PERMISSIONS.ticketing.activityLogRead];
         view.rerender(<SearchFixture />);
         expect(screen.getByRole("option", { name: "Log Aktivitas Administrasi" })).toBeTruthy();
     });

@@ -8,7 +8,7 @@ import { encryptAccess, decryptRefresh } from "../../lib/paseto.js";
 import prisma from "../../config/prisma.js";
 import { createSessionToken } from "../helpers/session.js";
 import { validate, getValidated } from "../../lib/validator.js";
-import { RequestRefreshSchema, type RequestRefreshDTO } from "@drp/shared/auth/auth.schema";
+import { RequestRefreshSchema, type RequestRefreshDTO } from "@ticketing/shared/auth/auth.schema";
 import { AppError } from "../../lib/errors.js";
 import { rateLimiter, rateLimitBlockKey, rateLimitRequestKey } from "../../middleware/rate.limit.js";
 

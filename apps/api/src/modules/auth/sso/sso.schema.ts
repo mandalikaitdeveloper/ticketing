@@ -1,5 +1,5 @@
 import { z } from "zod";
-export * from "@drp/shared/auth/auth.schema";
+export * from "@ticketing/shared/auth/auth.schema";
 
 // Internal schemas: the login record in Redis and the ID token claims DRP reads. The limits match the
 // SsoSession columns (docs/modules/auth/data.md).

@@ -30,7 +30,7 @@ let readOnlyToken: string;
 beforeAll(async () => {
   superToken = (await createSessionToken({ is_system: true, permissions: ALL_PERMS, email: "superadmin@test.local" })).accessToken;
   noPermToken = (await createSessionToken({ email: "staff@test.local" })).accessToken;
-  readOnlyToken = (await createSessionToken({ permissions: ["drp:activity-log:read"], email: "reader@test.local" })).accessToken;
+  readOnlyToken = (await createSessionToken({ permissions: ["ticketing:activity-log:read"], email: "reader@test.local" })).accessToken;
 });
 
 afterEach(async () => {

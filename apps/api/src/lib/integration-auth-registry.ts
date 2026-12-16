@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { IntegrationClientStatusEnumSchema } from "@drp/shared/enums";
+import { IntegrationClientStatusEnumSchema } from "@ticketing/shared/enums";
 import { redisClient } from "../config/redis.js";
 import { logger } from "./logger.js";
 

@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { ResponseOutletDetailSchema, ResponseOutletSchema } from "@drp/shared/outlet/outlet.schema";
+import { ResponseOutletDetailSchema, ResponseOutletSchema } from "@ticketing/shared/outlet/outlet.schema";
 
-export * from "@drp/shared/outlet/outlet.schema";
+export * from "@ticketing/shared/outlet/outlet.schema";
 
 // Internal schemas of the two ERP outlet reads. They are not part of the DRP wire contract:
 // the service validates one upstream body with them, then maps it to the shared list and detail schemas.

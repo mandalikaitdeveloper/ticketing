@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { Link } from "@tanstack/react-router";
-import type { QueryOutletListDTO, ResponseOutletDTO, ResponseOutletListDTO } from "@drp/shared/outlet/outlet.schema";
+import type { QueryOutletListDTO, ResponseOutletDTO, ResponseOutletListDTO } from "@ticketing/shared/outlet/outlet.schema";
 import { Badge } from "@/components/ui/badge";
 import { DataTable } from "@/components/ui/table/data";
 import { SortableHeader } from "@/components/ui/table/sortable";

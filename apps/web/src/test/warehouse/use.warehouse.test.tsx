@@ -25,7 +25,7 @@ vi.mock("@/features/warehouse/warehouse.service", () => ({
     detail: vi.fn(),
 }));
 
-import type { QueryWarehouseListDTO } from "@drp/shared/warehouse/warehouse.schema";
+import type { QueryWarehouseListDTO } from "@ticketing/shared/warehouse/warehouse.schema";
 import { ApiClientError } from "@/lib/api";
 import { MakeQueryClient } from "@/lib/query";
 import { currentUserAtom } from "@/features/auth/auth.store";
@@ -252,13 +252,13 @@ describe("useWarehouseAccess", () => {
     });
 
     it("allows the warehouse read key, a wildcard, and is_system", () => {
-        expect(access([PERMISSIONS.drp.warehouseRead])).toBe("allowed");
+        expect(access([PERMISSIONS.ticketing.warehouseRead])).toBe("allowed");
         expect(access(["*"])).toBe("allowed");
         expect(access([], { is_system: true })).toBe("allowed");
     });
 
     it("denies a user without the key, even with the finished goods key", () => {
-        expect(access([PERMISSIONS.drp.finishedGoodsRead])).toBe("denied");
+        expect(access([PERMISSIONS.ticketing.finishedGoodsRead])).toBe("denied");
         expect(access([])).toBe("denied");
     });
 });

@@ -2,7 +2,7 @@ import {
     OUTLET_SORT_KEYS,
     QueryOutletListSchema,
     type QueryOutletListDTO,
-} from "@drp/shared/outlet/outlet.schema";
+} from "@ticketing/shared/outlet/outlet.schema";
 import { OUTLET_TYPE_LABELS, type OutletType } from "./outlet.labels";
 
 // ── URL search ──

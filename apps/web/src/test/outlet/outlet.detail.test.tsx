@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ResponseOutletDetailDTO } from "@drp/shared/outlet/outlet.schema";
+import type { ResponseOutletDetailDTO } from "@ticketing/shared/outlet/outlet.schema";
 import { ApiClientError } from "@/lib/api";
 import { currentUserAtom } from "@/features/auth/auth.store";
 import { makeSession } from "@/test/auth/session.fixture";
@@ -76,7 +76,7 @@ const state = (overrides: Partial<DetailState> = {}): DetailState => ({
 const failed = (error: unknown): DetailState => state({ data: undefined, isError: true, error });
 
 // The real permission hooks run: the link gate reads the session of the store.
-const renderPage = (permissions: string[] = [PERMISSIONS.drp.outletRead, PERMISSIONS.drp.warehouseRead]) => {
+const renderPage = (permissions: string[] = [PERMISSIONS.ticketing.outletRead, PERMISSIONS.ticketing.warehouseRead]) => {
     const store = createStore();
     store.set(currentUserAtom, makeSession({ permissions, is_system: false }));
     return render(
@@ -153,13 +153,13 @@ describe("OutletDetailPage supplying warehouses (AC18, AC23, AC24)", () => {
     });
 
     it("links each supplier name to /warehouse/$slug with the warehouse read key (AC23)", () => {
-        renderPage([PERMISSIONS.drp.outletRead, PERMISSIONS.drp.warehouseRead]);
+        renderPage([PERMISSIONS.ticketing.outletRead, PERMISSIONS.ticketing.warehouseRead]);
         expect(screen.getByRole("link", { name: "Gudang Jakarta" }).getAttribute("href")).toBe("/warehouse/gudang-jakarta");
         expect(screen.getByRole("link", { name: "Gudang Bandung" }).getAttribute("href")).toBe("/warehouse/gudang-bandung");
     });
 
     it("shows plain text for the suppliers without the warehouse read key (AC24)", () => {
-        renderPage([PERMISSIONS.drp.outletRead]);
+        renderPage([PERMISSIONS.ticketing.outletRead]);
         expect(screen.getByText("Gudang Jakarta")).toBeTruthy();
         expect(screen.getByText("Gudang Bandung")).toBeTruthy();
         expect(screen.queryByRole("link", { name: /Gudang/ })).toBeNull();

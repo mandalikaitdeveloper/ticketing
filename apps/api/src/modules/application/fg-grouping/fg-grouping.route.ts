@@ -10,7 +10,7 @@ const fgGroupingRoute = new Hono();
 
 fgGroupingRoute.get(
   "/",
-  requirePerm(PERMISSIONS.drp.fgGroupingRead),
+  requirePerm(PERMISSIONS.ticketing.fgGroupingRead),
   validate("query", QueryFgGroupingSchema),
   listFgGroupingHandler
 );

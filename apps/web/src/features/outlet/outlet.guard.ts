@@ -12,7 +12,7 @@ import { PERMISSIONS } from "@/shared/permissions";
  */
 export function requireOutletRead(store: typeof jotaiStore): void {
     try {
-        requirePermission(store, PERMISSIONS.drp.outletRead);
+        requirePermission(store, PERMISSIONS.ticketing.outletRead);
     } catch (error) {
         if (isRedirect(error)) throw new ApiClientError(403, "Anda tidak memiliki izin untuk membuka Outlet.");
         throw error;

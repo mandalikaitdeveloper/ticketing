@@ -1,12 +1,12 @@
 import { createFileRoute, Link, type ErrorComponentProps } from "@tanstack/react-router";
 import { requirePermission } from "@/features/auth/require-permission";
-import { PERMISSIONS } from "@drp/shared/rbac/permissions";
+import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
 import { ApiClientError } from "@/lib/api";
 import { integrationClientQueries } from "@/features/integration-client/integration-client.queries";
 import { IntegrationClientDetail } from "@/features/integration-client/components/integration-client-detail";
 
 export const Route = createFileRoute("/(application)/integration-client/$code")({
-    beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.drp.integrationRead),
+    beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.integrationRead),
     loader: ({ context, params }) => context.queryClient.ensureQueryData(integrationClientQueries.detail(params.code)),
     errorComponent: IntegrationClientError,
     component: IntegrationClientDetailPage,

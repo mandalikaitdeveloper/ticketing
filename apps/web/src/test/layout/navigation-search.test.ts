@@ -40,7 +40,7 @@ describe("navigation catalog", () => {
     });
 
     it("builds only from permission-filtered inputs", () => {
-        const can = (keys: string | string[]) => (Array.isArray(keys) ? keys : [keys]).includes(PERMISSIONS.drp.activityLogRead);
+        const can = (keys: string | string[]) => (Array.isArray(keys) ? keys : [keys]).includes(PERMISSIONS.ticketing.activityLogRead);
         const entries = buildNavigationCatalog(filterSidebarGroups(SIDEBAR_GROUPS, can), filterSidebarItems(ACCOUNT_MENU_ITEMS, can));
         expect(searchNavigation(entries, "log").map(entry => entry.title)).toEqual(["Log Aktivitas"]);
         expect(searchNavigation(entries, "integrasi")).toEqual([]);

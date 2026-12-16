@@ -9,14 +9,14 @@ const finishedGoodsRoute = new Hono();
 
 finishedGoodsRoute.get(
   "/",
-  requirePerm(PERMISSIONS.drp.finishedGoodsRead),
+  requirePerm(PERMISSIONS.ticketing.finishedGoodsRead),
   validate("query", QueryFinishedGoodsListSchema),
   listFinishedGoodsHandler
 );
 
 finishedGoodsRoute.get(
   "/filter-options",
-  requirePerm(PERMISSIONS.drp.finishedGoodsRead),
+  requirePerm(PERMISSIONS.ticketing.finishedGoodsRead),
   listFinishedGoodsFilterOptionsHandler
 );
 

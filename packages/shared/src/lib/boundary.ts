@@ -6,7 +6,7 @@ import { z } from "zod";
  * These are NOT silent coercion: every transform rejects invalid input with a
  * clear error instead of letting `z.coerce` swallow it. They are the single
  * source of truth for "string boundary → strict type" conversions in
- * `@drp/shared` schemas.
+ * `@ticketing/shared` schemas.
  *
  * - `zDate`: wire responses/queries carry dates as ISO strings OR native `Date`
  *   (backend mappers/tests); output is always a `Date`.

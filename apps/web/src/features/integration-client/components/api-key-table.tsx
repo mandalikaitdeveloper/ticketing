@@ -7,7 +7,7 @@ import { ConfirmDialog } from "@/components/ui/dialog/dialog.confirm";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { PERMISSIONS } from "@/shared/permissions";
-import type { ResponseIntegrationApiKeyDTO } from "@drp/shared/integration/client/client.schema";
+import type { ResponseIntegrationApiKeyDTO } from "@ticketing/shared/integration/client/client.schema";
 import { INTEGRATION_API_KEY_STATUS_LABELS } from "../integration-client.labels";
 import { lastUsedLabel, pill } from "./table/columns";
 import { useActionIntegrationClient } from "../use.integration-client";
@@ -49,7 +49,7 @@ export function ApiKeyTable({ code, keys }: { code: string; keys: ResponseIntegr
                         <TableCell className="text-muted-foreground">{dateLabel(key.created_at)} · {key.created_by}</TableCell>
                         <TableCell className="text-right">
                             {key.status === "ACTIVE" && (
-                                <Can perm={PERMISSIONS.drp.integrationManage}>
+                                <Can perm={PERMISSIONS.ticketing.integrationManage}>
                                     <ConfirmDialog
                                         trigger={<Button size="sm" variant="outline" className="text-destructive"><Ban className="mr-1 size-3.5" /> Revoke</Button>}
                                         title="Revoke API key?"

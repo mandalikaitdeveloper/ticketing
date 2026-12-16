@@ -1,5 +1,5 @@
-// FE-only shared types. Enums + HTTP envelope moved to @drp/shared (SP4a) —
-// import them from "@drp/shared" instead.
+// FE-only shared types. Enums + HTTP envelope moved to @ticketing/shared (SP4a) —
+// import them from "@ticketing/shared" instead.
 
 export type ImportPreviewResponseDTO = {
     total: number;

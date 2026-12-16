@@ -1,4 +1,4 @@
-import { QueryWarehouseListSchema, type QueryWarehouseListDTO } from "@drp/shared/warehouse/warehouse.schema";
+import { QueryWarehouseListSchema, type QueryWarehouseListDTO } from "@ticketing/shared/warehouse/warehouse.schema";
 import { WAREHOUSE_TYPE_LABELS, type WarehouseType } from "./warehouse.labels";
 
 // ── URL search ──

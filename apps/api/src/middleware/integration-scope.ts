@@ -1,5 +1,5 @@
 import type { MiddlewareHandler } from "hono";
-import type { IntegrationScopeDTO } from "@drp/shared/integration/scope";
+import type { IntegrationScopeDTO } from "@ticketing/shared/integration/scope";
 import { ForbiddenError } from "../lib/errors.js";
 import type { IntegrationClientContext } from "../types/index.js";
 

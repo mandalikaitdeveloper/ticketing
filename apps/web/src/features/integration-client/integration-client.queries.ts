@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import type { QueryIntegrationClientDTO } from "@drp/shared/integration/client/client.schema";
+import type { QueryIntegrationClientDTO } from "@ticketing/shared/integration/client/client.schema";
 import * as service from "./integration-client.service";
 
 export const INTEGRATION_CLIENT_KEY = "integration-client";

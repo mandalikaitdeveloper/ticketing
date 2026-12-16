@@ -1,4 +1,4 @@
-import type { ResponseOutletSupplierDTO } from "@drp/shared/outlet/outlet.schema";
+import type { ResponseOutletSupplierDTO } from "@ticketing/shared/outlet/outlet.schema";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 

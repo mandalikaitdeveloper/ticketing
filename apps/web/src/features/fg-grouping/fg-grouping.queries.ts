@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import type { QueryFgGroupingDTO } from "@drp/shared/fg-grouping/fg-grouping.schema";
+import type { QueryFgGroupingDTO } from "@ticketing/shared/fg-grouping/fg-grouping.schema";
 import * as fgGroupingService from "./fg-grouping.service";
 
 // Default page size (docs/modules/fg-grouping/ui.md → List loading mode).

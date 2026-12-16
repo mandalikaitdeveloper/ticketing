@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { ResponseFgGroupingItemSchema } from "@drp/shared/fg-grouping/fg-grouping.schema";
+import { ResponseFgGroupingItemSchema } from "@ticketing/shared/fg-grouping/fg-grouping.schema";
 
-export * from "@drp/shared/fg-grouping/fg-grouping.schema";
+export * from "@ticketing/shared/fg-grouping/fg-grouping.schema";
 
 // Internal schema of the ERP forecast-group read. It is not part of the DRP wire contract: the service
 // validates the upstream body with it, then maps it to the shared list schema. The shared item schema is

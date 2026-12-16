@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import type { QueryWarehouseListDTO } from "@drp/shared/warehouse/warehouse.schema";
+import type { QueryWarehouseListDTO } from "@ticketing/shared/warehouse/warehouse.schema";
 import * as warehouseService from "./warehouse.service";
 
 // Default page size (docs/modules/warehouse/ui.md → List loading mode).

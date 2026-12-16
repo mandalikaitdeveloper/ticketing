@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Provider, createStore } from "jotai";
-import type { ResponseIntegrationClientDTO } from "@drp/shared/integration/client/client.schema";
+import type { ResponseIntegrationClientDTO } from "@ticketing/shared/integration/client/client.schema";
 import { ApiClientError } from "@/lib/api";
 
 const updateMock = vi.fn();

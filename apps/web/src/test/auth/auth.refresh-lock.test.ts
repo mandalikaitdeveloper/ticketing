@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { dedupRefresh } from "@/features/auth/auth.refresh-lock";
-import type { ResponseRefreshDTO } from "@drp/shared/auth/auth.schema";
+import type { ResponseRefreshDTO } from "@ticketing/shared/auth/auth.schema";
 
 const tokens: ResponseRefreshDTO = {
   accessToken: "a",

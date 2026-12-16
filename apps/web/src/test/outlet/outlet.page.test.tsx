@@ -2,7 +2,7 @@
 import type { ReactNode } from "react";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import type { QueryOutletListDTO, ResponseOutletDTO, ResponseOutletListDTO } from "@drp/shared/outlet/outlet.schema";
+import type { QueryOutletListDTO, ResponseOutletDTO, ResponseOutletListDTO } from "@ticketing/shared/outlet/outlet.schema";
 import { ApiClientError } from "@/lib/api";
 
 // FQ03: a component test mocks the feature hook module, the boundary below the component.

@@ -1,4 +1,4 @@
-import { SsoErrorReasonSchema } from "@drp/shared/auth/auth.schema";
+import { SsoErrorReasonSchema } from "@ticketing/shared/auth/auth.schema";
 import type { SsoErrorReasonDTO } from "./auth.schema";
 
 export const SSO_ERROR_MESSAGES: Record<SsoErrorReasonDTO, string> = {

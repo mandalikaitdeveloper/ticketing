@@ -22,7 +22,7 @@ test("N1: files in src/modules/** use an approved suffix", async () => {
 }, 120_000);
 
 // N2 — API layer files only live under src/modules/**. The dependency graph
-// also follows @drp/shared; its canonical wire schemas are outside API scope.
+// also follows @ticketing/shared; its canonical wire schemas are outside API scope.
 test("N2: canonical layer files reside only under src/modules/**", async () => {
     for (const suffix of [
         "*.service.ts",

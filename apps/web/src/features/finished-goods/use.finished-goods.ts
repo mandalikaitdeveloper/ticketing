@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
-import type { QueryFinishedGoodsListDTO } from "@drp/shared/finished-goods/finished-goods.schema";
+import type { QueryFinishedGoodsListDTO } from "@ticketing/shared/finished-goods/finished-goods.schema";
 import { currentUserAtom } from "@/features/auth/auth.store";
 import { usePermissions } from "@/features/auth/use.permissions";
 import { PERMISSIONS } from "@/shared/permissions";
@@ -100,7 +100,7 @@ export function useFinishedGoodsAccess(): FinishedGoodsAccess {
     const user = useAtomValue(currentUserAtom);
     const { has } = usePermissions();
     if (!user) return "pending";
-    return has(PERMISSIONS.drp.finishedGoodsRead) ? "allowed" : "denied";
+    return has(PERMISSIONS.ticketing.finishedGoodsRead) ? "allowed" : "denied";
 }
 
 // ── READ ── The previous page stays visible while the next one loads. An error never keeps rows:

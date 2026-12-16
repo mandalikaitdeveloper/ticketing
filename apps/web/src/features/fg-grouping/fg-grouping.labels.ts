@@ -1,4 +1,4 @@
-import { FG_GROUPING_ROLE_VALUES } from "@drp/shared/fg-grouping/fg-grouping.schema";
+import { FG_GROUPING_ROLE_VALUES } from "@ticketing/shared/fg-grouping/fg-grouping.schema";
 import { finishedGoodsStatusLabel } from "@/features/finished-goods/finished-goods.labels";
 
 export type FgGroupingRole = (typeof FG_GROUPING_ROLE_VALUES)[number];

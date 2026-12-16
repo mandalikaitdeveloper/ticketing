@@ -1,12 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { requirePermission } from "@/features/auth/require-permission";
-import { PERMISSIONS } from "@drp/shared/rbac/permissions";
-import { QueryIntegrationClientSchema } from "@drp/shared/integration/client/client.schema";
+import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
+import { QueryIntegrationClientSchema } from "@ticketing/shared/integration/client/client.schema";
 import { integrationClientQueries } from "@/features/integration-client/integration-client.queries";
 import { IntegrationClientList } from "@/features/integration-client/components";
 
 export const Route = createFileRoute("/(application)/integration-client/")({
-    beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.drp.integrationRead),
+    beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.integrationRead),
     validateSearch: (search) => QueryIntegrationClientSchema.parse(search),
     loaderDeps: ({ search }) => ({ search }),
     loader: ({ context, deps }) => context.queryClient.ensureQueryData(integrationClientQueries.list(deps.search)),

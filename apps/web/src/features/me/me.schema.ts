@@ -1,2 +1,2 @@
-// All me schemas are imported from @drp/shared/me/me.schema
+// All me schemas are imported from @ticketing/shared/me/me.schema
 export {};

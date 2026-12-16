@@ -12,7 +12,7 @@ import { PERMISSIONS } from "@/shared/permissions";
  */
 export function requireFgGroupingRead(store: typeof jotaiStore): void {
     try {
-        requirePermission(store, PERMISSIONS.drp.fgGroupingRead);
+        requirePermission(store, PERMISSIONS.ticketing.fgGroupingRead);
     } catch (error) {
         if (isRedirect(error)) throw new ApiClientError(403, "Anda tidak memiliki izin untuk membuka FG Grouping.");
         throw error;

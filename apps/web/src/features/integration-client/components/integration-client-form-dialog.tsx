@@ -8,7 +8,7 @@ import { Form } from "@/components/ui/form/main";
 import { InputForm } from "@/components/ui/form/input";
 import { TextareaForm } from "@/components/ui/form/text.area";
 import { handleApiFormError } from "@/lib/utils/error";
-import type { ResponseIntegrationClientDTO } from "@drp/shared/integration/client/client.schema";
+import type { ResponseIntegrationClientDTO } from "@ticketing/shared/integration/client/client.schema";
 import {
     IntegrationClientFormSchema, formErrorMessage, toIntegrationClientFormValues, toIntegrationClientRequest,
     type IntegrationClientFormValues,

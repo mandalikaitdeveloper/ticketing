@@ -43,13 +43,13 @@ const LIST_DEFAULTS = { page: 1, take: 25, search: undefined, sortBy: "updated_a
 
 describe("warehouse route guard", () => {
     it("converts a denied user into the 403 the route error presents (AC5)", () => {
-        const thrown = thrownBy(() => requireWarehouseRead(storeFor([PERMISSIONS.drp.finishedGoodsRead])));
+        const thrown = thrownBy(() => requireWarehouseRead(storeFor([PERMISSIONS.ticketing.finishedGoodsRead])));
         expect(thrown).toBeInstanceOf(ApiClientError);
         expect((thrown as ApiClientError).status).toBe(403);
     });
 
     it("passes a user with the warehouse read key", () => {
-        expect(() => requireWarehouseRead(storeFor([PERMISSIONS.drp.warehouseRead]))).not.toThrow();
+        expect(() => requireWarehouseRead(storeFor([PERMISSIONS.ticketing.warehouseRead]))).not.toThrow();
     });
 
     it("passes a wildcard super-admin and an is_system account", () => {
@@ -85,7 +85,7 @@ describe("warehouse route guard", () => {
     });
 
     it("lets a permitted user through both beforeLoad guards", () => {
-        const context = { store: storeFor([PERMISSIONS.drp.warehouseRead]), queryClient: { query: vi.fn() } };
+        const context = { store: storeFor([PERMISSIONS.ticketing.warehouseRead]), queryClient: { query: vi.fn() } };
         expect(() => call(listOptions.beforeLoad, { context })).not.toThrow();
         expect(() => call(detailOptions.beforeLoad, { context })).not.toThrow();
     });

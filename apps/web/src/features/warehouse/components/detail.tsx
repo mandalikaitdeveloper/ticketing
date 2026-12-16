@@ -1,6 +1,6 @@
 import { Link, useParams } from "@tanstack/react-router";
 import { ArrowLeft } from "lucide-react";
-import type { ResponseWarehouseDetailDTO } from "@drp/shared/warehouse/warehouse.schema";
+import type { ResponseWarehouseDetailDTO } from "@ticketing/shared/warehouse/warehouse.schema";
 import { Can } from "@/components/auth/can";
 import { usePageTitle } from "@/components/providers/page-title";
 import { RouteError } from "@/components/route-error";
@@ -75,7 +75,7 @@ type OutletNameProps = { outlet: ResponseWarehouseDetailDTO["outlets"][number] }
 function OutletName({ outlet }: OutletNameProps) {
     const name = <span className="min-w-0 truncate font-semibold text-foreground">{outlet.name}</span>;
     return (
-        <Can perm={PERMISSIONS.drp.outletRead} fallback={name}>
+        <Can perm={PERMISSIONS.ticketing.outletRead} fallback={name}>
             <Link
                 to="/outlet/$code"
                 params={{ code: outlet.code }}

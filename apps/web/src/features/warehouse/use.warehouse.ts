@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
-import type { QueryWarehouseListDTO } from "@drp/shared/warehouse/warehouse.schema";
+import type { QueryWarehouseListDTO } from "@ticketing/shared/warehouse/warehouse.schema";
 import { currentUserAtom } from "@/features/auth/auth.store";
 import { usePermissions } from "@/features/auth/use.permissions";
 import { useAuthDenialLatch } from "@/lib/auth-denial";
@@ -90,7 +90,7 @@ export function useWarehouseAccess(): WarehouseAccess {
     const user = useAtomValue(currentUserAtom);
     const { has } = usePermissions();
     if (!user) return "pending";
-    return has(PERMISSIONS.drp.warehouseRead) ? "allowed" : "denied";
+    return has(PERMISSIONS.ticketing.warehouseRead) ? "allowed" : "denied";
 }
 
 // ── READ (list) ── The previous page stays visible while the next one loads. An error never keeps rows:

@@ -1,5 +1,5 @@
 import { RotateCcw, Search } from "lucide-react";
-import type { QueryOutletListDTO } from "@drp/shared/outlet/outlet.schema";
+import type { QueryOutletListDTO } from "@ticketing/shared/outlet/outlet.schema";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { OUTLET_TYPE_FILTER_OPTIONS } from "../outlet.utils";

@@ -561,13 +561,13 @@ describe("useFinishedGoodsAccess", () => {
     });
 
     it("allows the read key, a wildcard, and a system account", () => {
-        expect(accessFor([PERMISSIONS.drp.finishedGoodsRead])).toBe("allowed");
+        expect(accessFor([PERMISSIONS.ticketing.finishedGoodsRead])).toBe("allowed");
         expect(accessFor(["*"])).toBe("allowed");
         expect(accessFor([], { is_system: true })).toBe("allowed");
     });
 
     it("denies a user without the read key", () => {
-        expect(accessFor([PERMISSIONS.drp.activityLogRead])).toBe("denied");
+        expect(accessFor([PERMISSIONS.ticketing.activityLogRead])).toBe("denied");
         expect(accessFor([])).toBe("denied");
     });
 });

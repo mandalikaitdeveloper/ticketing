@@ -1,1 +1,1 @@
-export * from "@drp/shared/activity-log/activity-log.schema";
+export * from "@ticketing/shared/activity-log/activity-log.schema";

@@ -5,7 +5,7 @@ import { id as localeId } from "date-fns/locale";
 import { Eye } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import type { ResponseIntegrationClientDTO } from "@drp/shared/integration/client/client.schema";
+import type { ResponseIntegrationClientDTO } from "@ticketing/shared/integration/client/client.schema";
 import { INTEGRATION_CLIENT_STATUS_LABELS, INTEGRATION_SCOPE_LABELS } from "../../integration-client.labels";
 
 export const pill = "rounded-full border px-2 py-0.5 text-[9px] font-black uppercase tracking-widest";

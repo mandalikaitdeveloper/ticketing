@@ -1,5 +1,5 @@
 import { queryOptions } from "@tanstack/react-query";
-import type { QueryFinishedGoodsListDTO } from "@drp/shared/finished-goods/finished-goods.schema";
+import type { QueryFinishedGoodsListDTO } from "@ticketing/shared/finished-goods/finished-goods.schema";
 import * as finishedGoodsService from "./finished-goods.service";
 
 // Default page size (docs/modules/finished-goods/ui.md → List loading mode).

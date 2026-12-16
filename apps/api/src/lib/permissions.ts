@@ -1,2 +1,2 @@
 // src/lib/permissions.ts
-export * from "@drp/shared/rbac/permissions";
+export * from "@ticketing/shared/rbac/permissions";

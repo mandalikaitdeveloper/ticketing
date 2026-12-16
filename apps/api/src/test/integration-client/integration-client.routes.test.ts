@@ -6,7 +6,7 @@ import { flushRedis } from "../setup.js";
 import { createSessionToken } from "../helpers/session.js";
 import { cleanupIntegrationClients } from "../integration/integration.fixture.js";
 import { INTEGRATION_TEST_ROUTE, INTEGRATION_TEST_SCOPED_ROUTE, integrationTestApp } from "../integration/integration.test-route.js";
-import { ResponseIntegrationClientSchema } from "@drp/shared/integration/client/client.schema";
+import { ResponseIntegrationClientSchema } from "@ticketing/shared/integration/client/client.schema";
 
 const ALL_PERMS = getAllPermissions().map((p) => p.key);
 const SUPER_EMAIL = "ic-route-super@test.local";
@@ -22,10 +22,10 @@ const integrationApp = integrationTestApp();
 beforeAll(async () => {
     // The actor is an SSO session: the token carries the session email and the DRP keys of the ID token.
     superToken = (await createSessionToken({ is_system: true, permissions: ALL_PERMS, email: SUPER_EMAIL })).accessToken;
-    readToken = (await createSessionToken({ permissions: ["drp:integration:read"], email: "ic-read@test.local" })).accessToken;
+    readToken = (await createSessionToken({ permissions: ["ticketing:integration:read"], email: "ic-read@test.local" })).accessToken;
     noneToken = (await createSessionToken({ email: "ic-none@test.local" })).accessToken;
-    manageToken = (await createSessionToken({ permissions: ["drp:integration:manage"], email: "ic-manage@test.local" })).accessToken;
-    activityReadToken = (await createSessionToken({ permissions: ["drp:activity-log:read"], email: "ic-activity@test.local" })).accessToken;
+    manageToken = (await createSessionToken({ permissions: ["ticketing:integration:manage"], email: "ic-manage@test.local" })).accessToken;
+    activityReadToken = (await createSessionToken({ permissions: ["ticketing:activity-log:read"], email: "ic-activity@test.local" })).accessToken;
 });
 beforeEach(async () => { await cleanupIntegrationClients(); await flushRedis(); });
 afterAll(cleanupIntegrationClients);

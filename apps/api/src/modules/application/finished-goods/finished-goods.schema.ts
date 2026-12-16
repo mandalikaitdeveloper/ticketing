@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { ResponseFinishedGoodsFilterOptionsSchema } from "@drp/shared/finished-goods/finished-goods.schema";
+import { ResponseFinishedGoodsFilterOptionsSchema } from "@ticketing/shared/finished-goods/finished-goods.schema";
 
-export * from "@drp/shared/finished-goods/finished-goods.schema";
+export * from "@ticketing/shared/finished-goods/finished-goods.schema";
 
 // Internal schemas of the ERP page and filter option reads. They are not part of the DRP wire contract:
 // the service validates one upstream body with them, then maps it to the shared list and option schemas.

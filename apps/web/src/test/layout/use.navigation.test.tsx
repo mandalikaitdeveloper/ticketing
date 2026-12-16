@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { useNavigation } from "@/components/layout/use.navigation";
 import type { SidebarItemConfig } from "@/components/layout/sidebar.config";
 import { currentUserAtom } from "@/features/auth/auth.store";
-import type { ResponseMeSessionDTO } from "@drp/shared/me/me.schema";
+import type { ResponseMeSessionDTO } from "@ticketing/shared/me/me.schema";
 import { makeSession } from "@/test/auth/session.fixture";
 import { PERMISSIONS } from "@/shared/permissions";
 
@@ -34,7 +34,7 @@ describe("shared navigation visibility", () => {
 
     it("updates visible menus after permission changes", () => {
         const { result, store } = setup(user([]));
-        act(() => store.set(currentUserAtom, user([PERMISSIONS.drp.activityLogRead, PERMISSIONS.drp.integrationRead])));
+        act(() => store.set(currentUserAtom, user([PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.integrationRead])));
         expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url))
             .toEqual(["/", "/integration-client", "/activity-log"]);
         act(() => store.set(currentUserAtom, user([])));

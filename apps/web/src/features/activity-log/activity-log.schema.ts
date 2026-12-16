@@ -1,4 +1,4 @@
-import { LogActivities } from "@drp/shared";
+import { LogActivities } from "@ticketing/shared";
 
 export {
     QueryActivityLogSchema,
@@ -9,7 +9,7 @@ export {
     type RequestActivityLogDTO,
     ResponseActivityLogListSchema,
     type ResponseActivityLogListDTO,
-} from "@drp/shared/activity-log/activity-log.schema";
+} from "@ticketing/shared/activity-log/activity-log.schema";
 
 export const LOG_ACTIVITIES = LogActivities;
 export type LogActivity = (typeof LogActivities)[number];

@@ -8,7 +8,7 @@ import { PERMISSIONS } from "@/shared/permissions";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { DataTable } from "@/components/ui/table/data";
 import { TableSkeleton } from "@/components/ui/usage/table.skeleton";
-import type { ResponseIntegrationClientDTO } from "@drp/shared/integration/client/client.schema";
+import type { ResponseIntegrationClientDTO } from "@ticketing/shared/integration/client/client.schema";
 import { useIntegrationClientTableState, useIntegrationClients } from "../use.integration-client";
 import { IntegrationClientColumns } from "./table/columns";
 import { IntegrationClientFormDialog } from "./integration-client-form-dialog";
@@ -27,7 +27,7 @@ export function IntegrationClientList() {
                     <h1 className="text-2xl font-bold tracking-tight text-foreground">Integrasi API</h1>
                     <p className="text-sm text-muted-foreground">Client server-to-server (POS, Ecommerce) dan API key-nya.</p>
                 </div>
-                <Can perm={PERMISSIONS.drp.integrationManage}>
+                <Can perm={PERMISSIONS.ticketing.integrationManage}>
                     <Button size="sm" className="font-bold shadow-none" onClick={() => setFormOpen(true)}>
                         <Plus className="mr-2 size-4" /> Tambah Client
                     </Button>

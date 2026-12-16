@@ -2,8 +2,8 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// DRP_SCOPE_ROOT lets a failing-run check read a scratch copy under /tmp.
-const ROOT = process.env.DRP_SCOPE_ROOT ?? join(import.meta.dir, "../..");
+// TICKETING_SCOPE_ROOT lets a failing-run check read a scratch copy under /tmp.
+const ROOT = process.env.TICKETING_SCOPE_ROOT ?? join(import.meta.dir, "../..");
 const read = (file: string): string => readFileSync(join(ROOT, file), "utf8");
 
 describe("default ports", () => {

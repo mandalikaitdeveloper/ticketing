@@ -14,7 +14,7 @@ const schema = (code: string): Project =>
 test("F007: passes when FE-only schema is strict", () => {
     const p = schema(
         `import { z } from "zod";
-         import { RequestUnitSchema } from "@drp/shared/master/unit/unit.schema";
+         import { RequestUnitSchema } from "@ticketing/shared/master/unit/unit.schema";
          export const RequestUnitFormSchema = RequestUnitSchema.extend({ confirm: z.string() });`,
     );
     expect(f007.check(p)).toEqual([]);

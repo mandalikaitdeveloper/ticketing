@@ -20,7 +20,7 @@ test("client code is lowercase snake and immutable-safe", () => {
 test("the scope registry is empty, so a client holds no scope", () => {
   expect(RequestIntegrationClientSchema.safeParse({ ...validClient, scopes: [] }).success).toBe(true);
   expect(RequestIntegrationClientSchema.safeParse({ ...validClient, scopes: ["integration:catalog:read"] }).success).toBe(false);
-  expect(RequestIntegrationClientSchema.safeParse({ ...validClient, scopes: ["drp:integration:read"] }).success).toBe(false);
+  expect(RequestIntegrationClientSchema.safeParse({ ...validClient, scopes: ["ticketing:integration:read"] }).success).toBe(false);
 });
 
 test("update body is the partial request without code", () => {

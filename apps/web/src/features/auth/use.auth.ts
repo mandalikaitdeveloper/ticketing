@@ -16,7 +16,7 @@ import {
   isAuthenticatedAtom,
   setTokensAtom,
 } from "./auth.store";
-import type { ResponseRefreshDTO } from "@drp/shared/auth/auth.schema";
+import type { ResponseRefreshDTO } from "@ticketing/shared/auth/auth.schema";
 import type { ResponseLogoutDTO } from "./auth.schema";
 
 /** ACTION — refresh + logout. */

@@ -25,7 +25,7 @@ vi.mock("@/features/outlet/outlet.service", () => ({
     detail: vi.fn(),
 }));
 
-import type { QueryOutletListDTO } from "@drp/shared/outlet/outlet.schema";
+import type { QueryOutletListDTO } from "@ticketing/shared/outlet/outlet.schema";
 import { ApiClientError } from "@/lib/api";
 import { MakeQueryClient } from "@/lib/query";
 import { currentUserAtom } from "@/features/auth/auth.store";
@@ -252,13 +252,13 @@ describe("useOutletAccess", () => {
     });
 
     it("allows the outlet read key, a wildcard, and is_system", () => {
-        expect(access([PERMISSIONS.drp.outletRead])).toBe("allowed");
+        expect(access([PERMISSIONS.ticketing.outletRead])).toBe("allowed");
         expect(access(["*"])).toBe("allowed");
         expect(access([], { is_system: true })).toBe("allowed");
     });
 
     it("denies a user without the key, even with the warehouse key (AC25)", () => {
-        expect(access([PERMISSIONS.drp.warehouseRead])).toBe("denied");
+        expect(access([PERMISSIONS.ticketing.warehouseRead])).toBe("denied");
         expect(access([])).toBe("denied");
     });
 });

@@ -1,5 +1,5 @@
 import type { DataTableColumnDef } from "@/components/ui/table/table-features";
-import type { ResponseFinishedGoodsDTO } from "@drp/shared/finished-goods/finished-goods.schema";
+import type { ResponseFinishedGoodsDTO } from "@ticketing/shared/finished-goods/finished-goods.schema";
 import { Badge } from "@/components/ui/badge";
 import { cn, formatNumber } from "@/lib/utils";
 import { finishedGoodsStatusLabel, type FinishedGoodsStatusTone } from "../../finished-goods.labels";

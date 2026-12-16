@@ -37,13 +37,13 @@ const DEFAULTS = { page: 1, take: 25, search: undefined };
 
 describe("fg-grouping route guard (AC4)", () => {
     it("converts a denied user into the 403 the route error presents", () => {
-        const thrown = thrownBy(() => requireFgGroupingRead(storeFor([PERMISSIONS.drp.warehouseRead])));
+        const thrown = thrownBy(() => requireFgGroupingRead(storeFor([PERMISSIONS.ticketing.warehouseRead])));
         expect(thrown).toBeInstanceOf(ApiClientError);
         expect((thrown as ApiClientError).status).toBe(403);
     });
 
     it("passes a user with the fg-grouping read key", () => {
-        expect(() => requireFgGroupingRead(storeFor([PERMISSIONS.drp.fgGroupingRead]))).not.toThrow();
+        expect(() => requireFgGroupingRead(storeFor([PERMISSIONS.ticketing.fgGroupingRead]))).not.toThrow();
     });
 
     it("passes a wildcard super-admin and an is_system account", () => {
@@ -72,7 +72,7 @@ describe("fg-grouping route guard (AC4)", () => {
     });
 
     it("lets a permitted user through beforeLoad", () => {
-        const context = { store: storeFor([PERMISSIONS.drp.fgGroupingRead]), queryClient: { query: vi.fn() } };
+        const context = { store: storeFor([PERMISSIONS.ticketing.fgGroupingRead]), queryClient: { query: vi.fn() } };
         expect(() => call(options.beforeLoad, { context })).not.toThrow();
     });
 });

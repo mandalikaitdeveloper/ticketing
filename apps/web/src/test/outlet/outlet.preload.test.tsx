@@ -11,7 +11,7 @@ import {
 } from "@tanstack/react-router";
 import { Provider, createStore } from "jotai";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import type { ResponseOutletDetailDTO, ResponseOutletListDTO } from "@drp/shared/outlet/outlet.schema";
+import type { ResponseOutletDetailDTO, ResponseOutletListDTO } from "@ticketing/shared/outlet/outlet.schema";
 import { currentUserAtom } from "@/features/auth/auth.store";
 import { makeSession } from "@/test/auth/session.fixture";
 import { PERMISSIONS } from "@/shared/permissions";
@@ -59,7 +59,7 @@ function renderInRouter(page: ReactNode) {
     const store = createStore();
     store.set(
         currentUserAtom,
-        makeSession({ permissions: [PERMISSIONS.drp.outletRead, PERMISSIONS.drp.warehouseRead], is_system: false }),
+        makeSession({ permissions: [PERMISSIONS.ticketing.outletRead, PERMISSIONS.ticketing.warehouseRead], is_system: false }),
     );
     const rootRoute = createRootRoute({ component: Outlet });
     const startRoute = createRoute({ getParentRoute: () => rootRoute, path: "/start", component: () => page });

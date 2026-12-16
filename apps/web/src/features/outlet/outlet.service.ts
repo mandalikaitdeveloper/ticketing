@@ -3,7 +3,7 @@ import type {
     QueryOutletListDTO,
     ResponseOutletDetailDTO,
     ResponseOutletListDTO,
-} from "@drp/shared/outlet/outlet.schema";
+} from "@ticketing/shared/outlet/outlet.schema";
 
 const BASE = "/outlets";
 

@@ -2,7 +2,7 @@ import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import prisma from "../../config/prisma.js";
 import { redisClient } from "../../config/redis.js";
 import { INTEGRATION_AUTH_GEN_KEY } from "../../lib/integration-auth-registry.js";
-import { ResponseIntegrationClientSchema } from "@drp/shared/integration/client/client.schema";
+import { ResponseIntegrationClientSchema } from "@ticketing/shared/integration/client/client.schema";
 import * as service from "../../modules/application/integration-client/integration-client.service.js";
 import { flushRedis } from "../setup.js";
 import { cleanupIntegrationClients, createIntegrationClientWithKey } from "../integration/integration.fixture.js";

@@ -1,4 +1,4 @@
-import type { OUTLET_TYPE_VALUES } from "@drp/shared/outlet/outlet.schema";
+import type { OUTLET_TYPE_VALUES } from "@ticketing/shared/outlet/outlet.schema";
 
 export type OutletType = (typeof OUTLET_TYPE_VALUES)[number];
 

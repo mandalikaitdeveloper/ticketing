@@ -1,5 +1,5 @@
 {
-    "name": "@drp/api",
+    "name": "@ticketing/api",
     "type": "module",
     "exports": {
         "./client": {
@@ -17,7 +17,7 @@
         "build": "prisma generate && NODE_OPTIONS=--max-old-space-size=4096 tsc -p tsconfig.build.json",
         "test": "bun ../../scripts/check-bun-version.ts && NODE_ENV=test bun test --serial --timeout 60000 --path-ignore-patterns '**/migration/**'",
         "test:migration": "NODE_ENV=test bun test --serial src/test/migration/",
-        "test:setup": "bunx prisma generate && if [ -f .env.test ]; then scripts/prisma-test-target.sh migrate deploy; else DATABASE_URL=\"postgresql://drp@localhost:5432/drp_test?schema=public\" bunx prisma migrate deploy; fi",
+        "test:setup": "bunx prisma generate && if [ -f .env.test ]; then scripts/prisma-test-target.sh migrate deploy; else DATABASE_URL=\"postgresql://ticketing@localhost:5432/ticketing_test?schema=public\" bunx prisma migrate deploy; fi",
         "postman:validate": "bun scripts/sync-postman.ts validate",
         "postman:push": "bun scripts/sync-postman.ts push",
         "check:conventions": "bun scripts/check-conventions.ts",
@@ -28,7 +28,7 @@
         "integration:seed-client": "bun scripts/seed-integration-client.ts"
     },
     "dependencies": {
-        "@drp/shared": "workspace:*",
+        "@ticketing/shared": "workspace:*",
         "@prisma/adapter-pg": "7.10.1",
         "@prisma/client": "7.10.1",
         "bullmq": "6.6.1",

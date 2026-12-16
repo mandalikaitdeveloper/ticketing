@@ -4,7 +4,7 @@ import {
     QueryFinishedGoodsListSchema,
     type QueryFinishedGoodsListDTO,
     type ResponseFinishedGoodsFilterOptionsDTO,
-} from "@drp/shared/finished-goods/finished-goods.schema";
+} from "@ticketing/shared/finished-goods/finished-goods.schema";
 import { formatNumber } from "@/lib/utils";
 import { finishedGoodsStatusLabel } from "./finished-goods.labels";
 

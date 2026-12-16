@@ -3,7 +3,7 @@ import type {
     QueryFinishedGoodsListDTO,
     ResponseFinishedGoodsFilterOptionsDTO,
     ResponseFinishedGoodsListDTO,
-} from "@drp/shared/finished-goods/finished-goods.schema";
+} from "@ticketing/shared/finished-goods/finished-goods.schema";
 
 const BASE = "/finished-goods";
 

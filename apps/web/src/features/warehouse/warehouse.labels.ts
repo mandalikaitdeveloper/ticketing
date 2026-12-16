@@ -1,7 +1,7 @@
 import type {
     WAREHOUSE_STOCK_ROLE_VALUES,
     WAREHOUSE_TYPE_VALUES,
-} from "@drp/shared/warehouse/warehouse.schema";
+} from "@ticketing/shared/warehouse/warehouse.schema";
 
 export type WarehouseType = (typeof WAREHOUSE_TYPE_VALUES)[number];
 

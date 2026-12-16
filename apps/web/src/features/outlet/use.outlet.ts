@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
-import type { QueryOutletListDTO } from "@drp/shared/outlet/outlet.schema";
+import type { QueryOutletListDTO } from "@ticketing/shared/outlet/outlet.schema";
 import { currentUserAtom } from "@/features/auth/auth.store";
 import { usePermissions } from "@/features/auth/use.permissions";
 import { useAuthDenialLatch } from "@/lib/auth-denial";
@@ -94,7 +94,7 @@ export function useOutletAccess(): OutletAccess {
     const user = useAtomValue(currentUserAtom);
     const { has } = usePermissions();
     if (!user) return "pending";
-    return has(PERMISSIONS.drp.outletRead) ? "allowed" : "denied";
+    return has(PERMISSIONS.ticketing.outletRead) ? "allowed" : "denied";
 }
 
 // ── READ (list) ── The previous page stays visible while the next one loads. An error never keeps rows:

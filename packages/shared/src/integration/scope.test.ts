@@ -7,6 +7,6 @@ test("registry is empty", () => {
 
 test("schema and guard reject every value", () => {
   expect(IntegrationScopeSchema.safeParse("integration:catalog:read").success).toBe(false);
-  expect(IntegrationScopeSchema.safeParse("drp:integration:read").success).toBe(false);
+  expect(IntegrationScopeSchema.safeParse("ticketing:integration:read").success).toBe(false);
   expect(isIntegrationScope("integration:catalog:read")).toBe(false);
 });

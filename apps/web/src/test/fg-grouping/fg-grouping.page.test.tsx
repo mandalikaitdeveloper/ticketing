@@ -7,7 +7,7 @@ import type {
     ResponseFgGroupingItemDTO,
     ResponseFgGroupingListDTO,
     ResponseFgGroupingMemberDTO,
-} from "@drp/shared/fg-grouping/fg-grouping.schema";
+} from "@ticketing/shared/fg-grouping/fg-grouping.schema";
 import { ApiClientError } from "@/lib/api";
 
 // FQ03: a component test mocks the feature hook module, the boundary below the component.

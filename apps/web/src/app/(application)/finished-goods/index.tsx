@@ -1,5 +1,5 @@
 import { createFileRoute, redirect, type SearchSchemaInput } from "@tanstack/react-router";
-import type { QueryFinishedGoodsListDTO } from "@drp/shared/finished-goods/finished-goods.schema";
+import type { QueryFinishedGoodsListDTO } from "@ticketing/shared/finished-goods/finished-goods.schema";
 import { TableSkeleton } from "@/components/ui/usage/table.skeleton";
 import { FinishedGoodsPage } from "@/features/finished-goods/components";
 import { FinishedGoodsRouteError } from "@/features/finished-goods/components/route-error";

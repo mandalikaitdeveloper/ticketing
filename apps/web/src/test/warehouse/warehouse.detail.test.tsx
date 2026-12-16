@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ResponseWarehouseDetailDTO } from "@drp/shared/warehouse/warehouse.schema";
+import type { ResponseWarehouseDetailDTO } from "@ticketing/shared/warehouse/warehouse.schema";
 import { ApiClientError } from "@/lib/api";
 import { currentUserAtom } from "@/features/auth/auth.store";
 import { makeSession } from "@/test/auth/session.fixture";
@@ -144,7 +144,7 @@ const renderWithPermissions = (permissions: string[]) => {
 
 describe("WarehouseDetailPage supplied outlets (AC18, AC23, AC24)", () => {
     it("lists each outlet with type, name, code, and priority in the order the API sends (AC18)", () => {
-        renderWithPermissions([PERMISSIONS.drp.warehouseRead, PERMISSIONS.drp.outletRead]);
+        renderWithPermissions([PERMISSIONS.ticketing.warehouseRead, PERMISSIONS.ticketing.outletRead]);
         expect(screen.getByRole("heading", { level: 2, name: "Outlet Yang Disuplai (2)" })).toBeTruthy();
         const items = screen.getAllByRole("listitem");
         expect(items.map((item) => item.textContent)).toEqual([
@@ -154,13 +154,13 @@ describe("WarehouseDetailPage supplied outlets (AC18, AC23, AC24)", () => {
     });
 
     it("links each outlet name to /outlet/$code from outlets[].code with the outlet read key (AC23)", () => {
-        renderWithPermissions([PERMISSIONS.drp.warehouseRead, PERMISSIONS.drp.outletRead]);
+        renderWithPermissions([PERMISSIONS.ticketing.warehouseRead, PERMISSIONS.ticketing.outletRead]);
         expect(screen.getByRole("link", { name: "Alfa" }).getAttribute("href")).toBe("/outlet/OUT-A");
         expect(screen.getByRole("link", { name: "Zeta" }).getAttribute("href")).toBe("/outlet/OUT-Z");
     });
 
     it("shows plain text for the outlet names without the outlet read key (AC24)", () => {
-        renderWithPermissions([PERMISSIONS.drp.warehouseRead]);
+        renderWithPermissions([PERMISSIONS.ticketing.warehouseRead]);
         expect(screen.getByText("Alfa")).toBeTruthy();
         expect(screen.getByText("Zeta")).toBeTruthy();
         expect(screen.queryByRole("link", { name: /Alfa|Zeta/ })).toBeNull();
@@ -168,7 +168,7 @@ describe("WarehouseDetailPage supplied outlets (AC18, AC23, AC24)", () => {
     });
 
     it("keeps the type, code, and priority outside the link", () => {
-        renderWithPermissions([PERMISSIONS.drp.warehouseRead, PERMISSIONS.drp.outletRead]);
+        renderWithPermissions([PERMISSIONS.ticketing.warehouseRead, PERMISSIONS.ticketing.outletRead]);
         expect(screen.getByRole("link", { name: "Alfa" }).textContent).toBe("Alfa");
     });
 

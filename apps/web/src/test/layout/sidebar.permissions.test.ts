@@ -48,22 +48,22 @@ describe("sidebar tree", () => {
             expect.objectContaining({
                 title: "Daftar Produk",
                 url: "/finished-goods",
-                perm: PERMISSIONS.drp.finishedGoodsRead,
+                perm: PERMISSIONS.ticketing.finishedGoodsRead,
             }),
             expect.objectContaining({
                 title: "Gudang",
                 url: "/warehouse",
-                perm: PERMISSIONS.drp.warehouseRead,
+                perm: PERMISSIONS.ticketing.warehouseRead,
             }),
             expect.objectContaining({
                 title: "Outlet",
                 url: "/outlet",
-                perm: PERMISSIONS.drp.outletRead,
+                perm: PERMISSIONS.ticketing.outletRead,
             }),
             expect.objectContaining({
                 title: "FG Grouping",
                 url: "/fg-grouping",
-                perm: PERMISSIONS.drp.fgGroupingRead,
+                perm: PERMISSIONS.ticketing.fgGroupingRead,
             }),
         ]);
         for (const item of group?.items ?? []) expect(item.icon).toBeDefined();
@@ -78,12 +78,12 @@ describe("sidebar tree", () => {
         const groups = filterSidebarGroups(
             SIDEBAR_GROUPS,
             canFrom([
-                PERMISSIONS.drp.activityLogRead,
-                PERMISSIONS.drp.integrationRead,
-                PERMISSIONS.drp.finishedGoodsRead,
-                PERMISSIONS.drp.warehouseRead,
-                PERMISSIONS.drp.outletRead,
-                PERMISSIONS.drp.fgGroupingRead,
+                PERMISSIONS.ticketing.activityLogRead,
+                PERMISSIONS.ticketing.integrationRead,
+                PERMISSIONS.ticketing.finishedGoodsRead,
+                PERMISSIONS.ticketing.warehouseRead,
+                PERMISSIONS.ticketing.outletRead,
+                PERMISSIONS.ticketing.fgGroupingRead,
             ]),
         );
         expect(titlesOf(groups)).toEqual(ALL_TITLES);
@@ -115,57 +115,57 @@ describe("sidebar tree", () => {
     });
 
     it("shows Daftar Produk and its Data master group only for drp:finished-goods:read", () => {
-        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.drp.finishedGoodsRead]));
+        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.finishedGoodsRead]));
         expect(titlesOf(groups)).toEqual(["Dashboard", "Daftar Produk"]);
         expect(labelsOf(groups)).toEqual([undefined, "Data master"]);
     });
 
     it("shows Gudang and its Data master group only for drp:warehouse:read (AC5)", () => {
-        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.drp.warehouseRead]));
+        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.warehouseRead]));
         expect(titlesOf(groups)).toEqual(["Dashboard", "Gudang"]);
         expect(labelsOf(groups)).toEqual([undefined, "Data master"]);
     });
 
     it("hides Gudang for a user with the finished goods key but not the warehouse key (AC5)", () => {
-        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.drp.finishedGoodsRead]));
+        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.finishedGoodsRead]));
         expect(titlesOf(groups)).not.toContain("Gudang");
     });
 
     it("shows Daftar Produk, then Gudang, for a user with both read keys", () => {
         const groups = filterSidebarGroups(
             SIDEBAR_GROUPS,
-            canFrom([PERMISSIONS.drp.finishedGoodsRead, PERMISSIONS.drp.warehouseRead]),
+            canFrom([PERMISSIONS.ticketing.finishedGoodsRead, PERMISSIONS.ticketing.warehouseRead]),
         );
         expect(titlesOf(groups)).toEqual(["Dashboard", "Daftar Produk", "Gudang"]);
         expect(labelsOf(groups)).toEqual([undefined, "Data master"]);
     });
 
     it("shows Outlet and its Data master group only for drp:outlet:read (AC25)", () => {
-        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.drp.outletRead]));
+        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.outletRead]));
         expect(titlesOf(groups)).toEqual(["Dashboard", "Outlet"]);
         expect(labelsOf(groups)).toEqual([undefined, "Data master"]);
     });
 
     it("hides Outlet for a user with the warehouse key but not the outlet key (AC25)", () => {
-        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.drp.warehouseRead]));
+        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.warehouseRead]));
         expect(titlesOf(groups)).toEqual(["Dashboard", "Gudang"]);
     });
 
     it("hides Gudang for a user with the outlet key but not the warehouse key", () => {
-        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.drp.outletRead]));
+        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.outletRead]));
         expect(titlesOf(groups)).not.toContain("Gudang");
     });
 
     it("shows Daftar Produk, Gudang, then Outlet in the Data master order (BR15)", () => {
         const groups = filterSidebarGroups(
             SIDEBAR_GROUPS,
-            canFrom([PERMISSIONS.drp.outletRead, PERMISSIONS.drp.warehouseRead, PERMISSIONS.drp.finishedGoodsRead]),
+            canFrom([PERMISSIONS.ticketing.outletRead, PERMISSIONS.ticketing.warehouseRead, PERMISSIONS.ticketing.finishedGoodsRead]),
         );
         expect(titlesOf(groups)).toEqual(["Dashboard", "Daftar Produk", "Gudang", "Outlet"]);
     });
 
     it("shows FG Grouping and its Data master group only for drp:fg-grouping:read (AC4)", () => {
-        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.drp.fgGroupingRead]));
+        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.fgGroupingRead]));
         expect(titlesOf(groups)).toEqual(["Dashboard", "FG Grouping"]);
         expect(labelsOf(groups)).toEqual([undefined, "Data master"]);
     });
@@ -173,7 +173,7 @@ describe("sidebar tree", () => {
     it("hides FG Grouping for a user with the other Data master keys but not its own (AC4)", () => {
         const groups = filterSidebarGroups(
             SIDEBAR_GROUPS,
-            canFrom([PERMISSIONS.drp.finishedGoodsRead, PERMISSIONS.drp.warehouseRead]),
+            canFrom([PERMISSIONS.ticketing.finishedGoodsRead, PERMISSIONS.ticketing.warehouseRead]),
         );
         expect(titlesOf(groups)).not.toContain("FG Grouping");
         expect(titlesOf(groups)).toEqual(["Dashboard", "Daftar Produk", "Gudang"]);
@@ -182,7 +182,7 @@ describe("sidebar tree", () => {
     it("shows FG Grouping right after Gudang for a user with all three Data master keys", () => {
         const groups = filterSidebarGroups(
             SIDEBAR_GROUPS,
-            canFrom([PERMISSIONS.drp.finishedGoodsRead, PERMISSIONS.drp.warehouseRead, PERMISSIONS.drp.fgGroupingRead]),
+            canFrom([PERMISSIONS.ticketing.finishedGoodsRead, PERMISSIONS.ticketing.warehouseRead, PERMISSIONS.ticketing.fgGroupingRead]),
         );
         expect(titlesOf(groups)).toEqual(["Dashboard", "Daftar Produk", "Gudang", "FG Grouping"]);
     });
@@ -190,7 +190,7 @@ describe("sidebar tree", () => {
     it("hides Data master for the other read keys", () => {
         const groups = filterSidebarGroups(
             SIDEBAR_GROUPS,
-            canFrom([PERMISSIONS.drp.integrationRead, PERMISSIONS.drp.activityLogRead]),
+            canFrom([PERMISSIONS.ticketing.integrationRead, PERMISSIONS.ticketing.activityLogRead]),
         );
         expect(titlesOf(groups)).not.toContain("Daftar Produk");
         expect(titlesOf(groups)).not.toContain("Gudang");
@@ -200,12 +200,12 @@ describe("sidebar tree", () => {
     });
 
     it("shows Integrasi API only for drp:integration:read", () => {
-        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.drp.integrationRead]));
+        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.integrationRead]));
         expect(titlesOf(groups)).toEqual(["Dashboard", "Integrasi API"]);
     });
 
     it("shows Log Aktivitas only for drp:activity-log:read", () => {
-        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.drp.activityLogRead]));
+        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.activityLogRead]));
         expect(titlesOf(groups)).toEqual(["Dashboard", "Log Aktivitas"]);
     });
 
@@ -229,17 +229,17 @@ describe("filterSidebarItems", () => {
         { label: "Section" },
         {
             title: "Branch",
-            perm: PERMISSIONS.drp.activityLogRead,
+            perm: PERMISSIONS.ticketing.activityLogRead,
             items: [
                 { title: "Open child", url: "/open" },
-                { title: "Gated child", url: "/gated", perm: PERMISSIONS.drp.integrationRead },
+                { title: "Gated child", url: "/gated", perm: PERMISSIONS.ticketing.integrationRead },
             ],
         },
-        { title: "Both keys", url: "/both", allOf: [PERMISSIONS.drp.activityLogRead, PERMISSIONS.drp.integrationRead] },
+        { title: "Both keys", url: "/both", allOf: [PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.integrationRead] },
     ];
 
     it("keeps a branch with the children the user may see", () => {
-        const kept = filterSidebarItems(tree, canFrom([PERMISSIONS.drp.activityLogRead]));
+        const kept = filterSidebarItems(tree, canFrom([PERMISSIONS.ticketing.activityLogRead]));
         expect(titlesOf([{ items: kept }])).toEqual(["Branch", "Open child"]);
     });
 
@@ -248,9 +248,9 @@ describe("filterSidebarItems", () => {
     });
 
     it("requires every allOf key in addition to the any-of gate", () => {
-        const one = filterSidebarItems(tree, canFrom([PERMISSIONS.drp.activityLogRead]));
+        const one = filterSidebarItems(tree, canFrom([PERMISSIONS.ticketing.activityLogRead]));
         expect(titlesOf([{ items: one }])).not.toContain("Both keys");
-        const both = filterSidebarItems(tree, canFrom([PERMISSIONS.drp.activityLogRead, PERMISSIONS.drp.integrationRead]));
+        const both = filterSidebarItems(tree, canFrom([PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.integrationRead]));
         expect(titlesOf([{ items: both }])).toContain("Both keys");
     });
 });

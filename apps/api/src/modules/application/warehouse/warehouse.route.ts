@@ -10,14 +10,14 @@ const warehouseRoute = new Hono();
 
 warehouseRoute.get(
   "/",
-  requirePerm(PERMISSIONS.drp.warehouseRead),
+  requirePerm(PERMISSIONS.ticketing.warehouseRead),
   validate("query", QueryWarehouseListSchema),
   listWarehousesHandler
 );
 
 warehouseRoute.get(
   "/:slug",
-  requirePerm(PERMISSIONS.drp.warehouseRead),
+  requirePerm(PERMISSIONS.ticketing.warehouseRead),
   validate("param", ParamWarehouseSchema),
   getWarehouseHandler
 );

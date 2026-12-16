@@ -3,7 +3,7 @@ import { describe, expect, test, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 import type { ReactNode } from "react";
-import type { ResponseIntegrationClientDTO } from "@drp/shared/integration/client/client.schema";
+import type { ResponseIntegrationClientDTO } from "@ticketing/shared/integration/client/client.schema";
 import { currentUserAtom } from "@/features/auth/auth.store";
 
 const client: ResponseIntegrationClientDTO = {
@@ -30,7 +30,7 @@ import { IntegrationClientDetail } from "@/features/integration-client/component
 describe("IntegrationClientDetail", () => {
     test("a read-only user sees the client and no edit button, and no stock outlet or SSO section", async () => {
         const store = createStore();
-        store.set(currentUserAtom, makeSession({ permissions: ["drp:integration:read"] }));
+        store.set(currentUserAtom, makeSession({ permissions: ["ticketing:integration:read"] }));
         render(<Provider store={store}><IntegrationClientDetail code="pos_toko" /></Provider>);
 
         expect(await screen.findByText("POS Toko")).toBeTruthy();

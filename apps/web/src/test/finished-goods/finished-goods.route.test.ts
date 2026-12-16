@@ -39,7 +39,7 @@ const LIST_DEFAULTS = { page: 1, take: 25, search: undefined };
 
 describe("finished goods route guard", () => {
     it("converts a denied user into the 403 the route error presents", () => {
-        const thrown = thrownBy(() => requireFinishedGoodsRead(storeFor([PERMISSIONS.drp.activityLogRead])));
+        const thrown = thrownBy(() => requireFinishedGoodsRead(storeFor([PERMISSIONS.ticketing.activityLogRead])));
         expect(thrown).toBeInstanceOf(ApiClientError);
         expect((thrown as ApiClientError).status).toBe(403);
     });
@@ -59,7 +59,7 @@ describe("finished goods route guard", () => {
     });
 
     it("passes a user with the finished goods read key", () => {
-        expect(() => requireFinishedGoodsRead(storeFor([PERMISSIONS.drp.finishedGoodsRead]))).not.toThrow();
+        expect(() => requireFinishedGoodsRead(storeFor([PERMISSIONS.ticketing.finishedGoodsRead]))).not.toThrow();
     });
 
     it("passes a wildcard super-admin and an is_system account", () => {
@@ -82,7 +82,7 @@ describe("finished goods route guard", () => {
 });
 
 describe("finished goods route legacy cursor redirect", () => {
-    const allowed = { store: storeFor([PERMISSIONS.drp.finishedGoodsRead]), queryClient: { query: vi.fn() } };
+    const allowed = { store: storeFor([PERMISSIONS.ticketing.finishedGoodsRead]), queryClient: { query: vi.fn() } };
 
     it("replaces the URL at page 1 and keeps the valid state of an old bookmark", () => {
         const thrown = thrownBy(() =>

@@ -45,7 +45,7 @@ export function ActivityLogPage() {
                         Riwayat aktivitas sistem (login, perubahan data, pembersihan).
                     </p>
                 </div>
-                <Can perm={PERMISSIONS.drp.activityLogClean}>
+                <Can perm={PERMISSIONS.ticketing.activityLogClean}>
                     <Button
                         variant="outline"
                         onClick={() => setCleanOpen(true)}

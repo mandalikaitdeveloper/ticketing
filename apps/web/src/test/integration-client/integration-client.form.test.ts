@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ApiClientError } from "@/lib/api";
-import type { ResponseIntegrationClientDTO } from "@drp/shared/integration/client/client.schema";
+import type { ResponseIntegrationClientDTO } from "@ticketing/shared/integration/client/client.schema";
 import {
     ApiKeyFormSchema, IntegrationClientFormSchema, formErrorMessage, mapApiKeyErrorPath, toApiKeyRequest,
     toIntegrationClientFormValues, toIntegrationClientRequest,

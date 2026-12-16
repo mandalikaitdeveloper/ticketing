@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import { MapPin } from "lucide-react";
-import type { ResponseWarehouseDTO } from "@drp/shared/warehouse/warehouse.schema";
+import type { ResponseWarehouseDTO } from "@ticketing/shared/warehouse/warehouse.schema";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

@@ -18,7 +18,7 @@ import { Form } from "@/components/ui/form";
 import { InputForm } from "@/components/ui/form/input";
 import { useActionCleanActivityLogs, useCleanStatus } from "../use.activity-log";
 import type { RequestActivityLogDTO } from "../activity-log.schema";
-import { RequestActivityLogSchema } from "@drp/shared/activity-log/activity-log.schema";
+import { RequestActivityLogSchema } from "@ticketing/shared/activity-log/activity-log.schema";
 import { z } from "zod";
 
 const PURGE_CONFIRM = "HAPUS SEMUA";

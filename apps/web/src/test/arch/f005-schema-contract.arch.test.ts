@@ -8,18 +8,18 @@ const check = (path: string, source: string) => {
     return f005.check(project);
 };
 
-describe("F005: shared contracts stay at @drp/shared", () => {
+describe("F005: shared contracts stay at @ticketing/shared", () => {
     test("rejects schema re-exports from a service consumer", () => {
         const violations = check(
             "/repo/src/features/forecast/forecast.service.ts",
             `
-                import { RequestForecastSchema } from "@drp/shared/forecast/forecast.schema";
+                import { RequestForecastSchema } from "@ticketing/shared/forecast/forecast.schema";
                 export { RequestForecastSchema };
             `,
         );
 
         expect(violations.map((violation) => violation.message)).toContain(
-            "Service consumers must import shared schemas directly from @drp/shared, not re-export them",
+            "Service consumers must import shared schemas directly from @ticketing/shared, not re-export them",
         );
     });
 
@@ -27,7 +27,7 @@ describe("F005: shared contracts stay at @drp/shared", () => {
         const violations = check(
             "/repo/src/features/forecast/forecast.service.ts",
             `
-                import type { RequestForecastDTO } from "@drp/shared/forecast/forecast.schema";
+                import type { RequestForecastDTO } from "@ticketing/shared/forecast/forecast.schema";
                 export type RunForecastBody = Pick<RequestForecastDTO, "horizon">;
             `,
         );

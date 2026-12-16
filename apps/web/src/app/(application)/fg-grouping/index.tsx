@@ -1,5 +1,5 @@
 import { createFileRoute, type SearchSchemaInput } from "@tanstack/react-router";
-import type { QueryFgGroupingDTO } from "@drp/shared/fg-grouping/fg-grouping.schema";
+import type { QueryFgGroupingDTO } from "@ticketing/shared/fg-grouping/fg-grouping.schema";
 import { FgGroupingPage } from "@/features/fg-grouping/components";
 import { FgGroupingRouteError } from "@/features/fg-grouping/components/route-error";
 import { FgGroupingListSkeleton } from "@/features/fg-grouping/components/skeleton";

@@ -8,7 +8,7 @@ const checkServiceContractExports = (sf: SourceFile): Violation[] => {
     const violations: Violation[] = [];
     const sharedSchemaImports = new Set(
         sf.getImportDeclarations()
-            .filter((declaration) => declaration.getModuleSpecifierValue().startsWith("@drp/shared/"))
+            .filter((declaration) => declaration.getModuleSpecifierValue().startsWith("@ticketing/shared/"))
             .flatMap((declaration) => declaration.getNamedImports())
             .map((namedImport) => namedImport.getName()),
     );
@@ -20,7 +20,7 @@ const checkServiceContractExports = (sf: SourceFile): Violation[] => {
                 "F005",
                 "error",
                 namedExport,
-                "Service consumers must import shared schemas directly from @drp/shared, not re-export them",
+                "Service consumers must import shared schemas directly from @ticketing/shared, not re-export them",
             ));
         }
     }
@@ -58,7 +58,7 @@ export const f005: ConventionRule = {
                         severity: "warn",
                         file: sf.getFilePath().replace(`${process.cwd()}/`, ""),
                         line: d.getStartLineNumber(),
-                        message: `'${d.getName()}' is defined locally with z.object(...) instead of imported from @drp/shared (SP4 migration debt — see frontend-api-client)`,
+                        message: `'${d.getName()}' is defined locally with z.object(...) instead of imported from @ticketing/shared (SP4 migration debt — see frontend-api-client)`,
                     });
                 }
             }

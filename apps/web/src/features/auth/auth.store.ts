@@ -1,7 +1,7 @@
 // app/src/features/auth/auth.store.ts
 import { atom } from "jotai";
 import { WILDCARD_PERMISSION } from "@/shared/permissions";
-import type { ResponseRefreshDTO } from "@drp/shared/auth/auth.schema";
+import type { ResponseRefreshDTO } from "@ticketing/shared/auth/auth.schema";
 import type { ResponseMeSessionDTO } from "./auth.schema";
 
 export const accessTokenAtom = atom<string | null>(null);

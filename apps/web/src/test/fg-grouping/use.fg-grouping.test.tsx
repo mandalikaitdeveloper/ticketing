@@ -24,7 +24,7 @@ vi.mock("@/features/fg-grouping/fg-grouping.service", () => ({
     list: vi.fn(),
 }));
 
-import type { QueryFgGroupingDTO } from "@drp/shared/fg-grouping/fg-grouping.schema";
+import type { QueryFgGroupingDTO } from "@ticketing/shared/fg-grouping/fg-grouping.schema";
 import { ApiClientError } from "@/lib/api";
 import { MakeQueryClient } from "@/lib/query";
 import { currentUserAtom } from "@/features/auth/auth.store";
@@ -200,13 +200,13 @@ describe("useFgGroupingAccess", () => {
     });
 
     it("allows the fg-grouping read key, a wildcard, and is_system", () => {
-        expect(access([PERMISSIONS.drp.fgGroupingRead])).toBe("allowed");
+        expect(access([PERMISSIONS.ticketing.fgGroupingRead])).toBe("allowed");
         expect(access(["*"])).toBe("allowed");
         expect(access([], { is_system: true })).toBe("allowed");
     });
 
     it("denies a user without the key, even with another read key (AC4)", () => {
-        expect(access([PERMISSIONS.drp.finishedGoodsRead, PERMISSIONS.drp.warehouseRead])).toBe("denied");
+        expect(access([PERMISSIONS.ticketing.finishedGoodsRead, PERMISSIONS.ticketing.warehouseRead])).toBe("denied");
         expect(access([])).toBe("denied");
     });
 });

@@ -11,7 +11,7 @@ export type ApiResponse<T> =
     | { success: true; data: T }
     | { success: false; message: string; code: string };
 
-export type { PaginatedResponse } from "@drp/shared";
+export type { PaginatedResponse } from "@ticketing/shared";
 
 export type IntegrationClientContext = {
     id: string;

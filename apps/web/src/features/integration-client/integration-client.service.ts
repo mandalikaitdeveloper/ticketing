@@ -1,9 +1,9 @@
 import { apiFetch } from "@/lib/api";
-import type { PaginatedResponse } from "@drp/shared";
+import type { PaginatedResponse } from "@ticketing/shared";
 import type {
     QueryIntegrationClientDTO, RequestIntegrationApiKeyDTO, RequestIntegrationClientDTO,
     ResponseIntegrationApiKeyCreatedDTO, ResponseIntegrationClientDTO,
-} from "@drp/shared/integration/client/client.schema";
+} from "@ticketing/shared/integration/client/client.schema";
 
 const BASE = "/integration-clients";
 

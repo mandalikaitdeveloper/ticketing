@@ -1,6 +1,6 @@
 // app/src/features/auth/auth.refresh-lock.ts
 import { isServer } from "@/lib/ssr";
-import type { ResponseRefreshDTO } from "@drp/shared/auth/auth.schema";
+import type { ResponseRefreshDTO } from "@ticketing/shared/auth/auth.schema";
 
 // Client-only per-tab singleton. NOT used on the server: the module instance is
 // shared across concurrent SSR requests, so sharing the in-flight promise would

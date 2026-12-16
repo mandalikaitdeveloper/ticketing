@@ -17,21 +17,21 @@ const activityLogRoute = new Hono();
 
 activityLogRoute.get(
   "/",
-  requirePerm(PERMISSIONS.drp.activityLogRead),
+  requirePerm(PERMISSIONS.ticketing.activityLogRead),
   validate("query", QueryActivityLogSchema),
   listActivityLogsHandler
 );
 
 activityLogRoute.post(
   "/clean",
-  requirePerm(PERMISSIONS.drp.activityLogClean),
+  requirePerm(PERMISSIONS.ticketing.activityLogClean),
   validate("json", RequestActivityLogSchema),
   enqueueCleanHandler
 );
 
 activityLogRoute.get(
   "/clean/:jobId",
-  requirePerm(PERMISSIONS.drp.activityLogClean),
+  requirePerm(PERMISSIONS.ticketing.activityLogClean),
   validate("param", ParamActivityLogSchema),
   cleanStatusHandler
 );

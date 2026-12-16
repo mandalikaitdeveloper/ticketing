@@ -5,7 +5,7 @@ import {
     RequestIntegrationApiKeySchema, RequestIntegrationClientSchema,
     type RequestIntegrationApiKeyDTO, type RequestIntegrationClientDTO,
     type ResponseIntegrationClientDTO,
-} from "@drp/shared/integration/client/client.schema";
+} from "@ticketing/shared/integration/client/client.schema";
 
 // Form menyimpan teks kosong; wire memakai null (konversi di boundary form, bukan coerce).
 // DRP has no integration scope yet, so the form holds no scope control and sends an empty list.

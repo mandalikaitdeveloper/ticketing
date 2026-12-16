@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
-import type { QueryFgGroupingDTO } from "@drp/shared/fg-grouping/fg-grouping.schema";
+import type { QueryFgGroupingDTO } from "@ticketing/shared/fg-grouping/fg-grouping.schema";
 import { currentUserAtom } from "@/features/auth/auth.store";
 import { usePermissions } from "@/features/auth/use.permissions";
 import { useAuthDenialLatch } from "@/lib/auth-denial";
@@ -75,7 +75,7 @@ export function useFgGroupingAccess(): FgGroupingAccess {
     const user = useAtomValue(currentUserAtom);
     const { has } = usePermissions();
     if (!user) return "pending";
-    return has(PERMISSIONS.drp.fgGroupingRead) ? "allowed" : "denied";
+    return has(PERMISSIONS.ticketing.fgGroupingRead) ? "allowed" : "denied";
 }
 
 // ── READ (list) ── The previous page stays visible while the next one loads. An error never keeps rows:

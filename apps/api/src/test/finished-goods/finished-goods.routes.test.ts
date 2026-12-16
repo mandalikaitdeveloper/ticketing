@@ -54,8 +54,8 @@ beforeAll(async () => {
             return respond(req);
         },
     });
-    readerToken = (await createSessionToken({ permissions: ["drp:finished-goods:read"], email: "fg-reader@test.local" })).accessToken;
-    noPermToken = (await createSessionToken({ permissions: ["drp:activity-log:read"], email: "fg-none@test.local" })).accessToken;
+    readerToken = (await createSessionToken({ permissions: ["ticketing:finished-goods:read"], email: "fg-reader@test.local" })).accessToken;
+    noPermToken = (await createSessionToken({ permissions: ["ticketing:activity-log:read"], email: "fg-none@test.local" })).accessToken;
     systemToken = (await createSessionToken({ is_system: true, permissions: [], email: "fg-system@test.local" })).accessToken;
 });
 afterAll(() => { server.stop(true); });

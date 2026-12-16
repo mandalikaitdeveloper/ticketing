@@ -10,7 +10,7 @@ import {
 } from "@tanstack/react-router";
 import { Provider, createStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { ResponseWarehouseDetailDTO } from "@drp/shared/warehouse/warehouse.schema";
+import type { ResponseWarehouseDetailDTO } from "@ticketing/shared/warehouse/warehouse.schema";
 import { currentUserAtom } from "@/features/auth/auth.store";
 import { makeSession } from "@/test/auth/session.fixture";
 import { PERMISSIONS } from "@/shared/permissions";
@@ -56,7 +56,7 @@ function renderDetail() {
     const store = createStore();
     store.set(
         currentUserAtom,
-        makeSession({ permissions: [PERMISSIONS.drp.warehouseRead, PERMISSIONS.drp.outletRead], is_system: false }),
+        makeSession({ permissions: [PERMISSIONS.ticketing.warehouseRead, PERMISSIONS.ticketing.outletRead], is_system: false }),
     );
     const rootRoute = createRootRoute({ component: Outlet });
     const startRoute = createRoute({

@@ -12,7 +12,7 @@ import { PERMISSIONS } from "@/shared/permissions";
  */
 export function requireFinishedGoodsRead(store: typeof jotaiStore): void {
     try {
-        requirePermission(store, PERMISSIONS.drp.finishedGoodsRead);
+        requirePermission(store, PERMISSIONS.ticketing.finishedGoodsRead);
     } catch (error) {
         if (isRedirect(error)) throw new ApiClientError(403, "Anda tidak memiliki izin untuk membuka Daftar Produk.");
         throw error;

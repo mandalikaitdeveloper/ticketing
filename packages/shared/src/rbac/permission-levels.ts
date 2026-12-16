@@ -19,14 +19,14 @@ export function defaultPermissionLevel(key: string): PermissionLevel {
 export const PERMISSION_LEVEL_OVERRIDES: Partial<Record<PermissionKey, { level: PermissionLevel; reason: string }>> = {};
 
 export const PERMISSION_LEVELS = {
-  "drp:activity-log:read": "view",
-  "drp:activity-log:clean": "full",
-  "drp:integration:read": "view",
-  "drp:integration:manage": "full",
-  "drp:finished-goods:read": "view",
-  "drp:warehouse:read": "view",
-  "drp:outlet:read": "view",
-  "drp:fg-grouping:read": "view",
+  "ticketing:activity-log:read": "view",
+  "ticketing:activity-log:clean": "full",
+  "ticketing:integration:read": "view",
+  "ticketing:integration:manage": "full",
+  "ticketing:finished-goods:read": "view",
+  "ticketing:warehouse:read": "view",
+  "ticketing:outlet:read": "view",
+  "ticketing:fg-grouping:read": "view",
 } as const satisfies Record<PermissionKey, PermissionLevel>;
 
 export function permissionLevel(key: string): PermissionLevel {

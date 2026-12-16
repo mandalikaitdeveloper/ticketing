@@ -115,7 +115,7 @@ describe("GET /api/auth/sso/callback", () => {
     });
 
     test("lists app_permissions in GET /api/app/me and is_system as sent (plan AC21)", async () => {
-        const { res } = await loginWith({ claims: { app_permissions: ["drp:integration:read", "unknown:key"], erp_is_system: false } });
+        const { res } = await loginWith({ claims: { app_permissions: ["ticketing:integration:read", "unknown:key"], erp_is_system: false } });
         const refreshToken = cookieValue(res, env.REFRESH_COOKIE_NAME) ?? "";
         const refreshed = await app.request("/api/auth/refresh", {
             method: "POST", headers: { "Content-Type": "application/json", Cookie: `${env.REFRESH_COOKIE_NAME}=${refreshToken}` }, body: "{}",
@@ -126,9 +126,9 @@ describe("GET /api/auth/sso/callback", () => {
 
         expect(me.status).toBe(200);
         const body = (await me.json()).data;
-        expect(body.permissions).toEqual(["drp:integration:read"]);
+        expect(body.permissions).toEqual(["ticketing:integration:read"]);
         expect(body.is_system).toBe(false);
-        expect((await decryptAccess(accessToken)).perms).toEqual(["drp:integration:read"]);
+        expect((await decryptAccess(accessToken)).perms).toEqual(["ticketing:integration:read"]);
     });
 
     test("stores no division or position when ERP sends none", async () => {

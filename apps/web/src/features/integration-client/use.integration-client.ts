@@ -10,7 +10,7 @@ import {
     type QueryIntegrationClientDTO, type RequestIntegrationApiKeyDTO,
     type RequestIntegrationClientDTO,
     type ResponseIntegrationApiKeyCreatedDTO, type ResponseIntegrationClientDTO,
-} from "@drp/shared/integration/client/client.schema";
+} from "@ticketing/shared/integration/client/client.schema";
 import * as integrationClientService from "./integration-client.service";
 import { INTEGRATION_CLIENT_KEY, integrationClientQueries } from "./integration-client.queries";
 

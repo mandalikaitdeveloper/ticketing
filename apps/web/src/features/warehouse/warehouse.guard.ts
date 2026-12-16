@@ -12,7 +12,7 @@ import { PERMISSIONS } from "@/shared/permissions";
  */
 export function requireWarehouseRead(store: typeof jotaiStore): void {
     try {
-        requirePermission(store, PERMISSIONS.drp.warehouseRead);
+        requirePermission(store, PERMISSIONS.ticketing.warehouseRead);
     } catch (error) {
         if (isRedirect(error)) throw new ApiClientError(403, "Anda tidak memiliki izin untuk membuka Gudang.");
         throw error;

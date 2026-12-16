@@ -27,14 +27,14 @@ describe("sidebar navigation", () => {
     });
 
     it("shows Dashboard, Integrasi API, and Log Aktivitas for a user with both keys (AC7)", () => {
-        state.permissions = [PERMISSIONS.drp.activityLogRead, PERMISSIONS.drp.integrationRead];
+        state.permissions = [PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.integrationRead];
         render(<SidebarNav />);
         expect(linkNames()).toEqual(["Dashboard", "Integrasi API", "Log Aktivitas"]);
         expect(screen.getByText("Administrasi")).toBeTruthy();
     });
 
     it("marks only the link of the current path as active", () => {
-        state.permissions = [PERMISSIONS.drp.activityLogRead, PERMISSIONS.drp.integrationRead];
+        state.permissions = [PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.integrationRead];
         state.location = { pathname: "/activity-log", search: {} };
         render(<SidebarNav />);
         const current = screen.getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page");
@@ -43,7 +43,7 @@ describe("sidebar navigation", () => {
 
     it("keeps the group label out of the collapsed rail and calls onNavigate on a click", () => {
         const onNavigate = vi.fn();
-        state.permissions = [PERMISSIONS.drp.activityLogRead];
+        state.permissions = [PERMISSIONS.ticketing.activityLogRead];
         render(<SidebarNav collapsed onNavigate={onNavigate} />);
         expect(screen.queryByText("Administrasi")).toBeNull();
         fireEvent.click(screen.getByRole("link", { name: "Log Aktivitas" }));

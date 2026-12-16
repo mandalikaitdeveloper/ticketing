@@ -1,9 +1,9 @@
 import { RotateCcw, Search } from "lucide-react";
-import { FINISHED_GOODS_GENDER_FILTER_VALUES, FINISHED_GOODS_STATUS_FILTER_VALUES } from "@drp/shared/finished-goods/finished-goods.schema";
+import { FINISHED_GOODS_GENDER_FILTER_VALUES, FINISHED_GOODS_STATUS_FILTER_VALUES } from "@ticketing/shared/finished-goods/finished-goods.schema";
 import type {
     QueryFinishedGoodsListDTO,
     ResponseFinishedGoodsFilterOptionsDTO,
-} from "@drp/shared/finished-goods/finished-goods.schema";
+} from "@ticketing/shared/finished-goods/finished-goods.schema";
 import { Button } from "@/components/ui/button";
 import { SelectFilter } from "@/components/ui/form/select";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";

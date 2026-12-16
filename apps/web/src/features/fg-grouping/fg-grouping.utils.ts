@@ -2,7 +2,7 @@ import {
     QueryFgGroupingSchema,
     type QueryFgGroupingDTO,
     type ResponseFgGroupingItemDTO,
-} from "@drp/shared/fg-grouping/fg-grouping.schema";
+} from "@ticketing/shared/fg-grouping/fg-grouping.schema";
 
 // ── URL search ──
 

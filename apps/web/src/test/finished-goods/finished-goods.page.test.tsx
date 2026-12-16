@@ -7,7 +7,7 @@ import type {
     ResponseFinishedGoodsDTO,
     ResponseFinishedGoodsFilterOptionsDTO,
     ResponseFinishedGoodsListDTO,
-} from "@drp/shared/finished-goods/finished-goods.schema";
+} from "@ticketing/shared/finished-goods/finished-goods.schema";
 import { ApiClientError } from "@/lib/api";
 
 // FQ03: a component test mocks the feature hook module, the boundary below the component.

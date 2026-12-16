@@ -1,4 +1,4 @@
-import { addPeriodMonths, currentPeriodMonth } from "@drp/shared/lib/period-month";
+import { addPeriodMonths, currentPeriodMonth } from "@ticketing/shared/lib/period-month";
 
 export const MONTH_NAMES = [
     "Jan",

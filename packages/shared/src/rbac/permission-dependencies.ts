@@ -3,14 +3,14 @@
 import type { PermissionKey } from "./permissions.js";
 
 export const PERMISSION_PREREQUISITES = {
-  "drp:activity-log:read": [],
-  "drp:activity-log:clean": ["drp:activity-log:read"],
-  "drp:integration:read": [],
-  "drp:integration:manage": ["drp:integration:read"],
-  "drp:finished-goods:read": [],
-  "drp:warehouse:read": [],
-  "drp:outlet:read": [],
-  "drp:fg-grouping:read": [],
+  "ticketing:activity-log:read": [],
+  "ticketing:activity-log:clean": ["ticketing:activity-log:read"],
+  "ticketing:integration:read": [],
+  "ticketing:integration:manage": ["ticketing:integration:read"],
+  "ticketing:finished-goods:read": [],
+  "ticketing:warehouse:read": [],
+  "ticketing:outlet:read": [],
+  "ticketing:fg-grouping:read": [],
 } as const satisfies Record<PermissionKey, readonly PermissionKey[]>;
 
 const PREREQUISITES: Record<string, readonly string[]> = PERMISSION_PREREQUISITES;
