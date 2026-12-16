@@ -40,9 +40,22 @@ Modules: [ticket](../modules/ticket/README.md)
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| RED | T1 | claude:claude-sonnet-5-5 | origin/main → – | `bun run --cwd apps/api test src/test/ticket/ticket.create.files.service.test.ts` (UUID fixed, name `a.png`) | 1 | 1 fail: `Expected to not contain: "a.png"` on key `…258a.png` |
+| GREEN | T1 | claude:claude-sonnet-5-5 | – → f816517 | same command (name `foto-asli-rahasia.png`) | 0 | 26 pass, 0 fail |
+| verify | T1 | claude:claude-sonnet-5-5 | f816517 | `bun run --cwd apps/api typecheck:heap`; `bun run --cwd apps/api check:conventions` | 0 | tsc no output; 0 error, 0 warn |
+| review-CODE r1 | T1 | codex:gpt-6-luna medium | f816517 | `codex exec -s read-only` | 0 | APPROVED, 0 findings; `docs/reviews/2026-12-17-ticket-attachment-name-test-flake-code-branch-r1.md` |
 
 ## Record
 
+Bug: `ticket.create.files.service.test.ts` "a failing delete after a failed insert…" failed about 1 run in 16 with `Expected to not contain: "a.png"`.
+Root cause: the test file name `a.png` can occur in the key `ticket-attachments/<uuid>.png` when the UUID ends in `a` — evidence: `apps/api/src/lib/document-file.ts:80`; the RED run with a fixed UUID `…258a` fails every time.
+Fix: the test fixes `crypto.randomUUID` (restored in `finally`) and uploads `foto-asli-rahasia.png`; it asserts that the name and `rahasia` are not in the rows (f816517). No product code.
+Test: the same test — failed before (deterministic with the fixed UUID), passes after.
+Verification: the test file 26 pass; `typecheck:heap` and `check:conventions` exit 0. The full gate runs in the final verify of the orchestrator; the change is test-only.
+Security: none — checked: test-only diff, no source under `apps/api/src/`, no secret, no dependency.
+Review: `docs/reviews/2026-12-17-ticket-attachment-name-test-flake-code-branch-r1.md`, APPROVED, 0 findings.
+Related risks: none found. Every other negative assertion under `src/test/ticket` and `src/test/lib` uses a text with a non-hex letter; the reviewer found no other case.
+
 QA report: n/a — test-only change
 
-Lessons: PENDING
+Lessons: none — one-test slip; the candidate rule (a negative text assertion must use a value that cannot occur in a random hex key) is in the report.
