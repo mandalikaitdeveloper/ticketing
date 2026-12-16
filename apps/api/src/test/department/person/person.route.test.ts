@@ -8,7 +8,7 @@ import { createSessionToken } from "../../helpers/session.js";
 // Fixture prefix `prt-`: cleanup deletes only these rows.
 const BASE = "/api/app/persons";
 const get = (qs: string, token?: string) => app.request(`${BASE}${qs}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
-const tokens = {} as Record<"admin" | "staff" | "requester" | "norole" | "systemNoKey", string>;
+const tokens = {} as Record<"admin" | "staff" | "requester" | "norole" | "systemNoKey" | "systemKeys", string>;
 
 const clean = async () => {
     await prisma.person.deleteMany({ where: { sub: { startsWith: "prt-sub-" } } });
@@ -23,6 +23,7 @@ beforeAll(async () => {
     tokens.requester = await make("requester", { permissions: [PERMISSIONS.ticketing.roleRequester] });
     tokens.norole = await make("norole", { permissions: [] });
     tokens.systemNoKey = await make("sys", { is_system: true, permissions: [] });
+    tokens.systemKeys = await make("sys-keys", { is_system: true, permissions: [PERMISSIONS.ticketing.roleRequester] });
 });
 
 beforeEach(async () => {
@@ -71,8 +72,8 @@ describe("GET /api/app/persons", () => {
         expect(dept.items.map((item) => item.name)).toEqual(["prt-one"]);
     });
 
-    test("200 for an is_system account without a key (N3)", async () => {
-        expect((await get("?search=prt-", tokens.systemNoKey)).status).toBe(200);
+    test.each([["without a key", "systemNoKey"], ["with a key", "systemKeys"]] as const)("200 for an is_system account %s (N3)", async (_label, who) => {
+        expect((await get("?search=prt-", tokens[who])).status).toBe(200);
     });
 
     test.each(["?unknown=1", "?it_staff=maybe", "?page=0", "?take=101", "?department="])("422 for the query %s (AB1)", async (qs) => {
