@@ -2,7 +2,7 @@
 
 Date: 2026-12-16 · Branch: `refactor/rename-drp-to-ticketing` · Plan: [2026-12-16-rename-drp-to-ticketing](../plans/2026-12-16-rename-drp-to-ticketing.md)
 Modules: none (platform change, [ADR 0011](../architecture/0011-ticketing-foundation.md))
-Head commit: `ffe3864` (rename), Q1 tests `7fdc998` · Team mode: solo · QA holder: Mikael
+Head commit: code head `7fdc998` (the rename up to `ffe3864`, then the Q1 tests). Later commits change only `docs/qa/`, `docs/reviews/`, and `docs/plans/` · Team mode: solo · QA holder: Mikael
 Result: PASS · Sign-off: Mikael, 2026-12-16
 
 ## Environment
@@ -90,4 +90,5 @@ Outside this branch (no dependency version changed): `bun audit` reports 9 advis
 - [x] No high or medium finding is open.
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
-QA sign-off: Mikael (QA, agent claude:claude-opus-5-5), 2026-12-16. Black box sign-off (solo mode): Mikael, 2026-12-16.
+QA sign-off: Mikael (QA, agent claude:claude-opus-5-5), 2026-12-16, for the code head `7fdc998` (BB1–BB18 at `ffe3864`; BB12, BB13, and Q1 re-checked at `7fdc998`).
+Black box sign-off (solo mode): Mikael, 2026-12-16, given at `ffe3864`. The Q1 commit `7fdc998` adds two test files and changes no behavior; the user asked for it after the sign-off.
