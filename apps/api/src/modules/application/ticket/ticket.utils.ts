@@ -1,4 +1,4 @@
-import type { TicketStatusDTO, TicketTypeDTO } from "@ticketing/shared/enums";
+import type { TicketReplyKindDTO, TicketStatusDTO, TicketTypeDTO } from "@ticketing/shared/enums";
 import type { TicketingRole } from "@ticketing/shared/rbac/roles";
 import type { TicketTargetMarkEnumDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { ConflictError } from "../../../lib/errors.js";
@@ -148,8 +148,9 @@ export function targetMark(ticket: TargetMarkInput, now: Date): TicketTargetMark
  * SHA-256 of a reply request: the ticket number of the URL, the text after trim, and the file list in order (flow.md → Post, step 2).
  * The ticket number is part of the hash, so the same key and text on another ticket never replays (AC66, AB27).
  */
-export function replyRequestHash(ticketNumber: number, body: string, files: readonly FileHashPart[]): string {
-    return requestHash([ticketNumber, body.trim(), files]);
+export function replyRequestHash(ticketNumber: number, body: string, files: readonly FileHashPart[], kind: TicketReplyKindDTO = "reply"): string {
+    // A plain reply keeps the S3 digest. Another kind adds one part, so the same key and text under another kind conflicts (S6 flow.md → Idempotency).
+    return requestHash(kind === "reply" ? [ticketNumber, body.trim(), files] : [ticketNumber, body.trim(), files, kind]);
 }
 
 export type CreateHashFields = {

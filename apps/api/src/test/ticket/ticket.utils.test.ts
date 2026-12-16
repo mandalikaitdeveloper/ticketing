@@ -119,6 +119,14 @@ describe("replyRequestHash (AC16, AC66)", () => {
         expect(replyRequestHash(7, "Halo", [file("a.txt", "y")])).not.toBe(base);
         expect(replyRequestHash(7, "Halo", [])).not.toBe(base);
     });
+
+    test("S6: a plain reply keeps the S3 digest, and every other kind gives its own digest", () => {
+        const plain = replyRequestHash(7, "Halo", []);
+
+        expect(replyRequestHash(7, "Halo", [], "reply")).toBe(plain);
+        const kinds = (["question", "solution", "explanation"] as const).map((kind) => replyRequestHash(7, "Halo", [], kind));
+        expect(new Set([plain, ...kinds]).size).toBe(4);
+    });
 });
 
 // The S3 rows reply and remove, keyed by the S5 state. Both are Requester actions that ignore the assignment: a Requester

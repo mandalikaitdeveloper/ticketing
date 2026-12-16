@@ -3,11 +3,21 @@ import type { TicketStatusDTO } from "@ticketing/shared/enums";
 import type { TicketingRole } from "@ticketing/shared/rbac/roles";
 import prisma from "../../../../config/prisma.js";
 import { ConflictError, ForbiddenError } from "../../../../lib/errors.js";
+import { isPrismaUniqueErrorOn } from "../../../../lib/prisma-errors.js";
 import { GetPagination } from "../../../../lib/utils/pagination.js";
-import { DETAIL_SELECT, TX_OPTIONS, requirePerson, searchFilter, staleVersion, ticketNotFound, toTicketDetail } from "../ticket.service.js";
-import { actorKindsOf, allowedActions, targetMark, transition, type ActorKind } from "../ticket.utils.js";
+import { addWorkingDays, workingDayPredicate } from "../../../../lib/working-time.js";
+import {
+    assertFileCount, attachmentRows, checkFiles, discardObjects, fileHashParts, storeFiles, type UploadedFile,
+} from "../internal/attachment.shared.js";
+import { loadHolidayDates } from "../internal/holiday-window.shared.js";
+import { decideStored, findReplyByKey } from "../internal/reply-record.shared.js";
+import type { RequestTicketReplyDTO } from "../reply/reply.schema.js";
+import { DETAIL_SELECT, TX_OPTIONS, readerScope, requirePerson, searchFilter, staleVersion, ticketNotFound, toTicketDetail } from "../ticket.service.js";
+import { actorKindsOf, allowedActions, replyRequestHash, targetMark, transition, type ActorKind, type WorkAction } from "../ticket.utils.js";
 import type { ResponseTicketDTO } from "../ticket.schema.js";
-import type { QueryTicketWorklistDTO, RequestTicketCloseDTO, RequestTicketStartDTO, ResponseTicketWorklistDTO } from "./work.schema.js";
+import type {
+    QueryTicketWorklistDTO, RequestTicketCloseDTO, RequestTicketStartDTO, ResponseTicketWorklistDTO, ResponseTicketWorkResultDTO,
+} from "./work.schema.js";
 
 /**
  * The work of the assignee on own tickets (S6, flow.md): the worklist "Antrean Saya" and the actions of the worker.
@@ -110,13 +120,15 @@ const isItRole = (role: TicketingRole | null): role is "it_staff" | "it_admin" =
  * The IT Staff role locks only a ticket assigned to that person: another ticket gives 404, the same as a missing number (BR3),
  * and no lock is taken on it. The IT Admin role locks any ticket. After the wait for a lock, the read sees the committed version.
  */
-async function lockForWork(tx: Prisma.TransactionClient, number: number, personId: string, role: "it_staff" | "it_admin") {
-    const scope = role === "it_staff" ? Prisma.sql`AND assignee_id = ${personId}` : Prisma.empty;
+async function lockForWork(tx: Prisma.TransactionClient, number: number, personId: string, role: TicketingRole) {
+    const scope = role === "it_admin" ? Prisma.empty
+        : role === "it_staff" ? Prisma.sql`AND assignee_id = ${personId}`
+        : Prisma.sql`AND requester_id = ${personId}`;
     const locked = await tx.$queryRaw<{ number: number }[]>`SELECT number FROM tickets WHERE number = ${number} ${scope} FOR UPDATE`;
     if (locked.length === 0) throw ticketNotFound();
     return tx.ticket.findUniqueOrThrow({
         where: { number },
-        select: { status: true, version: true, assignee_id: true, close_allowed_at: true },
+        select: { status: true, version: true, assignee_id: true, requester_id: true, close_allowed_at: true, first_responded_at: true },
     });
 }
 
@@ -209,3 +221,158 @@ export async function closeTicket(
         return answerOf(updated, person.id, session, now);
     }, TX_OPTIONS);
 }
+
+// ---- The three text actions: request info, resolve, reopen. They post one thread entry through the S3 steps (N4). ----
+
+/** What one text action changes. The rest of the flow is the same for the three (flow.md → Write shape). */
+type TextActionSpec = {
+    action: Extract<WorkAction, "request_info" | "resolve" | "reopen">;
+    /** The thread kind of the entry. */
+    kind: "question" | "solution" | "explanation";
+    /** The history type. */
+    change: "info_requested" | "resolved" | "reopened";
+    /** The actor kind that runs the action. */
+    actor: ActorKind;
+};
+
+const REQUEST_INFO: TextActionSpec = { action: "request_info", kind: "question", change: "info_requested", actor: "worker" };
+const RESOLVE: TextActionSpec = { action: "resolve", kind: "solution", change: "resolved", actor: "worker" };
+const REOPEN: TextActionSpec = { action: "reopen", kind: "explanation", change: "reopened", actor: "requester" };
+
+/** The gate of the service: the worker actions need the real IT Staff key (AB17); reopen needs the Requester role (AC22). */
+function assertSession(spec: TextActionSpec, session: WorkSession): TicketingRole {
+    if (spec.actor === "requester") {
+        if (session.role !== "requester") throw notWorker();
+        return session.role;
+    }
+    if (!isItRole(session.role) || !session.holdsItStaffKey) throw noItStaffKey();
+    return session.role;
+}
+
+/** The answer of a replay or a new post: the detail of the ticket as it is now, with the flag. */
+const withFlag = (detail: ResponseTicketDTO, replayed: boolean): ResponseTicketWorkResultDTO => ({ ...detail, replayed });
+
+/**
+ * Post a question, a solution, or an explanation, and move the ticket (flow.md → Order of checks). Order: the session gate,
+ * the scope (404), the actor kind (403), the replay (200 or 409), the version (409), the validator (409), the file checks
+ * (422 or 413), the puts, then one transaction that repeats the checks from the scope to the validator under the row lock.
+ * Any end without a new row deletes the objects of this request (AB12). The holiday read is one bounded query before the lock.
+ */
+async function postTextAction(
+    spec: TextActionSpec,
+    sub: string,
+    number: number,
+    body: RequestTicketReplyDTO,
+    files: readonly UploadedFile[],
+    session: WorkSession,
+    now: Date,
+): Promise<ResponseTicketWorkResultDTO> {
+    const role = assertSession(spec, session);
+    const person = await requirePerson(sub);
+    assertFileCount(files);
+    const text = body.body.trim();
+    const version = Number(body.version);
+    const key = body.idempotency_key.toLowerCase();
+    const hash = replyRequestHash(number, text, fileHashParts(files), spec.kind);
+    const kindsOf = (row: { requesterId: string; assigneeId: string | null }) =>
+        actorKindsOf({ role, personId: person.id, requesterId: row.requesterId, assigneeId: row.assigneeId, holdsItStaffKey: session.holdsItStaffKey });
+
+    /** A replay answers with the ticket as it is now. `null` means the request is new. A conflict throws 409. */
+    const replayOf = async (db: Prisma.TransactionClient | typeof prisma): Promise<ResponseTicketWorkResultDTO | null> => {
+        const found = decideStored(await findReplyByKey(db, person.id, key), hash, number);
+        if (found === null) return null;
+        const row = await db.ticket.findFirstOrThrow({ where: { number, ...readerScope(role, person.id) }, select: DETAIL_SELECT });
+        return withFlag(answerOf(row, person.id, session, now), true);
+    };
+
+    // Fast path: no write and no lock. The transaction below decides.
+    const ticket = await prisma.ticket.findFirst({
+        where: { number, ...readerScope(role, person.id) }, select: { version: true, status: true, assignee_id: true, requester_id: true },
+    });
+    if (!ticket) throw ticketNotFound();
+    const fastKinds = kindsOf({ requesterId: ticket.requester_id, assigneeId: ticket.assignee_id });
+    if (!fastKinds.includes(spec.actor)) throw notWorker();
+    const early = await replayOf(prisma);
+    if (early) return early;
+    if (ticket.version !== version) throw staleVersion();
+    transition(spec.action, stateOf(ticket), fastKinds);
+
+    const holidays = spec.action === "resolve" ? workingDayPredicate(await loadHolidayDates(now)) : null;
+    const uploaded = await storeFiles(checkFiles(files));
+    const objectKeys = uploaded.map((file) => file.object_key);
+
+    let outcome: ResponseTicketWorkResultDTO;
+    try {
+        outcome = await prisma.$transaction(async (tx) => {
+            const current = await lockForWork(tx, number, person.id, role);
+            const kinds = kindsOf({ requesterId: current.requester_id, assigneeId: current.assignee_id });
+            if (!kinds.includes(spec.actor)) throw notWorker();
+            const replay = await replayOf(tx);
+            if (replay) return replay;
+            if (current.version !== version) throw staleVersion();
+            const status = transition(spec.action, stateOf(current), kinds);
+
+            const nextVersion = current.version + 1;
+            const created = await tx.ticketReply.create({
+                data: {
+                    ticket_number: number, sender_id: person.id, sender_role: role, kind: spec.kind, body: text,
+                    version: nextVersion, idempotency_key: key, request_hash: hash,
+                },
+                select: { id: true },
+            });
+            if (uploaded.length > 0) await tx.ticketAttachment.createMany({ data: attachmentRows(number, created.id, uploaded) });
+
+            // `first_responded_at` is set by the first IT entry only. The row is locked, so a read and a write cannot race (flow.md → Write shape).
+            const firstResponse = current.first_responded_at ?? now;
+            const closeAllowedAt = holidays === null ? null : addWorkingDays(now, 5, holidays);
+            const updated = await tx.ticket.update({
+                where: { number },
+                data: {
+                    status,
+                    version: { increment: 1 },
+                    ...(spec.action === "request_info" ? { waiting_since: now, first_responded_at: firstResponse } : {}),
+                    ...(spec.action === "resolve" ? { resolved_at: now, close_allowed_at: closeAllowedAt, first_responded_at: firstResponse } : {}),
+                    ...(spec.action === "reopen" ? { resolved_at: null, close_allowed_at: null } : {}),
+                },
+                select: DETAIL_SELECT,
+            });
+            await tx.ticketChange.create({
+                data: {
+                    ticket_number: number, type: spec.change, version: nextVersion, actor_id: person.id,
+                    before: { status: current.status },
+                    after: {
+                        status, reply_id: created.id, attachments: uploaded.length,
+                        ...(closeAllowedAt === null ? {} : { close_allowed_at: closeAllowedAt.toISOString() }),
+                    },
+                },
+            });
+            return withFlag(answerOf(updated, person.id, session, now), false);
+        }, TX_OPTIONS);
+    } catch (error) {
+        await discardObjects(objectKeys);
+        // A parallel request with the same key won. Postgres cannot continue a transaction after P2002, so the catch runs
+        // outside it: apply the same replay rule to the winner (E03).
+        if (!isPrismaUniqueErrorOn(error, "idempotency_key")) throw error;
+        const late = await replayOf(prisma);
+        if (!late) throw error;
+        return late;
+    }
+    // The transaction ended on a replay found under the lock: no row was written, so this request's objects go.
+    if (outcome.replayed) await discardObjects(objectKeys);
+    return outcome;
+}
+
+/** Ask the Requester a question and wait for the answer (BR6, T9). */
+export const requestInfo = (
+    sub: string, number: number, body: RequestTicketReplyDTO, files: readonly UploadedFile[], session: WorkSession, now: Date = new Date(),
+) => postTextAction(REQUEST_INFO, sub, number, body, files, session, now);
+
+/** Resolve with a solution and open the grace period of 5 working days (BR7, BR21, T12). */
+export const resolveTicket = (
+    sub: string, number: number, body: RequestTicketReplyDTO, files: readonly UploadedFile[], session: WorkSession, now: Date = new Date(),
+) => postTextAction(RESOLVE, sub, number, body, files, session, now);
+
+/** "Masih bermasalah": the Requester sends an explanation and the ticket goes back to the worker (BR8, T13). */
+export const reopenTicket = (
+    sub: string, number: number, body: RequestTicketReplyDTO, files: readonly UploadedFile[], session: WorkSession, now: Date = new Date(),
+) => postTextAction(REOPEN, sub, number, body, files, session, now);

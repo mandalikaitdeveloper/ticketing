@@ -4,16 +4,16 @@ import { TICKET_ATTACHMENT_KIND_MAP, type ResponseTicketAttachmentDTO } from "@t
 import { env } from "../../../../config/env.js";
 import prisma from "../../../../config/prisma.js";
 import * as s3 from "../../../../lib/s3.js";
-import { ConflictError, NotFoundError } from "../../../../lib/errors.js";
-import { decideReplay } from "../../../../lib/idempotency.js";
+import { NotFoundError } from "../../../../lib/errors.js";
 import { isPrismaUniqueErrorOn } from "../../../../lib/prisma-errors.js";
 import { GetPagination } from "../../../../lib/utils/pagination.js";
 import {
     ATTACHMENT_SELECT, assertFileCount, attachmentRows, checkFiles, discardObjects, fileHashParts, storeFiles, toAttachmentItem,
     type UploadedFile,
 } from "../internal/attachment.shared.js";
+import { REPLY_SELECT, applyReplayRule, findReplyByKey, stateOfRow, toReplyItem } from "../internal/reply-record.shared.js";
 import { TX_OPTIONS, readerScope, requirePerson, staleVersion, ticketNotFound } from "../ticket.service.js";
-import { allowedActions, replyRequestHash, transition, type TicketState } from "../ticket.utils.js";
+import { replyRequestHash, transition, type TicketState } from "../ticket.utils.js";
 import type {
     QueryTicketReplyDTO, RequestTicketAttachmentDeleteDTO, RequestTicketReplyDeleteDTO, RequestTicketReplyDTO,
     ResponseTicketAttachmentLinkDTO, ResponseTicketReplyCreateDTO, ResponseTicketReplyDTO, ResponseTicketReplyListDTO,
@@ -24,66 +24,6 @@ import type {
  * a `FOR UPDATE` on the ticket row scoped by the requester, then in this order the scope, the replay lookup, the version,
  * the validator, and the write. No storage call runs inside a transaction (D03).
  */
-
-const REPLY_SELECT = {
-    id: true,
-    sender_id: true,
-    sender: { select: { name: true } },
-    sender_role: true,
-    kind: true,
-    body: true,
-    created_at: true,
-    deleted_at: true,
-    attachments: { orderBy: { position: "asc" }, select: ATTACHMENT_SELECT },
-} satisfies Prisma.TicketReplySelect;
-
-type ReplyRow = Prisma.TicketReplyGetPayload<{ select: typeof REPLY_SELECT }>;
-
-/**
- * One reply item, mapped from the row (H04). `removable` is true for a live item of the viewer while the validator allows
- * `remove` to the Requester for the ticket state (BR25, BR27). The web shows "Hapus" from it and copies no rule (FA01).
- * Only a plain Requester `reply` is removable (S6 BR17): a question, a solution, an explanation, and an IT reply never are.
- * `role` is the role of the viewer; the write routes of S3 are Requester routes, so it defaults to the Requester.
- */
-export function toReplyItem(row: ReplyRow, viewerId: string, state: TicketState, role: TicketingRole = "requester"): ResponseTicketReplyDTO {
-    const mine = row.sender_id === viewerId && row.kind === "reply" && row.sender_role === "requester"
-        && allowedActions(state, role).includes("remove");
-    return {
-        id: row.id,
-        sender: { name: row.sender.name },
-        sender_role: row.sender_role,
-        kind: row.kind,
-        body: row.body,
-        created_at: row.created_at,
-        deleted_at: row.deleted_at,
-        removable: mine && row.deleted_at === null,
-        attachments: row.attachments.map((item) => toAttachmentItem(item, mine && item.deleted_at === null)),
-    };
-}
-
-const idempotencyConflict = () => new ConflictError("Kunci idempotensi sudah dipakai untuk permintaan lain", "IDEMPOTENCY_CONFLICT");
-
-type StoredReply = { request_hash: string; ticket_number: number } & ReplyRow;
-
-/** The reply of this person with this key, on any ticket. The caller decides with the replay rule (flow.md → Replay rule). */
-const findReplyByKey = (db: Prisma.TransactionClient | typeof prisma, senderId: string, key: string): Promise<StoredReply | null> =>
-    db.ticketReply.findUnique({
-        where: { sender_id_idempotency_key: { sender_id: senderId, idempotency_key: key } },
-        select: { ...REPLY_SELECT, request_hash: true, ticket_number: true },
-    });
-
-type Replayed = { replay: ResponseTicketReplyCreateDTO } | null;
-
-/** Apply the replay rule to a stored reply. A replay gives the answer, a conflict throws 409, no reply gives `null`. */
-function applyReplayRule(stored: StoredReply | null, hash: string, number: number, personId: string, state: TicketState): Replayed {
-    const decision = decideReplay(stored, hash, number);
-    if (decision === "conflict") throw idempotencyConflict();
-    if (decision === "none" || stored === null) return null;
-    return { replay: { ...toReplyItem(stored, personId, state), replayed: true } };
-}
-
-/** The state that the validator reads, from a ticket row: the status and whether an assignee exists (S5, ADR 0015). */
-const stateOfRow = (row: { status: TicketState["status"]; assignee_id: string | null }): TicketState => ({ status: row.status, assigned: row.assignee_id !== null });
 
 /**
  * The ticket row of the caller, locked for the write. No row, or a ticket of another person: 404 (D04, D14).
