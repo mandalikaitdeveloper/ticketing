@@ -1,11 +1,11 @@
 import { z } from "zod";
 import type { TicketAttachmentKindDTO } from "../enums.js";
-import { TicketAttachmentKindEnumSchema, TicketChangeTypeEnumSchema, TicketPriorityEnumSchema, TicketStatusEnumSchema, TicketTypeEnumSchema } from "../enums.js";
-import { zDate, zQueryNumber } from "../lib/boundary.js";
+import { TICKET_PRIORITY, TicketAttachmentKindEnumSchema, TicketChangeTypeEnumSchema, TicketPriorityEnumSchema, TicketStatusEnumSchema, TicketTypeEnumSchema } from "../enums.js";
+import { zDate, zDateTime, zQueryNumber } from "../lib/boundary.js";
 import { rejectUnknownKey } from "../lib/list-query.js";
 
 // Actions the detail offers to its viewer. The status table that decides them stays in the backend (ADR 0013).
-export const TICKET_ACTIONS = ["edit", "cancel", "reply", "remove"] as const;
+export const TICKET_ACTIONS = ["edit", "cancel", "reply", "remove", "assign", "reassign", "reject", "change_type", "change_priority", "change_target"] as const;
 export const TicketActionEnumSchema = z.enum(TICKET_ACTIONS);
 export type TicketActionEnumDTO = z.infer<typeof TicketActionEnumSchema>;
 
@@ -67,6 +67,68 @@ export const RequestTicketCancelSchema = z.strictObject(
 );
 export type RequestTicketCancelDTO = z.input<typeof RequestTicketCancelSchema>;
 
+const AssigneeIdSchema = z.guid({ message: "Staf IT wajib dipilih" });
+const PrioritySchema = z.enum(TICKET_PRIORITY, { message: "Prioritas wajib dipilih" });
+
+// Assign (T6): the three values go together (BR4). The target is the IT Admin's own input, never computed by the server (BR8).
+export const RequestTicketAssignSchema = z.strictObject(
+  {
+    assignee_id: AssigneeIdSchema,
+    priority: PrioritySchema,
+    target_at: z.string({ message: "Target wajib diisi" }).trim().min(1, "Target wajib diisi").pipe(zDateTime),
+    version: VersionSchema,
+  },
+  { error: rejectUnknownField },
+);
+export type RequestTicketAssignDTO = z.input<typeof RequestTicketAssignSchema>;
+
+// Reassign (T8): the priority and the target stay as they are unless sent. The ticket already holds both.
+export const RequestTicketReassignSchema = z.strictObject(
+  {
+    assignee_id: AssigneeIdSchema,
+    priority: PrioritySchema.optional(),
+    target_at: zDateTime.optional(),
+    version: VersionSchema,
+  },
+  { error: rejectUnknownField },
+);
+export type RequestTicketReassignDTO = z.input<typeof RequestTicketReassignSchema>;
+
+export const RequestTicketRejectSchema = z.strictObject(
+  {
+    reason: z.string({ message: "Alasan penolakan wajib diisi" }).trim()
+      .min(1, "Alasan penolakan wajib diisi")
+      .max(1000, "Alasan penolakan maksimal 1000 karakter"),
+    version: VersionSchema,
+  },
+  { error: rejectUnknownField },
+);
+export type RequestTicketRejectDTO = z.input<typeof RequestTicketRejectSchema>;
+
+export const RequestTicketChangeTypeSchema = z.strictObject(
+  {
+    type: TypeSchema,
+    category_id: CategoryIdSchema,
+    version: VersionSchema,
+  },
+  { error: rejectUnknownField },
+);
+export type RequestTicketChangeTypeDTO = z.input<typeof RequestTicketChangeTypeSchema>;
+
+// F-14: one of the priority and the target at least. A request with a target is checked as change_target (ADR 0015 decision 8).
+export const RequestTicketChangePrioritySchema = z.strictObject(
+  {
+    priority: PrioritySchema.optional(),
+    target_at: zDateTime.optional(),
+    version: VersionSchema,
+  },
+  { error: rejectUnknownField },
+).refine((body) => body.priority !== undefined || body.target_at !== undefined, {
+  message: "Isi prioritas atau target",
+  path: ["priority"],
+});
+export type RequestTicketChangePriorityDTO = z.input<typeof RequestTicketChangePrioritySchema>;
+
 // The ticket is named by its number in every path (L048).
 export const ParamTicketSchema = z.object({
   number: zQueryNumber.pipe(z.number({ message: "Nomor tiket tidak valid" }).int("Nomor tiket tidak valid").min(1, "Nomor tiket tidak valid")),
@@ -84,6 +146,38 @@ export const QueryTicketSchema = z.strictObject(
   { error: rejectUnknownKey },
 );
 export type QueryTicketDTO = z.infer<typeof QueryTicketSchema>;
+
+// The IT Admin queue (api.md → List query). `status` has no default here: the service applies `new` in the view `unassigned`.
+const UNASSIGNED_STATUSES: readonly string[] = ["new", "rejected", "cancelled"];
+export const TICKET_QUEUE_VIEWS = ["unassigned", "assigned"] as const;
+export const QueryTicketAssignmentSchema = z.strictObject(
+  {
+    view: z.enum(TICKET_QUEUE_VIEWS).default("unassigned"),
+    search: z.string().trim().max(100, "Pencarian maksimal 100 karakter").optional(),
+    status: TicketStatusEnumSchema.optional(),
+    type: TicketTypeEnumSchema.optional(),
+    priority: TicketPriorityEnumSchema.optional(),
+    assignee_id: z.guid({ message: "Staf IT tidak valid" }).optional(),
+    page: zQueryNumber.pipe(z.number().int().min(1)).default(1),
+    take: zQueryNumber.pipe(z.number().int().min(1).max(100)).default(20),
+  },
+  { error: rejectUnknownKey },
+).superRefine((query, ctx) => {
+  if (query.view === "assigned") return;
+  if (query.priority !== undefined) ctx.addIssue({ code: "custom", message: "Prioritas hanya berlaku di tampilan Sudah Ditugaskan", path: ["priority"] });
+  if (query.assignee_id !== undefined) ctx.addIssue({ code: "custom", message: "Staf IT hanya berlaku di tampilan Sudah Ditugaskan", path: ["assignee_id"] });
+  if (query.status !== undefined && !UNASSIGNED_STATUSES.includes(query.status)) {
+    ctx.addIssue({ code: "custom", message: "Status ini tidak berlaku di tampilan Belum Ditugaskan", path: ["status"] });
+  }
+});
+export type QueryTicketAssignmentDTO = z.infer<typeof QueryTicketAssignmentSchema>;
+
+// The proposal read: one priority for the ticket of the path (api.md → Target proposal).
+export const QueryTicketTargetSuggestionSchema = z.strictObject(
+  { priority: PrioritySchema },
+  { error: rejectUnknownKey },
+);
+export type QueryTicketTargetSuggestionDTO = z.infer<typeof QueryTicketTargetSuggestionSchema>;
 
 export const QueryTicketChangeSchema = z.strictObject(
   {
@@ -119,6 +213,9 @@ export const ResponseTicketSchema = z.object({
   category: z.object({ id: z.string(), name: z.string(), is_active: z.boolean() }).strict(),
   department: z.object({ slug: z.string(), display_name: z.string().nullable() }).strict().nullable(),
   requester: z.object({ id: z.string(), name: z.string() }).strict(),
+  assignee: z.object({ id: z.string(), name: z.string() }).strict().nullable(),
+  // The text of the history row `rejected`. Null unless the status is `rejected`.
+  reject_reason: z.string().nullable(),
   priority: TicketPriorityEnumSchema.nullable(),
   target_at: zDate.nullable(),
   version: z.number().int().positive(),
@@ -142,6 +239,41 @@ export const ResponseTicketItemSchema = z.object({
   updated_at: zDate,
 }).strict();
 export type ResponseTicketItemDTO = z.infer<typeof ResponseTicketItemSchema>;
+
+// One queue row. No description, no requester id, no assignee id beyond the reference (H04).
+export const ResponseTicketAssignmentItemSchema = z.object({
+  number: z.number().int().positive(),
+  title: z.string(),
+  status: TicketStatusEnumSchema,
+  type: TicketTypeEnumSchema,
+  priority: TicketPriorityEnumSchema.nullable(),
+  target_at: zDate.nullable(),
+  assignee: z.object({ id: z.string(), name: z.string() }).strict().nullable(),
+  requester: z.object({ name: z.string() }).strict(),
+  department: z.object({ slug: z.string(), display_name: z.string().nullable() }).strict().nullable(),
+  version: z.number().int().positive(),
+  allowed_actions: z.array(TicketActionEnumSchema),
+  created_at: zDate,
+  updated_at: zDate,
+}).strict();
+export type ResponseTicketAssignmentItemDTO = z.infer<typeof ResponseTicketAssignmentItemSchema>;
+
+export const ResponseTicketAssignmentListSchema = z.object({
+  items: z.array(ResponseTicketAssignmentItemSchema),
+  total: z.number().int().nonnegative(),
+  page: z.number().int().positive(),
+  take: z.number().int().positive(),
+  query: QueryTicketAssignmentSchema,
+});
+export type ResponseTicketAssignmentListDTO = z.infer<typeof ResponseTicketAssignmentListSchema>;
+
+// `suggested_at` is null for a `project` ticket (AC21). The answer still names the hours.
+export const ResponseTicketTargetSuggestionSchema = z.object({
+  priority: TicketPriorityEnumSchema,
+  hours: z.number().int().positive(),
+  suggested_at: zDate.nullable(),
+}).strict();
+export type ResponseTicketTargetSuggestionDTO = z.infer<typeof ResponseTicketTargetSuggestionSchema>;
 
 export const ResponseTicketListSchema = z.object({
   items: z.array(ResponseTicketItemSchema),

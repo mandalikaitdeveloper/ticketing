@@ -26,6 +26,8 @@ export const ResponsePersonSchema = z.object({
   role: z.enum(TICKETING_ROLES).nullable(),
   department: z.object({ slug: z.string(), display_name: z.string().nullable() }).strict().nullable(),
   last_login_at: zDate,
+  // Tickets of this person as assignee in an open status (TICKET_OPEN_STATUSES). Derived, never stored (A7).
+  open_tickets: z.number().int().nonnegative(),
 }).strict();
 export type ResponsePersonDTO = z.infer<typeof ResponsePersonSchema>;
 

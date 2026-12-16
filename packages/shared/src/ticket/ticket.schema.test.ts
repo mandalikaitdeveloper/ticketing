@@ -1,18 +1,27 @@
 import { describe, expect, test } from "bun:test";
-import { TICKET_ATTACHMENT_KIND, TICKET_CHANGE_TYPE, TICKET_PRIORITY, TICKET_SENDER_ROLE, TICKET_STATUS, TICKET_TYPE } from "../enums.js";
+import { TICKET_ATTACHMENT_KIND, TICKET_CHANGE_TYPE, TICKET_OPEN_STATUSES, TICKET_PRIORITY, TICKET_SENDER_ROLE, TICKET_STATUS, TICKET_TYPE } from "../enums.js";
 import {
+  QueryTicketAssignmentSchema,
   QueryTicketChangeSchema,
   QueryTicketSchema,
+  QueryTicketTargetSuggestionSchema,
   ParamTicketSchema,
+  RequestTicketAssignSchema,
   RequestTicketCancelSchema,
+  RequestTicketChangePrioritySchema,
+  RequestTicketChangeTypeSchema,
   RequestTicketCreateSchema,
   RequestTicketEditSchema,
+  RequestTicketReassignSchema,
+  RequestTicketRejectSchema,
+  ResponseTicketAssignmentListSchema,
   ResponseTicketAttachmentSchema,
   ResponseTicketCategoryListSchema,
   ResponseTicketChangeListSchema,
   ResponseTicketCreateSchema,
   ResponseTicketListSchema,
   ResponseTicketSchema,
+  ResponseTicketTargetSuggestionSchema,
   TICKET_ACTIONS,
   TICKET_ATTACHMENT_KIND_MAP,
   TICKET_ATTACHMENT_MAX_BYTES,
@@ -30,8 +39,15 @@ describe("enum lists", () => {
     expect([...TICKET_STATUS]).toEqual(["new", "in_progress", "waiting_requester", "resolved", "closed", "rejected", "cancelled"]);
     expect([...TICKET_TYPE]).toEqual(["incident", "service", "access", "project"]);
     expect([...TICKET_PRIORITY]).toEqual(["high", "medium", "low"]);
-    expect([...TICKET_CHANGE_TYPE]).toEqual(["created", "edited", "cancelled", "replied", "reply_deleted", "attachment_deleted"]);
-    expect([...TICKET_ACTIONS]).toEqual(["edit", "cancel", "reply", "remove"]);
+    expect([...TICKET_CHANGE_TYPE]).toEqual([
+      "created", "edited", "cancelled", "replied", "reply_deleted", "attachment_deleted",
+      "assigned", "reassigned", "rejected", "reclassified", "reprioritized",
+    ]);
+    expect([...TICKET_ACTIONS]).toEqual([
+      "edit", "cancel", "reply", "remove",
+      "assign", "reassign", "reject", "change_type", "change_priority", "change_target",
+    ]);
+    expect([...TICKET_OPEN_STATUSES]).toEqual(["new", "in_progress", "waiting_requester"]);
     expect([...TICKET_ATTACHMENT_KIND]).toEqual(["pdf", "jpg", "png", "txt"]);
     expect([...TICKET_SENDER_ROLE]).toEqual(["requester", "it_staff", "it_admin"]);
   });
@@ -168,6 +184,7 @@ describe("answers", () => {
     category: { id: CATEGORY, name: "Aplikasi", is_active: true },
     department: { slug: "gudang", display_name: null },
     requester: { id: "p1", name: "Rina" },
+    assignee: null, reject_reason: null,
     priority: null, target_at: null, version: 1, allowed_actions: ["edit", "cancel", "reply", "remove"], attachments: [], created_at: at, updated_at: at,
   };
 
@@ -260,6 +277,7 @@ describe("ResponseTicketAttachmentSchema", () => {
       number: 1, title: "t", description: "d", status: "new", type: "incident",
       category: { id: CATEGORY, name: "Aplikasi", is_active: true },
       department: null, requester: { id: "p1", name: "Rina" },
+      assignee: null, reject_reason: null,
       priority: null, target_at: null, version: 1, allowed_actions: ["reply"], created_at: at, updated_at: at,
     };
     expect(ResponseTicketSchema.safeParse({ ...detail, attachments: [live, live, live] }).success).toBe(true);
@@ -273,5 +291,226 @@ describe("the create text schema (N5)", () => {
     const result = RequestTicketCreateSchema.safeParse({ ...create, files: [] });
     expect(result.success).toBe(false);
     expect(messages(result)).toContain("Field tidak dikenal");
+  });
+});
+
+const PERSON = "7a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+const OFFSET_TARGET = "2026-12-17T17:00:00+07:00";
+
+describe("RequestTicketAssignSchema (AC11, AC17, AC19)", () => {
+  const assign = { assignee_id: PERSON, priority: "high" as const, target_at: OFFSET_TARGET, version: 1 };
+
+  test("accepts the four fields and turns the target into a Date", () => {
+    const parsed = RequestTicketAssignSchema.parse(assign);
+    expect(parsed.target_at).toEqual(new Date("2026-12-17T10:00:00Z"));
+    expect(parsed.priority).toBe("high");
+    expect(RequestTicketAssignSchema.safeParse({ ...assign, target_at: "2026-12-17T10:00:00Z" }).success).toBe(true);
+  });
+
+  test("gives one message for each empty field (AC11)", () => {
+    const result = RequestTicketAssignSchema.safeParse({});
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((i) => i.path[0]).sort()).toEqual(["assignee_id", "priority", "target_at", "version"]);
+    const blank = RequestTicketAssignSchema.safeParse({ ...assign, assignee_id: "", priority: "", target_at: "" });
+    expect(blank.error?.issues.map((i) => i.path[0]).sort()).toEqual(["assignee_id", "priority", "target_at"]);
+    expect(messages(blank)).toContain("Staf IT wajib dipilih");
+    expect(messages(blank)).toContain("Prioritas wajib dipilih");
+    expect(messages(blank)).toContain("Target wajib diisi");
+  });
+
+  test("refuses a priority outside the three values (AC17)", () => {
+    expect(RequestTicketAssignSchema.safeParse({ ...assign, priority: "urgent" }).success).toBe(false);
+    for (const priority of TICKET_PRIORITY) expect(RequestTicketAssignSchema.safeParse({ ...assign, priority }).success).toBe(true);
+  });
+
+  test("refuses a target without an offset and a date only (AC19, AB10, AB17)", () => {
+    for (const bad of ["2026-12-17", "2026-12-17T10:00:00", "17/12/2026", 1, null]) {
+      expect(RequestTicketAssignSchema.safeParse({ ...assign, target_at: bad }).success).toBe(false);
+    }
+  });
+
+  test("needs a version of 1 or more (AC49)", () => {
+    const { version: _v, ...withoutVersion } = assign;
+    expect(RequestTicketAssignSchema.safeParse(withoutVersion).success).toBe(false);
+    for (const version of [0, 1.5, "1", null]) expect(RequestTicketAssignSchema.safeParse({ ...assign, version }).success).toBe(false);
+  });
+
+  test("refuses status, requester, and number as request keys (AB2)", () => {
+    for (const extra of [{ status: "in_progress" }, { requester_id: "x" }, { number: 1 }, { idempotency_key: KEY }]) {
+      const result = RequestTicketAssignSchema.safeParse({ ...assign, ...extra });
+      expect(result.success).toBe(false);
+      expect(messages(result)).toContain("Field tidak dikenal");
+    }
+  });
+});
+
+describe("RequestTicketReassignSchema", () => {
+  const reassign = { assignee_id: PERSON, version: 2 };
+
+  test("needs the staff and the version, and takes a priority and a target as options", () => {
+    expect(RequestTicketReassignSchema.parse(reassign)).toEqual(reassign);
+    const full = RequestTicketReassignSchema.parse({ ...reassign, priority: "low", target_at: OFFSET_TARGET });
+    expect(full.priority).toBe("low");
+    expect(full.target_at).toEqual(new Date("2026-12-17T10:00:00Z"));
+    const result = RequestTicketReassignSchema.safeParse({});
+    expect(result.error?.issues.map((i) => i.path[0]).sort()).toEqual(["assignee_id", "version"]);
+  });
+
+  test("refuses a bad priority, a target without an offset, and an unknown key (AB2)", () => {
+    expect(RequestTicketReassignSchema.safeParse({ ...reassign, priority: "urgent" }).success).toBe(false);
+    expect(RequestTicketReassignSchema.safeParse({ ...reassign, target_at: "2026-12-17T10:00:00" }).success).toBe(false);
+    expect(RequestTicketReassignSchema.safeParse({ ...reassign, status: "new" }).success).toBe(false);
+  });
+});
+
+describe("RequestTicketRejectSchema (AC32)", () => {
+  test("accepts a reason of 1 to 1000 characters after trim (A4)", () => {
+    expect(RequestTicketRejectSchema.parse({ reason: "  Di luar lingkup  ", version: 1 })).toEqual({ reason: "Di luar lingkup", version: 1 });
+    expect(RequestTicketRejectSchema.safeParse({ reason: "a".repeat(1000), version: 1 }).success).toBe(true);
+    expect(RequestTicketRejectSchema.safeParse({ reason: "a".repeat(1001), version: 1 }).success).toBe(false);
+  });
+
+  test("refuses an empty reason, a space-only reason, and a missing reason", () => {
+    for (const reason of ["", "   ", "\t\n"]) expect(RequestTicketRejectSchema.safeParse({ reason, version: 1 }).success).toBe(false);
+    expect(RequestTicketRejectSchema.safeParse({ version: 1 }).success).toBe(false);
+    expect(messages(RequestTicketRejectSchema.safeParse({ reason: " ", version: 1 }))).toContain("Alasan penolakan wajib diisi");
+  });
+
+  test("needs the version and refuses an unknown key (AC49, AB2)", () => {
+    expect(RequestTicketRejectSchema.safeParse({ reason: "x" }).success).toBe(false);
+    expect(RequestTicketRejectSchema.safeParse({ reason: "x", version: 1, status: "rejected" }).success).toBe(false);
+  });
+});
+
+describe("RequestTicketChangeTypeSchema", () => {
+  const change = { type: "access" as const, category_id: CATEGORY, version: 1 };
+
+  test("holds the type, the category, and the version", () => {
+    expect(RequestTicketChangeTypeSchema.parse(change)).toEqual(change);
+    const result = RequestTicketChangeTypeSchema.safeParse({});
+    expect(result.error?.issues.map((i) => i.path[0]).sort()).toEqual(["category_id", "type", "version"]);
+  });
+
+  test("refuses a type outside the four values, a bad category id, and an unknown key", () => {
+    expect(RequestTicketChangeTypeSchema.safeParse({ ...change, type: "other" }).success).toBe(false);
+    expect(RequestTicketChangeTypeSchema.safeParse({ ...change, category_id: "abc" }).success).toBe(false);
+    expect(RequestTicketChangeTypeSchema.safeParse({ ...change, title: "x" }).success).toBe(false);
+  });
+});
+
+describe("RequestTicketChangePrioritySchema", () => {
+  test("needs at least one of the priority and the target", () => {
+    expect(RequestTicketChangePrioritySchema.safeParse({ version: 3 }).success).toBe(false);
+    expect(RequestTicketChangePrioritySchema.safeParse({ priority: "low", version: 3 }).success).toBe(true);
+    expect(RequestTicketChangePrioritySchema.safeParse({ target_at: OFFSET_TARGET, version: 3 }).success).toBe(true);
+    expect(RequestTicketChangePrioritySchema.safeParse({ priority: "low", target_at: OFFSET_TARGET, version: 3 }).success).toBe(true);
+  });
+
+  test("refuses a bad priority, a target without an offset, a missing version, and an unknown key", () => {
+    expect(RequestTicketChangePrioritySchema.safeParse({ priority: "urgent", version: 3 }).success).toBe(false);
+    expect(RequestTicketChangePrioritySchema.safeParse({ target_at: "2026-12-17", version: 3 }).success).toBe(false);
+    expect(RequestTicketChangePrioritySchema.safeParse({ priority: "low" }).success).toBe(false);
+    expect(RequestTicketChangePrioritySchema.safeParse({ priority: "low", version: 3, status: "new" }).success).toBe(false);
+  });
+});
+
+describe("QueryTicketAssignmentSchema (AC6, AC8)", () => {
+  test("defaults to the view unassigned, page 1, and take 20, with no status default", () => {
+    expect(QueryTicketAssignmentSchema.parse({})).toEqual({ view: "unassigned", page: 1, take: 20 });
+  });
+
+  test("reads the strings of the view assigned with every filter", () => {
+    expect(QueryTicketAssignmentSchema.parse({
+      view: "assigned", search: " tkt-12 ", status: "in_progress", type: "access", priority: "high", assignee_id: PERSON, page: "2", take: "50",
+    })).toEqual({ view: "assigned", search: "tkt-12", status: "in_progress", type: "access", priority: "high", assignee_id: PERSON, page: 2, take: 50 });
+  });
+
+  test("refuses an unknown key, page 0, take 101, and take 10000 (AC8, AB14)", () => {
+    const result = QueryTicketAssignmentSchema.safeParse({ sortBy: "number" });
+    expect(result.success).toBe(false);
+    expect(messages(result)).toContain("Parameter tidak dikenal");
+    for (const bad of [{ page: "0" }, { take: "101" }, { take: "10000" }, { view: "all" }, { type: "other" }, { search: "a".repeat(101) }]) {
+      expect(QueryTicketAssignmentSchema.safeParse(bad).success).toBe(false);
+    }
+    expect(QueryTicketAssignmentSchema.safeParse({ take: "100" }).success).toBe(true);
+  });
+
+  test("takes priority and assignee_id only with the view assigned", () => {
+    for (const extra of [{ priority: "high" }, { assignee_id: PERSON }]) {
+      const result = QueryTicketAssignmentSchema.safeParse(extra);
+      expect(result.success).toBe(false);
+      expect(result.error?.issues.map((i) => i.path[0])).toEqual([Object.keys(extra)[0]]);
+      expect(QueryTicketAssignmentSchema.safeParse({ view: "unassigned", ...extra }).success).toBe(false);
+      expect(QueryTicketAssignmentSchema.safeParse({ view: "assigned", ...extra }).success).toBe(true);
+    }
+  });
+
+  test("allows only new, rejected, and cancelled in the view unassigned (A6)", () => {
+    for (const status of ["new", "rejected", "cancelled"]) {
+      expect(QueryTicketAssignmentSchema.safeParse({ status }).success).toBe(true);
+    }
+    for (const status of ["in_progress", "waiting_requester", "resolved", "closed"]) {
+      const result = QueryTicketAssignmentSchema.safeParse({ view: "unassigned", status });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues.map((i) => i.path[0])).toEqual(["status"]);
+      expect(QueryTicketAssignmentSchema.safeParse({ view: "assigned", status }).success).toBe(true);
+    }
+  });
+});
+
+describe("assignment answers", () => {
+  const at = "2026-12-16T01:00:00.000Z";
+  const item = {
+    number: 1, title: "t", status: "new", type: "incident", priority: null, target_at: null,
+    assignee: null, requester: { name: "Rina" }, department: { slug: "gudang", display_name: null },
+    version: 1, allowed_actions: ["assign", "reject"], created_at: at, updated_at: at,
+  };
+  const list = { items: [item], total: 1, page: 1, take: 20, query: { view: "unassigned", page: 1, take: 20 } };
+
+  test("the queue answer holds the item, the paging fields, and the echoed query", () => {
+    expect(ResponseTicketAssignmentListSchema.safeParse(list).success).toBe(true);
+    const assigned = { ...item, priority: "high", target_at: at, assignee: { id: PERSON, name: "Dani" }, department: null };
+    expect(ResponseTicketAssignmentListSchema.parse({ ...list, items: [assigned] }).items[0]?.assignee?.name).toBe("Dani");
+    expect(ResponseTicketAssignmentListSchema.safeParse({ ...list, total: -1 }).success).toBe(false);
+  });
+
+  test("the queue item is strict and never names a secret or the description (H04)", () => {
+    for (const extra of [{ description: "x" }, { requester_id: "p1" }, { assignee_id: PERSON }, { idempotency_key: KEY }]) {
+      expect(ResponseTicketAssignmentListSchema.safeParse({ ...list, items: [{ ...item, ...extra }] }).success).toBe(false);
+    }
+    expect(ResponseTicketAssignmentListSchema.safeParse({ ...list, items: [{ ...item, requester: { name: "Rina", id: "p1" } }] }).success).toBe(false);
+  });
+
+  test("the detail holds assignee and reject_reason, both required", () => {
+    const detail = {
+      number: 1, title: "t", description: "d", status: "rejected", type: "incident",
+      category: { id: CATEGORY, name: "Aplikasi", is_active: true }, department: null,
+      requester: { id: "p1", name: "Rina" }, priority: "high", target_at: at, version: 3,
+      allowed_actions: [], attachments: [], created_at: at, updated_at: at,
+    };
+    const full = { ...detail, assignee: { id: PERSON, name: "Dani" }, reject_reason: "Di luar lingkup" };
+    expect(ResponseTicketSchema.parse(full).assignee).toEqual({ id: PERSON, name: "Dani" });
+    expect(ResponseTicketSchema.safeParse({ ...detail, assignee: null, reject_reason: null }).success).toBe(true);
+    expect(ResponseTicketSchema.safeParse({ ...detail, reject_reason: null }).success).toBe(false);
+    expect(ResponseTicketSchema.safeParse({ ...detail, assignee: null }).success).toBe(false);
+    expect(ResponseTicketSchema.safeParse({ ...full, assignee: { id: PERSON, name: "Dani", email: "d@x" } }).success).toBe(false);
+    expect(ResponseTicketSchema.safeParse({ ...full, allowed_actions: ["assign", "reassign", "reject", "change_type", "change_priority", "change_target"] }).success).toBe(true);
+  });
+});
+
+describe("target suggestion (AC20 to AC26)", () => {
+  test("the query needs one priority and refuses an unknown key", () => {
+    expect(QueryTicketTargetSuggestionSchema.parse({ priority: "medium" })).toEqual({ priority: "medium" });
+    expect(QueryTicketTargetSuggestionSchema.safeParse({}).success).toBe(false);
+    expect(QueryTicketTargetSuggestionSchema.safeParse({ priority: "urgent" }).success).toBe(false);
+    expect(QueryTicketTargetSuggestionSchema.safeParse({ priority: "low", hours: "3" }).success).toBe(false);
+  });
+
+  test("the answer holds the priority, the hours, and a nullable suggested_at (AC21)", () => {
+    const answer = { priority: "high", hours: 8, suggested_at: "2026-12-16T09:00:00.000Z" };
+    expect(ResponseTicketTargetSuggestionSchema.parse(answer).suggested_at).toBeInstanceOf(Date);
+    expect(ResponseTicketTargetSuggestionSchema.safeParse({ ...answer, suggested_at: null }).success).toBe(true);
+    expect(ResponseTicketTargetSuggestionSchema.safeParse({ ...answer, hours: 1.5 }).success).toBe(false);
+    expect(ResponseTicketTargetSuggestionSchema.safeParse({ priority: "high", hours: 8 }).success).toBe(false);
   });
 });

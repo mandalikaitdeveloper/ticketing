@@ -6,9 +6,11 @@ export const INTEGRATION_CLIENT_STATUS = ["ACTIVE", "SUSPENDED"] as const;
 export const SSO_SESSION_END_REASON = ["LOGOUT", "BACKCHANNEL", "REUSE"] as const;
 export const LogActivities = ["CREATE", "UPDATE", "DELETE", "CLEAN", "LOGIN", "LOGOUT"] as const;
 export const TICKET_STATUS = ["new", "in_progress", "waiting_requester", "resolved", "closed", "rejected", "cancelled"] as const;
+// Not a Prisma enum: the statuses that count as open work (data.md → Enums). `open_tickets` and the staff load read it.
+export const TICKET_OPEN_STATUSES = ["new", "in_progress", "waiting_requester"] as const satisfies readonly (typeof TICKET_STATUS)[number][];
 export const TICKET_TYPE = ["incident", "service", "access", "project"] as const;
 export const TICKET_PRIORITY = ["high", "medium", "low"] as const;
-export const TICKET_CHANGE_TYPE = ["created", "edited", "cancelled", "replied", "reply_deleted", "attachment_deleted"] as const;
+export const TICKET_CHANGE_TYPE = ["created", "edited", "cancelled", "replied", "reply_deleted", "attachment_deleted", "assigned", "reassigned", "rejected", "reclassified", "reprioritized"] as const;
 export const TICKET_ATTACHMENT_KIND = ["pdf", "jpg", "png", "txt"] as const;
 export const TICKET_SENDER_ROLE = ["requester", "it_staff", "it_admin"] as const;
 
