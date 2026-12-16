@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 
 // TICKETING_SCOPE_ROOT lets a failing-run check scan a scratch copy under /tmp.
 const ROOT = process.env.TICKETING_SCOPE_ROOT ?? join(import.meta.dir, "../..");
@@ -35,8 +35,9 @@ function scan(match: (relative: string, text: string) => boolean): string[] {
     const hits: string[] = [];
     for (const root of SCAN_ROOTS) {
         for (const file of walk(join(ROOT, root))) {
-            const relative = file.slice(ROOT.length + 1);
-            if (match(relative, readFileSync(file, "utf8"))) hits.push(relative);
+            // `relative` copes with a trailing separator in TICKETING_SCOPE_ROOT.
+            const path = relative(ROOT, file).replaceAll("\\", "/");
+            if (match(path, readFileSync(file, "utf8"))) hits.push(path);
         }
     }
     return hits;

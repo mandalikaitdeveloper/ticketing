@@ -51,7 +51,8 @@ describe("ERP permission manifest", () => {
             for (const needed of p.depends_on) expect(keys.has(needed)).toBe(true);
             expect(p.depends_on).not.toContain(p.key);
         }
-        expect(renderSsoManifest(manifest).length).toBeLessThanOrEqual(512 * 1024);
+        // ERP counts the file in UTF-8 bytes, not in string code units.
+        expect(Buffer.byteLength(renderSsoManifest(manifest), "utf8")).toBeLessThanOrEqual(512 * 1024);
     });
 
     test("has no dependency cycle", () => {

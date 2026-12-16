@@ -123,7 +123,7 @@ test("does not extend the /me exemption to modules sharing the prefix", async ()
     ]);
 });
 
-test("keeps BSEC001 on the list route of every application route file: DRP has no global lookup read", async () => {
+test("keeps BSEC001 on the list route of every application route file: Ticketing has no global lookup read", async () => {
     const root = await fixture({
         "apps/api/src/modules/application/master/unit/unit.route.ts":
             'unitRoute.get("/", validate("query", QueryUnitSchema), listUnitsHandler);\n',

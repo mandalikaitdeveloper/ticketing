@@ -23,6 +23,12 @@ test("the scope registry is empty, so a client holds no scope", () => {
   expect(RequestIntegrationClientSchema.safeParse({ ...validClient, scopes: ["ticketing:integration:read"] }).success).toBe(false);
 });
 
+test("the scope limit message names Ticketing", () => {
+  const result = RequestIntegrationClientSchema.safeParse({ ...validClient, scopes: ["integration:catalog:read"] });
+  expect(result.success).toBe(false);
+  expect(result.error?.issues.map((issue) => issue.message)).toContain("Ticketing belum punya scope integrasi");
+});
+
 test("update body is the partial request without code", () => {
   const update = RequestIntegrationClientSchema.omit({ code: true }).partial();
   expect(update.safeParse({ name: "POS Baru" }).success).toBe(true);

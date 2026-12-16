@@ -15,8 +15,8 @@ export const RequestIntegrationClientSchema = z.object({
   // Label identitas saja — bukan kontrol akses (spec D6).
   domain: z.string().trim().max(255, "Domain maksimal 255 karakter").nullable().optional(),
   description: z.string().trim().max(500, "Deskripsi maksimal 500 karakter").nullable().optional(),
-  // The registry is empty until DRP has an integration resource, so a client holds no scope yet.
-  scopes: z.array(IntegrationScopeSchema).max(0, "DRP belum punya scope integrasi"),
+  // The registry is empty until Ticketing has an integration resource, so a client holds no scope yet.
+  scopes: z.array(IntegrationScopeSchema).max(0, "Ticketing belum punya scope integrasi"),
 });
 export type RequestIntegrationClientDTO = z.input<typeof RequestIntegrationClientSchema>;
 

@@ -6,7 +6,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { buildSsoManifest, renderSsoManifest } from "../src/rbac/sso-manifest.ts";
 
-const target = process.argv[2] ? resolve(process.argv[2]) : join(import.meta.dir, "../../../docs/integration/ticketing-permissions.json");
+// A runner may forward the `--` separator; skip it so the path is never a file named `--`.
+const arg = process.argv[2] === "--" ? process.argv[3] : process.argv[2];
+const target = arg ? resolve(arg) : join(import.meta.dir, "../../../docs/integration/ticketing-permissions.json");
 mkdirSync(dirname(target), { recursive: true });
 writeFileSync(target, renderSsoManifest(buildSsoManifest()));
 console.log(`sso manifest: ${target}`);
