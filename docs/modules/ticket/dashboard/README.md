@@ -40,7 +40,7 @@ The IT Admin sees in one place which tickets are late, how many open tickets eac
 | S5 D4 | An open ticket has the status `new`, `in_progress`, or `waiting_requester` (`TICKET_OPEN_STATUSES`). |
 | S5 Q2, ADR 0015 | The target time is counted in calendar hours. The IT Admin may change it. The stored target is the authority. |
 | S5 BR19, data.md | An assigned ticket keeps an assignee, a priority, and a target together (CHECK `tickets_assignment_complete`). |
-| PRD → Delivery slices | S12 holds F-26. It depends on the V1 release. S6 holds the overdue and on-time flags and the first response (F-19). S7 holds the existing dashboard (F-25). |
+| PRD → Delivery slices | S12 holds F-26. It builds in wave W5, after S6 (PRD → Build order, D11). S6 holds the overdue and on-time flags and the first response (F-19). S7 holds the existing dashboard (F-25). |
 
 ## Actors and permissions
 
