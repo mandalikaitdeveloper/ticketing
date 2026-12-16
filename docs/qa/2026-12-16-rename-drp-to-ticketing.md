@@ -2,7 +2,7 @@
 
 Date: 2026-12-16 · Branch: `refactor/rename-drp-to-ticketing` · Plan: [2026-12-16-rename-drp-to-ticketing](../plans/2026-12-16-rename-drp-to-ticketing.md)
 Modules: none (platform change, [ADR 0011](../architecture/0011-ticketing-foundation.md))
-Head commit: `ffe3864` · Team mode: solo · QA holder: Mikael
+Head commit: `ffe3864` (rename), Q1 tests `7fdc998` · Team mode: solo · QA holder: Mikael
 Result: PASS · Sign-off: Mikael, 2026-12-16
 
 ## Environment
@@ -30,8 +30,8 @@ Cases from the plan AC rows. Every API test ran in the full serial suite (`bun r
 | BB9 | AC5 | permission | Session with the removed module's `ticketing:<module>:read` and `ticketing:activity-log:read`: `GET` `/api/app/finished-goods`, `/warehouses`, `/outlets`, `/fg-grouping`; control `/api/app/activity-logs` | 404 x4; control 200 | 404 x4; 200 | PASS | `removed-routes.test.ts` → "answers 404 on <path> with a session that holds its old read key", "keeps the activity log list as the control route" |
 | BB10 | AC5 | permission | Same paths without a session (route test and live `curl` on `127.0.0.1:4000`) | 401 | 401 on all four paths, also live | PASS | `removed-routes.test.ts` → "answers 401 on <path> without a session"; `curl -w '%{http_code}'` → `401` x4 |
 | BB11 | AC6 | main | Count the four removed module names in `apps/web/src/routeTree.gen.ts` (`grep -c -E`); sidebar tests | 0; sidebar has no removed module | 0; tests pass | PASS | `sidebar.permissions.test.ts` → "holds Dashboard, Integrasi API, and Log Aktivitas", "has no Data master group…" |
-| BB12 | AC7 | main | Full suites: API, web logic, web UI, shared | All pass | API 451, web logic 253, web UI 161, shared 76 pass; 0 fail | PASS | `/tmp/qa-rename/*.log` (not committed) |
-| BB13 | AC7 | main | Open each kept screen with a valid (mocked) session: Dashboard, Profil (`me`), Integrasi API list and detail, Log Aktivitas | Each screen renders | Dashboard and Profil render as full pages; Integrasi API detail renders; the two list screens are proven by their parts (filter bar, form dialogs, hooks, table state) | PASS | `dashboard.test.tsx`, `profile-page.test.tsx`, `integration-client-detail.test.tsx`, `activity-log-filter-bar.test.tsx`, `use.table-state.test.tsx`; see Q1 |
+| BB12 | AC7 | main | Full suites: API, web logic, web UI, shared | All pass | API 451, web logic 253, web UI 161, shared 76 pass; 0 fail. After Q1 (`7fdc998`): web UI 167 pass | PASS | `/tmp/qa-rename/*.log` (not committed) |
+| BB13 | AC7 | main | Open each kept screen with a valid (mocked) session: Dashboard, Profil (`me`), Integrasi API list and detail, Log Aktivitas | Each screen renders | Every screen renders as a full page. The two list pages show title, a row, the gated action (shown with the manage or clean key, hidden without it), and the loading skeleton | PASS | `dashboard.test.tsx`, `profile-page.test.tsx`, `integration-client-detail.test.tsx`; since `7fdc998`: `activity-log-page.test.tsx`, `integration-client-list.test.tsx` (3 tests each); Q1 fixed |
 | BB14 | AC7 | main | Live API smoke: `GET /health`; anonymous `GET` on `/api/app/me`, `/activity-logs`, `/integration-clients` | `healthy`, database and Redis `true`; 401 x3 | As expected | PASS | `{"status":"healthy","database":true,"redis":true,…}` |
 | BB15 | AC8 | main | Web logic and UI tests for brand, manifest, storage keys, print channel | Ticketing names | Pass | PASS | `brand.test.ts`, `public-assets.test.ts` (3 tests), `topbar.test.tsx` (`ticketing.sidebar.collapsed`), `auth.bootstrap.test.ts` |
 | BB16 | AC9 | main / negative | `bun run check:bun`; `check-bun-version.test.ts` | Pin `bun@1.4.5` matches; another version fails | `Bun 1.4.5: sesuai packageManager`; tests pass | PASS | `scripts/__tests__/check-bun-version.test.ts` |
@@ -73,12 +73,13 @@ CODE review (another model family): `agy:gemini-4-neon-high`, effort high:
 - be round 2, APPROVED, `docs/reviews/2026-12-16-rename-drp-to-ticketing-code-be-r2.md`
 - fe round 2, APPROVED, `docs/reviews/2026-12-16-rename-drp-to-ticketing-code-fe-r2.md`
 - branch round 3, APPROVED at `b95c963`, `docs/reviews/2026-12-16-rename-drp-to-ticketing-code-branch-r3.md`. The head `ffe3864` adds only that record.
+- branch round 4 (delta `b95c963..7fdc998`: QA report and the Q1 tests), `codex:gpt-6-luna` effort low (user choice: AGY quota), `docs/reviews/2026-12-16-rename-drp-to-ticketing-code-branch-r4.md`; round 5 record follows it
 
 ## Findings
 
 | ID | Severity | Found in | Description | Owner position | Status |
 |---|---|---|---|---|---|
-| Q1 | low | BB13 | The Log Aktivitas list and the Integrasi API list have no full-page render test; their parts have tests. The gap exists at the baseline; this branch changed only imports and keys there | FE | open (follow-up on the first ticket screen branch) |
+| Q1 | low | BB13 | The Log Aktivitas list and the Integrasi API list have no full-page render test; their parts have tests. The gap exists at the baseline; this branch changed only imports and keys there | FE | fixed in `7fdc998` (plan mini `docs/plans/2026-12-16-kept-list-page-tests.md`) |
 
 Outside this branch (no dependency version changed): `bun audit` reports 9 advisories (1 critical, 4 high,
 4 moderate), the same count as the BE security evidence. Follow-up: a `chore/` branch.
