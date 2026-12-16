@@ -35,7 +35,7 @@ The IT Admin keeps the list of holidays: national holidays, cuti bersama, and co
 | S1 BR2, BR14; S5 BR1 | The role comes from the ERP keys at each request. An `is_system` account without a key has the IT Admin role and passes every RBAC check |
 | S1 BR11 | S8 adds no permission key. The role keys of S1 stand |
 | S2 BR18 | Times are stored in UTC and shown in Asia/Jakarta |
-| PRD → Delivery slices | S8 holds F-29 and F-30. It has no ticket transition. It follows the V1 release, so the S5 backend exists when S8 builds |
+| PRD → Delivery slices | S8 holds F-29 and F-30. It has no ticket transition. It builds in wave W4, after the S5 `be` merge (PRD → Build order, D11), so the S5 backend exists when S8 builds |
 
 ## Actors and permissions
 
@@ -92,7 +92,7 @@ CodeGraph: this worktree has no `.codegraph/` index. The findings come from file
 3. **A change of the list does not move stored targets.** This is the FRM rule (§VIII, §XI no. 16) and ADR 0015 decision 5. An IT Admin who adds a holiday late does not fix the targets already set. The screen text must say so (BR10). [Certain]
 4. **Cuti bersama is optional for a private company.** An import of the national list is not the same as the company list (Practice). Manual entry is the cheaper and correct way for 26 rows a year. No weak point in the request; noted for the non-goals.
 5. **The list can be edited for past dates (Q3).** The S11 calendar will show the current list. A past proposal used the list of its time. The activity log is the record of the change. Accepted by the user.
-6. **S8 changes S5 code that does not exist yet.** The `be` track of S8 depends on the S5 `be` merge. The PRD row says S8 follows the V1 release, so the order holds. Evidence: `docs/prd/README.md` → Delivery slices.
+6. **S8 changes S5 code that does not exist yet.** The `be` track of S8 depends on the S5 `be` merge. The PRD build order puts S8 in wave W4, after S5 in wave W3 (D11), so the order holds. Evidence: `docs/prd/README.md` → Delivery slices.
 
 Conflicts with S1, S2, S3, or S5 decisions: none. S5 AC26 stays true for an empty list (Delta row).
 
