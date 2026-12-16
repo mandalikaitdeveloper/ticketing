@@ -178,8 +178,12 @@ erDiagram
 | `TicketAttachmentLink` (`ticket_attachment_links`) | One row for each presigned link that the API issued; append only (S3) | `ticket/reply` |
 | `StorageCleanup` (`storage_cleanup`) | Work queue of storage objects that must still be deleted; a key only, no FK (S3) | `ticket/attachment-cleanup` |
 | `TicketTargetDefault` (`ticket_target_defaults`) | Default resolution hours per priority; three seed rows 8, 24, 48 (S5). Never deleted | `ticket/target-default` |
+| `Holiday` (`holidays`) | One row per holiday date. The PK is the `date` column (type `date`); no surrogate id. CHECK `holidays_name_not_blank` (`btrim(name) <> ''`). No FK (S8) | `holiday`, `ticket` (reads the dates) |
 
-This map lists the models of S1, S2, S3, and S5. The tables of later slices (notifications, holidays)
+`Category` (S1, changed by S8): `sort_order` defaults to 1 and has the CHECK `categories_sort_order_range`
+(`sort_order BETWEEN 1 AND 999`). The IT Admin adds, renames, orders, and deactivates categories (S8, `category`).
+
+This map lists the models of S1, S2, S3, S5, and S8. The tables of later slices (notifications)
 have no row here yet [Certain: `schema.prisma` holds them].
 `docs/modules/ticket/data.md` describes the ticket models.
 

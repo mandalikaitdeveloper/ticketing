@@ -41,6 +41,8 @@ const REPLY_FOREIGN_KEYS = [
     "ticket_replies_sender_id_fkey",
     "ticket_replies_ticket_number_fkey",
 ];
+// S8 group (ticket_holiday_category): one table, no foreign key.
+const HOLIDAY_TABLES = ["holidays"];
 const OWN_TABLES = [...BASELINE_TABLES, ...DIRECTORY_TABLES].sort();
 const OWN_AND_TICKET_TABLES = [...OWN_TABLES, ...TICKET_TABLES].sort();
 
@@ -106,6 +108,22 @@ describe("drp baseline migration", () => {
             [REPLY_FOREIGN_KEYS],
         );
         expect(rows).toEqual(REPLY_FOREIGN_KEYS.map((constraint_name) => ({ constraint_name, delete_rule: "RESTRICT" })));
+    });
+
+    it("creates the table holidays (S8) and gives it no foreign key", async () => {
+        const tables = await client.query<{ table_name: string }>(
+            `SELECT table_name FROM information_schema.tables
+             WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name = ANY($1)
+             ORDER BY table_name`,
+            [HOLIDAY_TABLES],
+        );
+        const keys = await client.query<{ constraint_name: string }>(
+            `SELECT constraint_name FROM information_schema.table_constraints
+             WHERE table_schema = 'public' AND table_name = ANY($1) AND constraint_type = 'FOREIGN KEY'`,
+            [HOLIDAY_TABLES],
+        );
+        expect(tables.rows.map((row) => row.table_name)).toEqual(HOLIDAY_TABLES);
+        expect(keys.rows).toEqual([]);
     });
 
     it("cascades refresh tokens with their session, and restricts API keys with their client and persons with their department", async () => {

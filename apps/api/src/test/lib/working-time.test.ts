@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { WORKING_TIME_ZONE, isWeekday, proposeTarget, type CalendarDay } from "../../lib/working-time.js";
+import { WORKING_TIME_ZONE, isWeekday, jakartaToday, proposeTarget, workingDayPredicate, type CalendarDay } from "../../lib/working-time.js";
 
 // Every case passes a fixed `from`: no clock mock (ADR 0015). Asia/Jakarta is UTC+7 all year, so 10.00 WIB is 03.00Z.
 const wib = (iso: string): Date => new Date(`${iso}+07:00`);
@@ -69,6 +69,92 @@ describe("proposeTarget: the day predicate (the S8 case)", () => {
 
     test("throws after 366 steps for a predicate that is never true", () => {
         expect(() => proposeTarget(wib("2027-01-11T10:00:00"), 8, () => false)).toThrow(/366/);
+    });
+});
+
+describe("jakartaToday (ADR 0017 decision 5)", () => {
+    test("31 Dec 2026 17:30 UTC is 1 Jan 2027 in Asia/Jakarta", () => {
+        expect(jakartaToday(new Date("2026-12-31T17:30:00Z"))).toBe("2027-01-01");
+    });
+
+    test("31 Dec 2026 16:59 UTC is still 31 Dec 2026", () => {
+        expect(jakartaToday(new Date("2026-12-31T16:59:00Z"))).toBe("2026-12-31");
+    });
+
+    test("pads a one-digit month and day", () => {
+        expect(jakartaToday(wib("2027-03-05T10:00:00"))).toBe("2027-03-05");
+    });
+
+    test("throws for an invalid date", () => {
+        expect(() => jakartaToday(new Date("not a date"))).toThrow(RangeError);
+    });
+});
+
+describe("workingDayPredicate (ADR 0017 decision 3)", () => {
+    const isWorking = workingDayPredicate(new Set(["2026-12-25"]));
+
+    test("is false for the holiday 25 Dec 2026 (Friday)", () => {
+        expect(isWorking({ year: 2026, month: 12, day: 25 })).toBe(false);
+    });
+
+    test("is true for Wednesday 23 Dec 2026", () => {
+        expect(isWorking({ year: 2026, month: 12, day: 23 })).toBe(true);
+    });
+
+    test("is false for Saturday 26 Dec 2026", () => {
+        expect(isWorking({ year: 2026, month: 12, day: 26 })).toBe(false);
+    });
+
+    test("pads a one-digit month and day when it looks the date up", () => {
+        const january = workingDayPredicate(new Set(["2027-01-04"]));
+
+        expect(january({ year: 2027, month: 1, day: 4 })).toBe(false);
+        expect(january({ year: 2027, month: 1, day: 5 })).toBe(true);
+    });
+
+    test("an empty set behaves as isWeekday", () => {
+        const none = workingDayPredicate(new Set());
+
+        expect(none({ year: 2027, month: 1, day: 15 })).toBe(true);
+        expect(none({ year: 2027, month: 1, day: 16 })).toBe(false);
+    });
+});
+
+describe("proposeTarget with holidays: the five worked examples of ADR 0017", () => {
+    test("holiday AC15: Wed 23 Dec 10:00, low (48), holidays 24 and 25 Dec gives Mon 28 Dec 10:00", () => {
+        const isWorking = workingDayPredicate(new Set(["2026-12-24", "2026-12-25"]));
+
+        expect(at(proposeTarget(wib("2026-12-23T10:00:00"), 48, isWorking))).toBe(at(wib("2026-12-28T10:00:00")));
+    });
+
+    test("holiday AC17: Thu 24 Dec 10:00, high (8), holidays 24 and 25 Dec gives Mon 28 Dec 18:00", () => {
+        const isWorking = workingDayPredicate(new Set(["2026-12-24", "2026-12-25"]));
+
+        expect(at(proposeTarget(wib("2026-12-24T10:00:00"), 8, isWorking))).toBe(at(wib("2026-12-28T18:00:00")));
+    });
+
+    test("holiday AC18: Thu 31 Dec 10:00, medium (24), holiday 1 Jan 2027 gives Mon 4 Jan 10:00", () => {
+        const isWorking = workingDayPredicate(new Set(["2027-01-01"]));
+
+        expect(at(proposeTarget(wib("2026-12-31T10:00:00"), 24, isWorking))).toBe(at(wib("2027-01-04T10:00:00")));
+    });
+
+    test("holiday AC16: Fri 15 Jan 2027 20:00, high (8), holiday 18 Jan gives Tue 19 Jan 04:00", () => {
+        const isWorking = workingDayPredicate(new Set(["2027-01-18"]));
+
+        expect(at(proposeTarget(wib("2027-01-15T20:00:00"), 8, isWorking))).toBe(at(wib("2027-01-19T04:00:00")));
+    });
+
+    test("holiday AC11: a holiday on Saturday 16 Jan changes nothing: Fri 15 Jan 10:00, medium (24) gives Mon 18 Jan 10:00", () => {
+        const isWorking = workingDayPredicate(new Set(["2027-01-16"]));
+
+        expect(at(proposeTarget(wib("2027-01-15T10:00:00"), 24, isWorking))).toBe(at(wib("2027-01-18T10:00:00")));
+    });
+
+    test("a predicate that is never true reaches the guard of ADR 0015", () => {
+        const everyDay = new Set(Array.from({ length: 800 }, (_, index) => new Date(Date.UTC(2027, 0, 1 + index)).toISOString().slice(0, 10)));
+
+        expect(() => proposeTarget(wib("2027-01-11T10:00:00"), 8, workingDayPredicate(everyDay))).toThrow(/366/);
     });
 });
 
