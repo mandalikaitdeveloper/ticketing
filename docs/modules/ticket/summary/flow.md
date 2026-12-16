@@ -29,7 +29,7 @@ The service derives each counter from the session snapshot (S1 BR2) and the pers
 | `worklist` | the session holds the IT Staff key as a real key | `holdsItStaffKey(session)` (S6 ADR 0016 decision 1; the `is_system` bypass is not a key) |
 | `assignment_queue` | the derived role is `it_admin` (an `is_system` account included) | `deriveRole(session)` |
 
-These conditions are the entry rules of the menu (ui.md → Menu): "Tiket Saya" for the role Requester (S2), "Antrean Saya" for a real IT Staff key (S6 BR31), "Penugasan Tiket" for the role IT Admin (S5). A counter that is null is not read from the database. One test compares the three conditions with the sidebar gates of the three entries, so the counter and the entry cannot drift.
+These conditions are the entry rules of the menu (ui.md → Menu): "Tiket Saya" for the role Requester (S2), "Antrean Saya" for a real IT Staff key (S6 BR31), "Penugasan Tiket" for the role IT Admin (S5). A counter that is null is not read from the database. The backend counter test and the web sidebar test check the same role table (`ui.md` → Permission matrix), so the counter and the entry cannot drift.
 
 ```mermaid
 sequenceDiagram
@@ -127,5 +127,5 @@ When item 1 or 2 fails, `ARC` stops the lock and reopens the S7 design with the 
 
 - No job, queue, or schedule. Nothing runs between requests (BR7).
 - The summary service reads `tickets`, `ticket_changes`, `categories`, and `persons` (the viewer row) directly through Prisma. It imports no service of another feature (A02).
-- The web counter hook lives in the ticket feature. The sidebar takes the counts through its entry props; `src/lib/` and `src/components/ui/` import no feature (plan names the files).
+- The web counter hook lives in the ticket feature. The sidebar reads it, as the layout already reads `useMe` and `usePermissions` (`apps/web/src/components/layout/account-menu-items.tsx:5`, `use.navigation.ts:2`). `src/lib/` and `src/components/ui/` import no feature.
 - S7 changes no S2, S5, S6, S9, or S12 answer.

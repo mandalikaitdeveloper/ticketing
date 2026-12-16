@@ -141,6 +141,6 @@ None.
 
 ## Build notes for the plan
 
-- The counter hook lives in the ticket feature and the sidebar reads it through one entry prop. The plan names the files and checks the layer rule of `frontend-dev-flow`.
+- The counter hook lives in the ticket feature, and the sidebar reads it as the layout reads `useMe` (`flow.md` → Jobs and cross-module calls). Each of the three sidebar items names its counter key in `sidebar.config.ts`.
 - The poll uses TanStack Query (`refetchInterval` 60 s, no refetch while the tab is hidden, refetch on focus and on a route change).
 - The bar is a `div` with a width in percent and the text number beside it. No chart library.
