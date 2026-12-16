@@ -3,6 +3,7 @@
 Status: planned (no plan yet; `feature-plan` writes `docs/plans/2026-12-16-ticket-roles-department.md`)
 Owner modules: backend `apps/api/src/modules/application/department/`, contract `packages/shared/src/department/`, frontend `apps/web/src/features/department/` (names provisional until `feature-design`)
 Base path: `/api/app/departments` (provisional)
+Design: [ui.md](ui.md)
 Plans: none yet. Slice S1 of `docs/prd/README.md` → Delivery slices (milestone `ticket-roles-department`)
 
 ## Purpose
@@ -179,28 +180,28 @@ Example persons: Rina, Dani (Requester, division `gudang`), Tono (Requester, `fi
 | AC3 | BR1 | Given account A1 holds only the IT Admin key, when A1 logs in, then A1 has the IT Admin role and sees the IT Admin home page with Pengaturan. | home | QA black box (LG-03) |
 | AC4 | BR2 | Given an account holds the three role keys, when it logs in, then its role is IT Admin. | home | service test |
 | AC5 | BR2 | Given an account holds the Requester key and the IT Staff key, when it logs in, then its role is IT Staff and the menu has no "Tiket saya". | home | service test |
-| AC6 | BR3 | Given account N2 has the ERP access key but no Ticketing key and is not `is_system`, when N2 logs in, then Ticketing answers 403 with a help hint and shows no menu. | error page | route test + QA black box (LG-04) |
+| AC6 | BR3 | Given account N2 has the ERP access key but no Ticketing key and is not `is_system`, when N2 logs in, then Ticketing answers 403 with a help hint and shows no menu. | Akses Ditolak page | route test + QA black box (LG-04) |
 | AC7 | BR3 | Given Gita holds the Requester key and her ID token has no `erp_division`, when Gita logs in, then she signs in with the Requester role and no 403. | home | service test |
 | AC8 | BR4 | Given Dewi logged in on 1 Dec with division `gudang` and the Requester key, and ERP moved her to `finance` on 10 Dec, when she logs in on 10 Dec, then one person record exists for her `sub` and its division is `finance`. | - | service test |
 | AC9 | BR5 | Given a person logged in with email `a@x.id`, and ERP changed the email to `b@x.id` for the same `sub`, when the person logs in again, then the same record holds `b@x.id` and the count of records for that `sub` is 1. | - | service test |
-| AC10 | BR6 | Given S3 holds the IT Staff key and never logged in, when A1 opens the IT Staff list, then S3 is not in it; after S3 logs in once, S3 is in it. | IT Staff list | QA black box (TG-10) |
-| AC11 | BR7, BR4 | Given S1 is in the IT Staff list, and ERP removed the IT Staff key of S1 but left the Requester key, when S1 logs in again, then the record of S1 is updated and S1 is not in the IT Staff list. | IT Staff list | service test |
-| AC12 | BR8 | Given no department exists, when Rina (`gudang`), Dani (`gudang`), and Tono (`finance`) log in one after another, then 2 departments exist, with the slugs `gudang` and `finance`. | Pengaturan | service test |
-| AC13 | BR9 | Given the department `gudang` has no name, when A1 opens Pengaturan → Departemen, then the row shows `gudang`; after A1 sets the name "Gudang", every screen shows "Gudang" and `finance` still shows `finance`. | Pengaturan | route test + QA black box |
-| AC14 | BR9 | Given the department `gudang`, when A1 sends an empty name, then Ticketing answers 422 and the name does not change. | Pengaturan | route test |
-| AC15 | BR10 | Given Dewi logged in on 10 Dec with division `finance` (AC8), when A1 opens the person list, then Dewi belongs to the department `finance`. | person list | service test |
-| AC16 | BR10 | Given Gita of AC7, when A1 opens the person list, then Gita has no department and no department is created for her. | person list | service test |
+| AC10 | BR6 | Given S3 holds the IT Staff key and never logged in, when A1 requests the IT Staff list, then S3 is not in it; after S3 logs in once, S3 is in it. | - (API only in S1) | QA black box through the API (TG-10) |
+| AC11 | BR7, BR4 | Given S1 is in the IT Staff list, and ERP removed the IT Staff key of S1 but left the Requester key, when S1 logs in again, then the record of S1 is updated and S1 is not in the IT Staff list. | - (API only in S1) | service test |
+| AC12 | BR8 | Given no department exists, when Rina (`gudang`), Dani (`gudang`), and Tono (`finance`) log in one after another, then 2 departments exist, with the slugs `gudang` and `finance`. | Department list | service test |
+| AC13 | BR9 | Given the department `gudang` has no name, when A1 opens Pengaturan → Departemen, then the row shows `gudang`; after A1 sets the name "Gudang" in the Ubah Nama dialog, every screen shows "Gudang" and `finance` still shows `finance`. | Department list, Ubah Nama dialog | route test + QA black box |
+| AC14 | BR9 | Given the department `gudang`, when A1 sends an empty name, then Ticketing answers 422 and the name does not change. | Ubah Nama dialog | route test |
+| AC15 | BR10 | Given Dewi logged in on 10 Dec with division `finance` (AC8), when A1 requests the person list, then Dewi belongs to the department `finance`. | - (API only in S1) | service test |
+| AC16 | BR10 | Given Gita of AC7, when A1 requests the person list, then Gita has no department and no department is created for her. | - (API only in S1) | service test |
 | AC17 | BR11 | Given the catalog holds the 4 foundation keys and the 3 role keys, when the ERP manifest is built, then it lists 7 keys and does not list `sso:ticketing:access`. | - | `sso-manifest.test.ts` |
-| AC18 | BR12 | Given A1 opens Pengaturan → Departemen, then each row shows the slug and the display name only, with no head field and no backup field, and no endpoint sets them. | Pengaturan | QA black box |
-| AC19 | BR13 | Given S1 is in the IT Staff list, when ERP ends the session of S1 by back-channel logout, then S1 is marked "akses berakhir" and is not in the IT Staff list. | IT Staff list | service test |
+| AC18 | BR12 | Given A1 opens Pengaturan → Departemen, then each row shows the slug and the display name only, with no head field and no backup field, and no endpoint sets them. | Department list | QA black box |
+| AC19 | BR13 | Given S1 is in the IT Staff list, when ERP ends the session of S1 by back-channel logout, then S1 is marked "akses berakhir" and is not in the IT Staff list. | - (API only in S1) | service test |
 | AC20 | BR13 | Given S1 is marked "akses berakhir" and a ticket points to S1, when anyone opens the ticket, then the ticket still shows the name of S1. | ticket detail (S2) | service test |
-| AC21 | BR13 | Given S1 is marked "akses berakhir", when S1 logs in again with the IT Staff key, then the mark is cleared and S1 is in the IT Staff list. | IT Staff list | service test |
+| AC21 | BR13 | Given S1 is marked "akses berakhir", when S1 logs in again with the IT Staff key, then the mark is cleared and S1 is in the IT Staff list. | - (API only in S1) | service test |
 | AC22 | BR14 | Given account Z has `is_system` and no Ticketing key, when Z logs in, then Z has the IT Admin role and sees the IT Admin home page with Pengaturan. | home | service test |
 | AC23 | BR14, BR20 | Given account Z of AC22, then the menu has no "Tiket saya" and no create-ticket entry. | menu | QA black box |
 | AC24 | BR15 | Given Fira holds only the Requester key and her division is `it`, when Fira logs in, then Fira has the Requester role: Ticketing makes no division check. | home | service test |
 | AC25 | BR16 | Given S1 holds the IT Staff key only, when S1 sends a department name update, then the answer is 403. Given P1 requests the IT Staff list, the answer is 403; without a session it is 401. | - | route test |
 | AC26 | BR17 | Given the migration ran on an empty database, when A1 reads the categories, then exactly 5 exist, all active, with the names of BR17. | - | migration test |
-| AC27 | BR18 | Given A1 opens Pengaturan, then it shows Departemen and no Kategori section. | Pengaturan | QA black box |
+| AC27 | BR18 | Given A1 opens Pengaturan, then it shows Departemen and no Kategori section. | menu | QA black box |
 | AC28 | BR19 | Given P1, S1, and A1 log in, when each opens the menu, then P1 and S1 see only their home page, and A1 sees the home page and Pengaturan → Departemen. | menu | QA black box |
 | AC29 | BR20 | Given S1 or A1 is logged in, then the menu has no "Tiket saya" and no create-ticket entry. | menu | QA black box (LG-02) |
 | AC30 | BR21 | Given the web menu hides Pengaturan from P1, when P1 calls the department endpoint directly, then the answer is 403. | - | route test |
@@ -236,7 +237,7 @@ None yet. `feature-design` records them (delete strategy of a department and a p
 | C4 | Rules and examples | Clear | BR1 to BR22 each have an example in AC1 to AC32 |
 | C5 | Data, lifecycle, delete strategy | Clear | Person lifecycle: user Q4, Q8 (BR4, BR13). Department lifecycle: ASSUMPTION A3. The delete strategy is a design choice (D11). |
 | C6 | States and transitions | N/A | S1 has no status and no transition. The ticket statuses start in S2. |
-| C7 | UX flow and list mode | Partial | Menu: user Q10 (BR19). The list mode of the department list and the person list is not answered (Q9, round 3). |
+| C7 | UX flow and list mode | Clear | Menu: user Q10 (BR19). List mode: user Q9 (paged). Screen flow, Elements, and states: `ui.md`. |
 | C8 | Edge, failure, and abuse cases | Clear | AB1 to AB8. Sources: the rules they test. |
 | C9 | Integrations and background work | Clear | ERP claims and back-channel logout (`docs/modules/sso/README.md:234`, `:289`). No new queue, no Sheets, no S3. |
 | C10 | Non-functional, privacy, compliance | Clear | Personal data of persons without a key is not stored (user Q8, BR4). Source: UU 27/2022 Pasal 16 ayat (2) (secondary source). |
@@ -263,7 +264,12 @@ Round 2 (user answers, relayed by the coordinator):
 - Q7 (person without ERP division) → A: "use RBAC only". Access depends only on the permission keys. A person without a division signs in normally and has no department. No login block. (user) Applied to BR3, BR10, AC7, AC16.
 - Q8 (first login without any Ticketing key) → A: Option 1. No person row is created. An existing row is always updated, also when keys are removed. (user) Applied to BR4, AC11, AC32.
 - Q10 (menu in S1) → A: Option 1. The menu shows only screens that exist: the home page per role, and Pengaturan → Departemen for the IT Admin. Other entries come with their slice. (user) Applied to BR19, AC28.
-- Q9 (list loading mode, D10) → not answered. Open for round 3.
+- Q9 (list loading mode, D10) → not answered at that time; answered in round 3 (below).
+
+Round 3 and the Ready stop (user, 2026-12-16):
+
+- Q9 (list loading mode, D10, for the department list and the person list) → A: Option 1. List pages from the server (paged). Source: FRM-IT-03 §XI no. 21 (`R`). (user) Applied to `ui.md` → List loading mode and to C7. The person list has no S1 screen (`ui.md` → No person list screen); its mode applies when S5 shows it.
+- Ready stop: "Ready untuk masuk desain? Ringkasan S1: peran Pemohon, Staf IT, dan Admin IT dari key ERP; daftar orang lokal dari login; departemen otomatis per divisi ERP (nama diatur Admin IT); tanpa persetujuan; 22 aturan (BR), 32 contoh uji (AC), 5 asumsi" → A: "Ya, lanjut ke desain". (user)
 
 ASSUMPTION rows (the start bundle shows them):
 
@@ -275,26 +281,50 @@ ASSUMPTION rows (the start bundle shows them):
 
 ## Ready
 
-## Open questions
+Ready: 2026-12-16, user (SA Mikael) — the Definition of Ready holds (`feature-discovery` step 7). The user answered "Ya, lanjut ke desain" to the Ready question (see Clarifications).
 
-### Questions (round 3)
+Counts at Ready: 22 business rules (BR1 to BR22), 32 acceptance criteria (AC1 to AC32), 8 abuse cases (AB1 to AB8), 5 ASSUMPTION rows (A1 to A5). Coverage: C6 is N/A, every other category is Clear.
 
-Jawab dengan nomor, "default", atau teks bebas.
+### SA hand-off (team mode)
 
-**Q9 — UX: Daftar department dan daftar orang tampil dengan cara apa (D10)?**
-Kenapa penting: Setiap layar daftar baru butuh satu cara muat data (`AGENTS.md` → Open decisions). Jawaban ini masuk `ui.md`.
-1. Berhalaman dari server (rekomendasi) — FRM-IT-03 §XI no. 21 (`R`) menulis "Daftar berhalaman dari server". Jumlah department sama dengan jumlah ERP division, jadi daftarnya pendek. [FRM-IT-03]
-2. Gulir terus (infinite scroll) — Cocok untuk daftar yang panjang. Daftar S1 pendek. [Menebak]
-3. Semua baris dimuat sekaligus — Paling sederhana. Berisiko jika jumlah orang bertambah banyak. [Menebak]
+Position `SA`, 2026-12-16. Files: this README and `ui.md` (Screen flow, Elements, Permission matrix). Next: `ARC` (`api.md`, `data.md`, `flow.md`, SOP decisions, plan). The orchestrator writes the PRD row.
 
-### For ARC (not questions to the user)
+**Part A self-review (`feature-design` step 6)**
 
-The user removed approval (Q11). Do not edit these files in S1. Change them in design or in the next commit of the owner:
+| Check | Result | Evidence |
+|---|---|---|
+| Every user answer appears in the docs, and every `Clarifications` entry still holds | pass | D1, Q1 to Q11 and the Ready answer are in `Clarifications`. Q3 and Q6 are marked superseded by Q11. Each answer names the BR, AC, or `ui.md` section that applies it (Q9 → `ui.md` → List loading mode; Q10 → BR19, menu table). |
+| No business rule or term is invented; each assumption is an `ASSUMPTION` row | pass | `ui.md` adds no rule. Terms come from `docs/product-context.md` (Pemohon, Staf IT, Admin IT) and FRM-IT-03 (Departemen). A1 to A5 stay as the only assumptions. `ui.md` makes these SA choices, which are wording or layout and not rules: no person list screen, a direct row button, the pill text "Belum Diberi Nama", and the text of the Akses Ditolak page. |
+| Each acceptance criterion can be tested or checked as a QA black-box case | pass | All 32 rows have a "Covered by" cell. AC31 needs a live ERP session (QA black box). AC10, AC11, AC15, AC16, AC19, and AC21 run through the API because S1 has no person screen (`ui.md` → No person list screen). |
+| With screens: every screen has its Screen flow entry and `Elements` table, every row names its data, and no permission matrix cell is empty | pass | Three screens and one dialog (Dashboard, Akses Ditolak page, Department list, Ubah Nama dialog) each have a flow node and an `Elements` table. The matrix has 6 actions by 4 roles, 24 cells, all `allow` or `deny`. |
+
+Fixed during the review: the `Screen` column of AC6, AC10 to AC16, AC18, AC19, AC21, and AC27 named screens that S1 does not have ("IT Staff list", "person list", "Pengaturan"). They now name `ui.md` screens or "- (API only in S1)". AC10, AC11, AC15, AC16, AC19, and AC21 say "requests" and not "opens". The README header links `ui.md`. Search in the Elements table now names `search`.
+
+**Open questions for the user:** none. All questions are answered.
+
+**Items for ARC**
 
 1. `docs/product-context.md`: drop the term Approver (Penyetuju). Drop the status `pending_approval` (Menunggu persetujuan) and the approval transitions. Drop the sentence that `access` and `project` need approval. Add "akses berakhir" if the vocabulary needs it.
-2. `docs/prd/README.md`: drop S4 (`ticket-approval`) from "Delivery slices", and drop the `approval` feature row. S5 then depends on S2 (not S4). Renumber or keep the slice names: `ARC` decides. Close the GitHub milestone of S4.
-3. FRM-IT-03 features and rules that leave the scope: F-08, F-09; transitions T2, T3, T16, and T4 from "Menunggu persetujuan"; rules BR-01 to BR-03 of the SA draft; QA cases BB-10 to BB-13, BB-15, and WB-03. Also KPI-01 and the SA open issue 8 (approval deadline).
-4. Set the names, levels, and prerequisites of the three role keys (`permission-levels.ts`, `permission-dependencies.ts`), and the group labels for the ERP manifest.
+2. `docs/prd/README.md`: drop S4 (`ticket-approval`) from "Delivery slices" and drop the `approval` feature row. S5 then depends on S2, not S4. `ARC` decides whether to renumber. Close the GitHub milestone of S4. The row of this module gets `Next: ARC`.
+3. FRM-IT-03 features and rules that leave the scope: F-08, F-09; transitions T2, T3, T16, and T4 from "Menunggu persetujuan"; rules BR-01 to BR-03 of the SA draft; QA cases BB-10 to BB-13, BB-15, and WB-03. Also KPI-01 and SA open issue 8 (approval deadline).
+4. Set the names, levels, and prerequisites of the three role keys (`permission-levels.ts`, `permission-dependencies.ts`) and the group labels for the ERP manifest.
 5. Operational rule for the ERP admin, for the ERP hand-off: never give the Requester key to an IT Jabatan (BR15).
 6. S2 adds the explicit block on ticket creation for an `is_system` account (BR14).
 7. Session length: FRM 8 hours versus Ticketing 12 hours (A2).
+8. Derive `api.md` from the endpoint cells of `ui.md`: `GET /api/app/me` (add the role), list departments (`search`, `page`, `take`), update department display name, and the person lists with the "akses berakhir" mark (API only in S1: IT Staff list and person list for the IT Admin). Also the lookup of persons that S5 needs.
+9. Add the module to `docs/modules/README.md` (`feature-design` step 5). This file is outside the ownership of the `SA` worker.
+10. `ARC` may add a person list screen if the plan needs it for QA. `SA` found no BR or AC that requires one.
+
+**ASSUMPTION rows (copy)**
+
+- A1: An IT Admin that also holds the IT Staff key appears in the IT Staff list, because BR7 lists by key. S5 can change it. Source: [Guessing].
+- A2: The session limit stays 12 hours (`docs/modules/auth/README.md` → BR6). FRM-IT-03 §XII says 8 hours (`R`). Owner: `ARC`.
+- A3: A department stays after its last person moves, or after ERP hides the division, because tickets point to it. Source: [Guessing]; FRM-IT-03 §XIII.
+- A4: The mark label is "akses berakhir" (user wording, Q4).
+- A5 (for the start bundle): Access and Project tickets have no approval. The IT Admin reject (T5) is the only check. Source: user Q11.
+
+**Files that `ARC` must change outside this module:** `docs/product-context.md`, `docs/prd/README.md` (Delivery slices and the feature rows), `docs/modules/README.md`, and the FRM-IT-03 scope that leaves (items 1 to 3 above).
+
+## Open questions
+
+None. The "Items for ARC" in `## Ready` are tasks for `ARC`, not questions for the user.
