@@ -1,6 +1,6 @@
 # Ticket work and close
 
-Status: ready (2026-12-16). Files: this README. `ui.md`, `api.md`, `data.md`, and `flow.md` come with `feature-design`.
+Status: ready (2026-12-16). Files: this README, [ui.md](ui.md). `api.md`, `data.md`, and `flow.md` come from `ARC`.
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Base path: `/api/app/tickets` (web routes `/ticket/...`)
 Plans: none yet
@@ -156,7 +156,7 @@ Status `draft` means the rule rests on the FRM or on a decision of an earlier sl
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
 | BR1 | "Antrean Saya" lists the tickets whose assignee is the logged-in person. It needs the IT Staff key. The tab Aktif holds `new`, `in_progress`, and `waiting_requester`. The tab Perlu Ditutup holds `resolved`. The tab Riwayat holds `closed`, `rejected`, and `cancelled`. No tab lists an unassigned ticket, and no action takes a ticket. | FRM-IT-03 §XVI, §XVII (Antrean saya), TG-05; user Q2 | guard + service | draft |
-| BR2 | Each tab of "Antrean Saya" is paged from the server: `page` from 1, `take` from 1 to 100, default 20. The tab Aktif orders by the nearest target first. The tabs Perlu Ditutup and Riwayat order by the latest change first. The number breaks a tie. | user Q3; FRM-IT-03 §XVII, §XI no. 21; S2 BR14 | shared schema + service | clear |
+| BR2 | Each tab of "Antrean Saya" is paged from the server: `page` from 1, `take` from 1 to 100, default 20. The list searches the number and the title, and filters by a status of the tab and by priority (D3). The tab Aktif orders by the nearest target first. The tabs Perlu Ditutup and Riwayat order by the latest change first. The number breaks a tie. | user Q3, D3; FRM-IT-03 §XVII, §XI no. 21; S2 BR14 | shared schema + service | clear |
 | BR3 | An IT Staff reads a ticket, its history, its thread, and its files only while the person is its assignee. Any other ticket gives 404, the same answer as a missing ticket. After a reassign the old assignee gets 404. The IT Admin reads any ticket. | FRM-IT-03 §IV ("Tugasnya"), TP-03, TG-06, WB-02; OWASP API1; S5 BR22 | service | draft |
 | BR4 | Start, request info, and resolve are done only by the assignee of the ticket, who holds the IT Staff key at the request. The derived role may be IT Staff or IT Admin. Another IT Staff gets 404. An IT Admin who is not the assignee gets 403. A Requester gets 403. | FRM-IT-03 T7, T9, T12, §IV; user Q2; S5 AC16 | guard + service | clear |
 | BR5 | The assignee starts a ticket that has the status `new` and an assignee (T7). The status becomes `in_progress`. No text is needed. | FRM-IT-03 T7, PR-01 | validator + service | draft |
@@ -336,6 +336,13 @@ Candidates closed without a question:
 | IT Staff home page | Clear: "Antrean Saya" (FRM-IT-03 §XVI, LG-02). BR31 |
 | Close without a response, priority drop | Clear: S10 (PRD). Non-goals |
 
+Design choices (asked by the design session, 2026-12-16; user answers):
+
+- D1 (row actions in "Antrean Saya") → A: option 1. The row menu holds "Mulai Proses" and "Tutup Tiket". "Minta Info" and "Tandai Selesai" are only on the detail, because the worker reads the thread first. Applied to `ui.md` → Antrean Saya.
+- D2 (confirm before "Mulai Proses") → A: option 2, with a confirm dialog "Mulai proses TKT-n?". The start cannot be undone. Applied to `ui.md` → Start confirm.
+- D3 (search tools of "Antrean Saya") → A: option 2. Search by number and title, plus a status filter (within the tab) and a priority filter. Applied to `ui.md` → Antrean Saya; BR2.
+- D4 (how the IT Admin finds tickets to close) → A: option 1. The S5 filter "Selesai" in "Sudah Ditugaskan", and the row menu gets "Tutup Tiket". Applied to `ui.md` → Penugasan Tiket.
+
 ASSUMPTION rows (the start bundle shows them):
 
 - ASSUMPTION A1 (terms): "Antrean Saya", "Mulai Proses", "Minta Info", "Tandai Selesai", "Masih Bermasalah", "Tutup Tiket", "Lewat target", "Tepat waktu", "Perlu tanggapan Anda", and "Respons pertama" enter `docs/product-context.md` at the records step. Source: FRM-IT-03 §XVII, §VIII. Applied to C12.
@@ -349,6 +356,25 @@ ASSUMPTION rows (the start bundle shows them):
 ## Ready
 
 Ready: 2026-12-16, user (Mikael, SA). The user approved the summary with every ASSUMPTION row (A1 to A7).
+
+### SA hand-off (2026-12-16, `SA` Mikael, `feature-design` step 6 part A)
+
+Files: `ui.md` (new) and this README (Clarifications D1 to D4, BR2, this note). Next: `ARC` writes `api.md`, `data.md`, `flow.md`, `SOP decisions`, `Delta to module-level docs`, and ADR 0016, and fills the endpoint cells of `ui.md`.
+
+Self-review of part A, run on the files at this commit:
+
+- [x] Every user answer appears. Q1 in the close confirm and the "Dapat ditutup mulai" text. Q2 in the worker role of the matrix and the menu. Q3 and D3 in the worklist list mode and filters. Q4 in "Tiket Saya". Q5 in "Respons pertama". Q6 in the dropzones of three dialogs. Q7 in the thread delete rule. D1 to D4 in the row menus and the start confirm.
+- [x] No business rule or term is invented. New UI text only: labels, tab names, confirm questions, and messages. The terms come from FRM-IT-03 §XVII (A1).
+- [x] Each AC names its screen or `-`, and each stays testable.
+- [x] Every screen is in the Screen flow. Every `Elements` row names its data. The Permission matrix has no empty cell.
+
+Questions for `ARC` (design tasks, not user questions):
+
+1. Decide where the question, the solution, and the explanation live, so that one thread shows them with a kind (weak point 6).
+2. Decide whether the mark is computed at the read or stored (weak point 8), and where the close moment of the grace period comes from.
+3. Decide the endpoint of the answer (T10): a reply on `waiting_requester`, or a separate action.
+4. Widen the reader gate to the IT Staff with a scope by assignee, and define the "worker" check (BR4).
+5. Name every change to the locked S2, S3, and S5 contracts (H06), and add the working-day count to ADR 0015 or a new ADR.
 
 ## Open questions
 
