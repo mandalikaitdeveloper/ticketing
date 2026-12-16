@@ -1,6 +1,6 @@
 # 0020 Dashboard read model and the late predicate
 
-Status: Proposed (2026-12-16, design of slice S12 `ticket-dashboard-cards`, `docs/modules/ticket/dashboard/`). Builds on 0013 (history table) and 0015 (time zone, `now` as an argument).
+Status: Accepted (2026-12-16, start bundle of the plan `docs/plans/2026-12-16-ticket-dashboard-cards.md`; design of slice S12 `ticket-dashboard-cards`, `docs/modules/ticket/dashboard/`). Builds on 0013 (history table) and 0015 (time zone, `now` as an argument).
 
 ## Context
 

@@ -1,10 +1,10 @@
 # Ticket dashboard cards
 
-Status: designed (2026-12-16)
+Status: planned ([plan](../../../plans/2026-12-16-ticket-dashboard-cards.md), approved 2026-12-16)
 Owner modules: backend `apps/api/src/modules/application/ticket/dashboard/`, contract `packages/shared/src/ticket/dashboard/`, frontend `apps/web/src/features/ticket/dashboard/`
 Base path: `/api/app/tickets/dashboard` (web route `/ticket/dashboard`)
 Decision record: [ADR 0020](../../../architecture/0020-dashboard-read-model-and-late-predicate.md)
-Plans: none yet
+Plans: [2026-12-16-ticket-dashboard-cards](../../../plans/2026-12-16-ticket-dashboard-cards.md)
 Slice: S12 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-dashboard-cards`](https://github.com/mikaeladityan/ticketing/milestone/12), issues #58 to #62)
 
 Rule IDs in this file (BR, AC, AB, A, Q) belong to this feature folder. A reference to another slice names it: "S5 BR3", "S2 BR18". The IT Staff accounts of the FRM test data are named S1, S2, and S3. The text says "Staf S1" to tell them from the slices.

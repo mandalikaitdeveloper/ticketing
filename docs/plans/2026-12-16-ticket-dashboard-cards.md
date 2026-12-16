@@ -93,7 +93,7 @@ flowchart LR
 
 | Track | Owner (position; executor) | Branch | May write | Must not write |
 |---|---|---|---|---|
-| contract | Mikael (`ARC`; executor PENDING) | `feature/ticket-dashboard-cards-arc` → PR into `feature/s12-integration` | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/`, `packages/shared/src/ticket/dashboard/`, `packages/shared/src/enums.ts`. No route (flow §6.2). `ARC` keeps these after the lock | `apps/web/`, the rest of `apps/api/src/` |
+| contract | Mikael (`ARC`; claude:claude-sonnet-5-5 subagent) | `feature/ticket-dashboard-cards-arc` → PR into `feature/s12-integration` | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/`, `packages/shared/src/ticket/dashboard/`, `packages/shared/src/enums.ts`. No route (flow §6.2). `ARC` keeps these after the lock | `apps/web/`, the rest of `apps/api/src/` |
 | be | Mikael (`BE`; executor PENDING) | `feature/ticket-dashboard-cards-be` → PR into `feature/s12-integration` | `apps/api/src/modules/application/ticket/dashboard/`, `apps/api/src/modules/application/ticket/ticket.utils.ts`, `apps/api/src/test/ticket/dashboard/`, `apps/api/src/test/ticket/ticket.utils.test.ts`, `apps/api/src/test/migration/ticket-dashboard-cards.migration.test.ts`, `apps/api/docs/DATABASE.md`, `docs/reviews/2026-12-16-ticket-dashboard-cards-be-security.md`; backend wiring (§6.3): `apps/api/src/modules/application/app.routes.ts` | `apps/web/`, `packages/`, `apps/api/prisma/`, `apps/api/docs/postman/` |
 | fe | Kujangga (`FE`; executor PENDING) | `feature/ticket-dashboard-cards-fe` → PR into `feature/s12-integration` | `apps/web/src/features/ticket/dashboard/`, `apps/web/src/app/(application)/ticket/dashboard.tsx`, `apps/web/src/test/ticket/dashboard/`, `apps/web/src/test/layout/`, `docs/reviews/2026-12-16-ticket-dashboard-cards-fe-security.md`; frontend wiring (§6.3): `apps/web/src/components/layout/sidebar.config.ts`, `apps/web/src/routeTree.gen.ts` | `apps/api/`, `packages/` |
 | docs | plan owner (`ARC`, Mikael; inline session) | `feature/ticket-dashboard-cards-arc` from `feature/s12-integration` after the tracks merge → PR into `feature/s12-integration` | `docs/modules/ticket/`, `docs/modules/department/ui.md`, `docs/modules/navigation.md`, `docs/modules/README.md`, `docs/product-context.md`, `docs/architecture/README.md`, `docs/prd/README.md`, `apps/api/docs/postman/ticketing.postman_collection.json`, the plan's ledger | `apps/*/src/`, `packages/` |
@@ -115,13 +115,13 @@ Show these items to the user in the start bundle, together with the module docs,
 
 ## Execution Context
 
-- Plan approved: PENDING
-- Execution mode: PENDING
+- Plan approved: user, 2026-12-16 (start bundle, flow §5): module docs, ADR 0020-dashboard-read-model-and-late-predicate.md, and this plan, with every ASSUMPTION row (A1–A8) and the start bundle notes
+- Execution mode: 1 (Full execution), user choice at the start bundle. Run scope: the ARC contract tasks T4–T6, then stop at the T6 hand-off
 - Transport: inline
 - Orchestrator: none
 - Doc author: SA = Mikael (claude:claude-opus-5-5, this session), ARC = Mikael (claude:claude-opus-5-5, this session)
 - Doc reviewer: codex:gpt-6-luna, effort medium, cap 5 (task brief 2026-12-16; prompt-review rule 7 proposes high)
-- Main executor (contract, ARC): PENDING (task brief names this session; confirmed at the start bundle)
+- Main executor (contract, ARC): Mikael (claude:claude-sonnet-5-5 subagent), user answer at the start bundle 2026-12-16. T5 and T6 run in this session (the ARC holder's session)
 - Parallel executors: be = PENDING (BE holder Mikael); fe = PENDING (FE holder Kujangga)
 - Code reviewer: PENDING
 - Review cap: 5
@@ -137,7 +137,7 @@ Show these items to the user in the start bundle, together with the module docs,
 ## GitHub
 
 - Milestone: #12 (https://github.com/mikaeladityan/ticketing/milestone/12)
-- Issues: one per position, titled `ticket-dashboard-cards — <track>`: discovery #58 (T1–T3), contract #59 (T4–T6), be #60 (T7–T14), fe #61 (T15–T21), qa #62 (T24–T27). docs: PENDING (created at plan approval, T22–T23).
+- Issues: one per position, titled `ticket-dashboard-cards — <track>`: discovery #58 (T1–T3), contract #59 (T4–T6), be #60 (T7–T14), fe #61 (T15–T21), qa #62 (T24–T27). docs #77 (T22–T23).
 - Branch cleanup: ask after merge (`delete_branch_on_merge` is off, `POLICY.md`)
 
 ## Ledger
@@ -155,3 +155,5 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | self-review ARC | T5 | claude:claude-opus-5-5 | 6524466 → aa1b4bf | feature-plan checklist | 0 | pass, 12 of 12 items; every AC of AC1 to AC26 and every BR of BR1 to BR15 maps to a Verification (L007); AB1–AB5, AB8 to tests, AB6–AB7 to QA; rule IDs checked against both rule catalogs; L014, L018, L024, L067, L085, L105, L111, L115, L120, L138, L148, L161 checked; N2 lists no broken caller |
 | review PLAN r1 | – | codex:gpt-6-luna medium | c5d6cec | codex exec -s read-only | 0 | REVISE, 2 medium accepted (T8 RED by mutation, L009; T24 names AB6 and AB7); fixed in 154b7bb |
 | review PLAN r2 | – | codex:gpt-6-luna medium | f7c34ca | codex exec -s read-only | 0 | APPROVED, no finding |
+| start bundle | – | user | c81cdbc | start bundle (AskUserQuestion) | – | Approved: module docs, ADR 0020, plan, A1–A8; mode 1; ARC executor claude:claude-sonnet-5-5 subagent; contract databases approved; be, fe, code reviewer, finish stay PENDING |
+| github-tracking | – | claude:claude-opus-5-5 | c81cdbc | `gh.ts issue create` (docs #77); `gh issue edit` #58–#62 (task checklists; T1–T3 and T5 checked) | 0 | Milestone #12; issues #58 discovery, #59 contract, #60 be, #61 fe, #62 qa, #77 docs |
