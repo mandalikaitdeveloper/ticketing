@@ -58,6 +58,8 @@ fail, change its permission fixture once and see the test go red, then restore i
 | review CODE branch r4 | T3 | agy:gemini-4-neon-high high | 7fdc998 | write probe (AGY 1.5.31, L070); `agy --mode plan --sandbox` | 3 | Probe: no file written, shell denied. Run 1: `read_file` denied (worktree not in `--add-dir`). Run 2: quota 429, resets in about 3 h. Not a round. No lesson |
 | review CODE branch r4 | T3 | codex:gpt-6-luna low | 7fdc998 | `codex exec -s read-only` (delta `b95c963..7fdc998`) | 0 | REVISE: 2 medium (F1 plan mini Record and Lessons placeholders; F2 QA report head, BB13, Q1 not updated), both accepted: `docs/reviews/2026-12-16-rename-drp-to-ticketing-code-branch-r4.md`. Tests judged correct. No lesson |
 | review CODE branch r5 | T3 | codex:gpt-6-luna low | 59a2c52 | `codex exec -s read-only` (delta `7fdc998..59a2c52`) | 0 | REVISE: r4 F1 fixed, r4 F2 in part; 1 medium (QA header and sign-off scope), accepted: `docs/reviews/2026-12-16-rename-drp-to-ticketing-code-branch-r5.md`. No lesson |
+| review CODE branch r6 | T3 | codex:gpt-6-luna low | 5f23050 | `codex exec -s read-only` (delta `59a2c52..5f23050`) | 0 | APPROVED, no findings: `docs/reviews/2026-12-16-rename-drp-to-ticketing-code-branch-r6.md` |
+| hand-off fe | T3 | claude:claude-opus-5-5 | 5f23050 | – | – | Q1 fixed in `7fdc998`; QA report updated and approved; next QA (Mikael): end stop |
 
 ## Record
 
