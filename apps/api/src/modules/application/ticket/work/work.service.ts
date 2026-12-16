@@ -15,7 +15,7 @@ import { decideStored, findReplyByKey } from "../internal/reply-record.shared.js
 import { notifyTicketEvent } from "../notification/notification.service.js";
 import type { RequestTicketReplyDTO } from "../reply/reply.schema.js";
 import { DETAIL_SELECT, TX_OPTIONS, readerScope, requirePerson, searchFilter, staleVersion, ticketNotFound, toTicketDetail } from "../ticket.service.js";
-import { actorKindsOf, allowedActions, closeOpenFlags, replyRequestHash, targetMark, transition, type ActorKind, type SessionActor, type WorkAction } from "../ticket.utils.js";
+import { actorKindsOf, allowedActions, closeOpenFlags, replyRequestHash, targetMark, transition, waitScheduleFrom, type ActorKind, type SessionActor, type WorkAction } from "../ticket.utils.js";
 import type { ResponseTicketDTO } from "../ticket.schema.js";
 import type {
     QueryTicketWorklistDTO, RequestTicketCloseDTO, RequestTicketStartDTO, ResponseTicketWorklistDTO, ResponseTicketWorkResultDTO,
@@ -128,7 +128,7 @@ async function lockForWork(tx: Prisma.TransactionClient, number: number, personI
     if (locked.length === 0) throw ticketNotFound();
     return tx.ticket.findUniqueOrThrow({
         where: { number },
-        select: { status: true, version: true, assignee_id: true, requester_id: true, close_allowed_at: true, first_responded_at: true },
+        select: { status: true, version: true, priority: true, assignee_id: true, requester_id: true, close_allowed_at: true, first_responded_at: true },
     });
 }
 
@@ -307,7 +307,8 @@ async function postTextAction(
     if (ticket.version !== version) throw staleVersion();
     transition(spec.action, stateOf(ticket), fastKinds);
 
-    const holidays = spec.action === "resolve" ? workingDayPredicate(await loadHolidayDates(now)) : null;
+    // Resolve counts the grace period and request info counts the wait schedule (S10 BR13): one bounded holiday read before the lock.
+    const holidays = spec.action === "resolve" || spec.action === "request_info" ? workingDayPredicate(await loadHolidayDates(now)) : null;
     const uploaded = await storeFiles(checkFiles(files));
     const objectKeys = uploaded.map((file) => file.object_key);
 
@@ -334,13 +335,15 @@ async function postTextAction(
 
             // `first_responded_at` is set by the first IT entry only. The row is locked, so a read and a write cannot race (flow.md → Write shape).
             const firstResponse = current.first_responded_at ?? now;
-            const closeAllowedAt = holidays === null ? null : addWorkingDays(now, 5, holidays);
+            const closeAllowedAt = holidays === null || spec.action !== "resolve" ? null : addWorkingDays(now, 5, holidays);
+            // S10 BR2, BR3, BR13: a new wait starts with its schedule. The priority is the locked one: it is never null for an assigned ticket.
+            const waitSchedule = holidays === null || spec.action !== "request_info" ? {} : { ...waitScheduleFrom(current.priority, now, holidays), wait_priority_dropped: false };
             const updated = await tx.ticket.update({
                 where: { number },
                 data: {
                     status,
                     version: { increment: 1 },
-                    ...(spec.action === "request_info" ? { waiting_since: now, first_responded_at: firstResponse } : {}),
+                    ...(spec.action === "request_info" ? { waiting_since: now, first_responded_at: firstResponse, ...waitSchedule } : {}),
                     ...(spec.action === "resolve" ? { resolved_at: now, close_allowed_at: closeAllowedAt, first_responded_at: firstResponse } : {}),
                     ...(spec.action === "reopen" ? { resolved_at: null, close_allowed_at: null } : {}),
                 },

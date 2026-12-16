@@ -9,7 +9,8 @@ import { GetPagination } from "../../../lib/utils/pagination.js";
 import { addCalendarDays, fromCalendarDate, toCalendarDate } from "../../../lib/calendar-date.js";
 import { businessNow } from "../../../lib/clock.js";
 import { logger } from "../../../lib/logger.js";
-import { jakartaToday, proposeTarget, workingDayPredicate } from "../../../lib/working-time.js";
+import { jakartaToday, proposeTarget, workingDayPredicate, type WorkingDayPredicate } from "../../../lib/working-time.js";
+import type { TicketPriorityDTO } from "@ticketing/shared/enums";
 import type {
     ParsedTicketAssignDTO, ParsedTicketChangePriorityDTO, ParsedTicketChangeTypeDTO, ParsedTicketReassignDTO, ParsedTicketRejectDTO,
     QueryTicketAssignmentDTO, QueryTicketChangeDTO, QueryTicketDTO, QueryTicketTargetSuggestionDTO, RequestTicketCancelDTO,
@@ -21,7 +22,11 @@ import {
     ATTACHMENT_SELECT, assertFileCount, attachmentRows, checkFiles, discardObjects, fileHashParts, storeFiles, toAttachmentItem, type UploadedFile,
 } from "./internal/attachment.shared.js";
 import { notifyTicketEvent } from "./notification/notification.service.js";
-import { actorKindsOf, allowedActions, closeOpenFlags, createRequestHash, targetMark, transition, type ActorKind, type TicketState } from "./ticket.utils.js";
+import { loadHolidayDates } from "./internal/holiday-window.shared.js";
+import {
+    actorKindsOf, allowedActions, closeOpenFlags, createRequestHash, dropPairFrom, targetMark, transition,
+    type ActorKind, type DropPair, type TicketState,
+} from "./ticket.utils.js";
 
 export const TX_OPTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
 
@@ -620,6 +625,29 @@ function requireTargetAfter(target: Date, now: Date): void {
 }
 
 /**
+ * The holiday predicate for a rise from `low` inside a wait (S10 BR11), read once before the lock (ADR 0017). Null when the
+ * request cannot be that rise, so no holiday read happens. The locked state decides again: a race falls back to a read in the lock.
+ */
+async function holidaysForRise(number: number, next: TicketPriorityDTO | undefined, now: Date): Promise<WorkingDayPredicate | null> {
+    if (next !== "high" && next !== "medium") return null;
+    const row = await prisma.ticket.findUnique({ where: { number }, select: { status: true, priority: true } });
+    return row?.status === "waiting_requester" && row.priority === "low" ? workingDayPredicate(await loadHolidayDates(now)) : null;
+}
+
+/**
+ * The moments that a priority change sets inside a wait (S10 BR11). A new `low` clears the reminder and the drop moments (the CHECK
+ * `tickets_drop_priority`). A rise from `low` sets them from `now`. Any other change keeps them. The close moment and the flag never change here.
+ */
+async function waitSchedulePatch(
+    current: LockedTicket, next: TicketPriorityDTO, now: Date, preloaded: WorkingDayPredicate | null,
+): Promise<Partial<DropPair>> {
+    if (current.status !== "waiting_requester") return {};
+    if (next === "low") return { priority_reminder_at: null, next_priority_drop_at: null };
+    if (current.priority !== "low") return {};
+    return dropPairFrom(next, now, preloaded ?? workingDayPredicate(await loadHolidayDates(now)));
+}
+
+/**
  * Assign a `new` ticket with no assignee (BR4, T6). The staff, the priority, and the target go together (the CHECK
  * `tickets_assignment_complete`). The server stores the target that the IT Admin sends and never computes it (BR8).
  * Order of checks: 404, version (409), validator (409), staff (422), target (422), then the write (flow.md).
@@ -671,6 +699,7 @@ export async function reassignTicket(
     now: Date = businessNow(),
 ): Promise<ResponseTicketDTO> {
     const person = await requirePerson(sub);
+    const holidays = await holidaysForRise(number, body.priority, now);
 
     return prisma.$transaction(async (tx) => {
         const current = await lockTicketForAdmin(tx, number);
@@ -696,7 +725,7 @@ export async function reassignTicket(
             where: { number },
             data: {
                 assignee_id: staff.id,
-                ...(priorityChanged && body.priority !== undefined ? { priority: body.priority } : {}),
+                ...(priorityChanged && body.priority !== undefined ? { priority: body.priority, ...(await waitSchedulePatch(current, body.priority, now, holidays)) } : {}),
                 ...(targetChanged ? { target_at: nextTarget } : {}),
                 version: { increment: 1 },
             },
@@ -808,6 +837,7 @@ export async function changeTicketPriority(
     now: Date = businessNow(),
 ): Promise<{ ticket: ResponseTicketDTO; changed: boolean }> {
     const person = await requirePerson(sub);
+    const holidays = await holidaysForRise(number, body.priority, now);
 
     return prisma.$transaction(async (tx) => {
         const current = await lockTicketForAdmin(tx, number);
@@ -831,7 +861,7 @@ export async function changeTicketPriority(
         const updated = await tx.ticket.update({
             where: { number },
             data: {
-                ...(priorityChanged ? { priority: nextPriority } : {}),
+                ...(priorityChanged && nextPriority !== undefined ? { priority: nextPriority, ...(await waitSchedulePatch(current, nextPriority, now, holidays)) } : {}),
                 ...(targetChanged ? { target_at: nextTarget } : {}),
                 version: { increment: 1 },
             },

@@ -21,7 +21,8 @@ describe("BR22: the default now is the business clock", () => {
         const report = `${out}\n${err}`;
 
         expect({ exitCode, report: exitCode === 0 ? "" : report }).toEqual({ exitCode: 0, report: "" });
-        expect(report).toMatch(/\b11 pass\b/);
+        expect(report).toMatch(/\b\d+ pass\b/);
+        expect(report).toMatch(/\b0 fail\b/);
         expect(report).not.toMatch(/\bskip\b/);
     }, 180_000);
 });

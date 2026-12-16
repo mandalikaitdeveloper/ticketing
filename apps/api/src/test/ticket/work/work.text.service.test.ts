@@ -302,7 +302,14 @@ describe("the three text actions: replay, version, atomicity, races (AC62, AC64,
 
     /** The Requester answer is T16. Here the ticket goes back to in_progress by a direct write, so the replay is the only guard. */
     async function reopenInfo(number: number) {
-        await prisma.ticket.update({ where: { number }, data: { status: "in_progress", waiting_since: null, version: { increment: 1 } } });
+        // The S10 CHECK `tickets_wait_schedule_status`: the schedule that request info stored ends with the wait, as the answer does.
+        await prisma.ticket.update({
+            where: { number },
+            data: {
+                status: "in_progress", waiting_since: null, version: { increment: 1 },
+                priority_reminder_at: null, next_priority_drop_at: null, no_response_close_at: null, wait_priority_dropped: false,
+            },
+        });
     }
 
     test("the same key with another body gives 409 IDEMPOTENCY_CONFLICT, and with another kind too", async () => {

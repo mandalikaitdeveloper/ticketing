@@ -139,6 +139,57 @@ suite("S6 reads the business clock", () => {
     });
 });
 
+suite("S10 schedule writers read the business clock (T12, BR22)", () => {
+    const waitingLow = async (offset: number) => {
+        const ticket = await insertTicket(rina, category, {
+            number: BASE_NUMBER + offset, status: "waiting_requester", assignee_id: s1.person.id, priority: "low", version: 4,
+            waiting_since: new Date(testTime() - 3_600_000), target_at: new Date(testTime() + 5 * DAY),
+        });
+        await prisma.ticket.update({ where: { number: ticket.number }, data: { no_response_close_at: new Date(testTime() + 3 * DAY) } });
+        return ticket;
+    };
+    // 4 and 5 working days are at least 4 and 5 calendar days; on the real clock they would fall before the test time.
+    const expectPairFromTestTime = async (number: number) => {
+        const row = await stored(number);
+        expect(row.priority_reminder_at!.getTime()).toBeGreaterThanOrEqual(testTime() + 4 * DAY);
+        expect(row.next_priority_drop_at!.getTime()).toBeGreaterThanOrEqual(testTime() + 5 * DAY);
+    };
+
+    test("request info stores the three moments from the test time", async () => {
+        const ticket = await insertTicket(rina, category, { number: BASE_NUMBER + 11, status: "in_progress", assignee_id: s1.person.id, priority: "high" });
+
+        await requestInfo(s1.sub, ticket.number, input(1), [], STAFF);
+
+        await expectPairFromTestTime(ticket.number);
+        expect((await stored(ticket.number)).no_response_close_at!.getTime()).toBeGreaterThanOrEqual(testTime() + 5 * DAY);
+    });
+
+    test("the answer clears the schedule", async () => {
+        const ticket = await waitingLow(12);
+        await prisma.ticket.update({ where: { number: ticket.number }, data: { priority: "high", priority_reminder_at: new Date(testTime() + 4 * DAY), next_priority_drop_at: new Date(testTime() + 5 * DAY) } });
+
+        await postReply(rina.sub, ticket.number, input(4), []);
+
+        expect(await stored(ticket.number)).toMatchObject({ status: "in_progress", priority_reminder_at: null, next_priority_drop_at: null, no_response_close_at: null });
+    });
+
+    test("change priority from `low` sets the pair from the test time", async () => {
+        const ticket = await waitingLow(13);
+
+        await changeTicketPriority(a1.sub, ticket.number, { priority: "high", version: 4 });
+
+        await expectPairFromTestTime(ticket.number);
+    });
+
+    test("reassign with a priority from `low` sets the pair from the test time", async () => {
+        const ticket = await waitingLow(14);
+
+        await reassignTicket(a1.sub, ticket.number, { assignee_id: s2.person.id, priority: "medium", version: 4 });
+
+        await expectPairFromTestTime(ticket.number);
+    });
+});
+
 suite("S8 and S9 read the business clock", () => {
     test("the holiday window follows the year of the test time", async () => {
         const businessYear = new Date(testTime() + 7 * 3_600_000).getUTCFullYear();
