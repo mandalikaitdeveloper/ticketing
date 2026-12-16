@@ -5,7 +5,7 @@ import { zDate, zDateTime, zQueryNumber } from "../lib/boundary.js";
 import { rejectUnknownKey } from "../lib/list-query.js";
 
 // Actions the detail offers to its viewer. The status table that decides them stays in the backend (ADR 0013).
-export const TICKET_ACTIONS = ["edit", "cancel", "reply", "remove", "assign", "reassign", "reject", "change_type", "change_priority", "change_target"] as const;
+export const TICKET_ACTIONS = ["edit", "cancel", "reply", "remove", "assign", "reassign", "reject", "change_type", "change_priority", "change_target", "start", "request_info", "resolve", "reopen", "close"] as const;
 export const TicketActionEnumSchema = z.enum(TICKET_ACTIONS);
 export type TicketActionEnumDTO = z.infer<typeof TicketActionEnumSchema>;
 
@@ -150,6 +150,12 @@ export type QueryTicketDTO = z.infer<typeof QueryTicketSchema>;
 // The IT Admin queue (api.md → List query). `status` has no default here: the service applies `new` in the view `unassigned`.
 const UNASSIGNED_STATUSES: readonly string[] = ["new", "rejected", "cancelled"];
 export const TICKET_QUEUE_VIEWS = ["unassigned", "assigned"] as const;
+
+// Not Prisma enums. The mark is computed at the read (BR24). The worklist tabs group the statuses of one assignee (BR1).
+export const TICKET_TARGET_MARK = ["overdue", "on_time"] as const;
+export const TicketTargetMarkEnumSchema = z.enum(TICKET_TARGET_MARK);
+export type TicketTargetMarkEnumDTO = z.infer<typeof TicketTargetMarkEnumSchema>;
+export const TICKET_WORKLIST_TABS = ["active", "to_close", "history"] as const;
 export const QueryTicketAssignmentSchema = z.strictObject(
   {
     view: z.enum(TICKET_QUEUE_VIEWS).default("unassigned"),
@@ -218,6 +224,13 @@ export const ResponseTicketSchema = z.object({
   reject_reason: z.string().nullable(),
   priority: TicketPriorityEnumSchema.nullable(),
   target_at: zDate.nullable(),
+  // Lateness mark (BR23, BR24) and the work times (BR18, BR19, BR21). The times are null until the step happens.
+  target_mark: TicketTargetMarkEnumSchema.nullable(),
+  first_responded_at: zDate.nullable(),
+  resolved_at: zDate.nullable(),
+  close_allowed_at: zDate.nullable(),
+  // The latest `solution` entry. Null unless the status is `resolved` or `closed` (BR16).
+  solution: z.object({ body: z.string(), sender: z.object({ name: z.string() }).strict(), created_at: zDate }).strict().nullable(),
   version: z.number().int().positive(),
   allowed_actions: z.array(TicketActionEnumSchema),
   attachments: z.array(ResponseTicketAttachmentSchema).max(TICKET_ATTACHMENT_MAX_FILES),
@@ -236,6 +249,8 @@ export const ResponseTicketItemSchema = z.object({
   type: TicketTypeEnumSchema,
   priority: TicketPriorityEnumSchema.nullable(),
   target_at: zDate.nullable(),
+  // BR24
+  target_mark: TicketTargetMarkEnumSchema.nullable(),
   updated_at: zDate,
 }).strict();
 export type ResponseTicketItemDTO = z.infer<typeof ResponseTicketItemSchema>;
@@ -248,6 +263,9 @@ export const ResponseTicketAssignmentItemSchema = z.object({
   type: TicketTypeEnumSchema,
   priority: TicketPriorityEnumSchema.nullable(),
   target_at: zDate.nullable(),
+  // BR24 and BR21
+  target_mark: TicketTargetMarkEnumSchema.nullable(),
+  close_allowed_at: zDate.nullable(),
   assignee: z.object({ id: z.string(), name: z.string() }).strict().nullable(),
   requester: z.object({ name: z.string() }).strict(),
   department: z.object({ slug: z.string(), display_name: z.string().nullable() }).strict().nullable(),
