@@ -27,4 +27,20 @@ describe("resetDatabase", () => {
         expect(await prisma.refreshToken.count()).toBe(0);
         expect(await prisma.ssoSession.count()).toBe(0);
     });
+
+    test("removes persons before the departments they restrict (N5) and keeps the five seed categories", async () => {
+        const department = await prisma.department.create({ data: { slug: "reset-department" } });
+        await prisma.person.create({
+            data: {
+                sub: "reset-person", email: "person@test.local", name: "Reset Person", is_system: false, department_id: department.id,
+                holds_requester_key: true, holds_it_staff_key: false, holds_it_admin_key: false, last_login_at: new Date(),
+            },
+        });
+
+        await resetDatabase();
+
+        expect(await prisma.person.count()).toBe(0);
+        expect(await prisma.department.count()).toBe(0);
+        expect(await prisma.category.count()).toBe(5);
+    });
 });

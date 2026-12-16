@@ -1,0 +1,145 @@
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { Client } from "pg";
+import { env } from "../../config/env.js";
+
+// Run only this path: bun test --serial src/test/migration/directory-tables.migration.test.ts
+// Proves the hand SQL of migration ticket_roles_department on the real migrated tables (L021):
+// the five seed categories (AC26), the blank CHECKs, the unique keys, and the RESTRICT foreign key.
+const client = new Client({ connectionString: env.DATABASE_URL });
+
+beforeAll(async () => {
+    await client.connect();
+});
+afterAll(async () => {
+    await client.end();
+});
+
+/** Run one statement inside a transaction that always rolls back, so no case leaves a row. Returns the Postgres error, if any. */
+async function attempt(sql: string, values: unknown[] = []): Promise<{ code?: string; constraint?: string } | null> {
+    await client.query("BEGIN");
+    try {
+        await client.query(sql, values);
+        return null;
+    } catch (error) {
+        const pgError = error as { code?: string; constraint?: string };
+        return { code: pgError.code, constraint: pgError.constraint };
+    } finally {
+        await client.query("ROLLBACK");
+    }
+}
+
+const NOW = "NOW() AT TIME ZONE 'UTC'";
+const insertDepartment = (slug: string, displayName: string | null) =>
+    attempt(
+        `INSERT INTO departments (id, slug, display_name, created_at, updated_at) VALUES (gen_random_uuid()::text, $1, $2, ${NOW}, ${NOW})`,
+        [slug, displayName],
+    );
+const insertPerson = (sub: string, name: string) =>
+    attempt(
+        `INSERT INTO persons (id, sub, email, name, is_system, holds_requester_key, holds_it_staff_key, holds_it_admin_key, last_login_at, created_at, updated_at)
+         VALUES (gen_random_uuid()::text, $1, 'p@test.local', $2, false, false, false, false, ${NOW}, ${NOW}, ${NOW})`,
+        [sub, name],
+    );
+const insertCategory = (name: string) =>
+    attempt(
+        `INSERT INTO categories (id, name, sort_order, is_active, created_at, updated_at) VALUES (gen_random_uuid()::text, $1, 6, true, ${NOW}, ${NOW})`,
+        [name],
+    );
+
+describe("directory tables migration (ticket_roles_department)", () => {
+    it("AC26: seeds exactly the five categories of BR17, all active, in order", async () => {
+        const { rows } = await client.query<{ name: string; is_active: boolean }>(
+            "SELECT name, is_active FROM categories ORDER BY sort_order, name",
+        );
+        expect(rows).toEqual([
+            { name: "Akun dan akses", is_active: true },
+            { name: "Aplikasi", is_active: true },
+            { name: "Jaringan", is_active: true },
+            { name: "Perangkat kerja", is_active: true },
+            { name: "Lainnya", is_active: true },
+        ]);
+    });
+
+    it("seeds no department and no person", async () => {
+        const { rows } = await client.query<{ departments: string; persons: string }>(
+            "SELECT (SELECT count(*) FROM departments)::text AS departments, (SELECT count(*) FROM persons)::text AS persons",
+        );
+        expect(rows[0]).toEqual({ departments: "0", persons: "0" });
+    });
+
+    it.each([
+        ["a blank department slug", () => insertDepartment("   ", null), "departments_slug_not_blank"],
+        ["a blank department display name", () => insertDepartment("blank-name", " \t "), "departments_display_name_not_blank"],
+        ["a blank person sub", () => insertPerson("  ", "Name"), "persons_sub_not_blank"],
+        ["a blank person name", () => insertPerson("blank-name-sub", " \t"), "persons_name_not_blank"],
+        ["a blank category name", () => insertCategory("   "), "categories_name_not_blank"],
+    ])("refuses %s with its named CHECK", async (_label, run, constraint) => {
+        expect(await run()).toEqual({ code: "23514", constraint });
+    });
+
+    it("accepts a department without a display name and a normal person", async () => {
+        expect(await insertDepartment("ok-slug", null)).toBeNull();
+        expect(await insertPerson("ok-sub", "Ok Name")).toBeNull();
+    });
+
+    it("keeps department.slug unique", async () => {
+        await client.query("BEGIN");
+        try {
+            await client.query(
+                `INSERT INTO departments (id, slug, created_at, updated_at) VALUES ('d1', 'dup-slug', ${NOW}, ${NOW})`,
+            );
+            await expect(
+                client.query(`INSERT INTO departments (id, slug, created_at, updated_at) VALUES ('d2', 'dup-slug', ${NOW}, ${NOW})`),
+            ).rejects.toMatchObject({ code: "23505", constraint: "departments_slug_key" });
+        } finally {
+            await client.query("ROLLBACK");
+        }
+    });
+
+    it("keeps person.sub unique", async () => {
+        await client.query("BEGIN");
+        try {
+            const insert = (id: string) =>
+                client.query(
+                    `INSERT INTO persons (id, sub, email, name, is_system, holds_requester_key, holds_it_staff_key, holds_it_admin_key, last_login_at, created_at, updated_at)
+                     VALUES ($1, 'dup-sub', 'p@test.local', 'P', false, false, false, false, ${NOW}, ${NOW}, ${NOW})`,
+                    [id],
+                );
+            await insert("p1");
+            await expect(insert("p2")).rejects.toMatchObject({ code: "23505", constraint: "persons_sub_key" });
+        } finally {
+            await client.query("ROLLBACK");
+        }
+    });
+
+    it("keeps the category name unique without regard to case", async () => {
+        expect(await insertCategory("JARINGAN")).toEqual({ code: "23505", constraint: "categories_name_lower_key" });
+    });
+
+    it("restricts the delete of a department that a person points to", async () => {
+        await client.query("BEGIN");
+        try {
+            await client.query(`INSERT INTO departments (id, slug, created_at, updated_at) VALUES ('dept-r', 'restrict-slug', ${NOW}, ${NOW})`);
+            await client.query(
+                `INSERT INTO persons (id, sub, email, name, is_system, department_id, holds_requester_key, holds_it_staff_key, holds_it_admin_key, last_login_at, created_at, updated_at)
+                 VALUES ('person-r', 'restrict-sub', 'p@test.local', 'P', false, 'dept-r', false, false, false, ${NOW}, ${NOW}, ${NOW})`,
+            );
+            const error = (await client.query("DELETE FROM departments WHERE id = 'dept-r'").then(
+                () => null,
+                (caught: { code?: string; constraint?: string }) => ({ code: caught.code, constraint: caught.constraint }),
+            ));
+            // 23001 is restrict_violation: a RESTRICT rule, not NO ACTION (23503).
+            expect(error).toEqual({ code: "23001", constraint: "persons_department_id_fkey" });
+        } finally {
+            await client.query("ROLLBACK");
+        }
+    });
+
+    it("declares the persons to departments foreign key as RESTRICT", async () => {
+        const { rows } = await client.query<{ delete_rule: string }>(
+            `SELECT rc.delete_rule FROM information_schema.referential_constraints rc
+             WHERE rc.constraint_name = 'persons_department_id_fkey'`,
+        );
+        expect(rows).toEqual([{ delete_rule: "RESTRICT" }]);
+    });
+});
