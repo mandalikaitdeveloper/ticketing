@@ -75,7 +75,7 @@ The service desk rows above are built in 12 slices (SA slicing, 2026-12-16). Eac
 `feature/` branch and one Full plan with a `be` and an `fe` track, closed by its own QA report.
 The plan topic equals the GitHub milestone title, so `github-tracking` reuses the milestone.
 Release V1 follows S7 and the V1 regression. Release V2 follows S10, S11, S12 and the V1 + V2
-regression (FRM-IT-03 §XXV).
+regression (FRM-IT-03 §XXV). The releases do not set the build order: D11 and "Build order" below.
 
 | Slice | Plan topic (milestone) | Scope (FRM-IT-03 features) | Transitions | Depends | Open decisions |
 |---|---|---|---|---|---|
@@ -86,11 +86,11 @@ regression (FRM-IT-03 §XXV).
 | S5 | `ticket-assignment` ([#5](https://github.com/mikaeladityan/ticketing/milestone/5)) | IT Admin queue; assign with staff, priority, and target; reassign; reject; change type, category, priority, target; default targets (F-10 to F-14, F-28) | T5, T6, T8 | S2 | Issue 4 work hours, issue 9 Saturday |
 | S6 | `ticket-work-close` ([#6](https://github.com/mikaeladityan/ticketing/milestone/6)) | IT Staff queue; start, ask info, requester reply, resolve, still broken, close; overdue and on-time flags; first response (F-15 to F-19) | T7, T9, T10, T12, T13, T14 | S3, S5 | Issue 3 grace period |
 | S7 | `ticket-dashboard` ([#7](https://github.com/mikaeladityan/ticketing/milestone/7)) | Follow-up counters in the menu; IT Admin dashboard numbers (F-22, F-25) | – | S6 | – |
-| S8 | `ticket-holiday-category` ([#8](https://github.com/mikaeladityan/ticketing/milestone/8)) | Holidays and the working-day calculator with holidays; category settings (F-29, F-30) | – | V1 release | – |
-| S9 | `ticket-notification` ([#9](https://github.com/mikaeladityan/ticketing/milestone/9)) | Bell notifications (F-23) | – | V1 release | – |
+| S8 | `ticket-holiday-category` ([#8](https://github.com/mikaeladityan/ticketing/milestone/8)) | Holidays and the working-day calculator with holidays; category settings (F-29, F-30) | – | S5 | – |
+| S9 | `ticket-notification` ([#9](https://github.com/mikaeladityan/ticketing/milestone/9)) | Bell notifications (F-23) | – | S2, S3, S5, S6 | – |
 | S10 | `ticket-waiting-automation` ([#10](https://github.com/mikaeladityan/ticketing/milestone/10)) | Priority drop every 5 working days, reminder, close without response (F-20, F-21) | T11, T15 | S8, S9 | – |
-| S11 | `it-calendar` ([#11](https://github.com/mikaeladityan/ticketing/milestone/11)) | IT work calendar (F-24) | – | V1 release; lock after S6 and S8 (S11 Q1) | – |
-| S12 | `ticket-dashboard-cards` ([#12](https://github.com/mikaeladityan/ticketing/milestone/12)) | Dashboard cards: overdue, staff workload (F-26), first response average (FRM-IT-03 §XVII, user Q1 of S12); S12 creates the page Dasbor IT and S7 adds its cards to it (S12 Q2) | – | V1 release; contract lock after the S6 lock (S12 BR9) | – |
+| S11 | `it-calendar` ([#11](https://github.com/mikaeladityan/ticketing/milestone/11)) | IT work calendar (F-24) | – | S6, S8; lock after S6 and S8 (S11 Q1) | – |
+| S12 | `ticket-dashboard-cards` ([#12](https://github.com/mikaeladityan/ticketing/milestone/12)) | Dashboard cards: overdue, staff workload (F-26), first response average (FRM-IT-03 §XVII, user Q1 of S12); S12 creates the page Dasbor IT and S7 adds its cards to it (S12 Q2) | – | S6; contract lock after the S6 lock (S12 BR9) | – |
 
 Transitions T1 to T16 are those of FRM-IT-03 §VII. Feature IDs F-01 to F-30 and the issue
 numbers come from the SA draft for FRM-IT-03 (draft 2, outside the repo). The discovery of each slice copies its rules into the
@@ -102,8 +102,36 @@ module README as BR and AC rows. Decisions (decided and open):
 - D2 (decided 2026-12-16, user): one department per ERP division slug, created at the first login; IT Admin sets the display name.
 - D8: the storage bucket for attachments.
 - D10: the list loading mode per screen (`AGENTS.md` → Open decisions).
+- D11 (decided 2026-12-17, user): the build order follows the code dependencies, not the
+  releases. The `Depends` column lists the slices whose `be` code a slice needs. The repo has
+  only `main`, so each deploy holds every merged slice. A V1 deploy after S7 therefore also
+  holds each of S8, S9, S11, and S12 that merged before it. The V1 regression must cover them.
 
 A slice cannot pass its Ready stop while one of its open decisions is open.
+
+### Build order
+
+The `be` tracks run in waves (D11). Each slice has its own worktree, its own development and
+test databases, and its own `REDIS_DB` pair (`docs/ai-development-flow.md` §6.4). A wave starts
+after the user merges every `be` PR of the previous wave into `main`, or earlier as a stacked
+branch when each `be` track that it needs is settled (CODE review `APPROVED`, `backend-verify`
+green). A stacked branch forks from that track branch. It rebases on `main` after the earlier PR
+merges, and its PR merges after that PR (user request 2026-12-17).
+
+| Wave | Slices | Needs the `be` code of |
+|---|---|---|
+| W1 | S1 | – |
+| W2 | S2 | S1 |
+| W3 | S3, S5 | S2 |
+| W4 | S6, S8 | S6: S3, S5. S8: S5 |
+| W5 | S7, S9, S11, S12 | S7, S12: S6. S9: S2, S3, S5, S6. S11: S6, S8 |
+| W6 | S10 | S8, S9 |
+
+- Slices of one wave can change the same file, for example `ticket.service.ts` and
+  `ticket.utils.ts` in W3. The first PR merges. The next PR rebases on `main` before its merge.
+- The waves order the `be` tracks only. An `fe` track starts when its contract and the `be`
+  routes that it calls are on `main`. The slice notes still apply, for example S7 adds its
+  cards to the Dasbor IT page of S12 (S12 Q2).
 
 ## Design session scope
 
