@@ -32,6 +32,8 @@ Modules: `-`
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| T1 | T1 | claude:claude-opus-5-5 | a24855b → 1f5b459 | `bun run check:workflow`; `git diff --check` | 0; 0 | three image lines + one comment line per service block |
+| review-CODE r1 | T1 | codex:gpt-6-luna medium | 1f5b459 | `codex exec -s read-only` | 0 | APPROVED, 0 findings; `docs/reviews/2026-12-17-ci-ecr-images-code-r1.md` |
 
 ## Record
 
