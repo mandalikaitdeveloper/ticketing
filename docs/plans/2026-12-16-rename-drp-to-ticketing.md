@@ -165,14 +165,14 @@ ledger rows; T0 writes `Environment per track`.
 
 ## Execution Context
 
-- Execution mode: `PENDING`
+- Execution mode: `1` (Full execution; user, start bundle 2026-12-16; plan and ADR 0011 approved at `cd2ea18`)
 - Transport: `inline`
 - Orchestrator: `none`
 - Doc author: `claude:claude-opus-5-5`
 - Doc reviewer: `codex:gpt-6.2-astra (codex default), effort high` (one combined DESIGN+PLAN review, user instruction 2026-12-16)
 - Main executor (contract, or the only track; solo: may also run `be`): `claude:claude-opus-5-5 (this session)` (user choice 2026-12-16)
 - Parallel executors: `be = claude:claude-opus-5-5 (this session); fe = claude:claude-opus-5-5 (this session)` (user choice: inline, this session runs every track)
-- Code reviewer: `codex:gpt-6.2-astra (codex default), effort high`
+- Code reviewer: `agy:gemini-4-neon-high, effort high` (user choice at the start bundle 2026-12-16, after the Codex quota ran out)
 - Review cap: `5`
 - Finish: `stop before push`
 - GitHub tracking: `no` (no GitHub remote; `origin` is the local bare repo `../.remotes/ticketing.git`)
@@ -199,3 +199,4 @@ ledger rows; T0 writes `Environment per track`.
 | review PLAN r4 | – | agy:gemini-4-neon-high high | 4b218be | `agy --mode plan --sandbox` | 0 | REVISE, 3 findings (0 high, 2 medium), all accepted: `docs/reviews/2026-12-16-rename-drp-to-ticketing-plan-r4.md` |
 | self-review ARC | – | claude:claude-opus-5-5 | 4b218be → (this commit) | plan checklist after r4 | 0 | T5 runs `src/test/activity-log`; N8 (a) covers ADRs 0001–0011 and the ADR index; notes in order |
 | review PLAN r5 | – | agy:gemini-4-neon-high high | f997e84 | `agy --mode plan --sandbox` | 0 | APPROVED, no findings: `docs/reviews/2026-12-16-rename-drp-to-ticketing-plan-r5.md` |
+| approval | – | user | cd2ea18 | start bundle | – | Plan and ADR 0011 approved; Execution mode 1; Code reviewer agy:gemini-4-neon-high high |
