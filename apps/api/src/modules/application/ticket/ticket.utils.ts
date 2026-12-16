@@ -91,6 +91,31 @@ export function transition(action: TransitionAction, state: TicketState | null, 
     return row.to ?? state!.status;
 }
 
+/** What `actorKindsOf` reads of the caller and of the ticket. */
+export type ActorKindInput = {
+    role: TicketingRole | null;
+    personId: string;
+    /** The Requester of the ticket. Left out where the reader is never a Requester (the IT Admin queue). */
+    requesterId?: string;
+    assigneeId: string | null;
+    /** True when the session holds the IT Staff key as a real key (`holdsItStaffKey`). The IT Staff role implies it. */
+    holdsItStaffKey: boolean;
+};
+
+/**
+ * The actor kinds of the caller on one ticket (flow.md → Validator). The Requester kind needs the role Requester and the own
+ * ticket. The worker kind needs the assignment and a real IT Staff key: the IT Staff role, or an IT Admin who holds the key (Q2).
+ * The IT Admin kind needs the role. One person can hold two kinds.
+ */
+export function actorKindsOf(input: ActorKindInput): ActorKind[] {
+    const kinds: ActorKind[] = [];
+    if (input.role === "requester" && input.requesterId === input.personId) kinds.push("requester");
+    const worker = input.assigneeId === input.personId && (input.role === "it_staff" || (input.role === "it_admin" && input.holdsItStaffKey));
+    if (worker) kinds.push("worker");
+    if (input.role === "it_admin") kinds.push("it_admin");
+    return kinds;
+}
+
 /** The kinds that a role alone gives. An IT Staff is a worker only by the assignment, so the role gives none (S6 BR4). */
 const KINDS_OF_ROLE: Record<TicketingRole, readonly ActorKind[]> = { requester: ["requester"], it_staff: [], it_admin: ["it_admin"] };
 

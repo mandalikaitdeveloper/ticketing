@@ -226,3 +226,88 @@ describe("listReplies: the kind of an entry (S6 T7)", () => {
         ]);
     });
 });
+
+describe("listReplies: the reader scope and the S6 items (S6 T12)", () => {
+    let s1: TestPerson;
+    let s2: TestPerson;
+    let admin: TestPerson;
+    const notFound = (promise: Promise<unknown>) => expect(promise).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+
+    beforeEach(async () => {
+        s1 = await createPerson(PREFIX, "s1", { name: "S1", keys: { it_staff: true } });
+        s2 = await createPerson(PREFIX, "s2", { name: "S2", keys: { it_staff: true } });
+        admin = await createPerson(PREFIX, "adm", { name: "Admin", keys: { it_admin: true } });
+    });
+
+    test("AC7, AB1: S1 reads the thread of an assigned ticket, and gets 404 for a ticket of S2, for an unassigned one, and for a missing one", async () => {
+        const mine = await insertTicket(rina, category, { assignee_id: s1.person.id });
+        const theirs = await insertTicket(rina, category, { assignee_id: s2.person.id });
+        const open = await insertTicket(rina, category);
+
+        expect((await listReplies(s1.sub, mine.number, query(), "it_staff")).total).toBe(0);
+        await notFound(listReplies(s1.sub, theirs.number, query(), "it_staff"));
+        await notFound(listReplies(s1.sub, open.number, query(), "it_staff"));
+        await notFound(listReplies(s1.sub, 999_999_902, query(), "it_staff"));
+    });
+
+    test("AC8, AB3: after a reassign the old assignee gets 404", async () => {
+        const ticket = await insertTicket(rina, category, { assignee_id: s1.person.id });
+        expect((await listReplies(s1.sub, ticket.number, query(), "it_staff")).total).toBe(0);
+
+        await prisma.ticket.update({ where: { number: ticket.number }, data: { assignee_id: s2.person.id } });
+
+        await notFound(listReplies(s1.sub, ticket.number, query(), "it_staff"));
+    });
+
+    test("AC9: the IT Admin reads the thread of any ticket", async () => {
+        const open = await insertTicket(rina, category);
+
+        expect((await listReplies(admin.sub, open.number, query(), "it_admin")).total).toBe(0);
+    });
+
+    test("S3 stays: Dani gets 404 for the ticket of Rina, and a Requester call keeps the default role", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        await notFound(listReplies(dani.sub, ticket.number, query()));
+        expect((await listReplies(rina.sub, ticket.number, query())).total).toBe(0);
+    });
+
+    test("AC37: the thread holds the four kinds in the order of the version, with the role of each sender", async () => {
+        const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: s1.person.id, version: 5 });
+        await insertReply(ticket, s1, { body: "Q", version: 2, senderRole: "it_staff", kind: "question" });
+        await insertReply(ticket, rina, { body: "A", version: 3 });
+        await insertReply(ticket, s1, { body: "S", version: 4, senderRole: "it_staff", kind: "solution" });
+        await insertReply(ticket, rina, { body: "E", version: 5, senderRole: "requester", kind: "explanation" });
+
+        const result = await listReplies(s1.sub, ticket.number, query(), "it_staff");
+
+        expect(result.items.map((item) => [item.body, item.kind, item.sender_role])).toEqual([
+            ["Q", "question", "it_staff"], ["A", "reply", "requester"], ["S", "solution", "it_staff"], ["E", "explanation", "requester"],
+        ]);
+    });
+
+    test("AC38: the sender names are the current ones, from one read for the whole page", async () => {
+        const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: s1.person.id, version: 4 });
+        await insertReply(ticket, s1, { body: "Q", version: 2, senderRole: "it_staff", kind: "question" });
+        await insertReply(ticket, rina, { body: "A", version: 3 });
+        await insertReply(ticket, s1, { body: "S", version: 4, senderRole: "it_staff", kind: "solution" });
+        await prisma.person.update({ where: { id: s1.person.id }, data: { name: "S1 Baru" } });
+
+        const result = await listReplies(rina.sub, ticket.number, query());
+
+        expect(result.items.map((item) => item.sender.name)).toEqual(["S1 Baru", "Rina", "S1 Baru"]);
+    });
+
+    test("an IT viewer gets no removable item, and the Requester gets it for an own plain reply only, never for an explanation", async () => {
+        const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: s1.person.id, version: 4 });
+        await insertReply(ticket, s1, { body: "IT", version: 2, senderRole: "it_staff" });
+        await insertReply(ticket, rina, { body: "Plain", version: 3 });
+        await insertReply(ticket, rina, { body: "Explain", version: 4, senderRole: "requester", kind: "explanation" });
+
+        const asRequester = await listReplies(rina.sub, ticket.number, query());
+        const asStaff = await listReplies(s1.sub, ticket.number, query(), "it_staff");
+
+        expect(asRequester.items.map((item) => [item.body, item.removable])).toEqual([["IT", false], ["Plain", true], ["Explain", false]]);
+        expect(asStaff.items.every((item) => item.removable === false)).toBe(true);
+    });
+});

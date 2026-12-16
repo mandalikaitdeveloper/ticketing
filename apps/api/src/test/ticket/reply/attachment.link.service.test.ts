@@ -238,3 +238,69 @@ describe("issueAttachmentLink: held-lock races (AB19, N9)", () => {
         expect(await linksOf(file.id)).toHaveLength(2);
     });
 });
+
+describe("issueAttachmentLink: the reader scope of the IT roles (S6 T12, AC7, AC8, AC9, AB1)", () => {
+    let s1: TestPerson;
+    let s2: TestPerson;
+    let admin: TestPerson;
+
+    beforeEach(async () => {
+        s1 = await createPerson(PREFIX, "s1", { name: "S1", keys: { it_staff: true } });
+        s2 = await createPerson(PREFIX, "s2", { name: "S2", keys: { it_staff: true } });
+        admin = await createPerson(PREFIX, "adm", { name: "Admin", keys: { it_admin: true } });
+    });
+
+    /** A ticket assigned to `assignee` with a create file in the fake storage. */
+    async function assignedSetup(assignee: TestPerson | null) {
+        const ticket = await insertTicket(rina, category, { version: 3, ...(assignee ? { assignee_id: assignee.person.id } : {}) });
+        const file = await insertAttachment(ticket, { kind: "png", name: "foto.png" });
+        fake.objects.set(file.object_key, { bytes: new Uint8Array([1]), contentType: "image/png", lastModified: new Date() });
+        return { ticket, file };
+    }
+
+    test("the assignee opens a file of the assigned ticket and a link row names that person", async () => {
+        const { ticket, file } = await assignedSetup(s1);
+
+        const result = await issueAttachmentLink(s1.sub, ticket.number, file.id, "it_staff");
+
+        expect(ResponseTicketAttachmentLinkSchema.safeParse(result).success).toBe(true);
+        expect((await linksOf(file.id)).map((row) => row.person_id)).toEqual([s1.person.id]);
+    });
+
+    test("AC7, AB1: S1 gets the same 404 and writes no link row for a ticket of S2, for an unassigned ticket, and for a missing file", async () => {
+        const theirs = await assignedSetup(s2);
+        const open = await assignedSetup(null);
+        const mine = await assignedSetup(s1);
+
+        const results = [
+            await refused(issueAttachmentLink(s1.sub, theirs.ticket.number, theirs.file.id, "it_staff")),
+            await refused(issueAttachmentLink(s1.sub, open.ticket.number, open.file.id, "it_staff")),
+            await refused(issueAttachmentLink(s1.sub, mine.ticket.number, crypto.randomUUID(), "it_staff")),
+        ];
+
+        for (const result of results) expect(result).toMatchObject({ statusCode: 404, code: "ATTACHMENT_NOT_FOUND" });
+        expect(await allLinks()).toBe(0);
+    });
+
+    test("AC8: after a reassign the old assignee gets 404", async () => {
+        const { ticket, file } = await assignedSetup(s1);
+        await prisma.ticket.update({ where: { number: ticket.number }, data: { assignee_id: s2.person.id } });
+
+        expect(await refused(issueAttachmentLink(s1.sub, ticket.number, file.id, "it_staff"))).toMatchObject({ statusCode: 404 });
+        expect((await issueAttachmentLink(s2.sub, ticket.number, file.id, "it_staff")).url).toBeString();
+    });
+
+    test("AC9: the IT Admin opens a file of any ticket, assigned or not", async () => {
+        const open = await assignedSetup(null);
+        const assigned = await assignedSetup(s2);
+
+        expect((await issueAttachmentLink(admin.sub, open.ticket.number, open.file.id, "it_admin")).url).toBeString();
+        expect((await issueAttachmentLink(admin.sub, assigned.ticket.number, assigned.file.id, "it_admin")).url).toBeString();
+    });
+
+    test("a Requester call keeps the S3 scope: Dani gets 404 for the file of Rina", async () => {
+        const { ticket, file } = await setup();
+
+        expect(await refused(issueAttachmentLink(dani.sub, ticket.number, file.id))).toMatchObject({ statusCode: 404, code: "ATTACHMENT_NOT_FOUND" });
+    });
+});

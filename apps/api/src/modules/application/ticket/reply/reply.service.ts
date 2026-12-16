@@ -1,4 +1,5 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
+import type { TicketingRole } from "@ticketing/shared/rbac/roles";
 import { TICKET_ATTACHMENT_KIND_MAP, type ResponseTicketAttachmentDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { env } from "../../../../config/env.js";
 import prisma from "../../../../config/prisma.js";
@@ -11,7 +12,7 @@ import {
     ATTACHMENT_SELECT, assertFileCount, attachmentRows, checkFiles, discardObjects, fileHashParts, storeFiles, toAttachmentItem,
     type UploadedFile,
 } from "../internal/attachment.shared.js";
-import { TX_OPTIONS, requirePerson, staleVersion, ticketNotFound } from "../ticket.service.js";
+import { TX_OPTIONS, readerScope, requirePerson, staleVersion, ticketNotFound } from "../ticket.service.js";
 import { allowedActions, replyRequestHash, transition, type TicketState } from "../ticket.utils.js";
 import type {
     QueryTicketReplyDTO, RequestTicketAttachmentDeleteDTO, RequestTicketReplyDeleteDTO, RequestTicketReplyDTO,
@@ -41,10 +42,12 @@ type ReplyRow = Prisma.TicketReplyGetPayload<{ select: typeof REPLY_SELECT }>;
 /**
  * One reply item, mapped from the row (H04). `removable` is true for a live item of the viewer while the validator allows
  * `remove` to the Requester for the ticket state (BR25, BR27). The web shows "Hapus" from it and copies no rule (FA01).
- * The thread routes are Requester routes (S3), so the viewer role is the Requester.
+ * Only a plain Requester `reply` is removable (S6 BR17): a question, a solution, an explanation, and an IT reply never are.
+ * `role` is the role of the viewer; the write routes of S3 are Requester routes, so it defaults to the Requester.
  */
-export function toReplyItem(row: ReplyRow, viewerId: string, state: TicketState): ResponseTicketReplyDTO {
-    const mine = row.sender_id === viewerId && allowedActions(state, "requester").includes("remove");
+export function toReplyItem(row: ReplyRow, viewerId: string, state: TicketState, role: TicketingRole = "requester"): ResponseTicketReplyDTO {
+    const mine = row.sender_id === viewerId && row.kind === "reply" && row.sender_role === "requester"
+        && allowedActions(state, role).includes("remove");
     return {
         id: row.id,
         sender: { name: row.sender.name },
@@ -179,12 +182,16 @@ export async function deleteAttachment(
  * ticket, a missing file, and a deleted file give the same 404 and no row (BR18, BR29). The type and the disposition come
  * from the stored kind, never from a request value (BR19, AC58). The row holds no link; no log line holds it (BR21).
  */
-export async function issueAttachmentLink(sub: string, number: number, attachmentId: string): Promise<ResponseTicketAttachmentLinkDTO> {
+export async function issueAttachmentLink(
+    sub: string, number: number, attachmentId: string, role: TicketingRole = "requester",
+): Promise<ResponseTicketAttachmentLinkDTO> {
     const person = await requirePerson(sub);
     const ttlSec = env.S3_PRESIGNED_TTL_SEC;
+    // The scope of the reader role (S6 BR2 to BR4): the same rule as `readerScope`, as a tagged fragment for the locked read.
+    const scope = role === "it_admin" ? Prisma.empty : role === "it_staff" ? Prisma.sql`AND assignee_id = ${person.id}` : Prisma.sql`AND requester_id = ${person.id}`;
     const file = await prisma.$transaction(async (tx) => {
         const locked = await tx.$queryRaw<{ number: number }[]>`
-            SELECT number FROM tickets WHERE number = ${number} AND requester_id = ${person.id} FOR SHARE`;
+            SELECT number FROM tickets WHERE number = ${number} ${scope} FOR SHARE`;
         if (locked.length === 0) throw attachmentNotFound();
         const found = await tx.ticketAttachment.findFirst({
             where: { id: attachmentId, ticket_number: number, deleted_at: null },
@@ -221,16 +228,18 @@ async function bumpVersionWithChange(
  * The files of the page come with the replies in one more query (D09). A ticket of another person and a missing ticket
  * give the same 404.
  */
-export async function listReplies(sub: string, number: number, query: QueryTicketReplyDTO): Promise<ResponseTicketReplyListDTO> {
+export async function listReplies(
+    sub: string, number: number, query: QueryTicketReplyDTO, role: TicketingRole = "requester",
+): Promise<ResponseTicketReplyListDTO> {
     const person = await requirePerson(sub);
-    const ticket = await prisma.ticket.findFirst({ where: { number, requester_id: person.id }, select: { status: true, assignee_id: true } });
+    const ticket = await prisma.ticket.findFirst({ where: { number, ...readerScope(role, person.id) }, select: { status: true, assignee_id: true } });
     if (!ticket) throw ticketNotFound();
     const { skip, take } = GetPagination(query.page, query.take);
     const [rows, total] = await Promise.all([
         prisma.ticketReply.findMany({ where: { ticket_number: number }, select: REPLY_SELECT, orderBy: { version: "asc" }, skip, take }),
         prisma.ticketReply.count({ where: { ticket_number: number } }),
     ]);
-    return { items: rows.map((row) => toReplyItem(row, person.id, stateOfRow(ticket))), total, page: query.page, take, query };
+    return { items: rows.map((row) => toReplyItem(row, person.id, stateOfRow(ticket), role)), total, page: query.page, take, query };
 }
 
 /**

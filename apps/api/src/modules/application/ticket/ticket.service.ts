@@ -16,7 +16,7 @@ import type {
 import {
     ATTACHMENT_SELECT, assertFileCount, attachmentRows, checkFiles, discardObjects, fileHashParts, storeFiles, toAttachmentItem, type UploadedFile,
 } from "./internal/attachment.shared.js";
-import { allowedActions, createRequestHash, transition, type TicketState } from "./ticket.utils.js";
+import { actorKindsOf, allowedActions, createRequestHash, targetMark, transition, type ActorKind, type TicketState } from "./ticket.utils.js";
 
 export const TX_OPTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
 
@@ -52,6 +52,13 @@ const DETAIL_SELECT = {
     updated_at: true,
     // The latest `rejected` history row: the source of `reject_reason` (data.md → Normalization). One row, in the same query.
     changes: { where: { type: "rejected" }, orderBy: { version: "desc" }, take: 1, select: { after: true } },
+    // The latest `solution` entry (S6 BR16): one row, in the same query. It shows only while the status is `resolved` or `closed`.
+    replies: {
+        where: { kind: "solution" },
+        orderBy: { version: "desc" },
+        take: 1,
+        select: { body: true, created_at: true, sender: { select: { name: true } } },
+    },
 } satisfies Prisma.TicketSelect;
 
 type TicketDetailRow = Prisma.TicketGetPayload<{ select: typeof DETAIL_SELECT }>;
@@ -64,9 +71,20 @@ function rejectReason(row: TicketDetailRow): string | null {
     return typeof reason === "string" ? reason : null;
 }
 
-/** The detail answer of one ticket, mapped field by field from the row (H04). `role` is the viewer: it filters `allowed_actions`. */
-export function toTicketDetail(row: TicketDetailRow, role: TicketingRole | null): ResponseTicketDTO {
-    const actions = allowedActions({ status: row.status, assigned: row.assignee !== null }, role);
+/** The solution block (S6 BR16, A4): the latest `solution` entry while the status is `resolved` or `closed`, else null. */
+function solutionOf(row: TicketDetailRow): ResponseTicketDTO["solution"] {
+    const entry = row.replies[0];
+    if ((row.status !== "resolved" && row.status !== "closed") || entry === undefined || entry.body === null) return null;
+    return { body: entry.body, sender: { name: entry.sender.name }, created_at: entry.created_at };
+}
+
+/**
+ * The detail answer of one ticket, mapped field by field from the row (H04). `viewer` filters `allowed_actions`: the actor
+ * kinds of the caller on this ticket, or a role for a caller that knows only the role. `now` is read once by the caller (BR23).
+ */
+export function toTicketDetail(row: TicketDetailRow, viewer: readonly ActorKind[] | TicketingRole | null, now: Date = new Date()): ResponseTicketDTO {
+    const state = { status: row.status, assigned: row.assignee !== null };
+    const actions = allowedActions(state, viewer);
     return {
         number: row.number,
         title: row.title,
@@ -80,8 +98,7 @@ export function toTicketDetail(row: TicketDetailRow, role: TicketingRole | null)
         reject_reason: rejectReason(row),
         priority: row.priority,
         target_at: row.target_at,
-        // S6 BR23 computes target_mark at the read.
-        target_mark: null,
+        target_mark: targetMark({ ...state, target_at: row.target_at, resolved_at: row.resolved_at }, now),
         first_responded_at: row.first_responded_at,
         resolved_at: row.resolved_at,
         close_allowed_at: row.close_allowed_at,
@@ -92,8 +109,7 @@ export function toTicketDetail(row: TicketDetailRow, role: TicketingRole | null)
         close_open: false,
         // S10 reads the history row `closed_no_response` for the close reason.
         close_reason: null,
-        // S6 BR16 reads the latest solution entry.
-        solution: null,
+        solution: solutionOf(row),
         version: row.version,
         // The S2, S3, and S5 actions of the viewer role. Later slices add the actions of their endpoints.
         allowed_actions: actions,
@@ -156,8 +172,19 @@ function searchFilter(search: string | undefined): Prisma.TicketWhereInput {
     return { OR: or };
 }
 
-/** List the own tickets, paged (BR14). Fixed order: `updated_at` descending, then `number` descending (D10). */
-export async function listTickets(sub: string, query: QueryTicketDTO): Promise<ResponseTicketListDTO> {
+/** One row of "Tiket Saya": the columns of the item, and the three that `targetMark` reads. */
+const LIST_SELECT = {
+    number: true, title: true, status: true, type: true, priority: true, target_at: true, updated_at: true,
+    assignee_id: true, resolved_at: true,
+} satisfies Prisma.TicketSelect;
+
+/**
+ * List the own tickets, paged (BR14). Order (S6 BR29, AC68): the tickets that wait for the Requester first, then the S2 order:
+ * `updated_at` descending, then `number` descending (D10). Prisma cannot order by an expression, so the page is cut from two
+ * groups with the same filter: the waiting group, then the rest. The count of the waiting group decides which group the page
+ * starts in (flow.md → Lists, the two-query form). `now` is one value for the whole page (BR23).
+ */
+export async function listTickets(sub: string, query: QueryTicketDTO, now: Date = new Date()): Promise<ResponseTicketListDTO> {
     const person = await requirePerson(sub);
     const where: Prisma.TicketWhereInput = {
         requester_id: person.id,
@@ -165,19 +192,31 @@ export async function listTickets(sub: string, query: QueryTicketDTO): Promise<R
         ...(query.type ? { type: query.type } : {}),
         ...searchFilter(query.search),
     };
+    const waitingWhere: Prisma.TicketWhereInput = { AND: [where, { status: "waiting_requester" }] };
+    const restWhere: Prisma.TicketWhereInput = { AND: [where, { NOT: { status: "waiting_requester" } }] };
     const { skip, take } = GetPagination(query.page, query.take);
-    const [rows, total] = await Promise.all([
-        prisma.ticket.findMany({
-            where,
-            select: { number: true, title: true, status: true, type: true, priority: true, target_at: true, updated_at: true },
-            orderBy: [{ updated_at: "desc" }, { number: "desc" }],
-            skip,
-            take,
-        }),
-        prisma.ticket.count({ where }),
-    ]);
-    // S6 BR24 computes target_mark at the read.
-    const items = rows.map((row) => ({ ...row, target_mark: null }));
+    const [total, waitingTotal] = await Promise.all([prisma.ticket.count({ where }), prisma.ticket.count({ where: waitingWhere })]);
+
+    const order = [{ updated_at: "desc" }, { number: "desc" }] satisfies Prisma.TicketOrderByWithRelationInput[];
+    const waitingTake = Math.max(0, Math.min(take, waitingTotal - skip));
+    const waitingRows = waitingTake > 0
+        ? await prisma.ticket.findMany({ where: waitingWhere, select: LIST_SELECT, orderBy: order, skip, take: waitingTake })
+        : [];
+    const restTake = take - waitingRows.length;
+    const restRows = restTake > 0
+        ? await prisma.ticket.findMany({ where: restWhere, select: LIST_SELECT, orderBy: order, skip: Math.max(0, skip - waitingTotal), take: restTake })
+        : [];
+
+    const items = [...waitingRows, ...restRows].map((row) => ({
+        number: row.number,
+        title: row.title,
+        status: row.status,
+        type: row.type,
+        priority: row.priority,
+        target_at: row.target_at,
+        target_mark: targetMark({ status: row.status, assigned: row.assignee_id !== null, target_at: row.target_at, resolved_at: row.resolved_at }, now),
+        updated_at: row.updated_at,
+    }));
     return { items, total, page: query.page, take, query };
 }
 
@@ -190,6 +229,7 @@ const QUEUE_SELECT = {
     priority: true,
     target_at: true,
     close_allowed_at: true,
+    resolved_at: true,
     no_response_close_at: true,
     version: true,
     created_at: true,
@@ -199,13 +239,21 @@ const QUEUE_SELECT = {
     department: { select: { slug: true, display_name: true } },
 } satisfies Prisma.TicketSelect;
 
+/** What a read needs of the session beyond the role: the real IT Staff key (S6 N5) and one clock value for the page (BR23). */
+export type ReadContext = { holdsItStaffKey?: boolean; now?: Date };
+
 /**
  * The IT Admin queue (BR1 to BR3, api.md → List query). The role gate runs in the route; the only scope is the role (BR2).
  * View `unassigned`: no assignee, status `new` unless the filter names another one, oldest number first (A5).
  * View `assigned`: an assignee, any status, `updated_at` then `number` descending. The person row of the session must exist (AB15).
  */
-export async function listAssignmentQueue(sub: string, query: QueryTicketAssignmentDTO): Promise<ResponseTicketAssignmentListDTO> {
-    await requirePerson(sub);
+export async function listAssignmentQueue(
+    sub: string,
+    query: QueryTicketAssignmentDTO,
+    context: ReadContext = {},
+): Promise<ResponseTicketAssignmentListDTO> {
+    const person = await requirePerson(sub);
+    const now = context.now ?? new Date();
     const unassigned = query.view === "unassigned";
     // L049: each filter is added only when it has a value, so an absent value never drops a condition by accident.
     const where: Prisma.TicketWhereInput = {
@@ -237,8 +285,8 @@ export async function listAssignmentQueue(sub: string, query: QueryTicketAssignm
         type: row.type,
         priority: row.priority,
         target_at: row.target_at,
-        // S6 BR24 computes target_mark at the read. S10 BR24 computes both open flags with the business clock.
-        target_mark: null,
+        // S10 BR24 computes both open flags with the business clock.
+        target_mark: targetMark({ status: row.status, assigned: row.assignee !== null, target_at: row.target_at, resolved_at: row.resolved_at }, now),
         close_allowed_at: row.close_allowed_at,
         no_response_close_at: row.no_response_close_at,
         no_response_close_open: false,
@@ -247,7 +295,10 @@ export async function listAssignmentQueue(sub: string, query: QueryTicketAssignm
         requester: row.requester,
         department: row.department,
         version: row.version,
-        allowed_actions: allowedActions({ status: row.status, assigned: row.assignee !== null }, "it_admin"),
+        allowed_actions: allowedActions(
+            { status: row.status, assigned: row.assignee !== null },
+            actorKindsOf({ role: "it_admin", personId: person.id, assigneeId: row.assignee?.id ?? null, holdsItStaffKey: context.holdsItStaffKey ?? false }),
+        ),
         created_at: row.created_at,
         updated_at: row.updated_at,
     }));
@@ -255,18 +306,30 @@ export async function listAssignmentQueue(sub: string, query: QueryTicketAssignm
 }
 
 /**
- * The scope of a ticket read by the viewer role (BR2, S05, AB18). The IT Admin reads any ticket. Every other role gets the
- * own tickets only: a role that the route gate lets through by mistake still sees nothing of another person.
+ * The scope of a ticket read by the viewer role (S6 BR2 to BR4, S05, AB1, AB18). The IT Admin reads any ticket. The IT Staff
+ * reads the tickets assigned to that person now, so a reassign ends the access at once (AB3). The Requester reads the own tickets.
+ * A role that the route gate lets through by mistake still sees nothing of another person.
  */
-const readerScope = (role: TicketingRole, personId: string): Prisma.TicketWhereInput =>
-    role === "it_admin" ? {} : { requester_id: personId };
+export const readerScope = (role: TicketingRole, personId: string): Prisma.TicketWhereInput =>
+    role === "it_admin" ? {} : role === "it_staff" ? { assignee_id: personId } : { requester_id: personId };
 
-/** One ticket. A ticket out of the scope of the role and a missing number give the same 404 (BR12, AB10, AB18). */
-export async function getTicket(sub: string, number: number, role: TicketingRole = "requester"): Promise<ResponseTicketDTO> {
+/**
+ * One ticket. A ticket out of the scope of the role and a missing number give the same 404 (BR12, AB10, AB18).
+ * `context.holdsItStaffKey` is the real-key check of the session: with the role IT Admin it adds the worker actions (Q2).
+ */
+export async function getTicket(
+    sub: string,
+    number: number,
+    role: TicketingRole = "requester",
+    context: ReadContext = {},
+): Promise<ResponseTicketDTO> {
     const person = await requirePerson(sub);
     const row = await prisma.ticket.findFirst({ where: { number, ...readerScope(role, person.id) }, select: DETAIL_SELECT });
     if (!row) throw ticketNotFound();
-    return toTicketDetail(row, role);
+    const kinds = actorKindsOf({
+        role, personId: person.id, requesterId: row.requester.id, assigneeId: row.assignee?.id ?? null, holdsItStaffKey: context.holdsItStaffKey ?? false,
+    });
+    return toTicketDetail(row, kinds, context.now);
 }
 
 /**
