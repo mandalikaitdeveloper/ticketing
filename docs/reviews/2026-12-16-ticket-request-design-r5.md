@@ -24,3 +24,5 @@ Limitations: Tidak menjalankan tes atau mengubah file, sesuai instruksi. Pemerik
 - F1 rejected with evidence: `docs/modules/ticket/README.md` at `b995e41` has one `AC47` row. `grep -c "^| AC47 " docs/modules/ticket/README.md` prints `1`, and `grep -oE "^\| AC[0-9]+ " … | sort | uniq -d` prints nothing, so no AC id repeats. Lines 249 and 250 are AC46 and AC47, two different examples.
 
 Result: REVISE at `b995e41` with the review cap reached. The only open finding is rejected with evidence; the user decides whether the DESIGN review closes (orchestrator stop rule).
+
+User decision (2026-12-16): close the DESIGN review at r5 and continue with the plan ("Tutup, lanjut ke plan").
