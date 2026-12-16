@@ -107,6 +107,15 @@ describe("the gate on both endpoints (S01, AC1, AC2)", () => {
         }
     });
 
+    test("BR2: the calendar has no write route: POST, PUT, PATCH, and DELETE on both paths are 404, for the IT Admin too", async () => {
+        for (const method of ["POST", "PUT", "PATCH", "DELETE"]) {
+            for (const path of ["/entries", "/it-staff"]) {
+                const res = await app.request(`${BASE}${path}`, { method, headers: { Authorization: `Bearer ${tokens.a1}`, "Content-Type": "application/json" }, body: "{}" });
+                expect(res.status).toBe(404);
+            }
+        }
+    });
+
     test("a role key with no person row is 403 on both endpoints", async () => {
         expect((await get(`/entries?${window()}`, tokens.ghost)).status).toBe(403);
         expect((await get("/it-staff", tokens.ghost)).status).toBe(403);
