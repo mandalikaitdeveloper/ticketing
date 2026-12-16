@@ -109,6 +109,19 @@ has no ticket table, so no person can be deleted safely yet. The plan of the fir
 adds a ticket FK (S2) must decide the retention period and the delete job for a person with no
 ticket and no key, or for a person who never logs in again. The period is `TBD <!-- verify with the process owner -->`.
 
+## Person row and later ticket tables (AC20, BR13)
+
+S1 has no ticket table, so S1 cannot show a ticket. S1 sets the rule that makes the promise "old
+tickets keep the name" possible:
+
+- A `Person` row is never deleted in S1. No route, job, or cascade deletes it.
+- A later ticket table (S2) points to `persons.id` by FK with `onDelete: Restrict`. The database
+  then refuses to delete a person that a ticket references.
+- A ticket shows the current name of the person. The name is updated at each login. The ticket
+  stores no copy of the name. A person who loses every key stays as a row, so the name stays.
+- S2 owns the ticket side: the FK, the name shown, AC20 as an S2 test, and any retention job for
+  a person with no ticket (see Delete strategy). AC20 is not an S1 QA case.
+
 ## Data rules
 
 - `persons.sub` is unique. The login upsert uses `INSERT ... ON CONFLICT (sub) DO UPDATE ... WHERE

@@ -20,9 +20,23 @@ line to `docs/modules/auth/flow.md`. The back-channel logout does not touch the 
 
 ## Login write
 
-The SSO callback calls `startSession` (`apps/api/src/modules/auth/auth.service.ts`). One
-`prisma.$transaction` holds the directory write and the session create (D03). The directory write
-is one function call that takes plain values and the transaction client.
+The SSO callback calls `completeLogin`, which calls `startSession`
+(`apps/api/src/modules/auth/auth.service.ts`). Today `startSession` makes one DB write: a nested
+`ssoSession.create` that also creates the first `RefreshToken` row (one atomic statement group).
+The plan wraps it in one `prisma.$transaction(async (tx) => …)` and passes `tx` to every call (D03, R011).
+
+Transaction boundary and order:
+
+| Step | Inside the transaction | What |
+|---|---|---|
+| 1 | yes | `recordLogin(tx, values)`: department upsert (only when the division is not null), then person upsert. Only when the key list is not empty |
+| 2 | yes | `tx.ssoSession.create` with the nested first `RefreshToken` |
+| 3 | no (after commit) | `issueTokens`: the PASETO access and refresh tokens. No DB write |
+| 4 | no (callback controller) | the refresh cookie, the `LOGIN` activity log (`logActivityFor`, fail-safe: it swallows its error), the redirect to `return_to` |
+
+The directory rows, the session, and the refresh token commit or roll back together. The login
+record in Redis is already consumed by `GETDEL`, and the login cookie is already cleared. No
+cookie is set and no `LOGIN` row is written before the commit.
 
 ```mermaid
 sequenceDiagram
@@ -68,9 +82,13 @@ Steps and decisions:
 5. **Parallel (AB4, AB6):** `ON CONFLICT` on `persons.sub` and `departments.slug`. Neither request
    gets a 500. Two transactions that insert the same new row wait on the unique index; the second
    one runs the `DO UPDATE` branch.
-6. **Failure:** an error in the directory write rolls back the session. The callback answers like
-   any other database failure (the error handler answers 500). No session exists without its
-   directory row when the person holds a key.
+6. **Failure:** an error in step 1 or step 2 rolls back the whole transaction: no department, no
+   person, no session, no refresh token. The error is not an `SsoLoginFailure`, so the callback
+   handler rethrows it and the error handler answers 500 (the existing behavior for any database
+   failure during login). No refresh cookie is set, so the user has no partial login. The user
+   starts a new login. A plan task may map this error to a redirect to the SSO error page; that
+   change is outside S1 unless the plan adds it. No session exists without its directory row
+   when the person holds a key (BR4).
 7. The existing `LOGIN` activity log stays. The directory write adds no log row.
 
 ## Known limit: stale IT Staff rows

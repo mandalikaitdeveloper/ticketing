@@ -43,7 +43,7 @@ The S1 menu shows only screens that exist (user, Q10). The foundation entries ke
 | Entry | Shown to | Permission | AC |
 |---|---|---|---|
 | Dashboard | every person with a role | session and one role key | AC1, AC2, AC3, AC28 |
-| Pengaturan → Departemen | IT Admin (and `is_system` without a key, BR14) | IT Admin key | AC3, AC22, AC28 |
+| Pengaturan → Departemen | IT Admin, and any `is_system` account: the `requirePerm` bypass passes the IT Admin key check (`apps/api/src/middleware/permission.ts:12`, BR14, Q2) | IT Admin key | AC3, AC22, AC28 |
 | Administrasi → Integrasi API, Log Aktivitas (exist) | persons with their foundation keys | `ticketing:integration:read`, `ticketing:activity-log:read` | – |
 | Tiket saya, Antrean saya, Penugasan tiket, Kalender IT, Dasbor IT | nobody in S1; they come with their slice | – | AC29 |
 
@@ -130,16 +130,17 @@ Focus starts in the Nama Departemen field. Closing the dialog changes nothing. T
 
 ## Permission matrix
 
-Roles come from `README.md` → Actors and permissions. A system position passes every check and is not listed (BR14 gives it the IT Admin screens). The Akses Ditolak column is a person with a session and no role key.
+Roles come from `README.md` → Actors and permissions. The `is_system` column is an account with an `is_system` Jabatan (with or without keys). The `requirePerm` bypass passes every key check, so it reads and updates departments and reads persons exactly like the IT Admin (Q2, BR14). The Akses Ditolak column is a person with a session, no role key, and no `is_system`.
 
-| Action (permission) | Requester | IT Staff | IT Admin | No role key |
-|---|---|---|---|---|
-| open Dashboard (session and one role key) | allow | allow | allow | deny |
-| see the Akses Ditolak page (session, no role key) | deny | deny | deny | allow |
-| Keluar (session) | allow | allow | allow | allow |
-| open the department list (IT Admin key) | deny | deny | allow | deny |
-| change the display name of a department (IT Admin key) | deny | deny | allow | deny |
-| read the person lists, API only (IT Admin key) | deny | deny | allow | deny |
+| Action (permission) | Requester | IT Staff | IT Admin | `is_system` | No role key |
+|---|---|---|---|---|---|
+| open Dashboard (session and one role key, or `is_system`) | allow | allow | allow | allow | deny |
+| see the Akses Ditolak page (session, no role key, no `is_system`) | deny | deny | deny | deny | allow |
+| Keluar (session) | allow | allow | allow | allow | allow |
+| open the department list (IT Admin key) | deny | deny | allow | allow | deny |
+| change the display name of a department (IT Admin key) | deny | deny | allow | allow | deny |
+| read the person lists, API only (IT Admin key) | deny | deny | allow | allow | deny |
+| create a ticket (S2 note: no screen or endpoint in S1; the Requester key; S2 adds an explicit block for `is_system`) | allow in S2 | deny | deny | deny | deny |
 
 The web guard is a UX control. The backend `requirePerm` is the authority (BR21, AC30).
 

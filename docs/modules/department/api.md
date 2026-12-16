@@ -27,6 +27,10 @@ create or delete of a department (BR8; ERP creates the row indirectly at login),
 person (the login writes it, BR4), any approval endpoint (Q11). The login and the back-channel
 logout change the directory, and their routes keep their contract (`docs/modules/auth/api.md`).
 
+## Access of an `is_system` account
+
+`requirePerm` lets an `is_system` account pass every key check (`apps/api/src/middleware/permission.ts:12`). So an `is_system` account, with or without keys, gets 200 on `GET /api/app/departments`, `PATCH /api/app/departments/:slug`, and `GET /api/app/persons`, exactly like the IT Admin (user decision Q2, BR14). `GET /api/app/me` gives it `role: it_admin` when it holds no role key. It never creates a ticket: S2 adds the explicit block. Only an account without a role key and without `is_system` gets 403 on these endpoints.
+
 ## `GET /api/app/me` change
 
 | Item | Decision |
@@ -63,7 +67,7 @@ logout change the directory, and their routes keep their contract (`docs/modules
 | Status | `code` | When | Status |
 |---|---|---|---|
 | 401 | `UNAUTHORIZED` | no session, a token that no longer maps to an active session | planned |
-| 403 | `FORBIDDEN` | the person lacks `ticketing:role:it-admin`, or has no key at all (AC6, AC25, AC30, AB2, AB3) | planned |
+| 403 | `FORBIDDEN` | the person is not `is_system` and lacks `ticketing:role:it-admin`, or has no key at all (AC6, AC25, AC30, AB2, AB3) | planned |
 | 404 | `NOT_FOUND` | `PATCH /departments/:slug` with an unknown slug | planned |
 | 422 | `VALIDATION_ERROR` | blank or over-long `display_name` (AC14); an unknown body or query key (AB1); a bad `page` or `take` | planned |
 
