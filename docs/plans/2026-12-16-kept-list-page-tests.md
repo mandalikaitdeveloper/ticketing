@@ -36,11 +36,11 @@ fail, change its permission fixture once and see the test go red, then restore i
 
 ## Execution Context
 
-- Plan approved: PENDING
+- Plan approved: user, 2026-12-16 (Plan stop, flow §5)
 - Execution mode: 1 (after the Plan stop; flow §5)
 - Transport: inline. When the Main executor is not this session, hand the plan mini to that
   executor's session; it runs inline there. A plan mini never goes to the `orchestrator`
-- Main executor: PENDING
+- Main executor: claude:claude-opus-5-5 (this session; user choice 2026-12-16)
 - Code reviewer: agy:gemini-4-neon-high, effort high (the reviewer of the parent plan; the new head needs a new approval, `POLICY.md` → Manual merge rule item 3)
 - Review cap: 5
 - Finish: stop before push
@@ -51,6 +51,11 @@ fail, change its permission fixture once and see the test go red, then restore i
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| approval | – | user | 24efa82 | Plan stop | – | Plan approved; Main executor claude:claude-opus-5-5 (this session) |
+| T1 | T1 | claude:claude-opus-5-5 | 24efa82 → 7fdc998 | `bunx vitest run --config vitest.ui.config.ts src/test/activity-log/activity-log-page.test.tsx` | 0 (1 on the red probe) | 3 pass. Red probe: without `ticketing:activity-log:clean` the clean-action test fails; fixture restored. The first loading test used `data: undefined` (vacuous); it now keeps a row in `data` while `isLoading` is true. No lesson (fixed before commit) |
+| T2 | T2 | claude:claude-opus-5-5 | 24efa82 → 7fdc998 | `bunx vitest run --config vitest.ui.config.ts src/test/integration-client/integration-client-list.test.tsx` | 0 (1 on the red probe) | 3 pass. Red probe: without `ticketing:integration:manage` the create-action test fails; fixture restored. No lesson |
+| verify | T3 | claude:claude-opus-5-5 | 7fdc998 | `bun run typecheck`; web `gate`; `test:ui`; `test:scripts`; `check:security` | 0 | typecheck 4/4; gate 0 error, logic 253 pass; UI 33 files, 167 pass; scripts 227 pass; `security-quality: PASS (337 changed files, 2 security scope(s))`. Fast security check: test files only, no production source change |
+| review CODE branch r4 | T3 | agy:gemini-4-neon-high high | 7fdc998 | write probe (AGY 1.5.31, L070); `agy --mode plan --sandbox` | 3 | Probe: no file written, shell denied. Run 1: `read_file` denied (worktree not in `--add-dir`). Run 2: quota 429, resets in about 3 h. Not a round. No lesson |
 
 ## Record
 
