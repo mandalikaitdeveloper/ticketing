@@ -155,3 +155,4 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | plan fix r1 | – | claude:claude-sonnet-5-5 | 7bc8974 → 6377b51 | check:workflow; design-board render; feature-plan checklist | 0 | F1 (T27, N11, bundle note 6), F2 (T24, T25, N9), F3 (T8), F4 (bundle note 7); 12 of 12 checklist items pass |
 | review PLAN r2 | – | codex:gpt-6-luna low | a78feed | codex exec -s read-only | 0 | REVISE: F1 medium open (blocked status not in the QA guide); F2 rejection correct; F3, F4 fixed |
 | plan fix r2 | – | claude:claude-sonnet-5-5 | a78feed → (this commit) | check:workflow; design-board render | 0 | F1: blocked status removed; ERP access is a hard prerequisite (T27, N11, bundle note 6) |
+| review PLAN r3 | – | codex:gpt-6-luna low | 323fc68 | `codex exec -s read-only` (delta `a78feed..323fc68`) | 0 | APPROVED, no findings: `docs/reviews/2026-12-16-ticket-roles-department-plan-r3.md` |

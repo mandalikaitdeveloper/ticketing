@@ -54,7 +54,7 @@ names are provisional until `feature-design` creates the module folder.
 | Platform | Dashboard: greeting screen (V1 keeps the existing dashboard; V2 adds the Lewat target and Beban kerja staf cards) | `dashboard` | qa | `QA` | DRP foundation copy (no module docs) |
 | Service desk | V1. Tickets: create with type, category, and attachments; list and detail with history; replies with attachments; cancel; start, request info, resolve, reopen ("Masih bermasalah"), close; overdue mark | `ticket` | idea | `SA` | - |
 | Service desk | V1. Assignment by the IT Admin: IT Staff, priority, and target time in one dialog; reassign; reject; change type and category | `ticket` | idea | `SA` | - |
-| Settings | V1. Roles (Requester, IT Staff, IT Admin) from ERP keys; local person directory from login; departments, one per ERP division slug, display name set by IT Admin | `department` | designed | `ARC` | - ([`docs/modules/department/`](../modules/department/README.md)) |
+| Settings | V1. Roles (Requester, IT Staff, IT Admin) from ERP keys; local person directory from login; departments, one per ERP division slug, display name set by IT Admin | `department` | designed | `USER` | - ([`docs/modules/department/`](../modules/department/README.md)) |
 | Settings | V1. Default target hours per priority | `target-default` | idea | `SA` | - |
 | Settings | V1 list for the form; V2 add and deactivate. Categories | `category` | idea | `SA` | - |
 | Service desk | V2. Priority drop after 5 working days without an answer, reminder one working day before, close without answer | `ticket` | idea | `SA` | - |
