@@ -45,6 +45,8 @@ its hand-off.
 |---|---|---|---|---|---|---|
 | T1 | T1 | claude:claude-opus-5-5 | 23ee991 → T1 | `bun run check:workflow`; `git diff --check`; `git grep -n drp-mwsh -- POLICY.md .agents` | 0; 0; 1 (no match) | workflow-check 0 error; no whitespace error; no `drp-mwsh` left in `POLICY.md` or `.agents/` |
 | review DESIGN r1 | – | codex:gpt-6-luna low | 7dfacbf | `codex exec -s read-only` | 0 | REVISE, 2 medium: F1 (API claims not verifiable: no network in the sandbox) accepted with host evidence; F2 (plan claim "only two places") accepted, plan sentence fixed: `docs/reviews/2026-12-16-github-repo-refs-design-r1.md` |
+| review DESIGN r2 | – | codex:gpt-6-luna low | c4ddeba | `codex exec -s read-only` (delta `7dfacbf..c4ddeba`) | 0 | APPROVED, no findings: `docs/reviews/2026-12-16-github-repo-refs-design-r2.md` |
+| hand-off | T2 | claude:claude-opus-5-5 | c4ddeba | rebase on `main` after PR #1, push, PR | – | Waits for the bugfix merge: before it, the `workflow` job of every PR is red |
 
 ## Record
 
