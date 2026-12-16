@@ -23,6 +23,12 @@ export type FakeStorage = {
     failPutAt: number | null;
     failDelete: boolean;
     failList: boolean;
+    /** Number of `listObjects` calls that reached the double. */
+    listCalls: number;
+    /** A delay before each delete resolves, in milliseconds. It makes the concurrency of the callers visible. */
+    deleteDelayMs: number;
+    /** The most deletes that ran at the same time since the install. */
+    maxInFlightDeletes: number;
     /** A delay before each put resolves, in milliseconds. It lets a test hold an upload open. */
     putDelayMs: number;
     /** Make an object older, for the sweep (an object under 1 day old is never touched). */
@@ -34,6 +40,7 @@ const storageFailure = () => new StorageError("Penyimpanan berkas gagal");
 
 export function installFakeStorage(): FakeStorage {
     let putCalls = 0;
+    let inFlightDeletes = 0;
     const fake: FakeStorage = {
         objects: new Map(),
         puts: [],
@@ -43,6 +50,9 @@ export function installFakeStorage(): FakeStorage {
         failPutAt: null,
         failDelete: false,
         failList: false,
+        listCalls: 0,
+        deleteDelayMs: 0,
+        maxInFlightDeletes: 0,
         putDelayMs: 0,
         setAge(key, ageMs) {
             const found = fake.objects.get(key);
@@ -64,11 +74,19 @@ export function installFakeStorage(): FakeStorage {
         }),
         spyOn(s3Lib, "deleteObject").mockImplementation(async (key) => {
             fake.deletes.push(key);
-            if (fake.failDelete) throw storageFailure();
-            // A delete of a missing object is a success, as in S3.
-            fake.objects.delete(key);
+            inFlightDeletes += 1;
+            fake.maxInFlightDeletes = Math.max(fake.maxInFlightDeletes, inFlightDeletes);
+            try {
+                if (fake.deleteDelayMs > 0) await Bun.sleep(fake.deleteDelayMs);
+                if (fake.failDelete) throw storageFailure();
+                // A delete of a missing object is a success, as in S3.
+                fake.objects.delete(key);
+            } finally {
+                inFlightDeletes -= 1;
+            }
         }),
         spyOn(s3Lib, "listObjects").mockImplementation(async ({ prefix, pageSize, cursor }) => {
+            fake.listCalls += 1;
             if (fake.failList) throw storageFailure();
             // Keys come in binary order, as ListObjectsV2 does. The cursor is the last key of the previous page.
             const keys = [...fake.objects.keys()].filter((key) => key.startsWith(prefix)).sort();

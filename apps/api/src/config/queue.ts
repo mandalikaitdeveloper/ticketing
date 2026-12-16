@@ -20,4 +20,5 @@ const prefix = env.NODE_ENV === "test" ? "test-" : "";
 export const QUEUES = {
   ACTIVITY_LOG:              `${prefix}activity-log-cleanup`,
   SESSION_CLEANUP:           `${prefix}session-cleanup`,
+  TICKET_ATTACHMENT_CLEANUP: `${prefix}ticket-attachment-cleanup`,
 } as const;

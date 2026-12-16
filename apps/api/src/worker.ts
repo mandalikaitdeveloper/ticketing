@@ -6,6 +6,8 @@ import { bootstrapActivityLogCleanup, createActivityLogWorker } from './queues/a
 import { ACTIVITY_LOG_QUEUE, releaseCleanLock } from './queues/activity-log.queue.js';
 import { createSessionCleanupWorker } from './modules/auth/cleanup/cleanup.worker.js';
 import { bootstrapSessionCleanup } from './modules/auth/cleanup/cleanup.queue.js';
+import { bootstrapTicketAttachmentCleanup } from './modules/application/ticket/attachment-cleanup/attachment-cleanup.queue.js';
+import { createTicketAttachmentCleanupWorker } from './modules/application/ticket/attachment-cleanup/attachment-cleanup.worker.js';
 
 const workers: Worker[] = [];
 
@@ -42,6 +44,13 @@ attachWorkerLogging(ACTIVITY_LOG_QUEUE, activityLogWorker);
 attachWorkerLogging(QUEUES.SESSION_CLEANUP, createSessionCleanupWorker());
 bootstrapSessionCleanup().catch((error: unknown) =>
   logger.error('Session cleanup bootstrap failed', {
+    error: error instanceof Error ? error.message : String(error),
+  }),
+);
+
+attachWorkerLogging(QUEUES.TICKET_ATTACHMENT_CLEANUP, createTicketAttachmentCleanupWorker());
+bootstrapTicketAttachmentCleanup().catch((error: unknown) =>
+  logger.error('Ticket attachment cleanup bootstrap failed', {
     error: error instanceof Error ? error.message : String(error),
   }),
 );
