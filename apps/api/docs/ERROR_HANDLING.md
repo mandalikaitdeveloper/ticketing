@@ -39,6 +39,17 @@ type ApiError = { success: false; error: string; message: string; code: string; 
 | `422` | `ValidationError` | `VALIDATION_ERROR` | Zod gagal di route validator (`validate`), dengan `details` per field |
 | `429` | `TooManyRequestsError` | `TOO_MANY_REQUESTS` | Rate limit terlampaui |
 
+### Kode `409` domain tiket
+
+Semua memakai `ConflictError` dengan `code` stabil. Urutan yang menang: `STALE_VERSION`, lalu `INVALID_STATUS_TRANSITION`, lalu `GRACE_PERIOD_ACTIVE`.
+
+| Code | Trigger | `details` |
+|---|---|---|
+| `STALE_VERSION` | `version` request tidak sama dengan versi tiket | – |
+| `INVALID_STATUS_TRANSITION` | Aksi tidak berlaku untuk status, penugasan, atau jenis pelaku tiket | – |
+| `IDEMPOTENCY_CONFLICT` | `idempotency_key` yang sama dipakai untuk isi, berkas, tiket, atau jenis entri lain | – |
+| `GRACE_PERIOD_ACTIVE` | `POST /api/app/tickets/:number/close` sebelum `close_allowed_at` (S6) | `{ close_allowed_at }` ISO 8601 UTC |
+
 ---
 
 ## Error Classes (`src/lib/errors.ts`)

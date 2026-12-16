@@ -4,6 +4,7 @@ import { logActivity } from "../../../lib/activity-logger.js";
 import { sendSuccess } from "../../../lib/api.response.js";
 import { ValidationError } from "../../../lib/errors.js";
 import { getValidated } from "../../../lib/validator.js";
+import { holdsItStaffKey } from "../../../middleware/permission.js";
 import type { RequestUser } from "../../../types/index.js";
 import { readMultipart } from "./internal/multipart.shared.js";
 import * as ticketService from "./ticket.service.js";
@@ -18,13 +19,16 @@ import type {
 const sessionSub = (c: Context): string => (c.get("user") as RequestUser).id;
 
 /**
- * The role of the viewer, derived from the session at each request (BR1). The reader gate lets only the Requester and the
- * IT Admin through, so the fallback `requester` is the narrowest scope and never widens a read.
+ * The role of the viewer, derived from the session at each request (BR1). The reader gate lets only the three roles through,
+ * so the fallback `requester` is the narrowest scope and never widens a read.
  */
 const viewerRole = (c: Context): TicketingRole => {
     const user = c.get("user") as RequestUser;
     return deriveRole({ is_system: user.is_system, permissions: user.perms ?? [] }) ?? "requester";
 };
+
+/** The real IT Staff key of the session: with the role IT Admin it adds the worker actions to a read (S6 Q2). */
+const readContext = (c: Context) => ({ holdsItStaffKey: holdsItStaffKey(c.get("user") as RequestUser) });
 
 export const listHandler = async (c: Context) => {
     const query = getValidated<QueryTicketDTO>(c, "query");
@@ -35,7 +39,7 @@ export const categoriesHandler = async (c: Context) => sendSuccess(c, await tick
 
 export const detailHandler = async (c: Context) => {
     const { number } = getValidated<ParamTicketDTO>(c, "param");
-    return sendSuccess(c, await ticketService.getTicket(sessionSub(c), number, viewerRole(c)), 200);
+    return sendSuccess(c, await ticketService.getTicket(sessionSub(c), number, viewerRole(c), readContext(c)), 200);
 };
 
 export const changesHandler = async (c: Context) => {
@@ -80,7 +84,7 @@ export const cancelHandler = async (c: Context) => {
 
 export const queueHandler = async (c: Context) => {
     const query = getValidated<QueryTicketAssignmentDTO>(c, "query");
-    return sendSuccess(c, await ticketService.listAssignmentQueue(sessionSub(c), query), 200);
+    return sendSuccess(c, await ticketService.listAssignmentQueue(sessionSub(c), query, readContext(c)), 200);
 };
 
 export const suggestionHandler = async (c: Context) => {

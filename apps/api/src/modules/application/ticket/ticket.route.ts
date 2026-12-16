@@ -7,6 +7,7 @@ import { requireAnyPerm, requirePerm, requireRole } from "../../../middleware/pe
 import type { RequestUser } from "../../../types/index.js";
 import { limitUpload } from "./internal/body-limit.shared.js";
 import replyRoute from "./reply/reply.route.js";
+import workRoute from "./work/work.route.js";
 import {
     assignHandler, cancelHandler, categoriesHandler, changePriorityHandler, changesHandler, changeTypeHandler, createHandler, detailHandler,
     editHandler, listHandler, queueHandler, reassignHandler, rejectHandler, suggestionHandler,
@@ -24,8 +25,10 @@ const ticketRoute = new Hono<{ Variables: { user: RequestUser } }>();
 //  - Requester gate (S2): requirePerm(requester key), then requireRole("requester"). requirePerm lets an is_system account
 //    and a person with two role keys pass; requireRole refuses both (AC68).
 //  - IT Admin gate (S5): requirePerm(IT Admin key), then requireRole("it_admin"). The role check runs before any lookup (AB1).
-//  - Ticket reader gate (S5): requireAnyPerm(requester key, IT Admin key), then requireRole("requester", "it_admin").
-//    The service scopes by role: the Requester reads own tickets only, the IT Admin any ticket (AB18).
+//  - Ticket reader gate (S5, widened by S6): requireAnyPerm(requester key, IT Staff key, IT Admin key), then
+//    requireRole("requester", "it_staff", "it_admin"). The service scopes by role: the Requester reads own tickets, the IT Staff
+//    the tickets assigned to that person now, the IT Admin any ticket (AB18, S6 BR3).
+//  - The categories read keeps the S5 gate (Requester and IT Admin). The IT Staff has no screen that needs it.
 
 // S06: a ticket body holds a few short fields, so 32 KiB is far above any valid request.
 const MAX_BODY_BYTES = 32 * 1024;
@@ -44,17 +47,20 @@ ticketRoute.post("/", requirePerm(PERMISSIONS.ticketing.roleRequester), requireR
 ticketRoute.get("/assignments", requirePerm(PERMISSIONS.ticketing.roleItAdmin), requireRole("it_admin"), validate("query", QueryTicketAssignmentSchema), queueHandler);
 ticketRoute.get("/categories", requireAnyPerm(PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItAdmin), requireRole("requester", "it_admin"), categoriesHandler);
 
+// The work endpoints (S6): `/worklist` and the five actions. Mounted before `/:number`, so the word `worklist` never reaches the lookup.
+ticketRoute.route("/", workRoute);
+
 ticketRoute.get(
     "/:number",
-    requireAnyPerm(PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItAdmin),
-    requireRole("requester", "it_admin"),
+    requireAnyPerm(PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff, PERMISSIONS.ticketing.roleItAdmin),
+    requireRole("requester", "it_staff", "it_admin"),
     validate("param", ParamTicketSchema),
     detailHandler,
 );
 ticketRoute.get(
     "/:number/changes",
-    requireAnyPerm(PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItAdmin),
-    requireRole("requester", "it_admin"),
+    requireAnyPerm(PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff, PERMISSIONS.ticketing.roleItAdmin),
+    requireRole("requester", "it_staff", "it_admin"),
     validate("param", ParamTicketSchema),
     validate("query", QueryTicketChangeSchema),
     changesHandler,

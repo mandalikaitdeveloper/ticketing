@@ -4,7 +4,7 @@ import prisma from "../../../config/prisma.js";
 import { ResponseTicketAttachmentLinkSchema } from "../../../modules/application/ticket/reply/reply.schema.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
 import { cleanupTickets, insertAttachment, insertTicket, seedCategory } from "../ticket.fixture.js";
-import { REFUSED, clearTickets, createRouteWorld, type RouteWorld } from "./reply.route.fixture.js";
+import { REFUSED_READER, clearTickets, createRouteWorld, type RouteWorld } from "./reply.route.fixture.js";
 
 // T19: the link route (AC33 to AC37, AC47, AC52, AC56, AC57, AB1, AB2, AB10, AB16, AB24, BR21, BR30).
 const PREFIX = "talr-";
@@ -51,7 +51,8 @@ describe("POST /api/app/tickets/:number/attachments/:attachment_id/links", () =>
         expect((await link(ticket.number, file.id)).status).toBe(401);
     });
 
-    test.each(REFUSED)("AC2, AB10: 403 for %s, the helper is not called, and no row exists", async (_label, who) => {
+    // S6 widens the reader gate (N2 item 6): the IT roles and their 404 by scope are in work.route.test.ts.
+    test.each(REFUSED_READER)("AC2, AB10: 403 for %s, the helper is not called, and no row exists", async (_label, who) => {
         const { ticket, file } = await setup();
 
         expect((await link(ticket.number, file.id, world.tokens[who])).status).toBe(403);
