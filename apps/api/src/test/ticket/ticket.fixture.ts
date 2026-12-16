@@ -1,4 +1,4 @@
-import type { Category, Person, Ticket } from "@prisma/client";
+import type { Category, Person, Ticket, TicketAttachment, TicketAttachmentKind, TicketReply } from "@prisma/client";
 import prisma from "../../config/prisma.js";
 import { createRequestHash } from "../../modules/application/ticket/ticket.utils.js";
 import type { RequestTicketCreateDTO } from "../../modules/application/ticket/ticket.schema.js";
@@ -67,6 +67,56 @@ export async function insertTicket(owner: TestPerson, category: Category, overri
     return ticket;
 }
 
+type AttachmentOverrides = {
+    replyId?: string | null;
+    position?: number;
+    kind?: TicketAttachmentKind;
+    name?: string;
+    size?: number;
+    deleted?: boolean;
+    objectKey?: string;
+};
+
+/** A file row written straight through Prisma. `replyId` null (the default) is a file of the create request (S3 data.md). */
+export function insertAttachment(ticket: Ticket, overrides: AttachmentOverrides = {}): Promise<TicketAttachment> {
+    const kind = overrides.kind ?? "png";
+    const deleted = overrides.deleted ?? false;
+    return prisma.ticketAttachment.create({
+        data: {
+            ticket_number: ticket.number,
+            reply_id: overrides.replyId ?? null,
+            position: overrides.position ?? 1,
+            object_key: overrides.objectKey ?? `ticket-attachments/${crypto.randomUUID()}.${kind}`,
+            kind,
+            // CHECK: the name and `deleted_at` are a pair (data.md).
+            original_name: deleted ? null : (overrides.name ?? `file.${kind}`),
+            size_bytes: overrides.size ?? 1024,
+            deleted_at: deleted ? new Date() : null,
+        },
+    });
+}
+
+type ReplyOverrides = { body?: string; version?: number; deleted?: boolean; createdAt?: Date; idempotencyKey?: string };
+
+/** A reply row written straight through Prisma. It sets the version of the reply only: the caller raises the ticket version when a test needs it. */
+export function insertReply(ticket: Ticket, sender: TestPerson, overrides: ReplyOverrides = {}): Promise<TicketReply> {
+    const deleted = overrides.deleted ?? false;
+    return prisma.ticketReply.create({
+        data: {
+            ticket_number: ticket.number,
+            sender_id: sender.person.id,
+            sender_role: "requester",
+            // CHECK: the body and `deleted_at` are a pair (data.md).
+            body: deleted ? null : (overrides.body ?? "Fixture reply"),
+            version: overrides.version ?? ticket.version + 1,
+            idempotency_key: overrides.idempotencyKey ?? crypto.randomUUID(),
+            request_hash: "a".repeat(64),
+            ...(overrides.createdAt ? { created_at: overrides.createdAt } : {}),
+            deleted_at: deleted ? new Date() : null,
+        },
+    });
+}
+
 /**
  * Force a failure of every `ticket_changes` insert while `run` works (N10, T04: no Prisma mock).
  * A temporary BEFORE INSERT trigger raises an exception. The tests run serial and the `_test` database only,
@@ -107,6 +157,11 @@ export async function waitUntil(done: () => Promise<boolean>): Promise<void> {
 export async function cleanupTickets(prefix: string): Promise<void> {
     const persons = await prisma.person.findMany({ where: { sub: { startsWith: prefix } }, select: { id: true } });
     const ids = persons.map((person) => person.id);
+    // S3 rows restrict the ticket and the person: links, files, then replies go first (data.md).
+    const tickets = { requester_id: { in: ids } };
+    await prisma.ticketAttachmentLink.deleteMany({ where: { OR: [{ person_id: { in: ids } }, { attachment: { ticket: tickets } }] } });
+    await prisma.ticketAttachment.deleteMany({ where: { ticket: tickets } });
+    await prisma.ticketReply.deleteMany({ where: { OR: [{ sender_id: { in: ids } }, { ticket: tickets }] } });
     await prisma.ticketChange.deleteMany({ where: { OR: [{ actor_id: { in: ids } }, { ticket: { requester_id: { in: ids } } }] } });
     await prisma.ticket.deleteMany({ where: { requester_id: { in: ids } } });
     await prisma.loggingActivity.deleteMany({ where: { email: { startsWith: prefix } } });

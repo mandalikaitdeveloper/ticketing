@@ -5,7 +5,7 @@ import {
     type QueryTicketChangeDTO, type QueryTicketDTO,
 } from "../../modules/application/ticket/ticket.schema.js";
 import { getTicket, listCategories, listTicketChanges, listTickets } from "../../modules/application/ticket/ticket.service.js";
-import { cleanupTickets, createCategory, createPerson, insertTicket, seedCategory, type TestPerson } from "./ticket.fixture.js";
+import { cleanupTickets, createCategory, createPerson, insertAttachment, insertReply, insertTicket, seedCategory, type TestPerson } from "./ticket.fixture.js";
 
 // Fixture prefix `trs-`: cleanup deletes only these rows. Explicit ticket numbers start at 880000 to stay away from the sequence.
 const PREFIX = "trs-";
@@ -150,6 +150,50 @@ describe("getTicket", () => {
         const text = JSON.stringify(await getTicket(rina.sub, ticket.number));
 
         for (const secret of ["idempotency_key", "request_hash", "requester_id", "sub", rina.sub]) expect(text).not.toContain(secret);
+    });
+
+    test("AC28: the detail holds the files of the create request with name, kind, and size, in position order", async () => {
+        const ticket = await insertTicket(rina, category);
+        await insertAttachment(ticket, { position: 2, kind: "pdf", name: "scan.pdf", size: 2048 });
+        await insertAttachment(ticket, { position: 1, kind: "png", name: "foto.png", size: 1024 });
+
+        const result = await getTicket(rina.sub, ticket.number);
+
+        expect(ResponseTicketSchema.safeParse(result).success).toBe(true);
+        expect(result.attachments.map((item) => [item.kind, item.original_name, item.size_bytes, item.deleted_at])).toEqual([
+            ["png", "foto.png", 1024, null],
+            ["pdf", "scan.pdf", 2048, null],
+        ]);
+        expect(JSON.stringify(result)).not.toContain("object_key");
+    });
+
+    test("AC28: no file of another ticket and no file of a reply shows in the detail", async () => {
+        const ticket = await insertTicket(rina, category);
+        const other = await insertTicket(rina, category);
+        const reply = await insertReply(ticket, rina);
+        await insertAttachment(other, { name: "other.png" });
+        await insertAttachment(ticket, { replyId: reply.id, name: "reply.png" });
+        await insertAttachment(ticket, { name: "own.png" });
+
+        const result = await getTicket(rina.sub, ticket.number);
+
+        expect(result.attachments.map((item) => item.original_name)).toEqual(["own.png"]);
+    });
+
+    test("AC45 read side: a deleted create file shows deleted_at and no name", async () => {
+        const ticket = await insertTicket(rina, category);
+        await insertAttachment(ticket, { deleted: true });
+
+        const [item] = (await getTicket(rina.sub, ticket.number)).attachments;
+
+        expect(item).toMatchObject({ original_name: null, kind: "png" });
+        expect(item?.deleted_at).toBeInstanceOf(Date);
+    });
+
+    test("a ticket with no file gives an empty list", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        expect((await getTicket(rina.sub, ticket.number)).attachments).toEqual([]);
     });
 
     test("AC34: allowed_actions is empty for a cancelled ticket", async () => {

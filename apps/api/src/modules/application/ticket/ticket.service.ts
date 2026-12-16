@@ -34,6 +34,12 @@ const DETAIL_SELECT = {
     next_priority_drop_at: true,
     no_response_close_at: true,
     version: true,
+    // The files of the create request: no reply, at most 3 rows, in the order of the post (D09, D10). Never `object_key` (H04).
+    attachments: {
+        where: { reply_id: null },
+        select: { id: true, kind: true, original_name: true, size_bytes: true, created_at: true, deleted_at: true },
+        orderBy: { position: "asc" },
+    },
     created_at: true,
     updated_at: true,
 } satisfies Prisma.TicketSelect;
@@ -73,8 +79,8 @@ export function toTicketDetail(row: TicketDetailRow): ResponseTicketDTO {
         version: row.version,
         // S2 actions only (edit, cancel). Later slices add the actions of their endpoints.
         allowed_actions: allowedActions(row.status),
-        // S3 reads the files of the create request.
-        attachments: [],
+        // T15 sets `removable` from the status, the item state, and the owner.
+        attachments: row.attachments.map((item) => ({ ...item, removable: false })),
         created_at: row.created_at,
         updated_at: row.updated_at,
     };
