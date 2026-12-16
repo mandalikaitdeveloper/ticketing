@@ -362,7 +362,9 @@ Closed without an assumption: a reply with files and no text. The text is requir
 
 ## Ready
 
-(empty)
+Ready: 2026-12-16, user (Mikael, SA). The user approved the summary with every ASSUMPTION row.
+
+SA hand-off: none yet. The slice has screens, so `SA` writes the `ui.md` requirements next (`feature-design` step 6 part A).
 
 ## Questions (round 2)
 
