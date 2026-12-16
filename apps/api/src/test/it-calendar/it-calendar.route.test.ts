@@ -7,7 +7,7 @@ import { PERMISSIONS } from "../../lib/permissions.js";
 import { jakartaToday } from "../../lib/working-time.js";
 import { ResponseCalendarEntriesSchema, ResponseCalendarItStaffSchema } from "../../modules/application/it-calendar/it-calendar.schema.js";
 import { createSessionToken } from "../helpers/session.js";
-import { cleanupCalendar, createPerson, insertAssignedTickets, insertCalendarTicket, seedCategory, wib, type TestPerson } from "./it-calendar.fixture.js";
+import { cleanupCalendar, createPerson, freeHolidayYear, insertAssignedTickets, insertCalendarTicket, seedCategory, wib, type TestPerson } from "./it-calendar.fixture.js";
 
 // Fixture prefix `calr-` (subs, emails, holiday names): cleanup deletes only these rows.
 const PREFIX = "calr-";
@@ -293,13 +293,15 @@ describe("the filters (BR11, AC26 to AC29, AB2, AB7)", () => {
 });
 
 describe("the holidays and the cap on the wire (BR13, BR21)", () => {
-    // A date in 2098 and a filter by the name prefix: other test files may leave rows in the `holidays` table (CI run, PR #117).
+    // A date in a year that `freeHolidayYear` found free, and a filter by the name prefix: other test files may leave rows in the
+    // `holidays` table (CI run of PR #117, CODE review r5 F1).
     test("the holidays of the window are in the answer", async () => {
-        await prisma.holiday.create({ data: { date: new Date("2098-06-15T00:00:00Z"), name: `${PREFIX}Libur uji` } });
+        const year = await freeHolidayYear();
+        await prisma.holiday.create({ data: { date: new Date(`${year}-06-15T00:00:00Z`), name: `${PREFIX}Libur uji` } });
 
-        const data = ResponseCalendarEntriesSchema.parse((await bodyOf(await get("/entries?from=2098-06-01&to=2098-06-30", tokens.rina))).data);
+        const data = ResponseCalendarEntriesSchema.parse((await bodyOf(await get(`/entries?from=${year}-06-01&to=${year}-06-30`, tokens.rina))).data);
 
-        expect(data.holidays.filter((holiday) => holiday.name.startsWith(PREFIX))).toEqual([{ date: "2098-06-15", name: `${PREFIX}Libur uji` }]);
+        expect(data.holidays.filter((holiday) => holiday.name.startsWith(PREFIX))).toEqual([{ date: `${year}-06-15`, name: `${PREFIX}Libur uji` }]);
     });
 
     test("a window that holds too many tickets is 422 CALENDAR_TOO_MANY_ENTRIES", async () => {

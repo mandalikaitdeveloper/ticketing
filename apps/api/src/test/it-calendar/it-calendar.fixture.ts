@@ -90,6 +90,18 @@ export async function insertAssignedTickets(
     });
 }
 
+/**
+ * A year whose June and 1 July hold no holiday row. The key of `holidays` is the calendar date and the table has no owner, so another
+ * test file may leave a row at any date. A test that inserts holidays takes its dates in a year that this check found free (CODE review r5 F1).
+ */
+export async function freeHolidayYear(): Promise<number> {
+    for (let year = 2098; year < 2198; year += 1) {
+        const taken = await prisma.holiday.count({ where: { date: { gte: new Date(`${year}-06-01T00:00:00Z`), lte: new Date(`${year}-07-01T00:00:00Z`) } } });
+        if (taken === 0) return year;
+    }
+    throw new Error("no year without holiday rows for the fixtures");
+}
+
 /** Remove the holidays of a test (by the name prefix) and the rows of the prefix. */
 export async function cleanupCalendar(prefix: string): Promise<void> {
     await cleanupTickets(prefix);

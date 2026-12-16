@@ -5,7 +5,7 @@ import { logger } from "../../lib/logger.js";
 import { ResponseCalendarEntriesSchema, ResponseCalendarItStaffSchema, type QueryCalendarEntriesDTO } from "../../modules/application/it-calendar/it-calendar.schema.js";
 import { listEntries, listItStaff } from "../../modules/application/it-calendar/it-calendar.service.js";
 import {
-    NOW, cleanupCalendar, createPerson, insertAssignedTickets, insertCalendarTicket, seedCategory, wib, type TestPerson,
+    NOW, cleanupCalendar, createPerson, freeHolidayYear, insertAssignedTickets, insertCalendarTicket, seedCategory, wib, type TestPerson,
 } from "./it-calendar.fixture.js";
 
 // Fixture prefix `cal-`: cleanup deletes only these rows (persons, tickets, holidays by name).
@@ -223,30 +223,42 @@ describe("listEntries: the filters (BR11)", () => {
 });
 
 describe("listEntries: holidays (BR13)", () => {
-    // The `holidays` table has a calendar date as its key and no owner, so other test files may leave rows in it. This test uses dates in
-    // 2098 and checks only its own rows by the name prefix, so a foreign row never collides with it or changes its result (CI run, PR #117).
+    // The `holidays` table has a calendar date as its key and no owner, so other test files may leave rows in it. This test takes its dates in
+    // a year that `freeHolidayYear` found free, and checks its own rows by the name prefix (CI run of PR #117, CODE review r5 F1).
     test("AC32 data side: the holidays of the window are in the answer, ordered by date, with their names", async () => {
+        const year = await freeHolidayYear();
+        const foreignDate = new Date(`${year}-06-26T00:00:00Z`);
         await prisma.holiday.createMany({
             data: [
-                { date: new Date("2098-06-25T00:00:00Z"), name: `${PREFIX}Natal` },
-                { date: new Date("2098-06-24T00:00:00Z"), name: `${PREFIX}Cuti Bersama` },
-                { date: new Date("2098-07-01T00:00:00Z"), name: `${PREFIX}Tahun Baru` },
-                { date: new Date("2098-06-26T00:00:00Z"), name: "foreign holiday of another test" },
+                { date: new Date(`${year}-06-25T00:00:00Z`), name: `${PREFIX}Natal` },
+                { date: new Date(`${year}-06-24T00:00:00Z`), name: `${PREFIX}Cuti Bersama` },
+                { date: new Date(`${year}-07-01T00:00:00Z`), name: `${PREFIX}Tahun Baru` },
+                { date: foreignDate, name: "foreign holiday of another test" },
             ],
         });
 
         try {
-            const result = await listEntries(rina.sub, "requester", query({ from: "2098-06-01", to: "2098-06-30" }), NOW);
+            const result = await listEntries(rina.sub, "requester", query({ from: `${year}-06-01`, to: `${year}-06-30` }), NOW);
 
             // The row of 1 Jul is outside the window. The foreign row of 26 Jun is inside it and shows: the read lists every holiday of the window.
             expect(result.holidays.filter((holiday) => holiday.name.startsWith(PREFIX))).toEqual([
-                { date: "2098-06-24", name: `${PREFIX}Cuti Bersama` },
-                { date: "2098-06-25", name: `${PREFIX}Natal` },
+                { date: `${year}-06-24`, name: `${PREFIX}Cuti Bersama` },
+                { date: `${year}-06-25`, name: `${PREFIX}Natal` },
             ]);
-            expect(result.holidays.map((holiday) => holiday.date)).toContain("2098-06-26");
+            expect(result.holidays.map((holiday) => holiday.date)).toContain(`${year}-06-26`);
         } finally {
-            await prisma.holiday.deleteMany({ where: { date: new Date("2098-06-26T00:00:00Z") } });
+            // The date was free before this test, so the row at `foreignDate` is the one inserted above.
+            await prisma.holiday.deleteMany({ where: { date: foreignDate } });
         }
+    });
+});
+
+describe("freeHolidayYear (the fixture of the holiday tests)", () => {
+    test("skips a year whose June or 1 July holds a holiday row, so an insert never meets a foreign key", async () => {
+        const first = await freeHolidayYear();
+        await prisma.holiday.create({ data: { date: new Date(`${first}-07-01T00:00:00Z`), name: `${PREFIX}occupied` } });
+
+        expect(await freeHolidayYear()).toBe(first + 1);
     });
 });
 
