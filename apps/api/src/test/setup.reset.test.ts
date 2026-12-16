@@ -148,6 +148,45 @@ describe("resetDatabase: default hours (N3, AC28)", () => {
     });
 });
 
+describe("resetDatabase: holidays and categories (N5, S8)", () => {
+    const SEED_NAMES = ["Akun dan akses", "Aplikasi", "Jaringan", "Perangkat kerja", "Lainnya"];
+
+    test("empties holidays", async () => {
+        await prisma.holiday.createMany({
+            data: [{ date: new Date("2026-12-25T00:00:00Z"), name: "Natal" }, { date: new Date("2027-01-01T00:00:00Z"), name: "Tahun Baru" }],
+        });
+        expect(await prisma.holiday.count()).toBe(2);
+
+        await resetDatabase();
+
+        expect(await prisma.holiday.count()).toBe(0);
+    });
+
+    test("puts the five seed categories back with numbers 1 to 5, all active, after a test added, renamed, and deactivated rows", async () => {
+        const seed = await prisma.category.findMany({ orderBy: { sort_order: "asc" } });
+        await prisma.category.create({ data: { name: "Printer", sort_order: 6 } });
+        await prisma.category.update({ where: { id: seed[0]!.id }, data: { name: "Renamed seed", sort_order: 42, is_active: false } });
+        await prisma.category.update({ where: { id: seed[2]!.id }, data: { is_active: false } });
+
+        await resetDatabase();
+
+        const after = await prisma.category.findMany({ orderBy: { sort_order: "asc" } });
+        expect(after).toHaveLength(5);
+        expect(after.map((row) => row.sort_order)).toEqual([1, 2, 3, 4, 5]);
+        expect(after.every((row) => row.is_active)).toBe(true);
+        expect(after.map((row) => row.name)).toEqual(SEED_NAMES);
+    });
+
+    test("keeps the id of a seed row that a test did not rename", async () => {
+        const before = await prisma.category.findMany({ orderBy: { sort_order: "asc" } });
+
+        await resetDatabase();
+
+        const after = await prisma.category.findMany({ orderBy: { sort_order: "asc" } });
+        expect(after.map((row) => row.id)).toEqual(before.map((row) => row.id));
+    });
+});
+
 /** Create one person and one ticket after a reset, and return the ticket. The next reset cleans them. */
 async function seedTicketAfterReset() {
     const person = await prisma.person.create({
