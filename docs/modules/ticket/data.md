@@ -82,7 +82,7 @@ Why `TicketPriority` exists now: BR5, BR17, and AC13 name the priority as ticket
 Stored values that look derived, with their reason (`backend-database` → schema-design §1):
 
 - `Ticket.department_id` is a copy of `Person.department_id` at creation. It is a fact of that moment and does not follow the person later (BR8, user Q5). It is the "snapshot that must not change later" of schema-design §1.
-- `Ticket.request_hash` is the SHA-256 of the four fields of the create request. The fields change at each edit, so nobody can compute the hash again later. S11 compares it on a replay.
+- `Ticket.request_hash` is the SHA-256 of the four fields of the create request. The fields change at each edit, so nobody can compute the hash again later. S11 compares it on a replay. An edit never changes `idempotency_key` or `request_hash`. A replay after an edit compares with the hash of the create request, and answers 200 with the ticket as it is now.
 - `Ticket.version` is a counter that rises by 1 at each change (BR23). The service raises it inside the locked transaction (D14), never by a read-modify-write outside it.
 - `TicketChange.version` repeats the ticket version after the change. It makes the DB refuse two history rows for one version (D13). It also gives the read a stable order.
 - `TicketChange.before` and `after` are `Json`. They are snapshots of changed values, never filtered by field (schema-design §1 rule 1 and the `Json` rule). A category in them holds `id` and `name` as it was shown then: a history row records what the user saw (S17).
@@ -111,7 +111,7 @@ The retention job of S1 (`docs/modules/department/data.md` → Delete strategy, 
 
 ## Data rules
 
-- `tickets.number` is `Int @id @default(autoincrement())`. It is unique and increases, and the first value is 1 (BR6, A4). A rolled-back insert leaves a gap and that is allowed. The screen shows `TKT-<number>`. The path of every ticket route uses the number (L048).
+- `tickets.number` is `Int @id @default(autoincrement())`. It is unique and increases, and the first value is 1 (BR6, A4). A rolled-back insert leaves a gap and that is allowed. The screen shows `TKT-<number>`. The number is the business code of a ticket. It never changes and is never reused, also after a cancel (L048). The path of every ticket route uses the number (L048).
 - `tickets` has no column for the Requester's name, the category name, or the department name. The detail reads the current names through the relations (BR8, BR16).
 - The CHECK constraints use the pattern of S1: `title ~ '[^[:space:]]'`, the same for `description`, `version >= 1`, and `request_hash ~ '^[0-9a-f]{64}$'`. The names are `tickets_title_not_blank`, `tickets_description_not_blank`, `tickets_version_positive`, `tickets_request_hash_format`, and `ticket_changes_version_positive` (D13). The shared schema trims the text before the insert, so the CHECK is a second line of defence.
 - `@@unique([requester_id, idempotency_key])` is the idempotency record (S11, BR26, D13). The insert of the ticket and the record is one statement. A parallel replay raises P2002 on this index, and the service reads the first ticket (flow.md → Idempotency).

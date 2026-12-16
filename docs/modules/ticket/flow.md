@@ -114,8 +114,8 @@ Steps and decisions:
 |---|---|
 | Record | The ticket row is the record: `idempotency_key` and `request_hash` with the unique index `(requester_id, idempotency_key)`. No second table. The record lives as long as the ticket (data.md) |
 | Scope | One person. Rina and Dani can use the same key (AC44) |
-| Hash | SHA-256 of the four fields after trim and normalization, in a fixed key order. The key is not part of the hash. Same text gives the same hash (A2) |
-| Replay | Same person, same key, same hash: answer 200 with `replayed: true` and the first ticket. No new row, no new number, no activity log row |
+| Hash | SHA-256 of the four fields after trim and normalization, in a fixed key order. The key is not part of the hash. Same text gives the same hash (A2). An edit never changes `idempotency_key` or `request_hash`, so the hash is always that of the create request |
+| Replay | Same person, same key, same hash: answer 200 with `replayed: true` and the first ticket. No new row, no new number, no activity log row. An edit never changes `idempotency_key` or `request_hash`. A replay after an edit compares with the hash of the create request, and answers 200 with the ticket as it is now. |
 | Other body | Same person, same key, other hash: 409 `IDEMPOTENCY_CONFLICT`, no row (A2, AC42) |
 | First create | 201 with `replayed: false` |
 | Why 200 for a replay | The status tells a client that nothing was created now. The flag repeats it for a client that reads the body only (T08) |

@@ -41,6 +41,8 @@ BR26, BR29).
   write shape or the order of checks.
 - A request that arrives with an old version always gets `STALE_VERSION`, also when the status is
   wrong too. The web reloads the ticket on both 409 codes.
+- An edit never changes `idempotency_key` or `request_hash`. A replay after an edit compares with the hash of the create request, and answers 200 with the ticket as it is now.
+- The number is the business code of a ticket. It never changes and is never reused, also after a cancel (L048).
 - The ticket row is the idempotency record, so a replay works for the life of the ticket. S3 adds
   the same two columns to its reply table. The helper moves from the ticket module to `src/lib/` at
   that second use (AGENTS.md → Coding guidelines 3).
