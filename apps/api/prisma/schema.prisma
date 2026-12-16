@@ -154,7 +154,8 @@ model Person {
   updated_at          DateTime @updatedAt
 
   department       Department?            @relation(fields: [department_id], references: [id], onDelete: Restrict)
-  tickets          Ticket[]
+  tickets          Ticket[]               @relation("TicketRequester")
+  assigned_tickets Ticket[]               @relation("TicketAssignee")
   changes          TicketChange[]
   replies          TicketReply[]
   attachment_links TicketAttachmentLink[]
@@ -208,6 +209,11 @@ enum TicketChangeType {
   replied
   reply_deleted
   attachment_deleted
+  assigned
+  reassigned
+  rejected
+  reclassified
+  reprioritized
 }
 
 enum TicketAttachmentKind {
@@ -231,11 +237,14 @@ enum StorageCleanupReason {
 /// Hand SQL (migration ticket_request): CHECK tickets_title_not_blank,
 /// CHECK tickets_description_not_blank, CHECK tickets_version_positive,
 /// CHECK tickets_request_hash_format.
+/// Hand SQL (migration ticket_assignment): CHECK tickets_assignment_complete
+/// (num_nulls(assignee_id, priority, target_at) IN (0, 3)).
 model Ticket {
   number          Int             @id @default(autoincrement())
   requester_id    String
   department_id   String?
   category_id     String
+  assignee_id     String?
   type            TicketType
   title           String          @db.VarChar(120)
   description     String          @db.VarChar(4000)
@@ -248,7 +257,8 @@ model Ticket {
   created_at      DateTime        @default(now())
   updated_at      DateTime        @updatedAt
 
-  requester   Person             @relation(fields: [requester_id], references: [id], onDelete: Restrict)
+  requester   Person             @relation("TicketRequester", fields: [requester_id], references: [id], onDelete: Restrict)
+  assignee    Person?            @relation("TicketAssignee", fields: [assignee_id], references: [id], onDelete: Restrict)
   department  Department?        @relation(fields: [department_id], references: [id], onDelete: Restrict)
   category    Category           @relation(fields: [category_id], references: [id], onDelete: Restrict)
   changes     TicketChange[]
@@ -259,6 +269,8 @@ model Ticket {
   @@index([requester_id, updated_at, number])
   @@index([department_id])
   @@index([category_id])
+  @@index([assignee_id, status])
+  @@index([status, number])
   @@map("tickets")
 }
 
@@ -279,6 +291,16 @@ model TicketChange {
   @@unique([ticket_number, version])
   @@index([actor_id])
   @@map("ticket_changes")
+}
+
+/// Hand SQL (migration ticket_assignment): CHECK ticket_target_defaults_hours_range
+/// (resolution_hours BETWEEN 1 AND 720), seed rows high 8, medium 24, low 48.
+model TicketTargetDefault {
+  priority         TicketPriority @id
+  resolution_hours Int
+  updated_at       DateTime       @updatedAt
+
+  @@map("ticket_target_defaults")
 }
 
 /// Hand SQL (migration ticket_reply_attachment): CHECK ticket_replies_version_min,

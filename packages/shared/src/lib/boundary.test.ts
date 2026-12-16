@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import { zDate, zQueryBool, zQueryNumber } from "./boundary.js";
+import { zDate, zDateTime, zQueryBool, zQueryNumber } from "./boundary.js";
 
 describe("explicit boundary schemas", () => {
   test("query number accepts numeric URL strings and native numbers", () => {
@@ -47,5 +47,33 @@ describe("explicit boundary schemas", () => {
     expect(zDate.parse("2028-02-29")).toEqual(new Date("2028-02-29"));
     expect(zDate.safeParse("08/21/2026").success).toBe(false);
     expect(zDate.safeParse("2026-08-21T10:00:00").success).toBe(false);
+  });
+});
+
+describe("zDateTime (AC19)", () => {
+  test("accepts a full timestamp with Z or an offset and returns a Date", () => {
+    expect(zDateTime.parse("2026-12-16T10:00:00Z")).toEqual(new Date("2026-12-16T10:00:00Z"));
+    expect(zDateTime.parse("2026-12-16T10:00:00.123Z")).toEqual(new Date("2026-12-16T10:00:00.123Z"));
+    expect(zDateTime.parse("2026-12-16T17:00:00+07:00")).toEqual(new Date("2026-12-16T10:00:00Z"));
+    expect(zDateTime.parse(" 2026-12-16T17:00:00-05:30 ")).toEqual(new Date("2026-12-16T22:30:00Z"));
+  });
+
+  test("refuses a date without a time and a time without an offset", () => {
+    expect(zDateTime.safeParse("2026-12-16").success).toBe(false);
+    expect(zDateTime.safeParse("2026-12-16T10:00:00").success).toBe(false);
+    expect(zDateTime.safeParse("2026-12-16T10:00").success).toBe(false);
+    expect(zDateTime.safeParse("2026-12-16 10:00:00Z").success).toBe(false);
+  });
+
+  test("refuses a calendar date that does not exist and a bad offset", () => {
+    expect(zDateTime.safeParse("2026-02-30T10:00:00Z").success).toBe(false);
+    expect(zDateTime.safeParse("2026-12-16T24:00:00Z").success).toBe(false);
+    expect(zDateTime.safeParse("2026-12-16T10:00:00+25:00").success).toBe(false);
+  });
+
+  test("refuses empty text, a number, a Date, and null", () => {
+    for (const bad of ["", "   ", 1_765_875_600_000, new Date("2026-12-16T10:00:00Z"), null, undefined]) {
+      expect(zDateTime.safeParse(bad).success).toBe(false);
+    }
   });
 });
