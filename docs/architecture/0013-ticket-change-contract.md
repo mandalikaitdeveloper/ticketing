@@ -1,7 +1,7 @@
 # 0013 Ticket change contract
 
-Status: Proposed (2026-12-16, design of slice S2, `docs/modules/ticket/`). It becomes Accepted at
-the start bundle of the S2 plan. Builds on 0012 (person directory) and on the rules D12 to D14,
+Status: Accepted (2026-12-16, start bundle of the S2 plan `docs/plans/2026-12-16-ticket-request.md`;
+design of slice S2, `docs/modules/ticket/`). Builds on 0012 (person directory) and on the rules D12 to D14,
 S11, S17, and T08 of `.agents/skills/backend-dev-flow/references/rules.md`.
 
 ## Context

@@ -115,13 +115,13 @@ Show these items to the user in the start bundle, together with the module docs,
 
 ## Execution Context
 
-- Plan approved: PENDING
-- Execution mode: PENDING
+- Plan approved: user, 2026-12-16 (start bundle, flow §5): module docs `docs/modules/ticket/`, ADR 0013, and this plan, with the FRM-IT-03 deviations (no approval, Requester edit while `new`, Requester home), A1–A7, the web path `/ticket`, and the stacking on S1 (N1)
+- Execution mode: 1 (Full execution), user choice at the start bundle. Run scope: T4–T6, then stop at the T6 hand-off
 - Transport: cli
 - Orchestrator: claude:claude-opus-5-5 (this session)
 - Doc author: SA = Mikael (claude:claude-sonnet-5-5 worker), ARC = Mikael (claude:claude-sonnet-5-5 worker)
 - Doc reviewer: codex:gpt-6-luna, effort low (user choice 2026-12-16; prompt-review rule 7 proposes high)
-- Main executor (contract, ARC): Mikael (claude:claude-sonnet-5-5 subagent), user answer at the roster question, start-feature step 4, 2026-12-16
+- Main executor (contract, ARC): Mikael (claude:claude-sonnet-5-5 subagent), user answer at the roster question (start-feature step 4) and confirmed at the start bundle, 2026-12-16
 - Parallel executors: be = PENDING (BE holder Mikael); fe = PENDING (FE holder Kujangga)
 - Code reviewer: PENDING
 - Review cap: 5
@@ -137,7 +137,7 @@ Show these items to the user in the start bundle, together with the module docs,
 ## GitHub
 
 - Milestone: #2 (https://github.com/mikaeladityan/ticketing/milestone/2)
-- Issues: one per position, titled `ticket-request — <track>`: discovery #9 (T1–T3), contract #10 (T4–T6), be #11 (T7–T15), fe #12 (T16–T26), qa #13 (T29–T32). `github-tracking` reuses them by title at plan approval and fills the task checklists. docs (T27–T28): PENDING (created at plan approval).
+- Issues: one per position, titled `ticket-request — <track>`: discovery #9 (T1–T3), contract #10 (T4–T6), be #11 (T7–T15), fe #12 (T16–T26), qa #13 (T29–T32). docs #66 (T27–T28, created at plan approval). Checklists filled at plan approval (2026-12-16); T1–T3 and T5 ticked.
 - Branch cleanup: ask after merge (`delete_branch_on_merge` is off, `POLICY.md`)
 
 ## Ledger
@@ -165,3 +165,5 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | review PLAN r3 | – | codex:gpt-6-luna low | 3b3a94a | codex exec -s read-only | 0 | REVISE, 1 high rejected with flow §6.2 step 4 (docs/ai-development-flow.md:328-331) |
 | review PLAN r4 | – | codex:gpt-6-luna low | 173db23 | codex exec -s read-only | 0 | REVISE, 1 medium accepted as a clarification (T4 starts after the start bundle; T5 before it); r3 F1 rejection accepted by the reviewer |
 | review PLAN r5 | – | codex:gpt-6-luna low | f1b0de3 | codex exec -s read-only | 0 | REVISE at cap, 1 medium 1 low: F2 accepted (this row), F1 rejected (feature-plan SKILL.md:69-71); the start bundle re-asks the ARC executor |
+| start bundle | – | user | b6247e8 | start bundle (AskUserQuestion) | – | Approved: module docs, ADR 0013, plan; mode 1; run scope T4–T6; ARC executor confirmed (closes PLAN r5 F1); contract databases approved; be, fe, code reviewer, finish stay PENDING |
+| github-tracking | – | claude:claude-opus-5-5 | b6247e8 | `gh.ts labels ensure`; `milestone create` (reused #2); `issue create` (docs #66); issue bodies edited; `issue tick` | 0 | Checklists in #9, #10, #11, #12, #13, #66; T1–T3 and T5 ticked |
