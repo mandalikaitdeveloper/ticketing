@@ -123,7 +123,7 @@ Confirmation of an action that destroys saved data (DS-M03, DS-O06). The text na
 
 ```wireframe
 Hapus balasan 16 Des 2026, 10.00?
-Teks dan semua lampiran balasan ini dihapus. Tanda "Balasan dihapus" tetap terlihat. @muted
+Balasan dan semua lampirannya dihapus dari tiket dan tidak bisa dibuka lagi. Tindakan ini tidak bisa dibatalkan. Tanda "Balasan dihapus" tetap terlihat. @muted
 Batal @muted | Hapus @danger
 ```
 
@@ -137,7 +137,7 @@ Batal @muted | Hapus @danger
 
 ```wireframe
 Hapus lampiran foto.png?
-File dihapus dari tiket dan dari penyimpanan. Tanda "Lampiran dihapus" tetap terlihat. @muted
+Lampiran dihapus dari tiket dan tidak bisa dibuka lagi. Tindakan ini tidak bisa dibatalkan. Tanda "Lampiran dihapus" tetap terlihat. @muted
 Batal @muted | Hapus @danger
 ```
 
