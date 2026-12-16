@@ -198,3 +198,4 @@ ledger rows; T0 writes `Environment per track`.
 | self-review ARC | – | claude:claude-opus-5-5 | 979f758 → (this commit) | plan checklist after r3 | 0 | One writing track per file; CI sets `REDIS_DB`; QA row matches T16/T19; AC1 scan deterministic (N8) |
 | review PLAN r4 | – | agy:gemini-4-neon-high high | 4b218be | `agy --mode plan --sandbox` | 0 | REVISE, 3 findings (0 high, 2 medium), all accepted: `docs/reviews/2026-12-16-rename-drp-to-ticketing-plan-r4.md` |
 | self-review ARC | – | claude:claude-opus-5-5 | 4b218be → (this commit) | plan checklist after r4 | 0 | T5 runs `src/test/activity-log`; N8 (a) covers ADRs 0001–0011 and the ADR index; notes in order |
+| review PLAN r5 | – | agy:gemini-4-neon-high high | f997e84 | `agy --mode plan --sandbox` | 0 | APPROVED, no findings: `docs/reviews/2026-12-16-rename-drp-to-ticketing-plan-r5.md` |
