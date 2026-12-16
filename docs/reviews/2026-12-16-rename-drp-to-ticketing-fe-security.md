@@ -29,6 +29,7 @@ stamps (renamed keys, same content); `isSafeReturnTo` and the loop breaker are u
 Ticketing (`public-assets.test.ts`). At `106d61c`:
 `bun run check:security -- --base e0478a16318214e74caf3589ab1c8c7d7d339bdb --head HEAD` printed
 `security-quality: PASS (145 changed files, 2 security scope(s))`.
+After T13–T15 (`a2ad942`: Postman push guard, API wording and fixture renames, no route or auth change), the same scan printed `security-quality: PASS (330 changed files, 2 security scope(s))`.
 Status: PASS
 
 ### Coverage (owasp.md)

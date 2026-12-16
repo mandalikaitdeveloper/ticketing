@@ -33,6 +33,7 @@ hand: every `.get/.post` in `modules/application/*/*.route.ts` has `requirePerm`
 `me.route.ts` (S01 exception). The r1 fixes add a `REDIS_DB` integer validator, an empty
 `REDIS_DB=` in `.env.example`, and a guard that refuses a blank index; all are covered by tests
 (`env.defaults.test.ts`, `test-environment.test.ts`).
+After T13–T15 (`a2ad942`: Postman push guard, API wording and fixture renames, no route or auth change), the same scan printed `security-quality: PASS (330 changed files, 2 security scope(s))`.
 Status: PASS
 
 ## Changes with a security effect
