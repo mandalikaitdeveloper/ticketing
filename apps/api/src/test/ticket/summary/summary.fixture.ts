@@ -15,6 +15,50 @@ export const NOW_C = new Date(Date.UTC(2027, 0, 18, 3, 0, 0));
 /** A Jakarta wall-clock time of January 2027 as a UTC date (Asia/Jakarta is UTC+7, no summer time). */
 export const jakarta = (day: number, hour: number, minute = 0): Date => new Date(Date.UTC(2027, 0, day, hour - 7, minute, 0));
 
+/** Fixture R (resolution time): "now" is Wednesday 10 Feb 2027 10:00 Asia/Jakarta. */
+export const NOW_R = new Date(Date.UTC(2027, 1, 10, 3, 0, 0));
+
+/** A Jakarta wall-clock time of any month of 2027 (month 1 to 12) as a UTC date. */
+export const jakartaAt = (month: number, day: number, hour: number, minute = 0): Date => new Date(Date.UTC(2027, month - 1, day, hour - 7, minute, 0));
+
+/** One history step after the `created` row: the type and the time of the row. Versions run 2, 3, ... in the order given. */
+export type HistoryStep = { type: "assigned" | "reassigned" | "info_requested" | "answered" | "resolved" | "reopened" | "closed"; at: Date };
+
+type ResolvedTicketOptions = {
+    priority: "high" | "medium" | "low";
+    /** The status of the row. Default `resolved`. */
+    status?: "resolved" | "closed" | "in_progress";
+    /** `resolved_at` of the row. A `closed` row may carry it too (S6). `null` leaves it empty. */
+    resolvedAt: Date | null;
+    steps: readonly HistoryStep[];
+};
+
+/**
+ * A ticket with its S6 history, written straight through Prisma so each row carries the time the case needs. `assigned` is the first
+ * assignment (S12 ADR 0020 decision 5). A `resolved` or `closed` row needs `resolved_at` and `close_allowed_at` together (CHECK).
+ */
+export async function insertResolvedTicket(
+    owner: TestPerson, staff: TestPerson, category: Category, options: ResolvedTicketOptions,
+): Promise<Ticket> {
+    const status = options.status ?? "resolved";
+    const hasPair = options.resolvedAt !== null;
+    const ticket = await insertTicket(owner, category, {
+        status,
+        assignee_id: staff.person.id,
+        priority: options.priority,
+        resolved_at: options.resolvedAt ?? undefined,
+        close_allowed_at: hasPair && options.resolvedAt ? new Date(options.resolvedAt.getTime() + 5 * 86_400_000) : undefined,
+    });
+    let version = 1;
+    for (const step of options.steps) {
+        version += 1;
+        await prisma.ticketChange.create({
+            data: { ticket_number: ticket.number, type: step.type, version, actor_id: staff.person.id, after: { step: step.type }, created_at: step.at },
+        });
+    }
+    return ticket;
+}
+
 export type FixtureC = {
     people: { rina: TestPerson; dani: TestPerson; s1: TestPerson; s2: TestPerson; a1: TestPerson; a2: TestPerson; z: TestPerson; eka: TestPerson };
     categories: Record<"akun" | "aplikasi" | "jaringan" | "perangkat" | "lainnya" | "email" | "printerLama" | "faks", Category>;

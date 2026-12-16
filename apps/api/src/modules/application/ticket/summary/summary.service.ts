@@ -4,7 +4,8 @@ import prisma from "../../../../config/prisma.js";
 import { requirePerson } from "../ticket.service.js";
 import type { SessionActor } from "../ticket.utils.js";
 import type {
-    ResponseTicketCategoryCountsDTO, ResponseTicketCountersDTO, ResponseTicketPriorityCountsDTO, ResponseTicketStatusCountsDTO,
+    ResponseTicketCategoryCountsDTO, ResponseTicketCountersDTO, ResponseTicketPriorityCountsDTO, ResponseTicketResolutionTimeDTO,
+    ResponseTicketStatusCountsDTO,
 } from "./summary.schema.js";
 
 /**
@@ -58,6 +59,68 @@ export async function getTicketCounters(sub: string, session: SessionActor, now:
         for (const rule of rules) counters[rule.key] = Number(row?.[rule.key] ?? 0);
     }
     return { ...counters, generated_at: now };
+}
+
+// The resolution-time window (BR14): the last 30 days of 24 hours, the start included (AC28).
+const RESOLUTION_WINDOW_MS = 30 * 24 * 3_600_000;
+const RESOLVED_STATUSES = ["resolved", "closed"] as const;
+
+type ResolutionRow = { priority: TicketPriorityDTO | null; is_total: boolean; ticket_count: bigint; average_minutes: number | null };
+
+/**
+ * Rata-rata Waktu Selesai (BR14 to BR16, flow.md → Resolution-time read): the mean of the seconds from the first `assigned` history row to
+ * `resolved_at`, minus the waiting periods, in whole minutes rounded half up. One total and one row per priority (the priority now, A3).
+ * One statement. A waiting period is an `info_requested` row and the next `answered` row by `version`; both rows lie at or before `resolved_at`.
+ * A negative time per ticket counts as 0. `round` runs on numeric, so a tie rounds up (AC30).
+ */
+export async function getResolutionTime(now: Date = new Date()): Promise<ResponseTicketResolutionTimeDTO> {
+    const periodStart = new Date(now.getTime() - RESOLUTION_WINDOW_MS);
+    const rows = await prisma.$queryRaw<ResolutionRow[]>`
+        WITH eligible AS (
+            SELECT t.number, t.priority, t.resolved_at, a.first_assigned_at
+            FROM tickets t
+            JOIN LATERAL (
+                SELECT min(c.created_at) AS first_assigned_at
+                FROM ticket_changes c
+                WHERE c.ticket_number = t.number AND c.type = 'assigned'::"TicketChangeType"
+            ) a ON a.first_assigned_at IS NOT NULL
+            WHERE t.status IN (${statusList(RESOLVED_STATUSES)})
+              AND t.resolved_at >= ${periodStart} AND t.resolved_at <= ${now}
+        ),
+        paired AS (
+            SELECT c.ticket_number, c.type, c.created_at,
+                   LEAD(c.type) OVER w AS next_type, LEAD(c.created_at) OVER w AS next_at
+            FROM ticket_changes c
+            JOIN eligible e ON e.number = c.ticket_number
+            WHERE c.type IN ('info_requested'::"TicketChangeType", 'answered'::"TicketChangeType") AND c.created_at <= e.resolved_at
+            WINDOW w AS (PARTITION BY c.ticket_number ORDER BY c.version)
+        ),
+        waits AS (
+            SELECT ticket_number, sum(EXTRACT(EPOCH FROM (next_at - created_at))::numeric) AS waited_seconds
+            FROM paired
+            WHERE type = 'info_requested'::"TicketChangeType" AND next_type = 'answered'::"TicketChangeType"
+            GROUP BY ticket_number
+        ),
+        per_ticket AS (
+            SELECT e.priority,
+                   GREATEST(0, EXTRACT(EPOCH FROM (e.resolved_at - e.first_assigned_at))::numeric - COALESCE(w.waited_seconds, 0)) AS seconds
+            FROM eligible e
+            LEFT JOIN waits w ON w.ticket_number = e.number
+        )
+        SELECT priority::text AS priority, GROUPING(priority) = 1 AS is_total, count(*) AS ticket_count,
+               round(avg(seconds) / 60)::int AS average_minutes
+        FROM per_ticket
+        GROUP BY GROUPING SETS ((), (priority))`;
+    const toAverage = (row: ResolutionRow | undefined) => ({
+        average_minutes: row?.average_minutes ?? null,
+        ticket_count: Number(row?.ticket_count ?? 0),
+    });
+    const overall = toAverage(rows.find((row) => row.is_total));
+    const by_priority = TICKET_PRIORITY.map((priority) => ({
+        priority,
+        ...toAverage(rows.find((row) => !row.is_total && row.priority === priority)),
+    }));
+    return { overall, by_priority, period_start: periodStart, generated_at: now };
 }
 
 /** The raw count of a `GROUP BY` row: `count(*)` is a bigint. */
