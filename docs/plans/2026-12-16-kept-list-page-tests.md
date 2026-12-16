@@ -1,0 +1,61 @@
+# Plan: page tests for the kept list screens
+
+Date: 2026-12-16 · Branch: `refactor/rename-drp-to-ticketing` (flow §2.0) · Tier: Fast · Job: refactor (test-only follow-up)
+Modules: `-` (foundation screens `activity-log`, `integration-client`)
+
+## Brief
+
+- Goal: close QA finding Q1 of `docs/qa/2026-12-16-rename-drp-to-ticketing.md`. The Log Aktivitas
+  list and the Integrasi API list have no test that renders the full page.
+- Expected result: one UI test per list page renders the page with a mocked session and shows the
+  title, a data row, the permission-gated primary action, and the loading state.
+- Non-goals: any change to production source under `apps/web/src/features/` or `apps/web/src/app/`.
+
+## Design
+
+Copy the pattern of `apps/web/src/test/integration-client/integration-client-detail.test.tsx`
+(FQ03): mock the feature hook module (`use.activity-log`, `use.integration-client`), put a
+session in a jotai store with `makeSession`, render the page component from
+`features/<module>/components/index.tsx`. Each test asserts:
+
+- the title (`Log Aktivitas` or `Integrasi API`),
+- one row from the mocked list,
+- the primary action, shown with the manage or clean key and hidden with the read key only,
+- the loading state (skeleton, no row).
+
+The code exists, so the tests are characterization tests and pass at once. To prove that a test can
+fail, change its permission fixture once and see the test go red, then restore it.
+
+## Tasks
+
+| # | Track | Owner | Layer | Files | REQUIRED SKILL | Verification | Depends |
+|---|---|---|---|---|---|---|---|
+| T1 | fe | FE | ui test | `apps/web/src/test/activity-log/activity-log-page.test.tsx` | `frontend-testing` | `bunx vitest run --config vitest.ui.config.ts src/test/activity-log/activity-log-page.test.tsx` from `apps/web`: pass; red once with a changed permission fixture | – |
+| T2 | fe | FE | ui test | `apps/web/src/test/integration-client/integration-client-list.test.tsx` | `frontend-testing` | `bunx vitest run --config vitest.ui.config.ts src/test/integration-client/integration-client-list.test.tsx` from `apps/web`: pass; red once with a changed permission fixture | – |
+| T3 | fe | FE | hand-off | QA report Q1 row, this ledger | `frontend-verify` | `bun run typecheck`; web `gate`; `test:ui`; CODE review of the new head `APPROVED`; then QA (Mikael) sets Q1 `fixed in <sha>` | T1, T2 |
+
+## Execution Context
+
+- Plan approved: PENDING
+- Execution mode: 1 (after the Plan stop; flow §5)
+- Transport: inline. When the Main executor is not this session, hand the plan mini to that
+  executor's session; it runs inline there. A plan mini never goes to the `orchestrator`
+- Main executor: PENDING
+- Code reviewer: agy:gemini-4-neon-high, effort high (the reviewer of the parent plan; the new head needs a new approval, `POLICY.md` → Manual merge rule item 3)
+- Review cap: 5
+- Finish: stop before push
+- Team mode: solo
+- Positions: SA=n/a; ARC=Mikael; BE=n/a; FE=Mikael; QA=Mikael
+
+## Ledger
+
+| Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
+|---|---|---|---|---|---|---|
+
+## Record
+
+Fast: the verify output goes here.
+
+QA report: `docs/qa/2026-12-16-rename-drp-to-ticketing.md` (Q1 row)
+
+Lessons: PENDING
