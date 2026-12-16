@@ -67,11 +67,6 @@ const _env = cleanEnv(process.env, {
     POSTMAN_API_KEY: str({ default: "" }),
     POSTMAN_COLLECTION_UID: str({ default: "" }),
 
-    // ERP finished goods catalog (docs/modules/finished-goods). Optional at startup: the catalog read
-    // checks presence, origin, and HTTPS and answers 503 when they are missing or invalid.
-    ERP_INTEGRATION_BASE_URL: str({ default: "" }),
-    ERP_INTEGRATION_API_KEY: str({ default: "" }),
-
     // Integration API (server-to-server): batas request per client per menit.
     INTEGRATION_RATE_LIMIT_PER_MIN: num({ default: 600 }),
 });
