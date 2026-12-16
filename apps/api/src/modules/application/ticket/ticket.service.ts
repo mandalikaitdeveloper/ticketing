@@ -6,7 +6,7 @@ import { isPrismaUniqueErrorOn } from "../../../lib/prisma-errors.js";
 import { GetPagination } from "../../../lib/utils/pagination.js";
 import { proposeTarget } from "../../../lib/working-time.js";
 import type {
-    ParsedTicketAssignDTO, ParsedTicketReassignDTO,
+    ParsedTicketAssignDTO, ParsedTicketReassignDTO, ParsedTicketRejectDTO,
     QueryTicketAssignmentDTO, QueryTicketChangeDTO, QueryTicketDTO, QueryTicketTargetSuggestionDTO, RequestTicketCancelDTO,
     RequestTicketCreateDTO, RequestTicketEditDTO, ResponseTicketAssignmentListDTO, ResponseTicketCategoryListDTO,
     ResponseTicketChangeListDTO, ResponseTicketTargetSuggestionDTO,
@@ -583,6 +583,34 @@ export async function reassignTicket(
             data: { ticket_number: number, type: "reassigned", version: updated.version, actor_id: person.id, before, after },
         });
         return toTicketDetail(updated, "it_admin");
+    }, TX_OPTIONS);
+}
+
+/**
+ * Reject a `new` ticket, with or without an assignee (BR11, T5). The reason is plain text, stored as typed (BR20).
+ * An assigned ticket keeps its assignee, priority, and target (A9). Nobody changes a `rejected` ticket afterwards.
+ */
+export async function rejectTicket(sub: string, number: number, body: ParsedTicketRejectDTO): Promise<ResponseTicketDTO> {
+    const person = await requirePerson(sub);
+
+    return prisma.$transaction(async (tx) => {
+        const current = await lockTicketForAdmin(tx, number);
+        if (current.version !== body.version) throw staleVersion();
+        const status = transition("reject", stateOf(current));
+
+        const updated = await tx.ticket.update({
+            where: { number },
+            data: { status, version: { increment: 1 } },
+            select: { version: true },
+        });
+        await tx.ticketChange.create({
+            data: {
+                ticket_number: number, type: "rejected", version: updated.version, actor_id: person.id,
+                before: { status: current.status }, after: { status, reason: body.reason },
+            },
+        });
+        // Read the ticket after the history row exists: the answer holds `reject_reason` from that row.
+        return toTicketDetail(await tx.ticket.findUniqueOrThrow({ where: { number }, select: DETAIL_SELECT }), "it_admin");
     }, TX_OPTIONS);
 }
 
