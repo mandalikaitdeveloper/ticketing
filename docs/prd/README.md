@@ -113,7 +113,10 @@ A slice cannot pass its Ready stop while one of its open decisions is open.
 
 The `be` tracks run in waves (D11). Each slice has its own worktree, its own development and
 test databases, and its own `REDIS_DB` pair (`docs/ai-development-flow.md` §6.4). A wave starts
-after the user merges every `be` PR of the previous wave into `main`.
+after the user merges every `be` PR of the previous wave into `main`, or earlier as a stacked
+branch when each `be` track that it needs is settled (CODE review `APPROVED`, `backend-verify`
+green). A stacked branch forks from that track branch. It rebases on `main` after the earlier PR
+merges, and its PR merges after that PR (user request 2026-12-17).
 
 | Wave | Slices | Needs the `be` code of |
 |---|---|---|
