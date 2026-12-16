@@ -1,6 +1,6 @@
 # Ticket dashboard cards
 
-Status: ready (2026-12-16)
+Status: ready (2026-12-16); `ui.md` written by `SA`
 Owner modules: decided by `feature-design` (`ARC`). The contract lives in `packages/shared/src/ticket/`, as for S2, S3, and S5.
 Base path: decided by `feature-design`. Web path `/ticket/dashboard` (singular web paths, plural API paths)
 Decision record: ADR 0020 (planned by `feature-design`)
@@ -95,7 +95,7 @@ CodeGraph: this worktree has no `.codegraph/`. The index of the main checkout is
 1. Compute every number at the moment of the read from the current ticket data. Store no counter and no flag (A3).
 2. Use the FRM rule of lateness as one shared predicate, so the card, the workload count, and S6 agree.
 3. Read the first-response fact that S6 defines. Do not define a second meaning in S12 (BR9).
-4. Keep S12 one slice. It has 15 rules and 25 examples, smaller than S5 (23 rules, 71 examples). [Likely]
+4. Keep S12 one slice. It has 15 rules and 26 examples, smaller than S5 (23 rules, 71 examples). [Likely]
 
 ### Weak points of the request
 
@@ -122,13 +122,13 @@ Status `draft` means the rule rests on the FRM or on a decision. Status `assumpt
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
 | BR1 | The page "Dasbor IT" and its data are for the derived role IT Admin. An `is_system` account passes as IT Admin. The IT Staff, the Requester, and a person with the Requester key and the IT Staff key get 403. The menu entry "Dasbor IT" shows only to the IT Admin. The home page of the IT Admin stays the queue. | FRM-IT-03 §IV, §XVI, DB-04; S1 BR2, BR14; S5 BR1, D1; OWASP API5; user Q8 | guard + web | clear |
-| BR2 | S12 creates the page "Dasbor IT" with three cards in this order: Lewat Target, Beban Kerja Staf, Rata-rata Respons Pertama. S7 adds its cards to the same page later. | user Q2; FRM-IT-03 §XVII | web | clear |
+| BR2 | S12 creates the page "Dasbor IT" with three cards in this order: Lewat Target, Beban Kerja Staf, Rata-rata Respons Pertama. Each card shows a number at the top (a KPI tile). The cards Lewat Target and Beban Kerja Staf also show their list below the tiles. S7 adds its cards to the same page later. | user Q2, D2; FRM-IT-03 §XVII | web | clear |
 | BR3 | A ticket is late when its status is `new` or `in_progress` and the time now is later than its target time. A ticket with the status `waiting_requester`, `resolved`, `closed`, `rejected`, or `cancelled` is never late on the dashboard. A ticket without a target is never late. A target equal to the time now is not late. | FRM-IT-03 §VIII "Penanda keterlambatan", WB-08; SA draft BR-09 | service | draft |
 | BR4 | The card Lewat Target shows the count of all late tickets and at most five of them: the earliest target first, then the lower ticket number. Each row shows the ticket number, the title, the assigned IT Staff, the target time, and the late time. A click on a row opens the ticket detail. | FRM-IT-03 §XVII; user Q4 | service + web | clear |
 | BR5 | The late time is the time now minus the target time, in calendar time. It is shown in days and hours, or in minutes when it is less than one hour. | S5 Q2 (calendar hours); A1 | web | assumption (A1) |
 | BR6 | The card Beban Kerja Staf has one row for each person who holds the IT Staff key at the last login. It also has one row for each other person who is the assignee of an open ticket, with the mark "Bukan Staf IT lagi". A person without the IT Staff key and without an open ticket has no row. | user Q3, Q7; S1 BR7 | service | clear |
 | BR7 | Each workload row shows the count of open tickets of the person (status `new`, `in_progress`, or `waiting_requester`) and the count of the late tickets of the person (BR3). Rows are ordered by the open count, highest first, then the late count, highest first, then the name. A click on the name opens the queue "Sudah Ditugaskan" filtered by that person. | user Q3, Q4; S5 D4; A2 | service + web | clear (order A2) |
-| BR8 | The card Rata-rata Respons Pertama shows the average of (first response time minus first assignment time) over the tickets whose first response time is in the last 30 days, the start included. It also shows the count of those tickets. The first assignment is the first assignment of the ticket, not a later reassign. With no such ticket the card shows "Belum ada data", not zero. | user Q1, Q5, Q6; SA draft KPI-04 | service + web | clear |
+| BR8 | The card Rata-rata Respons Pertama shows the average of (first response time minus first assignment time) over the tickets whose first response time is in the last 30 days, the start included. It also shows the count of those tickets. The first assignment is the first assignment of the ticket, not a later reassign. A first response before the first assignment counts as 0 minutes, so no time is negative. A ticket that was never assigned is not in the average. With no such ticket the card shows "Belum ada data", not zero. | user Q1, Q5, Q6, Q9; SA draft KPI-04 | service + web | clear |
 | BR9 | The first response time of a ticket is the fact that S6 records (FRM-IT-03 WB-09: the first IT reply; a resolve without a reply uses the time of the solution). S12 does not define it. The S12 contract lock follows the S6 contract lock. | user Q1; PRD → S6 scope; FRM-IT-03 WB-09 | design + plan | clear |
 | BR10 | Every number is computed from the current data at the moment of the read. S12 stores no counter, no flag, and no snapshot. | A3 | service | assumption (A3) |
 | BR11 | The page loads its data when it opens, again when the browser window gets the focus, and when the IT Admin presses "Muat Ulang". It shows the time of its data. It has no timer. Times show in Asia/Jakarta. | S2 BR18; A4 | web | assumption (A4) |
@@ -181,8 +181,9 @@ Staf S1, Staf S2, and Staf S3 hold the IT Staff key. Staf S3 has no ticket.
 | AC23 | BR15 | Given a ticket whose target S6 moved after a wait, from 15 Jan 10:00 to 19 Jan 10:00, when the card is read on 18 Jan 10:00, then the ticket is not late | `/ticket/dashboard` | service test (needs the S6 writer) |
 | AC24 | BR1 | Given a person with the Requester key and the IT Staff key, when the person calls the API, then it answers 403 | - | route test |
 | AC25 | BR2 | Given S7 is not merged, when the IT Admin opens the page, then the page shows only the three S12 cards and no empty place for S7 cards | `/ticket/dashboard` | visual |
+| AC26 | BR8 | Given now 10 Feb 2027 10:00, ticket D with an IT Admin reply at Monday 1 Feb 2027 09:00 and the first assignment at 09:30, and ticket E with the first assignment at 1 Feb 2027 10:00 and the first response at 11:00, when the card holds only D and E, then D counts as 0 minutes and the card shows "30 menit" from 2 tickets ((0 + 60) / 2) | `/ticket/dashboard` | service test |
 
-QA scope: report needed: black box AC1 to AC25 (DB-03, DB-04 part), white box BR1 to BR15. `feature-plan` copies this line into `Execution Context`.
+QA scope: report needed: black box AC1 to AC26 (DB-03, DB-04 part), white box BR1 to BR15. `feature-plan` copies this line into `Execution Context`.
 
 ## Abuse cases
 
@@ -221,7 +222,7 @@ The PRD row of S12 is in the write set of this branch: its scope gains "first re
 | C1 | Problem and outcome | Clear | `Problem and impact`; FRM-IT-03 §XI no. 15, §XVII; SA draft §2.1 |
 | C2 | Actors, permissions, scope | Clear | IT Admin only: FRM-IT-03 DB-04; S5 BR1. `is_system`: S1 BR14. No organization scope (S09) |
 | C3 | Scope and non-goals | Clear | user Q1 (three cards), Q2 (page), Q4 (no queue filter); S7 owns F-25 |
-| C4 | Rules and examples | Clear | BR1 to BR15 each have an example (AC1 to AC25) |
+| C4 | Rules and examples | Clear | BR1 to BR15 each have an example (AC1 to AC26) |
 | C5 | Data, lifecycle, delete strategy | Clear | Reads only, no stored data (A3). No delete |
 | C6 | States and transitions | N/A | S12 changes no status. It reads the statuses of S2 and S5 (BR3) |
 | C7 | UX flow and list mode | Clear | One page, three cards, no list with paging: the late list has at most 5 rows (FRM), the workload list one row per IT Staff (A7). Refresh A4. Menu and home Q8 |
@@ -230,7 +231,7 @@ The PRD row of S12 is in the write set of this branch: its scope gains "first re
 | C10 | Non-functional, privacy, compliance | Clear | Global limiter (S2 BR31). Minimal answer (BR13). Work data per person for the IT Admin only (BR1) |
 | C11 | Impact on modules and the contract | Clear | Additive contract. Depends on the S6 contract (BR9, A5). S7 fits into the page (Q2) |
 | C12 | Terminology | Clear | FRM-IT-03 §XVII names: "Dasbor IT", "Lewat target", "Beban kerja staf", "Rata-rata respons pertama". Delta row 1 adds them to the vocabulary |
-| C13 | Completion signal | Clear | AC1 to AC25 name their test or QA case; DB-03, DB-04 |
+| C13 | Completion signal | Clear | AC1 to AC26 name their test or QA case; DB-03, DB-04 |
 
 ## Clarifications
 
@@ -250,6 +251,19 @@ Round 2 (user, AskUserQuestion):
 - Q7 (a person who lost the IT Staff key but holds open tickets) → A: shows with the mark "Bukan Staf IT lagi" while an open ticket exists. (user) Applied to BR6, AC10, AC11.
 - Q8 (home page of the IT Admin) → A: stays the queue (S5 D1). "Dasbor IT" opens from a new menu entry. (user) Applied to BR1, AC4.
 
+Round 3 (user, AskUserQuestion, asked by the design session; Q9 changes BR8, so the Ready stop is asked again):
+
+- Q9 (a first IT response before the first assignment, possible because the IT Admin may reply on a `new` ticket in S6) → A: it counts as 0 minutes. The ticket stays in the count. No time is negative. (user) Applied to BR8, AC26.
+
+Design choices (asked by the design session, 2026-12-16):
+
+**D2 — Tata letak: Bagaimana tata letak tiga kartu di layar lebar?**
+Kenapa penting: Ini menentukan apakah angka utama terbaca dalam sekali lihat, dan seberapa lebar daftar tiket lewat target.
+1. Angka di atas, daftar di bawah (rekomendasi) — tiga angka di baris 1; daftar lewat target (lebar) dan daftar beban kerja di baris 2. [`frontend-design` → Overview page: "Mix card types: KPI, list"]
+2. Tiga kartu sejajar — tiga kolom sama lebar, setiap kartu berisi angka dan daftarnya. Judul tiket lebih cepat terpotong. [Menebak]
+
+- D2 → A: option 1. (user) Applied to BR2, `ui.md` → Dasbor IT.
+
 ASSUMPTION rows (the start bundle shows them):
 
 - ASSUMPTION A1 (late time): calendar time, shown as days and hours, or minutes under one hour. Source: S5 Q2 (the target is in calendar hours); [Guessing] for the format. Applied to BR5, AC9.
@@ -264,6 +278,27 @@ ASSUMPTION rows (the start bundle shows them):
 ## Ready
 
 Ready: 2026-12-16, user (Mikael, SA). The user approved the summary with every ASSUMPTION row (A1 to A8). Next: `SA` writes the `ui.md` requirements (`feature-design` step 6 part A).
+
+Ready again: 2026-12-16, user (Mikael, SA), after Q9 changed BR8 and added AC26.
+
+### SA hand-off (2026-12-16, `SA` Mikael, `feature-design` step 6 part A)
+
+Files: `ui.md` (new) and this README (status line, BR2, BR8, AC26, Clarifications round 3 and D2, this note). Next: `ARC` writes `api.md`, `data.md`, `flow.md`, `SOP decisions`, and ADR 0020, and fills the endpoint cells of `ui.md`.
+
+Self-review of part A, run on the files at this commit:
+
+- [x] Every user answer appears. Q1 and Q5, Q6, Q9 in the tile Rata-rata Respons Pertama. Q2 and D2 in the floorplan and the layout. Q3 and Q7 in the workload list and its mark. Q4 in the late list (five rows, links). Q8 in the menu table. A1 in the late-time format, A4 in the refresh, A6 in the late-row fields, A7 in the list loading mode.
+- [x] No business rule or term is invented. New UI text only: the title, the tile labels and hints, the empty texts, and "Data pukul", written with `docs/DESIGN.md` wording. The terms are the FRM-IT-03 §XVII names in title case (DS-W02).
+- [x] Each AC names its screen or `-`, and stays testable. Every AC with a screen appears in an `Elements` row of `ui.md`, except AC2 to AC4 and AC24 (menu and access), which appear in the Menu table and the Permission matrix.
+- [x] The one screen is in the Screen flow. Every `Elements` row names the data it shows or sends. The Permission matrix has no empty cell.
+
+Questions for `ARC` (design tasks, not user questions):
+
+1. Decide the endpoints: one read per card or one read for the page. S7 adds cards later, and a `.strict()` answer must not grow (L034).
+2. Decide how the service finds the first assignment time: the `assigned` history row of S5, or a new column.
+3. Decide the late predicate so that S6 (the flag on the detail) and S12 use one definition.
+4. Decide the indexes for the late read and the 30-day read (S5 left `(status, target_at)` to the query that needs it).
+5. Record the dependency on the S6 first-response fact (BR9, A5) as a check at the contract lock.
 
 ## Open questions
 
