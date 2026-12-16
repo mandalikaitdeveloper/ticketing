@@ -48,7 +48,26 @@ export const createBody = (categoryId: string, overrides: Partial<RequestTicketC
     ...overrides,
 });
 
-type TicketOverrides = Partial<Pick<Ticket, "number" | "title" | "description" | "type" | "status" | "version" | "updated_at" | "assignee_id" | "priority" | "target_at">>;
+type TicketOverrides = Partial<Pick<
+    Ticket,
+    "number" | "title" | "description" | "type" | "status" | "version" | "updated_at" | "assignee_id" | "priority" | "target_at"
+    | "waiting_since" | "first_responded_at" | "resolved_at" | "close_allowed_at"
+>>;
+
+/**
+ * The S6 columns that the CHECKs tie to the status (data.md → Models): a `waiting_requester` row holds `waiting_since`;
+ * a `resolved` row holds `resolved_at` and `close_allowed_at`. An explicit override wins; a `closed` row may carry the pair.
+ */
+function workValues(overrides: TicketOverrides): Pick<Ticket, "waiting_since" | "first_responded_at" | "resolved_at" | "close_allowed_at"> {
+    const waiting = overrides.status === "waiting_requester";
+    const resolved = overrides.status === "resolved";
+    return {
+        waiting_since: overrides.waiting_since ?? (waiting ? new Date() : null),
+        first_responded_at: overrides.first_responded_at ?? null,
+        resolved_at: overrides.resolved_at ?? (resolved ? new Date() : null),
+        close_allowed_at: overrides.close_allowed_at ?? (resolved ? new Date(Date.now() + 5 * 86_400_000) : null),
+    };
+}
 
 /**
  * The assignee, the priority, and the target go together or not at all: the CHECK `tickets_assignment_complete` (BR4, BR19).
@@ -76,9 +95,8 @@ export async function insertTicket(owner: TestPerson, category: Category, overri
             type, title, description, status: overrides.status ?? "new", version: overrides.version ?? 1,
             idempotency_key: crypto.randomUUID(),
             request_hash: createRequestHash({ title, type, category_id: category.id, description }),
-            // CHECK constraints of later slices: a waiting ticket has a wait time, a resolved ticket a resolve time and a close time.
-            ...(overrides.status === "waiting_requester" ? { waiting_since: new Date() } : {}),
-            ...(overrides.status === "resolved" ? { resolved_at: new Date(), close_allowed_at: new Date(Date.now() + 5 * 86_400_000) } : {}),
+            // CHECK constraints of S6: a waiting ticket has a wait time, a resolved ticket a resolve time and a close time.
+            ...workValues(overrides),
             ...assignmentValues(overrides),
             ...(overrides.updated_at ? { updated_at: overrides.updated_at } : {}),
         },
@@ -160,7 +178,13 @@ export function insertAttachment(ticket: Ticket, overrides: AttachmentOverrides 
     });
 }
 
-type ReplyOverrides = { body?: string; version?: number; deleted?: boolean; createdAt?: Date; idempotencyKey?: string };
+type ReplyOverrides = {
+    body?: string; version?: number; deleted?: boolean; createdAt?: Date; idempotencyKey?: string;
+    /** The role of the sender at the post time. Default `requester`. */
+    senderRole?: TicketReply["sender_role"];
+    /** The thread kind. Default `reply`. The CHECK `ticket_replies_kind_sender` ties it to the role (data.md). */
+    kind?: TicketReply["kind"];
+};
 
 /** A reply row written straight through Prisma. It sets the version of the reply only: the caller raises the ticket version when a test needs it. */
 export function insertReply(ticket: Ticket, sender: TestPerson, overrides: ReplyOverrides = {}): Promise<TicketReply> {
@@ -169,7 +193,8 @@ export function insertReply(ticket: Ticket, sender: TestPerson, overrides: Reply
         data: {
             ticket_number: ticket.number,
             sender_id: sender.person.id,
-            sender_role: "requester",
+            sender_role: overrides.senderRole ?? "requester",
+            kind: overrides.kind ?? "reply",
             // CHECK: the body and `deleted_at` are a pair (data.md).
             body: deleted ? null : (overrides.body ?? "Fixture reply"),
             version: overrides.version ?? ticket.version + 1,

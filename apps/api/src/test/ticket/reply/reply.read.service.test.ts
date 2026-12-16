@@ -210,3 +210,19 @@ describe("history rows of S3 (AC46)", () => {
         expect(result.items.every((item) => item.created_at instanceof Date)).toBe(true);
     });
 });
+
+describe("listReplies: the kind of an entry (S6 T7)", () => {
+    test("an S3 row reads as `reply`, and an IT question reads as `question`", async () => {
+        const staff = await createPerson(PREFIX, "staf", { keys: { it_staff: true } });
+        const ticket = await insertTicket(rina, category, { status: "waiting_requester", assignee_id: staff.person.id, version: 3 });
+        await insertReply(ticket, rina, { body: "Biasa", version: 2 });
+        await insertReply(ticket, staff, { body: "Nomor seri?", version: 3, senderRole: "it_staff", kind: "question" });
+
+        const result = await listReplies(rina.sub, ticket.number, query());
+
+        expect(ResponseTicketReplyListSchema.safeParse(result).success).toBe(true);
+        expect(result.items.map((item) => [item.body, item.kind, item.sender_role])).toEqual([
+            ["Biasa", "reply", "requester"], ["Nomor seri?", "question", "it_staff"],
+        ]);
+    });
+});

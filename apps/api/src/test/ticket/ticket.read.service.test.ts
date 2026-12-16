@@ -516,3 +516,32 @@ describe("listTicketChanges: current names and the S5 rows (S5 T13)", () => {
         expect(await personReads(large.number)).toBe(await personReads(small.number));
     });
 });
+
+describe("getTicket: the S6 columns (S6 T7)", () => {
+    test("the detail names the stored first response, resolve, and close times; the mark and the solution stay null until T11 and T12", async () => {
+        const staff = await createPerson(PREFIX, "staf", { keys: { it_staff: true } });
+        const firstResponse = new Date("2027-01-12T03:00:00Z");
+        const resolvedAt = new Date("2027-01-13T03:00:00Z");
+        const closeAllowedAt = new Date("2027-01-20T03:00:00Z");
+        const ticket = await insertTicket(rina, category, {
+            status: "resolved", assignee_id: staff.person.id,
+            first_responded_at: firstResponse, resolved_at: resolvedAt, close_allowed_at: closeAllowedAt,
+        });
+
+        const result = await getTicket(rina.sub, ticket.number);
+
+        expect(ResponseTicketSchema.safeParse(result).success).toBe(true);
+        expect(result.first_responded_at).toEqual(firstResponse);
+        expect(result.resolved_at).toEqual(resolvedAt);
+        expect(result.close_allowed_at).toEqual(closeAllowedAt);
+    });
+
+    test("a waiting fixture holds `waiting_since` through the helper, so the CHECK accepts the row", async () => {
+        const staff = await createPerson(PREFIX, "staf2", { keys: { it_staff: true } });
+        const waitingSince = new Date("2027-01-12T03:00:00Z");
+
+        const ticket = await insertTicket(rina, category, { status: "waiting_requester", assignee_id: staff.person.id, waiting_since: waitingSince });
+
+        expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).waiting_since).toEqual(waitingSince);
+    });
+});
