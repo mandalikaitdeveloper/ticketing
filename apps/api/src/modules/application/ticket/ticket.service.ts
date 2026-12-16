@@ -24,7 +24,7 @@ export const TX_OPTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
  * One select for the detail answer: every field is a plain read of a column or a relation, in one query (D09).
  * Nothing of `idempotency_key`, `request_hash`, or `requester_id` is selected here (H04).
  */
-const DETAIL_SELECT = {
+export const DETAIL_SELECT = {
     number: true,
     title: true,
     description: true,
