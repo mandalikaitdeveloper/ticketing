@@ -63,7 +63,7 @@ names are provisional until `feature-design` creates the module folder.
 | Settings | V2 (S8). Holidays: list by year, add a range, rename, delete; the target proposal skips holidays | `holiday` | contract-locked | `BE, FE` | S8 `ticket-holiday-category` ([`docs/plans/2026-12-16-ticket-holiday-category.md`](../plans/2026-12-16-ticket-holiday-category.md)) ([`docs/modules/holiday/`](../modules/holiday/README.md)) |
 | Platform | V2 (S9). Bell notifications for the events of FRM-IT-03 §IX (adapted), the target-missed job, 90-day retention | `notification` | contract-locked | `BE, FE` | S9 `ticket-notification` ([`docs/plans/2026-12-16-ticket-notification.md`](../plans/2026-12-16-ticket-notification.md), [`docs/modules/notification/`](../modules/notification/README.md)) |
 | Service desk | V2. IT work calendar for every user | `it-calendar` | idea | `SA` | - |
-| Service desk | V2 (S12). Dasbor IT for the IT Admin: cards Lewat Target, Beban Kerja Staf, Rata-rata Respons Pertama | `ticket` | designed | `ARC` | S12 `ticket-dashboard-cards` ([`docs/modules/ticket/dashboard/`](../modules/ticket/dashboard/README.md)) |
+| Service desk | V2 (S12). Dasbor IT for the IT Admin: cards Lewat Target, Beban Kerja Staf, Rata-rata Respons Pertama | `ticket` | designed | `USER` | S12 `ticket-dashboard-cards` ([`docs/modules/ticket/dashboard/`](../modules/ticket/dashboard/README.md)) |
 
 Add a row before the design session starts. Rename nothing after a module folder exists: the
 module name is the key.
