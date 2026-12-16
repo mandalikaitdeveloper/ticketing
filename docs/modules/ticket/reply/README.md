@@ -1,7 +1,7 @@
 # Ticket reply and attachment
 
-Status: ready (2026-12-16). Part A of the design is written: [ui.md](ui.md). Next: `ARC` writes `api.md`, `data.md`, `flow.md`, and `SOP decisions`. Slice S3 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-reply-attachment`](https://github.com/mikaeladityan/ticketing/milestone/3), issue #14)
-Feature folder of the module `ticket`. This feature: [ui.md](ui.md). Module docs of S2: [README](../README.md), [ui.md](../ui.md), [api.md](../api.md), [data.md](../data.md), [flow.md](../flow.md). Decision record: `docs/architecture/0013-ticket-change-contract.md`.
+Status: designed (2026-12-16). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Design choices D1 to D4 are pending (their defaults apply). Slice S3 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-reply-attachment`](https://github.com/mikaeladityan/ticketing/milestone/3), issue #14)
+Feature folder of the module `ticket`. This feature: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Module docs of S2: [README](../README.md), [ui.md](../ui.md), [api.md](../api.md), [data.md](../data.md), [flow.md](../flow.md). Decision records: `docs/architecture/0013-ticket-change-contract.md` and `docs/architecture/0014-attachment-storage-and-delivery.md`.
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Plans: none yet
 
@@ -303,7 +303,36 @@ Uploads, scoped data, deletes, and a repeatable document post are in scope. AB4 
 
 ## SOP decisions
 
-Not written yet. `ARC` writes this section at the design step.
+Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 to D4 are pending choices for the user (`Open questions`); each default applies until the user answers.
+
+| Topic | Decision | Rule ID | Where |
+|---|---|---|---|
+| Storage location (D8, Q1) | One private S3-type bucket, one helper `src/lib/s3.ts`, random keys under `ticket-attachments/`, configuration by `S3_*` variables. The bucket needs no public access | S19, S04, A08 | ADR 0014 |
+| Delivery path (Q4b) | The API checks the right to read and returns a presigned GET. It never carries the bytes. Lifetime `S3_PRESIGNED_TTL_SEC`, default 300, range 60 to 600. The response type and the disposition come from the stored kind. PNG, JPG, and PDF are `inline`; TXT is `attachment` | S05, S19, S26 | ADR 0014, [flow.md](flow.md) → Link |
+| Link verb and record | `POST .../links` creates a row in `ticket_attachment_links` before the link is made. The row holds no URL. The activity log line is extra and can be pruned | S02, S03, S17 | [api.md](api.md), [data.md](data.md) |
+| File type check | The kind comes from the content: signature for PDF, JPEG, PNG; UTF-8 without a NUL byte for TXT. The stored enum `TicketAttachmentKind` drives the response. WebP is not a kind | S19 | ADR 0014, [data.md](data.md) |
+| Upload order | Checks, then objects, then one transaction, then cleanup. No storage call inside a transaction. A failure deletes the objects of the request | D03, S19 | [flow.md](flow.md) → Post |
+| Multipart contract | Create and reply are `multipart/form-data`. The controller parses the text parts with the strict shared schema. Create changes from JSON: a breaking change that the S3 plan applies to its S2 callers. Edit stays JSON | H02, H06, H07 | [api.md](api.md) → Contract changes |
+| Body limit and timeout | 16 MiB on the two upload routes, 32 KiB on the deletes, 1 KiB on the link. The timeout stays at 60 seconds (default, D4 pending) | S06, S22 | [api.md](api.md) → Limits |
+| Delete strategy (Q5) | Never delete a row. A delete erases the content and keeps a mark (a tombstone). It is not a D11 soft delete: no trash, no restore, no archive. `ticket_attachment_links` is append only | D11, S17 | [data.md](data.md) → Delete strategy |
+| Object removal and cleanup (A14) | The object is deleted after the commit. A failed delete is retried by a Job Scheduler that reads rows with `deleted_at` set and `storage_deleted_at` null (default, D2 pending) | J02, J03, J09, C05 | [flow.md](flow.md) → Cleanup job |
+| Bucket versioning | Off, so a delete removes the content (default, D3 pending) | S19 | ADR 0014 |
+| Write shape | The S2 shape: one transaction, the ticket row locked, then the checks in the fixed order, then the write with `version + 1` and one history row | D12, D14, D03 | [flow.md](flow.md) → Order of checks |
+| Which 409 wins | `STALE_VERSION` before `INVALID_STATUS_TRANSITION`, as in S2. A refused file (422) comes after both | D12 | [flow.md](flow.md) |
+| Repeated delete (A12) | After the version and the validator pass, an item that is already deleted answers 200 with no write | D12 | [flow.md](flow.md) → Delete |
+| Validator rows | `reply` (from `new`) and `remove` (from `new`, `in_progress`, `waiting_requester`). `allowed_actions` gains `reply` and `remove`. Each reply and file carries `removable` | D12, FA01 | [flow.md](flow.md) → Validator |
+| History (A9) | Three change types: `replied`, `reply_deleted`, `attachment_deleted`. A row holds ids and counts, never a text or a name | S17, D03, S03 | [flow.md](flow.md) → History rows |
+| Idempotency (BR10) | The reply row holds the key and the hash, unique with the sender. The hash covers the text and the file list. The helper moves to `src/lib/idempotency.ts` at this second use | S11, T08, D13, A08 | [flow.md](flow.md) → Idempotency |
+| Ownership scope | A Requester reads and writes own tickets only. On a route that names an item, every 404 cause gives one body, the code of the item | S05, S09 | [flow.md](flow.md) → Access |
+| Route gate | The S2 Requester gate on every route. No new permission key | S01, S20, BR1 | [flow.md](flow.md) → Access |
+| Authority fields | The sender, the role label, the ticket, the time, and the version are server values. The role label is stored as a label of the moment, never read for access | S10 | [data.md](data.md) → Enums |
+| Thread pagination (A7) | `page`, `take` (max 100, default 20), order `version` ascending, `PaginatedResponse`, no `sortBy`. The files of the page come in one more query | D10, D05, D09, FD04 | [api.md](api.md) → Query |
+| Create files on the detail | The detail answer adds `attachments` (at most 3). No own read | D10, S22 | [api.md](api.md) |
+| Rate limit (A3) | No new rule. No S3 route skips the global limiter. The byte cost is an accepted risk | S15 | [api.md](api.md) → Rate limit |
+| Plain text (BR22) | The API stores and returns text and names as typed, with the cleaning of data.md. The web renders them as text | BR22 | [ui.md](ui.md) |
+| Shared code | Sub-feature `reply` under `ticket`. File steps shared by `ticket` and `reply` live in an `internal/*.shared.ts` file. Storage and idempotency helpers live in `src/lib/` | A01, A02, A03, A08 | [flow.md](flow.md) → Jobs and cross-module calls |
+| Contract compatibility | One breaking change (create is multipart). Everything else is additive: enum values, the `attachments` field, and new endpoints | H06 | [api.md](api.md) → Contract changes |
+| Decision record | `docs/architecture/0014-attachment-storage-and-delivery.md` holds the storage and delivery pattern that S6 reuses | – | ADR 0014 |
 
 ## Delta to module-level docs
 
@@ -318,6 +347,19 @@ Slices S3 and S5 run at the same time. This feature writes only inside `docs/mod
 | `docs/modules/ticket/ui.md` | Permission matrix | Add the rows of [reply/ui.md](ui.md) → Permission matrix |
 | `docs/modules/ticket/ui.md` | List loading mode, List state in the URL, Forms, States | Add the rows of [reply/ui.md](ui.md) for the Balasan section (`reply_page`, the reply, delete, and open forms, the states) |
 | `docs/modules/ticket/ui.md` | Forms → create ticket | Add `files` to the fields. Add the file error messages |
+| `docs/modules/ticket/api.md` | Endpoints | Change the row `POST /api/app/tickets`: multipart, body limit 16 MiB, `files` part, error 502. Add a pointer to [reply/api.md](api.md) for the five new endpoints. Add `attachments` to the detail answer and the values `reply` and `remove` to `allowed_actions` |
+| `docs/modules/ticket/api.md` | Request and answer shapes, Error codes, Contract changes | Change the create request to multipart and add the part `files`. Change the 413 row: 32 KiB stays on `PATCH` and cancel, 16 MiB on create. Add the contract rows of [reply/api.md](api.md) → Contract changes |
+| `docs/modules/ticket/data.md` | Models, Enums, Delete strategy, Reference check | Add a pointer to [reply/data.md](data.md) for the three models and the two enums. Add the three values to `TicketChangeType` and change "Why `TicketChangeType` has three values". Add the new tables to the L137 sentence about `resetDatabase()` |
+| `docs/modules/ticket/flow.md` | Validator, Access gate step 4, Create, Idempotency, History rows | Add the rows `reply` and `remove` to the S2 rows. Change step 4: the limit is per route. Add the file steps to Create (see [reply/flow.md](flow.md) → Post). Change the hash: it adds the file list. Add the three history rows. Change "Reuse": the helper is in `src/lib/idempotency.ts` |
+| `docs/modules/ticket/README.md` | Status, Non-goals, Forward notes, SOP decisions | Replace "Attachments and replies (S3)" by a link to [reply/README.md](README.md). Change the SOP row "Body limit" (32 KiB stays on `PATCH` and cancel) and the row "Shared code" (the idempotency helper moved to `src/lib/`). Add the new change types to the SOP row "History table" |
+| `docs/modules/README.md` | Table, row `ticket` | Add "replies and attachments (slice S3)" to the purpose |
+| `docs/product-context.md` | Domain Vocabulary | Add "Reply (Balasan)": a text that the Requester adds to a ticket, with the sender and the time. Add "Attachment (Lampiran)": a PDF, JPG, PNG, or TXT file of at most 5 MB on a ticket or a reply. Add the marks "Balasan dihapus" and "Lampiran dihapus". A delete is not a status (A15) |
+| `docs/product-context.md` | Implementation Status | Add "replies and attachments" to the Version 1 target domains, until the code lands |
+| `docs/prd/README.md` | Delivery slices, decisions list | Mark D8 decided: private S3-type storage (Q1, ADR 0014) |
+| `docs/architecture/README.md` | Index | Add the row for ADR 0014, `0014-attachment-storage-and-delivery.md`, status Proposed |
+| `apps/api/docs/DATABASE.md` | ERD | Add the three tables when the migration lands (the records step of the S3 plan) |
+| `apps/api/.env.example` | Variables | Add the five `S3_*` variables and `S3_PRESIGNED_TTL_SEC`. This file belongs to the BE plan task, not to the records step |
+
 
 ## Coverage
 
@@ -331,7 +373,7 @@ Slices S3 and S5 run at the same time. This feature writes only inside `docs/mod
 | C6 | States and transitions | Clear | Reply from `new` only (BR4), no status effect (BR5). Delete from `new`, `in_progress`, `waiting_requester` (BR25). T10 and T13 are S6 |
 | C7 | UX flow and list mode | Clear | List mode: A7 (paged, 20). Viewer: user Q4b (PNG, JPG, PDF inline; TXT download). Screens come in `ui.md` after Ready |
 | C8 | Edge, failure, and abuse cases | Clear | AB1 to AB22. Open risks are accepted in A2 and A3 |
-| C9 | Integrations and background work | Clear | Storage kind: user Q1. The storage config does not exist yet (weak point 1). Delivery path: user Q4b (presigned link of about 5 minutes after the check, BR19, BR30). The storage config itself is a design and ops item for `ARC`. Cleanup of a failed object delete: A14 |
+| C9 | Integrations and background work | Clear | Design: ADR 0014 and [flow.md](flow.md) → Cleanup job. Storage kind: user Q1. The storage config does not exist yet (weak point 1). Delivery path: user Q4b (presigned link of about 5 minutes after the check, BR19, BR30). The storage config itself is a design and ops item for `ARC`. Cleanup of a failed object delete: A14 |
 | C10 | Non-functional, privacy, compliance | Clear | Limits: BR14, BR15, A1. Encryption at rest is default in S3 (AWS source). Retention: A5. Password warning: A6. Personal data: UU 27/2022 (secondary source), Q5 |
 | C11 | Impact on modules and the contract | Clear | `Codebase findings` → Affected. The create contract change: Deviations (user Q3) |
 | C12 | Terminology | Clear | New terms "Reply (Balasan)" and "Attachment (Lampiran)" and the marks "Balasan dihapus" and "Lampiran dihapus" (A15, user Q5 for the marks) |
@@ -400,6 +442,19 @@ Open questions for `ARC` (design tasks, not user questions):
 
 Design choice for the user: D1 (`Open questions`). The `ui.md` default is marked `(default, D1 pending)`.
 
+`ARC` reply (2026-12-16, same day): 1. `GET /tickets/:number/replies`, paged, with `total` ([api.md](api.md)). 2. The detail answer adds `attachments`, at most 3 items. 3. `allowed_actions` gains `reply` and `remove`, and each item carries `removable` ([flow.md](flow.md) → Validator). 4. Create and reply are multipart with the part `files`, body limit 16 MiB, refusals 422, 413, and 502 ([api.md](api.md)). 5. `POST .../links` and the table `ticket_attachment_links` ([flow.md](flow.md) → Link). 6. `DELETE` routes with a JSON `version`, answer 200 with the item.
+
+### ARC design note (2026-12-16, `ARC` Mikael, `feature-design` step 6 part B)
+
+Files: `api.md`, `data.md`, `flow.md`, `docs/architecture/0014-attachment-storage-and-delivery.md` (all new), this README (`SOP decisions`, `Delta to module-level docs`, `Open questions`, status), and `ui.md` (the endpoint cells). Next: the DESIGN review by a reviewer of another model family, then `feature-plan`. Design choices D1 to D4 wait for the user. Their defaults apply.
+
+Self-review of part B, run on the files at this commit:
+
+- [x] Permission keys, delete strategy, and contract compatibility are decided: no new key; tombstone, never delete a row; one breaking change (create is multipart) and the rest additive.
+- [x] The Consumer rule holds. Each endpoint of `api.md` has an `Elements` row in `ui.md` (create and detail rows, thread, composer, Buka and Unduh, the two delete dialogs). Each data name of `ui.md` has a source in `api.md` or `data.md`.
+- [x] `SOP decisions` lists each choice with its rule IDs.
+- [x] The design part of the `module-documentation` checklist passes: every item has a status; no Zod fields or column types are copied; every row of `Business rules` has an AC; the `Normalization` table and the `Reference check` exist; links resolve; `Abuse cases` rows stay as in discovery.
+
 ## Questions (round 2)
 
 None open. The business questions are closed. The design choices for the user are in `Open questions`.
@@ -407,9 +462,11 @@ None open. The business questions are closed. The design choices for the user ar
 ## Open questions
 
 - Ready stop — closed 2026-12-16 (user).
-- Storage config (bucket, keys, endpoint, link lifetime variable, test double) — owner: `ARC` and ops, blocks: build, not Ready.
-- Bucket versioning and backup policy for deleted files (weak point 15) — owner: `ARC` and ops, blocks: the promise of BR26 in production.
-- A real S3-type test bucket for AC55 and AC59 — owner: `ARC` and QA.
+- Storage config — the design is in ADR 0014 (variables, helper, test double). The bucket, the key pair, and the endpoint are an ops task. Owner: ops. Blocks: the build of the storage steps.
+- Reverse proxy body limit for 16 MiB on the two upload routes — owner: ops. `TBD <!-- verify with ops -->`. Blocks: production use of uploads.
+- Bucket versioning and backup policy for deleted files (weak point 15) — owner: user (choice D3) and ops. Blocks: the promise of BR26 in production.
+- `Bun.S3Client.presign()` with `inline` and a forced response type — owner: `BE`, proof against a real bucket in the plan (AC37, AC54, AC58).
+- A real S3-type test bucket for AC55 and AC59 — owner: ops and QA.
 
 Design choices for the user. Defaults apply until the user answers.
 
@@ -418,3 +475,18 @@ Kenapa penting: Pemohon membuka foto atau PDF dari tiket. Pilihan ini menentukan
 1. Tab baru browser (rekomendasi) — paling sederhana, PDF tampil dengan penampil bawaan browser, dan file TXT tetap diunduh [BR19; `.agents/skills/file-upload/SKILL.md` §4]
 2. Foto (PNG, JPG) tampil di jendela kecil dalam aplikasi, PDF tetap di tab baru — Pemohon tidak pindah tab untuk foto, tetapi ada satu tampilan lagi untuk dibangun dan diuji [`docs/DESIGN.md` DS-M02]
 
+**D2 — Alur: file yang gagal dihapus dari penyimpanan**
+Kenapa penting: Saat Pemohon menghapus lampiran, tanda "dihapus" langsung muncul, lalu file dihapus dari penyimpanan. Penyimpanan kadang gagal. Pilihan ini menentukan siapa yang menghapus file yang tertinggal.
+1. Penjadwal otomatis mencoba lagi setiap 15 menit (rekomendasi) — file tidak tertinggal lama dan tidak butuh tindakan manual [rule J02, J09]
+2. Hanya dicatat di log, tim IT atau ops menghapus manual — tanpa tugas terjadwal baru, tetapi file bisa tertinggal berminggu-minggu bila tidak ada yang membaca log [rule J02]
+3. Tabel outbox di database dengan penyampai — paling aman dari kehilangan, tetapi paling berat dibangun dan belum ada pola outbox di proyek [rule J02]
+
+**D3 — Data: apakah penyimpanan boleh menyimpan versi lama file**
+Kenapa penting: Janji BR26 adalah file yang dihapus benar-benar hilang. Fitur versi lama di bucket bisa mengembalikan file, tetapi file itu tetap ada selama versi lama disimpan.
+1. Versi lama dimatikan, file hilang saat dihapus (rekomendasi) — sesuai janji BR26 dan UU 27/2022 tentang data pribadi; risikonya tidak ada cara memulihkan file yang terhapus karena salah [BR26; README Codebase findings → Practice]
+2. Versi lama disimpan 30 hari lalu dibuang otomatis — ada waktu memulihkan kesalahan, tetapi file "dihapus" masih ada di penyimpanan sampai 30 hari [BR26]
+
+**D4 — Alur: batas waktu unggah**
+Kenapa penting: Unggahan 3 file besar butuh koneksi sekitar 2 Mbit per detik agar selesai dalam 60 detik. Pada koneksi lebih lambat unggahan terputus, dan Pemohon harus mengirim ulang.
+1. Tetap 60 detik untuk semua rute (rekomendasi) — tanpa perubahan pada `app.ts`, dan isian Pemohon tetap tersimpan saat terputus (TK-06) [`apps/api/src/app.ts:75`; README weak point 8]
+2. 180 detik khusus dua rute unggah — koneksi lambat tetap berhasil, tetapi `app.ts` berubah dan satu unggahan macet menahan koneksi lebih lama [rule S22]

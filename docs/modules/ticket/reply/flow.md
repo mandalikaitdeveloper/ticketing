@@ -1,0 +1,234 @@
+# Ticket reply and attachment — Flows
+
+Rules: [README](README.md). Data: [data.md](data.md). Endpoints: [api.md](api.md). Screens: [ui.md](ui.md). S2 flows: [../flow.md](../flow.md). Decision records: `docs/architecture/0013-ticket-change-contract.md` and `docs/architecture/0014-attachment-storage-and-delivery.md`.
+
+S3 adds two validator rows, one write shape for a post and one for a delete, one link flow, and one cleanup job. It keeps the access chain, the order of checks, the transaction shape, and the idempotency pattern of S2.
+
+## Status lifecycle (delta)
+
+A reply and a delete never change the status (BR5). Both are self-loops on a status. The validator gains two rows (below).
+
+```mermaid
+stateDiagram-v2
+    new --> new: reply (requester of the ticket)
+    new --> new: remove a reply or file
+    in_progress --> in_progress: remove a reply or file
+    waiting_requester --> waiting_requester: remove a reply or file
+```
+
+In `resolved`, `closed`, `rejected`, and `cancelled`, a reply and a remove get 409 `INVALID_STATUS_TRANSITION` (BR4, BR25). The S2 edges (create, edit, cancel) stay. Nothing in S3 enters `in_progress` or `waiting_requester`. The `remove` rows name them for the fixtures of AC49 and for S5 and S6.
+
+| Action | Code | From | To | Who | Guard | Side effects | Status |
+|---|---|---|---|---|---|---|---|
+| reply | none | `new` | `new` | the requester of the ticket | the version matches; body 1 to 2000 characters; at most 3 valid files | one `replied` change and version +1; activity log `CREATE` | planned |
+| remove | none | `new`, `in_progress`, `waiting_requester` | the same status | the requester of the ticket, for own items | the version matches; the item belongs to the ticket and to the person | one `reply_deleted` or `attachment_deleted` change and version +1, unless the item is already deleted; activity log `DELETE` | planned |
+
+## Validator (delta)
+
+| Item | Decision |
+|---|---|
+| Rows added | `reply` (start `new`, ends `new`) and `remove` (start `new`, `in_progress`, or `waiting_requester`, ends in the same status). Each comes with its endpoint and its tests (ADR 0013 decision 1) |
+| One `remove` row | A reply and a file follow one status rule (BR25), so one row serves both routes. The function `transition("remove", from)` returns `from` or throws 409 `INVALID_STATUS_TRANSITION` |
+| `allowed_actions` | The enum of the detail answer gains `reply` and `remove`. `new` gives `["edit", "cancel", "reply", "remove"]`. `in_progress` and `waiting_requester` give `["remove"]`. The four final statuses give `[]`. It is a UX hint. The server checks again at each write |
+| `removable` | Each reply and file in the thread answer carries `removable`. The service sets it from `allowed_actions`, the item state (not deleted), and the owner (the sender of the reply, or the requester for a create file). The web shows "Hapus" from it and copies no rule (FA01) |
+| Actor and owner | As in S2: the route guard checks the role, and the service scopes by the requester. The owner check of an item is the same scope (BR27) |
+
+S5 and S6 add their rows to the same table. S6 adds `reply` rows for `in_progress` and `waiting_requester` (T10, T13) and the IT actor kinds.
+
+## Access (delta)
+
+Every S3 route runs the Requester gate of S2 (`authenticate`, `requirePerm(ticketing:role:requester)`, `requireRole("requester")`, `validate`, then the service). S3 adds no permission key (S1 BR11). Two things change.
+
+| Step | Change |
+|---|---|
+| 4 (body limit) | `POST /api/app/tickets` and `POST /api/app/tickets/:number/replies` take 16 MiB (16,777,216 bytes): 3 files of 5 MiB (15,728,640 bytes) and 1 MiB for the text and the multipart framing. The link route takes 1 KiB. The delete routes take 32 KiB. A larger body gives 413 before any parsing (S06, S22) |
+| 7 (scope) | A route that names a reply or a file gives one 404 for every cause: the ticket is missing, the ticket is not the caller's, or the item is missing or not of that ticket. The code is that of the item (`REPLY_NOT_FOUND`, `ATTACHMENT_NOT_FOUND`). So the body never says which cause holds (BR2, BR18, BR27, AB1, AB2). A route that names only the ticket keeps `TICKET_NOT_FOUND` |
+
+The order inside the service is fixed for every route: the person row (403), the scope (404), then the checks of the next section.
+
+## Order of checks inside the service
+
+| Order | Check | Code | Applies to |
+|---|---|---|---|
+| 1 | Shape: the text parts parse with the strict shared schema, at most 3 files, `version` and `idempotency_key` present | 422 `VALIDATION_ERROR` | create, reply, deletes (the controller, before the service) |
+| 2 | Replay: the same person, the same key, the same hash gives the first result. Another hash gives 409 `IDEMPOTENCY_CONFLICT` | 200 or 409 | create, reply |
+| 3 | The ticket exists and belongs to the person; for an item route, the item belongs to the ticket | 404 | all |
+| 4 | The version equals the stored version | 409 `STALE_VERSION` | reply, deletes |
+| 5 | The validator allows the action from the stored status | 409 `INVALID_STATUS_TRANSITION` | reply, deletes |
+| 6 | Create: the category exists and is active (S2) | 422 `VALIDATION_ERROR` | create |
+| 7 | Each file: size, not empty, content kind | 413 or 422 | create, reply |
+| 8 | The write, with the storage calls around it | 200, 201 | all |
+
+Which 409 wins: `STALE_VERSION`, as in S2. A refused file is a field rule, so it comes after the two 409 checks (S2 order: ownership, version, validator, fields). A refused file is found before any object reaches the storage (step 7 runs before the first `putObject`). The transaction repeats steps 2, 4, and 5 under the lock.
+
+## Post (create with files, and reply)
+
+One flow serves both. Create has no ticket row yet, so it has no lock and no version check. Reply has both.
+
+```mermaid
+sequenceDiagram
+    actor U as Requester
+    participant W as apps/web
+    participant A as apps/api
+    participant S as Object storage
+    participant DB as PostgreSQL
+    U->>W: text and up to 3 files (key K made at page open)
+    W->>A: multipart POST (text parts, files, version, K)
+    A->>A: gate, parse, shape check, hash of text and files
+    A->>DB: read the reply by (person, K)
+    alt found, same hash
+        A-->>W: 200 replayed true, the reply as it is now
+    else found, other hash
+        A-->>W: 409 IDEMPOTENCY_CONFLICT
+    else not found
+        A->>DB: read the ticket (404, version, validator)
+        A->>A: check each file (size, not empty, kind)
+        A->>S: put each file under a random key
+        A->>DB: BEGIN, lock the ticket row
+        A->>DB: read the reply by (person, K) again
+        A->>DB: check version and validator again
+        A->>DB: insert reply and file rows, ticket version + 1, change replied
+        A->>DB: COMMIT
+        A->>A: logActivity CREATE
+        A-->>W: 201 replayed false
+    end
+```
+
+Steps and decisions:
+
+1. The controller parses the multipart body with `parseBody({ all: true })`. It checks the text parts with the strict shared schema and takes the part `files` as a list of `File` objects (a single file is wrapped). `validate(...)` has no multipart target, so this is the accepted pattern of the `file-upload` skill (H02, review only).
+2. The hash is the SHA-256 of the text fields after trim and the list of files in order. Each file gives its cleaned name, its size, and the SHA-256 of its bytes. The key is not in the hash. The helper moves from the ticket module to `src/lib/idempotency.ts` at this second use (ADR 0013 Consequences, A08). S2 calls it from there.
+3. The replay check runs before the version check (BR10). A retry after a success carries the old version and must get 200, not 409.
+4. Step 7 of the order reads the bytes in memory. The body limit bounds them to 16 MiB. Kind detection reads the signature (PDF, JPEG, PNG) or checks UTF-8 without a NUL byte (TXT, A10). The kind decides the stored type and the extension of the key. The declared type and the extension of the name are never used (BR13).
+5. The objects go to the storage before the transaction, one after another or at most 3 at a time (C05). No storage call runs inside the transaction (D03). A storage failure deletes the objects already stored and answers 502 `STORAGE_ERROR`. No row exists (BR12).
+6. The transaction locks the ticket row (`SELECT ... FOR UPDATE` scoped by the requester, D14), repeats the replay read, the version check, and the validator, then writes. The reply takes `version = ticket.version + 1`. The ticket update raises the version and `updated_at`, so the ticket moves to the top of the list (BR11).
+7. A replay found inside the transaction ends it with no write. The service then deletes the objects of this request and answers as a replay. A parallel replay that reaches the insert raises P2002 on `(sender_id, idempotency_key)`. The service catches it outside the transaction, deletes its objects, and answers as a replay: read, compare the hash, answer 200 or 409 (E03).
+8. Any error after the first `putObject` deletes the objects of this request. A failed delete is logged with the key and never with a name or a text (BR21). The error is thrown again.
+9. The activity log line is written after the commit, on a first post only. It holds the ticket number and the count of files, never the text, a name, or a link (BR21).
+10. The answer is the reply with its files, plus `replayed`.
+
+Create with files follows the same sequence, with these differences. The replay read uses the ticket row of S2 (`(requester_id, idempotency_key)`), and the hash adds the file list (ADR 0013 decision 4). There is no lock and no version check. The category check of S2 runs first. The transaction inserts the ticket, the first change `created`, and the file rows (`reply_id` null, positions 1 to 3). A replay returns the ticket as it is now, with its files, as in S2.
+
+## Idempotency (reuse)
+
+| Item | Decision (S11, T08) |
+|---|---|
+| Record | A reply row holds `idempotency_key` and `request_hash` with the unique index `(sender_id, idempotency_key)`. A create keeps the record on the ticket row (S2). No second table |
+| Scope | One person. Rina and Dani can use the same key (AC18) |
+| Hash | The S2 hash for a create, plus the file list. The reply hash covers the text and the file list |
+| Replay | Same person, same key, same hash: 200 with `replayed: true` and the first result as it is now. No new row, no new object, no new activity line. A replay after a delete shows the mark of the reply |
+| Other content | Same person, same key, another hash: 409 `IDEMPOTENCY_CONFLICT`, no row, no object (AC16) |
+| Race | The read before the lock is a fast path. The repeated read under the lock decides in the normal case. The unique index is the last guard (D13) |
+| Web | One key for each page open and for each composer after a success. A retry after a cut line reuses it. A change of text or files makes a new key (FS10) |
+
+## Delete a reply or a file
+
+Both run one transaction with the ticket row locked, as the S2 edit and cancel do (D14). The object delete runs after the commit.
+
+```mermaid
+sequenceDiagram
+    participant A as apps/api service
+    participant DB as PostgreSQL
+    participant S as Object storage
+    A->>DB: BEGIN, lock the ticket row (scoped by the requester)
+    alt no ticket, or no item of this ticket
+        A-->>A: 404 (code of the item)
+    end
+    A->>A: version equal? else 409 STALE_VERSION
+    A->>A: transition(remove, status), else 409 INVALID_STATUS_TRANSITION
+    alt item already deleted
+        A-->>A: nothing to write, answer 200
+    else live item
+        A->>DB: mark the reply or the file (deleted_at, text and name to null), guarded by deleted_at IS NULL
+        A->>DB: a reply: mark its live files too
+        A->>DB: ticket version + 1, insert change (reply_deleted or attachment_deleted)
+    end
+    A->>DB: COMMIT
+    A->>A: logActivity DELETE when a row was written
+    A->>S: delete each object of the marked files
+    A->>DB: set storage_deleted_at on each object that the storage deleted
+```
+
+Steps and decisions:
+
+1. The order of checks is the fixed order above. An item that is already deleted gets 200 with no write only after the version and the validator pass (A12, AC50). The version stays and no change row is written.
+2. The mark is one guarded `UPDATE ... WHERE id AND deleted_at IS NULL`, in the transaction. The text or the name becomes null in the same statement (BR26). A reply delete marks the live files of that reply in the same transaction (BR28). A file delete leaves the reply text (BR28).
+3. The change row holds ids and a count, never a text or a name (BR26, BR21). The shapes are in History rows below.
+4. The storage calls run after the commit, at most 3 at a time (C05, D03). The answer does not wait for a failed delete: the delete stays at `storage_deleted_at` null, the failure is logged with the key, and the answer is 200 (A14, AB21).
+5. After the commit the item gives 404 on a link request (BR29), whatever the state of the object.
+6. A delete after a re-post touches only the item that its id names (AB22).
+
+## Link (view or download)
+
+```mermaid
+sequenceDiagram
+    actor U as Requester
+    participant A as apps/api
+    participant DB as PostgreSQL
+    U->>A: POST the link of file F of ticket N
+    A->>DB: read the ticket by (N, requester), read the live file F of N
+    alt no ticket or no live file
+        A-->>U: 404 ATTACHMENT_NOT_FOUND, no link, no row
+    else found
+        A->>DB: insert the link row (person, file, expiry)
+        A->>A: presign the GET (forced type, disposition, safe name)
+        A-->>U: 201 url and expires_at, no-store
+    end
+```
+
+Steps and decisions:
+
+1. The access check comes first. A person without the right, a missing file, and a deleted file give the same 404 and no link and no row (BR18, BR29, AC56, AB24).
+2. The link row is written before the link is made (BR30; AWS "Auditing presigned URLs"). If the insert fails, no link leaves. The row holds no URL.
+3. The presign is local work with no network call. The lifetime is `S3_PRESIGNED_TTL_SEC` (300 by default). The response type and the disposition come from the stored kind, never from a request value (BR19, AC58).
+4. A single write needs no transaction. The controller writes the activity log line (R002), which holds the ticket number and the file id and no URL.
+5. The answer carries `Cache-Control: no-store`. The link is a bearer token (ADR 0014).
+
+## History rows (delta)
+
+| `type` | `version` | `before` | `after` |
+|---|---|---|---|
+| `replied` | the new ticket version | null | `{ "reply_id", "attachments": <count of files> }` |
+| `reply_deleted` | the new ticket version | null | `{ "reply_id", "attachments": <count of files deleted with it> }` |
+| `attachment_deleted` | the new ticket version | null | `{ "attachment_id", "reply_id": <id or null for a file of the create request> }` |
+
+- No row holds a text, a file name, or a link (BR11, BR26). The detail shows the actor and the time, and the Riwayat labels are "Balasan", "Balasan dihapus", and "Lampiran dihapus" (A9).
+- The S2 `created` row keeps its shape, also for a create with files. The files show in the detail.
+- The actor is the person of the session. The read shows the current name (S1 A6).
+- Nobody updates or deletes a row (S17).
+
+## Cleanup job
+
+| Item | Decision |
+|---|---|
+| Purpose | Delete the object of a file whose delete call failed after the commit (A14). The retry by a scheduler (default, D2 pending) |
+| Queue | `QUEUES.ticketAttachmentCleanup`, name `ticket-attachment-cleanup` (J07). The queue file and the worker file live in the ticket feature, and `src/worker.ts` registers the worker (J01) |
+| Schedule | A Job Scheduler with a fixed scheduler id, every 15 minutes, `tz: "Asia/Jakarta"` (J09). The bootstrap follows `bootstrapSessionCleanup` in `apps/api/src/modules/auth/cleanup/cleanup.queue.ts` |
+| Payload | None. The processor takes no input from the job (J04, J06) |
+| Work | Read up to 100 rows with `deleted_at` older than 1 minute and `storage_deleted_at` null, oldest first. Delete each object, at most 5 at a time (C05). Set `storage_deleted_at` for each success. A failure stays for the next run and is logged with the key |
+| Idempotent | The delete of a missing object is a success in S3 `[Likely]`. A second run gives the same result (J03) |
+| Lock | None. The work is idempotent and bounded, and two runs cannot harm each other |
+| Retry | The next scheduled run. BullMQ attempts stay at the default of the scheduler (J05) |
+| Visible state | The row is the state. A row with `storage_deleted_at` null and an old `deleted_at` means a stuck delete. Ops reads the log line for the key (J10) |
+| Not covered | An object with no row (a crash between the object and the commit). Ops compares the bucket list with `ticket_attachments.object_key` (ADR 0014 Consequences) |
+
+## Web flow (delta)
+
+| Item | Decision |
+|---|---|
+| Composer | An inline form at the end of the Balasan section, shown when `allowed_actions` holds `reply` ([ui.md](ui.md)) |
+| Key | One `idempotency_key` for each page open on the create page, and one for the composer that resets after each success (FS10). A cut line, a 502, or a 413 keeps the key and the form content. A 409 `IDEMPOTENCY_CONFLICT` makes a new key |
+| After a reply | The composer clears and the thread query reloads and goes to the last page. The ticket detail reloads to read the new `version` |
+| After a delete | The detail and the thread reload |
+| Open a file | The tab-first recipe of the `file-upload` skill for PNG, JPG, and PDF. A TXT file navigates the current tab to the link. The screen never keeps the link |
+| Both 409 codes and a 404 on an item | The same toast and a reload of the detail and the thread ([ui.md](ui.md) → Forms) |
+
+## Jobs and cross-module calls
+
+| Name | Kind | Detail | Status |
+|---|---|---|---|
+| Storage helper | `src/lib/` file | `s3.ts` (`putObject`, `deleteObject`, `presignGetUrl`) and `document-file.ts` (kind detection). Both are business-agnostic. Only a service calls them (ADR 0014) | planned |
+| Idempotency helper | `src/lib/` file | `idempotency.ts` holds the request hash and the replay decision. It moves from the ticket module (ADR 0013) | planned |
+| Reply and file code | sub-feature | A sub-feature `reply` under the `ticket` feature may import its parent (A02). The create service of the parent needs the file steps too, so the steps live in an `internal/*.shared.ts` file of the `ticket` feature that both import (A03). The plan fixes the file names | planned |
+| Attachment cleanup | BullMQ Job Scheduler | See Cleanup job | planned |
+| Person, ticket, and file reads | table reads inside the service | No import of another top-level feature (A02) | planned |

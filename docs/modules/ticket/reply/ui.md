@@ -2,7 +2,7 @@
 
 Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). S2 screens: [../ui.md](../ui.md). Feature code: `apps/web/src/features/ticket/` (provisional). Routes: `apps/web/src/app/(application)/ticket/` (provisional). QA report (black box per AC): `docs/qa/2026-12-16-ticket-reply-attachment.md` (provisional).
 
-This file holds the SA requirements for the screens of slice S3: the Screen flow, the Elements, and the Permission matrix. `ARC` fills the endpoint cells (`ARC`) and derives the API file from them. Data names are the names of the wire fields. `@ticketing/shared` is their source after the contract lock.
+This file holds the SA requirements for the screens of slice S3: the Screen flow, the Elements, and the Permission matrix. `ARC` filled the endpoint cells and derived [api.md](api.md) from them. Data names are the names of the wire fields. `@ticketing/shared` is their source after the contract lock.
 
 Slice S3 adds no route and no menu entry. It changes two S2 screens: create ticket and ticket detail. It adds two confirm dialogs. Only the Requester uses them (BR1). The IT Staff, the IT Admin, and an `is_system` account have no entry and get 403.
 
@@ -62,7 +62,7 @@ Batal @muted | Buat Tiket @primary
 | Pilih File (added; inside the dropzone) | – | opens the file picker. A drop on the zone adds the files too | Requester | AC23, AC25 |
 | Keluarkan (added; per chosen file) | – | removes the file from the form. No request | Requester | AC31 |
 | File message (added; under the dropzone) | the local check of each chosen file: wrong type, over 5 MB, empty, or a fourth file. The server answer names a refused file at the same place | – | Requester | AC22, AC24 to AC27 |
-| Buat Tiket (changed; primary, footer) | sends `title`, `type`, `category_id`, `description`, `idempotency_key`, and `files` as one request. The key is made once when the page opens (S2 BR26). The button is busy while the request runs | submit → `ARC` | Requester | AC1, AC15, AC28, AC29, AC31 |
+| Buat Tiket (changed; primary, footer) | sends `title`, `type`, `category_id`, `description`, `idempotency_key`, and `files` as one request. The key is made once when the page opens (S2 BR26). The button is busy while the request runs | submit → `POST /api/app/tickets` (multipart) | Requester | AC1, AC15, AC28, AC29, AC31 |
 
 The local check is UX only. The server checks the content of each file again (BR13). A refused file refuses the whole ticket (BR12). The form keeps its text and its files, and the user fixes it and sends again. A retry after a cut line reuses the same key (BR10, TK-06). A change of text or files makes a new key.
 
@@ -92,18 +92,18 @@ Riwayat @table
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Section navigation (added) | fixed anchors "Deskripsi", "Balasan", "Riwayat" | scrolls to the section | Requester | – |
-| Page data (changed) | the S2 fields, plus `attachments` (the files of the create request) and `allowed_actions` with the values `reply` and `remove` | load → `ARC` | Requester | AC28, AC43 to AC45, AC49 |
+| Page data (changed) | the S2 fields, plus `attachments` (the files of the create request) and `allowed_actions` with the values `reply` and `remove` | load → `GET /api/app/tickets/:number` | Requester | AC28, AC43 to AC45, AC49 |
 | Lampiran (added; subsection of Deskripsi; hidden when the ticket has no file from create) | each file: `original_name` as plain text, `kind`, `size_bytes`. A deleted file shows "Lampiran dihapus" and `deleted_at`, with no name | – | Requester | AC28, AC32, AC40, AC45 |
-| Buka (added; per file of kind PNG, JPG, or PDF) | – | gets the file link, then opens the file in a new tab (default, D1 pending) → `ARC` | Requester | AC33, AC37, AC56 |
-| Unduh (added; per file of kind TXT) | – | gets the file link, then the browser saves the file → `ARC` | Requester | AC54 |
+| Buka (added; per file of kind PNG, JPG, or PDF) | – | gets the file link, then opens the file in a new tab (default, D1 pending) → `POST /api/app/tickets/:number/attachments/:attachment_id/links` | Requester | AC33, AC37, AC56 |
+| Unduh (added; per file of kind TXT) | – | gets the file link, then the browser saves the file → `POST /api/app/tickets/:number/attachments/:attachment_id/links` (same request) | Requester | AC54 |
 | Hapus (added; per file, shown only when `removable`) | – | → delete attachment dialog | Requester | AC44, AC45 |
 | Balasan header (added) | fixed text "Balasan" and the count `total` | – | Requester | AC14 |
-| Thread row (added) | `sender` (`name`, the current name), `sender_role` as "Pemohon", `created_at` in Asia/Jakarta, `body` as plain text with line breaks kept, and the files of the reply (as in Lampiran). A deleted reply shows `sender`, `sender_role`, and "Balasan dihapus" with `deleted_at`, and no text | load and page → `ARC` | Requester | AC12 to AC14, AC40, AC42, AC43 |
+| Thread row (added) | `sender` (`name`, the current name), `sender_role` as "Pemohon", `created_at` in Asia/Jakarta, `body` as plain text with line breaks kept, and the files of the reply (as in Lampiran). A deleted reply shows `sender`, `sender_role`, and "Balasan dihapus" with `deleted_at`, and no text | load and page → `GET /api/app/tickets/:number/replies?page&take` | Requester | AC12 to AC14, AC40, AC42, AC43 |
 | Hapus Balasan (added; per reply, shown only when `removable`) | – | → delete reply dialog | Requester | AC43, AC51 |
-| Thread pager (added) | `reply_page`, `take` 20, `total` | → `ARC` (same request as the thread) | Requester | AC14 |
+| Thread pager (added) | `reply_page`, `take` 20, `total` | → `GET /api/app/tickets/:number/replies?page&take` (same request as the thread) | Requester | AC14 |
 | Balasan (added; textarea in the composer, required) | sends `body` (1 to 2000 characters after trim). A character counter shows. Helper text under the field: "Jangan menulis kata sandi." (A6) | – | Requester | AC1, AC5, AC6 |
 | Lampiran (added; dropzone in the composer) | sends `files` (0 to 3 files). Same helper text, same local check, same "Keluarkan" as the create page | – | Requester | AC22 to AC27 |
-| Balas (added; primary, end of the composer) | sends `body`, `files`, `version` (the `version` of the detail that the page read), and `idempotency_key` (a UUID made once when the page opens, new after each success). The button is busy while the request runs | submit → `ARC` | Requester | AC1, AC15 to AC21 |
+| Balas (added; primary, end of the composer) | sends `body`, `files`, `version` (the `version` of the detail that the page read), and `idempotency_key` (a UUID made once when the page opens, new after each success). The button is busy while the request runs | submit → `POST /api/app/tickets/:number/replies` (multipart) | Requester | AC1, AC15 to AC21 |
 
 The composer shows only when `allowed_actions` holds `reply`. In S3 that is the status `new` (BR4). In another status the composer is hidden and the thread stays readable. The S2 message of the next actor still applies.
 
@@ -128,7 +128,7 @@ Batal @muted | Hapus @danger
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Question and text | `created_at` of the reply in Asia/Jakarta; fixed text | – | Requester | AC43 |
-| Hapus (destructive) | sends `version` only | submit → `ARC` | Requester | AC43, AC51, AC53 |
+| Hapus (destructive) | sends `version` only | submit → `DELETE /api/app/tickets/:number/replies/:reply_id` | Requester | AC43, AC51, AC53 |
 | Batal | – | closes the dialog; changes nothing | Requester | – |
 
 ### Delete attachment (dialog)
@@ -142,7 +142,7 @@ Batal @muted | Hapus @danger
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Question and text | `original_name` as plain text; fixed text | – | Requester | AC44, AC45 |
-| Hapus (destructive) | sends `version` only | submit → `ARC` | Requester | AC44, AC45, AC53 |
+| Hapus (destructive) | sends `version` only | submit → `DELETE /api/app/tickets/:number/attachments/:attachment_id` | Requester | AC44, AC45, AC53 |
 | Batal | – | closes the dialog; changes nothing | Requester | – |
 
 ## Open a file (flow note)
