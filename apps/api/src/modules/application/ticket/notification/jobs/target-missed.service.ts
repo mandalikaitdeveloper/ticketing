@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../../../../config/prisma.js";
+import { businessNow } from "../../../../../lib/clock.js";
 
 /**
  * Write `target_missed` for every active ticket whose target has passed (flow.md → Target job). One set-based statement (D04, D09):
@@ -7,12 +8,12 @@ import prisma from "../../../../../config/prisma.js";
  * `(recipient_id, dedupe_key)` with `ON CONFLICT DO NOTHING` makes a second run, a retry, and a parallel run write nothing new
  * (BR7, J03). `waiting_requester` is not selected: the target stops while the ticket waits (AC17).
  *
- * `now` is an argument so a test passes a fixed value. The default is the database clock. Times are UTC `timestamp` values,
- * so the value goes in as an ISO text cast to `timestamp`, which keeps the zone out of the compare.
+ * `now` is an argument so a test passes a fixed value. The default is the business clock (S10 BR22). Times are UTC `timestamp`
+ * values, so the value goes in as an ISO text cast to `timestamp`, which keeps the zone out of the compare.
  * Returns the number of rows written.
  */
-export async function notifyTargetMissed(now?: Date): Promise<number> {
-    const nowSql = now === undefined ? Prisma.sql`(NOW() AT TIME ZONE 'UTC')` : Prisma.sql`${now.toISOString()}::timestamp`;
+export async function notifyTargetMissed(now: Date = businessNow()): Promise<number> {
+    const nowSql = Prisma.sql`${now.toISOString()}::timestamp`;
     return prisma.$executeRaw`
         INSERT INTO notifications (recipient_id, ticket_number, type, audience, dedupe_key)
         SELECT r.recipient_id, t.number, 'target_missed'::"NotificationType", r.audience::"NotificationAudience",

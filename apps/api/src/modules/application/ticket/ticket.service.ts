@@ -7,6 +7,7 @@ import { decideReplay } from "../../../lib/idempotency.js";
 import { isPrismaUniqueErrorOn } from "../../../lib/prisma-errors.js";
 import { GetPagination } from "../../../lib/utils/pagination.js";
 import { addCalendarDays, fromCalendarDate, toCalendarDate } from "../../../lib/calendar-date.js";
+import { businessNow } from "../../../lib/clock.js";
 import { logger } from "../../../lib/logger.js";
 import { jakartaToday, proposeTarget, workingDayPredicate } from "../../../lib/working-time.js";
 import type {
@@ -86,7 +87,7 @@ function solutionOf(row: TicketDetailRow): ResponseTicketDTO["solution"] {
  * The detail answer of one ticket, mapped field by field from the row (H04). `viewer` filters `allowed_actions`: the actor
  * kinds of the caller on this ticket, or a role for a caller that knows only the role. `now` is read once by the caller (BR23).
  */
-export function toTicketDetail(row: TicketDetailRow, viewer: readonly ActorKind[] | TicketingRole | null, now: Date = new Date()): ResponseTicketDTO {
+export function toTicketDetail(row: TicketDetailRow, viewer: readonly ActorKind[] | TicketingRole | null, now: Date = businessNow()): ResponseTicketDTO {
     const state = { status: row.status, assigned: row.assignee !== null };
     const actions = allowedActions(state, viewer);
     return {
@@ -188,7 +189,7 @@ const LIST_SELECT = {
  * groups with the same filter: the waiting group, then the rest. The count of the waiting group decides which group the page
  * starts in (flow.md → Lists, the two-query form). `now` is one value for the whole page (BR23).
  */
-export async function listTickets(sub: string, query: QueryTicketDTO, now: Date = new Date()): Promise<ResponseTicketListDTO> {
+export async function listTickets(sub: string, query: QueryTicketDTO, now: Date = businessNow()): Promise<ResponseTicketListDTO> {
     const person = await requirePerson(sub);
     const where: Prisma.TicketWhereInput = {
         requester_id: person.id,
@@ -257,7 +258,7 @@ export async function listAssignmentQueue(
     context: ReadContext = {},
 ): Promise<ResponseTicketAssignmentListDTO> {
     const person = await requirePerson(sub);
-    const now = context.now ?? new Date();
+    const now = context.now ?? businessNow();
     const unassigned = query.view === "unassigned";
     // L049: each filter is added only when it has a value, so an absent value never drops a condition by accident.
     const where: Prisma.TicketWhereInput = {
@@ -348,7 +349,7 @@ export async function suggestTarget(
     sub: string,
     number: number,
     query: QueryTicketTargetSuggestionDTO,
-    now: Date = new Date(),
+    now: Date = businessNow(),
 ): Promise<ResponseTicketTargetSuggestionDTO> {
     await requirePerson(sub);
     // S8 (flow.md → Target proposal 4a): one read of the holiday dates from today in Asia/Jakarta through 400 days later.
@@ -624,7 +625,7 @@ export async function assignTicket(
     sub: string,
     number: number,
     body: ParsedTicketAssignDTO,
-    now: Date = new Date(),
+    now: Date = businessNow(),
 ): Promise<ResponseTicketDTO> {
     const person = await requirePerson(sub);
 
@@ -664,7 +665,7 @@ export async function reassignTicket(
     sub: string,
     number: number,
     body: ParsedTicketReassignDTO,
-    now: Date = new Date(),
+    now: Date = businessNow(),
 ): Promise<ResponseTicketDTO> {
     const person = await requirePerson(sub);
 
@@ -801,7 +802,7 @@ export async function changeTicketPriority(
     sub: string,
     number: number,
     body: ParsedTicketChangePriorityDTO,
-    now: Date = new Date(),
+    now: Date = businessNow(),
 ): Promise<{ ticket: ResponseTicketDTO; changed: boolean }> {
     const person = await requirePerson(sub);
 

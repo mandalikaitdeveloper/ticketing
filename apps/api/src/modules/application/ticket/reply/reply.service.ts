@@ -4,6 +4,7 @@ import { TICKET_ATTACHMENT_KIND_MAP, type ResponseTicketAttachmentDTO } from "@t
 import { env } from "../../../../config/env.js";
 import prisma from "../../../../config/prisma.js";
 import * as s3 from "../../../../lib/s3.js";
+import { businessNow } from "../../../../lib/clock.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../../../lib/errors.js";
 import { isPrismaUniqueErrorOn } from "../../../../lib/prisma-errors.js";
 import { GetPagination } from "../../../../lib/utils/pagination.js";
@@ -224,7 +225,7 @@ export async function postReply(
     body: RequestTicketReplyDTO,
     files: readonly UploadedFile[],
     session: ReplySession = REQUESTER_SESSION,
-    now: Date = new Date(),
+    now: Date = businessNow(),
 ): Promise<ResponseTicketReplyCreateDTO> {
     const role = session.role;
     if (role === null) throw new ForbiddenError("Peran tidak dikenali");

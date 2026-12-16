@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import type { TicketStatusDTO } from "@ticketing/shared/enums";
 import type { TicketingRole } from "@ticketing/shared/rbac/roles";
 import prisma from "../../../../config/prisma.js";
+import { businessNow } from "../../../../lib/clock.js";
 import { ConflictError, ForbiddenError } from "../../../../lib/errors.js";
 import { isPrismaUniqueErrorOn } from "../../../../lib/prisma-errors.js";
 import { GetPagination } from "../../../../lib/utils/pagination.js";
@@ -67,7 +68,7 @@ export async function listWorklist(
     sub: string,
     query: QueryTicketWorklistDTO,
     session: WorkSession,
-    now: Date = new Date(),
+    now: Date = businessNow(),
 ): Promise<ResponseTicketWorklistDTO> {
     if (!session.holdsItStaffKey) throw noItStaffKey();
     const person = await requirePerson(sub);
@@ -158,7 +159,7 @@ export async function startTicket(
     number: number,
     body: RequestTicketStartDTO,
     session: WorkSession,
-    now: Date = new Date(),
+    now: Date = businessNow(),
 ): Promise<ResponseTicketDTO> {
     if (!isItRole(session.role) || !session.holdsItStaffKey) throw noItStaffKey();
     const role = session.role;
@@ -200,7 +201,7 @@ export async function closeTicket(
     number: number,
     body: RequestTicketCloseDTO,
     session: WorkSession,
-    now: Date = new Date(),
+    now: Date = businessNow(),
 ): Promise<ResponseTicketDTO> {
     if (!isItRole(session.role)) throw notWorker();
     const role = session.role;
@@ -380,15 +381,15 @@ async function postTextAction(
 
 /** Ask the Requester a question and wait for the answer (BR6, T9). */
 export const requestInfo = (
-    sub: string, number: number, body: RequestTicketReplyDTO, files: readonly UploadedFile[], session: WorkSession, now: Date = new Date(),
+    sub: string, number: number, body: RequestTicketReplyDTO, files: readonly UploadedFile[], session: WorkSession, now: Date = businessNow(),
 ) => postTextAction(REQUEST_INFO, sub, number, body, files, session, now);
 
 /** Resolve with a solution and open the grace period of 5 working days (BR7, BR21, T12). */
 export const resolveTicket = (
-    sub: string, number: number, body: RequestTicketReplyDTO, files: readonly UploadedFile[], session: WorkSession, now: Date = new Date(),
+    sub: string, number: number, body: RequestTicketReplyDTO, files: readonly UploadedFile[], session: WorkSession, now: Date = businessNow(),
 ) => postTextAction(RESOLVE, sub, number, body, files, session, now);
 
 /** "Masih bermasalah": the Requester sends an explanation and the ticket goes back to the worker (BR8, T13). */
 export const reopenTicket = (
-    sub: string, number: number, body: RequestTicketReplyDTO, files: readonly UploadedFile[], session: WorkSession, now: Date = new Date(),
+    sub: string, number: number, body: RequestTicketReplyDTO, files: readonly UploadedFile[], session: WorkSession, now: Date = businessNow(),
 ) => postTextAction(REOPEN, sub, number, body, files, session, now);
