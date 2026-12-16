@@ -2,7 +2,7 @@ import { describe, test, expect } from "bun:test";
 import { Hono } from "hono";
 import type { PermissionKey } from "@ticketing/shared/rbac/permissions";
 import type { TicketingRole } from "@ticketing/shared/rbac/roles";
-import { requirePerm, requireAnyPerm, requireRole } from "../../middleware/permission.js";
+import { holdsItStaffKey, requirePerm, requireAnyPerm, requireRole } from "../../middleware/permission.js";
 
 // @ts-expect-error permission middleware must reject keys outside the shared registry
 requirePerm("ticketing:integration:mange");
@@ -209,5 +209,54 @@ describe("requireRole", () => {
             expect((await appWithRoles({ ...baseUser, is_system: true, perms: [] }, "it_admin").request("/guarded")).status).toBe(200);
             expect((await appWithRoles({ ...baseUser, perms: [IT_STAFF] }, "it_admin").request("/guarded")).status).toBe(403);
         });
+    });
+
+    describe("with all three roles (S6 T10, the ticket reader gate)", () => {
+        const allRoles = async (user: RequestUser | undefined) => {
+            const app = new Hono<{ Variables: { user: RequestUser } }>();
+            app.onError(errorHandler);
+            app.use("*", async (c, next) => {
+                if (user) c.set("user", user);
+                await next();
+            });
+            app.get("/guarded", requireRole("requester", "it_staff", "it_admin"), (c) => c.json({ ok: true }));
+            return (await app.request("/guarded")).status;
+        };
+
+        test("passes S1, Eka, Rina, A1, and Z", async () => {
+            expect(await allRoles({ ...baseUser, perms: [IT_STAFF] })).toBe(200);
+            expect(await allRoles({ ...baseUser, perms: [REQUESTER, IT_STAFF] })).toBe(200);
+            expect(await allRoles({ ...baseUser, perms: [REQUESTER] })).toBe(200);
+            expect(await allRoles({ ...baseUser, perms: [IT_ADMIN] })).toBe(200);
+            expect(await allRoles({ ...baseUser, is_system: true, perms: [] })).toBe(200);
+        });
+
+        test("403 for a person with no role key and for no user (AB4)", async () => {
+            expect(await allRoles({ ...baseUser, perms: ["ticketing:activity-log:read"] })).toBe(403);
+            expect(await allRoles(undefined)).toBe(403);
+        });
+    });
+});
+
+describe("holdsItStaffKey (S6 T10, N5)", () => {
+    const REQUESTER: PermissionKey = "ticketing:role:requester";
+    const IT_STAFF: PermissionKey = "ticketing:role:it-staff";
+    const IT_ADMIN: PermissionKey = "ticketing:role:it-admin";
+
+    test("true for S1 (IT Staff), Eka (Requester and IT Staff), and A2 (IT Admin and IT Staff)", () => {
+        expect(holdsItStaffKey({ ...baseUser, perms: [IT_STAFF] })).toBe(true);
+        expect(holdsItStaffKey({ ...baseUser, perms: [REQUESTER, IT_STAFF] })).toBe(true);
+        expect(holdsItStaffKey({ ...baseUser, perms: [IT_ADMIN, IT_STAFF] })).toBe(true);
+    });
+
+    test("false for A1 (IT Admin only), Rina (Requester only), and Z (is_system, no key: the bypass is not a key)", () => {
+        expect(holdsItStaffKey({ ...baseUser, perms: [IT_ADMIN] })).toBe(false);
+        expect(holdsItStaffKey({ ...baseUser, perms: [REQUESTER] })).toBe(false);
+        expect(holdsItStaffKey({ ...baseUser, is_system: true, perms: [] })).toBe(false);
+    });
+
+    test("false when the key list is missing or no user is given", () => {
+        expect(holdsItStaffKey({ ...baseUser, perms: undefined as unknown as string[] })).toBe(false);
+        expect(holdsItStaffKey(undefined)).toBe(false);
     });
 });

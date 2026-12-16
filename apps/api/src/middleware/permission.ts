@@ -1,6 +1,6 @@
 // src/middleware/permission.ts
 import type { MiddlewareHandler } from 'hono';
-import type { PermissionKey } from '@ticketing/shared/rbac/permissions';
+import { PERMISSIONS, type PermissionKey } from '@ticketing/shared/rbac/permissions';
 import { deriveRole, type TicketingRole } from '@ticketing/shared/rbac/roles';
 import { ForbiddenError } from '../lib/errors.js';
 import type { RequestUser } from '../types/index.js';
@@ -35,6 +35,13 @@ export const requireRole = (...roles: [TicketingRole, ...TicketingRole[]]): Midd
     }
     await next();
   };
+
+/**
+ * True when the key list of the session holds the IT Staff key (N5, S6 BR4). The `is_system` bypass of `requirePerm` is not a key,
+ * so Z gives false. The worker actions of S6 use it after `requirePerm`, because the worker is defined by a real key and the assignment.
+ */
+export const holdsItStaffKey = (user: Partial<RequestUser> | undefined): boolean =>
+  user?.perms?.includes(PERMISSIONS.ticketing.roleItStaff) ?? false;
 
 export const requireAnyPerm =(...keys: PermissionKey[]): MiddlewareHandler<{ Variables: { user: RequestUser } }> =>
   async (c, next) => {
