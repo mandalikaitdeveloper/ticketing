@@ -193,4 +193,4 @@ S2 has no queue, no job, and no call to another feature's service.
 |---|---|---|---|
 | Person, department, and category reads | table reads inside `ticket.service.ts` | One read of `persons` by `sub` for each request. The ticket reads `departments` and `categories` through relations. No import of another feature (A02). A shared person reader moves to `src/lib/` when a second feature needs it (ADR 0012 → Revisit) | planned |
 | Role guard | middleware | `requireRole` in `src/middleware/permission.ts` (above) | planned |
-| Sidebar entry and home redirect | web | The menu reads the derived role of `GET /api/app/me` (S1). The Requester lands on `/tickets` after the login (user D2) | planned |
+| Sidebar entry and home redirect | web | The menu reads the derived role of `GET /api/app/me` (S1). The Requester lands on `/ticket` after the login (user D2) | planned |

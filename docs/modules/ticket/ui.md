@@ -1,23 +1,23 @@
 # Ticket — UI
 
-Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Technical files: [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Feature code: `apps/web/src/features/ticket/` (provisional). Routes: `apps/web/src/app/(application)/tickets/` (provisional). QA report (black box per AC): `docs/qa/2026-12-16-ticket-request.md` (provisional).
+Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Technical files: [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Feature code: `apps/web/src/features/ticket/` (provisional). Routes: `apps/web/src/app/(application)/ticket/` (provisional). QA report (black box per AC): `docs/qa/2026-12-16-ticket-request.md` (provisional).
 
 This file holds the SA requirements for the screens of slice S2: the Screen flow, the Elements, and the Permission matrix. `ARC` filled the endpoint cells and derived [api.md](api.md) from them. Data names are the names of the wire fields. `@ticketing/shared` is their source after the contract lock.
 
-Slice S2 has three screens and five dialogs. Only the Requester uses them (BR13). The IT Staff, the IT Admin, and an `is_system` account have no entry and get 403 on a typed URL.
+Slice S2 has three screens and five dialogs. Only the Requester uses them (BR13). The IT Staff, the IT Admin, and an `is_system` account have no entry and get 403 on a typed URL. Web paths are singular to match the module leaf (check:parity, plan N9); API paths are plural.
 
 The user answered the design choices D1 to D3 (README → Clarifications).
 
 ## Screen flow
 
-Entry point of the Requester: the menu entry "Tiket Saya", or the home page `/`: after the login the Requester lands on `/tickets` (D2). No other role has an entry. A typed URL gives the standard 403 page.
+Entry point of the Requester: the menu entry "Tiket Saya", or the home page `/`: after the login the Requester lands on `/ticket` (D2). No other role has an entry. A typed URL gives the standard 403 page.
 
 ```mermaid
 flowchart LR
-  home["/ home of the Requester (D2)"] -->|"redirect"| list["/tickets Tiket Saya"]
+  home["/ home of the Requester (D2)"] -->|"redirect"| list["/ticket Tiket Saya"]
   menu["menu: Tiket Saya"] --> list
-  list -->|"Buat Tiket"| create["/tickets/new Buat Tiket"]
-  list -->|"row"| detail["/tickets/$number Detail Tiket"]
+  list -->|"Buat Tiket"| create["/ticket/new Buat Tiket"]
+  list -->|"row"| detail["/ticket/$number Detail Tiket"]
   create -->|"Buat Tiket"| detail
   create -->|"Batal or menu link, form has text (BR32)"| discard{{"Buang isian tiket?"}}
   discard -->|"Buang"| list
@@ -37,13 +37,13 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 
 | Screen (README name) | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|---|
-| ticket list | `/tickets` (`app/(application)/tickets/index.tsx`) | The Requester finds own tickets | Requester key and role Requester | Buat Tiket (same) | planned |
-| create ticket | `/tickets/new` | Create one ticket | Requester key and role Requester | Buat Tiket, Batal (same) | planned |
-| ticket detail | `/tickets/$number` | Read one own ticket and its history | Requester key and role Requester | Ubah, Batalkan Tiket (same, status `new`) | planned |
-| edit ticket (dialog) | on `/tickets/$number` | Change title, type, category, description | Requester key and role Requester | Simpan (same, status `new`) | planned |
-| cancel ticket (dialog) | on `/tickets/$number` | Confirm the cancel | Requester key and role Requester | Batalkan Tiket (same, status `new`) | planned |
-| discard form (dialog) | on `/tickets/new` | Confirm the loss of typed text on Batal or a menu link | Requester key and role Requester | Buang | planned |
-| logout confirm (dialog) | on `/tickets/new` | Confirm the loss of typed text on Keluar | session | Keluar | planned |
+| ticket list | `/ticket` (`app/(application)/ticket/index.tsx`) | The Requester finds own tickets | Requester key and role Requester | Buat Tiket (same) | planned |
+| create ticket | `/ticket/new` | Create one ticket | Requester key and role Requester | Buat Tiket, Batal (same) | planned |
+| ticket detail | `/ticket/$number` | Read one own ticket and its history | Requester key and role Requester | Ubah, Batalkan Tiket (same, status `new`) | planned |
+| edit ticket (dialog) | on `/ticket/$number` | Change title, type, category, description | Requester key and role Requester | Simpan (same, status `new`) | planned |
+| cancel ticket (dialog) | on `/ticket/$number` | Confirm the cancel | Requester key and role Requester | Batalkan Tiket (same, status `new`) | planned |
+| discard form (dialog) | on `/ticket/new` | Confirm the loss of typed text on Batal or a menu link | Requester key and role Requester | Buang | planned |
+| logout confirm (dialog) | on `/ticket/new` | Confirm the loss of typed text on Keluar | session | Keluar | planned |
 
 "Requester key and role Requester" means `ticketing:role:requester` and a derived role of Requester. The key alone is not enough (BR1, BR13).
 
@@ -52,13 +52,13 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 | Entry | Shown to | Permission | AC |
 |---|---|---|---|
 | Tiket Saya | the Requester role only | `ticketing:role:requester` and derived role Requester | AC13, AC23 |
-| Home page `/` | the Requester goes to `/tickets` (user D2; FRM-IT-03 §XVI). The IT Staff and the IT Admin keep the S1 home page | session | AC13 |
+| Home page `/` | the Requester goes to `/ticket` (user D2; FRM-IT-03 §XVI). The IT Staff and the IT Admin keep the S1 home page | session | AC13 |
 
 The entry is hidden from the IT Staff and the IT Admin (S1 BR20, AC23, AC29). It is also hidden from an `is_system` account without a role key. A person with Requester and IT Staff keys has the role IT Staff and does not see it. A key check alone would show it to the last two. So the menu reads the derived role from `GET /api/app/me`.
 
 ## Elements
 
-### Ticket list `/tickets`
+### Ticket list `/ticket`
 
 Floorplan: list report. Task: the Requester finds an own ticket and opens it, a few times a week. The primary action "Buat Tiket" sits beside the title (DS-F02). The list has no row menu: a click on the row opens the detail, and the cancel needs the detail (DS-G04). The list is paged (D10, user Q3).
 
@@ -89,7 +89,7 @@ Table @table
 
 On a phone the row shows the title, the number, and the status (FRM-IT-03 §XVII). The order is the latest change first and is not a column sort (BR14, AC26). The title text shows as typed, never as HTML (BR10, AC19).
 
-### Create ticket `/tickets/new`
+### Create ticket `/ticket/new`
 
 Floorplan: object page, create mode (DS-F03). Dialog test (`frontend-design`): the form has 4 fields and one group, so the field count passes. A dialog fails on two lines. S3 adds attachments to this form, and "Keluar" must stay reachable while the form has text (BR25, LG-09). A modal dialog blocks the user menu. So the form is a page.
 
@@ -117,7 +117,7 @@ The form has no field for priority, status, requester, or department (BR5, AC12)
 
 After success the user goes to the ticket detail, and the toast reads "Tiket TKT-<number> dibuat" (FRM-IT-03 §XVII; the detail says who acts next, BR16).
 
-### Ticket detail `/tickets/$number`
+### Ticket detail `/ticket/$number`
 
 Floorplan: object page, display mode (DS-F03). Task: the Requester checks the status of an own ticket, and now and then edits or cancels it.
 

@@ -2,7 +2,7 @@
 
 Status: designed (2026-12-16). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Design choices D1 to D3 are answered (Clarifications). No plan yet. Slice S2, milestone `ticket-request`.
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
-Base path: `/api/app/tickets` (web routes `/tickets`)
+Base path: `/api/app/tickets` (web routes `/ticket`)
 Plans: none yet
 Slice: S2 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-request`](https://github.com/mikaeladityan/ticketing/milestone/2), issue #9)
 
@@ -358,7 +358,7 @@ Rounds 1 to 3 (user answers, relayed by the coordinator):
 User answers D1 to D3, all with the recommended option:
 
 - D1 → A: option 1. Ask before the typed text is dropped on Batal, on a menu link, and on Keluar. No question on a reload or a tab close. (user) Applied to BR25, BR32, AC57 to AC59, `ui.md`, `flow.md`.
-- D2 → A: option 1. The Requester lands on Tiket Saya (`/tickets`) after the login. The IT Staff and the IT Admin keep the S1 home. (user) Applied to `ui.md` and `docs/modules/department/ui.md`.
+- D2 → A: option 1. The Requester lands on Tiket Saya (`/ticket`) after the login. The IT Staff and the IT Admin keep the S1 home. (user) Applied to `ui.md` and `docs/modules/department/ui.md`.
 - D3 → A: option 1. The history on the detail page is paged from the server, 20 rows. (user) Applied to `ui.md`, `api.md`.
 
 Round-2 candidates that were not asked, and how each closed:
