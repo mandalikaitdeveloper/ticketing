@@ -1,7 +1,8 @@
 import { describe, test, expect } from "bun:test";
 import { Hono } from "hono";
 import type { PermissionKey } from "@ticketing/shared/rbac/permissions";
-import { requirePerm, requireAnyPerm } from "../../middleware/permission.js";
+import type { TicketingRole } from "@ticketing/shared/rbac/roles";
+import { requirePerm, requireAnyPerm, requireRole } from "../../middleware/permission.js";
 
 // @ts-expect-error permission middleware must reject keys outside the shared registry
 requirePerm("ticketing:integration:mange");
@@ -107,5 +108,66 @@ describe("requireAnyPerm", () => {
     test("403 for non-system user with empty perms (no accidental bypass)", async () => {
         const res = await appWithAny({ ...baseUser, is_system: false, perms: [] }, ...keys).request("/guarded");
         expect(res.status).toBe(403);
+    });
+});
+
+describe("requireRole", () => {
+    const REQUESTER: PermissionKey = "ticketing:role:requester";
+    const IT_STAFF: PermissionKey = "ticketing:role:it-staff";
+    const IT_ADMIN: PermissionKey = "ticketing:role:it-admin";
+
+    function appWithRole(user: RequestUser | undefined, role: TicketingRole = "requester") {
+        const app = new Hono<{ Variables: { user: RequestUser } }>();
+        app.onError(errorHandler);
+        app.use("*", async (c, next) => {
+            if (user) c.set("user", user);
+            await next();
+        });
+        app.get("/guarded", requireRole(role), (c) => c.json({ ok: true }));
+        return app;
+    }
+
+    const status = async (user: RequestUser | undefined, role?: TicketingRole) =>
+        (await appWithRole(user, role).request("/guarded")).status;
+
+    test("200 for a Requester (BR1)", async () => {
+        expect(await status({ ...baseUser, perms: [REQUESTER] })).toBe(200);
+    });
+
+    test("403 for an IT Admin (AC2)", async () => {
+        expect(await status({ ...baseUser, perms: [IT_ADMIN] })).toBe(403);
+    });
+
+    test("403 for an IT Staff (AC2)", async () => {
+        expect(await status({ ...baseUser, perms: [IT_STAFF] })).toBe(403);
+    });
+
+    test("403 for Eka, who holds the Requester and the IT Staff key (the role is IT Staff, AC3)", async () => {
+        expect(await status({ ...baseUser, perms: [REQUESTER, IT_STAFF] })).toBe(403);
+    });
+
+    test("403 for Z, an is_system account with no role key (the role is IT Admin, BR13)", async () => {
+        expect(await status({ ...baseUser, is_system: true, perms: [] })).toBe(403);
+    });
+
+    test("200 for an is_system account that holds only the Requester key (the role is Requester)", async () => {
+        expect(await status({ ...baseUser, is_system: true, perms: [REQUESTER] })).toBe(200);
+    });
+
+    test("403 for a person with no role key", async () => {
+        expect(await status({ ...baseUser, perms: ["ticketing:activity-log:read"] })).toBe(403);
+    });
+
+    test("403 for a person that lost the Requester key (BR27)", async () => {
+        expect(await status({ ...baseUser, perms: [] })).toBe(403);
+    });
+
+    test("403 when no user is set", async () => {
+        expect(await status(undefined)).toBe(403);
+    });
+
+    test("takes any role of the shared list: it_admin passes an IT Admin and refuses a Requester", async () => {
+        expect(await status({ ...baseUser, perms: [IT_ADMIN] }, "it_admin")).toBe(200);
+        expect(await status({ ...baseUser, perms: [REQUESTER] }, "it_admin")).toBe(403);
     });
 });
