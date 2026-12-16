@@ -30,6 +30,8 @@ type SelectFormProps = {
     options?: Option[];
     className?: string;
     placeholder?: string;
+    searchPlaceholder?: string;
+    emptyMessage?: string;
     required?: boolean;
     isLoading?: boolean;
     canSearching?: boolean;
@@ -47,6 +49,8 @@ export function SelectForm({
     description,
     options = [],
     placeholder = "Select an option",
+    searchPlaceholder = "Search...",
+    emptyMessage = "No results found",
     required = false,
     className,
     isLoading = false,
@@ -129,7 +133,7 @@ export function SelectForm({
                                     {canSearching && (
                                         <div className="sticky top-0 z-10 bg-popover">
                                             <CommandInput
-                                                placeholder="Search..."
+                                                placeholder={searchPlaceholder}
                                                 value={search}
                                                 onValueChange={handleSearchChange}
                                                 autoFocus
@@ -138,7 +142,7 @@ export function SelectForm({
                                     )}
 
                                     <CommandList className="max-h-65 overflow-y-auto overscroll-contain">
-                                        <CommandEmpty>No results found</CommandEmpty>
+                                        <CommandEmpty>{emptyMessage}</CommandEmpty>
 
                                         <CommandGroup>
                                             {filteredOptions.map((option) => (

@@ -11,15 +11,44 @@ import { makeSession } from "@/test/auth/session.fixture";
 import { makeTicket } from "./ticket.fixture";
 
 vi.mock("@/features/auth/auth.guard", () => ({ bootstrapSession: vi.fn() }));
-vi.mock("@/features/ticket/ticket.service", () => ({ list: vi.fn(), detail: vi.fn() }));
+vi.mock("@/features/ticket/ticket.service", () => ({ list: vi.fn(), detail: vi.fn(), assignments: vi.fn() }));
 afterEach(() => vi.clearAllMocks());
 
-function setup(path: string, permissions: string[]) {
+function setup(path: string, permissions: string[], is_system = false) {
     const store = createStore();
-    store.set(currentUserAtom, makeSession({ permissions }));
+    store.set(currentUserAtom, makeSession({ permissions, is_system }));
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return createRouter({ routeTree, context: { store, queryClient }, history: createMemoryHistory({ initialEntries: [path] }) });
 }
+
+describe("S5 assignment routes", () => {
+    const admin = PERMISSIONS.ticketing.roleItAdmin;
+
+    it("sends the assigned queue filters to the loader", async () => {
+        const query = { view: "assigned", priority: "high", page: 2, take: 20 } as const;
+        vi.mocked(service.assignments).mockResolvedValue({ items: [], total: 0, page: 2, take: 20, query });
+        const router = setup("/ticket/assignment?view=assigned&priority=high&page=2&take=20", [admin]);
+        await router.load();
+        expect(router.state.matches.at(-1)?.status).toBe("success");
+        expect(service.assignments).toHaveBeenCalledExactlyOnceWith(query);
+    });
+
+    it.each(["/ticket/assignment", "/ticket/target-default"])("rejects a requester at %s before fetching data", async (path) => {
+        const router = setup(path, [PERMISSIONS.ticketing.roleRequester]);
+        await router.load();
+        expect(router.state.matches.at(-1)?.error).toMatchObject({ status: 403 });
+        expect(service.assignments).not.toHaveBeenCalled();
+    });
+
+    it("allows the system admin to read the shared detail route", async () => {
+        vi.mocked(service.detail).mockResolvedValue(makeTicket());
+        const router = setup("/ticket/1087", [], true);
+        await router.load();
+        expect(router.state.matches.at(-1)?.status).toBe("success");
+        expect(service.detail).toHaveBeenCalledExactlyOnceWith(1087);
+    });
+
+});
 
 describe("S2 ticket routes", () => {
     it.each(["/ticket", "/ticket/new", "/ticket/1087"])("blocks non-requesters before calling the API at %s", async (path) => {

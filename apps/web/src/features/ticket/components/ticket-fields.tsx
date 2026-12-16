@@ -17,7 +17,37 @@ const examples: Record<TicketTypeDTO, string> = {
     project: "Aplikasi baru, fitur baru, laporan baru",
 };
 
-const typeOptions = TICKET_TYPE.map((value) => ({ value, label: TICKET_TYPE_LABELS[value], description: examples[value] }));
+export const ticketTypeOptions = TICKET_TYPE.map((value) => ({ value, label: TICKET_TYPE_LABELS[value], description: examples[value] }));
+
+export function TicketCategoryField({ control, error, categories, current, busy }: {
+    control: UseFormReturn<TicketFieldsValues>["control"] | UseFormReturn<Pick<TicketFieldsValues, "type" | "category_id">>["control"];
+    error?: { message?: string };
+    categories: ReturnType<typeof useTicketCategories>;
+    current?: ResponseTicketDTO["category"];
+    busy: boolean;
+}) {
+    const options = (categories.data?.items ?? []).map((category) => ({ label: category.name, value: category.id }));
+    if (current && !options.some((option) => option.value === current.id)) {
+        const inactive = !current.is_active || Boolean(categories.data);
+        options.push({ label: inactive ? `${current.name} (nonaktif)` : current.name, value: current.id });
+    }
+    return (
+        <div className="space-y-2">
+            <SelectForm name="category_id" control={control} label="Kategori" placeholder="Pilih kategori" required
+                options={options} isLoading={categories.isPending} disabled={busy || !options.length} error={error} />
+            {categories.isError && (
+                <div className="flex flex-wrap items-center gap-2 text-sm">
+                    <p role="alert">Kategori tidak dapat dimuat.</p>
+                    <Button type="button" variant="link" size="sm" disabled={busy || categories.isFetching}
+                        onClick={() => void categories.refetch()}>Coba lagi</Button>
+                </div>
+            )}
+            {categories.isSuccess && !options.length && (
+                <p role="status" className="text-sm text-muted-foreground">Belum ada kategori aktif. Hubungi Admin IT.</p>
+            )}
+        </div>
+    );
+}
 
 export function TicketFields({ form, categories, current, busy }: {
     form: UseFormReturn<TicketFieldsValues>;
@@ -26,30 +56,12 @@ export function TicketFields({ form, categories, current, busy }: {
     busy: boolean;
 }) {
     const { control, formState: { errors } } = form;
-    const options = (categories.data?.items ?? []).map((category) => ({ label: category.name, value: category.id }));
-    if (current && !options.some((option) => option.value === current.id)) {
-        const inactive = !current.is_active || Boolean(categories.data);
-        options.push({ label: inactive ? `${current.name} (nonaktif)` : current.name, value: current.id });
-    }
     return (
         <>
             <InputForm name="title" control={control} label="Judul" maxLength={120} required readOnly={busy}
                 error={errors.title} aria-invalid={Boolean(errors.title)} />
-            <RadioGroupForm name="type" control={control} label="Jenis Permintaan" options={typeOptions} disabled={busy} />
-            <div className="space-y-2">
-                <SelectForm name="category_id" control={control} label="Kategori" placeholder="Pilih kategori" required
-                    options={options} isLoading={categories.isPending} disabled={busy || !options.length} error={errors.category_id} />
-                {categories.isError && (
-                    <div className="flex flex-wrap items-center gap-2 text-sm">
-                        <p role="alert">Kategori tidak dapat dimuat.</p>
-                        <Button type="button" variant="link" size="sm" disabled={busy || categories.isFetching}
-                            onClick={() => void categories.refetch()}>Coba lagi</Button>
-                    </div>
-                )}
-                {categories.isSuccess && !options.length && (
-                    <p role="status" className="text-sm text-muted-foreground">Belum ada kategori aktif. Hubungi Admin IT.</p>
-                )}
-            </div>
+            <RadioGroupForm name="type" control={control} label="Jenis Permintaan" options={ticketTypeOptions} disabled={busy} />
+            <TicketCategoryField control={control} error={errors.category_id} categories={categories} current={current} busy={busy} />
             <div className="space-y-1">
                 <TextareaForm name="description" control={control} label="Deskripsi" maxLength={4000} required
                     readOnly={busy} aria-invalid={Boolean(errors.description)} aria-describedby="ticket-password-hint" error={errors.description} />

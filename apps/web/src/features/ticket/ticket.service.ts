@@ -3,6 +3,9 @@ import type {
     QueryTicketDTO, QueryTicketChangeDTO, RequestTicketCreateDTO, RequestTicketEditDTO, RequestTicketCancelDTO,
     ResponseTicketListDTO, ResponseTicketDTO, ResponseTicketChangeListDTO, ResponseTicketCategoryListDTO,
     ResponseTicketCreateDTO,
+    QueryTicketAssignmentDTO, QueryTicketTargetSuggestionDTO, RequestTicketAssignDTO, RequestTicketReassignDTO,
+    RequestTicketRejectDTO, RequestTicketChangeTypeDTO, RequestTicketChangePriorityDTO,
+    ResponseTicketAssignmentListDTO, ResponseTicketTargetSuggestionDTO,
 } from "@ticketing/shared/ticket/ticket.schema";
 import { ticketMultipart } from "./reply/attachment-files";
 
@@ -25,3 +28,18 @@ export const edit = (number: number, body: RequestTicketEditDTO): Promise<Respon
     apiFetch<ResponseTicketDTO>(`${BASE}/${number}`, { method: "PATCH", json: body });
 export const cancel = (number: number, body: RequestTicketCancelDTO): Promise<ResponseTicketDTO> =>
     apiFetch<ResponseTicketDTO>(`${BASE}/${number}/cancel`, { method: "POST", json: body });
+
+export const assignments = (query: QueryTicketAssignmentDTO): Promise<ResponseTicketAssignmentListDTO> =>
+    apiFetch<ResponseTicketAssignmentListDTO>(`${BASE}/assignments`, { searchParams: query });
+export const targetSuggestion = (number: number, query: QueryTicketTargetSuggestionDTO): Promise<ResponseTicketTargetSuggestionDTO> =>
+    apiFetch<ResponseTicketTargetSuggestionDTO>(`${BASE}/${number}/target-suggestion`, { searchParams: query });
+export const assign = (number: number, body: RequestTicketAssignDTO): Promise<ResponseTicketDTO> =>
+    apiFetch<ResponseTicketDTO>(`${BASE}/${number}/assign`, { method: "POST", json: body });
+export const reassign = (number: number, body: RequestTicketReassignDTO): Promise<ResponseTicketDTO> =>
+    apiFetch<ResponseTicketDTO>(`${BASE}/${number}/reassign`, { method: "POST", json: body });
+export const reject = (number: number, body: RequestTicketRejectDTO): Promise<ResponseTicketDTO> =>
+    apiFetch<ResponseTicketDTO>(`${BASE}/${number}/reject`, { method: "POST", json: body });
+export const changeType = (number: number, body: RequestTicketChangeTypeDTO): Promise<ResponseTicketDTO> =>
+    apiFetch<ResponseTicketDTO>(`${BASE}/${number}/change-type`, { method: "POST", json: body });
+export const changePriority = (number: number, body: RequestTicketChangePriorityDTO): Promise<ResponseTicketDTO> =>
+    apiFetch<ResponseTicketDTO>(`${BASE}/${number}/change-priority`, { method: "POST", json: body });

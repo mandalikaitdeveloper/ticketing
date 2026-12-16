@@ -11,6 +11,34 @@ afterEach(() => vi.resetAllMocks());
 const fields = { title: "VPN", description: "Terputus", type: "incident", category_id: "7fe500f9-e9fa-4e1a-8fa7-985bb6428df1" } as const;
 
 describe("ticket service", () => {
+    it("uses the locked S5 queue, proposal and action endpoints", async () => {
+        const queue = { view: "assigned", page: 2, take: 20, priority: "high" } as const;
+        const assignee_id = "7fe500f9-e9fa-4e1a-8fa7-985bb6428df1";
+        const proposal = { priority: "high" } as const;
+        const assign = { assignee_id, priority: "high", target_at: "2026-12-18T10:00:00+07:00", version: 3 } as const;
+        const reassign = { assignee_id, version: 4 };
+        const reject = { reason: "Permintaan sudah dipenuhi", version: 5 };
+        const changeType = { type: "service", category_id: fields.category_id, version: 6 } as const;
+        const changePriority = { priority: "low", version: 7 } as const;
+        await tickets.assignments(queue);
+        await tickets.targetSuggestion(42, proposal);
+        await tickets.assign(42, assign);
+        await tickets.reassign(42, reassign);
+        await tickets.reject(42, reject);
+        await tickets.changeType(42, changeType);
+        await tickets.changePriority(42, changePriority);
+
+        expect(vi.mocked(apiFetch).mock.calls).toEqual([
+            ["/tickets/assignments", { searchParams: queue }],
+            ["/tickets/42/target-suggestion", { searchParams: proposal }],
+            ["/tickets/42/assign", { method: "POST", json: assign }],
+            ["/tickets/42/reassign", { method: "POST", json: reassign }],
+            ["/tickets/42/reject", { method: "POST", json: reject }],
+            ["/tickets/42/change-type", { method: "POST", json: changeType }],
+            ["/tickets/42/change-priority", { method: "POST", json: changePriority }],
+        ]);
+    });
+
     it("uses the seven S2 endpoints and sends the locked request shapes", async () => {
         const query = { search: "TKT-42", page: 2, take: 20 };
         const history = { page: 1, take: 20 };

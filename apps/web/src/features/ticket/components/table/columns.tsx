@@ -5,7 +5,7 @@ import { ParseDate } from "@/lib/utils";
 import { TICKET_PRIORITY_LABELS, TICKET_TYPE_LABELS, ticketNumber } from "../../ticket.labels";
 import { TicketStatusPill } from "../status-pill";
 
-export function TicketRowLink({ row }: { row: ResponseTicketItemDTO }) {
+export function TicketRowLink({ row }: { row: Pick<ResponseTicketItemDTO, "number" | "title"> }) {
     return (
         <Link to="/ticket/$number" params={{ number: String(row.number) }}
             className="block min-w-0 whitespace-normal break-words text-sm font-semibold text-primary hover:underline">

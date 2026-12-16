@@ -18,9 +18,11 @@ import { Route as applicationIntegrationClientCodeRouteImport } from './app/(app
 import { Route as applicationMeIndexRouteImport } from './app/(application)/me/index'
 import { Route as applicationTicketIndexRouteImport } from './app/(application)/ticket/index'
 import { Route as applicationTicketNumberRouteImport } from './app/(application)/ticket/$number'
+import { Route as applicationTicketAssignmentRouteImport } from './app/(application)/ticket/assignment'
 import { Route as applicationTicketNewRouteImport } from './app/(application)/ticket/new'
 import { Route as authAuthSignedOutRouteImport } from './app/(auth)/auth/signed-out'
 import { Route as authAuthSsoErrorRouteImport } from './app/(auth)/auth/sso-error'
+import { Route as applicationTicketTargetDefaultIndexRouteImport } from './app/(application)/ticket/target-default/index'
 
 const applicationRouteRoute = applicationRouteRouteImport.update({
   id: '/(application)',
@@ -70,6 +72,12 @@ const applicationTicketNumberRoute = applicationTicketNumberRouteImport.update({
   path: '/ticket/$number',
   getParentRoute: () => applicationRouteRoute,
 } as any)
+const applicationTicketAssignmentRoute =
+  applicationTicketAssignmentRouteImport.update({
+    id: '/ticket/assignment',
+    path: '/ticket/assignment',
+    getParentRoute: () => applicationRouteRoute,
+  } as any)
 const applicationTicketNewRoute = applicationTicketNewRouteImport.update({
   id: '/ticket/new',
   path: '/ticket/new',
@@ -85,11 +93,18 @@ const authAuthSsoErrorRoute = authAuthSsoErrorRouteImport.update({
   path: '/auth/sso-error',
   getParentRoute: () => rootRouteImport,
 } as any)
+const applicationTicketTargetDefaultIndexRoute =
+  applicationTicketTargetDefaultIndexRouteImport.update({
+    id: '/ticket/target-default/',
+    path: '/ticket/target-default/',
+    getParentRoute: () => applicationRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof applicationIndexRoute
   '/integration-client/$code': typeof applicationIntegrationClientCodeRoute
   '/ticket/$number': typeof applicationTicketNumberRoute
+  '/ticket/assignment': typeof applicationTicketAssignmentRoute
   '/ticket/new': typeof applicationTicketNewRoute
   '/auth/signed-out': typeof authAuthSignedOutRoute
   '/auth/sso-error': typeof authAuthSsoErrorRoute
@@ -98,11 +113,13 @@ export interface FileRoutesByFullPath {
   '/integration-client/': typeof applicationIntegrationClientIndexRoute
   '/me/': typeof applicationMeIndexRoute
   '/ticket/': typeof applicationTicketIndexRoute
+  '/ticket/target-default/': typeof applicationTicketTargetDefaultIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof applicationIndexRoute
   '/integration-client/$code': typeof applicationIntegrationClientCodeRoute
   '/ticket/$number': typeof applicationTicketNumberRoute
+  '/ticket/assignment': typeof applicationTicketAssignmentRoute
   '/ticket/new': typeof applicationTicketNewRoute
   '/auth/signed-out': typeof authAuthSignedOutRoute
   '/auth/sso-error': typeof authAuthSsoErrorRoute
@@ -111,6 +128,7 @@ export interface FileRoutesByTo {
   '/integration-client': typeof applicationIntegrationClientIndexRoute
   '/me': typeof applicationMeIndexRoute
   '/ticket': typeof applicationTicketIndexRoute
+  '/ticket/target-default': typeof applicationTicketTargetDefaultIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -118,6 +136,7 @@ export interface FileRoutesById {
   '/(application)/': typeof applicationIndexRoute
   '/(application)/integration-client/$code': typeof applicationIntegrationClientCodeRoute
   '/(application)/ticket/$number': typeof applicationTicketNumberRoute
+  '/(application)/ticket/assignment': typeof applicationTicketAssignmentRoute
   '/(application)/ticket/new': typeof applicationTicketNewRoute
   '/(auth)/auth/signed-out': typeof authAuthSignedOutRoute
   '/(auth)/auth/sso-error': typeof authAuthSsoErrorRoute
@@ -126,6 +145,7 @@ export interface FileRoutesById {
   '/(application)/integration-client/': typeof applicationIntegrationClientIndexRoute
   '/(application)/me/': typeof applicationMeIndexRoute
   '/(application)/ticket/': typeof applicationTicketIndexRoute
+  '/(application)/ticket/target-default/': typeof applicationTicketTargetDefaultIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -133,6 +153,7 @@ export interface FileRouteTypes {
     | '/'
     | '/integration-client/$code'
     | '/ticket/$number'
+    | '/ticket/assignment'
     | '/ticket/new'
     | '/auth/signed-out'
     | '/auth/sso-error'
@@ -141,11 +162,13 @@ export interface FileRouteTypes {
     | '/integration-client/'
     | '/me/'
     | '/ticket/'
+    | '/ticket/target-default/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/integration-client/$code'
     | '/ticket/$number'
+    | '/ticket/assignment'
     | '/ticket/new'
     | '/auth/signed-out'
     | '/auth/sso-error'
@@ -154,12 +177,14 @@ export interface FileRouteTypes {
     | '/integration-client'
     | '/me'
     | '/ticket'
+    | '/ticket/target-default'
   id:
     | '__root__'
     | '/(application)'
     | '/(application)/'
     | '/(application)/integration-client/$code'
     | '/(application)/ticket/$number'
+    | '/(application)/ticket/assignment'
     | '/(application)/ticket/new'
     | '/(auth)/auth/signed-out'
     | '/(auth)/auth/sso-error'
@@ -168,6 +193,7 @@ export interface FileRouteTypes {
     | '/(application)/integration-client/'
     | '/(application)/me/'
     | '/(application)/ticket/'
+    | '/(application)/ticket/target-default/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -241,6 +267,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof applicationTicketNumberRouteImport
       parentRoute: typeof applicationRouteRoute
     }
+    '/(application)/ticket/assignment': {
+      id: '/(application)/ticket/assignment'
+      path: '/ticket/assignment'
+      fullPath: '/ticket/assignment'
+      preLoaderRoute: typeof applicationTicketAssignmentRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
     '/(application)/ticket/new': {
       id: '/(application)/ticket/new'
       path: '/ticket/new'
@@ -262,6 +295,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof authAuthSsoErrorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/(application)/ticket/target-default/': {
+      id: '/(application)/ticket/target-default/'
+      path: '/ticket/target-default'
+      fullPath: '/ticket/target-default/'
+      preLoaderRoute: typeof applicationTicketTargetDefaultIndexRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
   }
 }
 
@@ -269,18 +309,21 @@ interface applicationRouteRouteChildren {
   applicationIndexRoute: typeof applicationIndexRoute
   applicationIntegrationClientCodeRoute: typeof applicationIntegrationClientCodeRoute
   applicationTicketNumberRoute: typeof applicationTicketNumberRoute
+  applicationTicketAssignmentRoute: typeof applicationTicketAssignmentRoute
   applicationTicketNewRoute: typeof applicationTicketNewRoute
   applicationActivityLogIndexRoute: typeof applicationActivityLogIndexRoute
   applicationDepartmentIndexRoute: typeof applicationDepartmentIndexRoute
   applicationIntegrationClientIndexRoute: typeof applicationIntegrationClientIndexRoute
   applicationMeIndexRoute: typeof applicationMeIndexRoute
   applicationTicketIndexRoute: typeof applicationTicketIndexRoute
+  applicationTicketTargetDefaultIndexRoute: typeof applicationTicketTargetDefaultIndexRoute
 }
 
 const applicationRouteRouteChildren: applicationRouteRouteChildren = {
   applicationIndexRoute: applicationIndexRoute,
   applicationIntegrationClientCodeRoute: applicationIntegrationClientCodeRoute,
   applicationTicketNumberRoute: applicationTicketNumberRoute,
+  applicationTicketAssignmentRoute: applicationTicketAssignmentRoute,
   applicationTicketNewRoute: applicationTicketNewRoute,
   applicationActivityLogIndexRoute: applicationActivityLogIndexRoute,
   applicationDepartmentIndexRoute: applicationDepartmentIndexRoute,
@@ -288,6 +331,8 @@ const applicationRouteRouteChildren: applicationRouteRouteChildren = {
     applicationIntegrationClientIndexRoute,
   applicationMeIndexRoute: applicationMeIndexRoute,
   applicationTicketIndexRoute: applicationTicketIndexRoute,
+  applicationTicketTargetDefaultIndexRoute:
+    applicationTicketTargetDefaultIndexRoute,
 }
 
 const applicationRouteRouteWithChildren =

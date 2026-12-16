@@ -5,6 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Provider, createStore } from "jotai";
 import type { ReactNode } from "react";
 import { ApiClientError } from "@/lib/api";
+import { currentUserAtom } from "@/features/auth/auth.store";
+import { PERMISSIONS } from "@/shared/permissions";
+import { makeSession } from "@/test/auth/session.fixture";
 import { errorAtom } from "@/shared/store";
 import { TicketDetailPage } from "@/features/ticket/components/ticket-detail-page";
 import * as service from "@/features/ticket/ticket.service";
@@ -34,9 +37,10 @@ beforeEach(() => {
 });
 afterEach(() => { vi.resetAllMocks(); vi.unstubAllGlobals(); });
 
-function setup() {
+function setup(admin = false) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const store = createStore();
+    if (admin) store.set(currentUserAtom, makeSession({ permissions: [PERMISSIONS.ticketing.roleItAdmin] }));
     render(<Provider store={store}><QueryClientProvider client={client}>
         <TicketDetailPage number={1087} page={1} onHistoryPageChange={vi.fn()} />
     </QueryClientProvider></Provider>);
@@ -44,6 +48,30 @@ function setup() {
 }
 
 describe("ticket detail", () => {
+    it("shows administrative actions from the response and leaves the requester thread unqueried", async () => {
+        vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: ["assign", "reject", "edit"] }));
+        setup(true);
+        expect(await screen.findByRole("button", { name: "Tugaskan" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Tolak Tiket" })).toBeTruthy();
+        expect(screen.getByRole("link", { name: "Penugasan Tiket" })).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "Ubah" })).toBeNull();
+        expect(replies.list).not.toHaveBeenCalled();
+    });
+
+    it("shows the assignee and history details to the requester", async () => {
+        const assignee = { id: "staff-1", name: "Nina" };
+        vi.mocked(service.detail).mockResolvedValue(makeTicket({ assignee, priority: "high", target_at: createdAt, allowed_actions: [] }));
+        vi.mocked(service.changes).mockResolvedValueOnce({
+            items: [{ type: "assigned", version: 2, created_at: createdAt, actor: { name: "Dimas" },
+                before: { assignee: null }, after: { assignee, priority: "high", target_at: createdAt.toISOString() } }],
+            total: 1, page: 1, take: 20, query: { page: 1, take: 20 },
+        });
+        setup();
+        expect(await screen.findByText("Ditugaskan ke Nina. Menunggu pekerjaan dimulai.")).toBeTruthy();
+        expect(await screen.findByText("– → Nina")).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "Ubah" })).toBeNull();
+    });
+
     it("shows history and fallback values and honors the server action list", async () => {
         vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: [] }));
         setup();

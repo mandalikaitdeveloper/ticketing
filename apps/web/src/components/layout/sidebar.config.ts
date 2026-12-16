@@ -4,6 +4,8 @@ import {
   PlugZap,
   Building2,
   Ticket,
+  ClipboardList,
+  Timer,
   type LucideIcon,
 } from "lucide-react";
 import { PERMISSIONS, type PermissionKey } from "@/shared/permissions";
@@ -52,6 +54,7 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
     items: [
       { title: "Dashboard", url: "/", icon: Home },
       { title: "Tiket Saya", url: "/ticket", icon: Ticket, role: "requester", perm: PERMISSIONS.ticketing.roleRequester },
+      { title: "Penugasan Tiket", url: "/ticket/assignment", icon: ClipboardList, role: "it_admin", perm: PERMISSIONS.ticketing.roleItAdmin },
     ],
   },
   {
@@ -80,6 +83,7 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
         icon: Building2,
         perm: PERMISSIONS.ticketing.roleItAdmin,
       },
+      { title: "Target Bawaan", url: "/ticket/target-default", icon: Timer, role: "it_admin", perm: PERMISSIONS.ticketing.roleItAdmin },
     ],
   },
 ];

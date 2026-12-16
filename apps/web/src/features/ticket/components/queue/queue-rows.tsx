@@ -1,0 +1,134 @@
+import { Fragment, useMemo, useRef } from "react";
+import { Ellipsis } from "lucide-react";
+import type { QueryTicketAssignmentDTO, ResponseTicketAssignmentItemDTO, ResponseTicketAssignmentListDTO } from "@ticketing/shared/ticket/ticket.schema";
+import { Can } from "@/components/auth/can";
+import { Button } from "@/components/ui/button";
+import {
+    DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { DataTable } from "@/components/ui/table/data";
+import { DataTablePagination } from "@/components/ui/table/data-table-pagination";
+import type { DataTableColumnDef } from "@/components/ui/table/table-features";
+import { ParseDate } from "@/lib/utils";
+import { PERMISSIONS } from "@/shared/permissions";
+import { TICKET_PRIORITY_LABELS, TICKET_TYPE_LABELS, ticketNumber } from "../../ticket.labels";
+import { TicketStatusPill } from "../status-pill";
+import { TicketRowLink } from "../table/columns";
+
+export type QueueAction = "assign" | "reassign" | "reject";
+type Row = ResponseTicketAssignmentItemDTO;
+type OpenAction = (action: QueueAction, row: Row, trigger: HTMLButtonElement | null) => void;
+const pageLengths = [10, 20, 50, 100];
+const actions = [
+    { action: "assign", label: "Tugaskan" },
+    { action: "reassign", label: "Alihkan" },
+    { action: "reject", label: "Tolak Tiket" },
+] as const;
+
+function RowActions({ row, onAction }: { row: Row; onAction: OpenAction }) {
+    const trigger = useRef<HTMLButtonElement>(null);
+    const routedToDialog = useRef(false);
+    const allowed = actions.filter(({ action }) => row.allowed_actions.includes(action));
+    if (!allowed.length) return null;
+
+    return (
+        <Can perm={PERMISSIONS.ticketing.roleItAdmin}>
+            <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                    <Button ref={trigger} type="button" aria-label={`Pilih aksi ${ticketNumber(row.number)}`} variant="ghost" size="icon">
+                        <Ellipsis aria-hidden="true" />
+                    </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" onCloseAutoFocus={(event) => {
+                    if (routedToDialog.current) event.preventDefault();
+                    routedToDialog.current = false;
+                }}>
+                    {allowed.map(({ action, label }, index) => (
+                        <Fragment key={action}>
+                            {action === "reject" && index > 0 && <DropdownMenuSeparator />}
+                            <DropdownMenuItem variant={action === "reject" ? "destructive" : "default"}
+                                onSelect={() => {
+                                    routedToDialog.current = true;
+                                    onAction(action, row, trigger.current);
+                                }}>{label}</DropdownMenuItem>
+                        </Fragment>
+                    ))}
+                </DropdownMenuContent>
+            </DropdownMenu>
+        </Can>
+    );
+}
+
+function departmentLabel(row: Row) {
+    return row.department?.display_name ?? row.department?.slug ?? "Tanpa departemen";
+}
+
+const baseColumns: DataTableColumnDef<Row>[] = [
+    { id: "ticket", header: "Tiket", enableHiding: false, cell: ({ row }) => <TicketRowLink row={row.original} /> },
+    { id: "requester", header: "Pemohon", cell: ({ row }) => <div className="whitespace-normal">
+        {row.original.requester.name}
+        <p className="text-xs text-muted-foreground">{departmentLabel(row.original)}</p>
+    </div> },
+    { id: "status", header: "Status", cell: ({ row }) => <TicketStatusPill status={row.original.status} /> },
+    { id: "type", header: "Jenis", cell: ({ row }) => TICKET_TYPE_LABELS[row.original.type] },
+];
+const unassignedColumns: DataTableColumnDef<Row>[] = [
+    { id: "created", header: "Dibuat", cell: ({ row }) => ParseDate(row.original.created_at) },
+];
+const assignedColumns: DataTableColumnDef<Row>[] = [
+    { id: "priority", header: "Prioritas", cell: ({ row }) => row.original.priority ? TICKET_PRIORITY_LABELS[row.original.priority] : "–" },
+    { id: "assignee", header: "Staf IT", cell: ({ row }) => row.original.assignee?.name ?? "–" },
+    { id: "target", header: "Target", cell: ({ row }) => row.original.target_at ? ParseDate(row.original.target_at) : "–" },
+    { id: "updated", header: "Diperbarui", cell: ({ row }) => ParseDate(row.original.updated_at) },
+];
+
+export function QueueRows({ data, view, onAction, onPageChange, onPageSizeChange }: {
+    data: ResponseTicketAssignmentListDTO;
+    view: QueryTicketAssignmentDTO["view"];
+    onAction: OpenAction;
+    onPageChange: (page: number) => void;
+    onPageSizeChange: (take: number) => void;
+}) {
+    const assigned = view === "assigned";
+    const columns = useMemo<DataTableColumnDef<Row>[]>(() => [
+        ...baseColumns, ...(assigned ? assignedColumns : unassignedColumns),
+        { id: "actions", header: "Aksi", enableHiding: false, cell: ({ row }) => <RowActions row={row.original} onAction={onAction} /> },
+    ], [assigned, onAction]);
+
+    return (
+        <>
+            <div className="hidden lg:block">
+                <DataTable data={data.items} columns={columns} getRowId={(row) => String(row.number)}
+                    page={data.page} pageSize={data.take} total={data.total} pageLength={pageLengths}
+                    onPageChange={onPageChange} onPageSizeChange={onPageSizeChange} virtualize={false}
+                    enableReorder={false} persistState={false} renderToolbar={() => null} />
+            </div>
+            <div className="space-y-2 lg:hidden">
+                <ul className="divide-y rounded-md border bg-card">
+                    {data.items.map((row) => (
+                        <li key={row.number} className="space-y-2 p-3">
+                            <div className="flex items-start justify-between gap-2">
+                                <TicketRowLink row={row} />
+                                <RowActions row={row} onAction={onAction} />
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <TicketStatusPill status={row.status} />
+                                <span className="text-xs text-muted-foreground">{TICKET_TYPE_LABELS[row.type]}</span>
+                            </div>
+                            <p className="text-sm">{row.requester.name} · {departmentLabel(row)}</p>
+                            {assigned && <p className="text-xs text-muted-foreground">
+                                {row.assignee?.name ?? "–"} · {row.priority ? TICKET_PRIORITY_LABELS[row.priority] : "–"}
+                                {row.target_at && ` · Target ${ParseDate(row.target_at)}`}
+                            </p>}
+                            <p className="text-xs text-muted-foreground">
+                                {assigned ? `Diperbarui ${ParseDate(row.updated_at)}` : `Dibuat ${ParseDate(row.created_at)}`}
+                            </p>
+                        </li>
+                    ))}
+                </ul>
+                <DataTablePagination page={data.page} take={data.take} total={data.total} pageLength={pageLengths}
+                    onPageChange={onPageChange} onPageSizeChange={onPageSizeChange} />
+            </div>
+        </>
+    );
+}

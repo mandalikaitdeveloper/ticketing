@@ -39,8 +39,8 @@ const ALL_TITLES = ["Dashboard", "Integrasi API", "Log Aktivitas", "Departemen"]
 const ALL_URLS = ["/", "/integration-client", "/activity-log", "/department"];
 
 describe("sidebar tree", () => {
-    it("holds the foundation destinations, the ticket list, and the department list", () => {
-        expect(titlesOf(SIDEBAR_GROUPS)).toEqual(["Dashboard", "Tiket Saya", ...ALL_TITLES.slice(1)]);
+    it("holds the ticket destinations alongside the foundation and department destinations", () => {
+        expect(titlesOf(SIDEBAR_GROUPS)).toEqual(["Dashboard", "Tiket Saya", "Penugasan Tiket", ...ALL_TITLES.slice(1), "Target Bawaan"]);
     });
 
     it("has no Data master group: the catalog screens of the DRP foundation are removed (plan AC6)", () => {
@@ -69,9 +69,9 @@ describe("sidebar tree", () => {
         expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([permission])))).toEqual(["Dashboard"]);
     });
 
-    it("shows only Dashboard and Departemen to IT Admin with only the role key", () => {
-        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.roleItAdmin]));
-        expect(titlesOf(groups)).toEqual(["Dashboard", "Departemen"]);
+    it("shows the assignment and target destinations to IT Admin", () => {
+        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.roleItAdmin]), "it_admin");
+        expect(titlesOf(groups)).toEqual(["Dashboard", "Penugasan Tiket", "Departemen", "Target Bawaan"]);
         expect(labelsOf(groups)).toEqual([undefined, "Pengaturan"]);
     });
 
@@ -93,7 +93,7 @@ describe("sidebar tree", () => {
 
     it("links each item to its route and gives it an icon for the collapsed rail", () => {
         const leaves = SIDEBAR_GROUPS.flatMap((group) => group.items);
-        expect(leaves.map((item) => item.url)).toEqual(["/", "/ticket", ...ALL_URLS.slice(1)]);
+        expect(leaves.map((item) => item.url)).toEqual(["/", "/ticket", "/ticket/assignment", ...ALL_URLS.slice(1), "/ticket/target-default"]);
         for (const item of leaves) expect(item.icon).toBeDefined();
     });
 });

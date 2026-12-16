@@ -1,29 +1,42 @@
-import { TICKET_TYPE, type TicketTypeDTO } from "@ticketing/shared/enums";
+import { TICKET_PRIORITY, TICKET_STATUS, TICKET_TYPE } from "@ticketing/shared/enums";
 import type { ResponseTicketChangeDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isAuthError, outOfRangePage } from "@/lib/list-page";
 import { ParseDate } from "@/lib/utils";
-import { TICKET_CHANGE_LABELS, TICKET_TYPE_LABELS } from "../ticket.labels";
+import { TICKET_CHANGE_LABELS, TICKET_PRIORITY_LABELS, TICKET_STATUS_LABELS, TICKET_TYPE_LABELS } from "../ticket.labels";
 import { useTicketChanges } from "../use.ticket";
 
 const pageSize = 20;
-const fields = { title: "Judul", description: "Deskripsi", type: "Jenis", category: "Kategori" } as const;
+const fields = {
+    title: "Judul", description: "Deskripsi", type: "Jenis", category: "Kategori", assignee: "Staf IT",
+    priority: "Prioritas", target_at: "Target", status: "Status", reason: "Alasan",
+} as const;
+const displayedChanges = new Set(["edited", "assigned", "reassigned", "rejected", "reclassified", "reprioritized"]);
 
 function valueLabel(field: keyof typeof fields, value: unknown): string {
-    if (field === "category" && typeof value === "object" && value && "name" in value && typeof value.name === "string") {
+    if ((field === "category" || field === "assignee") && typeof value === "object" && value && "name" in value && typeof value.name === "string") {
         return value.name;
     }
     if (field === "type") {
-        const type: TicketTypeDTO | undefined = TICKET_TYPE.find((option) => option === value);
+        const type = TICKET_TYPE.find((option) => option === value);
         if (type) return TICKET_TYPE_LABELS[type];
     }
+    if (field === "priority") {
+        const priority = TICKET_PRIORITY.find((option) => option === value);
+        if (priority) return TICKET_PRIORITY_LABELS[priority];
+    }
+    if (field === "status") {
+        const status = TICKET_STATUS.find((option) => option === value);
+        if (status) return TICKET_STATUS_LABELS[status];
+    }
+    if (field === "target_at" && typeof value === "string" && !Number.isNaN(Date.parse(value))) return ParseDate(value);
     return typeof value === "string" ? value : "–";
 }
 
 function ChangedFields({ change }: { change: ResponseTicketChangeDTO }) {
-    if (change.type !== "edited") return null;
+    if (!displayedChanges.has(change.type)) return null;
     const fieldsShown = (Object.keys(fields) as (keyof typeof fields)[]).filter((field) => Object.hasOwn(change.after, field));
     return (
         <ul className="mt-1 space-y-1 text-xs text-muted-foreground">

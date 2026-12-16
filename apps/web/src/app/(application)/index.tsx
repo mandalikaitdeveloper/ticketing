@@ -3,6 +3,7 @@ import { usePageTitle } from "@/components/providers/page-title";
 import { brand } from "@/lib/brand";
 import { ROLE_LABELS } from "@/features/me/me.labels";
 import { useMeRole } from "@/features/me/use.me";
+import { defaultAssignmentSearch } from "@/features/ticket/ticket.queries";
 
 export const Route = createFileRoute("/(application)/")({
     component: Home,
@@ -10,7 +11,9 @@ export const Route = createFileRoute("/(application)/")({
 
 function Home() {
     const role = useMeRole();
-    return role === "requester" ? <Navigate to="/ticket" replace /> : <Dashboard />;
+    if (role === "requester") return <Navigate to="/ticket" replace />;
+    if (role === "it_admin") return <Navigate to="/ticket/assignment" search={defaultAssignmentSearch} replace />;
+    return <Dashboard />;
 }
 
 export function Dashboard() {

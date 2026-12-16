@@ -49,9 +49,12 @@ describe("shared navigation visibility", () => {
         expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url)).toEqual(["/"]);
     });
 
-    it.each([{ is_system: true }, { permissions: ["*"] }])("preserves bypass permissions %o", extra => {
-        const { result } = setup(user([], extra));
+    it.each([
+        { account: user([], { is_system: true }), urls: ["/", "/ticket/assignment", "/integration-client", "/activity-log", "/department", "/ticket/target-default"] },
+        { account: user(["*"]), urls: ["/", "/integration-client", "/activity-log", "/department"] },
+    ])("preserves bypass permissions and filters by the derived role $account.role", ({ account, urls }) => {
+        const { result } = setup(account);
         expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url))
-            .toEqual(["/", "/integration-client", "/activity-log", "/department"]);
+            .toEqual(urls);
     });
 });

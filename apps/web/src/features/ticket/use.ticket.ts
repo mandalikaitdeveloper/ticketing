@@ -2,9 +2,12 @@ import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useSetAtom } from "jotai";
+import { STAFF_OPTIONS_KEY } from "@/features/department/person/person.queries";
 import {
     QueryTicketSchema, type QueryTicketDTO, type QueryTicketChangeDTO, type RequestTicketCreateDTO,
     type RequestTicketEditDTO, type RequestTicketCancelDTO, type ResponseTicketCreateDTO, type ResponseTicketDTO,
+    type QueryTicketAssignmentDTO, type QueryTicketTargetSuggestionDTO, type RequestTicketAssignDTO, type RequestTicketReassignDTO,
+    type RequestTicketRejectDTO, type RequestTicketChangeTypeDTO, type RequestTicketChangePriorityDTO,
 } from "@ticketing/shared/ticket/ticket.schema";
 import { ApiClientError } from "@/lib/api";
 import { normalizeSearchInput } from "@/lib/list-page";
@@ -18,8 +21,14 @@ export const useTickets = (query: QueryTicketDTO) => useQuery(ticketQueries.list
 export const useTicket = (number: number) => useQuery(ticketQueries.detail(number));
 export const useTicketChanges = (number: number, query: QueryTicketChangeDTO) => useQuery(ticketQueries.changes(number, query));
 export const useTicketCategories = () => useQuery(ticketQueries.categories());
+export const useTicketAssignments = (query: QueryTicketAssignmentDTO) => useQuery(ticketQueries.assignments(query));
 
-function useTicketMutationFeedback() {
+export function useTicketTargetSuggestion(number: number) {
+    const client = useQueryClient();
+    return (priority: QueryTicketTargetSuggestionDTO["priority"]) => client.query(ticketQueries.targetSuggestion(number, { priority }));
+}
+
+function useTicketMutationFeedback(title = "Tiket Saya") {
     const client = useQueryClient();
     const notify = useSetAtom(notificationAtom);
     const showError = useSetAtom(errorAtom);
@@ -28,7 +37,7 @@ function useTicketMutationFeedback() {
             client.setQueryData(ticketQueries.detail(ticket.number).queryKey, (previous) =>
                 previous && previous.version > ticket.version ? previous : ticket);
             void client.invalidateQueries({ queryKey: [TICKET_KEY], type: "all" });
-            notify({ title: "Tiket Saya", message });
+            notify({ title, message });
         },
         recover: (error: ApiClientError) => {
             if (error.status === 409) showError({ message: "Tiket sudah berubah. Data dimuat ulang." });
@@ -40,6 +49,33 @@ function useTicketMutationFeedback() {
 }
 
 const forbidden = (error: ApiClientError) => error.status === 403;
+
+function useActionTicketAssignment<Request>(
+    number: number, mutate: (number: number, body: Request) => Promise<ResponseTicketDTO>, message: string,
+) {
+    const client = useQueryClient();
+    const { saved, recover } = useTicketMutationFeedback("Penugasan Tiket");
+    return useMutation<ResponseTicketDTO, ApiClientError, Request>({
+        mutationFn: (body) => mutate(number, body),
+        throwOnError: forbidden,
+        onSuccess: (ticket) => {
+            saved(ticket, message);
+            void client.invalidateQueries({ queryKey: STAFF_OPTIONS_KEY, type: "all" });
+        },
+        onError: recover,
+    });
+}
+
+export const useFormTicketAssign = (number: number) =>
+    useActionTicketAssignment<RequestTicketAssignDTO>(number, service.assign, `Tiket ${ticketNumber(number)} ditugaskan`);
+export const useFormTicketReassign = (number: number) =>
+    useActionTicketAssignment<RequestTicketReassignDTO>(number, service.reassign, `Tiket ${ticketNumber(number)} dialihkan`);
+export const useFormTicketReject = (number: number) =>
+    useActionTicketAssignment<RequestTicketRejectDTO>(number, service.reject, `Tiket ${ticketNumber(number)} ditolak`);
+export const useFormTicketChangeType = (number: number) =>
+    useActionTicketAssignment<RequestTicketChangeTypeDTO>(number, service.changeType, "Perubahan disimpan");
+export const useFormTicketChangePriority = (number: number) =>
+    useActionTicketAssignment<RequestTicketChangePriorityDTO>(number, service.changePriority, "Perubahan disimpan");
 
 export function useFormTicketCreate() {
     const { saved } = useTicketMutationFeedback();
