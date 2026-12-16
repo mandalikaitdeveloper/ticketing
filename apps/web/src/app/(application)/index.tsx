@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { usePageTitle } from "@/components/providers/page-title";
 import { brand } from "@/lib/brand";
+import { ROLE_LABELS } from "@/features/me/me.labels";
+import { useMeRole } from "@/features/me/use.me";
 
 export const Route = createFileRoute("/(application)/")({
     component: Dashboard,
@@ -8,6 +10,7 @@ export const Route = createFileRoute("/(application)/")({
 
 function Dashboard() {
     usePageTitle("Dashboard");
+    const role = useMeRole();
     const today = new Date().toLocaleDateString("id-ID", {
         day: "numeric",
         month: "long",
@@ -26,6 +29,7 @@ function Dashboard() {
                 <p className="text-sm text-muted-foreground">
                     Selamat datang di {brand.name} &middot; per {today}
                 </p>
+                {role && <p className="text-sm text-muted-foreground">Anda masuk sebagai {ROLE_LABELS[role]}</p>}
             </div>
         </div>
     );

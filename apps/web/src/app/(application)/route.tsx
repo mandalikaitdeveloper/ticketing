@@ -1,10 +1,13 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
+import { useAtomValue } from "jotai";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { MenuSearch } from "@/components/layout/menu-search";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { bootstrapSession } from "@/features/auth/auth.guard";
+import { currentUserAtom } from "@/features/auth/auth.store";
+import { AccessDeniedPage } from "@/features/me/components/access-denied-page";
 import { cn } from "@/lib/utils";
 import { isEditableTarget } from "@/lib/keyboard";
 
@@ -21,6 +24,11 @@ export const Route = createFileRoute("/(application)")({
 });
 
 function AppLayout() {
+    const session = useAtomValue(currentUserAtom);
+    return session?.role === null ? <AccessDeniedPage /> : <AppShell />;
+}
+
+function AppShell() {
     const [mobileOpen, setMobileOpen] = useState(false);
     const [collapsed, setCollapsed] = useState<boolean>(() => {
         try {
