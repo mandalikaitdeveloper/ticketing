@@ -1,5 +1,11 @@
 import type { Prisma } from "@prisma/client";
-import { TICKET_EVENT_TYPES, type ResolvedRecipient, type TicketEvent, type TicketEventType } from "./notification.schema.js";
+import prisma from "../../../../config/prisma.js";
+import { ForbiddenError, NotFoundError } from "../../../../lib/errors.js";
+import {
+    NOTIFICATION_LIST_MAX, TICKET_EVENT_TYPES,
+    type RequestNotificationSeenDTO, type ResolvedRecipient, type ResponseNotificationDTO, type ResponseNotificationListDTO,
+    type ResponseNotificationSeenDTO, type TicketEvent, type TicketEventType,
+} from "./notification.schema.js";
 
 // Resolver and writer of the bell (ADR 0018, flow.md → Event write). The ticket services call `notifyTicketEvent` inside the
 // transaction of their action. This file imports no person or ticket service (A02): it reads `persons` with a table query.
@@ -86,4 +92,66 @@ export async function notifyTicketEvent(tx: Prisma.TransactionClient, event: Tic
         })),
         skipDuplicates: true,
     });
+}
+
+// ---- The bell reads and marks (flow.md → Bell reads). Every read and write is scoped by `recipient_id` (BR18). ----
+
+/** The person row of the session `sub`. A table read: this feature must not import the ticket service (A02, and a cycle). */
+async function requireRecipient(sub: string): Promise<string> {
+    const person = await prisma.person.findUnique({ where: { sub }, select: { id: true } });
+    if (!person) throw new ForbiddenError("Profil pengguna belum tersedia. Masuk ulang untuk melanjutkan.");
+    return person.id;
+}
+
+const notificationNotFound = () => new NotFoundError("Notifikasi tidak ditemukan", "NOTIFICATION_NOT_FOUND");
+
+/** The ticket title and the staff name are the current values, read in the same query (BR15, H04: no `recipient_id`, no `dedupe_key`). */
+const ITEM_SELECT = {
+    id: true, type: true, audience: true, created_at: true, seen_at: true, read_at: true,
+    ticket: { select: { number: true, title: true } },
+    staff: { select: { id: true, name: true } },
+} satisfies Prisma.NotificationSelect;
+
+const toItem = (row: Prisma.NotificationGetPayload<{ select: typeof ITEM_SELECT }>): ResponseNotificationDTO => ({
+    id: row.id, type: row.type, audience: row.audience, ticket: row.ticket, staff: row.staff,
+    created_at: row.created_at, seen_at: row.seen_at, read_at: row.read_at,
+});
+
+const countUnseen = (recipientId: string) => prisma.notification.count({ where: { recipient_id: recipientId, seen_at: null } });
+
+/** The 20 newest own rows and the count of unseen rows: two queries, no query for each row (D09). */
+export async function listNotifications(sub: string): Promise<ResponseNotificationListDTO> {
+    const recipientId = await requireRecipient(sub);
+    const [rows, unseenCount] = await Promise.all([
+        prisma.notification.findMany({ where: { recipient_id: recipientId }, select: ITEM_SELECT, orderBy: { id: "desc" }, take: NOTIFICATION_LIST_MAX }),
+        countUnseen(recipientId),
+    ]);
+    return { items: rows.map(toItem), unseen_count: unseenCount };
+}
+
+/** Mark own unseen rows up to `up_to_id` as seen (AC29, AC30). One guarded write, so two parallel calls end in the same state. */
+export async function markNotificationsSeen(sub: string, body: RequestNotificationSeenDTO): Promise<ResponseNotificationSeenDTO> {
+    const recipientId = await requireRecipient(sub);
+    await prisma.notification.updateMany({
+        where: { recipient_id: recipientId, seen_at: null, id: { lte: body.up_to_id } },
+        data: { seen_at: new Date() },
+    });
+    return { unseen_count: await countUnseen(recipientId) };
+}
+
+/**
+ * Mark one own row as read, and as seen when it was not (BR13). The marks only move forward: each write is guarded by a null check,
+ * so a second read changes nothing. The two writes run in one transaction (the CHECK `notifications_read_after_seen` holds at commit).
+ * A missing row and a row of another person give the same 404 (BR18).
+ */
+export async function markNotificationRead(sub: string, id: number): Promise<ResponseNotificationDTO> {
+    const recipientId = await requireRecipient(sub);
+    const now = new Date();
+    await prisma.$transaction([
+        prisma.notification.updateMany({ where: { id, recipient_id: recipientId, seen_at: null }, data: { seen_at: now } }),
+        prisma.notification.updateMany({ where: { id, recipient_id: recipientId, read_at: null }, data: { read_at: now } }),
+    ]);
+    const row = await prisma.notification.findFirst({ where: { id, recipient_id: recipientId }, select: ITEM_SELECT });
+    if (!row) throw notificationNotFound();
+    return toItem(row);
 }
