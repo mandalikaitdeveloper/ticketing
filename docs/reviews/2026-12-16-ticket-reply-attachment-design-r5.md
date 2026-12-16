@@ -35,3 +35,5 @@ Fixed in `99c7e9c`:
 - F2 accepted: the presigned GET forces `response-cache-control: private, no-store` (S3 GetObject override), in BR19, `api.md`, `flow.md`, ADR 0014 decision 5, AC37, AC58. Marked [Likely] until the plan proves the Bun presign override against the test bucket.
 
 Result: REVISE at `b60e507` with the review cap reached. Both findings are fixed; the user decides whether the DESIGN review closes (orchestrator stop rule).
+
+User decision (2026-12-16): lift the review cap for the S3 DESIGN review and continue until APPROVED ("sampe approved").
