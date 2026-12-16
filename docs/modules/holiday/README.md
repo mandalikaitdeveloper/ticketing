@@ -194,7 +194,7 @@ Written by `ARC`, 2026-12-16. Each row names the rule ID of the choice.
 
 ## Delta to module-level docs
 
-The slice rule of the parallel run forbids edits outside this folder, the category folder, ADR 0017, the plan, the review records, and the PRD rows. The `ARC` records step applies each change below after the slice merges. 
+The slice rule of the parallel run forbids edits outside this folder, the category folder, ADR 0017, the plan, the review records, and the PRD rows. The `ARC` records step applies each change below after the slice merges.
 
 | # | File | Section | Exact change |
 |---|---|---|---|

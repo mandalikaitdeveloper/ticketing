@@ -172,7 +172,7 @@ Written by `ARC`, 2026-12-16. Each row names the rule ID of the choice.
 
 ## Delta to module-level docs
 
-The `ARC` records step applies each change after the slice merges. 
+The `ARC` records step applies each change after the slice merges.
 
 | # | File | Section | Exact change |
 |---|---|---|---|
