@@ -217,6 +217,12 @@ enum TicketChangeType {
   rejected
   reclassified
   reprioritized
+  started
+  info_requested
+  answered
+  resolved
+  reopened
+  closed
 }
 
 enum TicketAttachmentKind {
@@ -230,6 +236,13 @@ enum TicketSenderRole {
   requester
   it_staff
   it_admin
+}
+
+enum TicketReplyKind {
+  reply
+  question
+  solution
+  explanation
 }
 
 enum StorageCleanupReason {
@@ -265,23 +278,28 @@ enum NotificationAudience {
 /// CHECK tickets_request_hash_format.
 /// Hand SQL (migration ticket_assignment): CHECK tickets_assignment_complete
 /// (num_nulls(assignee_id, priority, target_at) IN (0, 3)).
+/// Hand SQL (migration ticket_work_close): CHECK tickets_waiting_since_status, tickets_resolved_pair, tickets_resolved_status, tickets_close_after_resolve.
 model Ticket {
-  number          Int             @id @default(autoincrement())
-  requester_id    String
-  department_id   String?
-  category_id     String
-  assignee_id     String?
-  type            TicketType
-  title           String          @db.VarChar(120)
-  description     String          @db.VarChar(4000)
-  status          TicketStatus    @default(new)
-  priority        TicketPriority?
-  target_at       DateTime?
-  version         Int             @default(1)
-  idempotency_key String          @db.Uuid
-  request_hash    String          @db.VarChar(64)
-  created_at      DateTime        @default(now())
-  updated_at      DateTime        @updatedAt
+  number             Int             @id @default(autoincrement())
+  requester_id       String
+  department_id      String?
+  category_id        String
+  assignee_id        String?
+  type               TicketType
+  title              String          @db.VarChar(120)
+  description        String          @db.VarChar(4000)
+  status             TicketStatus    @default(new)
+  priority           TicketPriority?
+  target_at          DateTime?
+  waiting_since      DateTime?
+  resolved_at        DateTime?
+  close_allowed_at   DateTime?
+  first_responded_at DateTime?
+  version            Int             @default(1)
+  idempotency_key    String          @db.Uuid
+  request_hash       String          @db.VarChar(64)
+  created_at         DateTime        @default(now())
+  updated_at         DateTime        @updatedAt
 
   requester     Person             @relation("TicketRequester", fields: [requester_id], references: [id], onDelete: Restrict)
   assignee      Person?            @relation("TicketAssignee", fields: [assignee_id], references: [id], onDelete: Restrict)
@@ -372,11 +390,13 @@ model Holiday {
 /// Hand SQL (migration ticket_reply_attachment): CHECK ticket_replies_version_min,
 /// CHECK ticket_replies_body_not_blank, CHECK ticket_replies_body_deleted_pair,
 /// CHECK ticket_replies_request_hash_format.
+/// Hand SQL (migration ticket_work_close): CHECK ticket_replies_kind_sender, ticket_replies_delete_scope.
 model TicketReply {
   id              String           @id @default(uuid())
   ticket_number   Int
   sender_id       String
   sender_role     TicketSenderRole
+  kind            TicketReplyKind  @default(reply)
   body            String?          @db.VarChar(2000)
   version         Int
   idempotency_key String           @db.Uuid

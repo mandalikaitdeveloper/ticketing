@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TicketSenderRoleEnumSchema } from "../../enums.js";
+import { TicketReplyKindEnumSchema, TicketSenderRoleEnumSchema } from "../../enums.js";
 import { zDate, zQueryNumber } from "../../lib/boundary.js";
 import { rejectUnknownKey } from "../../lib/list-query.js";
 import { ParamTicketSchema, ResponseTicketAttachmentSchema, TICKET_ATTACHMENT_MAX_FILES } from "../ticket.schema.js";
@@ -50,6 +50,8 @@ const ReplyShape = z.object({
   id: z.string(),
   sender: z.object({ name: z.string() }).strict(),
   sender_role: TicketSenderRoleEnumSchema,
+  // BR15: a question, a solution, or an explanation marks a work step.
+  kind: TicketReplyKindEnumSchema,
   body: z.string().nullable(),
   created_at: zDate,
   deleted_at: zDate.nullable(),
