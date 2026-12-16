@@ -4,7 +4,10 @@ One permission model, enforced twice: the **backend is the security boundary** (
 the **frontend is UX** (hide what the user cannot do; `frontend-auth`). Both read the same registry.
 
 ```
-ERP-FLAMBOYAN registry + Jabatan editor     ← owns the keys and who holds them (ADR 0007)
+docs/integration/ticketing-permissions.json  ← the Ticketing keys, generated from CATALOG (ADR 0011)
+        │  uploaded by the ERP admin
+        ▼
+ERP-FLAMBOYAN app catalog + Jabatan editor  ← who holds each key (ERP ADR 0006)
         │  ID token claim `app_permissions`
         ▼
 SsoSession.permissions (snapshot)  →  access token `perms`
@@ -21,22 +24,23 @@ packages/shared/src/rbac/permissions.ts      ← Ticketing copy of the keys (CAT
 ```ts
 const CATALOG = {
   ticketing: {
-    activityLogRead: { key: "ticketing:activity-log:read", description: "Lihat log aktivitas" },
-    integrationRead: { key: "ticketing:integration:read", description: "Lihat client & API key integrasi" },
+    activityLogRead: { key: "ticketing:activity-log:read", description: "Lihat log aktivitas", group: "Log Aktivitas" },
+    integrationRead: { key: "ticketing:integration:read", description: "Lihat client & API key integrasi", group: "Integrasi" },
     // ...
   },
 } as const;
 
 export const PERMISSIONS;                 // PERMISSIONS.ticketing.activityLogRead === "ticketing:activity-log:read"
 export type PermissionKey;                // union of every key
-export function getAllPermissions();      // [{ key, description, module, group? }]
+export function getAllPermissions();      // [{ key, description, module, group }]
 export function getAllPermissionKeys();
 ```
 
 - Keys are flat and colon-namespaced: `ticketing:<feature>:<action>`.
 - Never invent a key outside the registry. The `PermissionKey` type blocks raw strings on both sides.
-- The ERP registry must hold the same keys (ERP BR18). A key that only Ticketing knows is never in an
-  ID token, so no user can use it.
+- The ERP app catalog must hold the same keys: regenerate `docs/integration/ticketing-permissions.json`
+  (`bun run --cwd packages/shared manifest`), and the ERP admin uploads it. A key that only Ticketing
+  knows is never in an ID token, so no user can use it.
 - Tests: `packages/shared/src/rbac/permissions.test.ts` (unique keys, flat leaves).
 
 ## Who grants a key
@@ -56,7 +60,7 @@ back-channel logout.
 
 ## Checklist for a new gated feature (backend side)
 
-- [ ] Keys in `CATALOG` and in the ERP registry (read, create/update or write, delete, and a key per sensitive action).
+- [ ] Keys in `CATALOG` with a `group`, and the regenerated ERP manifest (read, create/update or write, delete, and a key per sensitive action).
 - [ ] `requirePerm` on every route, sub-routes included (preview, status, export, report, actions).
       S01 exceptions: authenticated-only under `me/`, SSO protocol under `modules/auth/` (`../SKILL.md`).
 - [ ] Keys written in `docs/modules/<module>/api.md` before the BE and FE tracks start.

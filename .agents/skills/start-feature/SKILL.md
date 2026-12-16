@@ -122,9 +122,9 @@ Do not create a new branch.
   1. Point `.env` `DATABASE_URL` at a development database for this worktree, for example
      `ticketing_<short-name>` (`createdb` asks). Never leave it on your own development
      database: the Prisma CLI reads only `.env` (`apps/api/prisma.config.ts:3`).
-  2. Point `.env.test` `DATABASE_URL` at a `_test` database for this worktree, and set its own
-     `REDIS_DB`. The two `DATABASE_URL` values must differ:
-     `apps/api/src/test/test-environment.ts:18-24` refuses equal targets.
+  2. Point `.env.test` `DATABASE_URL` at a `ticketing…_test` database for this worktree, and set its
+     own non-blank `REDIS_DB`. The two `DATABASE_URL` values must differ: `assertTestEnvironment` (`apps/api/src/test/test-environment.ts`) refuses
+     equal targets, another name, and a blank index.
   3. Run `bunx prisma generate` in `apps/api` before the first type check [Likely].
   4. Migrate both worktree databases from `apps/api`: `env DATABASE_URL=<dev url> bunx prisma migrate deploy`,
      then the same with the test URL. Do not use `bun run test:setup` here: it always targets

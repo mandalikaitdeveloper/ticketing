@@ -53,8 +53,8 @@ tests on in-memory ts-morph projects).
 `bun test` forces `NODE_ENV=test` and loads `apps/api/.env.test` on top of `.env` (Bun built-in).
 `bunfig.toml` preloads `src/test/preload.ts`:
 - `assertCurrentTestEnvironment()` (`src/test/test-environment.ts`) refuses to run unless the
-  database name contains `_test`, differs from the development database, and `REDIS_DB` differs
-  from development.
+  database name matches `ticketing…_test`, differs from the development database, and `REDIS_DB`
+  is set (not blank) and differs from development.
 - `resetDatabase()` (real deletes, children before parents) and `flushRedis()` run before and
   after the run. `resetDatabase()` seeds nothing; `TEST_SUPERADMIN_ID` and `TEST_STAFF_ID` are
   fixed `sub` values (`src/test/setup.ts`).

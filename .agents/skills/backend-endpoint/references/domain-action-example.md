@@ -7,7 +7,7 @@ activity log only for the first success (S02).
 
 This is an example. Ticketing has no replenishment-plan module yet (`docs/product-context.md` →
 Implementation Status). No Ticketing reference yet; follow the template. The names `replenishment-plan`,
-`stock-position`, and the permission key are example names; a real key needs the ERP registry first.
+`stock-position`, and the permission key are example names; a real key also goes into the regenerated ERP manifest (ADR 0011).
 
 ## Contract (`@ticketing/shared` base schema, derived inline in the route)
 

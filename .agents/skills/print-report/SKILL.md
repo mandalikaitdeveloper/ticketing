@@ -53,7 +53,7 @@ Both tracks depend on these. The `contract` task commits them before the `fe` ta
 | Response | `ResponseTableReportSchema` → `{ title, columns[{key,label}], rows, total }` | Cells: string, finite number, boolean, null. `total === rows.length`. Row keys equal column keys |
 | Dataset schema | `Request<Prefix>ReportSchema`, `Response<Prefix>ReportSchema`, `<X>_REPORT_COLUMN_KEYS` in the module's shared schema | Example dataset: the `replenishment-plan` list (UI: "Rencana Replenishment"); No Ticketing reference yet; follow the template. Column keys are a `z.enum` (D05) |
 | Document print data | `Response<X>PrintDataSchema` in the module's shared schema | Example: `ResponseReplenishmentPlanPrintDataSchema` |
-| Permission keys | `packages/shared/src/rbac/permissions.ts` | Report: the dataset read key, or a dedicated `*:export` key. Document: a dedicated `*:print` key (example: `ticketing:replenishment-plan:print`; a real key needs the ERP registry first) |
+| Permission keys | `packages/shared/src/rbac/permissions.ts` | Report: the dataset read key, or a dedicated `*:export` key. Document: a dedicated `*:print` key (example: `ticketing:replenishment-plan:print`; a real key also goes into the regenerated ERP manifest (ADR 0011)) |
 | Error texts | `src/lib/table-report.ts` | 400 `Data terlalu besar. Persempit filter; maksimal 50.000 baris.` · 409 `Pilihan data berubah. Refresh dan pilih ulang.` · 413 `Report body exceeds 16 MiB.` |
 
 Contract-lock order:

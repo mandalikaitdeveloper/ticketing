@@ -120,7 +120,7 @@ export async function enqueueXSheetSync(payload: XSheetRecordSyncJobDTO): Promis
 | `GET /sheet/resync-all/status` | read key | 200 / 404 | `{ jobId, state, synced, total, percent }`; `waiting` maps to `queued` |
 
 Mount `sheetRoute` at `/sheet` in the module route before `/:slug` routes. Every route has its own
-`requirePerm` (S01). Write key example: `ticketing:distribution-center:write` (a real key needs the ERP registry first).
+`requirePerm` (S01). Write key example: `ticketing:distribution-center:write` (a real key also goes into the regenerated ERP manifest (ADR 0011)).
 
 ## Tests
 

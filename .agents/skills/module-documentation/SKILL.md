@@ -80,7 +80,7 @@ create a module folder.
 10. **Never fabricate.** Read the source before you write a fact. An unknown value is
     `TBD <!-- verify -->`.
     Before you write a status code, read the route `validate(...)` status and the schema strictness (L106).
-11. **Runbook steps pass the API.** A step that tells an operator to run an Ticketing action must pass
+11. **Runbook steps pass the API.** A step that tells an operator to run a Ticketing action must pass
     that action's validators. Read them before you write the step (L046).
 
 ## Sources — read before writing

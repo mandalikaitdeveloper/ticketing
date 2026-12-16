@@ -116,8 +116,9 @@ fix or document each advisory in the PR (G15).
 
 ## Fraud and integrity (S09–S19)
 
-Ticketing holds, or will hold, stock positions, replenishment plans, and demand forecast values (the
-modules do not exist yet). A staff member or an API client can try to read or change them. Each rule below closes one class of fraud or error. Every module
+The examples below use stock positions, replenishment plans, and demand forecasts from the
+template these rules came from; Ticketing has none of them. The same rules apply to tickets,
+approvals, and assignments. A staff member or an API client can try to read or change them. Each rule below closes one class of fraud or error. Every module
 README lists its own abuse cases; T11 turns each one into a test.
 
 ## S09 — Tenant isolation: not applicable
@@ -219,7 +220,7 @@ quantity; a second reversal → 409; a posting outside the period window → 400
 
 **Pattern.**
 - One permission key per sensitive action (for example `ticketing:replenishment-plan:approve`,
-  `ticketing:replenishment-plan:release`; a real key needs the ERP registry first), never a generic `write`.
+  `ticketing:replenishment-plan:release`; a real key also goes into the regenerated ERP manifest (ADR 0011)), never a generic `write`.
 - A required `reason` on reversals, corrections, and cancellations.
 - The service blocks self-decisions: `if (actor.email === plan.created_by) throw approvalActorInvalid(...)`.
 - Ticketing has no role or position assignment: permissions come from the ERP ID token (ADR 0007).

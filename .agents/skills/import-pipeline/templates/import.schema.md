@@ -108,4 +108,4 @@ export type <X>ImportJobPayloadDTO = z.infer<typeof <X>ImportJobPayloadSchema>;
 ```
 
 The permission key goes in `packages/shared/src/rbac/permissions.ts`, for example
-`<scope>Import: { key: "ticketing:<scope>:import", description: "Import CSV <scope>" }` (example key; a real key needs the ERP registry first).
+`<scope>Import: { key: "ticketing:<scope>:import", description: "Import CSV <scope>", group: "<Group>" }` (example key; a real key also goes into the regenerated ERP manifest (ADR 0011)).

@@ -43,16 +43,18 @@ Ticketing has no global lookup read route. Add a row to the S01 catalog before y
 ## Add a permission (checklist A)
 
 1. Add the key to `CATALOG` in `packages/shared/src/rbac/permissions.ts`:
-   `<leaf>: { key: "<module>:<feature>:<action>", description: "<Indonesian label>" }` (add
-   `group` when the module groups its keys in the UI).
+   `<leaf>: { key: "<module>:<feature>:<action>", description: "<Indonesian label>", group: "<Indonesian group>" }`.
+   Every leaf has a `group`: the ERP manifest refuses a key without one (ADR 0011 item 2).
 2. Key format: flat, colon-namespaced, lowercase (`ticketing:activity-log:read`). The Ticketing keys start
    with `ticketing:`. No wildcards, no hierarchy.
 3. The type `PermissionKey` now includes it; `requirePerm` and the frontend `PERMISSIONS` accept it.
 4. Run the registry tests: `bun run --cwd packages/shared test` (`rbac/permissions.test.ts`).
-5. **The ERP registry comes first (ADR 0007).** Permissions come from the ERP ID token
-   (`app_permissions`). Add the same key to the ERP registry before Ticketing uses it. An admin then
-   grants the key in the ERP Jabatan editor. Ticketing has no endpoint, seed, or screen that grants a
-   key. System accounts (`is_system`) bypass every check and need no grant.
+5. **Regenerate the ERP manifest (ADR 0011 item 2).** Permissions come from the ERP ID token
+   (`app_permissions`). Run `bun run --cwd packages/shared manifest` and commit
+   `docs/integration/ticketing-permissions.json`; `sso-manifest.test.ts` fails until the file
+   matches. After the deploy, the ERP admin uploads the file and grants the key to a Jabatan.
+   Ticketing has no endpoint, seed, or screen that grants a key. System accounts (`is_system`)
+   bypass every check and need no grant.
 6. Lock the key in the module docs (`docs/modules/<module>/api.md`) before the BE and FE tracks start.
 
 ## Gate an endpoint (checklist B)
@@ -98,6 +100,6 @@ Tokens come from `createSessionToken(...)` (`src/test/helpers/session.ts`). It c
 | 403 test token with `is_system: true` | The test gets 200, or passes for the wrong reason | 403 tokens are always `is_system: false` |
 | Scope check returns 403 | Confirms that the id exists | Return 404 |
 | Key typed as a raw string outside the registry | Does not compile (`PermissionKey`), or users with real keys lose access | Add the key to `CATALOG` first |
-| A new key that the ERP registry does not hold | No user can get the key, because the ID token never carries it | ERP registry first (ADR 0007) |
+| A new key that is not in the uploaded ERP manifest | No user can get the key, because the ID token never carries it | Regenerate the manifest; the ERP admin uploads it (ADR 0011) |
 | Actor taken from the request body | A user acts as someone else | `(c.get("user") as RequestUser).email` / `.id` |
 | Permission checked only in the frontend | The API is open to any client | The backend `requirePerm` is the boundary |

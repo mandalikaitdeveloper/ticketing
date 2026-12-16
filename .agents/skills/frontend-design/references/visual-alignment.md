@@ -1,6 +1,6 @@
 # Visual alignment with Fiori
 
-What the Ticketing takes from the Fiori visual foundations, and what it keeps. `docs/DESIGN.md` and
+What Ticketing takes from the Fiori visual foundations, and what it keeps. `docs/DESIGN.md` and
 `apps/web/src/styles.css` stay the authority for values. `frontend-ui` →
 `references/design-tokens.md` lists the tokens.
 
@@ -47,7 +47,7 @@ What the Ticketing takes from the Fiori visual foundations, and what it keeps. `
 
 ### Breakpoints (DS-L07)
 
-The Ticketing uses the Tailwind breakpoints. They win. The Fiori sizes are a reference only and do
+Ticketing uses the Tailwind breakpoints. They win. The Fiori sizes are a reference only and do
 not match them exactly.
 
 | Ticketing breakpoint | Width | Nearest Fiori size |

@@ -37,7 +37,7 @@ Use this pattern when users repeatedly enter a quantity and save a draft.
 [SAP Fiori UI Element States](https://www.sap.com/design-system/fiori-design-web/v1-154/foundations/best-practices/ui-elements/ui-element-states) guides initial focus.
 [SAP Fiori Dialog](https://www.sap.com/design-system/fiori-design-web/v1-154/ui-elements/dialog) guides the primary action.
 [Fiori Form Field Validation](https://www.sap.com/design-system/fiori-design-web/v1-154/ui-elements/form-field-validation) describes Enter for validation in S/4HANA.
-Enter to save from this field is an Ticketing adaptation for fast draft entry.
+Enter to save from this field is a Ticketing adaptation for fast draft entry.
 
 ## Form structure
 

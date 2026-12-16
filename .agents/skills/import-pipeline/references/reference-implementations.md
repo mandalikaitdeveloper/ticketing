@@ -27,7 +27,7 @@ Backend:
 4. **State values.** Map BullMQ states to 4 values (`queued`, `active`, `completed`, `failed`).
 5. **`failedReason`.** Return a fixed message, never `job.failedReason` raw (E04).
 6. **Permission keys.** One key on all four routes; use `PERMISSIONS.*`, not string literals.
-   A real key needs the ERP registry first.
+   A real key also goes into the regenerated ERP manifest (ADR 0011).
 7. **Size status.** Use `GetUploadedFile(c, 413)`, so a size error returns 413.
 8. **Result retention (J10).** No import writes its result to Postgres. Add a result table when
    users need the result later.

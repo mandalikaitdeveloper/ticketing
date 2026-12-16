@@ -21,7 +21,7 @@ new screens and to screens a change touches. An old screen that differs goes to
 
 ## What stays Ticketing
 
-Fiori gives the patterns. The Ticketing keeps its identity. Never change these to match Fiori:
+Fiori gives the patterns. Ticketing keeps its identity. Never change these to match Fiori:
 
 - Poppins is the only font (DS-T01). The operational blue palette stays (DS-C01–C07).
 - shadcn/ui primitives in `src/components/ui/` are the only component layer (DS-N01–N05).
@@ -47,7 +47,7 @@ Do these in order. State each decision in one line in the module `ui.md` or the 
 6. **Define the states:** the empty cases, loading, error, busy, and the confirmations
    (DS-M01–M06).
 7. **Write the UI text** with `references/ux-writing.md` (DS-W01–W05).
-8. **Map each part to an Ticketing block** (`references/component-map.md`). A missing block follows
+8. **Map each part to a Ticketing block** (`references/component-map.md`). A missing block follows
    DS-N04.
 9. **Record it.** Write the screen in `docs/modules/<module>/ui.md` with a `wireframe` block
    (`module-documentation`). Render options with `design-board` when the user must compare.
@@ -153,7 +153,7 @@ Short form of the binding rules. The reference files hold the detail.
 - [ ] The message channel fits the situation; confirmations only where data is lost (DS-M01–M03).
 - [ ] Required marks from the wrapper; controls chosen by option count (DS-O01, DS-O02).
 - [ ] UI text uses the standard action labels and message patterns (DS-W01–W05).
-- [ ] Every part maps to an Ticketing block; no UI5 control and no new UI kit (DS-N04).
+- [ ] Every part maps to a Ticketing block; no UI5 control and no new UI kit (DS-N04).
 - [ ] No visual target applied in a feature file.
 - [ ] The decisions are recorded in `ui.md` or the plan; a Fast-tier change states them in its
       change report.

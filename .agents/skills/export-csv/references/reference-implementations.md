@@ -11,7 +11,7 @@
 | Shared report contract | No Ticketing reference yet; follow the template (`templates/export.schema.md`) | Generic union + strict per-dataset query; no paging fields. `packages/shared/src/report/` does not exist yet |
 | BE service, controller, route | No Ticketing reference yet; follow the template | For the module layout and list query, copy `apps/api/src/modules/application/activity-log/` |
 | BE `csvResponse` | `apps/api/src/lib/api.response.ts` | `text/csv; charset=utf-8` and `Content-Disposition` |
-| BE with a dedicated export key | No Ticketing reference yet; follow the template | Add the key to `packages/shared/src/rbac/permissions.ts`; a real key needs the ERP registry first |
+| BE with a dedicated export key | No Ticketing reference yet; follow the template | Add the key to `packages/shared/src/rbac/permissions.ts`; a real key also goes into the regenerated ERP manifest (ADR 0011) |
 | BE with a reversible escape | No Ticketing reference yet; follow the template | A reversible marker keeps a formula-like cell importable |
 | FE `apiFetchBlob` | `apps/web/src/lib/api.ts` | Returns a `Blob`, throws `ApiClientError` |
 | FE report buttons | `apps/web/src/components/ui/table/report-actions.tsx` | `GenericReportActions` |

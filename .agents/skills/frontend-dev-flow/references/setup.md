@@ -99,7 +99,7 @@ and flushes Radix timers after each test. Component and hook tests declare
 | `VITE_API_URL` | browser | Backend origin; empty in dev means same-origin through the proxy |
 | `VITE_API_PREFIX` | browser | `/api/app` (auth lives at `/api/auth`) |
 | `API_URL` | server | Absolute backend origin for SSR fetches (`backendOrigin()`) |
-| `VITE_GOOGLE_FG_SHEET_URL`, `VITE_GOOGLE_RM_SHEET_URL` | browser | Public sheet links |
+| `VITE_BRAND_NAME` | browser | Brand of this deployment; empty → `Ticketing` |
 
 Every `VITE_*` value ships in the client bundle (FS05). Tests must not depend on real env
 values; stub them with `vi.stubEnv` (`frontend-testing`).

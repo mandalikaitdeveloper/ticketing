@@ -1,4 +1,4 @@
-# Long-Running Jobs — Ticketing Runs, Large Exports, Progress
+# Long-Running Jobs — Planning Runs, Large Exports, Progress
 
 A request that would run longer than a few seconds, or that the user may start twice, becomes a
 job with a status endpoint. The import pipeline has its own skill (`import-pipeline`).

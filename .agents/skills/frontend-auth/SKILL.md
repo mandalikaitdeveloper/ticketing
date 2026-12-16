@@ -89,9 +89,10 @@ Backend: authenticate (token + live session) → requirePerm("ticketing:module:a
 1. The backend owner adds the key to `CATALOG` in `packages/shared/src/rbac/permissions.ts`
    (`backend-auth`). Never invent a key outside the registry: the API rejects unregistered keys
    (422) and `PermissionKey` does not compile them.
-2. Add the key to the ERP registry first (ADR 0007). Permissions come from the ERP ID token
-   (`app_permissions`). An admin grants the key in the ERP Jabatan editor, not in Ticketing. Ticketing has
-   no endpoint to grant a key.
+2. The backend owner regenerates the ERP manifest (`bun run --cwd packages/shared manifest`, ADR 0011).
+   Permissions come from the ERP ID token (`app_permissions`). After the ERP admin uploads the
+   manifest, an admin grants the key in the ERP Jabatan editor, not in Ticketing. Ticketing has no
+   endpoint to grant a key.
 3. Use the key as `PERMISSIONS.<module>.<camelKey>` in the route guard, `<Can>`, and the
    sidebar item.
 

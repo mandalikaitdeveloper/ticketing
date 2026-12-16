@@ -13,7 +13,7 @@ Fiori rule does not transfer. Binding rules: `docs/DESIGN.md` → DS-W01–W05.
 - State the fix, not only the problem. Never blame the user.
 - Write short, active sentences. No slang, humor, or exclamation marks.
 - Use the direct command form. Avoid "Mohon" and "Silakan" (existing uses are old debt).
-- Keep abbreviations to the domain terms users already know (SKU, Ticketing). Never "Qty" or "Jml".
+- Keep abbreviations to the domain terms users already know (IT, SSO, ERP). Never "Qty" or "Jml".
 - Leave room for longer text. Never size a control to the exact width of its label.
 
 ## Casing and punctuation

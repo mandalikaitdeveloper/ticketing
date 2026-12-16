@@ -52,7 +52,7 @@ apps/api/
 
 | File | Holds |
 |---|---|
-| `env.ts` | `cleanEnv(process.env, {...})` (envalid). Required: `DATABASE_URL`, `PASETO_LOCAL_KEY` (64 hex chars). Defaults for the rest. Exports `env` (+ `isDevelopment`, `isProduction`, `isTest`) and `corsConfig` |
+| `env.ts` | `cleanEnv(process.env, {...})` (envalid). Required: `DATABASE_URL`, `PASETO_LOCAL_KEY` (64 hex chars), `REDIS_DB` (a whole number of at least 0; no default, ADR 0011 item 9). Defaults for the rest. Exports `env` (+ `isDevelopment`, `isProduction`, `isTest`) and `corsConfig` |
 | `prisma.ts` | `pg` Pool → `PrismaPg` adapter → `prisma` (default export) and `advisoryLockPrisma` (separate pool, max 5); `initializeDatabase`, `closeDatabase` |
 | `redis.ts` | `redisClient` (ioredis, `REDIS_HOST/PORT/PASSWORD/DB`), alias `redis`; `closeRedisConnection` |
 | `queue.ts` | `bullConnection` (Redis options for BullMQ) and `QUEUES` (names, `test-` prefix in tests) |

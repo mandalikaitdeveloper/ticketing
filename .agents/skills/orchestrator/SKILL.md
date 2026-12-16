@@ -85,8 +85,7 @@ Also in O3, while the user is present:
 1. Create two Postgres databases per `contract` and `be` track from `Environment per track`
    (`createdb` asks): a development database `ticketing_<name>_<track>` for the worktree
    `.env`, and a test database `ticketing_<name>_<track>_test` for its `.env.test`. The test
-   name must contain `_test`: the guard in `apps/api/src/test/test-environment.ts:15-17`
-   refuses other names. Workers cannot run `createdb`. An `fe` track that runs only Vitest
+   name must match `ticketing…_test`: `assertTestEnvironment` (`apps/api/src/test/test-environment.ts`) refuses other names. Workers cannot run `createdb`. An `fe` track that runs only Vitest
    needs no database and no Redis index.
 2. Assign one test slot (one database and one `REDIS_DB` index) per owner. Write the table of
    slots in `Environment per track`: owner, database, `REDIS_DB`, command scope. Never give one
@@ -165,7 +164,7 @@ Worktree environment (each `be` worktree here; the feature worktree before O4 wi
 3. In `.env.test`, set `DATABASE_URL` to the track test database
    (`ticketing_<name>_<track>_test`) and `REDIS_DB` to the track index. The two
    `DATABASE_URL` values must differ: the guard refuses a test target with the same host,
-   port, and database as `.env` (`apps/api/src/test/test-environment.ts:18-24`). The API reads
+   port, and database as `.env` (`assertTestEnvironment` (`apps/api/src/test/test-environment.ts`)). The API reads
    Redis from `REDIS_HOST`, `REDIS_PORT`, and `REDIS_DB` (`apps/api/src/config/env.ts`); it has
    no `REDIS_URL`. Give `.env` and `.env.test` different `REDIS_DB` indexes; the test guard refuses equal ones (L123).
 4. An exported variable wins over the `.env` files. So also set the values on each command:

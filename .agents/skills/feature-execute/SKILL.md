@@ -63,9 +63,9 @@ mode skips this check.
    (`pg_isready && redis-cli ping`). Check these targets before any runner or Prisma command:
    - `apps/api/.env` and `apps/api/.env.test` exist in this worktree (both are gitignored; copy
      them from the main checkout).
-   - `bun test` loads `.env.test` on top of `.env`. Its `DATABASE_URL` names a database with
-     `_test` in the name and differs from the `.env` `DATABASE_URL`. Its `REDIS_DB` differs
-     from the `.env` value. `apps/api/src/test/test-environment.ts:15-31` refuses other targets.
+   - `bun test` loads `.env.test` on top of `.env`. Its `DATABASE_URL` names a `ticketing…_test`
+     database and differs from the `.env` `DATABASE_URL`. Its `REDIS_DB` is set and differs
+     from the `.env` value. `assertTestEnvironment` (`apps/api/src/test/test-environment.ts`) refuses other targets.
    - In a track worktree, the `.env` `DATABASE_URL` names the track development database
      (`ticketing_<name>_<track>`), never the developer's own development database
      (`orchestrator` O5, "Worktree environment").

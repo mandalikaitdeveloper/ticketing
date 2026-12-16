@@ -11,7 +11,7 @@
 // - migrate: `prisma migrate status` against the development database (an exported DATABASE_URL
 //   wins, else apps/api/.env) and the test database (apps/api/.env.test). Prisma CLI never reads
 //   .env.test by itself, so the script passes the URL explicitly.
-// - test, migration-test: an exported DATABASE_URL that is not a `_test` database is removed for
+// - test, migration-test: an exported DATABASE_URL that is not a `ticketing…_test` database is removed for
 //   the step, so Bun loads apps/api/.env.test. src/test/preload.ts still refuses a non-test target.
 
 import { existsSync, readFileSync } from "node:fs";
@@ -97,11 +97,11 @@ const envFileValue = (file: string, key: string): string | null => {
     return value.length > 0 ? value : null;
 };
 
-/** True when the URL names a database whose name contains `_test` (src/test/test-environment.ts). */
+/** True when the URL names a `ticketing…_test` database, the rule of src/test/test-environment.ts (ADR 0011 item 4). */
 const isTestDatabase = (url: string): boolean => {
     try {
         const parsed = new URL(url);
-        return /^postgres(?:ql)?:$/.test(parsed.protocol) && /_test(?:$|_)/.test(parsed.pathname);
+        return /^postgres(?:ql)?:$/.test(parsed.protocol) && /^\/ticketing(?:_[a-z0-9]+)*_test(?:_[a-z0-9]+)*$/.test(parsed.pathname);
     } catch {
         return false;
     }
@@ -143,7 +143,7 @@ const migrateCommands = (): Command[] | string => {
     const development = developmentDatabaseUrl();
     const test = testDatabaseUrl();
     if (!development && !test) return "no DATABASE_URL (exported, apps/api/.env, or apps/api/.env.test)";
-    if (test && !isTestDatabase(test)) return `apps/api/.env.test DATABASE_URL must name a _test database (found ${databaseName(test)})`;
+    if (test && !isTestDatabase(test)) return `apps/api/.env.test DATABASE_URL must name a ticketing…_test database (found ${databaseName(test)})`;
     if (development) {
         commands.push({
             argv: ["bunx", "prisma", "migrate", "status"],

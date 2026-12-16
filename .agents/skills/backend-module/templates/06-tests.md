@@ -147,7 +147,7 @@ describe("/api/app/distribution-centers", () => {
 });
 ```
 
-- The keys `ticketing:distribution-center:read` and `ticketing:distribution-center:write` are example keys. A real key needs the ERP registry first (`backend-auth`).
+- The keys `ticketing:distribution-center:read` and `ticketing:distribution-center:write` are example keys. A real key also goes into the regenerated ERP manifest (ADR 0011) (`backend-auth`).
 - Tokens come from `createSessionToken` (`src/test/helpers/session.ts`): it creates the
   `SsoSession` and mints the access token with `fid`. A token without a live session fails
   `authenticate` with 401.
