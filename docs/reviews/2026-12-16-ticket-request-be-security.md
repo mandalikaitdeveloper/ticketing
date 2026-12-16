@@ -4,9 +4,9 @@ Scope: apps/api (module `ticket/`, `middleware/permission.ts` `requireRole`, `ap
 Skill: backend-security-review
 Reviewer: claude:claude-sonnet-5-5 (BE executor, self-review of the builder; the CODE review by another model family follows)
 Base: 612c8cb (S1 BE head). Tasks: T7 to T13 (commits 81684a7, 837f80a, d962666, e48a9c2, eaa8142, 88d5285, f154198) and the fix commit of finding F1.
-Findings: none high or medium. One low finding fixed (F1 categories read skipped the person lookup). Four low or note findings accepted (F2 category check before the insert is not locked, F3 title search has no trigram index, F4 history rows keep typed text, F5 no statement-count helper). AB12 is the accepted limit of the global limiter.
-Remediation: F1 fixed test-first (a RED service case and a RED route case, then green). F2 to F5 and AB12 need no code, with the reasons below.
-Re-review: routes re-listed after the F1 fix (7 routes, all with the Requester gate). Affected tests green: `ticket.utils` 33, `ticket.create.service` 23, `ticket.read.service` 24, `ticket.change.service` 33, `ticket.route` 70, `permission` 21, `rate.limit` 17. `check:conventions` 0 error, `check:arch` 15 pass, `typecheck:heap` clean. The final scan result is in the ledger (O7 style) and in the PR body.
+Findings: none high or medium. Two low findings fixed (F1 categories read skipped the person lookup; F6 the BSEC001 scan did not recognize a shared gate array). Four low or note findings accepted (F2 category check before the insert is not locked, F3 title search has no trigram index, F4 history rows keep typed text, F5 no statement-count helper). AB12 is the accepted limit of the global limiter.
+Remediation: F1 fixed test-first (a RED service case and a RED route case, then green). F6 fixed by writing `requirePerm(...)` and `requireRole("requester")` in each route registration. F2 to F5 and AB12 need no code, with the reasons below.
+Re-review: routes re-listed after the F1 fix (7 routes, all with the Requester gate). Affected tests green: `ticket.utils` 33, `ticket.create.service` 23, `ticket.read.service` 24, `ticket.change.service` 33, `ticket.route` 70, `permission` 21, `rate.limit` 17. `check:conventions` 0 error, `check:arch` 15 pass, `typecheck:heap` clean. After commit e6412e5 the scan `bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` printed 7 BSEC001 findings (F6). After the F6 fix (commit "name requirePerm on each route registration") it printed `security-quality: PASS (41 changed files, 1 security scope(s))`. The scan base is 69203aa, so its diff includes the S1 commits until PR #106 merges.
 Status: PASS
 
 ## Routes reviewed: 7
@@ -36,6 +36,8 @@ None.
 
 ### 🟡 Should fix
 **F1 (low, S01, flow.md → Access gate step 6). FIXED.** `GET /tickets/categories` did not read the person row, so a Requester key with no person row got 200 and the other six routes got 403. Risk: low (active category names only), but it broke the written gate. Fix: `listCategories(sub)` calls `requirePerson`; the controller passes the session `sub`. Proof: a RED service case and a RED route case, both green after the fix.
+
+**F6 (low, S01, BSEC001). FIXED.** The first draft of the route file shared one `requesterGate` array through a spread in each registration. The scan reads each registration for the text `requirePerm(` and printed 7 findings. The gate itself worked (tests green), but the machine check could not prove it. Fix: each registration names `requirePerm(PERMISSIONS.ticketing.roleRequester)` and `requireRole("requester")`. The 70 route tests stayed green.
 
 ### Accepted
 **F2 (low, D12, D13). The category check before the insert is not locked.** A category can become inactive between the check and the insert of a first create. The result is one ticket on a just-deactivated category. No invariant breaks: the foreign key `RESTRICT` holds, an edit may keep an inactive category (A7), and a replay skips the check (AC63). Accepted.
