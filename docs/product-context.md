@@ -35,7 +35,9 @@ the user's approval first.
 ERP-FLAMBOYAN is the source of truth for people, divisions, Jabatan, and the Ticketing
 permissions (`docs/architecture/0007-drp-foundation.md`, renamed by `docs/architecture/0011-ticketing-foundation.md`).
 
-- Ticketing has no password login, no local account, and no local role.
+- Ticketing has no password login, no local account, and no stored role. The person directory is a
+  copy of ERP data for the people that hold a Ticketing key. It is not an account. The role comes
+  from the permission keys at each request.
 - A user starts a Ticketing session through the SSO of ERP-FLAMBOYAN (OpenID Connect,
   authorization code with PKCE). Ticketing is its own SSO client in ERP.
 - The session keeps a snapshot of the ERP ID token claims: identity, `is_system`, division
@@ -53,10 +55,9 @@ permissions (`docs/architecture/0007-drp-foundation.md`, renamed by `docs/archit
 | Satellite app | A separate internal app that signs users in through ERP. Ticketing is a satellite app. |
 | Ticket (Tiket) | A problem report or a help request to the IT team. Shown as `TKT-<number>`. |
 | Requester (Pemohon) | An employee outside the IT department who creates a ticket. The mockup used "Pelapor"; do not use that word. |
-| Approver (Penyetuju) | The head of the requester's department, or the backup approver. Approves or rejects access and project requests. Not a role: a person is an approver through the approval record. |
 | IT Staff (Staf IT) | A member of the IT team who works on the tickets assigned to them. |
 | IT Admin (Admin IT) | The IT service manager. Assesses, assigns, and monitors every ticket, and changes the settings. |
-| Request type (Jenis permintaan) | `incident` (Gangguan), `service` (Permintaan layanan), `access` (Permintaan akses), `project` (Permintaan proyek). `access` and `project` need approval. |
+| Request type (Jenis permintaan) | `incident` (Gangguan), `service` (Permintaan layanan), `access` (Permintaan akses), `project` (Permintaan proyek). No type needs approval: every new ticket starts as `new`. |
 | Category (Kategori) | A topic of a ticket, for example Jaringan. The IT Admin adds or deactivates categories. |
 | Priority (Prioritas) | `high` (Tinggi), `medium` (Sedang), `low` (Rendah). Empty ("Belum ditetapkan") until the IT Admin assigns the ticket. |
 | Target time (Target waktu) | The date and time a ticket must be resolved. Stored per ticket. There is no target for the first response. |
@@ -65,7 +66,10 @@ permissions (`docs/architecture/0007-drp-foundation.md`, renamed by `docs/archit
 | Priority drop (Prioritas turun) | After 5 working days without an answer, the priority goes down one level, until `low`. |
 | Bell (Lonceng) | The in-app notification. It is the only notification channel. |
 | IT work calendar (Kalender kerja IT) | A view of the assigned tickets for every user. It shows title, department, IT Staff, status, and dates. |
-| Division | The ERP unit of a person (`erp_division`, a slug). Ticketing maps it to a department for approval. |
+| Division | The ERP unit of a person (`erp_division`, a slug). Ticketing maps each slug to one department. |
+| Department (Departemen) | One department for each ERP division slug. Ticketing creates it at the first login of a person with that slug. It has a slug and a display name that the IT Admin sets. It has no head and no approver. |
+| Person (Orang) | A local record of an ERP account that holds a Ticketing key. Ticketing keys it on the ERP `sub` and updates it at each login. Tickets and assignments point to it. It is the person directory. |
+| Access ended (Akses berakhir) | The mark on a person after ERP ended the session of that person by back-channel logout. The next login clears it. The IT Staff list hides a marked person. |
 | Jabatan | The position of a person in ERP. Ticketing shows it and does not manage it. A Jabatan with `is_system` passes every permission check. |
 | Activity log | Record of the actions in the app. It does not replace a permission check or a business rule. |
 
@@ -73,7 +77,6 @@ permissions (`docs/architecture/0007-drp-foundation.md`, renamed by `docs/archit
 
 | Code | Label | Who acts |
 | --- | --- | --- |
-| `pending_approval` | Menunggu persetujuan | Approver |
 | `new` | Baru | IT Admin, then the assigned IT Staff |
 | `in_progress` | Diproses | IT Staff |
 | `waiting_requester` | Menunggu pemohon | Requester |
@@ -82,7 +85,7 @@ permissions (`docs/architecture/0007-drp-foundation.md`, renamed by `docs/archit
 | `rejected` | Ditolak | Nobody. Read only. |
 | `cancelled` | Dibatalkan | Nobody. Read only. |
 
-The valid transitions are T1–T16 in FRM-IT-03 §VII. The server refuses every other transition.
+The valid transitions are T1–T16 in FRM-IT-03 §VII, with these changes: T1 always ends in `new`, T4 starts only from `new`, and T2, T3, and T16 do not exist. The user removed approval on 2026-12-16 (`docs/modules/department/README.md` → Deviation from FRM-IT-03). Only the IT Admin rejects a ticket (T5). The server refuses every other transition.
 A closed ticket never opens again.
 
 ## Domain Boundaries And Source Of Truth
@@ -98,9 +101,11 @@ change.
 
 ## Authorization And Audit Boundary
 
-The permission keys come from the ERP ID token. The planned keys are: create ticket
-(Requester), IT Staff, and IT Admin. Their final names are set in the auth design. When an
-account holds several keys, the order is IT Admin, IT Staff, then Requester.
+The permission keys come from the ERP ID token. Three role keys give the roles Requester, IT Staff,
+and IT Admin (`docs/modules/department/`, `docs/architecture/0012-person-directory-and-roles.md`).
+When an account holds several role keys, the order is IT Admin, IT Staff, then Requester. An
+account with `is_system` and no role key gets the IT Admin role and never acts as a Requester.
+No key means no role: Ticketing answers 403. The ERP division is not a condition for a role.
 
 The frontend guard is a UX control. The backend stays the authority for authentication,
 authorization, ticket ownership, and every mutation. The IT team does not create tickets.
@@ -122,8 +127,9 @@ The four ERP catalog modules of the DRP foundation are removed.
 
 ### Target domains (no module yet)
 
-- Version 1: tickets, approval, assignment with priority and target time, work and closing,
-  department settings, default targets.
+- Version 1: roles and the person directory, departments (the display name), tickets, assignment
+  with priority and target time, work and closing, default targets. Access and project tickets
+  have no approval step.
 - Version 2: priority drop after 5 working days, close without answer, holidays, bell,
   IT work calendar, new dashboard cards, category settings.
 - Out of scope for both versions: email or WhatsApp notifications, report export, live chat,

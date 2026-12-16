@@ -1,6 +1,6 @@
 # Department — UI
 
-Design rules: `docs/DESIGN.md`. Feature code: `apps/web/src/features/department/` (provisional). Routes: `apps/web/src/app/(application)/` (provisional). QA report (black box per AC): `docs/qa/2026-12-16-ticket-roles-department.md`.
+Design rules: `docs/DESIGN.md`. Technical files: [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Feature code: `apps/web/src/features/department/` (provisional). Routes: `apps/web/src/app/(application)/` (provisional). QA report (black box per AC): `docs/qa/2026-12-16-ticket-roles-department.md`.
 
 This file holds the SA requirements for the screens of slice S1: the Screen flow, the Elements, and the Permission matrix. `ARC` derives `api.md` from the endpoint cells and `data.md` from the data names. The README is the source of the rules (`BRn`) and the examples (`ACn`).
 
@@ -63,7 +63,7 @@ Anda masuk sebagai <peran> @muted
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Title block | `brand.name`, today's date (client clock) | – (no data request) | session | AC1 |
-| Role line | the role of the person: "Pemohon", "Staf IT", or "Admin IT" | `GET /api/app/me` (exists; `ARC` adds the role to the answer) | session and one role key | AC1, AC2, AC3, AC4, AC5, AC22 |
+| Role line | the role of the person: "Pemohon", "Staf IT", or "Admin IT" | `GET /api/app/me` (exists; the answer gains `role`, see `api.md`) | session and one role key | AC1, AC2, AC3, AC4, AC5, AC22 |
 | Menu | per role (see "Menu") | – | per entry | AC28, AC29 |
 
 Rules for the role line: an account with `is_system` and no key shows "Admin IT" (BR14). The page shows no "Tiket saya" entry and no create-ticket control for the IT Staff and the IT Admin (BR20, AC23, AC29).
@@ -99,8 +99,8 @@ Table @table
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Title and description | fixed text | – | IT Admin key | AC18 |
-| Search | `search` (the typed text) | filter → `ARC`: list departments (`search`, `page`, `take`) | IT Admin key | AC13 |
-| Table toolbar | count of departments (`total`) | reload → the same list request | IT Admin key | AC12 |
+| Search | `search` (the typed text) | filter → `GET /api/app/departments?search&page&take` | IT Admin key | AC13 |
+| Table toolbar | count of departments (`total`) | reload → `GET /api/app/departments` (same request) | IT Admin key | AC12 |
 | Row: Departemen (first data column, bold) | `display_name`, or the `slug` when no name is set; the `slug` below it when a name is set | – | IT Admin key | AC12, AC13 |
 | Row: Status | pill "Belum Diberi Nama" when `display_name` is empty | – | IT Admin key | AC13 |
 | Row: Ubah Nama (button, last column) | – | → Ubah Nama Departemen dialog | IT Admin key | AC13 |
@@ -122,8 +122,8 @@ Batal @muted | Simpan @primary
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Kode (read only) | `slug` | – | IT Admin key | AC13 |
-| Nama Departemen (input, required) | `display_name` (the current name; empty when none; maximum length set by `ARC`) | – | IT Admin key | AC13, AC14 |
-| Simpan (primary) | `display_name` | `ARC`: update department display name | IT Admin key | AC13, AC14, AC25, AC30 |
+| Nama Departemen (input, required) | `display_name` (the current name; empty when none; maximum 100 characters) | – | IT Admin key | AC13, AC14 |
+| Simpan (primary) | `display_name` | `PATCH /api/app/departments/:slug` | IT Admin key | AC13, AC14, AC25, AC30 |
 | Batal | – | closes the dialog; changes nothing | IT Admin key | – |
 
 Focus starts in the Nama Departemen field. Closing the dialog changes nothing. The dialog has one primary action (DS-B01).

@@ -1,9 +1,9 @@
 # Department
 
 Status: planned (no plan yet; `feature-plan` writes `docs/plans/2026-12-16-ticket-roles-department.md`)
-Owner modules: backend `apps/api/src/modules/application/department/`, contract `packages/shared/src/department/`, frontend `apps/web/src/features/department/` (names provisional until `feature-design`)
-Base path: `/api/app/departments` (provisional)
-Design: [ui.md](ui.md)
+Owner modules: backend `apps/api/src/modules/application/department/` (sub-feature `person/`), contract `packages/shared/src/department/`, frontend `apps/web/src/features/department/`
+Base paths: `/api/app/departments`, `/api/app/persons`
+Design: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md); decision record `docs/architecture/0012-person-directory-and-roles.md`
 Plans: none yet. Slice S1 of `docs/prd/README.md` → Delivery slices (milestone `ticket-roles-department`)
 
 ## Purpose
@@ -225,7 +225,49 @@ Permissions and personal data are in scope, so AB1 and AB3 are mandatory.
 
 ## SOP decisions
 
-None yet. `feature-design` records them (delete strategy of a department and a person, D11).
+Written by `ARC`, 2026-12-16. A row marked `(default, Dn pending)` is a recommended default that
+waits for the user. A different answer is a small edit of the named files.
+
+| Topic | Decision | Rule ID | Where |
+|---|---|---|---|
+| Delete strategy | `Department`: never. `Person`: status mark `access_ended_at`, no hard delete in S1. `Category`: status `is_active`, no change path in S1. Retention job for a marked person with no ticket: open, decided in S2 | D11 | [data.md](data.md) |
+| Ownership scope | No row-level scope. Role endpoints need the IT Admin key. `/me` reads only the own session. Ticketing has no tenant | S05, S09 | [api.md](api.md) |
+| Permission keys (default, D1 pending) | Three role keys, no settings key (BR11, BR16). Table below | S01, BR11 | `packages/shared/src/rbac/` |
+| Role is not stored | `deriveRole` in `@ticketing/shared`; the person row stores three key flags and `is_system` | A02, D13 | [flow.md](flow.md), ADR 0012 |
+| Directory write path | `src/lib/person-directory.ts` takes plain values and the transaction client; `auth` calls it inside `startSession` and the back-channel transaction | A02, A08, A05, D03 | [flow.md](flow.md) |
+| Races | `ON CONFLICT` on `persons.sub` and `departments.slug`; a `WHERE last_login_at <= new` guard; the mark guard `last_login_at <= started_at`; no check-then-act | D12, D13, D14 | [data.md](data.md) |
+| Raw SQL | Tagged templates only (`$queryRaw`, `Prisma.sql`, `Prisma.join`) for the two upserts and the mark | D04 | [flow.md](flow.md) |
+| List pagination | `page`, `take` (max 100), fixed order with a tie-break, `PaginatedResponse`; no `sortBy` | D10, D05, FD04 | [api.md](api.md) |
+| Free-text search index | No trigram index for `search` on `departments` and `persons`. The row count is bounded (one per ERP division, one per ERP account with a key). This is a deliberate exception to S22. Revisit when a table passes a few thousand rows | S22, D02 | [data.md](data.md) |
+| Contract compatibility | `role` is added to the `.strict()` `/me` schema. The only client is `apps/web`, updated in the same branch; it does not parse at runtime | H06, L034 | [api.md](api.md) |
+| Write endpoint | `PATCH /departments/:slug`; only `display_name`; writes the activity log; 422 on blank text; unknown slug gives 404 | H01, H02, H05, S05 | [api.md](api.md) |
+| Person endpoint without a screen (default, D4 pending) | `GET /persons` ships in S1 as API only. The Consumer rule has no `Elements` row; the consumer is S5. AC10, AC11, AC15, AC16, AC19, AC21 need it | module-documentation rule 2 | [api.md](api.md) |
+| `is_system` without a key (default, D2 pending) | No person row, no department. The session still gives the IT Admin role (BR14) | BR4, BR14 | [flow.md](flow.md) |
+| Department at a first login without a key | No department is created. A department is created only when the person row is written | BR8, BR4 | [flow.md](flow.md) |
+| Access-ended mark source (default, D3 pending) | Every back-channel logout of the newest session marks the person (user decision Q4). ERP logout also sends one. The mark can hide a person who only logged out of ERP | BR13 | [flow.md](flow.md) |
+| Session length (default, D5 pending) | Keep 12 h (`SSO_SESSION_MAX_AGE_SEC`, `docs/modules/auth/README.md` → BR6). FRM-IT-03 §XII says 8 h (`R`). No code change in S1 | A2 | `docs/modules/auth/` |
+| 403 for a person without a role key | `/me` answers 200 with `role: null` so the shell shows Akses Ditolak. Each role endpoint answers 403 through `requirePerm` | S01, S05 | [api.md](api.md) |
+| Backend layout | Top-level `department/` with a `person/` sub-feature; two routes mounted from the parent route | A01, A02 | [api.md](api.md) |
+| Categories | A table and a migration seed only. No route, no screen, no shared schema in S1 | BR17, BR18 | [data.md](data.md) |
+
+### Permission keys (default, D1 pending)
+
+The manifest has 7 keys: the 4 foundation keys and these 3 (AC17). The prefix `ticketing:` comes
+from the SSO client code (ADR 0011). Key form: `<app>:<feature>:<action>`. The catalog group label
+is `Peran`. `depends_on` is empty because a role key needs no other key (BR2 orders the roles).
+
+| Key | Catalog name | Level | Group | depends_on | Description (ERP manifest) |
+|---|---|---|---|---|---|
+| `ticketing:role:requester` | `roleRequester` | `manage` | Peran | none | Peran Pemohon: membuat dan memantau tiket sendiri |
+| `ticketing:role:it-staff` | `roleItStaff` | `manage` | Peran | none | Peran Staf IT: mengerjakan tiket yang ditugaskan |
+| `ticketing:role:it-admin` | `roleItAdmin` | `full` | Peran | none | Peran Admin IT: menilai, menugaskan, dan memantau semua tiket, serta mengubah pengaturan |
+
+- The default level of the last segment `requester` and `it-staff` is `full` (`defaultPermissionLevel`).
+  Both get an entry in `PERMISSION_LEVEL_OVERRIDES` with the reason "a daily work role, not an
+  administrator". `it-admin` keeps `full`.
+- The plan regenerates `docs/integration/ticketing-permissions.json` with
+  `bun run --cwd packages/shared manifest`. ERP admin uploads it and gives the keys to Jabatan.
+- BR15 stays an operational rule: never give `ticketing:role:requester` to an IT Jabatan.
 
 ## Coverage
 
