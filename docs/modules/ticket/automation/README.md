@@ -1,10 +1,10 @@
 # Ticket waiting automation
 
-Status: discovery (2026-12-16). Files: README only until `feature-design`.
+Status: designed (2026-12-16). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md).
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Base path: `/api/app/tickets` (web routes `/ticket/...`)
 Plans: none yet
-Decision record: ADR 0021 (planned)
+Decision record: [ADR 0021](../../../architecture/0021-ticket-waiting-automation.md)
 Slice: S10 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-waiting-automation`](https://github.com/mikaeladityan/ticketing/milestone/10))
 
 Rule IDs in this file (BR, AC, AB, A, Q) belong to this feature folder. A rule of another slice is named with its slice: "S5 BR13", "S6 BR14", "S9 BR22". The IT Staff accounts of the FRM test data are S1 and S2. The text says "IT Staff S1" to tell them from the slices.
@@ -60,7 +60,7 @@ S10 adds no key (S1 BR11).
 - The waiting text of the Requester (FRM-IT-03 §XVII).
 - The answer notice to every IT Admin after a drop (S9 Q8).
 - The schedule for tickets that already wait at the release (Q3, Q7).
-- The test clock of the test server (Q1, Q8).
+- The test clock of the test server (Q1, Q8, D1, D2), and the open flags that replace a browser time compare (BR24).
 
 ## Codebase findings
 
@@ -155,12 +155,13 @@ Times are Asia/Jakarta. "Working day" and the count follow BR3.
 | BR15 | The close without a response clears `waiting_since`, the reminder moment, the drop moment, and the close moment in the same write. It does not move the target. A `closed` ticket is final. | FRM-IT-03 §XV (T14, T15 row); ADR 0016 → Consequences; S2 `closed` final | service + DB CHECK | clear |
 | BR16 | The close without a response notifies the Requester. It notifies the assigned IT Staff when an IT Admin closed. The actor gets nothing. | FRM-IT-03 §IX "Tiket ditutup"; S9 BR2, event 13 | recipient resolver | clear |
 | BR17 | While a ticket waits, the detail of the Requester shows: with priority `high` or `medium`, "IT membutuhkan jawaban Anda. Jika belum ada tanggapan sampai {drop moment}, prioritas tiket akan turun."; with priority `low`, "IT membutuhkan jawaban Anda. Tiket dapat ditutup jika tidak ada tanggapan." This text replaces S6 A6. | FRM-IT-03 §XVII | web + detail answer | clear |
-| BR18 | While a ticket waits, the detail of the worker and of the IT Admin shows "Tutup tanpa tanggapan". Before the close moment the button is off, with the text "Dapat ditutup mulai {close moment}". | FRM-IT-03 §XVII, HK-13 | web + `allowed_actions` | clear |
+| BR18 | While a ticket waits, the detail, the row menu of "Antrean Saya", and the row menu of "Penugasan Tiket" show "Tutup Tanpa Tanggapan" to the worker and the IT Admin. Before the close moment the action is off, with the text "Dapat ditutup mulai {close moment}". | FRM-IT-03 §XVII, HK-13; user D3 | web + `allowed_actions` | clear |
 | BR19 | The history shows "Sistem" as the actor of a drop. | FRM-IT-03 §XVII ("Perubahan otomatis ditulis atas nama Sistem"), HK-02 | service + web | clear |
 | BR20 | The job runs every 5 minutes. A moment that passed is handled by the next run. | user Q4 | job scheduler | clear |
 | BR21 | A ticket that waits at the release of S10 gets its moments from the release moment: the reminder at release + 4 working days and the drop at release + 5 working days when the priority is `high` or `medium`, and the close moment at release + 5 working days for every priority. | user Q3, Q7 | release step | clear |
-| BR22 | The test server reads a time offset from the environment of the API and the worker. A restart applies it. The offset moves the business time of the ticket rules: every "now" that a ticket service or a ticket job writes or compares. It never moves sessions, tokens, rate limits, or download links. The production server refuses to start when the offset is set. | user Q1, Q8; FRM-IT-03 §XV "Jam uji" (`R`) | config + clock helper | clear |
+| BR22 | The test server reads a test time (an instant such as `2027-01-15T10:00+07:00`) from the environment of the API and the worker. At the start the process takes the difference to the real clock, and the business clock then runs on from the test time. A restart applies a new value. The test clock moves every "now" that a ticket service or a ticket job writes or compares. It never moves sessions, tokens, rate limits, or download links. The environment names the stage of the deployment (`local`, `test`, `production`). In the production mode the stage is required. The server refuses to start when the stage is `production` and a test time is set. | user Q1, Q8, D1, D2; FRM-IT-03 §XV "Jam uji" (`R`) | config + clock helper | clear |
 | BR23 | A close-without-response request carries only the reason and the version. The status, the priority, the moments, and the actor are server values. Any other field gives 422. A stale version gives 409 `STALE_VERSION`. | ADR 0013; rule S10 | shared schema (strict) + service | clear |
+| BR24 | The server tells the web whether a close is open now (`no_response_close_open` for T15, `close_open` for the S6 close). The web compares no time, because the browser clock differs from a test clock. | BR22; S6 BR21; FA01 | detail and list answers | clear |
 
 ## Acceptance criteria
 
@@ -198,9 +199,11 @@ Persons: Rina is a Requester. IT Staff S1 and S2 hold the IT Staff key. A1 and A
 | AC28 | BR21 | Given S10 is released on Wed 3 Feb 2027 09:00 and T-9 (priority `high`) has waited since Mon 11 Jan 2027, then the reminder moment is Tue 9 Feb 09:00, the drop moment is Wed 10 Feb 09:00, and the close moment is Wed 10 Feb 09:00. The first job run after the release drops nothing. | - | migration or release test |
 | AC29 | BR21 | Given the release of AC28 and T-10 (priority `low`) waiting since Mon 11 Jan, then no reminder or drop moment exists and the close moment is Wed 10 Feb 09:00. | - | migration or release test |
 | AC30 | BR22 | Given the test server has an offset that puts the clock at Mon 11 Jan 2027 10:00, when S1 requests information, then the moments of AC1 are stored. When QA moves the offset to Mon 18 Jan 10:05 and restarts, then the next job run drops the priority. | - | QA black box (HK-01 to HK-03) |
-| AC31 | BR22 | Given the production server has the offset set, when it starts, then it stops with an error and serves nothing. | - | config test |
+| AC31 | BR22 | Given the stage `production` and a test time set, when the API or the worker starts, then it stops with an error and serves nothing. Given the production mode and no stage, then it stops with an error too. Given the stage `test` and a test time, then it starts. | - | config test |
 | AC32 | BR23 | Given AC1 at Mon 18 Jan 10:00, when S1 adds `status` or `priority` to the close request, then 422. When S1 sends an old version, then 409 `STALE_VERSION`. | - | route test (AB4) |
 | AC33 | BR5 | Given A1 opened the priority dialog of T-1 at version 3, when the drop makes version 4 and A1 then saves, then the answer is 409 `STALE_VERSION`. | edit priority dialog | route test |
+| AC34 | BR24 | Given the test clock reads Mon 18 Jan 2027 10:00 and the browser clock reads 16 Dec 2026, when S1 opens T-1 of AC1, then `no_response_close_open` is true and "Tutup Tanpa Tanggapan" is on. Given T-4 was resolved with `close_allowed_at` Mon 18 Jan 10:00, then `close_open` is true and "Tutup Tiket" is on. | ticket detail | route test + QA black box |
+| AC35 | BR18, BR24 | Given AC1 and the clock at Fri 15 Jan 10:00, when S1 opens "Antrean Saya" and A1 opens "Penugasan Tiket", then the row of T-1 has "Tutup Tanpa Tanggapan" off with "Dapat ditutup mulai Senin, 18 Jan 2027, 10.00". At Mon 18 Jan 10:00 the item is on and opens the dialog. | Antrean Saya, Penugasan Tiket | QA black box |
 
 ## Abuse cases
 
@@ -211,7 +214,7 @@ Persons: Rina is a Requester. IT Staff S1 and S2 hold the IT Staff key. A1 and A
 | AB3 | Close of another staff's ticket | S2 calls T15 on a ticket of S1 | 404, the same as a missing ticket | BR13 | route test | planned |
 | AB4 | Tampered fields | The close request carries `status`, `priority`, a moment, or an actor | 422 | BR23 | route test | planned |
 | AB5 | Delay of the drop by priority changes | The IT Admin sets `low` and then `high` to restart the count | Allowed by Q2. Each change writes a history row with the actor and the time | BR11 | QA black box | accepted (Q2) |
-| AB6 | Test clock in production | The offset is set on the production server | The server refuses to start | BR22 | config test | planned |
+| AB6 | Test clock in production | A test time is set on the production server, or the stage is missing | The server refuses to start | BR22 | config test | planned |
 | AB7 | Race of the answer and the job | The answer and a due drop arrive together | The row lock orders them. No drop after the answer | BR9 | job test (held lock) | planned |
 | AB8 | Stop of the count by an empty answer | The Requester sends a meaningless reply | Allowed: any answer ends the wait (FRM §VIII point 6). IT can request information again, which starts a new wait | BR9 | QA black box | accepted |
 
@@ -230,6 +233,10 @@ The ARC records step applies these after the parallel slices merge. S10 does not
 | `docs/product-context.md` | Vocabulary: "Tutup tanpa tanggapan", "Pengingat", "Sistem" as a history actor, "Jam uji" |
 | `docs/modules/README.md` | The feature folder `ticket/automation/` |
 | `docs/architecture/README.md` | ADR 0021 |
+| `docs/modules/ticket/work/` (S6) `api.md`, `flow.md`, `ui.md`, `data.md` | `close_open` in the detail, worklist, and assignment answers; the web reads it instead of the browser clock; the T9 and T10 writer rows of data.md gain the S10 columns |
+| `docs/modules/ticket/assignment/` (S5) `flow.md`, `ui.md` | Change priority and reassign while `waiting_requester` keep, clear, or set the moments; the row menu of "Penugasan Tiket" gains "Tutup Tanpa Tanggapan" |
+| `docs/modules/holiday/README.md` | "Today" and the counts read `businessNow()` |
+| `apps/api/docs/DATABASE.md` | The S10 columns, the nullable actor, the CHECKs |
 
 ## Coverage
 
@@ -238,7 +245,7 @@ The ARC records step applies these after the parallel slices merge. S10 does not
 | C1 | Problem and outcome | Clear | FRM-IT-03 §VIII; SA draft §2.2; Problem and impact |
 | C2 | Actors, permissions, scope | Clear | FRM-IT-03 T15, §XVII; ADR 0016 decision 1; S1 BR14 |
 | C3 | Scope and non-goals | Clear | PRD S10; FRM §VIII point 4, 7 |
-| C4 | Rules and examples | Clear | BR1 to BR23, AC1 to AC33; numbers checked against BR3 |
+| C4 | Rules and examples | Clear | BR1 to BR24, AC1 to AC35; numbers checked against BR3 |
 | C5 | Data, lifecycle, delete strategy | Clear | Stored moments (BR2, BR3); no new entity to delete; tickets never deleted (S2) |
 | C6 | States and transitions | Clear | T11 (no status change), T15 (`waiting_requester` → `closed`) |
 | C7 | UX flow and list mode | Clear | FRM-IT-03 §XVII texts (BR17, BR18). No new list screen, so no list mode question |
@@ -262,13 +269,44 @@ The ARC records step applies these after the parallel slices merge. S10 does not
 - Q7 (close moment of a ticket that waits at the release) → A: the release + 5 working days. (user) Applied to BR21, AC28, AC29.
 - Q8 (how QA moves the test clock) → A: environment value and a restart, on the API and the worker. No endpoint. The clock moves business time only, not session time. (user) Applied to BR22.
 - ASSUMPTION A1 (outage): after an outage, the job follows the stored moments. Each run drops at most one level per ticket, and the next moments count from the old drop moment (FRM §XV SQL). A reminder whose drop is due in the same run is not sent. [Guessing] The FRM does not name the case.
-- ASSUMPTION A2 (event text): the reminder says "TKT-{n} menunggu jawaban Anda. Prioritas turun pada {drop moment}". The drop says "Prioritas TKT-{n} turun menjadi {Sedang|Rendah}" (FRM-IT-03 §XVII example). The close without a response says "TKT-{n} ditutup tanpa tanggapan". SA confirms the text in `ui.md`. [Guessing] for the reminder; the drop text is from the FRM.
+- ASSUMPTION A2 (event text): the reminder says "Jawab TKT-{n} agar prioritasnya tidak turun". The drop says "Prioritas TKT-{n} turun otomatis". The close without a response says "TKT-{n} ditutup tanpa tanggapan". The FRM example "Prioritas TKT-1048 turun menjadi Sedang" names the level, but a notification stores no ticket data (S9 BR15), so the text names no level and no time; the detail shows both. [Guessing]
 - ASSUMPTION A3 (drop recipients): the three "Ya" of FRM §IX for the drop are the Requester, the assigned IT Staff, and the IT Admin. The Penyetuju column is gone (S1 Q11). [Likely]
+
+### Session 2026-12-16, design choices
+
+- D1 (production signal of the test clock) → A: a stage value `DEPLOYMENT_STAGE` (`local`, `test`, `production`), required in the production mode; a test time with the stage `production` stops the start. (user) Applied to BR22, AC31, AB6.
+- D2 (how QA sets the test clock) → A: the target instant, for example `2027-01-15T10:00+07:00`; the process derives the difference at the start. (user) Applied to BR22.
+- D3 (where "Tutup Tanpa Tanggapan" shows) → A: the detail and the row menus of "Antrean Saya" and "Penugasan Tiket". (user) Applied to BR18, AC35, `ui.md`.
+- Design consequence of Q1 and D2 (ARC): a disabled state that depends on a moment comes from the server, also for the S6 close. Added BR24, AC34. No business rule changed.
+
+## SOP decisions
+
+| Decision | Choice | Rule | Where |
+|---|---|---|---|
+| Stored moments | `priority_reminder_at`, `next_priority_drop_at`, `no_response_close_at` on `tickets`, set at the start of a wait and never recomputed at a read | FRM §VIII, ADR 0016 decision 5 | [data.md](data.md), ADR 0021 |
+| Drop in this wait | a boolean `wait_priority_dropped`, set by the drop, cleared when the wait ends | BR12, D07 | [data.md](data.md) |
+| System actor | `ticket_changes.actor_id` nullable; a CHECK allows null only for `priority_dropped` | BR19, D13 | [data.md](data.md), ADR 0021 |
+| Close reason | stored in the `closed_no_response` history row; the detail reads it as `close_reason` (the S5 reject pattern) | BR14, S17 | [flow.md](flow.md) |
+| Job | one Job Scheduler every 5 minutes, `SET NX` lock, set-based statements with a guarded `UPDATE`, `dedupe_key` per moment | BR8, BR20, J01, J03, J05, J07, J09, D09 | [flow.md](flow.md) → Waiting job |
+| Release adoption | the job gives moments to a waiting ticket without `no_response_close_at`, from the time of its run | BR21 | [flow.md](flow.md) |
+| Business clock | `businessNow()` in `src/lib/clock.ts`; every ticket service and job takes it as the default `now` | BR22, A08 | ADR 0021 |
+| Close route | `POST /tickets/:number/close-without-response`, the S6 close gate, strict JSON `{ reason, version }` | S01, S05, BR23 | [api.md](api.md) |
+| Error code | 409 `RESPONSE_WAIT_ACTIVE` before the close moment | E01 | [api.md](api.md) |
+| Open flags | `no_response_close_open`, `close_open` computed with `businessNow()` at the read | BR24, FA01 | [api.md](api.md) |
+| Delete strategy | no new entity; tickets and history rows are never deleted | D11, S17 | [data.md](data.md) |
 
 ## Ready
 
-Ready: 2026-12-16, user (SA Mikael). Next: SA (`ui.md` requirements, `feature-design` step 6 part A).
+Ready: 2026-12-16, user (SA Mikael).
+
+### SA hand-off (2026-12-16, `SA` Mikael, `feature-design` step 6 part A)
+
+`ui.md` requirements written: Screen flow, Elements of the changed detail, the two row menus, the new dialog, the bell texts, and the full permission matrix. Self-review part A: pass. Every answer Q1 to Q8 and D1 to D3 appears in the docs. No rule or term is invented: A1 to A3 are ASSUMPTION rows. Each AC names a test or a QA case. Open questions for `ARC`: the items of `## Open questions`. Next: ARC.
+
+### ARC design note (2026-12-16, `ARC` Mikael, `feature-design` step 6 part B)
+
+`api.md`, `data.md`, `flow.md`, and ADR 0021 written. Self-review part B: pass. No new permission key (S1 BR11). Delete strategy: none new. Contract changes are additive or widen a field to nullable (`actor`), listed in api.md → Contract changes. Every `Elements` data name has a source in api.md. The S10 migration depends on the S6 migration (`waiting_since`), so the lock waits for the S6 lock.
 
 ## Open questions
 
-None for the user. Open items for `ARC` (design, not user questions): the system actor of the history (weak point 2), the production signal of the test clock (weak point 3), the writers that read the shifted time (weak point 4), the data shape of the three moments and the T15 reason, the release step of BR21, and the notification types of the S9 enum.
+None. The ARC items of discovery are decided in ADR 0021 and `## SOP decisions`.
