@@ -4,7 +4,7 @@ This file sets the team mode and the position holders. The workflow reads it; th
 it when the team changes. One line decides the flow:
 
 ```
-Mode: solo
+Mode: team
 ```
 
 | Mode | Who | Flow difference |
@@ -20,11 +20,17 @@ the plans already written.
 
 | Code | Position | Holder | Git email | GitHub login |
 |---|---|---|---|---|
-| `SA` | System Analyst | Mikael | mikaeladityan.99@gmail.com | mikaeladityan |
+| `SA` | System Analyst | Mikael, Kujangga | mikaeladityan.99@gmail.com, kujanggumelar@gmail.com, 77563399+kujangga@users.noreply.github.com | mikaeladityan, kujangga |
 | `ARC` | System Architect | Mikael | mikaeladityan.99@gmail.com | mikaeladityan |
 | `BE` | Backend developer | Mikael | mikaeladityan.99@gmail.com | mikaeladityan |
-| `FE` | Frontend developer | Mikael | mikaeladityan.99@gmail.com | mikaeladityan |
-| `QA` | QA Security | Mikael | mikaeladityan.99@gmail.com | mikaeladityan |
+| `FE` | Frontend developer | Kujangga | kujanggumelar@gmail.com, 77563399+kujangga@users.noreply.github.com | kujangga |
+| `QA` | QA Security | Ragel Listiyono | 143491291+ragellistiyono@users.noreply.github.com | ragellistiyono |
+
+- Mikael is the project lead and holds `SA`, `ARC`, and `BE`.
+- Kujangga holds `SA` and `FE`.
+- Ragel Listiyono holds `QA`.
+- The identities come from `ERP-FLAMBOYAN/docs/team.md` (2026-12-16). Each holder sets
+  `git config user.email` to the registered address. Ragel uses the GitHub noreply address.
 
 - One person can hold several positions, for example `ARC` and `BE`. Write the same name and
   the same email on each row.
