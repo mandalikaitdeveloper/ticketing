@@ -128,8 +128,10 @@ describe("directory tables migration (ticket_roles_department)", () => {
                 () => null,
                 (caught: { code?: string; constraint?: string }) => ({ code: caught.code, constraint: caught.constraint }),
             ));
-            // 23001 is restrict_violation: a RESTRICT rule, not NO ACTION (23503).
-            expect(error).toEqual({ code: "23001", constraint: "persons_department_id_fkey" });
+            // Postgres 16 (CI) reports a RESTRICT delete as 23503 (foreign_key_violation); a newer local server reports 23001
+            // (restrict_violation). The rule itself is proven by `delete_rule = RESTRICT` below, so accept both codes (L065).
+            expect(error?.constraint).toBe("persons_department_id_fkey");
+            expect(["23001", "23503"]).toContain(error?.code ?? "no error");
         } finally {
             await client.query("ROLLBACK");
         }

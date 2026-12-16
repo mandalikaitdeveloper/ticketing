@@ -36,7 +36,7 @@ Every party of a ticket must learn about a new event without opening a menu. Sli
 | S1 BR4, BR6, S5 Q4b | A person row exists after the first login. An `is_system` account has a row with the three key flags false. |
 | S2 BR18 | Times are stored in UTC and shown in Asia/Jakarta. |
 | ADR 0013 | Each ticket change runs in one locked transaction and writes one history row with a new version. |
-| PRD → Delivery slices | S9 holds F-23. S9 depends on the V1 release, so every V1 event exists when S9 is built. S10 depends on S9. |
+| PRD → Delivery slices | S9 holds F-23. S9 builds in wave W5, after S2, S3, S5, and S6 (PRD → Build order, D11), so every V1 event exists when S9 is built. S10 depends on S9. |
 
 ## Codebase findings
 
@@ -94,7 +94,7 @@ CodeGraph: this worktree has no `.codegraph/`. The findings come from file reads
 
 ### Weak points of the request
 
-1. **S9 writes in the code of four other slices.** The bell needs a write in the transaction of each event (FRM §XV). The services of S2, S3, S5, and S6 each change. S9 runs after the V1 release (PRD), so the code exists. A later change in those services can drop a notification silently. Each event needs a route-level test in S9. Evidence: FRM-IT-03 §XV; rule A02.
+1. **S9 writes in the code of four other slices.** The bell needs a write in the transaction of each event (FRM §XV). The services of S2, S3, S5, and S6 each change. S9 builds in wave W5, after those slices (PRD → Build order, D11), so the code exists. A later change in those services can drop a notification silently. Each event needs a route-level test in S9. Evidence: FRM-IT-03 §XV; rule A02.
 2. **S6 is not designed yet.** Seven of the 13 S9 events come from S6. S9 uses the FRM transition names. If S6 merges two actions or splits one, the S9 table changes. Evidence: `git worktree list` (S6 at `7ef1571`, no S6 docs).
 3. **Every new ticket notifies every IT Admin.** The FRM row "Tiket masuk tanpa persetujuan" now covers all four types (S1 Q11). With 2 IT Admins and 30 tickets a day, that is 60 rows a day. This is small. [Likely]
 4. **"Every IT Admin" is the set of the last login.** A person who loses the IT Admin key keeps the flag until the next login. Source: S1 BR4, BR22. That person can get notifications until then. The click then gives 403. Accepted by A3.
