@@ -3,9 +3,11 @@ import {
   History,
   PlugZap,
   Building2,
+  Ticket,
   type LucideIcon,
 } from "lucide-react";
 import { PERMISSIONS, type PermissionKey } from "@/shared/permissions";
+import type { TicketingRole } from "@ticketing/shared/rbac/roles";
 
 export type SidebarItemConfig = {
   title?: string;
@@ -30,6 +32,7 @@ export type SidebarItemConfig = {
   perm?: PermissionKey | PermissionKey[];
   /** Every listed permission is required in addition to the existing any-of `perm` gate. */
   allOf?: readonly PermissionKey[];
+  role?: TicketingRole;
   items?: SidebarItemConfig[];
 };
 
@@ -46,7 +49,10 @@ export type SidebarGroupConfig = {
  */
 export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
   {
-    items: [{ title: "Dashboard", url: "/", icon: Home }],
+    items: [
+      { title: "Dashboard", url: "/", icon: Home },
+      { title: "Tiket Saya", url: "/ticket", icon: Ticket, role: "requester", perm: PERMISSIONS.ticketing.roleRequester },
+    ],
   },
   {
     label: "Administrasi",
@@ -103,8 +109,9 @@ export function isSidebarLeafActive(item: SidebarItemConfig, pathname: string, s
 /** Predicate supplied by the caller (wraps `usePermissions().hasAny`). */
 export type PermPredicate = (perm: PermissionKey | PermissionKey[]) => boolean;
 
-function isItemAllowed(item: SidebarItemConfig, can: PermPredicate): boolean {
+function isItemAllowed(item: SidebarItemConfig, can: PermPredicate, role?: TicketingRole | null): boolean {
   return (
+    (item.role === undefined || item.role === role) &&
     (item.perm === undefined || can(item.perm)) &&
     (item.allOf === undefined || item.allOf.every((key) => can(key)))
   );
@@ -131,6 +138,7 @@ function pruneOrphanLabels(items: SidebarItemConfig[]): SidebarItemConfig[] {
 export function filterSidebarItems(
   items: SidebarItemConfig[],
   can: PermPredicate,
+  role?: TicketingRole | null,
 ): SidebarItemConfig[] {
   const kept: SidebarItemConfig[] = [];
 
@@ -139,10 +147,10 @@ export function filterSidebarItems(
       kept.push(item);
       continue;
     }
-    if (!isItemAllowed(item, can)) continue;
+    if (!isItemAllowed(item, can, role)) continue;
 
     if (item.items?.length) {
-      const children = filterSidebarItems(item.items, can);
+      const children = filterSidebarItems(item.items, can, role);
       if (children.some((c) => c.url || c.items?.length)) {
         kept.push({ ...item, items: children });
       }
@@ -158,11 +166,12 @@ export function filterSidebarItems(
 export function filterSidebarGroups(
   groups: SidebarGroupConfig[],
   can: PermPredicate,
+  role?: TicketingRole | null,
 ): SidebarGroupConfig[] {
   return groups
     .map((group) => ({
       ...group,
-      items: filterSidebarItems(group.items, can),
+      items: filterSidebarItems(group.items, can, role),
     }))
     .filter((group) => group.items.some((i) => i.url || i.items?.length));
 }

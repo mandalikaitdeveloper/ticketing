@@ -1,0 +1,97 @@
+/** @vitest-environment jsdom */
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Provider, createStore } from "jotai";
+import type { ReactNode } from "react";
+import { ApiClientError } from "@/lib/api";
+import { errorAtom } from "@/shared/store";
+import { TicketDetailPage } from "@/features/ticket/components/ticket-detail-page";
+import * as service from "@/features/ticket/ticket.service";
+import { category, createdAt, makeTicket, stubFormObservers } from "./ticket.fixture";
+
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+    ...await importOriginal<typeof import("@tanstack/react-router")>(),
+    Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+}));
+vi.mock("@/features/ticket/ticket.service", () => ({
+    detail: vi.fn(), changes: vi.fn(), edit: vi.fn(), cancel: vi.fn(), categories: vi.fn(),
+}));
+
+beforeEach(() => {
+    stubFormObservers();
+    vi.mocked(service.changes).mockResolvedValue({
+        items: [
+            { type: "created", version: 1, created_at: createdAt, before: null, after: { status: "new" }, actor: { name: "Rina" } },
+            { type: "edited", version: 2, created_at: createdAt, before: { title: "VPN lama" }, after: { title: "VPN gudang" }, actor: { name: "Rina" } },
+        ],
+        total: 2, page: 1, take: 20, query: { page: 1, take: 20 },
+    });
+    vi.mocked(service.categories).mockResolvedValue({ items: [] });
+});
+afterEach(() => { vi.resetAllMocks(); vi.unstubAllGlobals(); });
+
+function setup() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const store = createStore();
+    render(<Provider store={store}><QueryClientProvider client={client}>
+        <TicketDetailPage number={1087} page={1} onHistoryPageChange={vi.fn()} />
+    </QueryClientProvider></Provider>);
+    return store;
+}
+
+describe("ticket detail", () => {
+    it("shows history and fallback values and honors the server action list", async () => {
+        vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: [] }));
+        setup();
+        expect(await screen.findByText("TKT-1087")).toBeTruthy();
+        expect(screen.getByText("Belum ditetapkan")).toBeTruthy();
+        expect(screen.getByText("gudang")).toBeTruthy();
+        expect(screen.getByText("Menunggu ditinjau tim IT.")).toBeTruthy();
+        expect(await screen.findByText(/VPN lama → VPN gudang/)).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "Ubah" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Batalkan Tiket" })).toBeNull();
+    });
+
+    it("shows one recoverable not-found state", async () => {
+        vi.mocked(service.detail).mockRejectedValue(new ApiClientError(404, "Not found"));
+        setup();
+        expect(await screen.findByRole("heading", { name: "Tiket tidak ditemukan" })).toBeTruthy();
+        expect(screen.getByRole("link", { name: "Tiket Saya" }).getAttribute("href")).toBe("/ticket");
+    });
+
+    it("keeps an inactive current category and refreshes the detail after a stale edit", async () => {
+        vi.mocked(service.detail).mockResolvedValueOnce(makeTicket({
+            category: { ...category, is_active: false },
+        })).mockResolvedValue(makeTicket({ title: "VPN berubah", version: 2, allowed_actions: [] }));
+        vi.mocked(service.edit).mockRejectedValueOnce(new ApiClientError(409, "Stale"));
+        const store = setup();
+        fireEvent.click(await screen.findByRole("button", { name: "Ubah" }));
+        const modal = within(await screen.findByRole("dialog", { name: "Ubah Tiket" }));
+        expect(modal.getByRole("textbox", { name: /Judul/ })).toHaveProperty("value", "VPN gudang");
+        expect(await modal.findByText("Jaringan (nonaktif)")).toBeTruthy();
+        const submit = modal.getByRole("button", { name: "Simpan" });
+        await waitFor(() => expect(submit).toHaveProperty("disabled", false));
+        fireEvent.click(submit);
+        expect(await screen.findByRole("heading", { name: "VPN berubah" })).toBeTruthy();
+        expect(store.get(errorAtom)).toMatchObject({ message: "Tiket sudah berubah. Data dimuat ulang." });
+    });
+
+    it("can back out, then cancels using only the current version and hides actions", async () => {
+        const current = makeTicket({ version: 2 });
+        const cancelled = makeTicket({ status: "cancelled", allowed_actions: [], version: 3 });
+        vi.mocked(service.detail).mockResolvedValueOnce(current).mockResolvedValue(cancelled);
+        vi.mocked(service.cancel).mockResolvedValueOnce(cancelled);
+        setup();
+        const trigger = await screen.findByRole("button", { name: "Batalkan Tiket" });
+        fireEvent.click(trigger);
+        fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Kembali" }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(service.cancel).not.toHaveBeenCalled();
+        fireEvent.click(trigger);
+        fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Batalkan Tiket" }));
+        expect(await screen.findByText("Tiket dibatalkan. Tidak ada tindakan lanjutan.")).toBeTruthy();
+        expect(service.cancel).toHaveBeenCalledExactlyOnceWith(1087, { version: 2 });
+        expect(screen.queryByRole("button", { name: "Ubah" })).toBeNull();
+    });
+});

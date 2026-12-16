@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Route } from "@/app/(application)/index";
+import { Dashboard } from "@/app/(application)/index";
 import { meQueries } from "@/features/me/me.queries";
 import { makeSession } from "@/test/auth/session.fixture";
 
@@ -17,7 +17,6 @@ vi.mock("@/features/auth/use.permissions", () => ({ usePermissions: mocks.usePer
 
 function renderDashboard(session = makeSession({ role: "requester" })) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-    const Dashboard = Route.options.component!;
     client.setQueryData(meQueries.session().queryKey, session);
     render(
         <QueryClientProvider client={client}>

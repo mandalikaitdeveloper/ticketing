@@ -16,6 +16,9 @@ import { Route as applicationDepartmentIndexRouteImport } from './app/(applicati
 import { Route as applicationIntegrationClientIndexRouteImport } from './app/(application)/integration-client/index'
 import { Route as applicationIntegrationClientCodeRouteImport } from './app/(application)/integration-client/$code'
 import { Route as applicationMeIndexRouteImport } from './app/(application)/me/index'
+import { Route as applicationTicketIndexRouteImport } from './app/(application)/ticket/index'
+import { Route as applicationTicketNumberRouteImport } from './app/(application)/ticket/$number'
+import { Route as applicationTicketNewRouteImport } from './app/(application)/ticket/new'
 import { Route as authAuthSignedOutRouteImport } from './app/(auth)/auth/signed-out'
 import { Route as authAuthSsoErrorRouteImport } from './app/(auth)/auth/sso-error'
 
@@ -57,6 +60,21 @@ const applicationMeIndexRoute = applicationMeIndexRouteImport.update({
   path: '/me/',
   getParentRoute: () => applicationRouteRoute,
 } as any)
+const applicationTicketIndexRoute = applicationTicketIndexRouteImport.update({
+  id: '/ticket/',
+  path: '/ticket/',
+  getParentRoute: () => applicationRouteRoute,
+} as any)
+const applicationTicketNumberRoute = applicationTicketNumberRouteImport.update({
+  id: '/ticket/$number',
+  path: '/ticket/$number',
+  getParentRoute: () => applicationRouteRoute,
+} as any)
+const applicationTicketNewRoute = applicationTicketNewRouteImport.update({
+  id: '/ticket/new',
+  path: '/ticket/new',
+  getParentRoute: () => applicationRouteRoute,
+} as any)
 const authAuthSignedOutRoute = authAuthSignedOutRouteImport.update({
   id: '/(auth)/auth/signed-out',
   path: '/auth/signed-out',
@@ -71,67 +89,85 @@ const authAuthSsoErrorRoute = authAuthSsoErrorRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof applicationIndexRoute
   '/integration-client/$code': typeof applicationIntegrationClientCodeRoute
+  '/ticket/$number': typeof applicationTicketNumberRoute
+  '/ticket/new': typeof applicationTicketNewRoute
   '/auth/signed-out': typeof authAuthSignedOutRoute
   '/auth/sso-error': typeof authAuthSsoErrorRoute
   '/activity-log/': typeof applicationActivityLogIndexRoute
   '/department/': typeof applicationDepartmentIndexRoute
   '/integration-client/': typeof applicationIntegrationClientIndexRoute
   '/me/': typeof applicationMeIndexRoute
+  '/ticket/': typeof applicationTicketIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof applicationIndexRoute
   '/integration-client/$code': typeof applicationIntegrationClientCodeRoute
+  '/ticket/$number': typeof applicationTicketNumberRoute
+  '/ticket/new': typeof applicationTicketNewRoute
   '/auth/signed-out': typeof authAuthSignedOutRoute
   '/auth/sso-error': typeof authAuthSsoErrorRoute
   '/activity-log': typeof applicationActivityLogIndexRoute
   '/department': typeof applicationDepartmentIndexRoute
   '/integration-client': typeof applicationIntegrationClientIndexRoute
   '/me': typeof applicationMeIndexRoute
+  '/ticket': typeof applicationTicketIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/(application)': typeof applicationRouteRouteWithChildren
   '/(application)/': typeof applicationIndexRoute
   '/(application)/integration-client/$code': typeof applicationIntegrationClientCodeRoute
+  '/(application)/ticket/$number': typeof applicationTicketNumberRoute
+  '/(application)/ticket/new': typeof applicationTicketNewRoute
   '/(auth)/auth/signed-out': typeof authAuthSignedOutRoute
   '/(auth)/auth/sso-error': typeof authAuthSsoErrorRoute
   '/(application)/activity-log/': typeof applicationActivityLogIndexRoute
   '/(application)/department/': typeof applicationDepartmentIndexRoute
   '/(application)/integration-client/': typeof applicationIntegrationClientIndexRoute
   '/(application)/me/': typeof applicationMeIndexRoute
+  '/(application)/ticket/': typeof applicationTicketIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/integration-client/$code'
+    | '/ticket/$number'
+    | '/ticket/new'
     | '/auth/signed-out'
     | '/auth/sso-error'
     | '/activity-log/'
     | '/department/'
     | '/integration-client/'
     | '/me/'
+    | '/ticket/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/integration-client/$code'
+    | '/ticket/$number'
+    | '/ticket/new'
     | '/auth/signed-out'
     | '/auth/sso-error'
     | '/activity-log'
     | '/department'
     | '/integration-client'
     | '/me'
+    | '/ticket'
   id:
     | '__root__'
     | '/(application)'
     | '/(application)/'
     | '/(application)/integration-client/$code'
+    | '/(application)/ticket/$number'
+    | '/(application)/ticket/new'
     | '/(auth)/auth/signed-out'
     | '/(auth)/auth/sso-error'
     | '/(application)/activity-log/'
     | '/(application)/department/'
     | '/(application)/integration-client/'
     | '/(application)/me/'
+    | '/(application)/ticket/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -191,6 +227,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof applicationMeIndexRouteImport
       parentRoute: typeof applicationRouteRoute
     }
+    '/(application)/ticket/': {
+      id: '/(application)/ticket/'
+      path: '/ticket'
+      fullPath: '/ticket/'
+      preLoaderRoute: typeof applicationTicketIndexRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
+    '/(application)/ticket/$number': {
+      id: '/(application)/ticket/$number'
+      path: '/ticket/$number'
+      fullPath: '/ticket/$number'
+      preLoaderRoute: typeof applicationTicketNumberRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
+    '/(application)/ticket/new': {
+      id: '/(application)/ticket/new'
+      path: '/ticket/new'
+      fullPath: '/ticket/new'
+      preLoaderRoute: typeof applicationTicketNewRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
     '/(auth)/auth/signed-out': {
       id: '/(auth)/auth/signed-out'
       path: '/auth/signed-out'
@@ -211,20 +268,26 @@ declare module '@tanstack/react-router' {
 interface applicationRouteRouteChildren {
   applicationIndexRoute: typeof applicationIndexRoute
   applicationIntegrationClientCodeRoute: typeof applicationIntegrationClientCodeRoute
+  applicationTicketNumberRoute: typeof applicationTicketNumberRoute
+  applicationTicketNewRoute: typeof applicationTicketNewRoute
   applicationActivityLogIndexRoute: typeof applicationActivityLogIndexRoute
   applicationDepartmentIndexRoute: typeof applicationDepartmentIndexRoute
   applicationIntegrationClientIndexRoute: typeof applicationIntegrationClientIndexRoute
   applicationMeIndexRoute: typeof applicationMeIndexRoute
+  applicationTicketIndexRoute: typeof applicationTicketIndexRoute
 }
 
 const applicationRouteRouteChildren: applicationRouteRouteChildren = {
   applicationIndexRoute: applicationIndexRoute,
   applicationIntegrationClientCodeRoute: applicationIntegrationClientCodeRoute,
+  applicationTicketNumberRoute: applicationTicketNumberRoute,
+  applicationTicketNewRoute: applicationTicketNewRoute,
   applicationActivityLogIndexRoute: applicationActivityLogIndexRoute,
   applicationDepartmentIndexRoute: applicationDepartmentIndexRoute,
   applicationIntegrationClientIndexRoute:
     applicationIntegrationClientIndexRoute,
   applicationMeIndexRoute: applicationMeIndexRoute,
+  applicationTicketIndexRoute: applicationTicketIndexRoute,
 }
 
 const applicationRouteRouteWithChildren =

@@ -1,14 +1,19 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { usePageTitle } from "@/components/providers/page-title";
 import { brand } from "@/lib/brand";
 import { ROLE_LABELS } from "@/features/me/me.labels";
 import { useMeRole } from "@/features/me/use.me";
 
 export const Route = createFileRoute("/(application)/")({
-    component: Dashboard,
+    component: Home,
 });
 
-function Dashboard() {
+function Home() {
+    const role = useMeRole();
+    return role === "requester" ? <Navigate to="/ticket" replace /> : <Dashboard />;
+}
+
+export function Dashboard() {
     usePageTitle("Dashboard");
     const role = useMeRole();
     const today = new Date().toLocaleDateString("id-ID", {

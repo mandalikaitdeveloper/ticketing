@@ -1,0 +1,30 @@
+import type { ResponseTicketDTO } from "@ticketing/shared/ticket/ticket.schema";
+import { vi } from "vitest";
+
+export const category = { id: "7fe500f9-e9fa-4e1a-8fa7-985bb6428df1", name: "Jaringan" };
+export const createdAt = new Date("2026-12-16T03:00:00Z");
+
+export function stubFormObservers() {
+    vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    Element.prototype.scrollIntoView = vi.fn();
+}
+
+export function makeTicket(overrides: Partial<ResponseTicketDTO> = {}): ResponseTicketDTO {
+    return {
+        number: 1087,
+        title: "VPN gudang",
+        description: "VPN terputus saat membuka ERP.",
+        status: "new",
+        type: "incident",
+        category: { ...category, is_active: true },
+        department: { slug: "gudang", display_name: null },
+        requester: { id: "r1", name: "Rina" },
+        priority: null,
+        target_at: null,
+        version: 1,
+        allowed_actions: ["edit", "cancel"],
+        created_at: createdAt,
+        updated_at: createdAt,
+        ...overrides,
+    };
+}

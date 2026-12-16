@@ -1,0 +1,123 @@
+import { Link } from "@tanstack/react-router";
+import { useRef, useState, type ReactNode } from "react";
+import type { ResponseTicketDTO, TicketActionEnumDTO } from "@ticketing/shared/ticket/ticket.schema";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
+import { usePageTitle } from "@/components/providers/page-title";
+import { ApiClientError } from "@/lib/api";
+import { isAuthError } from "@/lib/list-page";
+import { ParseDate } from "@/lib/utils";
+import { ticketNumber, TICKET_PRIORITY_LABELS, TICKET_TYPE_LABELS } from "../ticket.labels";
+import { useTicket } from "../use.ticket";
+import { TicketStatusPill } from "./status-pill";
+import { TicketCancelDialog } from "./ticket-cancel-dialog";
+import { TicketEditDialog } from "./ticket-edit-dialog";
+import { TicketHistory } from "./ticket-history";
+
+function Fact({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <div className="min-w-0">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="break-words text-sm font-medium">{children}</dd>
+        </div>
+    );
+}
+
+export function TicketDetailPage({ number, page, onHistoryPageChange }: {
+    number: number;
+    page: number;
+    onHistoryPageChange: (page: number) => void;
+}) {
+    usePageTitle(ticketNumber(number));
+    const query = useTicket(number);
+    const [action, setAction] = useState<{ kind: TicketActionEnumDTO; ticket: ResponseTicketDTO } | null>(null);
+    const trigger = useRef<HTMLButtonElement>(null);
+    const heading = useRef<HTMLHeadingElement>(null);
+    const ticket = query.data;
+
+    if (isAuthError(query.error)) throw query.error;
+    if (query.error instanceof ApiClientError && query.error.status === 404) {
+        return (
+            <div className="space-y-3 rounded-md border bg-card p-6">
+                <h1 className="text-2xl font-bold">Tiket tidak ditemukan</h1>
+                <p className="text-sm text-muted-foreground">Periksa nomor tiket atau kembali ke Tiket Saya.</p>
+                <Button asChild variant="outline"><Link to="/ticket">Tiket Saya</Link></Button>
+            </div>
+        );
+    }
+    if (!ticket) {
+        return query.isPending ? <Skeleton className="h-72 max-w-4xl" /> : (
+            <div role="alert" className="space-y-3 rounded-md border bg-card p-6">
+                <h1 className="text-2xl font-bold">Tiket tidak dapat dimuat</h1>
+                <Button type="button" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>Coba lagi</Button>
+            </div>
+        );
+    }
+
+    function restoreFocus(event: Event) {
+        event.preventDefault();
+        (trigger.current?.isConnected ? trigger.current : heading.current)?.focus();
+    }
+
+    const note = ticket.status === "new" ? "Menunggu ditinjau tim IT."
+        : ticket.status === "cancelled" ? "Tiket dibatalkan. Tidak ada tindakan lanjutan." : undefined;
+    const actionsReady = !query.isError && !query.isFetching;
+    const canEdit = actionsReady && ticket.allowed_actions.includes("edit");
+    const canCancel = actionsReady && ticket.allowed_actions.includes("cancel");
+
+    return (
+        <div className="flex min-w-0 flex-col gap-4">
+            <header className="space-y-3">
+                <Link to="/ticket" className="text-sm font-medium text-primary hover:underline">Tiket Saya</Link>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0 space-y-2">
+                        <p className="text-xs font-medium text-muted-foreground">{ticketNumber(number)}</p>
+                        <h1 ref={heading} tabIndex={-1} className="break-words text-2xl font-bold tracking-tight">{ticket.title}</h1>
+                        <TicketStatusPill status={ticket.status} />
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                        {canEdit && <Button type="button" variant="outline" onClick={(event) => {
+                            trigger.current = event.currentTarget;
+                            setAction({ kind: "edit", ticket });
+                        }}>Ubah</Button>}
+                        {canCancel && <Button type="button" variant="outline" className="text-destructive" onClick={(event) => {
+                            trigger.current = event.currentTarget;
+                            setAction({ kind: "cancel", ticket });
+                        }}>Batalkan Tiket</Button>}
+                    </div>
+                </div>
+            </header>
+            {query.isError && <Alert variant="destructive"><AlertDescription>
+                Tiket tidak dapat dimuat
+                <Button type="button" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>Coba lagi</Button>
+            </AlertDescription></Alert>}
+            {note && <Alert role="status"><AlertDescription>{note}</AlertDescription></Alert>}
+            <section className="space-y-2 rounded-md border bg-card p-4">
+                <h2 className="font-semibold">Informasi Tiket</h2>
+                <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                    <Fact label="Jenis">{TICKET_TYPE_LABELS[ticket.type]}</Fact>
+                    <Fact label="Kategori">{ticket.category.name}</Fact>
+                    <Fact label="Departemen">{ticket.department?.display_name ?? ticket.department?.slug ?? "Tanpa departemen"}</Fact>
+                    <Fact label="Prioritas">{ticket.priority ? TICKET_PRIORITY_LABELS[ticket.priority] : "Belum ditetapkan"}</Fact>
+                    <Fact label="Target">{ticket.target_at ? ParseDate(ticket.target_at) : "–"}</Fact>
+                </dl>
+            </section>
+            <section className="space-y-2 rounded-md border bg-card p-4">
+                <h2 className="font-semibold">Pencatatan</h2>
+                <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                    <Fact label="Pemohon">{ticket.requester.name}</Fact>
+                    <Fact label="Dibuat">{ParseDate(ticket.created_at)}</Fact>
+                    <Fact label="Diperbarui">{ParseDate(ticket.updated_at)}</Fact>
+                </dl>
+            </section>
+            <section className="space-y-2 rounded-md border bg-card p-4">
+                <h2 className="font-semibold">Deskripsi</h2>
+                <p className="whitespace-pre-wrap break-words text-sm">{ticket.description}</p>
+            </section>
+            <TicketHistory number={number} page={page} onPageChange={onHistoryPageChange} />
+            {action?.kind === "edit" && <TicketEditDialog ticket={action.ticket} onClose={() => setAction(null)} onCloseAutoFocus={restoreFocus} />}
+            {action?.kind === "cancel" && <TicketCancelDialog ticket={action.ticket} onClose={() => setAction(null)} onCloseAutoFocus={restoreFocus} />}
+        </div>
+    );
+}

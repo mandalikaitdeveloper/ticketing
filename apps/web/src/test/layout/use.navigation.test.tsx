@@ -41,6 +41,14 @@ describe("shared navigation visibility", () => {
         expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url)).toEqual(["/"]);
     });
 
+    it("updates the ticket entry when the same requester key has a different derived role", () => {
+        const requester = PERMISSIONS.ticketing.roleRequester;
+        const { result, store } = setup(user([requester]));
+        expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url)).toEqual(["/", "/ticket"]);
+        act(() => store.set(currentUserAtom, user([requester, PERMISSIONS.ticketing.roleItStaff])));
+        expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url)).toEqual(["/"]);
+    });
+
     it.each([{ is_system: true }, { permissions: ["*"] }])("preserves bypass permissions %o", extra => {
         const { result } = setup(user([], extra));
         expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url))

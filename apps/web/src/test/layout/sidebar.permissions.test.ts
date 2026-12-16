@@ -39,8 +39,8 @@ const ALL_TITLES = ["Dashboard", "Integrasi API", "Log Aktivitas", "Departemen"]
 const ALL_URLS = ["/", "/integration-client", "/activity-log", "/department"];
 
 describe("sidebar tree", () => {
-    it("holds the foundation destinations and the department list", () => {
-        expect(titlesOf(SIDEBAR_GROUPS)).toEqual(ALL_TITLES);
+    it("holds the foundation destinations, the ticket list, and the department list", () => {
+        expect(titlesOf(SIDEBAR_GROUPS)).toEqual(["Dashboard", "Tiket Saya", ...ALL_TITLES.slice(1)]);
     });
 
     it("has no Data master group: the catalog screens of the DRP foundation are removed (plan AC6)", () => {
@@ -48,14 +48,21 @@ describe("sidebar tree", () => {
         expect(SIDEBAR_GROUPS.some((group) => group.label === "Data master")).toBe(false);
     });
 
-    it("shows every destination for a session with every registry key", () => {
+    it("hides the requester destination when the role has not loaded", () => {
         const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom(getAllPermissionKeys()));
         expect(titlesOf(groups)).toEqual(ALL_TITLES);
         expect(groups.flatMap((group) => group.items).map((item) => item.url)).toEqual(ALL_URLS);
     });
 
-    it("shows every destination for a super-admin via bypass", () => {
+    it("keeps the requester destination hidden from a system account without a requester role", () => {
         expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([], true)))).toEqual(ALL_TITLES);
+    });
+
+    it("shows Tiket Saya only when the role and grant both match", () => {
+        const can = canFrom([PERMISSIONS.ticketing.roleRequester]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can, "requester"))).toEqual(["Dashboard", "Tiket Saya"]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can, "it_staff"))).toEqual(["Dashboard"]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([]), "requester"))).toEqual(["Dashboard"]);
     });
 
     it.each([PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff])("hides Pengaturan for %s", (permission) => {
@@ -86,7 +93,7 @@ describe("sidebar tree", () => {
 
     it("links each item to its route and gives it an icon for the collapsed rail", () => {
         const leaves = SIDEBAR_GROUPS.flatMap((group) => group.items);
-        expect(leaves.map((item) => item.url)).toEqual(ALL_URLS);
+        expect(leaves.map((item) => item.url)).toEqual(["/", "/ticket", ...ALL_URLS.slice(1)]);
         for (const item of leaves) expect(item.icon).toBeDefined();
     });
 });
