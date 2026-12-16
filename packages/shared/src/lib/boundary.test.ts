@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import { zDate, zDateTime, zQueryBool, zQueryNumber } from "./boundary.js";
+import { zCalendarDate, zDate, zDateTime, zQueryBool, zQueryNumber } from "./boundary.js";
 
 describe("explicit boundary schemas", () => {
   test("query number accepts numeric URL strings and native numbers", () => {
@@ -74,6 +74,20 @@ describe("zDateTime (AC19)", () => {
   test("refuses empty text, a number, a Date, and null", () => {
     for (const bad of ["", "   ", 1_765_875_600_000, new Date("2026-12-16T10:00:00Z"), null, undefined]) {
       expect(zDateTime.safeParse(bad).success).toBe(false);
+    }
+  });
+});
+
+describe("zCalendarDate (ADR 0017 decision 2)", () => {
+  test("accepts a real calendar date and outputs the same string", () => {
+    const out = zCalendarDate.parse("2026-12-25");
+    expect(out).toBe("2026-12-25");
+    expect(typeof out).toBe("string");
+  });
+
+  test("refuses a date that does not exist, a timestamp, a wrong order, blank, and a Date", () => {
+    for (const bad of ["2027-02-30", "2026-12-25T00:00:00Z", "25-12-2026", "", new Date("2026-12-25")]) {
+      expect(zCalendarDate.safeParse(bad).success).toBe(false);
     }
   });
 });
