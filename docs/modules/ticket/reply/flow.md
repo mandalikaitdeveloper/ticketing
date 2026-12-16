@@ -52,8 +52,8 @@ The order inside the service is fixed for every route: the person row (403), the
 |---|---|---|---|
 | 0 | Body size: `bodyLimit` on the route, before `validate` and `parseBody`. The size of one file and the file count come with checks 1 and 7, after the parse | 413 `PAYLOAD_TOO_LARGE` | create, reply, deletes, link |
 | 1 | Shape: the text parts parse with the strict shared schema, at most 3 files, `version` and `idempotency_key` present | 422 `VALIDATION_ERROR` | create, reply, deletes (the controller, before the service) |
-| 2 | Replay: the same person, the same key, the same hash gives the first result. Another hash gives 409 `IDEMPOTENCY_CONFLICT` | 200 or 409 | create, reply |
-| 3 | The ticket exists and belongs to the person; for an item route, the item belongs to the ticket and to the person (a reply: `sender_id` is the caller; a file: its uploader is the caller, see data.md → Data rules) | 404 | all |
+| 2 | The ticket exists and belongs to the person; for an item route, the item belongs to the ticket and to the person (a reply: `sender_id` is the caller; a file: its uploader is the caller, see data.md → Data rules). Create has no ticket in the URL, so it skips this check | 404 | reply, deletes |
+| 3 | Replay: the same person, the same key. A reply replay reads only inside the scoped ticket. It matches when the hash is the same and the stored `ticket_number` is the ticket of the URL. Another hash, or the key of a reply on another ticket, gives 409 `IDEMPOTENCY_CONFLICT`. Create keeps the S2 rule: its key is unique with the requester and its hash has no ticket number | 200 or 409 | create, reply |
 | 4 | The version equals the stored version | 409 `STALE_VERSION` | reply, deletes |
 | 5 | The validator allows the action from the stored status | 409 `INVALID_STATUS_TRANSITION` | reply, deletes |
 | 6 | Create: the category exists and is active (S2) | 422 `VALIDATION_ERROR` | create |
@@ -76,13 +76,14 @@ sequenceDiagram
     U->>W: text and up to 3 files (key K made at page open)
     W->>A: multipart POST (text parts, files, version, K)
     A->>A: gate, parse, shape check, hash of text and files
+    A->>DB: reply only: read the ticket by (N, requester), 404 when missing
     A->>DB: read the reply by (person, K)
-    alt found, same hash
+    alt found, same hash, same ticket
         A-->>W: 200 replayed true, the reply as it is now
-    else found, other hash
+    else found, other hash or other ticket
         A-->>W: 409 IDEMPOTENCY_CONFLICT
     else not found
-        A->>DB: read the ticket (404, version, validator)
+        A->>DB: check version and validator on the ticket read above
         A->>A: check each file (size, not empty, kind)
         A->>S: put each file under a random key
         A->>DB: BEGIN, lock the ticket row
@@ -98,8 +99,8 @@ sequenceDiagram
 Steps and decisions:
 
 1. The controller parses the multipart body with `parseBody({ all: true })`. It checks the text parts with the strict shared schema and takes the part `files` as a list of `File` objects (a single file is wrapped). `validate(...)` has no multipart target, so this is the accepted pattern of the `file-upload` skill (H02, review only).
-2. The hash is the SHA-256 of the text fields after trim and the list of files in order. Each file gives its cleaned name, its size, and the SHA-256 of its bytes. The key is not in the hash. The helper moves from the ticket module to `src/lib/idempotency.ts` at this second use (ADR 0013 Consequences, A08). S2 calls it from there.
-3. The replay check runs before the version check (BR10). A retry after a success carries the old version and must get 200, not 409.
+2. The hash is the SHA-256 of the text fields after trim and the list of files in order. For a reply it also holds the ticket number of the URL. Each file gives its cleaned name, its size, and the SHA-256 of its bytes. The key is not in the hash. The helper moves from the ticket module to `src/lib/idempotency.ts` at this second use (ADR 0013 Consequences, A08). S2 calls it from there.
+3. For a reply, the scope check (404) runs before the replay read, and the replay matches only a stored reply of the same ticket. The same key and body sent on another ticket of the same person gives 409, and no reply on the second ticket (AC66, AB27). The replay check runs before the version check (BR10). A retry after a success carries the old version and must get 200, not 409.
 4. Step 7 of the order reads the bytes in memory. The body limit bounds them to 16 MiB. Kind detection reads the signature (PDF, JPEG, PNG) or checks UTF-8 without a NUL byte (TXT, A10). The kind decides the stored type and the extension of the key. The declared type and the extension of the name are never used (BR13).
 5. The objects go to the storage before the transaction, one after another or at most 3 at a time (C05). No storage call runs inside the transaction (D03). A storage failure deletes the objects already stored and answers 502 `STORAGE_ERROR`. No row exists (BR12). If that delete fails, step 8 applies: the cleanup job or the sweep removes the object later.
 6. The transaction locks the ticket row (`SELECT ... FOR UPDATE` scoped by the requester, D14), repeats the replay read, the version check, and the validator, then writes. The reply takes `version = ticket.version + 1`. The ticket update raises the version and `updated_at`, so the ticket moves to the top of the list (BR11).
@@ -109,7 +110,7 @@ Steps and decisions:
 9. The activity log line is written after the commit, on a first post only. It holds the ticket number and the count of files, never the text, a name, or a link (BR21).
 10. The answer is the reply with its files, plus `replayed`.
 
-Create with files follows the same sequence, with these differences. The replay read uses the ticket row of S2 (`(requester_id, idempotency_key)`), and the hash adds the file list (ADR 0013 decision 4). There is no lock and no version check. The category check of S2 runs first. The transaction inserts the ticket, the first change `created`, and the file rows (`reply_id` null, positions 1 to 3). A replay returns the ticket as it is now, with its files, as in S2.
+Create with files follows the same sequence, with these differences. The replay read uses the ticket row of S2 (`(requester_id, idempotency_key)`). The create has no ticket in its URL, so it keeps the S2 rule: the hash holds no ticket number. The hash adds the file list (ADR 0013 decision 4). There is no lock and no version check. The category check of S2 runs first. The transaction inserts the ticket, the first change `created`, and the file rows (`reply_id` null, positions 1 to 3). A replay returns the ticket as it is now, with its files, as in S2.
 
 ## Idempotency (reuse)
 

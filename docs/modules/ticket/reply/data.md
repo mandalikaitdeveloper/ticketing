@@ -88,7 +88,7 @@ Why `TicketAttachmentKind` is an enum: one map from kind to response type and di
 Stored values that look derived, with their reason (`backend-database` → schema-design §1):
 
 - `TicketReply.version` is the ticket version after the post. It is a fact of that moment. It gives the thread an exact order under the ticket lock. `created_at` cannot do it, because the database sets `now()` at the start of the transaction, before the lock wait.
-- `TicketReply.request_hash` is the SHA-256 of the body and of the file set (name, size, and SHA-256 of the content of each file). It cannot be computed again after the files are gone. S11 compares it on a replay.
+- `TicketReply.request_hash` is the SHA-256 of the ticket number of the URL, the body, and the file set (name, size, and SHA-256 of the content of each file). It cannot be computed again after the files are gone. S11 compares it on a replay.
 - `TicketAttachment.ticket_number` is a copy of the ticket of the reply. It lets the create files and the reply files share one scope check, with no join through the reply.
 - `TicketAttachment.kind` and `size_bytes` come from the bytes at upload. They stay after the delete: they hold no personal content and they explain the stored key.
 
@@ -122,6 +122,7 @@ The FK `Restrict` blocks the deletion of a person or a ticket that a row referen
 - `object_key` is `ticket-attachments/<UUID>.<extension of the kind>`. It is unique and never derived from the original name (BR17).
 - `original_name` is cleaned before it is stored. The cleaning removes every path part (all text up to the last `/` or `\`). It removes control characters (CR, LF, NUL, and others) and the spaces at both ends. It cuts the result to 255 characters. An empty result becomes `lampiran` plus the extension of the kind. The text shows as plain text (BR22).
 - `position` is the order of the files in one post, from 1 to 3. The unique indexes give the number of files per post an upper bound of 3 in the database (BR14).
+- The unique index stays `(sender_id, idempotency_key)`. A key names one request of one person (S11). A key reused on another ticket is a client error and gives 409, and the replay also requires the stored `ticket_number` to match. An index with `ticket_number` would let one key act on two tickets silently.
 - A reply raises the ticket `version` by 1 and takes that value in `TicketReply.version`. A delete raises the version too, but it writes no new reply. So the reply versions of one ticket are unique and rise, with gaps.
 - The thread reads replies by `(ticket_number)` ordered by `version` ascending, 20 rows a page, and reads the files of the page in one more query (D09, D10). The create files are read by `ticket_number` with `reply_id IS NULL`, at most 3 rows.
 - A failed object delete inserts one `storage_cleanup` row with the key, in its own short write. The cleanup job deletes the object and then the row (flow.md → Cleanup job). A row exists only while the object may still exist.

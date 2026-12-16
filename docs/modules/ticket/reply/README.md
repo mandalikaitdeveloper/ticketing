@@ -201,7 +201,7 @@ One rule per row. "A1" to "A15" are ASSUMPTION rows in `Clarifications`. No rule
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC65, white box BR1 to BR30 (QA report in `docs/qa/`).
+QA scope: black box AC1 to AC66, white box BR1 to BR30 (QA report in `docs/qa/`).
 
 The `Screen` column uses the screen names of [ui.md](ui.md) → Screens: create ticket, ticket detail, photo viewer (dialog), delete reply (dialog), and delete attachment (dialog). A `-` means that no screen is involved. The reply form is a part of ticket detail.
 
@@ -274,6 +274,7 @@ Example persons as in S2: Rina and Dani (Requester), Gita (Requester, no departm
 | AC63 | BR1, BR27 | Given ticket 7 of Rina holds a reply whose sender is another person (a fixture; S6 adds such replies) with a file, and Rina's own file on the create request, when Rina deletes that reply or that reply's file with the current version, then each answer is 404 with the body of a missing item, nothing changes, the version stays, and no history row is added. Her own items delete as in AC43 and AC45. | - | service test |
 | AC64 | BR12, BR26 | Given the storage fails to delete an object (after a lost parallel replay, or after a delete of `foto.png`), when the request ends, then one `storage_cleanup` row holds the key, with no name and no link. When the cleanup run starts with a working storage, then it deletes the object and the row. With a still failing storage the row stays, `attempts` rises, and after 10 attempts the run logs an error and keeps the row. | - | service test (failing then working double) |
 | AC65 | BR12 | Given a stable listing: the prefix holds 2,500 old keys with no row, the page size of the test is 1,000 keys, and each job reads at most 2 pages, when the daily sweep starts, then the first job saves a cursor and enqueues the second job, the second job resumes from the cursor, clears it at the end of the listing, and enqueues nothing, and together the two chained jobs check every key once in one cycle. Each key without a row gets one `storage_cleanup` row. A second sweep job that starts while the first holds the lock ends and changes nothing. | - | service test (fake listing, fake queue) |
+| AC66 | BR10, BR2 | Given Rina owns tickets 7 and 10 and posted a reply on ticket 7 with key K and the text "tes", when she sends the same key K and the same text on ticket 10, then the answer is 409 `IDEMPOTENCY_CONFLICT`, ticket 10 has no new reply, and the reply of ticket 7 is unchanged. Given Dani sends key K on ticket 7 of Rina, then the answer is 404 and nothing is read by the key. | - | service test |
 
 ## Abuse cases
 
@@ -307,6 +308,7 @@ Uploads, scoped data, deletes, and a repeatable document post are in scope. AB4 
 | AB24 | Link without a check | A request for a link for a file that Dani may not read, or for a deleted file | 404. No link is made. No log row | BR18, BR29 | route test | planned |
 | AB25 | Inline script in a file | A PDF or a TXT with a script is opened in the browser | The type is forced from the content. TXT is `attachment` only. The file comes from the S3 address, not the app address, so it cannot reach the app session. PDF stays an accepted risk with A2 | BR19, BR13 | QA black box | accepted (A2) |
 | AB26 | Delete of an item of another sender | Rina deletes a reply, or a file of a reply, that another sender wrote on her own ticket (an IT reply from S6) | 404, the same body as a missing item. Nothing changes | BR1, BR27 | service test (fixture reply) | planned |
+| AB27 | Replay across tickets | Rina reuses the key and body of a reply on ticket 7 for ticket 10, or sends the key on a ticket of another person | 409 `IDEMPOTENCY_CONFLICT` for her own other ticket, 404 for another person's ticket. The first reply is never returned for another ticket, and no reply or object is created | BR10, BR2 | service test | planned |
 
 ## SOP decisions
 
@@ -376,16 +378,16 @@ Slices S3 and S5 run at the same time. This feature writes only inside `docs/mod
 | C1 | Problem and outcome | Clear | `Problem and impact`; FRM-IT-03 §XI no. 12 and 13; `docs/prd/README.md` S3 |
 | C2 | Actors, permissions, scope | Clear | Requester only in S3: user Q2 and S2 Q2. IT replies in S6: Forward notes. BR1, BR2, BR18 |
 | C3 | Scope and non-goals | Clear | `Scope`, `Non-goals`, `Forward notes`; user Q2 to Q5 |
-| C4 | Rules and examples | Clear | BR1 to BR30 each have an example in AC1 to AC59. The open details are ASSUMPTION rows A1 to A16 |
+| C4 | Rules and examples | Clear | BR1 to BR30 each have an example in AC1 to AC66. The open details are ASSUMPTION rows A1 to A16 |
 | C5 | Data, lifecycle, delete strategy | Clear | Storage: user Q1. Delete with a mark and removed content: user Q5 (BR25 to BR29). No edit: A11. Retention: A5 |
 | C6 | States and transitions | Clear | Reply from `new` only (BR4), no status effect (BR5). Delete from `new`, `in_progress`, `waiting_requester` (BR25). T10 and T13 are S6 |
 | C7 | UX flow and list mode | Clear | List mode: A7 (paged, 20). Viewer: user Q4b (PNG, JPG, PDF inline; TXT download). Screens come in `ui.md` after Ready |
-| C8 | Edge, failure, and abuse cases | Clear | AB1 to AB26. Open risks are accepted in A2 and A3 |
+| C8 | Edge, failure, and abuse cases | Clear | AB1 to AB27. Open risks are accepted in A2 and A3 |
 | C9 | Integrations and background work | Clear | Design: ADR 0014 and [flow.md](flow.md) → Cleanup job. Storage kind: user Q1. The storage config does not exist yet (weak point 1). Delivery path: user Q4b (presigned link of about 5 minutes after the check, BR19, BR30). The storage config itself is a design and ops item for `ARC`. Cleanup of a failed object delete: A14 |
 | C10 | Non-functional, privacy, compliance | Clear | Limits: BR14, BR15, A1. Encryption at rest is default in S3 (AWS source). Retention: A5. Password warning: A6. Personal data: UU 27/2022 (secondary source), Q5 |
 | C11 | Impact on modules and the contract | Clear | `Codebase findings` → Affected. The create contract change: Deviations (user Q3) |
 | C12 | Terminology | Clear | New terms "Reply (Balasan)" and "Attachment (Lampiran)" and the marks "Balasan dihapus" and "Lampiran dihapus" (A15, user Q5 for the marks) |
-| C13 | Completion signal | Clear | AC1 to AC59 are the signal. Each is a test or a QA black box or white box case |
+| C13 | Completion signal | Clear | AC1 to AC66 are the signal. Each is a test or a QA black box or white box case |
 
 ## Clarifications
 
