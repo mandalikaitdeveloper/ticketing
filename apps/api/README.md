@@ -10,7 +10,6 @@ Connect). ERP owns people, divisions, Jabatan, and the Ticketing permission keys
 - PASETO v3.local access token and a rotated refresh cookie per 12 h session.
 - Permission keys from the ERP ID token, checked by `requirePerm`.
 - Activity log, integration client setup, and `GET /api/app/me`.
-- Read-only finished goods catalog from ERP-FLAMBOYAN.
 - Background work on Redis and BullMQ in a separate worker process.
 
 ## Tech stack

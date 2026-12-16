@@ -26,12 +26,15 @@ describe("postman push target", () => {
     });
 
     test("a refused target makes no network call", async () => {
-        const fetchImpl = mock<FetchLike>(async () => new Response("{}"));
+        for (const uid of [undefined, "", "   ", DRP_COLLECTION_UID]) {
+            const fetchImpl = mock<FetchLike>(async () => new Response("{}"));
+            const env = uid === undefined ? { POSTMAN_API_KEY: "PMAK-dummy" } : { POSTMAN_API_KEY: "PMAK-dummy", POSTMAN_COLLECTION_UID: uid };
 
-        const result = await pushCollection({ collection: {}, env: { POSTMAN_API_KEY: "PMAK-dummy", POSTMAN_COLLECTION_UID: DRP_COLLECTION_UID }, fetchImpl });
+            const result = await pushCollection({ collection: {}, env, fetchImpl });
 
-        expect(result.ok).toBe(false);
-        expect(fetchImpl).not.toHaveBeenCalled();
+            expect(result.ok).toBe(false);
+            expect(fetchImpl).not.toHaveBeenCalled();
+        }
     });
 
     test("a valid target sends one PUT to that collection", async () => {
@@ -42,7 +45,12 @@ describe("postman push target", () => {
         expect(result.ok).toBe(true);
         expect(fetchImpl.mock.calls).toEqual([[
             "https://api.getpostman.com/collections/1-abc",
-            { method: "PUT", headers: { "X-Api-Key": "PMAK-dummy", "Content-Type": "application/json" }, body: JSON.stringify({ collection: { info: {} } }) },
+            {
+                method: "PUT",
+                headers: { "X-Api-Key": "PMAK-dummy", "Content-Type": "application/json" },
+                body: JSON.stringify({ collection: { info: {} } }),
+                signal: expect.any(AbortSignal),
+            },
         ]]);
     });
 });

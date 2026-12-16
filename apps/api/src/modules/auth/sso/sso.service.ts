@@ -25,7 +25,7 @@ export class SsoLoginFailure extends Error {
     }
 }
 
-/** Store the login record and build the ERP authorize URL (BR1). The login id goes into the SSO-LOGIN cookie. */
+/** Store the login record and build the ERP authorize URL (BR1). The login id goes into the TICKETING-SSO-LOGIN cookie. */
 export async function beginLogin(returnTo: string | undefined) {
     const config = await getOidcConfig().catch(providerFailure);
     const loginId = randomBytes(32).toString("base64url");

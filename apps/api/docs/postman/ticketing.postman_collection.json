@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Ticketing API",
-    "description": "Endpoints of Ticketing (from the DRP foundation): SSO session, own session identity, activity log, integration clients, the finished goods catalog, the warehouses, and the integration API auth. Ticketing has no password login. Run the SSO login in a browser, then copy the access token from the refresh response into `access_token`. Keep no credential or token in this file.",
+    "description": "Endpoints of Ticketing (from the DRP foundation): SSO session, own session identity, activity log, integration clients, and the integration API auth. Ticketing has no password login. Run the SSO login in a browser, then copy the access token from the refresh response into `access_token`. Keep no credential or token in this file.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -71,7 +71,7 @@
             "auth": {
               "type": "noauth"
             },
-            "description": "302 to the ERP authorize URL. Sets the SSO-LOGIN cookie. 429 after the rate limit."
+            "description": "302 to the ERP authorize URL. Sets the TICKETING-SSO-LOGIN cookie. 429 after the rate limit."
           }
         },
         {
@@ -104,7 +104,7 @@
             "auth": {
               "type": "noauth"
             },
-            "description": "302 to return_to on success, or to /auth/sso-error?reason= on failure. Needs the SSO-LOGIN cookie."
+            "description": "302 to return_to on success, or to /auth/sso-error?reason= on failure. Needs the TICKETING-SSO-LOGIN cookie."
           }
         },
         {

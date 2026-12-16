@@ -2,10 +2,12 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 // Postman collection of Ticketing. `postman:validate` checks the JSON; `postman:push` sends it to the
-// collection named by POSTMAN_COLLECTION_UID. There is no default UID: the DRP foundation default
-// of the DRP foundation pointed at its own collection (ADR 0011, plan AC10).
+// collection named by POSTMAN_COLLECTION_UID. There is no default UID: the default of the DRP
+// foundation pointed at its own collection (ADR 0011, plan AC10).
 export const COLLECTION_PATH = resolve(import.meta.dir, "..", "docs", "postman", "ticketing.postman_collection.json");
 const API_BASE = "https://api.getpostman.com";
+/** Outbound call limit (C04). */
+const PUSH_TIMEOUT_MS = 30_000;
 
 /** Collections of other products that a Ticketing push must never overwrite. */
 export const FOREIGN_COLLECTION_UIDS: readonly string[] = ["56244996-5b2aac5d-638c-4709-a3e6-58f3530bb67f"];
@@ -44,6 +46,7 @@ export async function pushCollection({ collection, env, fetchImpl = fetch }: Pus
         method: "PUT",
         headers: { "X-Api-Key": target.apiKey, "Content-Type": "application/json" },
         body: JSON.stringify({ collection }),
+        signal: AbortSignal.timeout(PUSH_TIMEOUT_MS),
     });
     const data = (await res.json()) as { collection?: { uid?: string; name?: string } };
     if (!res.ok) return { ok: false, message: `Sync gagal (HTTP ${res.status}): ${JSON.stringify(data)}` };
