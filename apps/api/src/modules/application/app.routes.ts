@@ -8,6 +8,7 @@ import ticketRoute from "./ticket/ticket.route.js";
 import targetDefaultRoute from "./ticket/target-default/target-default.route.js";
 import holidayRoute from "./holiday/holiday.route.js";
 import categoryRoute from "./category/category.route.js";
+import itCalendarRoute from "./it-calendar/it-calendar.route.js";
 import { authenticate } from "../../middleware/auth.js";
 
 const appRoutes = new Hono().use(authenticate);
@@ -21,4 +22,5 @@ appRoutes.route("/tickets", ticketRoute);
 appRoutes.route("/target-defaults", targetDefaultRoute);
 appRoutes.route("/holidays", holidayRoute);
 appRoutes.route("/categories", categoryRoute);
+appRoutes.route("/it-calendar", itCalendarRoute);
 export default appRoutes;

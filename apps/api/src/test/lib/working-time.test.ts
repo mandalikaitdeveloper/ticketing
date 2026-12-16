@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-    WORKING_TIME_ZONE, addWorkingDays, isWeekday, jakartaToday, proposeTarget, shiftTarget, workingDayPredicate, type CalendarDay,
+    WORKING_TIME_ZONE, addWorkingDays, isWeekday, jakartaDayStart, jakartaToday, proposeTarget, shiftTarget, workingDayPredicate, type CalendarDay,
 } from "../../lib/working-time.js";
 
 // Every case passes a fixed `from`: no clock mock (ADR 0015). Asia/Jakarta is UTC+7 all year, so 10.00 WIB is 03.00Z.
@@ -89,6 +89,37 @@ describe("jakartaToday (ADR 0017 decision 5)", () => {
 
     test("throws for an invalid date", () => {
         expect(() => jakartaToday(new Date("not a date"))).toThrow(RangeError);
+    });
+
+    test("AC14: Tue 5 Jan 2027 16:30 UTC is 5 Jan, and 17:30 UTC is 6 Jan", () => {
+        expect(jakartaToday(new Date("2027-01-05T16:30:00Z"))).toBe("2027-01-05");
+        expect(jakartaToday(new Date("2027-01-05T17:30:00Z"))).toBe("2027-01-06");
+    });
+
+    test("31 Dec 2026 17:00 UTC is 1 Jan 2027 (the year edge, the first instant of the day)", () => {
+        expect(jakartaToday(new Date("2026-12-31T17:00:00Z"))).toBe("2027-01-01");
+    });
+});
+
+describe("jakartaDayStart (S11, the UTC bound of a calendar day)", () => {
+    test("the first instant of 5 Jan 2027 in Asia/Jakarta is 4 Jan 17:00 UTC", () => {
+        expect(at(jakartaDayStart("2027-01-05"))).toBe("2027-01-04T17:00:00.000Z");
+    });
+
+    test("crosses the year edge", () => {
+        expect(at(jakartaDayStart("2027-01-01"))).toBe("2026-12-31T17:00:00.000Z");
+    });
+
+    test("is the inverse of jakartaToday at the edge of the day", () => {
+        const start = jakartaDayStart("2027-02-28");
+        expect(jakartaToday(start)).toBe("2027-02-28");
+        expect(jakartaToday(new Date(start.getTime() - 1))).toBe("2027-02-27");
+    });
+
+    test("throws RangeError for a value that is not a real calendar date", () => {
+        expect(() => jakartaDayStart("2027-02-30")).toThrow(RangeError);
+        expect(() => jakartaDayStart("2027-1-5")).toThrow(RangeError);
+        expect(() => jakartaDayStart("2027-01-01T00:00:00Z")).toThrow(RangeError);
     });
 });
 
