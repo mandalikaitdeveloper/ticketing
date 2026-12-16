@@ -158,7 +158,7 @@ One rule per row. "Pending Qn" means a round-3 question can change the rule.
 | BR10 | Each person belongs to the department of the slug of its last login. A person without a division has no department. | user Q1, Q7; FRM-IT-03 §III item 4 | service | planned |
 | BR11 | The catalog and the ERP manifest add three role keys: Requester, IT Staff, and IT Admin. No other key is added. | FRM-IT-03 §XII; user Q11 | shared catalog | planned |
 | BR12 | A department has a slug and a display name only. It has no head, no backup approver, and no approval step. | user Q11 | scope | planned |
-| BR13 | Ticketing keeps the person while a ticket points to it. Old tickets keep the name, also after the person loses every key. The back-channel logout does not change the person. | user Q12; ERP `sso-session.service.ts:374` | service | planned |
+| BR13 | Ticketing keeps the person while a ticket points to it. A ticket shows the CURRENT name of the person (A6). The row is kept, so the name never disappears from old tickets, also after the person loses every key. A later name change in ERP shows on old tickets too. The back-channel logout does not change the person. | user Q12; ERP `sso-session.service.ts:374` | service | planned |
 | BR14 | An ERP account with `is_system` and no Ticketing key gets the IT Admin role, menu, and home page. It never acts as a Requester. S2 adds an explicit block on ticket creation, because the `requirePerm` bypass stays. | user Q2 | service + web | planned |
 | BR15 | Ticketing makes no check on the ERP division when it gives a role. The role comes from the keys and the role order only. The ERP admin must not give the Requester key to an IT Jabatan. | user Q5 | operational rule for the ERP admin | planned |
 | BR16 | Only the IT Admin reads the person lists and edits the display name of a department. | FRM-IT-03 §IV (Admin IT only for settings); UU 27/2022 Pasal 16 ayat (2) | requirePerm | planned |
@@ -196,7 +196,7 @@ Example persons: Rina, Dani (Requester, division `gudang`), Tono (Requester, `fi
 | AC17 | BR11 | Given the catalog holds the 4 foundation keys and the 3 role keys, when the ERP manifest is built, then it lists 7 keys and does not list `sso:ticketing:access`. | - | `sso-manifest.test.ts` |
 | AC18 | BR12 | Given A1 opens Pengaturan → Departemen, then each row shows the slug and the display name only, with no head field and no backup field, and no endpoint sets them. | Department list | QA black box |
 | AC19 | BR7, BR13 | Given S1 is in the IT Staff list, when ERP ends the session of S1 by back-channel logout (a suspend or a normal ERP logout), then S1 is still in the IT Staff list and the person record does not change. | - (API only in S1) | service test |
-| AC20 | BR13 | Given a ticket points to S1 and S1 lost the IT Staff key (AC11), when anyone opens the ticket, then the ticket still shows the name of S1. | ticket detail (S2) | verified in S2 (S1 has no ticket table; not an S1 QA case). S1 proves the base: the person row stays and is never deleted |
+| AC20 | BR13 | Given a ticket points to S1 and S1 lost the IT Staff key (AC11), when anyone opens the ticket, then the ticket still shows the current name of S1, and after ERP renames S1 and S1 logs in, the ticket shows the new name (A6). | ticket detail (S2) | verified in S2 (S1 has no ticket table; not an S1 QA case). S1 proves the base: the person row stays and is never deleted |
 | AC21 | BR7 | Given S1 last logged in on 1 Dec and S3 on 10 Dec, both with the IT Staff key, when A1 requests the IT Staff list, then each row shows its own date of last login. | - (API only in S1) | service test |
 | AC22 | BR14 | Given account Z has `is_system` and no Ticketing key, when Z logs in, then Z has the IT Admin role and sees the IT Admin home page with Pengaturan. | home | service test |
 | AC23 | BR14, BR20 | Given account Z of AC22, then the menu has no "Tiket saya" and no create-ticket entry. | menu | QA black box |
@@ -326,6 +326,7 @@ ASSUMPTION rows (the start bundle shows them):
 
 - ASSUMPTION A1: An IT Admin that also holds the IT Staff key appears in the IT Staff list, because BR7 lists by key. S5 can change it. Source: [Guessing]; FRM-IT-03 §XXII does not say.
 - ASSUMPTION A3: A department stays after its last person moves, or after ERP hides the division, because tickets point to it. Source: [Guessing]; the FRM stores the department on each ticket (§XIII).
+- ASSUMPTION A6: A ticket shows the person's current name, not a copy taken at ticket creation. Source: orchestrator interpretation of the user's Q4 answer "old tickets keep their name" (the name does not disappear). S2 adds a name snapshot only if the user asks for it.
 - ASSUMPTION A5 (for the start bundle): Access and Project tickets have no approval. The only check is the IT Admin, who can reject a ticket (T5). Source: user Q11 (the `K` rule change in `Deviation from FRM-IT-03`).
 
 ## Ready
@@ -334,7 +335,7 @@ Ready: 2026-12-16, user (SA Mikael) — the Definition of Ready holds (`feature-
 
 Counts at Ready: 22 business rules (BR1 to BR22), 32 acceptance criteria (AC1 to AC32), 8 abuse cases (AB1 to AB8), 5 ASSUMPTION rows (A1 to A5). Coverage: C6 is N/A, every other category is Clear.
 
-**Changed after Ready (2026-12-16, design-choice answers Q12 to Q16).** BR7 and BR13 changed, AC19, AC20, AC21, and AB7 changed, and A2 and A4 left the ASSUMPTION list. The counts now: 22 business rules, 32 acceptance criteria, 8 abuse cases, 3 ASSUMPTION rows (A1, A3, A5). Old text and new text: the orchestrator report of that change.
+**Changed after Ready (2026-12-16, design-choice answers Q12 to Q16).** BR7 and BR13 changed, AC19, AC20, AC21, and AB7 changed, and A2 and A4 left the ASSUMPTION list. The counts now: 22 business rules, 32 acceptance criteria, 8 abuse cases, 4 ASSUMPTION rows (A1, A3, A5, A6). Old text and new text: the orchestrator report of that change.
 
 Ready (re-confirmed): 2026-12-16, user. The user answered "Ya, Ready tetap berlaku" to the question of the orchestrator about the changed BR7 and BR13 (Q12). The user accepts the stale-row limit (weak point 6). The ERP logout reason claim is a later ERP change, outside S1.
 
@@ -372,6 +373,7 @@ Fixed during the review: the `Screen` column of AC6, AC10 to AC16, AC18, AC19, A
 
 - A1: An IT Admin that also holds the IT Staff key appears in the IT Staff list, because BR7 lists by key. S5 can change it. Source: [Guessing].
 - A3: A department stays after its last person moves, or after ERP hides the division, because tickets point to it. Source: [Guessing]; FRM-IT-03 §XIII.
+- A6: A ticket shows the person's current name, not a copy taken at ticket creation. Source: orchestrator interpretation of Q4. S2 adds a snapshot only if the user asks.
 - A5 (for the start bundle): Access and Project tickets have no approval. The IT Admin reject (T5) is the only check. Source: user Q11.
 
 **Files that `ARC` must change outside this module:** `docs/product-context.md`, `docs/prd/README.md` (Delivery slices and the feature rows), `docs/modules/README.md`, and the FRM-IT-03 scope that leaves (items 1 to 3 above).

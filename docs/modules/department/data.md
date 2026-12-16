@@ -118,7 +118,7 @@ tickets keep the name" possible:
 - A later ticket table (S2) points to `persons.id` by FK with `onDelete: Restrict`. The database
   then refuses to delete a person that a ticket references.
 - A ticket shows the current name of the person. The name is updated at each login. The ticket
-  stores no copy of the name. A person who loses every key stays as a row, so the name stays.
+  stores no copy of the name (ASSUMPTION A6 in the README: the current name, not the name at ticket creation). A later ERP rename shows on old tickets. A person who loses every key stays as a row, so the name stays.
 - S2 owns the ticket side: the FK, the name shown, AC20 as an S2 test, and any retention job for
   a person with no ticket (see Delete strategy). AC20 is not an S1 QA case.
 
