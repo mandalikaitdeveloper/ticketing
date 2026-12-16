@@ -216,3 +216,7 @@ ledger rows; T0 writes `Environment per track`.
 | self-review FE | T10 | claude:claude-opus-5-5 | d3e06ac | security checklist and owasp coverage | 0 | No token, storage, redirect, or rendering change beyond renamed keys |
 | review CODE be r1 | T7 | agy:gemini-4-neon-high high | c02f76d | 3 slices, `agy --mode plan --sandbox` | 0 | REVISE: slice 1 (3 medium, 2 low), slice 2 (3 medium, 3 low), slice 3 APPROVED (2 low); all accepted: `docs/reviews/2026-12-16-rename-drp-to-ticketing-code-be-r1.md`; fixes `090b8cc`, `3731454` |
 | review CODE fe r1 | T11 | agy:gemini-4-neon-high high | d3e06ac | 4 slices, `agy --mode plan --sandbox` | 0 | REVISE: slice 1 (1 medium); slices 2–4 APPROVED (2 low); all accepted: `docs/reviews/2026-12-16-rename-drp-to-ticketing-code-fe-r1.md`; fixes `106d61c`, `3731454` |
+| review CODE be r2 | T7 | agy:gemini-4-neon-high high | fa42983 | `agy --mode plan --sandbox` (delta `c02f76d..fa42983`) | 0 | APPROVED, no findings: `docs/reviews/2026-12-16-rename-drp-to-ticketing-code-be-r2.md` |
+| hand-off be | T7 | claude:claude-opus-5-5 | fa42983 | – | – | be track closed (solo, inline); next ARC (Mikael) for records |
+| review CODE fe r2 | T11 | agy:gemini-4-neon-high high | fa42983 | `agy --mode plan --sandbox` (delta `d3e06ac..fa42983`) | 0 | APPROVED, no findings: `docs/reviews/2026-12-16-rename-drp-to-ticketing-code-fe-r2.md` |
+| hand-off fe | T11 | claude:claude-opus-5-5 | fa42983 | – | – | fe track closed (solo, inline); next ARC (Mikael) for records |
