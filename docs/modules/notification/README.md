@@ -1,6 +1,6 @@
 # Notification
 
-Status: planned (2026-12-16, [plan](../../plans/2026-12-16-ticket-notification.md)). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Decision record: [ADR 0018](../../architecture/0018-ticket-notification-write.md). Slice S9, milestone [`ticket-notification`](https://github.com/mikaeladityan/ticketing/milestone/9).
+Status: contract-locked (2026-12-16, contract `4fea637`, [plan](../../plans/2026-12-16-ticket-notification.md)). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Decision record: [ADR 0018](../../architecture/0018-ticket-notification-write.md). Slice S9, milestone [`ticket-notification`](https://github.com/mikaeladityan/ticketing/milestone/9).
 Owner modules: backend `apps/api/src/modules/application/ticket/notification/`, contract `packages/shared/src/ticket/notification/`, frontend `apps/web/src/features/ticket/notification/` and the top bar (ADR 0018 decision 1)
 Base path: `/api/app/notifications` (FRM-IT-03 §XIV names `/api/notifications`)
 Plans: [2026-12-16-ticket-notification](../../plans/2026-12-16-ticket-notification.md)

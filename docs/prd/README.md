@@ -61,7 +61,7 @@ names are provisional until `feature-design` creates the module folder.
 | Settings | V1 list for the form; V2 add and deactivate. Categories | `category` | idea | `SA` | - |
 | Service desk | V2. Priority drop after 5 working days without an answer, reminder one working day before, close without answer | `ticket` | idea | `SA` | - |
 | Settings | V2. Holidays for the working-day count | `holiday` | idea | `SA` | - |
-| Platform | V2 (S9). Bell notifications for the events of FRM-IT-03 §IX (adapted), the target-missed job, 90-day retention | `notification` | planned | `ARC` | S9 `ticket-notification` ([`docs/plans/2026-12-16-ticket-notification.md`](../plans/2026-12-16-ticket-notification.md), [`docs/modules/notification/`](../modules/notification/README.md)) |
+| Platform | V2 (S9). Bell notifications for the events of FRM-IT-03 §IX (adapted), the target-missed job, 90-day retention | `notification` | contract-locked | `BE, FE` | S9 `ticket-notification` ([`docs/plans/2026-12-16-ticket-notification.md`](../plans/2026-12-16-ticket-notification.md), [`docs/modules/notification/`](../modules/notification/README.md)) |
 | Service desk | V2. IT work calendar for every user | `it-calendar` | idea | `SA` | - |
 
 Add a row before the design session starts. Rename nothing after a module folder exists: the
