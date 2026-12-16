@@ -4,6 +4,9 @@ const CATALOG = {
     activityLogClean: { key: "ticketing:activity-log:clean", description: "Bersihkan log aktivitas lama", group: "Log Aktivitas" },
     integrationRead: { key: "ticketing:integration:read", description: "Lihat client & API key integrasi", group: "Integrasi" },
     integrationManage: { key: "ticketing:integration:manage", description: "Kelola client & API key integrasi", group: "Integrasi" },
+    roleRequester: { key: "ticketing:role:requester", description: "Peran Pemohon: membuat dan memantau tiket sendiri", group: "Peran" },
+    roleItStaff: { key: "ticketing:role:it-staff", description: "Peran Staf IT: mengerjakan tiket yang ditugaskan", group: "Peran" },
+    roleItAdmin: { key: "ticketing:role:it-admin", description: "Peran Admin IT: menilai, menugaskan, dan memantau semua tiket, serta mengubah pengaturan", group: "Peran" },
   },
   // Every leaf has a group: the ERP permission manifest refuses a key without one (ADR 0011 item 2).
 } as const satisfies Record<string, Record<string, { key: string; description: string; group: string }>>;

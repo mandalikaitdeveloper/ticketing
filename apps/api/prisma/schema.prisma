@@ -120,3 +120,53 @@ model RefreshToken {
   @@index([expires_at])
   @@map("refresh_tokens")
 }
+
+/// Hand SQL (migration ticket_roles_department): CHECK departments_slug_not_blank,
+/// CHECK departments_display_name_not_blank.
+model Department {
+  id           String   @id @default(uuid())
+  slug         String   @unique @db.VarChar(100)
+  display_name String?  @db.VarChar(200)
+  created_at   DateTime @default(now())
+  updated_at   DateTime @updatedAt
+
+  persons Person[]
+
+  @@map("departments")
+}
+
+/// Hand SQL (migration ticket_roles_department): CHECK persons_sub_not_blank,
+/// CHECK persons_name_not_blank.
+model Person {
+  id                  String   @id @default(uuid())
+  sub                 String   @unique @db.VarChar(64)
+  email               String   @db.VarChar(100)
+  name                String   @db.VarChar(200)
+  is_system           Boolean
+  department_id       String?
+  position            String?  @db.VarChar(100)
+  holds_requester_key Boolean
+  holds_it_staff_key  Boolean
+  holds_it_admin_key  Boolean
+  last_login_at       DateTime
+  created_at          DateTime @default(now())
+  updated_at          DateTime @updatedAt
+
+  department Department? @relation(fields: [department_id], references: [id], onDelete: Restrict)
+
+  @@index([department_id])
+  @@map("persons")
+}
+
+/// Hand SQL (migration ticket_roles_department): CHECK categories_name_not_blank,
+/// UNIQUE INDEX categories_name_lower_key ON (lower(name)), seed of the five BR17 rows.
+model Category {
+  id         String   @id @default(uuid())
+  name       String   @db.VarChar(100)
+  sort_order Int      @default(0)
+  is_active  Boolean  @default(true)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@map("categories")
+}
