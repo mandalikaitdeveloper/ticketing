@@ -8,7 +8,8 @@ Modules: `-`
 - Goal: `bun audit` reports 9 advisories (1 critical, 4 high, 4 moderate) in `cross-spawn`,
   `effect`, `minimatch`, `semver`, and `ws`. They come from the DRP foundation copy
   (`docs/reviews/2026-12-16-rename-drp-to-ticketing-be-security.md` → finding 1).
-- Expected result: `bun audit` prints no advisory. All gates and test suites stay green.
+- Expected result: `bun audit` prints only the `minimatch` residual (N2a). All gates and test
+  suites stay green.
 - Non-goals: other version bumps, a Prisma or BullMQ major version, a code change.
 
 ## Design
@@ -20,9 +21,11 @@ Modules: `-`
   `ws` 8.21.3 → 8.23.x (`@tanstack/devtools-event-bus` `^8.18.3`), `semver` 6.3.1 → 6.3.2
   (`@babel/core` `^6.3.1`).
 - N2, root `overrides`: `effect` 3.22.6 (`@prisma/config` 7.10.1 pins `3.20.0`; no Prisma 7
-  release fixes it) and `minimatch` 11.0.13 (`archunit` and `@ts-morph/common` ask `^10`; no
-  10.x fix exists). Both cross no major used at run time: `effect` stays 3.x, and `minimatch`
-  serves only dev tools (archunit, ts-morph) [Likely].
+  release fixes it). `effect` stays 3.x.
+- N2a, residual (changed during T1): `minimatch` stays 10.2.6 with 2 moderate advisories. An
+  override to 11.0.13 broke `check:arch`: archunit 2.5.4 calls `minimatch.makeRe`, which 11.x does
+  not export. archunit 2.5.5 (newest) still asks `^10`, and no 10.x fix exists. Only dev tools use
+  it (archunit, ts-morph), with glob patterns from our own code. Remove it when archunit supports 11.
 - N3, `bullmq` 6.6.1 → 6.7.15 in `apps/api/package.json`: 6.6.1 pins `semver` `7.8.5`, 6.7.15
   pins `7.8.6`. A root override cannot fix it: `@babel/core` needs `semver` 6.x.
 - Worktree environment (flow §6.4): the QA session uses `ticketing_test` and `REDIS_DB=1`. This
@@ -33,8 +36,8 @@ Modules: `-`
 
 | # | Track | Owner | Layer | Files | REQUIRED SKILL | Verification | Depends |
 |---|---|---|---|---|---|---|---|
-| T1 | be | BE | tooling | `package.json` (`overrides`), `bun.lock` | `backend-verify`, `frontend-verify` | `bun audit` lists only `semver@7.8.5` (bullmq); `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/api gate`; `bun run --cwd apps/web gate`; `bun run --cwd packages/shared gate`; `bun run test:scripts` | – |
-| T2 | be | BE | jobs | `apps/api/package.json`, `bun.lock` | `backend-jobs`, `backend-verify` | `bun audit` prints 0 advisories; `bun run --cwd apps/api test` (serial, own test database and `REDIS_DB=4`) | T1 |
+| T1 | be | BE | tooling | `package.json` (`overrides`), `bun.lock` | `backend-verify`, `frontend-verify` | `bun audit` lists only `minimatch@10.2.6` (N2a) and `semver@7.8.5` (bullmq); `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/api gate`; `bun run --cwd apps/web gate`; `bun run --cwd packages/shared gate`; `bun run test:scripts` | – |
+| T2 | be | BE | jobs | `apps/api/package.json`, `bun.lock` | `backend-jobs`, `backend-verify` | `bun audit` lists only `minimatch@10.2.6` (N2a); `bun run --cwd apps/api test` (serial, own test database and `REDIS_DB=4`) | T1 |
 | T3 | be | BE | hand-off | – | none (hand-off) | Fresh verify on the final commit: `check:bun`, the three gates, the API, web logic, web UI, shared, and scripts tests, `bun run --cwd apps/web build`, `check:parity --strict`, `check:security`, `bun audit`. Stop before push. Merge after the rename branch and `docs/team-holders` | T2 |
 
 ## Execution Context
@@ -57,6 +60,8 @@ its hand-off.
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| baseline | – | claude:claude-opus-5-5 | 2eb08aa | `bun run --cwd apps/api test` | 0 | 451 pass, 0 fail on `ticketing_chore_audit_test`, `REDIS_DB=4` |
+| T1 | T1 | claude:claude-opus-5-5 | 2eb08aa → T1 | `bun audit fix`; `bun audit`; the api, web, shared gates; `test:scripts` | 0; 1; 0; 0; 0; 0 | `cross-spawn` 7.1.1, `ws` 8.23.0, `semver` 6.3.2, `effect` 3.22.6. Audit: 3 moderate left (`minimatch` 10.2.6 ×2, N2a; `semver` 7.8.5, T2). The `minimatch` 11.0.13 override failed `check:arch` (`makeRe is not a function`) and was removed. Web gate first failed on `apps/api` source types: a fresh worktree has no `apps/api/dist/rpc.d.ts`; green after `turbo run typecheck` built it (`frontend-verify` runs turbo for this). Web 253 + 10, shared 76, scripts 227 pass |
 
 ## Record
 
