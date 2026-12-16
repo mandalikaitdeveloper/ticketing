@@ -107,4 +107,10 @@ The module has no mutating endpoint, so the seven questions of the skill for a m
 
 ## Scan output
 
-Filled in after the evidence commit, from `bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD`. See the PR body and the ledger row `self-review BE`.
+Run on the committed evidence (`8b49547`), base `69203aa` (merge base of `origin/main` and `HEAD`, 2026-12-17):
+
+```
+security-quality: PASS (158 changed files, 1 security scope(s))
+```
+
+The stack below this branch (S1, S2, S3, S5, S6, S8) is not on `main` yet, so the 158 files include earlier slices. The S12 evidence file is the one this scan reads for the scope of this branch.
