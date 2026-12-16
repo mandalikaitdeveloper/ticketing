@@ -131,7 +131,7 @@ Show these items to the user in the start bundle, together with the module docs,
 - Positions: SA=Mikael; ARC=Mikael; BE=Mikael; FE=Kujangga; QA=Ragel Listiyono
 - Run scope: the start bundle approves the whole plan and the mode. This run executes T4–T6 and stops at the T6 hand-off. BE, FE, ARC records, and QA are separate runs, each blocked until its PENDING executor is answered (flow §5 → Executor rule)
 - QA report: docs/qa/<YYYY-MM-DD>-ticket-dashboard-cards.md — black box AC1 to AC26, white box BR1 to BR15
-- Base commit: PENDING (the rebase commit of N1); Contract SHA: PENDING; Fork SHA: PENDING
+- Base commit: 711c016 (the approval commit after the rebase onto `origin/feature/s6-integration` 44a5e5d, N1); Contract SHA: PENDING; Fork SHA: PENDING
 - Environment per track: contract = dev DB `ticketing_ticket_dashboard_cards_contract`, test DB `ticketing_ticket_dashboard_cards_contract_test` (createdb after the user's yes); no Redis-flushing test (L105). `be` and `fe`: PENDING; `be` needs a Redis instance before its first test (N8)
 
 ## GitHub
@@ -157,3 +157,8 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | review PLAN r2 | – | codex:gpt-6-luna medium | f7c34ca | codex exec -s read-only | 0 | APPROVED, no finding |
 | start bundle | – | user | c81cdbc | start bundle (AskUserQuestion) | – | Approved: module docs, ADR 0020, plan, A1–A8; mode 1; ARC executor claude:claude-sonnet-5-5 subagent; contract databases approved; be, fe, code reviewer, finish stay PENDING |
 | github-tracking | – | claude:claude-opus-5-5 | c81cdbc | `gh.ts issue create` (docs #77); `gh issue edit` #58–#62 (task checklists; T1–T3 and T5 checked) | 0 | Milestone #12; issues #58 discovery, #59 contract, #60 be, #61 fe, #62 qa, #77 docs |
+| rebase on S6 | – | claude:claude-opus-5-5 | 2e60393 → 711c016 | `git rebase origin/feature/s6-integration` (coordinator reply msg_361f057d1747) | 0 | No conflict; base 44a5e5d holds S1, S2, S3, S5, S8, S9, S6; branch renamed to `feature/ticket-dashboard-cards-arc` (N12) |
+| S6 lock check | – | claude:claude-opus-5-5 | 711c016 → 52e5063 | flow.md → Contract lock check | 0 | 1 pass, 2 pass, 3 S12 adds `first_responded_at` index only ((status, target_at) from S9), 4 reuse `targetMark`; T7 is an agreement test |
+| review PLAN r3 | – | codex:gpt-6-luna medium | 52e5063 | codex exec -s read-only (delta 711c016..52e5063) | 0 | REVISE, 2 medium accepted (N1 wording; T7 RED mutates `targetMark`); fixed in e451a6c |
+| review PLAN r4 | – | codex:gpt-6-luna medium | e451a6c | codex exec -s read-only (delta 52e5063..e451a6c) | 0 | APPROVED, no finding |
+| readiness | – | claude:claude-opus-5-5 | e451a6c | `createdb` ×2 (user yes); env files from the S5 worktree with the DB names changed; `bun install`; `prisma migrate deploy` dev and test; `prisma generate`; `migrate diff` | 0 | 8 base migrations applied on both contract DBs; the diff against the schema is empty |
