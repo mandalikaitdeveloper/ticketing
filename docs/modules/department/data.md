@@ -135,8 +135,8 @@ tickets keep the name" possible:
   L131).
 - `persons.department_id` is null when the ID token has no `erp_division` (BR10). It always points
   to the department of the slug of the last login (BR10). It is set only when the person row is written.
-- `persons` has no row for an account without any catalog key at its first login (BR4, AC32). The
-  decision for `is_system` without a key is Q14 (follows Q8): no row.
+- `persons` has no row for a non-system account without any catalog key at its first login (BR4, AC32).
+  An `is_system` account always gets a row, also without a key (Q14, superseded 2026-12-16; AC22).
 - `holds_*` flags come from the catalog keys of the ID token after the registry filter
   (`isValidPermissionKey`). They are never read from a request body or a header (AB1).
 - Email and name are not unique: ERP can reuse an email, and the identity is `sub` (BR5, AC9).

@@ -14,7 +14,8 @@ line to `docs/modules/auth/flow.md`. The back-channel logout does not touch the 
 |---|---|---|
 | First login with at least one key (BR4) | one row is inserted; one department row when the slug is new | planned |
 | Later login, not older than `last_login_at` (AB5) | name, email, `is_system`, department, position, three key flags, and `last_login_at` are updated | planned |
-| Login without any key, first time (AC32) | no row | planned |
+| Login without any key, first time, not `is_system` (AC32) | no row | planned |
+| Login of an `is_system` account without any key, first time (AC22) | one row is inserted with `is_system` true and the three flags false; one department row when the slug is new (Q14, superseded) | planned |
 | Login without any key, row exists | the row is updated, the flags become false (BR4, AC11); the person leaves the IT Staff list | planned |
 | ERP back-channel logout, user logout, refresh reuse, 12 h expiry | nothing. The person stays in the IT Staff list with the old `last_login_at` (BR7, Q12) | planned |
 
@@ -49,13 +50,13 @@ sequenceDiagram
     C->>C: verify ID token, filter keys with isValidPermissionKey
     C->>S: startSession(identity, device)
     S->>DB: BEGIN
-    alt keys not empty
+    alt keys not empty or is_system
         S->>L: recordLogin(tx, values)
         opt division is not null
             L->>DB: INSERT departments ON CONFLICT (slug) DO UPDATE slug RETURNING id
         end
         L->>DB: INSERT persons ON CONFLICT (sub) DO UPDATE WHERE last_login_at <= new
-    else keys empty
+    else no key and not is_system
         S->>S: write no person and no department (BR4, AC32)
     end
     S->>DB: INSERT sso_sessions and refresh_tokens
@@ -71,10 +72,11 @@ Steps and decisions:
    the session) to `recordLogin`.
 2. **Condition for a row:** at least one filtered key. The condition is "any Ticketing key" (BR4),
    not "a role key": a person with only `ticketing:activity-log:read` gets a row and no role
-   (the person gets 403 on role endpoints). An `is_system` account without a key gets no row
-   (Q14, follows Q8; the account still gets the IT Admin role from the session, BR14).
+   (the person gets 403 on role endpoints). An `is_system` account always gets a row,
+   also without a key (Q14, superseded 2026-12-16; S5 needs a history actor). The account gets the IT Admin role (BR14)
+   and is not in the IT Staff list. A non-system login without a key gets no row (Q8).
 3. **Department:** created in the same call, only when the person row is written and the division
-   is not null. A person without a key creates no department, so a stray slug of a rejected
+   is not null. A person without a key and without `is_system` creates no department, so a stray slug of a rejected
    account never becomes a department (see SOP decisions). `Person.department_id`
    always follows the slug of the last applied login (BR10).
 4. **Out of order (AB5):** the `WHERE` of the upsert keeps the newer claims. The older login still

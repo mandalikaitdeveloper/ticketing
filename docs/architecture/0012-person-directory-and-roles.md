@@ -51,6 +51,14 @@ belong in one record.
   the person logs in again. After a suspend that never happens. Accepted by the user (Q12).
 - `role` joins the `.strict()` `/me` answer. The only client is `apps/web`.
 
+## Amendment 2026-12-16
+
+An `is_system` account gets a person row at each login, also without any Ticketing key. Reason: S5
+needs a person for the history actor (assign, reassign, reject), and the user said an ERP login
+always means an account. The account stays IT Admin (BR14), never acts as a Requester, and is not
+in the IT Staff list unless it holds the IT Staff key. A non-system login without any key still
+gets no row (Q8). No schema change: `Person.is_system` exists. Status stays Accepted.
+
 ## Revisit when
 
 - ERP adds a reason claim to the logout token, or a person feed (SCIM). Then add an automatic mark.
