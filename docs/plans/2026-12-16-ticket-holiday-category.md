@@ -149,3 +149,4 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | review DESIGN r2 | – | codex:gpt-6-luna medium | 3413dde | codex exec -s read-only (delta) | 0 | APPROVED, no finding |
 | plan | – | claude:claude-opus-5-5 | 8be023d → (this commit) | design-board render ×2 | 0 | 28 tasks (T1–T28), notes N1–N14; boards `.design-board/ticket-holiday-category-holiday.html`, `-category.html` |
 | self-review ARC | T5 | claude:claude-opus-5-5 | 8be023d → (this commit) | feature-plan checklist | – | pass, 12 of 12 items; every AC of holiday AC1–AC23 and category AC1–AC21 maps to a Verification (L007); every endpoint has a consumer; L024, L055, L062, L085, L102, L105, L111, L115, L120, L121, L137, L148 checked; the red item of the lock in N2 |
+| review PLAN r1 | – | codex:gpt-6-luna medium | 527b456 | codex exec -s read-only | 0 | APPROVED, no finding |
