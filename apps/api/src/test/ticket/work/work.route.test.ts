@@ -343,6 +343,23 @@ describe("the three text endpoints (AC16, AC17, AC19, AC21, AC22, AC24, AC25)", 
         expect(fake.puts).toEqual([]);
     });
 
+    test("AB16: four files give the same 422 for a missing ticket, a ticket of S2, and an own ticket (the count check is no existence oracle)", async () => {
+        const mine = await assigned("s1");
+        const theirs = await assigned("s2");
+        const four = () => form(3, "Teks", [1, 2, 3, 4].map((index) => ({ name: `f${index}.png`, bytes: pngBytes() })));
+
+        const answers = [
+            await call("POST", `/${mine.number}/resolve`, tokens.s1, four()),
+            await call("POST", `/${theirs.number}/resolve`, tokens.s1, four()),
+            await call("POST", "/999999999/resolve", tokens.s1, four()),
+        ];
+
+        expect(answers.map((res) => res.status)).toEqual([422, 422, 422]);
+        const bodies = (await Promise.all(answers.map((res) => res.json()))).map((body) => JSON.stringify({ code: body.code, message: body.message, details: body.details }));
+        expect(new Set(bodies).size).toBe(1);
+        expect(fake.puts).toEqual([]);
+    });
+
     test("AC24, AB16: a body over 16 MiB gives 413 before the parse", async () => {
         const ticket = await assigned("s1");
 
