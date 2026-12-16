@@ -151,3 +151,5 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | self-review SA | T2 | claude:claude-opus-5-5 | 9f436f3 → 8b62c81 | feature-design step 6 part A | 0 | pass (README ## Ready → SA hand-off note) |
 | design | – | claude:claude-opus-5-5 | 8b62c81 → a2502b6 | – | – | api, data, flow, SOP decisions, Delta rows 5–9, ADR 0020 (Proposed) |
 | review DESIGN r1 | – | codex:gpt-6-luna medium | a2502b6 | codex exec -s read-only | 0 | APPROVED, no finding (`docs/reviews/2026-12-16-ticket-dashboard-cards-design-r1.md`, 6524466) |
+| plan | – | claude:claude-opus-5-5 | 6524466 → aa1b4bf | check:workflow; git diff --check | 0 | 27 tasks (T1–T27), notes N1–N12 |
+| self-review ARC | T5 | claude:claude-opus-5-5 | 6524466 → aa1b4bf | feature-plan checklist | 0 | pass, 12 of 12 items; every AC of AC1 to AC26 and every BR of BR1 to BR15 maps to a Verification (L007); AB1–AB5, AB8 to tests, AB6–AB7 to QA; rule IDs checked against both rule catalogs; L014, L018, L024, L067, L085, L105, L111, L115, L120, L138, L148, L161 checked; N2 lists no broken caller |
