@@ -3,7 +3,7 @@
 Date: 2026-12-16 · Branch: `refactor/rename-drp-to-ticketing` · Plan: [2026-12-16-rename-drp-to-ticketing](../plans/2026-12-16-rename-drp-to-ticketing.md)
 Modules: none (platform change, [ADR 0011](../architecture/0011-ticketing-foundation.md))
 Head commit: `ffe3864` · Team mode: solo · QA holder: Mikael
-Result: PENDING (user black box sign-off; solo only) · Sign-off: pending
+Result: PASS · Sign-off: Mikael, 2026-12-16
 
 ## Environment
 
@@ -89,4 +89,4 @@ Outside this branch (no dependency version changed): `bun audit` reports 9 advis
 - [x] No high or medium finding is open.
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
-QA sign-off: Mikael (QA, agent claude:claude-opus-5-5), 2026-12-16. Black box sign-off (solo mode): pending.
+QA sign-off: Mikael (QA, agent claude:claude-opus-5-5), 2026-12-16. Black box sign-off (solo mode): Mikael, 2026-12-16.
