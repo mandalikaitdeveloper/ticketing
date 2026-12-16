@@ -17,7 +17,7 @@ not the product identity, an authorization scope, or data to hard-code.
 The code base is a copy of the DRP foundation (2026-12-16), renamed by ADR 0011: package scope
 `@ticketing/*`, permission prefix `ticketing:`, queue key prefix `ticketing`, cookies
 `TICKETING-REFRESH-TOKEN` and `TICKETING-SSO-LOGIN`. Older records (ADRs 0001–0010, the lessons
-index, review records) keep the DRP names as history.
+index, review records) keep the names of the DRP foundation as history.
 
 Bun + Turborepo monorepo with a **Hono backend** (`apps/api`, Bun + Hono 4 + Prisma 7 +
 PostgreSQL + Redis/BullMQ) and a **TanStack Start frontend** (`apps/web`, React 19 + TanStack

@@ -108,8 +108,8 @@ authorization, ticket ownership, and every mutation. The IT team does not create
 ## Implementation Status
 
 The code base is a copy of the DRP foundation (2026-12-16), renamed to Ticketing by ADR 0011
-(`docs/architecture/0011-ticketing-foundation.md`). The four ERP catalog modules of the DRP
-foundation are removed.
+(`docs/architecture/0011-ticketing-foundation.md`).
+The four ERP catalog modules of the DRP foundation are removed.
 
 ### Implemented domains (from the DRP foundation; renamed and tested in Ticketing, QA report pending)
 
