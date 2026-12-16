@@ -1,6 +1,7 @@
 import prisma from "../../../config/prisma.js";
 import { env } from "../../../config/env.js";
 import { UnauthorizedError } from "../../../lib/errors.js";
+import { deriveRole } from "@ticketing/shared/rbac/roles";
 import type { ResponseMeSessionDTO } from "./me.schema.js";
 
 /** ERP profile page. Trailing slashes of the ERP root are removed, so the URL has no double slash. */
@@ -28,5 +29,6 @@ export async function getSessionIdentity(user: { id: string; fid?: string }): Pr
         permissions: session.permissions,
         erp_profile_url: erpProfileUrl(env.ERP_WEB_URL),
         erp_web_url: env.ERP_WEB_URL,
+        role: deriveRole({ is_system: session.is_system, permissions: session.permissions }),
     };
 }

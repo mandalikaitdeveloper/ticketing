@@ -12,6 +12,9 @@ let provider: FakeProvider;
 beforeEach(async () => {
     await prisma.ssoSession.deleteMany();
     await prisma.loggingActivity.deleteMany();
+    // The login writes the directory for the fake account `acc-1` and the division `it`. Scoped cleanup, persons before departments.
+    await prisma.person.deleteMany({ where: { sub: { startsWith: "acc-" } } });
+    await prisma.department.deleteMany({ where: { slug: "it" } });
     await redisClient.flushdb();
     provider = await useFakeProvider();
 });
@@ -135,6 +138,36 @@ describe("GET /api/auth/sso/callback", () => {
         await loginWith({ claims: { erp_division: null, erp_position: null } });
 
         expect(await prisma.ssoSession.findFirstOrThrow()).toMatchObject({ division: null, position: null });
+    });
+
+    describe("person directory at login (department module BR4, BR8, BR10)", () => {
+        test("AC32, AC6: a non-system login without a key sets the session and writes no person and no department", async () => {
+            const { res } = await loginWith({ claims: { app_permissions: [], erp_is_system: false, erp_division: "it" } });
+
+            expect(res.status).toBe(302);
+            expect(res.headers.get("location")).toBe(`${env.WEB_APP_URL}/`);
+            expect(setCookieLine(res, env.REFRESH_COOKIE_NAME)).toContain("HttpOnly");
+            expect(await sessions()).toBe(1);
+            expect(await prisma.person.count({ where: { sub: "acc-1" } })).toBe(0);
+            expect(await prisma.department.count({ where: { slug: "it" } })).toBe(0);
+        });
+
+        test("a login with the Requester key writes the person and the department of the division", async () => {
+            await loginWith({ claims: { app_permissions: ["ticketing:role:requester"], erp_division: "it", erp_position: "lead" } });
+
+            const person = await prisma.person.findUniqueOrThrow({ where: { sub: "acc-1" }, include: { department: true } });
+            expect(person).toMatchObject({ is_system: false, position: "lead", holds_requester_key: true, holds_it_staff_key: false, holds_it_admin_key: false });
+            expect(person.department?.slug).toBe("it");
+        });
+
+        test("AC22: an is_system login without a key writes one person with three false flags", async () => {
+            await loginWith({ claims: { app_permissions: [], erp_is_system: true } });
+
+            expect(await prisma.person.count({ where: { sub: "acc-1" } })).toBe(1);
+            expect(await prisma.person.findUniqueOrThrow({ where: { sub: "acc-1" } })).toMatchObject({
+                is_system: true, holds_requester_key: false, holds_it_staff_key: false, holds_it_admin_key: false,
+            });
+        });
     });
 
     describe("return_to (README AC1, AC4)", () => {
