@@ -193,7 +193,7 @@ One rule per row. "A1" to "A6" are ASSUMPTION rows in `Clarifications`.
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC62, white box BR1 to BR32 (QA report in `docs/qa/`).
+QA scope: black box AC1 to AC63, white box BR1 to BR32 (QA report in `docs/qa/`).
 
 The `Screen` column uses the screen names of `ui.md` → Screens: ticket list, create ticket, ticket detail, edit ticket, cancel ticket, discard form, logout confirm. A `-` means that no screen is involved.
 
@@ -263,6 +263,7 @@ Example persons: Rina and Dani (Requester, department `gudang`, display name "Gu
 | AC60 | BR26 | Given Rina created a ticket with key K1 and title "Printer lantai 2 mati", and then edited the title to "Printer lt 2 rusak", when she sends the create request again with key K1 and the first body, then the answer is 200 with `replayed: true`, no second ticket exists, and the ticket holds the edited title. | - | service test (T08) |
 | AC61 | BR26 | Given Rina created a ticket with key K1, when she sends the same create request twice at the same moment and an edit of the title lands between the first insert and the replay, then both answers hold the same number, the replay answer has `replayed: true`, and it holds the current title. One ticket exists. | - | service test (parallel, forced order, T08) |
 | AC62 | BR4, BR28 | Given the category of Rina's `new` ticket is inactive (set by a test), when she edits the title and keeps that category, then the answer is 200. When she edits it to another inactive category, then the answer is 422 on the category and the ticket does not change. | edit ticket | service test |
+| AC63 | BR26, BR4 | Given Rina created a ticket with key K1 and category C, and C then became inactive (set by a test, S8), when she sends the same create request with key K1 again, then the answer is 200 with `replayed: true` and the same number, and no error shows. | - | service test (T08) |
 
 ## Abuse cases
 
@@ -325,7 +326,7 @@ Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 
 | C1 | Problem and outcome | Clear | `Problem and impact`; `docs/prd/README.md` → S2 |
 | C2 | Actors, permissions, scope | Clear | Requester only in S2: user Q2. Access by role key, not by department: user Q1, Q5. FRM-IT-03 §IV; BR1, BR12, BR13, BR27 |
 | C3 | Scope and non-goals | Clear | `Scope`, `Non-goals`, `Forward notes`; user Q2, Q6, Q8, Q9 |
-| C4 | Rules and examples | Clear | BR1 to BR32 each have an example in AC1 to AC62. The open details are ASSUMPTION rows A1 to A6 |
+| C4 | Rules and examples | Clear | BR1 to BR32 each have an example in AC1 to AC63. The open details are ASSUMPTION rows A1 to A6 |
 | C5 | Data, lifecycle, delete strategy | Clear | Department copy: user Q5. No delete: BR11. Retention: ASSUMPTION A6. Number: BR6, A4 |
 | C6 | States and transitions | Clear | T1, edit, and T4 only (FRM-IT-03 §VII; `docs/product-context.md` → Ticket Statuses; user Q6). All other transitions are out of scope |
 | C7 | UX flow and list mode | Clear | List mode: user Q3 (paged, 20). Draft: user Q4. The screens come in `ui.md` after Ready |
@@ -334,7 +335,7 @@ Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 
 | C10 | Non-functional, privacy, compliance | Clear | Limits, audit, and rate (BR2, BR9, BR14, BR31). Personal data in text: BR30, retention A6 (UU 27/2022, secondary source) |
 | C11 | Impact on modules and the contract | Clear | `Codebase findings` → Affected |
 | C12 | Terminology | Clear | Terms come from `docs/product-context.md`. "Draf" is only the object of the rule "no draft" (BR25). "Tanpa departemen" is UI text. "Sub kanban" is not used in any rule: it stays a forward note for S5 (weak point 14) |
-| C13 | Completion signal | Clear | AC1 to AC62 cover BR1 to BR32 (QA black box or an automated test per row) |
+| C13 | Completion signal | Clear | AC1 to AC63 cover BR1 to BR32 (QA black box or an automated test per row) |
 
 ## Clarifications
 

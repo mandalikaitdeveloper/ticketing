@@ -86,7 +86,7 @@ sequenceDiagram
     A->>A: gate, validate, find person by sub
     A->>DB: read ticket by (requester_id, K)
     alt found, same hash
-        A-->>W: 200 replayed true, first ticket
+        A-->>W: 200 replayed true, the ticket as it is now
     else found, other hash
         A-->>W: 409 IDEMPOTENCY_CONFLICT
     else not found
@@ -107,6 +107,7 @@ Steps and decisions:
 3. The department is `persons.department_id` read in step 6 of the gate. A person with no department gives a ticket with none (BR8, AC17).
 4. The activity log row is written after the commit, by the controller, on a first create only. A replay changes nothing, so it writes no row.
 5. The answer is the detail of the ticket plus `replayed`.
+6. A replay (same key, same hash) skips the category check and every create validation after the gate. The category is checked only on a first create, in the not-found branch (BR4, BR26).
 
 ## Idempotency
 
@@ -119,7 +120,7 @@ Steps and decisions:
 | Other body | Same person, same key, other hash: 409 `IDEMPOTENCY_CONFLICT`, no row (A2, AC42) |
 | First create | 201 with `replayed: false` |
 | Why 200 for a replay | The status tells a client that nothing was created now. The flag repeats it for a client that reads the body only (T08) |
-| Race | The read before the insert is a fast path for the replay and for the replay of a ticket whose category went inactive. It is not the guard. A loser of the race reads the ticket again, so an edit between the two calls shows in its answer (AC61). The unique index is the guard (D13). Two parallel calls both miss the read. One insert wins. The other raises P2002 on the index (E03), is caught outside the transaction, and takes the replay path: read, compare the hash, answer 200 or 409 (AC41) |
+| Race | The read before the insert is a fast path for the replay and for the replay of a ticket whose category went inactive. It is not the guard. A loser of the race reads the ticket again and skips the category check on that replay read, so an edit between the two calls shows in its answer (AC61). The unique index is the guard (D13). Two parallel calls both miss the read. One insert wins. The other raises P2002 on the index (E03), is caught outside the transaction, and takes the replay path: read, compare the hash, answer 200 or 409 (AC41) |
 | Gap | The losing insert uses one number of the sequence. The gap is allowed (BR6) |
 | Retention | None to build. The record is the ticket |
 | Reuse | S3 and later document posts add the same two columns and the same unique index to their table. The helper moves to `src/lib/` at the second use (AGENTS.md → Coding guidelines 3) |
