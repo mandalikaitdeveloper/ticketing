@@ -7,7 +7,6 @@ import { cleanupTickets, createPerson, type TestPerson } from "../ticket.fixture
 /** Delete the rows of one test file: the notifications of its persons and tickets first (RESTRICT FKs, L144), then the ticket fixtures. */
 export async function cleanupNotifications(prefix: string): Promise<void> {
     await clearNotificationRows(prefix);
-    await prisma.storageCleanup.deleteMany();
     await cleanupTickets(prefix);
 }
 
@@ -24,7 +23,6 @@ export async function clearNotificationRows(prefix: string): Promise<void> {
 export async function clearTicketsOnly(prefix: string): Promise<void> {
     await clearNotificationRows(prefix);
     const ofPrefix = { ticket: { requester: { sub: { startsWith: prefix } } } };
-    await prisma.storageCleanup.deleteMany();
     await prisma.loggingActivity.deleteMany({ where: { email: { startsWith: prefix } } });
     await prisma.ticketAttachmentLink.deleteMany({ where: { attachment: ofPrefix } });
     await prisma.ticketAttachment.deleteMany({ where: ofPrefix });

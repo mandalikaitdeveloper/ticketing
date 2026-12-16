@@ -70,7 +70,7 @@ describe("ticket_created and ticket_cancelled (AC1, AC2, AC25)", () => {
 
     test("AC24: a forced failure of the notification insert on create rolls back the ticket and its history row (N6)", async () => {
         const before = { tickets: await prisma.ticket.count(), changes: await prisma.ticketChange.count() };
-        await expect(withFailingNotificationInsert(() => createTicket(world.rina.sub, createBody(category.id)))).rejects.toThrow();
+        await expect(withFailingNotificationInsert(() => createTicket(world.rina.sub, createBody(category.id)))).rejects.toThrow("forced notifications failure");
         expect(await prisma.ticket.count()).toBe(before.tickets);
         expect(await prisma.ticketChange.count()).toBe(before.changes);
         expect(await count()).toBe(0);

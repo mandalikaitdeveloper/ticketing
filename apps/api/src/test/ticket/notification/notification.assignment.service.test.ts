@@ -75,7 +75,7 @@ describe("ticket_assigned and ticket_reassigned (AC5, AC6, AC20, AC23)", () => {
 
     test("AC24: a forced failure of the notification insert on assign leaves the ticket unassigned at its version (N6)", async () => {
         const ticket = await insertTicket(world.rina, category);
-        await expect(withFailingNotificationInsert(() => assignTicket(world.a1.sub, ticket.number, assignBody(world.s1.person.id), NOW))).rejects.toThrow();
+        await expect(withFailingNotificationInsert(() => assignTicket(world.a1.sub, ticket.number, assignBody(world.s1.person.id), NOW))).rejects.toThrow("forced notifications failure");
         const stored = await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } });
         expect(stored).toMatchObject({ assignee_id: null, version: ticket.version });
         expect(await prisma.ticketChange.count({ where: { ticket_number: ticket.number, type: "assigned" } })).toBe(0);

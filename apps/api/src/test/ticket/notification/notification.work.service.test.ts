@@ -124,7 +124,7 @@ describe("ticket_resolved, ticket_reopened, ticket_closed (AC12 to AC14, AC21)",
 
     test("a forced failure of the notification insert on resolve leaves the ticket `in_progress` and the thread empty (N6)", async () => {
         const ticket = await inProgress();
-        await expect(withFailingNotificationInsert(() => resolveTicket(world.s1.sub, ticket.number, text(ticket.version), [], STAFF))).rejects.toThrow();
+        await expect(withFailingNotificationInsert(() => resolveTicket(world.s1.sub, ticket.number, text(ticket.version), [], STAFF))).rejects.toThrow("forced notifications failure");
         expect(await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).toMatchObject({ status: "in_progress", version: ticket.version });
         expect(await prisma.ticketReply.count({ where: { ticket_number: ticket.number } })).toBe(0);
     });
