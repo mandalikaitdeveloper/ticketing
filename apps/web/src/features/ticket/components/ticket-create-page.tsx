@@ -12,7 +12,10 @@ import { isAuthError } from "@/lib/list-page";
 import { hasUnsavedFormTextAtom } from "@/lib/unsaved-form";
 import { handleApiFormError } from "@/lib/utils/error";
 import { TicketFieldsSchema, type TicketFieldsValues } from "../ticket-form.schema";
-import { useFormTicketCreate, useTicketCategories, useTicketCreateKey } from "../use.ticket";
+import { useFormTicketCreate, useTicketCategories } from "../use.ticket";
+import { TicketAttachmentsField } from "../reply/components/ticket-attachments-field";
+import { attachmentError, uploadError } from "../reply/attachment-files";
+import { useTicketUploadKey } from "../reply/use.reply";
 import { DiscardDialog } from "./discard-dialog";
 import { TicketFields } from "./ticket-fields";
 
@@ -21,8 +24,10 @@ export function TicketCreatePage() {
     const navigate = useNavigate();
     const categories = useTicketCategories();
     const create = useFormTicketCreate();
-    const { key, renewKey } = useTicketCreateKey();
+    const { keyFor, forgetKey } = useTicketUploadKey();
     const [conflict, setConflict] = useState(false);
+    const [files, setFiles] = useState<File[]>([]);
+    const [fileError, setFileError] = useState<string>();
     const submitting = useRef(false);
     const setUnsavedText = useSetAtom(hasUnsavedFormTextAtom);
     const form = useForm<TicketFieldsValues>({
@@ -46,23 +51,30 @@ export function TicketCreatePage() {
 
     async function submit(values: TicketFieldsValues) {
         if (submitting.current || !categories.data?.items.length) return;
+        const problem = attachmentError(files);
+        if (problem) { setFileError(problem); return; }
         submitting.current = true;
         setConflict(false);
+        setFileError(undefined);
         form.clearErrors("root");
         try {
-            const ticket = await create.mutateAsync({ ...values, idempotency_key: key });
-            renewKey();
+            const idempotency_key = keyFor(JSON.stringify(values), files);
+            const ticket = await create.mutateAsync({ body: { ...values, idempotency_key }, files });
+            forgetKey();
             setUnsavedText(false);
             await navigate({ to: "/ticket/$number", params: { number: String(ticket.number) }, ignoreBlocker: true });
         } catch (error) {
             if (error instanceof ApiClientError) {
                 if (error.status === 403) return;
                 if (error.status === 409) {
-                    renewKey();
+                    forgetKey();
                     setConflict(true);
                     return;
                 }
             }
+            const upload = uploadError(error, files);
+            if (upload?.field) { setFileError(upload.message); return; }
+            if (upload) { form.setError("root", { message: upload.message }); return; }
             if (!handleApiFormError(error, form.setError)) {
                 form.setError("root", { message: "Tiket tidak dapat dibuat. Coba lagi." });
             }
@@ -82,11 +94,12 @@ export function TicketCreatePage() {
                     Tiket dari isian ini sudah dibuat. Periksa Tiket Saya sebelum membuat lagi.
                 </AlertDescription></Alert>}
                 <TicketFields form={form} categories={categories} busy={busy} />
+                <TicketAttachmentsField files={files} error={fileError} disabled={busy} onChange={setFiles} onError={setFileError} />
                 {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
                 <div className="flex justify-end gap-2 border-t pt-4">
                     <Button type="button" variant="outline" disabled={busy} onClick={() => void navigate({ to: "/ticket" })}>Batal</Button>
                     <Button type="submit" disabled={busy || categories.isPending || categories.isError || !categories.data?.items.length}>
-                        {busy ? "Membuat..." : "Buat Tiket"}
+                        {busy ? "Menyimpan..." : "Buat Tiket"}
                     </Button>
                 </div>
             </Form>

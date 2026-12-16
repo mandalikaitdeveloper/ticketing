@@ -8,6 +8,7 @@ import { ApiClientError } from "@/lib/api";
 import { errorAtom } from "@/shared/store";
 import { TicketDetailPage } from "@/features/ticket/components/ticket-detail-page";
 import * as service from "@/features/ticket/ticket.service";
+import * as replies from "@/features/ticket/reply/reply.service";
 import { category, createdAt, makeTicket, stubFormObservers } from "./ticket.fixture";
 
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
@@ -17,9 +18,11 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 vi.mock("@/features/ticket/ticket.service", () => ({
     detail: vi.fn(), changes: vi.fn(), edit: vi.fn(), cancel: vi.fn(), categories: vi.fn(),
 }));
+vi.mock("@/features/ticket/reply/reply.service", () => ({ list: vi.fn() }));
 
 beforeEach(() => {
     stubFormObservers();
+    vi.mocked(replies.list).mockResolvedValue({ items: [], total: 0, page: 1, take: 20, query: { page: 1, take: 20 } });
     vi.mocked(service.changes).mockResolvedValue({
         items: [
             { type: "created", version: 1, created_at: createdAt, before: null, after: { status: "new" }, actor: { name: "Rina" } },

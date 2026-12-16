@@ -7,7 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ResponseTicketDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { TICKET_KEY, ticketQueries } from "@/features/ticket/ticket.queries";
 import * as service from "@/features/ticket/ticket.service";
-import { useActionTicketCancel, useFormTicketCreate, useFormTicketEdit, useTicketCreateKey } from "@/features/ticket/use.ticket";
+import { useActionTicketCancel, useFormTicketCreate, useFormTicketEdit } from "@/features/ticket/use.ticket";
+import { useTicketUploadKey } from "@/features/ticket/reply/use.reply";
 import { makeTicket } from "./ticket.fixture";
 
 vi.mock("@/features/ticket/ticket.service", () => ({ create: vi.fn(), edit: vi.fn(), cancel: vi.fn() }));
@@ -18,13 +19,17 @@ const body = { title: queryTicket.title, description: queryTicket.description, t
 
 describe("ticket mutations and creation key", () => {
     it("keeps the key across renders and rotates it after an acknowledged outcome", () => {
-        const { result, rerender } = renderHook(useTicketCreateKey);
-        const first = result.current.key;
+        const { result, rerender } = renderHook(useTicketUploadKey);
+        const first = result.current.keyFor("request", []);
         expect(first).toMatch(/^[0-9a-f-]{36}$/i);
         rerender();
-        expect(result.current.key).toBe(first);
-        act(() => result.current.renewKey());
-        expect(result.current.key).not.toBe(first);
+        expect(result.current.keyFor("request", [])).toBe(first);
+        expect(result.current.keyFor("changed", [])).not.toBe(first);
+        const file = new File(["x"], "catatan.txt");
+        const withFile = result.current.keyFor("changed", [file]);
+        expect(result.current.keyFor("changed", [file])).toBe(withFile);
+        result.current.forgetKey();
+        expect(result.current.keyFor("changed", [file])).not.toBe(withFile);
     });
 
     it("refreshes all ticket views after create, edit, and cancel", async () => {
@@ -44,7 +49,7 @@ describe("ticket mutations and creation key", () => {
         const { result } = renderHook(() => ({
             create: useFormTicketCreate(), edit: useFormTicketEdit(12), cancel: useActionTicketCancel(12),
         }), { wrapper });
-        await act(() => result.current.create.mutateAsync({ ...body, idempotency_key: crypto.randomUUID() }));
+        await act(() => result.current.create.mutateAsync({ body: { ...body, idempotency_key: crypto.randomUUID() }, files: [] }));
         await act(() => result.current.edit.mutateAsync({ ...body, title: "VPN gudang", version: 1 }));
         await act(() => result.current.cancel.mutateAsync({ version: 2 }));
 

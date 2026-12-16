@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useSetAtom } from "jotai";
@@ -18,12 +18,6 @@ export const useTickets = (query: QueryTicketDTO) => useQuery(ticketQueries.list
 export const useTicket = (number: number) => useQuery(ticketQueries.detail(number));
 export const useTicketChanges = (number: number, query: QueryTicketChangeDTO) => useQuery(ticketQueries.changes(number, query));
 export const useTicketCategories = () => useQuery(ticketQueries.categories());
-
-export function useTicketCreateKey() {
-    const [key, setKey] = useState(() => crypto.randomUUID());
-    const renewKey = () => setKey(crypto.randomUUID());
-    return { key, renewKey };
-}
 
 function useTicketMutationFeedback() {
     const client = useQueryClient();
@@ -49,8 +43,8 @@ const forbidden = (error: ApiClientError) => error.status === 403;
 
 export function useFormTicketCreate() {
     const { saved } = useTicketMutationFeedback();
-    return useMutation<ResponseTicketCreateDTO, ApiClientError, RequestTicketCreateDTO>({
-        mutationFn: service.create,
+    return useMutation<ResponseTicketCreateDTO, ApiClientError, { body: RequestTicketCreateDTO; files: readonly File[] }>({
+        mutationFn: ({ body, files }) => service.create(body, files),
         throwOnError: forbidden,
         onSuccess: ({ replayed: _replayed, ...ticket }) => saved(ticket, `Tiket ${ticketNumber(ticket.number)} dibuat`),
     });

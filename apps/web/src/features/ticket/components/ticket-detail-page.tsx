@@ -14,6 +14,9 @@ import { TicketStatusPill } from "./status-pill";
 import { TicketCancelDialog } from "./ticket-cancel-dialog";
 import { TicketEditDialog } from "./ticket-edit-dialog";
 import { TicketHistory } from "./ticket-history";
+import { AttachmentList } from "../reply/components/attachment-list";
+import { ReplyDeleteDialog, type ReplyDeleteTarget } from "../reply/components/reply-delete-dialog";
+import { ReplyThread } from "../reply/components/reply-thread";
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
     return (
@@ -24,14 +27,17 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
     );
 }
 
-export function TicketDetailPage({ number, page, onHistoryPageChange }: {
+export function TicketDetailPage({ number, page, onHistoryPageChange, replyPage = 1, onReplyPageChange }: {
     number: number;
     page: number;
     onHistoryPageChange: (page: number) => void;
+    replyPage?: number;
+    onReplyPageChange?: (page: number) => void;
 }) {
     usePageTitle(ticketNumber(number));
     const query = useTicket(number);
     const [action, setAction] = useState<{ kind: TicketActionEnumDTO; ticket: ResponseTicketDTO } | null>(null);
+    const [removal, setRemoval] = useState<{ target: ReplyDeleteTarget; version: number } | null>(null);
     const trigger = useRef<HTMLButtonElement>(null);
     const heading = useRef<HTMLHeadingElement>(null);
     const ticket = query.data;
@@ -65,6 +71,11 @@ export function TicketDetailPage({ number, page, onHistoryPageChange }: {
     const actionsReady = !query.isError && !query.isFetching;
     const canEdit = actionsReady && ticket.allowed_actions.includes("edit");
     const canCancel = actionsReady && ticket.allowed_actions.includes("cancel");
+    function beginRemoval(target: ReplyDeleteTarget, element: HTMLButtonElement) {
+        if (!ticket) return;
+        trigger.current = element;
+        setRemoval({ target, version: ticket.version });
+    }
 
     return (
         <div className="flex min-w-0 flex-col gap-4">
@@ -111,13 +122,25 @@ export function TicketDetailPage({ number, page, onHistoryPageChange }: {
                     <Fact label="Diperbarui">{ParseDate(ticket.updated_at)}</Fact>
                 </dl>
             </section>
-            <section className="space-y-2 rounded-md border bg-card p-4">
+            <nav aria-label="Bagian tiket" className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-primary">
+                <a className="hover:underline" href="#deskripsi">Deskripsi</a>
+                <a className="hover:underline" href="#balasan">Balasan</a>
+                <a className="hover:underline" href="#riwayat">Riwayat</a>
+            </nav>
+            <section id="deskripsi" className="scroll-mt-4 space-y-2 rounded-md border bg-card p-4">
                 <h2 className="font-semibold">Deskripsi</h2>
                 <p className="whitespace-pre-wrap break-words text-sm">{ticket.description}</p>
+                {ticket.attachments.length > 0 && <div className="space-y-2 pt-2">
+                    <h3 className="text-sm font-semibold">Lampiran</h3>
+                    <AttachmentList number={ticket.number} files={ticket.attachments} onRemove={beginRemoval} />
+                </div>}
             </section>
+            <ReplyThread ticket={ticket} page={replyPage} onPageChange={(next) => onReplyPageChange?.(next)} onRemove={beginRemoval} />
             <TicketHistory number={number} page={page} onPageChange={onHistoryPageChange} />
             {action?.kind === "edit" && <TicketEditDialog ticket={action.ticket} onClose={() => setAction(null)} onCloseAutoFocus={restoreFocus} />}
             {action?.kind === "cancel" && <TicketCancelDialog ticket={action.ticket} onClose={() => setAction(null)} onCloseAutoFocus={restoreFocus} />}
+            {removal && <ReplyDeleteDialog number={number} version={removal.version} target={removal.target}
+                onClose={() => setRemoval(null)} onCloseAutoFocus={restoreFocus} />}
         </div>
     );
 }

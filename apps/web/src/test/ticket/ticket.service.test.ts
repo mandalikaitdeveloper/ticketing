@@ -20,19 +20,22 @@ describe("ticket service", () => {
         await tickets.categories();
         await tickets.detail(42);
         await tickets.changes(42, history);
-        await tickets.create(create);
+        await tickets.create(create, []);
         await tickets.edit(42, edit);
         await tickets.cancel(42, { version: 3 });
 
-        expect(vi.mocked(apiFetch).mock.calls).toEqual([
+        const calls = vi.mocked(apiFetch).mock.calls;
+        expect(calls.filter((_call, index) => index !== 4)).toEqual([
             ["/tickets", { searchParams: query }],
             ["/tickets/categories"],
             ["/tickets/42"],
             ["/tickets/42/changes", { searchParams: history }],
-            ["/tickets", { method: "POST", json: create }],
             ["/tickets/42", { method: "PATCH", json: edit }],
             ["/tickets/42/cancel", { method: "POST", json: { version: 3 } }],
         ]);
+        expect(calls[4]?.[0]).toBe("/tickets");
+        expect(calls[4]?.[1]?.method).toBe("POST");
+        expect(Object.fromEntries(calls[4]?.[1]?.formData?.entries() ?? [])).toEqual(create);
     });
 
     it.each([409, 422])("preserves API errors (%i)", async (status) => {

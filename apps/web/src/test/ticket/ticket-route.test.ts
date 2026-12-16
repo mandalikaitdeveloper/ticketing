@@ -47,9 +47,10 @@ describe("S2 ticket routes", () => {
         expect(service.detail).not.toHaveBeenCalled();
 
         vi.mocked(service.detail).mockResolvedValue(makeTicket());
-        const detail = setup("/ticket/1087?page=2", permissions);
+        const detail = setup("/ticket/1087?page=2&reply_page=3", permissions);
         await detail.load();
         expect(detail.state.matches.at(-1)?.status).toBe("success");
+        expect(detail.state.matches.at(-1)?.search).toMatchObject({ page: 2, reply_page: 3 });
         expect(service.detail).toHaveBeenCalledExactlyOnceWith(1087);
     });
 });

@@ -44,7 +44,7 @@ export function TicketHistory({ number, page, onPageChange }: { number: number; 
     const recoveryPage = data && outOfRangePage(data);
 
     return (
-        <section className="space-y-3 rounded-md border bg-card p-4">
+        <section id="riwayat" className="scroll-mt-4 space-y-3 rounded-md border bg-card p-4">
             <h2 className="font-semibold">Riwayat</h2>
             {history.isPending && <Skeleton className="h-24 w-full" />}
             {history.isError && (
