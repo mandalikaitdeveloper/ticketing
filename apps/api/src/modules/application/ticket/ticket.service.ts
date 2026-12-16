@@ -12,7 +12,7 @@ import type {
 import { assertFileCount, attachmentRows, checkFiles, discardObjects, fileHashParts, storeFiles, type UploadedFile } from "./internal/attachment.shared.js";
 import { allowedActions, createRequestHash, transition } from "./ticket.utils.js";
 
-const TX_OPTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
+export const TX_OPTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
 
 /**
  * One select for the detail answer: every field is a plain read of a column or a relation, in one query (D09).
@@ -92,7 +92,7 @@ const categoryRefused = () =>
     new ValidationError("Validasi gagal", [{ code: "custom", path: ["category_id"], message: "Kategori tidak valid" }]);
 
 /** The person row of the session `sub` (flow.md → Access gate, step 6). No row: 403, the person logs in again. */
-async function requirePerson(sub: string) {
+export async function requirePerson(sub: string) {
     const person = await prisma.person.findUnique({ where: { sub }, select: { id: true, department_id: true } });
     if (!person) throw new ForbiddenError("Profil pengguna belum tersedia. Masuk ulang untuk melanjutkan.");
     return person;
@@ -115,7 +115,7 @@ async function findReplay(requesterId: string, key: string, hash: string): Promi
     return { ...toTicketDetail(found), replayed: true };
 }
 
-const ticketNotFound = () => new NotFoundError("Tiket tidak ditemukan", "TICKET_NOT_FOUND");
+export const ticketNotFound = () => new NotFoundError("Tiket tidak ditemukan", "TICKET_NOT_FOUND");
 
 /** Largest value of the Postgres `integer` column `tickets.number`. A longer number cannot match a row. */
 const MAX_TICKET_NUMBER = 2_147_483_647;
@@ -215,7 +215,7 @@ export async function listCategories(sub: string): Promise<ResponseTicketCategor
     return { items };
 }
 
-const staleVersion = () => new ConflictError("Tiket sudah berubah. Muat ulang data.", "STALE_VERSION");
+export const staleVersion = () => new ConflictError("Tiket sudah berubah. Muat ulang data.", "STALE_VERSION");
 
 /**
  * Lock the own ticket row and read what the checks need (N4, flow.md → Edit and cancel). Runs inside the transaction.

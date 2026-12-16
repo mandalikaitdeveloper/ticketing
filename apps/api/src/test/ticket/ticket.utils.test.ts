@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { TICKET_STATUS } from "@ticketing/shared/enums";
 import { fileHashPart } from "../../lib/idempotency.js";
-import { allowedActions, createRequestHash, transition } from "../../modules/application/ticket/ticket.utils.js";
+import { allowedActions, createRequestHash, replyRequestHash, transition } from "../../modules/application/ticket/ticket.utils.js";
 
 const OTHER_STATUSES = TICKET_STATUS.filter((status) => status !== "new");
 
@@ -29,6 +29,25 @@ describe("transition (the S2 rows of the validator)", () => {
 
     test("create from an existing status gives 409", () => {
         expect(() => transition("create", "new")).toThrow(expect.objectContaining({ statusCode: 409, code: "INVALID_STATUS_TRANSITION" }));
+    });
+});
+
+describe("replyRequestHash (AC16, AC66)", () => {
+    const file = (name: string, content: string) => fileHashPart(name, new TextEncoder().encode(content));
+
+    test("is 64 hex characters, the same for the same input, and the same after trim of the text", () => {
+        expect(replyRequestHash(7, "Halo", [])).toMatch(/^[0-9a-f]{64}$/);
+        expect(replyRequestHash(7, "Halo", [])).toBe(replyRequestHash(7, "Halo", []));
+        expect(replyRequestHash(7, "  Halo\n", [])).toBe(replyRequestHash(7, "Halo", []));
+    });
+
+    test("differs for another ticket number, another text, and another file set", () => {
+        const base = replyRequestHash(7, "Halo", [file("a.txt", "x")]);
+
+        expect(replyRequestHash(10, "Halo", [file("a.txt", "x")])).not.toBe(base);
+        expect(replyRequestHash(7, "Halo!", [file("a.txt", "x")])).not.toBe(base);
+        expect(replyRequestHash(7, "Halo", [file("a.txt", "y")])).not.toBe(base);
+        expect(replyRequestHash(7, "Halo", [])).not.toBe(base);
     });
 });
 

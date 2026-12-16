@@ -1,5 +1,7 @@
 import type { Prisma, StorageCleanupReason } from "@prisma/client";
-import { TICKET_ATTACHMENT_KIND_MAP, TICKET_ATTACHMENT_MAX_BYTES, TICKET_ATTACHMENT_MAX_FILES } from "@ticketing/shared/ticket/ticket.schema";
+import {
+    TICKET_ATTACHMENT_KIND_MAP, TICKET_ATTACHMENT_MAX_BYTES, TICKET_ATTACHMENT_MAX_FILES, type ResponseTicketAttachmentDTO,
+} from "@ticketing/shared/ticket/ticket.schema";
 import prisma from "../../../../config/prisma.js";
 import { baseFileName, checkDocumentFile, generateObjectKey, type DocumentKind } from "../../../../lib/document-file.js";
 import { PayloadTooLargeError, StorageError, ValidationError } from "../../../../lib/errors.js";
@@ -85,6 +87,26 @@ export async function discardObjects(keys: readonly string[], reason: StorageCle
             }
         }
     }));
+}
+
+/** The columns of one file item on the wire. Never `object_key` (H04). */
+export const ATTACHMENT_SELECT = {
+    id: true, kind: true, original_name: true, size_bytes: true, created_at: true, deleted_at: true,
+} satisfies Prisma.TicketAttachmentSelect;
+
+export type AttachmentRow = Prisma.TicketAttachmentGetPayload<{ select: typeof ATTACHMENT_SELECT }>;
+
+/** One file item. `removable` comes from the caller: it needs the status, the item state, and the owner (flow.md → Validator). */
+export function toAttachmentItem(row: AttachmentRow, removable: boolean): ResponseTicketAttachmentDTO {
+    return {
+        id: row.id,
+        kind: row.kind,
+        original_name: row.original_name,
+        size_bytes: row.size_bytes,
+        created_at: row.created_at,
+        deleted_at: row.deleted_at,
+        removable,
+    };
 }
 
 /** The `ticket_attachments` rows of one post: positions 1 to 3 in the order of the files (data.md → Data rules). */

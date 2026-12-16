@@ -46,6 +46,14 @@ export function allowedActions(status: TicketStatusDTO): Exclude<TransitionActio
     return TRANSITIONS.flatMap((row) => (row.action !== "create" && row.from?.includes(status) ? [row.action] : []));
 }
 
+/**
+ * SHA-256 of a reply request: the ticket number of the URL, the text after trim, and the file list in order (flow.md → Post, step 2).
+ * The ticket number is part of the hash, so the same key and text on another ticket never replays (AC66, AB27).
+ */
+export function replyRequestHash(ticketNumber: number, body: string, files: readonly FileHashPart[]): string {
+    return requestHash([ticketNumber, body.trim(), files]);
+}
+
 export type CreateHashFields = {
     title: string;
     type: TicketTypeDTO;
