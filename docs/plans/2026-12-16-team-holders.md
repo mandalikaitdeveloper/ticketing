@@ -51,6 +51,11 @@ Modules: `-`
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| T1 | T1 | claude:claude-opus-5-5 | bdf5170 → 5c7eee4 | `check-positions --base main --head HEAD`; `test:scripts` | 0; 1 | Guard exit 0 (solo base skips the check). `test:scripts`: 225 pass, 1 fail (`frontend-test-partition` cannot load `vitest`: no `bun install` yet; environment). Replaced by the docs-only checks below |
+| review DESIGN r1 | – | codex:gpt-6.2-astra high | 5c7eee4 | `codex exec -s read-only` | 0 | REVISE, 7 findings (1 high), all accepted: `docs/reviews/2026-12-16-team-holders-design-r1.md` |
+| T1 fix | T1 | claude:claude-opus-5-5 | 5c7eee4 → afb2aa5 | `bun run check:workflow`; `git diff --check main..HEAD`; `parseTeam` identity check | 0; 0; 0 | workflow-check 0 error. Mode `team`; Mikael email and login → SA, ARC, BE; both Kujangga emails and login → SA, FE; Ragel email and login → QA |
+| review DESIGN r2 | – | agy:gemini-4-neon-high high | 8e8203f | `agy --mode plan --sandbox` | 0 | APPROVED, 3 low findings: `docs/reviews/2026-12-16-team-holders-design-r2.md`. Two Codex attempts failed on quota (not rounds) |
+| self-review ARC | – | claude:claude-opus-5-5 | 8e8203f | plan-mini checklist | 0 | Plan stop recorded; one product file changed (`docs/team.md`); identities match ERP; end stop before push; merge after `refactor/rename-drp-to-ticketing` and only through a reviewed PR with `ci-ok` |
 
 ## Record
 
