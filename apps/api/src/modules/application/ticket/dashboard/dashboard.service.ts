@@ -1,7 +1,9 @@
 import { Prisma } from "@prisma/client";
 import { TICKET_LATE_STATUSES, TICKET_OPEN_STATUSES } from "@ticketing/shared/enums";
 import prisma from "../../../../config/prisma.js";
-import type { ResponseTicketDashboardLateDTO, ResponseTicketDashboardWorkloadDTO } from "./dashboard.schema.js";
+import type {
+    ResponseTicketDashboardFirstResponseDTO, ResponseTicketDashboardLateDTO, ResponseTicketDashboardWorkloadDTO,
+} from "./dashboard.schema.js";
 
 /**
  * The three reads of the dashboard (flow.md → Reads). Each read is one tagged SQL statement outside a transaction, so its count and
@@ -25,6 +27,36 @@ type LateRow = {
     assignee_name: string;
     total: number;
 };
+
+const FIRST_RESPONSE_WINDOW_HOURS = 720;
+
+type FirstResponseRow = { ticket_count: number; average_minutes: number | null };
+
+/**
+ * The average from the first assignment to the first response over the last 30 days of 24 hours (BR8, BR9, Q9).
+ * Tickets: `first_responded_at` from `now - 720 h` (included) to `now`. The first assignment is the earliest `assigned` history row,
+ * read through a lateral subquery; a ticket with no such row is not in the result. Each ticket counts `max(0, response - assignment)`
+ * in seconds, so a response before the assignment is 0 (AC26). The mean is `numeric` and `round` goes half away from zero, which is
+ * half up for these non-negative values (AC13: 195). With no ticket the aggregate gives a count of 0 and a null average (AC16).
+ */
+export async function readFirstResponse(now: Date = new Date()): Promise<ResponseTicketDashboardFirstResponseDTO> {
+    const periodStart = new Date(now.getTime() - FIRST_RESPONSE_WINDOW_HOURS * 3_600_000);
+    const [row] = await prisma.$queryRaw<FirstResponseRow[]>(Prisma.sql`
+        SELECT (count(*))::int AS ticket_count,
+               round(avg(s.seconds) / 60)::int AS average_minutes
+        FROM (
+            SELECT GREATEST(0, extract(epoch FROM (t.first_responded_at - a.assigned_at))::numeric) AS seconds
+            FROM tickets t
+            CROSS JOIN LATERAL (
+                SELECT min(c.created_at) AS assigned_at
+                FROM ticket_changes c
+                WHERE c.ticket_number = t.number AND c.type = 'assigned'::"TicketChangeType"
+            ) a
+            WHERE t.first_responded_at >= ${utc(periodStart)} AND t.first_responded_at <= ${utc(now)}
+              AND a.assigned_at IS NOT NULL
+        ) s`);
+    return { average_minutes: row?.average_minutes ?? null, ticket_count: row?.ticket_count ?? 0, period_start: periodStart, generated_at: now };
+}
 
 type WorkloadRow = { id: string; name: string; is_it_staff: boolean; open_count: number; late_count: number };
 
