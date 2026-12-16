@@ -1,6 +1,6 @@
 # Ticket summary: menu counters and dashboard counts
 
-Status: ready (slice S7, branch `feature/ticket-dashboard`)
+Status: ready, design in progress (slice S7, branch `feature/ticket-dashboard`)
 Owner modules: provisional, `feature-design` decides. Backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/` and `apps/web/src/components/layout/`
 Base path: provisional, `feature-design` decides
 Plans: `docs/plans/2026-12-16-ticket-dashboard.md` (not written yet)
@@ -128,7 +128,7 @@ Status `draft` means the rule rests on the FRM or on a decision. Status `assumpt
 | BR5 | A counter of 0 does not show. A counter from 1 to 99 shows the number. A counter above 99 shows "99+". | HMRC, eBay (Practice); S9 BR11 | web | draft |
 | BR6 | The counters load when a page opens, when the browser window gets the focus, and every 60 seconds while the tab is visible. | user Q6; FRM-IT-03 NF-08 (60 seconds for notifications); S9 ui.md → Count badge | web | clear |
 | BR7 | Each counter counts only in the scope of its entry and is computed from the current data at the read. The scope comes from the session, never from a request parameter. | S05; S12 ADR 0020 decision 1; OWASP API1 | service | draft |
-| BR8 | The counter answer holds only the counters of the entries that the viewer sees. A Requester never receives the count of "Penugasan Tiket" or "Antrean Saya". | OWASP API3:2023; BR1 | service + shared schema | draft |
+| BR8 | The counter answer holds a number only for the entries that the viewer sees. Every other counter is empty (null). A Requester never receives the count of "Penugasan Tiket" or "Antrean Saya". | OWASP API3:2023; BR1 | service + shared schema | draft |
 
 ### Dashboard counts (F-25)
 
@@ -176,8 +176,8 @@ Status `draft` means the rule rests on the FRM or on a decision. Status `assumpt
 | AC5 | BR3, BR7 | Given fixture C, when Staf S2 loads the counters, then "Antrean Saya" shows 1 (TKT-9). No ticket of Staf S1 counts | sidebar | service test |
 | AC6 | BR4 | Given fixture C, when A1 loads the counters, then "Penugasan Tiket" shows 2 (TKT-1, TKT-2). TKT-3 (assigned), TKT-10 (`cancelled`), and TKT-11 (`rejected`) do not count | sidebar | service test + QA black box |
 | AC7 | BR1, BR3, BR4 | Given fixture C, when A2 loads the counters, then "Penugasan Tiket" shows 2 and "Antrean Saya" shows 1 (TKT-12). A2 has no "Tiket Saya" counter | sidebar | service test |
-| AC8 | BR1, BR8 | Given fixture C, when Z (`is_system`) loads the counters, then the answer holds only "Penugasan Tiket" (2). It holds no "Antrean Saya" and no "Tiket Saya" counter | sidebar | route test |
-| AC9 | BR8 | Given fixture C, when Rina reads the raw counter answer, then it holds only the "Tiket Saya" counter. When Eka reads it, then it holds only the "Antrean Saya" counter (0) | - | route test (exact keys) |
+| AC8 | BR1, BR8 | Given fixture C, when Z (`is_system`) loads the counters, then only "Penugasan Tiket" has a number (2). The "Antrean Saya" and "Tiket Saya" counters are null | sidebar | route test |
+| AC9 | BR8 | Given fixture C, when Rina reads the raw counter answer, then only the "Tiket Saya" counter has a number; the other two are null. When Eka reads it, then only the "Antrean Saya" counter has a number (0) | - | route test (exact keys) |
 | AC10 | BR5 | Given a counter of 0, 1, 99, and 100, when the sidebar shows it, then 0 shows nothing, 1 shows "1", 99 shows "99", and 100 shows "99+" | sidebar | UI test |
 | AC11 | BR6 | Given fixture C, Rina has "Tiket Saya" 2 and Staf S1 asks for information on TKT-4, when 60 seconds pass with the tab visible, then Rina's counter shows 3 without a page change. The counter of Staf S1 shows 2 after its next load | sidebar | UI test (fake timer) + QA black box |
 | AC12 | BR6 | Given the tab is hidden, when 60 seconds pass, then no counter request goes out. When the tab is visible again, then one request goes out at once | sidebar | UI test (fake timer) |
@@ -225,7 +225,7 @@ Permissions, counts of other persons' work, and a metric that can be gamed are i
 |---|---|---|---|---|---|---|
 | AB1 | Wrong role on the cards | A Requester, an IT Staff, or a person with both keys calls an S7 card API | 403 for each. The role check runs before any read | BR9 | route test | planned |
 | AB2 | Counter scope tampering | A caller adds `person_id`, `assignee_id`, `requester_id`, or `scope` to the counter request | 422. The scope comes from the session only | BR7 | route test | planned |
-| AB3 | Queue size leak | A Requester reads the raw counter answer to learn the size of the unassigned queue or of a staff queue | Only the own "Tiket Saya" counter is in the answer | BR8 | route test (exact keys) | planned |
+| AB3 | Queue size leak | A Requester reads the raw counter answer to learn the size of the unassigned queue or of a staff queue | Only the own "Tiket Saya" counter has a number; the others are null | BR8 | route test (exact keys) | planned |
 | AB4 | Expensive polling | Many open tabs poll the counters, or a script calls the counter API many times a second | The global limiter answers 429. Each read is a fixed set of counts. A hidden tab sends no poll | BR6; S2 BR31 | route test + UI test | planned |
 | AB5 | Excess data on the cards | The client reads the raw card answers for persons, titles, or requesters | None of them is in the answers | BR17 | route test (exact keys) | planned |
 | AB6 | Gamed resolution time | An IT Staff sends a question (T9) only to pause the clock | The waiting time is subtracted as KPI-05 says. The question shows in the thread and the history with its sender (S6 BR15, BR27) | BR15 | QA black box | planned |
@@ -274,6 +274,12 @@ Round 3 (user, AskUserQuestion):
 - Q9 (does a `resolved` ticket count in "Tiket Saya" for the whole grace period) → A: yes, until it is closed. No "seen" state. (user) Applied to BR2, weak point 4, Non-goals.
 - Q10 (which categories the per-category card shows) → A: each category with at least one ticket (an inactive one with the mark "Nonaktif"), and each active category with 0. (user) Applied to BR13, AC17.
 
+Design choices (asked by the design session, 2026-12-16, AskUserQuestion with previews):
+
+- D1 (the counter look, also on the collapsed sidebar) → A: a badge at the right end of the entry; on the collapsed sidebar a small number badge on the icon corner. (user) Applied to `ui.md` → Sidebar counters.
+- D2 (the content of the three count cards) → A: one row per item with the label, the number, and a thin bar in proportion to the total. (user) Applied to `ui.md` → Dasbor IT.
+- D3 (the layout of the four S7 cards) → A: four equal columns on a wide screen, two by two on a medium screen, stacked on a phone. (user) Applied to `ui.md` → Dasbor IT.
+
 ASSUMPTION rows (the Ready stop and the start bundle show them):
 
 - ASSUMPTION A1 (calendar time): the resolution time and the waiting periods are in calendar time, not working hours. Source: S5 Q2 (the target is in calendar hours), S12 A1; FRM-IT-03 issue 4 (work hours) is open. [Likely] Applied to BR15.
@@ -299,6 +305,25 @@ The slice rule of the parallel run forbids edits outside this folder, the plan, 
 ## Ready
 
 Ready: 2026-12-16, user (Mikael, SA). The user approved the summary with every ASSUMPTION row (A1 to A4). Next: `SA` writes the `ui.md` requirements (`feature-design` step 6 part A).
+
+### SA hand-off (2026-12-16, `SA` Mikael, `feature-design` step 6 part A)
+
+Files: `ui.md` (new) and this README (BR8, AC8, AC9, AB3 wording for the null counters, Clarifications D1 to D3, this note). Next: `ARC` writes `api.md`, `data.md`, `flow.md`, `SOP decisions`, and ADR 0022, and fills the endpoint cells of `ui.md`.
+
+Self-review of part A, run on the files at this commit:
+
+- [x] Every user answer appears. Q1, Q2, Q5, Q9 in the Menu table. Q6 in the counter load row. Q7 in the Menu note (no tab counts). Q3, Q10 in the count cards. Q4 in the average card. Q8, D3 in the layout. D1 in the counter look. D2 in the card rows.
+- [x] No business rule or term is invented. New UI text only: the card labels, the hint of the average, the accessible name of the counter, "Belum ada kategori.", and "Data pukul". The status and priority words come from S2 and S5 `ui.md`.
+- [x] Each AC names its screen or `-` and stays testable. Every AC with a screen appears in an `Elements` row, except AC18 and AC19 (access), which appear in the Permission matrix.
+- [x] The two places are in the Screen flow. Every `Elements` row names the data it shows or sends. The Permission matrix has no empty cell.
+
+Questions for `ARC` (design tasks, not user questions):
+
+1. Decide where the counter endpoint lives and its gate: every role reads it, and the scope comes from the session only (BR7).
+2. Decide the shape of an absent counter: null keys in one strict answer, or optional keys (BR8).
+3. Decide how the service reads the waiting periods (BR15) and the first assignment (S12 ADR 0020 decision 5).
+4. Decide the indexes for the counters and for the 30-day read of `resolved_at`.
+5. Record the dependency on the S6 facts and on the S12 page as checks at the contract lock.
 
 ## Open questions
 
