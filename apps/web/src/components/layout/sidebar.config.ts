@@ -1,11 +1,7 @@
 import {
   Home,
   History,
-  Layers,
-  Package,
   PlugZap,
-  Store,
-  Warehouse,
   type LucideIcon,
 } from "lucide-react";
 import { PERMISSIONS, type PermissionKey } from "@/shared/permissions";
@@ -44,42 +40,12 @@ export type SidebarGroupConfig = {
 
 /**
  * Static navigation tree. The foundation keeps the dashboard, the integration client
- * admin, and the activity log (AC7). The group "Data master" holds Daftar Produk, Gudang,
- * then Outlet (BR15), then FG Grouping. Own-account pages (Profil) live in the
+ * admin, and the activity log (ADR 0011 item 6). Own-account pages (Profil) live in the
  * profile menu (`account-menu-items.tsx`), not in a sidebar group (DS-L06).
  */
 export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
   {
     items: [{ title: "Dashboard", url: "/", icon: Home }],
-  },
-  {
-    label: "Data master",
-    items: [
-      {
-        title: "Daftar Produk",
-        url: "/finished-goods",
-        icon: Package,
-        perm: PERMISSIONS.ticketing.finishedGoodsRead,
-      },
-      {
-        title: "Gudang",
-        url: "/warehouse",
-        icon: Warehouse,
-        perm: PERMISSIONS.ticketing.warehouseRead,
-      },
-      {
-        title: "Outlet",
-        url: "/outlet",
-        icon: Store,
-        perm: PERMISSIONS.ticketing.outletRead,
-      },
-      {
-        title: "FG Grouping",
-        url: "/fg-grouping",
-        icon: Layers,
-        perm: PERMISSIONS.ticketing.fgGroupingRead,
-      },
-    ],
   },
   {
     label: "Administrasi",

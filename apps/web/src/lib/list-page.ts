@@ -1,6 +1,6 @@
 import { ApiClientError } from "@/lib/api";
 
-// Page helpers that every paged list shares (finished goods, warehouse).
+// Page helpers that every paged list shares (kept for the ticket screens, ADR 0011 item 6).
 
 const SEARCH_MAX_LENGTH = 100;
 

@@ -44,6 +44,6 @@ describe("shared navigation visibility", () => {
     it.each([{ is_system: true }, { permissions: ["*"] }])("preserves bypass permissions %o", extra => {
         const { result } = setup(user([], extra));
         expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url))
-            .toEqual(["/", "/finished-goods", "/warehouse", "/outlet", "/fg-grouping", "/integration-client", "/activity-log"]);
+            .toEqual(["/", "/integration-client", "/activity-log"]);
     });
 });

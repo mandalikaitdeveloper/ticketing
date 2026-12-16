@@ -1,6 +1,6 @@
 import { ApiClientError } from "@/lib/api";
 
-// Page helpers that every ERP-backed detail page shares (warehouse, outlet).
+// Page helpers for detail pages (kept for the ticket screens, ADR 0011 item 6).
 
 /** Latitude and longitude as one text, or a dash when ERP has no complete pair. */
 export function formatCoordinates(latitude: number | null, longitude: number | null): string {

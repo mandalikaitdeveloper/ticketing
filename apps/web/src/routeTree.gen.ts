@@ -12,17 +12,11 @@ import { Route as rootRouteImport } from './app/__root'
 import { Route as applicationRouteRouteImport } from './app/(application)/route'
 import { Route as applicationIndexRouteImport } from './app/(application)/index'
 import { Route as applicationActivityLogIndexRouteImport } from './app/(application)/activity-log/index'
-import { Route as applicationFgGroupingIndexRouteImport } from './app/(application)/fg-grouping/index'
-import { Route as applicationFinishedGoodsIndexRouteImport } from './app/(application)/finished-goods/index'
 import { Route as applicationIntegrationClientIndexRouteImport } from './app/(application)/integration-client/index'
 import { Route as applicationIntegrationClientCodeRouteImport } from './app/(application)/integration-client/$code'
 import { Route as applicationMeIndexRouteImport } from './app/(application)/me/index'
-import { Route as applicationOutletIndexRouteImport } from './app/(application)/outlet/index'
-import { Route as applicationWarehouseIndexRouteImport } from './app/(application)/warehouse/index'
 import { Route as authAuthSignedOutRouteImport } from './app/(auth)/auth/signed-out'
 import { Route as authAuthSsoErrorRouteImport } from './app/(auth)/auth/sso-error'
-import { Route as applicationOutletCodeIndexRouteImport } from './app/(application)/outlet/$code/index'
-import { Route as applicationWarehouseSlugIndexRouteImport } from './app/(application)/warehouse/$slug/index'
 
 const applicationRouteRoute = applicationRouteRouteImport.update({
   id: '/(application)',
@@ -37,18 +31,6 @@ const applicationActivityLogIndexRoute =
   applicationActivityLogIndexRouteImport.update({
     id: '/activity-log/',
     path: '/activity-log/',
-    getParentRoute: () => applicationRouteRoute,
-  } as any)
-const applicationFgGroupingIndexRoute =
-  applicationFgGroupingIndexRouteImport.update({
-    id: '/fg-grouping/',
-    path: '/fg-grouping/',
-    getParentRoute: () => applicationRouteRoute,
-  } as any)
-const applicationFinishedGoodsIndexRoute =
-  applicationFinishedGoodsIndexRouteImport.update({
-    id: '/finished-goods/',
-    path: '/finished-goods/',
     getParentRoute: () => applicationRouteRoute,
   } as any)
 const applicationIntegrationClientIndexRoute =
@@ -68,17 +50,6 @@ const applicationMeIndexRoute = applicationMeIndexRouteImport.update({
   path: '/me/',
   getParentRoute: () => applicationRouteRoute,
 } as any)
-const applicationOutletIndexRoute = applicationOutletIndexRouteImport.update({
-  id: '/outlet/',
-  path: '/outlet/',
-  getParentRoute: () => applicationRouteRoute,
-} as any)
-const applicationWarehouseIndexRoute =
-  applicationWarehouseIndexRouteImport.update({
-    id: '/warehouse/',
-    path: '/warehouse/',
-    getParentRoute: () => applicationRouteRoute,
-  } as any)
 const authAuthSignedOutRoute = authAuthSignedOutRouteImport.update({
   id: '/(auth)/auth/signed-out',
   path: '/auth/signed-out',
@@ -89,18 +60,6 @@ const authAuthSsoErrorRoute = authAuthSsoErrorRouteImport.update({
   path: '/auth/sso-error',
   getParentRoute: () => rootRouteImport,
 } as any)
-const applicationOutletCodeIndexRoute =
-  applicationOutletCodeIndexRouteImport.update({
-    id: '/outlet/$code/',
-    path: '/outlet/$code/',
-    getParentRoute: () => applicationRouteRoute,
-  } as any)
-const applicationWarehouseSlugIndexRoute =
-  applicationWarehouseSlugIndexRouteImport.update({
-    id: '/warehouse/$slug/',
-    path: '/warehouse/$slug/',
-    getParentRoute: () => applicationRouteRoute,
-  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof applicationIndexRoute
@@ -108,14 +67,8 @@ export interface FileRoutesByFullPath {
   '/auth/signed-out': typeof authAuthSignedOutRoute
   '/auth/sso-error': typeof authAuthSsoErrorRoute
   '/activity-log/': typeof applicationActivityLogIndexRoute
-  '/fg-grouping/': typeof applicationFgGroupingIndexRoute
-  '/finished-goods/': typeof applicationFinishedGoodsIndexRoute
   '/integration-client/': typeof applicationIntegrationClientIndexRoute
   '/me/': typeof applicationMeIndexRoute
-  '/outlet/': typeof applicationOutletIndexRoute
-  '/warehouse/': typeof applicationWarehouseIndexRoute
-  '/outlet/$code/': typeof applicationOutletCodeIndexRoute
-  '/warehouse/$slug/': typeof applicationWarehouseSlugIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof applicationIndexRoute
@@ -123,14 +76,8 @@ export interface FileRoutesByTo {
   '/auth/signed-out': typeof authAuthSignedOutRoute
   '/auth/sso-error': typeof authAuthSsoErrorRoute
   '/activity-log': typeof applicationActivityLogIndexRoute
-  '/fg-grouping': typeof applicationFgGroupingIndexRoute
-  '/finished-goods': typeof applicationFinishedGoodsIndexRoute
   '/integration-client': typeof applicationIntegrationClientIndexRoute
   '/me': typeof applicationMeIndexRoute
-  '/outlet': typeof applicationOutletIndexRoute
-  '/warehouse': typeof applicationWarehouseIndexRoute
-  '/outlet/$code': typeof applicationOutletCodeIndexRoute
-  '/warehouse/$slug': typeof applicationWarehouseSlugIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -140,14 +87,8 @@ export interface FileRoutesById {
   '/(auth)/auth/signed-out': typeof authAuthSignedOutRoute
   '/(auth)/auth/sso-error': typeof authAuthSsoErrorRoute
   '/(application)/activity-log/': typeof applicationActivityLogIndexRoute
-  '/(application)/fg-grouping/': typeof applicationFgGroupingIndexRoute
-  '/(application)/finished-goods/': typeof applicationFinishedGoodsIndexRoute
   '/(application)/integration-client/': typeof applicationIntegrationClientIndexRoute
   '/(application)/me/': typeof applicationMeIndexRoute
-  '/(application)/outlet/': typeof applicationOutletIndexRoute
-  '/(application)/warehouse/': typeof applicationWarehouseIndexRoute
-  '/(application)/outlet/$code/': typeof applicationOutletCodeIndexRoute
-  '/(application)/warehouse/$slug/': typeof applicationWarehouseSlugIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -157,14 +98,8 @@ export interface FileRouteTypes {
     | '/auth/signed-out'
     | '/auth/sso-error'
     | '/activity-log/'
-    | '/fg-grouping/'
-    | '/finished-goods/'
     | '/integration-client/'
     | '/me/'
-    | '/outlet/'
-    | '/warehouse/'
-    | '/outlet/$code/'
-    | '/warehouse/$slug/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -172,14 +107,8 @@ export interface FileRouteTypes {
     | '/auth/signed-out'
     | '/auth/sso-error'
     | '/activity-log'
-    | '/fg-grouping'
-    | '/finished-goods'
     | '/integration-client'
     | '/me'
-    | '/outlet'
-    | '/warehouse'
-    | '/outlet/$code'
-    | '/warehouse/$slug'
   id:
     | '__root__'
     | '/(application)'
@@ -188,14 +117,8 @@ export interface FileRouteTypes {
     | '/(auth)/auth/signed-out'
     | '/(auth)/auth/sso-error'
     | '/(application)/activity-log/'
-    | '/(application)/fg-grouping/'
-    | '/(application)/finished-goods/'
     | '/(application)/integration-client/'
     | '/(application)/me/'
-    | '/(application)/outlet/'
-    | '/(application)/warehouse/'
-    | '/(application)/outlet/$code/'
-    | '/(application)/warehouse/$slug/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -227,20 +150,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof applicationActivityLogIndexRouteImport
       parentRoute: typeof applicationRouteRoute
     }
-    '/(application)/fg-grouping/': {
-      id: '/(application)/fg-grouping/'
-      path: '/fg-grouping'
-      fullPath: '/fg-grouping/'
-      preLoaderRoute: typeof applicationFgGroupingIndexRouteImport
-      parentRoute: typeof applicationRouteRoute
-    }
-    '/(application)/finished-goods/': {
-      id: '/(application)/finished-goods/'
-      path: '/finished-goods'
-      fullPath: '/finished-goods/'
-      preLoaderRoute: typeof applicationFinishedGoodsIndexRouteImport
-      parentRoute: typeof applicationRouteRoute
-    }
     '/(application)/integration-client/': {
       id: '/(application)/integration-client/'
       path: '/integration-client'
@@ -262,20 +171,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof applicationMeIndexRouteImport
       parentRoute: typeof applicationRouteRoute
     }
-    '/(application)/outlet/': {
-      id: '/(application)/outlet/'
-      path: '/outlet'
-      fullPath: '/outlet/'
-      preLoaderRoute: typeof applicationOutletIndexRouteImport
-      parentRoute: typeof applicationRouteRoute
-    }
-    '/(application)/warehouse/': {
-      id: '/(application)/warehouse/'
-      path: '/warehouse'
-      fullPath: '/warehouse/'
-      preLoaderRoute: typeof applicationWarehouseIndexRouteImport
-      parentRoute: typeof applicationRouteRoute
-    }
     '/(auth)/auth/signed-out': {
       id: '/(auth)/auth/signed-out'
       path: '/auth/signed-out'
@@ -290,20 +185,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof authAuthSsoErrorRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/(application)/outlet/$code/': {
-      id: '/(application)/outlet/$code/'
-      path: '/outlet/$code'
-      fullPath: '/outlet/$code/'
-      preLoaderRoute: typeof applicationOutletCodeIndexRouteImport
-      parentRoute: typeof applicationRouteRoute
-    }
-    '/(application)/warehouse/$slug/': {
-      id: '/(application)/warehouse/$slug/'
-      path: '/warehouse/$slug'
-      fullPath: '/warehouse/$slug/'
-      preLoaderRoute: typeof applicationWarehouseSlugIndexRouteImport
-      parentRoute: typeof applicationRouteRoute
-    }
   }
 }
 
@@ -311,29 +192,17 @@ interface applicationRouteRouteChildren {
   applicationIndexRoute: typeof applicationIndexRoute
   applicationIntegrationClientCodeRoute: typeof applicationIntegrationClientCodeRoute
   applicationActivityLogIndexRoute: typeof applicationActivityLogIndexRoute
-  applicationFgGroupingIndexRoute: typeof applicationFgGroupingIndexRoute
-  applicationFinishedGoodsIndexRoute: typeof applicationFinishedGoodsIndexRoute
   applicationIntegrationClientIndexRoute: typeof applicationIntegrationClientIndexRoute
   applicationMeIndexRoute: typeof applicationMeIndexRoute
-  applicationOutletIndexRoute: typeof applicationOutletIndexRoute
-  applicationWarehouseIndexRoute: typeof applicationWarehouseIndexRoute
-  applicationOutletCodeIndexRoute: typeof applicationOutletCodeIndexRoute
-  applicationWarehouseSlugIndexRoute: typeof applicationWarehouseSlugIndexRoute
 }
 
 const applicationRouteRouteChildren: applicationRouteRouteChildren = {
   applicationIndexRoute: applicationIndexRoute,
   applicationIntegrationClientCodeRoute: applicationIntegrationClientCodeRoute,
   applicationActivityLogIndexRoute: applicationActivityLogIndexRoute,
-  applicationFgGroupingIndexRoute: applicationFgGroupingIndexRoute,
-  applicationFinishedGoodsIndexRoute: applicationFinishedGoodsIndexRoute,
   applicationIntegrationClientIndexRoute:
     applicationIntegrationClientIndexRoute,
   applicationMeIndexRoute: applicationMeIndexRoute,
-  applicationOutletIndexRoute: applicationOutletIndexRoute,
-  applicationWarehouseIndexRoute: applicationWarehouseIndexRoute,
-  applicationOutletCodeIndexRoute: applicationOutletCodeIndexRoute,
-  applicationWarehouseSlugIndexRoute: applicationWarehouseSlugIndexRoute,
 }
 
 const applicationRouteRouteWithChildren =

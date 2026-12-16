@@ -158,12 +158,8 @@ describe("menu search dialog", () => {
         expect(screen.getByRole("option", { name: "Integrasi API Administrasi" })).toBeTruthy();
         expect(screen.getByRole("option", { name: "Log Aktivitas Administrasi" })).toBeTruthy();
         expect(screen.getByRole("option", { name: "Profil Akun Saya" })).toBeTruthy();
-        expect(screen.getByRole("option", { name: "Daftar Produk Data master" })).toBeTruthy();
-        expect(screen.getByRole("option", { name: "Gudang Data master" })).toBeTruthy();
-        expect(screen.getByRole("option", { name: "Outlet Data master" })).toBeTruthy();
-        expect(screen.getByRole("option", { name: "FG Grouping Data master" })).toBeTruthy();
-        expect(screen.queryByRole("option", { name: /Inventori/ })).toBeNull();
-        expect(screen.getAllByRole("option")).toHaveLength(8);
+        expect(screen.queryByRole("option", { name: /Data master/ })).toBeNull();
+        expect(screen.getAllByRole("option")).toHaveLength(4);
         expect(within(dialog).queryAllByRole("link")).toHaveLength(0);
     });
 
