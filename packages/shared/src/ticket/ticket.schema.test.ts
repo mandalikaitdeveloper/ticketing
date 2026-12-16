@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { TICKET_CHANGE_TYPE, TICKET_PRIORITY, TICKET_STATUS, TICKET_TYPE } from "../enums.js";
+import { TICKET_ATTACHMENT_KIND, TICKET_CHANGE_TYPE, TICKET_PRIORITY, TICKET_SENDER_ROLE, TICKET_STATUS, TICKET_TYPE } from "../enums.js";
 import {
   QueryTicketChangeSchema,
   QueryTicketSchema,
@@ -7,12 +7,17 @@ import {
   RequestTicketCancelSchema,
   RequestTicketCreateSchema,
   RequestTicketEditSchema,
+  ResponseTicketAttachmentSchema,
   ResponseTicketCategoryListSchema,
   ResponseTicketChangeListSchema,
   ResponseTicketCreateSchema,
   ResponseTicketListSchema,
   ResponseTicketSchema,
   TICKET_ACTIONS,
+  TICKET_ATTACHMENT_KIND_MAP,
+  TICKET_ATTACHMENT_MAX_BYTES,
+  TICKET_ATTACHMENT_MAX_FILES,
+  TICKET_ATTACHMENT_MIN_BYTES,
 } from "./ticket.schema.js";
 
 const KEY = "3f0c1b9e-6d1a-4c55-9a53-2f4f1f0a7b11";
@@ -25,8 +30,10 @@ describe("enum lists", () => {
     expect([...TICKET_STATUS]).toEqual(["new", "in_progress", "waiting_requester", "resolved", "closed", "rejected", "cancelled"]);
     expect([...TICKET_TYPE]).toEqual(["incident", "service", "access", "project"]);
     expect([...TICKET_PRIORITY]).toEqual(["high", "medium", "low"]);
-    expect([...TICKET_CHANGE_TYPE]).toEqual(["created", "edited", "cancelled"]);
-    expect([...TICKET_ACTIONS]).toEqual(["edit", "cancel"]);
+    expect([...TICKET_CHANGE_TYPE]).toEqual(["created", "edited", "cancelled", "replied", "reply_deleted", "attachment_deleted"]);
+    expect([...TICKET_ACTIONS]).toEqual(["edit", "cancel", "reply", "remove"]);
+    expect([...TICKET_ATTACHMENT_KIND]).toEqual(["pdf", "jpg", "png", "txt"]);
+    expect([...TICKET_SENDER_ROLE]).toEqual(["requester", "it_staff", "it_admin"]);
   });
 });
 
@@ -161,7 +168,7 @@ describe("answers", () => {
     category: { id: CATEGORY, name: "Aplikasi", is_active: true },
     department: { slug: "gudang", display_name: null },
     requester: { id: "p1", name: "Rina" },
-    priority: null, target_at: null, version: 1, allowed_actions: ["edit", "cancel"], created_at: at, updated_at: at,
+    priority: null, target_at: null, version: 1, allowed_actions: ["edit", "cancel", "reply", "remove"], attachments: [], created_at: at, updated_at: at,
   };
 
   test("the detail accepts a null department, priority, and target, and returns Dates", () => {
@@ -201,5 +208,70 @@ describe("answers", () => {
   test("the category options hold id and name only", () => {
     expect(ResponseTicketCategoryListSchema.safeParse({ items: [{ id: CATEGORY, name: "Aplikasi" }] }).success).toBe(true);
     expect(ResponseTicketCategoryListSchema.safeParse({ items: [{ id: CATEGORY, name: "Aplikasi", is_active: true }] }).success).toBe(false);
+  });
+});
+
+describe("attachment limits and kind map (BR13 to BR15)", () => {
+  test("hold the exported limits (AC25, AC26, AC27)", () => {
+    expect(TICKET_ATTACHMENT_MAX_FILES).toBe(3);
+    expect(TICKET_ATTACHMENT_MAX_BYTES).toBe(5_242_880);
+    expect(TICKET_ATTACHMENT_MIN_BYTES).toBe(1);
+  });
+
+  test("name the response type, disposition, and extension of each kind, with no WebP (AC37, AC54, AC58)", () => {
+    expect(TICKET_ATTACHMENT_KIND_MAP).toEqual({
+      pdf: { content_type: "application/pdf", disposition: "inline", extension: "pdf" },
+      jpg: { content_type: "image/jpeg", disposition: "inline", extension: "jpg" },
+      png: { content_type: "image/png", disposition: "inline", extension: "png" },
+      txt: { content_type: "text/plain; charset=utf-8", disposition: "attachment", extension: "txt" },
+    });
+    expect(Object.keys(TICKET_ATTACHMENT_KIND_MAP)).toEqual([...TICKET_ATTACHMENT_KIND]);
+    expect(new Set(Object.values(TICKET_ATTACHMENT_KIND_MAP).map((entry) => entry.extension)).size).toBe(4);
+  });
+});
+
+describe("ResponseTicketAttachmentSchema", () => {
+  const at = "2026-12-16T01:00:00.000Z";
+  const live = { id: CATEGORY, kind: "pdf", original_name: "scan.pdf", size_bytes: 10, created_at: at, deleted_at: null, removable: true };
+  const deleted = { ...live, original_name: null, deleted_at: at, removable: false };
+
+  test("accepts a live item and a deleted item, and returns Dates (BR26)", () => {
+    expect(ResponseTicketAttachmentSchema.parse(live).created_at).toBeInstanceOf(Date);
+    expect(ResponseTicketAttachmentSchema.parse(deleted).deleted_at).toBeInstanceOf(Date);
+  });
+
+  test("refuses a deleted item with a name and a live item without one (BR26)", () => {
+    expect(ResponseTicketAttachmentSchema.safeParse({ ...live, deleted_at: at }).success).toBe(false);
+    expect(ResponseTicketAttachmentSchema.safeParse({ ...live, original_name: null }).success).toBe(false);
+    expect(ResponseTicketAttachmentSchema.safeParse({ ...deleted, original_name: "scan.pdf" }).success).toBe(false);
+    expect(ResponseTicketAttachmentSchema.safeParse({ ...deleted, deleted_at: null }).success).toBe(false);
+  });
+
+  test("is strict and never names a secret field (H04)", () => {
+    for (const extra of [{ object_key: "k" }, { request_hash: "a" }, { idempotency_key: KEY }, { sender_id: "p1" }, { ticket_number: 1 }]) {
+      expect(ResponseTicketAttachmentSchema.safeParse({ ...live, ...extra }).success).toBe(false);
+    }
+    expect(ResponseTicketAttachmentSchema.safeParse({ ...live, kind: "webp" }).success).toBe(false);
+    expect(ResponseTicketAttachmentSchema.safeParse({ ...live, removable: undefined }).success).toBe(false);
+  });
+
+  test("the detail holds at most 3 attachments", () => {
+    const detail = {
+      number: 1, title: "t", description: "d", status: "new", type: "incident",
+      category: { id: CATEGORY, name: "Aplikasi", is_active: true },
+      department: null, requester: { id: "p1", name: "Rina" },
+      priority: null, target_at: null, version: 1, allowed_actions: ["reply"], created_at: at, updated_at: at,
+    };
+    expect(ResponseTicketSchema.safeParse({ ...detail, attachments: [live, live, live] }).success).toBe(true);
+    expect(ResponseTicketSchema.safeParse({ ...detail, attachments: [live, live, live, live] }).success).toBe(false);
+    expect(ResponseTicketSchema.safeParse(detail).success).toBe(false);
+  });
+});
+
+describe("the create text schema (N5)", () => {
+  test("stays as it is and refuses a files key", () => {
+    const result = RequestTicketCreateSchema.safeParse({ ...create, files: [] });
+    expect(result.success).toBe(false);
+    expect(messages(result)).toContain("Field tidak dikenal");
   });
 });
