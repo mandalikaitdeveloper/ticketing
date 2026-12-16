@@ -1,7 +1,7 @@
 # Notification
 
-Status: ready (2026-12-16). Slice S9, milestone [`ticket-notification`](https://github.com/mikaeladityan/ticketing/milestone/9).
-Owner modules: decided in `feature-design` (see Codebase findings → Affected, item on rule A02).
+Status: designed (2026-12-16). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Decision record: [ADR 0018](../../architecture/0018-ticket-notification-write.md). Slice S9, milestone [`ticket-notification`](https://github.com/mikaeladityan/ticketing/milestone/9).
+Owner modules: backend `apps/api/src/modules/application/ticket/notification/`, contract `packages/shared/src/ticket/notification/`, frontend `apps/web/src/features/ticket/notification/` and the top bar (ADR 0018 decision 1)
 Base path: `/api/app/notifications` (FRM-IT-03 §XIV names `/api/notifications`)
 Plans: none yet
 Slice: S9 of `docs/prd/README.md` → Delivery slices (issues #43 to #47)
@@ -63,8 +63,8 @@ CodeGraph: this worktree has no `.codegraph/`. The findings come from file reads
 
 ### Affected
 
-- Rule A02 forbids a service import across top-level features (`apps/api/src/test/arch/slices.arch.test.ts:7-38`). The ticket services must write a notification inside their own transaction. A separate top-level `notification` feature cannot be imported from them. `feature-design` places the code. [Certain]
-- The services of S2 (create, cancel), S3 (reply), S5 (assign, reassign, reject), and S6 (start, ask info, reply, resolve, still broken, close) each get one call. S6 is in design in parallel, so its action names are those of FRM-IT-03 §VII until S6 locks its contract.
+- Rule A02 forbids a service import across top-level features (`apps/api/src/test/arch/slices.arch.test.ts:7-38`). The ticket services must write a notification inside their own transaction. A separate top-level `notification` feature cannot be imported from them. ADR 0018 places the code in `ticket/notification/`. [Certain]
+- The services of S2 (create, cancel), S3 (reply), and S5 (assign, reassign, reject) each get one call. The S6 services (start, ask info, reply, resolve, still broken, close) get one call too. S6 is in design in parallel, so its action names are those of FRM-IT-03 §VII until S6 locks its contract.
 - The S7 menu counters stay (Q7).
 
 ### Not found
@@ -97,7 +97,7 @@ CodeGraph: this worktree has no `.codegraph/`. The findings come from file reads
 1. **S9 writes in the code of four other slices.** The bell needs a write in the transaction of each event (FRM §XV). The services of S2, S3, S5, and S6 each change. S9 runs after the V1 release (PRD), so the code exists. A later change in those services can drop a notification silently. Each event needs a route-level test in S9. Evidence: FRM-IT-03 §XV; rule A02.
 2. **S6 is not designed yet.** Seven of the 13 S9 events come from S6. S9 uses the FRM transition names. If S6 merges two actions or splits one, the S9 table changes. Evidence: `git worktree list` (S6 at `7ef1571`, no S6 docs).
 3. **Every new ticket notifies every IT Admin.** The FRM row "Tiket masuk tanpa persetujuan" now covers all four types (S1 Q11). With 2 IT Admins and 30 tickets a day, that is 60 rows a day. This is small. [Likely]
-4. **"Every IT Admin" is the set of the last login.** A person who loses the IT Admin key keeps the flag until the next login (S1 BR4, BR22). That person can get notifications until then. The click then gives 403. Accepted by A3.
+4. **"Every IT Admin" is the set of the last login.** A person who loses the IT Admin key keeps the flag until the next login. Source: S1 BR4, BR22. That person can get notifications until then. The click then gives 403. Accepted by A3.
 5. **The old IT Staff of a reassign may lose access.** FRM §IV gives the IT Staff "Tugasnya" only. Resolved by Q6: the link opens "Antrean saya".
 6. **A title shows to a person who may not open the ticket.** The item shows the current title (Q9). The old IT Staff of a reassign sees it. The FRM calendar shows every title to every employee (§X, `K`), so the title is not secret. No new risk. [Likely]
 7. **"Prioritas pernah turun" needs S10 data.** Resolved by Q8: S10 adds that branch.
@@ -193,7 +193,7 @@ One action is one event. T9 is event 7 only, not also event 9. T10 is event 8 on
 
 QA scope: black box AC1 to AC40, white box BR1 to BR22 (QA report in `docs/qa/`).
 
-Persons: Rina and Dani (Requester), IT Admin A1 and A2, IT Staff S1 (name "Budi") and S2, A3 (IT Admin key and IT Staff key), Z (`is_system`, no role key), Nia (IT Admin key, never logged in), Oki (no role key, not `is_system`). All persons except Nia logged in once. Times are Asia/Jakarta (UTC+7). Rows that rest on an ASSUMPTION say so in the last column.
+Persons: Rina and Dani are Requesters. A1 and A2 are IT Admins. S1 (name "Budi") and S2 are IT Staff. A3 holds the IT Admin key and the IT Staff key. Z is `is_system` with no role key. Nia holds the IT Admin key and never logged in. Oki has no role key and is not `is_system`. All persons except Nia logged in once. Times are Asia/Jakarta (UTC+7). Rows that rest on an ASSUMPTION say so in the last column.
 
 | ID | Rule | Given / when / then | Screen | Covered by |
 |---|---|---|---|---|
@@ -225,18 +225,18 @@ Persons: Rina and Dani (Requester), IT Admin A1 and A2, IT Staff S1 (name "Budi"
 | AC26 | BR7 | Given two runs of the target job start at the same moment, when both end, then each recipient has exactly one "Target missed" per ticket and target. | - | job test (parallel) |
 | AC27 | BR10 | Given Rina, S1, A1, and Z, when each opens the bell, then each answer is 200. Z gets an empty list. When Oki calls a bell route, then 403. With no session, then 401. | bell | route test |
 | AC28 | BR11 | Given A1 has 3 unseen notifications, then the bell shows 3. Given 0, then no number shows. Given 120, then the bell shows "99+". | bell | UI test + QA black box |
-| AC29 | BR12 | Given A1 has 3 unseen notifications, when A1 opens the panel, then the count goes to 0 and the 3 items still show as unread. | bell panel | route test + QA black box (NT-03) |
+| AC29 | BR12 | Given A1 has 3 unseen notifications, when A1 opens the panel, then the count goes to 0 and the 3 items still show as unread. | notification panel | route test + QA black box (NT-03) |
 | AC30 | BR12 | Given A1 opens the panel at 10:00, when a new event for A1 happens at 10:01, then the count shows 1 at the next check. | bell | service test |
-| AC31 | BR13 | Given an unread item of TKT-4 for Rina, when she clicks it, then the item is read and `/ticket/4` opens. When the same item is marked read again, then the answer is 200 and nothing changes. | bell panel | route test + QA black box (NT-03) |
-| AC32 | BR14 | Given A1 has 25 notifications, when A1 opens the panel, then the 20 newest show, newest first. The 5 oldest do not show. | bell panel | route test |
-| AC33 | BR15 | Given A1 assigned TKT-4 "Printer lantai 2 mati" to S1 (name "Budi"), when Rina opens the panel, then the item shows "TKT-4 ditugaskan ke Budi", the title "Printer lantai 2 mati", and the time. When ERP renames S1 to "Budi S" and S1 logs in, then the item shows "Budi S". | bell panel | route test + QA black box |
-| AC34 | BR15 | Given Rina edits the title of an unassigned TKT-15 after A1 got "Ticket created", when A1 opens the panel, then the item shows the new title. | bell panel | route test |
-| AC35 | BR16 | Given the notifications of AC6, when Rina, S2, and A1 click their item, then each opens `/ticket/4`, under the menu of the role: Tiket Saya, Antrean Saya, Penugasan Tiket. When S1 (the old IT Staff) clicks the item, then "Antrean saya" opens. | bell panel | QA black box (NT-04) |
+| AC31 | BR13 | Given an unread item of TKT-4 for Rina, when she clicks it, then the item is read and `/ticket/4` opens. When the same item is marked read again, then the answer is 200 and nothing changes. | notification panel | route test + QA black box (NT-03) |
+| AC32 | BR14 | Given A1 has 25 notifications, when A1 opens the panel, then the 20 newest show, newest first. The 5 oldest do not show. | notification panel | route test |
+| AC33 | BR15 | Given A1 assigned TKT-4 "Printer lantai 2 mati" to S1 (name "Budi"), when Rina opens the panel, then the item shows "TKT-4 ditugaskan ke Budi", the title "Printer lantai 2 mati", and the time. When ERP renames S1 to "Budi S" and S1 logs in, then the item shows "Budi S". | notification panel | route test + QA black box |
+| AC34 | BR15 | Given Rina edits the title of an unassigned TKT-15 after A1 got "Ticket created", when A1 opens the panel, then the item shows the new title. | notification panel | route test |
+| AC35 | BR16 | Given the notifications of AC6, when Rina, S2, and A1 click their item, then each opens `/ticket/4`, under the menu of the role: Tiket Saya, Antrean Saya, Penugasan Tiket. When S1 (the old IT Staff) clicks the item, then "Antrean saya" opens. | notification panel | QA black box (NT-04) |
 | AC36 | BR17 | Given A1 has the tab open and visible, when Rina creates a ticket, then the count of A1 rises within 60 seconds. Given the tab of A1 was hidden, when A1 shows it again, then the check runs at once. | bell | QA black box (NT-05) + hook test |
 | AC37 | BR18 | Given a notification of A1, when Rina marks it read by its id, then the answer is 404 and the item of A1 stays unread. An id that does not exist gives the same 404. When Rina marks all seen, then only her own items change. | - | route test (AB1) |
-| AC38 | BR19 | Given Rina created TKT-16 with the title `<script>alert(1)</script>`, when A1 opens the panel, then the title shows as typed and no script runs. | bell panel | UI test + QA black box (KM-04) |
+| AC38 | BR19 | Given Rina created TKT-16 with the title `<script>alert(1)</script>`, when A1 opens the panel, then the title shows as typed and no script runs. | notification panel | UI test + QA black box (KM-04) |
 | AC39 | BR20 | Given a notification created 91 days ago and one created 89 days ago, when the retention job runs, then the first is gone and the second stays. | - | job test |
-| AC40 | BR21 | Given A1 got "Ticket created" for TKT-17, and ERP then removes the IT Admin key of A1 and gives the Requester key, when A1 logs in again and clicks the item, then the standard 404 page of the ticket shows. | bell panel | QA black box (A3) |
+| AC40 | BR21 | Given A1 got "Ticket created" for TKT-17, and ERP then removes the IT Admin key of A1 and gives the Requester key, when A1 logs in again and clicks the item, then the standard 404 page of the ticket shows. | notification panel | QA black box (A3) |
 
 ## Abuse cases
 
@@ -247,11 +247,31 @@ Scoped data (own notifications) and a background job are in scope.
 | AB1 | Cross-person read | A person marks or lists a notification of another person by id | 404. No change to the other item | BR18 | route test | planned |
 | AB2 | Wrong role | Oki (no key) calls a bell route | 403 | BR10 | route test | planned |
 | AB3 | Stored script | HTML or script in a ticket title shows in the panel | Shown as text | BR19 | UI test + QA black box | planned |
-| AB4 | Tampered body | The seen or read request carries a person id, a time, or a list of ids | 422 for an unknown field. The server uses the session person and its own clock | BR12, BR13, BR18 | route test | planned |
+| AB4 | Tampered body | The seen request carries a person id, a time, or a list of ids. The read request carries a body | 422 for an unknown field of the seen request. The read request has no body, and the server reads none. The server uses the session person and its own clock | BR12, BR13, BR18 | route test | planned |
 | AB5 | Duplicate job run | Two target job runs at once, or a retry after a crash | One notification per recipient, ticket, and target | BR7 | job test (parallel) | planned |
 | AB6 | Self-notify | The actor is also in a recipient group | The actor gets nothing | BR2 | route test | planned |
 | AB7 | Poll flood | A client polls far faster than every 60 seconds | The global limiter answers 429 above 100 requests in 15 seconds. No other quota | BR17 | existing limiter tests | planned |
 | AB8 | Notification flood | A Requester creates many tickets to fill the panels of the IT Admins | The global limiter caps the creates (S2 BR31). The panel keeps 20 items | BR14 | existing limiter tests | planned |
+
+## SOP decisions
+
+Written by `ARC`, 2026-12-16. No design choice was left for the user. The answers Q1 to Q9 fix the screens. The rest are technical choices with a rule ID.
+
+| Topic | Decision | Rule ID | Where |
+|---|---|---|---|
+| Code place | `ticket/notification/` inside the top-level feature `ticket`, so the ticket services call the writer | A02, A08 | ADR 0018 decision 1 |
+| Write moment | In the locked transaction of each event, after the history row | D03, D14, FRM §XV | [flow.md](flow.md) → Event write |
+| Recipients | One pure resolver; the actor removed; one row per person, audience order `requester`, `assignee`, `previous_assignee`, `it_admin` | BR1 to BR4, A2 | [flow.md](flow.md) → Recipient table |
+| Duplicate guard | Unique `(recipient_id, dedupe_key)`, insert with `ON CONFLICT DO NOTHING` | D13, J03, S11 (no request key needed: the event version is the key) | [data.md](data.md) → `dedupe_key` |
+| Stored text | None. The web renders the text; the read joins the current title and name | user Q9 | [data.md](data.md) → Normalization |
+| Delete strategy | Hard delete by the retention job only, after 90 days | D11, user Q5 | [data.md](data.md) → Delete strategy |
+| Permission | No new key. `requireAnyPerm` of the three role keys; scope by `recipient_id`; 404 for another person's id | S01, S05 | [api.md](api.md) → Gate |
+| Seen race | `up_to_id` on the seen request | BR12 | [api.md](api.md) |
+| Activity log | The seen and read handlers are exempt from R002, with a reason in the exempt list | S02, R002 | [api.md](api.md) → Activity log |
+| Jobs | Two Job Schedulers with fixed ids and `tz` Asia/Jakarta, a `SET NX` lock each, one set-based statement each | J01, J03, J05, J07, J09 | [flow.md](flow.md) → Target job, Retention job |
+| List size | Fixed 20, no paging. A deliberate exception to D10: the panel is a fixed-size read (user Q4) | D10 (exception), S22 | [api.md](api.md) |
+| Index | `tickets (status, target_at)` for the target job | D02 | [data.md](data.md) |
+| Contract compatibility | Additive only: new endpoints, schemas, and enums. No existing schema changes | H06 | [api.md](api.md) → Contract changes |
 
 ## Coverage
 
@@ -278,7 +298,7 @@ Scoped data (own notifications) and a background job are in scope.
 Round 1:
 
 - Q1 (who builds the "Target terlewati" check) → A: S9, with a scheduled BullMQ job. (user) Applied to BR8, BR9, AC15 to AC19, AC26.
-- Q2 (events outside the FRM table: IT Admin changes priority, target, type, or category; the Requester edits a ticket; the Requester deletes a reply) → A: only the FRM table. (user) Applied to BR1, Non-goals.
+- Q2 (events outside the FRM table, such as a priority change or an edit) → A: only the FRM table. (user) Applied to BR1, Non-goals.
 - Q3 (who is "Admin IT") → A: each holder of the IT Admin key at the last login. An `is_system` account without the key gets nothing. (user) Applied to BR4, AC1, AC22, Actors.
 - Q4 (D10, list mode of the panel) → A: the 20 latest only. No full page. (user) Applied to BR14, AC32.
 
@@ -299,7 +319,7 @@ ASSUMPTION rows (the start bundle shows them):
 - A1: the target job runs every 5 minutes. A notification can arrive up to about 6 minutes after the target (5 minutes plus the 60-second poll). [Guessing] The FRM sets no interval.
 - A2: a person in two recipient groups of one event gets one notification (BR3). The link follows the person's role (BR16).
 - A3: the recipients are those at the time of the event. A notification never moves when keys or the assignee change later. Its click may then give 403 or 404 (BR5, BR21).
-- A4: one action is one event. A request for information (T9), a reply that ends the wait (T10), a resolve (T12), and a reopen (T13) carry text, but they write only their own event, not also "IT replied" or "Requester replied".
+- A4: one action is one event. T9, T10, T12, and T13 carry text. Each writes only its own event, never also "IT replied" or "Requester replied".
 
 ## Delta to module-level docs
 
@@ -316,7 +336,11 @@ Parallel slices change these files at the same time. S9 writes none of them. The
 
 ## Ready
 
-Ready: 2026-12-16, user (Mikael, SA). The Definition of Ready holds. Next: SA (`ui.md` requirements, `feature-design` step 6 part A).
+Ready: 2026-12-16, user (Mikael, SA). The Definition of Ready holds.
+
+SA hand-off (2026-12-16, Mikael): `ui.md` requirements written (Screen flow, Elements, Permission matrix, Event text). Self-review part A: pass. Every user answer Q1 to Q9 appears in the docs. No rule or term is invented: A1 to A4 are ASSUMPTION rows. Each AC is a test or a QA black-box case. Each screen has its flow entry, its Elements table, and a full permission matrix. Open question for `ARC`: the route of "Antrean Saya" comes from S6 (ui.md → Link per recipient). Next: ARC.
+
+ARC self-review part B (2026-12-16, Mikael): pass. No new permission key. The delete strategy is decided (data.md). The contract is additive (api.md). Every Elements data name has a source in api.md. `SOP decisions` lists each choice with its rule ID.
 
 ## Open questions
 
