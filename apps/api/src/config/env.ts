@@ -100,7 +100,8 @@ const _env = cleanEnv(process.env, {
 // Production talks to ERP and the browser over https only (docs/modules/auth/flow.md → Configuration).
 if (_env.NODE_ENV === "production") {
     const urlVars = ["ERP_OIDC_ISSUER", "ERP_OIDC_REDIRECT_URI", "ERP_POST_LOGOUT_REDIRECT_URI", "ERP_WEB_URL", "WEB_APP_URL"] as const;
-    const insecure = urlVars.filter((name) => new URL(_env[name]).protocol !== "https:");
+    // The storage endpoint too: a presigned link holds its signature in the query string (ADR 0014).
+    const insecure = [...urlVars, "S3_ENDPOINT" as const].filter((name) => new URL(_env[name]).protocol !== "https:");
     if (insecure.length > 0) {
         throw new Error(`${insecure.join(", ")} must use https in production`);
     }

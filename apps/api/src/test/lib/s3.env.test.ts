@@ -54,6 +54,34 @@ describe("storage variables (S04)", () => {
     });
 });
 
+describe("S3_ENDPOINT in production (S3 security review)", () => {
+    // A presigned link carries its signature in the query string, so a link over http leaks it on the wire.
+    const production = {
+        NODE_ENV: "production", ERP_OIDC_CLIENT_SECRET: "secret", ERP_OIDC_ISSUER: "https://erp.example/api/oidc",
+        ERP_OIDC_REDIRECT_URI: "https://app.example/api/auth/sso/callback", ERP_POST_LOGOUT_REDIRECT_URI: "https://app.example/auth/signed-out",
+        ERP_WEB_URL: "https://erp.example", WEB_APP_URL: "https://app.example",
+    };
+
+    test("refuses an http endpoint", async () => {
+        const result = await run({ ...production, S3_ENDPOINT: "http://storage.example" });
+
+        expect(result.exitCode).not.toBe(0);
+        expect(result.stdout).not.toContain("TTL=");
+    });
+
+    test("accepts an https endpoint", async () => {
+        const result = await run({ ...production, S3_ENDPOINT: "https://storage.example" });
+
+        expect(result.exitCode).toBe(0);
+    });
+
+    test("accepts an http endpoint outside production (a local server)", async () => {
+        const result = await run({ S3_ENDPOINT: "http://127.0.0.1:9000" });
+
+        expect(result.exitCode).toBe(0);
+    });
+});
+
 describe("S3_PRESIGNED_TTL_SEC (A16)", () => {
     test("defaults to 300 seconds, not the 24 hours of Bun", async () => {
         const result = await run({ S3_PRESIGNED_TTL_SEC: undefined });
