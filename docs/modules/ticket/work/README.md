@@ -1,6 +1,6 @@
 # Ticket work and close
 
-Status: planned (2026-12-16, [plan](../../../plans/2026-12-16-ticket-work-close.md)). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md).
+Status: contract-locked (2026-12-16, contract `a215e97`, [plan](../../../plans/2026-12-16-ticket-work-close.md)). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md).
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Base path: `/api/app/tickets` (web routes `/ticket/...`)
 Plans: [2026-12-16-ticket-work-close](../../../plans/2026-12-16-ticket-work-close.md)
