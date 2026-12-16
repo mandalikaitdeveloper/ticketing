@@ -1,7 +1,9 @@
 import type { Prisma } from "@prisma/client";
 import type { TicketStatusDTO } from "@ticketing/shared/enums";
-import type { ResponseTicketAttachmentDTO } from "@ticketing/shared/ticket/ticket.schema";
+import { TICKET_ATTACHMENT_KIND_MAP, type ResponseTicketAttachmentDTO } from "@ticketing/shared/ticket/ticket.schema";
+import { env } from "../../../../config/env.js";
 import prisma from "../../../../config/prisma.js";
+import * as s3 from "../../../../lib/s3.js";
 import { ConflictError, NotFoundError } from "../../../../lib/errors.js";
 import { decideReplay } from "../../../../lib/idempotency.js";
 import { isPrismaUniqueErrorOn } from "../../../../lib/prisma-errors.js";
@@ -14,7 +16,7 @@ import { TX_OPTIONS, requirePerson, staleVersion, ticketNotFound } from "../tick
 import { allowedActions, replyRequestHash, transition } from "../ticket.utils.js";
 import type {
     QueryTicketReplyDTO, RequestTicketAttachmentDeleteDTO, RequestTicketReplyDeleteDTO, RequestTicketReplyDTO,
-    ResponseTicketReplyCreateDTO, ResponseTicketReplyDTO, ResponseTicketReplyListDTO,
+    ResponseTicketAttachmentLinkDTO, ResponseTicketReplyCreateDTO, ResponseTicketReplyDTO, ResponseTicketReplyListDTO,
 } from "./reply.schema.js";
 
 /**
@@ -164,6 +166,39 @@ export async function deleteAttachment(
 
     await discardObjects(outcome.keys, "deleted_item");
     return { attachment: outcome.item, changed: outcome.changed };
+}
+
+/**
+ * Issue a presigned link for one live file of an own ticket (flow.md → Link, ADR 0014 decisions 5 and 6).
+ * One short transaction: `FOR SHARE` on the ticket row (a delete holds `FOR UPDATE`, so the two never overlap), the re-check
+ * that the file is live, and the link row (BR30). The link is made after the commit. A missing ticket, another person's
+ * ticket, a missing file, and a deleted file give the same 404 and no row (BR18, BR29). The type and the disposition come
+ * from the stored kind, never from a request value (BR19, AC58). The row holds no link; no log line holds it (BR21).
+ */
+export async function issueAttachmentLink(sub: string, number: number, attachmentId: string): Promise<ResponseTicketAttachmentLinkDTO> {
+    const person = await requirePerson(sub);
+    const ttlSec = env.S3_PRESIGNED_TTL_SEC;
+    const file = await prisma.$transaction(async (tx) => {
+        const locked = await tx.$queryRaw<{ number: number }[]>`
+            SELECT number FROM tickets WHERE number = ${number} AND requester_id = ${person.id} FOR SHARE`;
+        if (locked.length === 0) throw attachmentNotFound();
+        const found = await tx.ticketAttachment.findFirst({
+            where: { id: attachmentId, ticket_number: number, deleted_at: null },
+            select: { id: true, kind: true, original_name: true, object_key: true },
+        });
+        if (!found || found.original_name === null) throw attachmentNotFound();
+        await tx.ticketAttachmentLink.create({
+            data: { attachment_id: found.id, person_id: person.id, expires_at: new Date(Date.now() + ttlSec * 1000) },
+            select: { id: true },
+        });
+        return { kind: found.kind, name: found.original_name, objectKey: found.object_key };
+    }, TX_OPTIONS);
+
+    const map = TICKET_ATTACHMENT_KIND_MAP[file.kind];
+    const { url, expires_at } = s3.presignGetUrl({
+        key: file.objectKey, contentType: map.content_type, disposition: map.disposition, filename: file.name, ttlSec,
+    });
+    return { url, expires_at };
 }
 
 /** Raise the ticket version by 1 and write the history row of a delete, inside the open transaction (D08). */
