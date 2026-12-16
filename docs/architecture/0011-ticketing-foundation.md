@@ -26,6 +26,8 @@ and 10). The client code of Ticketing is `ticketing`.
    catalog, the levels, and the dependencies in `packages/shared/src/rbac/`, as the file
    `docs/integration/ticketing-permissions.json`. The file never lists `sso:ticketing:access`;
    ERP sets that key itself.
+   Each kept catalog leaf gets a `group` (`Log Aktivitas`, `Integrasi`), because ERP requires it
+   in the manifest.
 3. Runtime names: SSO client id `ticketing`, refresh cookie `TICKETING-REFRESH-TOKEN`, SSO login
    cookie `TICKETING-SSO-LOGIN`, BullMQ key prefix `ticketing` (amends 0009), `APP_NAME` default
    `Ticketing`, brand fallback and web app manifest name `Ticketing` (amends 0004), browser storage
@@ -49,9 +51,8 @@ and 10). The client code of Ticketing is `ticketing`.
    test) and its own `PASETO_LOCAL_KEY`. Keys without the BullMQ prefix
    (`session:active:<id>`, `integration:auth-registry:<gen>`) are isolated by the index, because
    BullMQ refuses an ioredis `keyPrefix`. `REDIS_DB` has no default, so a missing value stops
-   the start instead of falling back to index 0. DRP and Ticketing must use different indexes.
-   Each kept catalog leaf gets a `group` (`Log Aktivitas`, `Integrasi`), because ERP requires it
-   in the manifest.
+   the start instead of falling back to index 0; CI sets it explicitly. DRP and Ticketing must use
+   different indexes.
 
 ```mermaid
 flowchart LR
