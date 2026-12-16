@@ -212,12 +212,12 @@ Written by `ARC`, 2026-12-16. Each row names the rule ID of the choice.
 | Permission keys | None added | S01, S1 BR11 | [api.md](api.md) → Gate |
 | One endpoint per card | Three GET routes instead of the FRM `GET /api/dashboard`. A later card (S7) is a new route; no strict answer grows | H06, L034 | ADR 0020 decision 2 |
 | Computed at the read | No counter, snapshot, or job | D08, D13 | ADR 0020 decision 1 |
-| Late predicate | `TICKET_LATE_STATUSES` in `@ticketing/shared` and `isTicketLate` in the ticket module; S6 reuses both | A02, AGENTS.md → Coding guidelines 3 | ADR 0020 decision 3 |
+| Late predicate | `TICKET_LATE_STATUSES` in `@ticketing/shared` for the SQL; the S6 function `targetMark` for one ticket; one agreement test | A02, AGENTS.md → Coding guidelines 3 | ADR 0020 decision 3 |
 | Clock | One `now` per request from the controller; `generated_at` in each answer; the web formats only | S10, FA01 | [flow.md](flow.md) → Time |
 | First assignment time | The earliest `assigned` history row; no `assigned_at` column | D13 | ADR 0020 decision 5 |
 | First response | The S6 column `first_responded_at`; S12 locks after S6 and checks it | H07 | [flow.md](flow.md) → Contract lock check |
 | Raw SQL | Tagged templates with `Prisma.join` for the status lists; one statement per read | D09, S22 | [flow.md](flow.md) → Reads |
-| Indexes | `tickets (status, target_at)`; `tickets (first_responded_at)` unless S6 has it; one `EXPLAIN` per read in the plan | D02 | [data.md](data.md) → Models |
+| Indexes | `tickets (status, target_at)` (exists from S9); `tickets (first_responded_at)` (S12 migration); one `EXPLAIN` per read in the plan | D02 | [data.md](data.md) → Models |
 | Row bounds | Late: 5 rows and a count. Workload: one row per IT Staff and other assignee of an open ticket. First response: one row | D10, S22 | [api.md](api.md) → Order of rows |
 | Query input | A strict empty query schema; any parameter gives 422 | H02, AB2 | [api.md](api.md) → Request and answer shapes |
 | Answer minimization | Only the fields that the cards show; no email, `sub`, requester, description, or priority | H04, OWASP API3 | [api.md](api.md) → Request and answer shapes |
@@ -239,7 +239,7 @@ The slice rule of the parallel run forbids edits outside this folder. The `ARC` 
 | 3 | `docs/modules/department/ui.md` | Menu (line 48) | "Dasbor IT" comes with S12 and holds the S12 cards. S7 adds its cards to the same page |
 | 4 | `docs/modules/navigation.md` | Sidebar table | Add the row "Dasbor IT", path `/ticket/dashboard`, gate IT Admin |
 | 5 | `docs/modules/ticket/assignment/data.md` | Reference check, row `tickets.assigned_at` and the index row | `assigned_at`: add "S12 reads the first assignment from the `assigned` history row (ADR 0020 decision 5)". Index row: add "S12 adds `(status, target_at)` (`dashboard/data.md`)" |
-| 7 | `docs/modules/ticket/data.md` | Models, row `Ticket` | Add the index `(status, target_at)`, and `(first_responded_at)` when S12 adds it |
+| 7 | `docs/modules/ticket/data.md` | Models, row `Ticket` | Add the index `(first_responded_at)` of S12 (the index `(status, target_at)` comes with the S9 delta) |
 | 8 | `docs/modules/ticket/api.md` | Endpoints intro | Add one line: the dashboard reads of S12 live under `/api/app/tickets/dashboard` ([`dashboard/api.md`](dashboard/api.md)) and mount before `/:number` |
 | 9 | `apps/api/docs/DATABASE.md` | `tickets` indexes | Add the S12 indexes (the plan task of the records step) |
 | 6 | `docs/architecture/README.md` | ADR index | Add the row "0020 Dashboard read model and the late predicate" (Proposed, then Accepted at the start bundle) |

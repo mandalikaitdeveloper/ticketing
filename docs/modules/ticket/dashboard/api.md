@@ -63,4 +63,4 @@ No S12 route skips the global limiter (S15, S2 BR31). One page load costs three 
 |---|---|---|---|
 | 2026-12-16 | Add 3 endpoints under `/api/app/tickets/dashboard`, the query schema `QueryTicketDashboardSchema`, and 3 answer schemas with their DTOs | no (additive) | planned (`docs/plans/2026-12-16-ticket-dashboard-cards.md`) |
 | 2026-12-16 | Add the constant `TICKET_LATE_STATUSES` (`new`, `in_progress`) to `packages/shared/src/enums.ts`. Not a Prisma enum, so `check:parity` does not read it | no (additive) | planned (`docs/plans/2026-12-16-ticket-dashboard-cards.md`) |
-| 2026-12-16 | Migration `ticket_dashboard_cards`: index `tickets (status, target_at)`, and index `tickets (first_responded_at)` when the S6 lock has none (data.md) | no (index only) | planned (`docs/plans/2026-12-16-ticket-dashboard-cards.md`) |
+| 2026-12-16 | Migration `ticket_dashboard_cards`: index `tickets (first_responded_at)`. The index `tickets (status, target_at)` exists from S9 (data.md) | no (index only) | planned (`docs/plans/2026-12-16-ticket-dashboard-cards.md`) |

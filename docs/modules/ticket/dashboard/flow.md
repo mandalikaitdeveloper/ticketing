@@ -59,7 +59,7 @@ All three reads are read-only statements outside a transaction. Each read is one
 | Order and limit | `target_at ASC, number ASC`, `LIMIT 5` |
 | Count | `count(*) OVER ()` in the same statement. With no row the count is 0 |
 | Join | the assignee `id` and current `name` from `persons` (S1 A6) |
-| Index | `tickets (status, target_at)` (data.md) |
+| Index | `tickets (status, target_at)` (added by the S9 migration `ticket_notification`, data.md) |
 | Assignee key | not read. A former IT Staff's late ticket counts like any other (BR14) |
 
 ### Workload read (BR6, BR7)
@@ -90,8 +90,8 @@ The late rule exists once (ADR 0020 decision 3):
 
 - The status list is `TICKET_LATE_STATUSES` in `@ticketing/shared`.
 - The comparison is "`target_at` earlier than `now`" with one `now` per request.
-- A pure function `isTicketLate({ status, target_at }, now)` in the ticket module states the rule for a single ticket. The SQL of the late read and the workload read uses the same constant. One test runs the AC5 and AC6 fixtures through both the function and the late read and compares the sets.
-- S6 uses the function for the "Lewat target" mark of the detail and for the on-time flag. Whichever slice builds first writes the function. The other reuses it.
+- For a single ticket, the S6 function `targetMark(ticket, now)` in `ticket.utils.ts` states the rule: `overdue` for `new` with an assignee or `in_progress` when `now > target_at` (`../work/flow.md` → Lateness mark). A `new` ticket without an assignee has no target (S5 CHECK), so the two rules agree. S12 writes no second function.
+- The SQL of the late read and the workload read uses the constant. One test proves that `targetMark(...) === "overdue"` holds exactly for the open tickets that the constant and the comparison select. The late-read test also runs the AC5 and AC6 fixtures through `targetMark` and compares the sets.
 
 ## Contract lock check (S6 dependency, BR9, A5)
 
@@ -101,6 +101,8 @@ S12 locks after S6 (user Q1). At its lock `ARC` checks the S6 contract on the br
 2. T10 of S6 moves `target_at` forward and keeps it in the same column (FRM-IT-03 §XV "Geser target_at").
 3. S6 declares or does not declare an index that starts with `first_responded_at`. The S12 migration adds it only when it is missing.
 4. S6 defines `isTicketLate` or a function with the same rule, or neither.
+
+Result at the lock (2026-12-16, `ARC`, rebased on `feature/s6-integration` 44a5e5d, S6 contract a215e97): 1 pass (`../work/data.md` → Data rules: written once with `COALESCE` at the first IT reply, question, or resolve; no path clears it). 2 pass (`../work/flow.md` → T10: `target_at = shiftTarget(target_at, wait)` in the same column). 3: S6 declares no index on `first_responded_at`, so the S12 migration adds it; `(status, target_at)` already exists from the S9 migration `ticket_notification`. 4: S6 defines `targetMark` with the same rule, so S12 reuses it.
 
 When item 1 or 2 fails, `ARC` stops the lock and reopens the S12 design with the user. Items 3 and 4 change only the S12 task list.
 

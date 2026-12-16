@@ -2,7 +2,7 @@
 
 Source of truth after migration: `apps/api/prisma/schema.prisma` and `apps/api/prisma/migrations/`. This file shows the model change and the decisions, not every column type. Global ERD: `apps/api/docs/DATABASE.md`. Rules: [README](README.md). Flows: [flow.md](flow.md). Endpoints: [api.md](api.md). Base models: [`../data.md`](../data.md) (S2) and [`../assignment/data.md`](../assignment/data.md) (S5). Decision record: `docs/architecture/0020-dashboard-read-model-and-late-predicate.md`.
 
-S12 adds no model, no column, and no enum value. It reads `tickets`, `ticket_changes`, and `persons`, and it adds one or two indexes to `tickets`. Every number of the dashboard is derived at the read (BR10, A3).
+S12 adds no model, no column, and no enum value. It reads `tickets`, `ticket_changes`, and `persons`, and it adds one index to `tickets`. Every number of the dashboard is derived at the read (BR10, A3).
 
 ## Model
 
@@ -33,11 +33,11 @@ erDiagram
 
 | Prisma model (table) | Change | Key constraints | Indexes | Status |
 |---|---|---|---|---|
-| `Ticket` (`tickets`) | No column. Reads `status`, `target_at`, `assignee_id`, `title`, and the S6 column `first_responded_at` | unchanged | new `@@index([status, target_at])` (late read, BR3, BR4). New `@@index([first_responded_at])` (30-day read, BR8) only when the S6 lock declares no index that starts with that column | planned |
+| `Ticket` (`tickets`) | No column. Reads `status`, `target_at`, `assignee_id`, `title`, and the S6 column `first_responded_at` | unchanged | `@@index([status, target_at])` (late read, BR3, BR4) exists from the S9 migration `ticket_notification` and is reused. New `@@index([first_responded_at])` (30-day read, BR8): the S6 lock declares none (lock check, 2026-12-16) | planned |
 | `TicketChange` (`ticket_changes`) | none. The service reads the `assigned` row of a ticket | unchanged | the unique `(ticket_number, version)` serves the read by ticket | planned |
 | `Person` (`persons`) | none. The service reads `id`, `name`, and `holds_it_staff_key` | unchanged | none added. The workload read starts from the open tickets and the IT Staff flag (flow.md → Reads) | planned |
 
-The migration is one logical change (D01), named `ticket_dashboard_cards`. It holds only `CREATE INDEX` statements that Prisma declares, so it needs no hand SQL. It touches no row.
+The migration is one logical change (D01), named `ticket_dashboard_cards`. It holds only the `CREATE INDEX` statement on `first_responded_at` that Prisma declares, so it needs no hand SQL. It touches no row.
 
 ## Enums and constants
 
@@ -61,7 +61,7 @@ S12 adds no table and no stored value. Every value of an answer is derived at th
 |---|---|---|
 | FRM-IT-03 §XIII `tickets.first_responded_at` ("Balasan IT pertama"; §XV "Isi first_responded_at jika masih kosong" at the first IT reply or question, and at T12) | read, not written | S6 owns the column and its writers (PRD → S6 scope; README BR9). S12 needs it at its contract lock (flow.md → Contract lock check) |
 | `tickets.assigned_at` ("Penugasan pertama"; §XV "T6 … isi assigned_at") | not taken | The `assigned` history row holds the same time (S5 BR16). A column would need a backfill and a new writer in the S5 assign code. S5 made the same choice (`../assignment/data.md` → Reference check) |
-| §XIII index `(status, target_at)` | taken | The late read filters by status and orders by target (BR3, BR4). S5 left it to "the query that needs it". The plan confirms it with one `EXPLAIN` on a seeded table |
+| §XIII index `(status, target_at)` | taken, already present | The late read filters by status and orders by target (BR3, BR4). The S9 migration `ticket_notification` added it before the S12 lock. The plan confirms the use with one `EXPLAIN` on a seeded table |
 | §XIII indexes `(status, updated_at)`, `(status, next_priority_drop_at)` | not taken | No S12 read uses them. S10 owns the priority drop |
 | §XIV `GET /api/dashboard` | changed | One endpoint per card (api.md → Endpoints) |
 | `notifications`, `holidays` | not taken | S9, S8. The late time is calendar time (A1), so holidays do not change it |
