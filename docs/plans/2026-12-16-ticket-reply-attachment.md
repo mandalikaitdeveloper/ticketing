@@ -183,3 +183,4 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | plan | – | claude:claude-sonnet-5-5 | cb76f0c → ba8fbc2 | check:workflow; design-board render | 0 | 39 tasks (T1–T39), notes N1–N14; board `.design-board/reply.html` |
 | self-review ARC | – | claude:claude-sonnet-5-5 | cb76f0c → ba8fbc2 | feature-plan checklist | 0 | pass, 12 of 12 items; every AC of AC1 to AC66 maps to a Verification (L007); L024, L062, L085, L091, L105, L115, L120, L121, L137, L161 checked; broken callers listed in N3 |
 | review PLAN r1 | – | codex:gpt-6-luna medium | c42322b | codex exec -s read-only | 0 | REVISE, 2 high: ARC executor set PENDING; Depends chains T10 → T11, T36 → T37 (T14–T17 already chained), fixed in 04878dd |
+| review PLAN r2 | – | codex:gpt-6-luna medium | 513b939 | codex exec -s read-only | 0 | REVISE, 1 medium accepted (409 precedence with an invalid file), fixed in 44ab94a |
