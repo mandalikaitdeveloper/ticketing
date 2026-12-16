@@ -9,6 +9,7 @@ import type {
     ResponseTicketCategoryListDTO, ResponseTicketChangeListDTO,
     ResponseTicketCreateDTO, ResponseTicketDTO, ResponseTicketListDTO,
 } from "./ticket.schema.js";
+import { assertFileCount, attachmentRows, checkFiles, discardObjects, fileHashParts, storeFiles, type UploadedFile } from "./internal/attachment.shared.js";
 import { allowedActions, createRequestHash, transition } from "./ticket.utils.js";
 
 const TX_OPTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
@@ -324,9 +325,12 @@ export async function cancelTicket(sub: string, number: number, body: RequestTic
 /**
  * Create a ticket for the person of the session (N3, flow.md → Create). The server sets the number, the requester,
  * the department, the status, the version, and the times (S10). The ticket row is the idempotency record (S11).
+ * Up to 3 files (S3, flow.md → Post): the replay and the category come first, then the file checks, then the puts,
+ * then one transaction. A refused file puts no object (AC31). Any failure after the first put deletes the objects (AB12).
  */
-export async function createTicket(sub: string, body: RequestTicketCreateDTO): Promise<ResponseTicketCreateDTO> {
+export async function createTicket(sub: string, body: RequestTicketCreateDTO, files: readonly UploadedFile[] = []): Promise<ResponseTicketCreateDTO> {
     const person = await requirePerson(sub);
+    assertFileCount(files);
     const fields = {
         title: body.title.trim(),
         type: body.type,
@@ -334,7 +338,7 @@ export async function createTicket(sub: string, body: RequestTicketCreateDTO): P
         description: body.description.trim(),
     };
     const key = body.idempotency_key.toLowerCase();
-    const hash = createRequestHash(fields);
+    const hash = createRequestHash(fields, fileHashParts(files));
 
     // The read is the fast path of a replay. The unique index is the guard (D13).
     const replay = await findReplay(person.id, key, hash);
@@ -342,6 +346,9 @@ export async function createTicket(sub: string, body: RequestTicketCreateDTO): P
 
     const category = await prisma.category.findFirst({ where: { id: fields.category_id, is_active: true }, select: { id: true } });
     if (!category) throw categoryRefused();
+
+    const checked = checkFiles(files);
+    const stored = await storeFiles(checked);
 
     try {
         const created = await prisma.$transaction(async (tx) => {
@@ -357,15 +364,19 @@ export async function createTicket(sub: string, body: RequestTicketCreateDTO): P
                     idempotency_key: key,
                     request_hash: hash,
                 },
-                select: DETAIL_SELECT,
+                select: { number: true, version: true, status: true },
             });
             await tx.ticketChange.create({
                 data: { ticket_number: ticket.number, type: "created", version: ticket.version, actor_id: person.id, after: { status: ticket.status } },
             });
-            return ticket;
+            if (stored.length > 0) await tx.ticketAttachment.createMany({ data: attachmentRows(ticket.number, null, stored) });
+            // One read after the writes, so the answer lists the files of this request (D09).
+            return tx.ticket.findUniqueOrThrow({ where: { number: ticket.number }, select: DETAIL_SELECT });
         }, TX_OPTIONS);
         return { ...toTicketDetail(created), replayed: false };
     } catch (error) {
+        // The write did not commit: the objects of this request must go, whatever the cause (AB12, AB5).
+        await discardObjects(stored.map((file) => file.object_key));
         // A parallel request with the same key won. Postgres cannot continue a transaction after P2002, so the
         // catch runs outside it. Read the winner, compare the hash, and answer 200 or 409 as in the fast path.
         if (!isPrismaUniqueErrorOn(error, "idempotency_key")) throw error;

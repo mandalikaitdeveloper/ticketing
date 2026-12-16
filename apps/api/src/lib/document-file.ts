@@ -46,10 +46,18 @@ const MAX_NAME_CHARACTERS = 255;
  * An empty result becomes `lampiran` plus the extension of the kind. Markup stays as it is: the web shows text.
  */
 export function cleanFileName(name: string, kind: DocumentKind): string {
-    const withoutControl = name.replace(CONTROL_CHARACTERS, "");
-    const lastPart = withoutControl.split(/[/\\]/).pop() ?? "";
+    const base = baseFileName(name);
+    return base === "" ? `lampiran.${TICKET_ATTACHMENT_KIND_MAP[kind].extension}` : base;
+}
+
+/**
+ * The cleaned name before the kind is known: no control characters, no path part, trimmed, at most 255 characters.
+ * It can be empty. The request hash uses it, because the hash is made before the content check.
+ */
+export function baseFileName(name: string): string {
+    const lastPart = name.replace(CONTROL_CHARACTERS, "").split(/[/\\]/).pop() ?? "";
     const trimmed = lastPart.trim();
-    if (trimmed === "" || trimmed === "." || trimmed === "..") return `lampiran.${TICKET_ATTACHMENT_KIND_MAP[kind].extension}`;
+    if (trimmed === "." || trimmed === "..") return "";
     // Cut by code point, so a surrogate pair is never split. The column counts code points.
     return Array.from(trimmed).slice(0, MAX_NAME_CHARACTERS).join("");
 }

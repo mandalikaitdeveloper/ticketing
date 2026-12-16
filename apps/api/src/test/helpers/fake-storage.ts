@@ -29,6 +29,8 @@ export type FakeStorage = {
     deleteDelayMs: number;
     /** The most deletes that ran at the same time since the install. */
     maxInFlightDeletes: number;
+    /** Runs at the start of every put and delete. A test uses it to look at the database at the moment of a storage call. */
+    onCall: ((operation: "put" | "delete", key: string) => Promise<void>) | null;
     /** A delay before each put resolves, in milliseconds. It lets a test hold an upload open. */
     putDelayMs: number;
     /** Make an object older, for the sweep (an object under 1 day old is never touched). */
@@ -53,6 +55,7 @@ export function installFakeStorage(): FakeStorage {
         listCalls: 0,
         deleteDelayMs: 0,
         maxInFlightDeletes: 0,
+        onCall: null,
         putDelayMs: 0,
         setAge(key, ageMs) {
             const found = fake.objects.get(key);
@@ -67,6 +70,7 @@ export function installFakeStorage(): FakeStorage {
     const spies = [
         spyOn(s3Lib, "putObject").mockImplementation(async (key, bytes, contentType) => {
             putCalls += 1;
+            await fake.onCall?.("put", key);
             if (fake.putDelayMs > 0) await Bun.sleep(fake.putDelayMs);
             if (fake.failPut || fake.failPutAt === putCalls) throw storageFailure();
             fake.puts.push(key);
@@ -74,6 +78,7 @@ export function installFakeStorage(): FakeStorage {
         }),
         spyOn(s3Lib, "deleteObject").mockImplementation(async (key) => {
             fake.deletes.push(key);
+            await fake.onCall?.("delete", key);
             inFlightDeletes += 1;
             fake.maxInFlightDeletes = Math.max(fake.maxInFlightDeletes, inFlightDeletes);
             try {

@@ -67,6 +67,23 @@ export async function insertTicket(owner: TestPerson, category: Category, overri
     return ticket;
 }
 
+/** Bytes that carry the signature of a kind, padded to `size` bytes. The name of the file never decides the kind (BR13). */
+function withHead(head: number[], size: number, fill = 0x20): Uint8Array {
+    const bytes = new Uint8Array(Math.max(size, head.length)).fill(fill);
+    bytes.set(head);
+    return bytes;
+}
+export const pngBytes = (size = 64): Uint8Array => withHead([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], size, 0x01);
+export const jpgBytes = (size = 64): Uint8Array => withHead([0xff, 0xd8, 0xff, 0xe0], size, 0x01);
+export const pdfBytes = (size = 64): Uint8Array => withHead([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37], size, 0x20);
+export const txtBytes = (text = "catatan log"): Uint8Array => new TextEncoder().encode(text);
+/** The bytes of an .exe (MZ header with NUL bytes): no allowed kind, whatever name the test gives them. */
+export const exeBytes = (size = 64): Uint8Array => withHead([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00], size, 0x00);
+export const gifBytes = (): Uint8Array => new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x80, 0x00, 0x00]);
+export const docxBytes = (): Uint8Array => withHead([0x50, 0x4b, 0x03, 0x04], 64, 0x00);
+
+export const upload = (name: string, bytes: Uint8Array): { name: string; bytes: Uint8Array } => ({ name, bytes });
+
 type AttachmentOverrides = {
     replyId?: string | null;
     position?: number;
@@ -143,6 +160,18 @@ export async function lockWaiters(): Promise<number> {
         SELECT COUNT(*)::int AS waiting FROM pg_stat_activity
         WHERE datname = current_database() AND wait_event_type = 'Lock'`;
     return row?.waiting ?? 0;
+}
+
+/**
+ * Number of sessions of this database that sit inside a transaction and wait for the next statement.
+ * A service that calls the storage inside `$transaction` shows 1 or more at that moment (D03, N9). The caller's own
+ * connection is another one, so the count does not include the query itself.
+ */
+export async function idleTransactions(): Promise<number> {
+    const [row] = await prisma.$queryRaw<Array<{ open: number }>>`
+        SELECT COUNT(*)::int AS open FROM pg_stat_activity
+        WHERE datname = current_database() AND state = 'idle in transaction'`;
+    return row?.open ?? 0;
 }
 
 export async function waitUntil(done: () => Promise<boolean>): Promise<void> {
