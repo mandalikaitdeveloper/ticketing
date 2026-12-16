@@ -1,0 +1,198 @@
+import { Prisma } from "@prisma/client";
+import type { TicketingRole } from "@ticketing/shared/rbac/roles";
+import { canOpenTicketDetail } from "@ticketing/shared/ticket/ticket-access";
+import prisma from "../../../config/prisma.js";
+import { addCalendarDays, fromCalendarDate, toCalendarDate } from "../../../lib/calendar-date.js";
+import { ForbiddenError, ValidationError } from "../../../lib/errors.js";
+import { jakartaDayStart, jakartaToday } from "../../../lib/working-time.js";
+import {
+    CALENDAR_ENTRIES_MAX,
+    type CalendarLabelDTO,
+    type QueryCalendarEntriesDTO,
+    type ResponseCalendarEntriesDTO,
+    type ResponseCalendarEntryDTO,
+    type ResponseCalendarItStaffDTO,
+} from "./it-calendar.schema.js";
+import { barTouchesWindow, calendarBar, type CalendarFacts } from "./it-calendar.utils.js";
+
+/** The ticket statuses of each calendar label (BR3). `done` is `resolved` and `closed` after a resolve. */
+const STATUSES_OF_LABEL: Record<CalendarLabelDTO, readonly CalendarFacts["status"][]> = {
+    scheduled: ["new"],
+    in_progress: ["in_progress"],
+    waiting_requester: ["waiting_requester"],
+    done: ["resolved", "closed"],
+};
+const OPEN_STATUSES: readonly string[] = ["new", "in_progress", "waiting_requester"];
+const DONE_STATUSES: readonly string[] = ["resolved", "closed"];
+
+/** An options read, not a list: every person with the IT Staff key, at most this many (D10). */
+const IT_STAFF_MAX = 200;
+
+/** The person row of the session `sub`. No row: 403, the person logs in again (flow.md → Order of checks, 4). */
+async function requirePerson(sub: string): Promise<{ id: string }> {
+    const person = await prisma.person.findUnique({ where: { sub }, select: { id: true } });
+    if (!person) throw new ForbiddenError("Profil pengguna belum tersedia. Masuk ulang untuk melanjutkan.");
+    return person;
+}
+
+const filterForbidden = () => new ForbiddenError("Penyaring ini tidak tersedia untuk peran Anda.", "CALENDAR_FILTER_FORBIDDEN");
+
+/**
+ * The filter that a role does not have is refused before any ticket read (BR11, AB2). The request type is for the IT Staff and the
+ * IT Admin. "Tiket saya" (`mine=true`) is for the Requester. `mine=false` is no filter.
+ */
+function assertFilterAllowed(role: TicketingRole, query: QueryCalendarEntriesDTO): void {
+    if (query.type !== undefined && role === "requester") throw filterForbidden();
+    if (query.mine === true && role !== "requester") throw filterForbidden();
+}
+
+type CandidateInput = {
+    /** The first instant of `from` and the first instant after `to`, in Asia/Jakarta, as UTC instants. */
+    from_start: Date;
+    to_end: Date;
+    /** True when today (Asia/Jakarta) is on or after `from`: an overdue bar ends today, so it can touch the window. */
+    today_reaches_window: boolean;
+    statuses: readonly string[];
+    staff_id?: string;
+    type?: string;
+    requester_id?: string;
+};
+
+export type CandidateRow = {
+    number: number;
+    title: string;
+    status: CalendarFacts["status"];
+    requester_id: string;
+    assignee_id: string;
+    assignee_name: string;
+    priority: "high" | "medium" | "low" | null;
+    target_at: Date | null;
+    resolved_at: Date | null;
+    department_slug: string | null;
+    department_display_name: string | null;
+    assigned_at: Date | null;
+    started_at: Date | null;
+};
+
+/**
+ * The candidate tickets of one window, in one tagged query (D04, D09, data.md → Data rules). The inner query takes the open shown tickets
+ * and the resolved ones from `from` on, so the history lookups run only for them. The two history facts are correlated aggregates on
+ * `ticket_changes (ticket_number, version)`: the latest `assigned` or `reassigned` time and the earliest `started` time. The outer filter is
+ * a superset of the entries (the exact day range is computed in memory, because "today" depends on `now`). Ordered by bar start and number,
+ * and cut at the cap plus one, so the caller can refuse a window that is too dense (BR21, API4:2023).
+ */
+export function candidateQuery(input: CandidateInput): Prisma.Sql {
+    const open = input.statuses.filter((status) => OPEN_STATUSES.includes(status));
+    const done = input.statuses.filter((status) => DONE_STATUSES.includes(status));
+    const shown: Prisma.Sql[] = [];
+    if (open.length > 0) shown.push(Prisma.sql`t.status::text IN (${Prisma.join(open)})`);
+    if (done.length > 0) shown.push(Prisma.sql`(t.status::text IN (${Prisma.join(done)}) AND t.resolved_at IS NOT NULL AND t.resolved_at >= ${input.from_start})`);
+    const filters: Prisma.Sql[] = [Prisma.sql`(${Prisma.join(shown, " OR ")})`];
+    if (input.staff_id !== undefined) filters.push(Prisma.sql`t.assignee_id = ${input.staff_id}`);
+    if (input.type !== undefined) filters.push(Prisma.sql`t.type::text = ${input.type}`);
+    if (input.requester_id !== undefined) filters.push(Prisma.sql`t.requester_id = ${input.requester_id}`);
+    const todayReaches = input.today_reaches_window ? Prisma.sql`TRUE` : Prisma.sql`FALSE`;
+    return Prisma.sql`
+        SELECT * FROM (
+            SELECT
+                t.number, t.title, t.status::text AS status, t.requester_id, t.assignee_id, p.name AS assignee_name,
+                t.priority::text AS priority, t.target_at, t.resolved_at,
+                d.slug AS department_slug, d.display_name AS department_display_name,
+                (SELECT max(c.created_at) FROM ticket_changes c WHERE c.ticket_number = t.number AND c.type::text IN ('assigned', 'reassigned')) AS assigned_at,
+                (SELECT min(c.created_at) FROM ticket_changes c WHERE c.ticket_number = t.number AND c.type::text = 'started') AS started_at
+            FROM tickets t
+            JOIN persons p ON p.id = t.assignee_id
+            LEFT JOIN departments d ON d.id = t.department_id
+            WHERE ${Prisma.join(filters, " AND ")}
+        ) AS candidate
+        CROSS JOIN LATERAL (
+            SELECT CASE WHEN candidate.status = 'new' THEN candidate.assigned_at ELSE COALESCE(candidate.started_at, candidate.assigned_at) END AS bar_start
+        ) AS bar
+        WHERE bar.bar_start < ${input.to_end}
+            AND (
+                candidate.status IN ('resolved', 'closed')
+                OR candidate.target_at IS NULL
+                OR candidate.target_at >= ${input.from_start}
+                OR bar.bar_start >= ${input.from_start}
+                OR ${todayReaches}
+            )
+        ORDER BY bar.bar_start ASC, candidate.number ASC
+        LIMIT ${CALENDAR_ENTRIES_MAX + 1}`;
+}
+
+function toEntry(row: CandidateRow, bar: NonNullable<ReturnType<typeof calendarBar>>, role: TicketingRole, viewerId: string): ResponseCalendarEntryDTO {
+    const ticket = { requester_id: row.requester_id, assignee_id: row.assignee_id };
+    // The Requester of the ticket, the IT Staff, and the IT Admin get the extended fields. Every other viewer gets null (BR9, ADR 0019 decision 2).
+    const extended = role === "it_admin" || role === "it_staff" || row.requester_id === viewerId;
+    return {
+        title: row.title,
+        department: row.department_slug === null ? null : { slug: row.department_slug, display_name: row.department_display_name },
+        assignee: { id: row.assignee_id, name: row.assignee_name },
+        label: bar.label,
+        start_date: bar.start_date,
+        end_date: bar.end_date,
+        can_open: canOpenTicketDetail(role, viewerId, ticket),
+        detail: extended && row.priority !== null ? { number: row.number, priority: row.priority, is_overdue: bar.is_overdue } : null,
+    };
+}
+
+/**
+ * The bars and the holidays of one window for one viewer (api.md → entries). `now` is an argument (N6). Order of checks: the person row,
+ * the filters of the role, the candidate read with its cap, then the holidays. Three reads in all, none per ticket (D09).
+ */
+export async function listEntries(
+    sub: string,
+    role: TicketingRole,
+    query: QueryCalendarEntriesDTO,
+    now: Date = new Date(),
+): Promise<ResponseCalendarEntriesDTO> {
+    const person = await requirePerson(sub);
+    assertFilterAllowed(role, query);
+
+    const statuses = query.label === undefined ? Object.values(STATUSES_OF_LABEL).flat() : STATUSES_OF_LABEL[query.label];
+    const rows = await prisma.$queryRaw<CandidateRow[]>(
+        candidateQuery({
+            from_start: jakartaDayStart(query.from),
+            to_end: jakartaDayStart(addCalendarDays(query.to, 1)),
+            today_reaches_window: jakartaToday(now) >= query.from,
+            statuses,
+            ...(query.staff_id !== undefined ? { staff_id: query.staff_id } : {}),
+            ...(query.type !== undefined ? { type: query.type } : {}),
+            ...(query.mine === true ? { requester_id: person.id } : {}),
+        }),
+    );
+    // The candidate set is a superset of the entries, so reaching the cap refuses the window before any bar is computed (A2).
+    if (rows.length > CALENDAR_ENTRIES_MAX) {
+        throw new ValidationError(
+            "Terlalu banyak pekerjaan pada periode ini. Pilih tampilan minggu atau saring per staf.",
+            undefined,
+            422,
+            "CALENDAR_TOO_MANY_ENTRIES",
+        );
+    }
+
+    const holidayRows = await prisma.holiday.findMany({
+        where: { date: { gte: fromCalendarDate(query.from), lte: fromCalendarDate(query.to) } },
+        orderBy: { date: "asc" },
+        select: { date: true, name: true },
+    });
+
+    const entries: ResponseCalendarEntryDTO[] = [];
+    for (const row of rows) {
+        const bar = calendarBar({ ...row, assigned: true }, now);
+        if (bar !== null && barTouchesWindow(bar, query.from, query.to)) entries.push(toEntry(row, bar, role, person.id));
+    }
+    return { entries, holidays: holidayRows.map((row) => ({ date: toCalendarDate(row.date), name: row.name })) };
+}
+
+/** The options of the IT Staff filter: every person with the IT Staff key at the last login, id and name only (BR11, A4, AB7). */
+export async function listItStaff(sub: string): Promise<ResponseCalendarItStaffDTO> {
+    await requirePerson(sub);
+    const items = await prisma.person.findMany({
+        where: { holds_it_staff_key: true },
+        select: { id: true, name: true },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        take: IT_STAFF_MAX,
+    });
+    return { items };
+}
