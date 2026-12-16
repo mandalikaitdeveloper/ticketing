@@ -35,6 +35,23 @@ export const isWeekday: WorkingDayPredicate = ({ year, month, day }) => {
     return weekday !== 0 && weekday !== 6;
 };
 
+const pad = (value: number, width: number): string => String(value).padStart(width, "0");
+
+/** The calendar date `YYYY-MM-DD` of an instant in `WORKING_TIME_ZONE` (ADR 0017 decision 5). Throws `RangeError` for an invalid date. */
+export function jakartaToday(now: Date): string {
+    if (Number.isNaN(now.getTime())) throw new RangeError("now must be a valid date");
+    const { year, month, day } = calendarDayOf(now);
+    return `${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}`;
+}
+
+/**
+ * The predicate of ADR 0015 decision 3 with holidays (ADR 0017 decision 3): true for Monday to Friday
+ * when the date string of the day is not in `holidays`. The service loads the dates first and passes the set.
+ */
+export function workingDayPredicate(holidays: ReadonlySet<string>): WorkingDayPredicate {
+    return (day) => isWeekday(day) && !holidays.has(`${pad(day.year, 4)}-${pad(day.month, 2)}-${pad(day.day, 2)}`);
+}
+
 /**
  * Add `hours` of exact time to `from`. While the calendar day of the result is not a working day, add 24 hours.
  * The time of day stays the same. Throws `RangeError` for hours outside 1 to 720 or not whole, and for an invalid date.
