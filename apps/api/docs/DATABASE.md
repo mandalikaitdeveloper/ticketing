@@ -171,7 +171,7 @@ erDiagram
 | `Department` (`departments`) | Department of the ERP, written at login (S1) | `department` |
 | `Person` (`persons`) | Person directory, written at login; holds the three role-key flags (S1) | `department`, `me` |
 | `Category` (`categories`) | Ticket categories; five seed rows (S1) | `department`, `ticket` |
-| `Ticket` (`tickets`) | One ticket of a Requester with its status, version, and idempotency record (S2). S6 adds four nullable columns: `waiting_since`, `resolved_at`, `close_allowed_at`, `first_responded_at`. Four CHECKs tie them to the status: `tickets_waiting_since_status`, `tickets_resolved_pair`, `tickets_resolved_status`, `tickets_close_after_resolve` | `ticket`, `ticket/work` |
+| `Ticket` (`tickets`) | One ticket of a Requester with its status, version, and idempotency record (S2). S6 adds four nullable columns: `waiting_since`, `resolved_at`, `close_allowed_at`, `first_responded_at`. Four CHECKs tie them to the status: `tickets_waiting_since_status`, `tickets_resolved_pair`, `tickets_resolved_status`, `tickets_close_after_resolve`. S7 adds the index `(resolved_at)` (`tickets_resolved_at_idx`) for the 30-day resolution-time read | `ticket`, `ticket/work`, `ticket/summary` |
 | `TicketChange` (`ticket_changes`) | Append-only history of a ticket (S2) | `ticket` |
 | `TicketReply` (`ticket_replies`) | One entry of the ticket thread; the text is erased on delete and the row stays as a mark (S3). S6 adds `kind` (`TicketReplyKind`, default `reply`) and two CHECKs: `ticket_replies_kind_sender`, `ticket_replies_delete_scope` | `ticket/reply`, `ticket/work` |
 | `TicketAttachment` (`ticket_attachments`) | One file of a ticket: the storage key, the detected kind, the cleaned name, the size (S3) | `ticket/reply` |
