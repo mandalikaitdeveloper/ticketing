@@ -171,9 +171,9 @@ erDiagram
 | `Department` (`departments`) | Department of the ERP, written at login (S1) | `department` |
 | `Person` (`persons`) | Person directory, written at login; holds the three role-key flags (S1) | `department`, `me` |
 | `Category` (`categories`) | Ticket categories; five seed rows (S1) | `department`, `ticket` |
-| `Ticket` (`tickets`) | One ticket of a Requester with its status, version, and idempotency record (S2). Later slices add columns | `ticket` |
+| `Ticket` (`tickets`) | One ticket of a Requester with its status, version, and idempotency record (S2). S6 adds four nullable columns: `waiting_since`, `resolved_at`, `close_allowed_at`, `first_responded_at`. Four CHECKs tie them to the status: `tickets_waiting_since_status`, `tickets_resolved_pair`, `tickets_resolved_status`, `tickets_close_after_resolve` | `ticket`, `ticket/work` |
 | `TicketChange` (`ticket_changes`) | Append-only history of a ticket (S2) | `ticket` |
-| `TicketReply` (`ticket_replies`) | One reply of a ticket; the text is erased on delete and the row stays as a mark (S3) | `ticket/reply` |
+| `TicketReply` (`ticket_replies`) | One entry of the ticket thread; the text is erased on delete and the row stays as a mark (S3). S6 adds `kind` (`TicketReplyKind`, default `reply`) and two CHECKs: `ticket_replies_kind_sender`, `ticket_replies_delete_scope` | `ticket/reply`, `ticket/work` |
 | `TicketAttachment` (`ticket_attachments`) | One file of a ticket: the storage key, the detected kind, the cleaned name, the size (S3) | `ticket/reply` |
 | `TicketAttachmentLink` (`ticket_attachment_links`) | One row for each presigned link that the API issued; append only (S3) | `ticket/reply` |
 | `StorageCleanup` (`storage_cleanup`) | Work queue of storage objects that must still be deleted; a key only, no FK (S3) | `ticket/attachment-cleanup` |
@@ -197,7 +197,8 @@ have no row here yet [Certain: `schema.prisma` holds them].
 | `TicketStatus` | `new`, `in_progress`, `waiting_requester`, `resolved`, `closed`, `rejected`, `cancelled` |
 | `TicketType` | `incident`, `service`, `access`, `project` |
 | `TicketPriority` | `high`, `medium`, `low` |
-| `TicketChangeType` | `created`, `edited`, `cancelled`, `replied`, `reply_deleted`, `attachment_deleted`, `assigned`, `reassigned`, `rejected`, `reclassified`, `reprioritized`, and the values that later slices add |
+| `TicketChangeType` | `created`, `edited`, `cancelled`, `replied`, `reply_deleted`, `attachment_deleted`, `assigned`, `reassigned`, `rejected`, `reclassified`, `reprioritized`, `started`, `info_requested`, `answered`, `resolved`, `reopened`, `closed` (S6), and the values that later slices add |
+| `TicketReplyKind` | `reply`, `question`, `solution`, `explanation` (S6) |
 | `TicketAttachmentKind` | `pdf`, `jpg`, `png`, `txt` |
 | `TicketSenderRole` | `requester`, `it_staff`, `it_admin` |
 | `StorageCleanupReason` | `orphan_upload`, `deleted_item` (internal, not on the wire) |

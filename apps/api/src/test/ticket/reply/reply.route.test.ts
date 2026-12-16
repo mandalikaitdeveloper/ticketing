@@ -79,9 +79,9 @@ describe("the gate of the thread and the post", () => {
         expect((await post(ticket.number, undefined, fieldsOf(1))).status).toBe(401);
     });
 
+    // S6 widens the reader gate to the IT Staff and the IT Admin (N2 item 6): their access and their 404 by scope are in work.route.test.ts.
     test.each([
-        ["an IT Admin", "admin"], ["an IT Staff", "staff"], ["Eka (Requester and IT Staff keys)", "eka"],
-        ["Z (is_system, no key)", "z"], ["a person with no role key", "norole"], ["a person that lost the Requester key", "lost"],
+        ["a person with no role key", "norole"], ["a person that lost the Requester key", "lost"],
         ["a Requester key with no person row", "ghost"],
     ] as const)("AC2: 403 for %s on the thread and the post, and no reply", async (_label, who) => {
         const ticket = await insertTicket(rina, category);

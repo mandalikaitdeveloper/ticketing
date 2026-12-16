@@ -3,8 +3,8 @@ import { logActivity } from "../../../../lib/activity-logger.js";
 import { sendSuccess } from "../../../../lib/api.response.js";
 import { ValidationError } from "../../../../lib/errors.js";
 import { getValidated } from "../../../../lib/validator.js";
-import type { RequestUser } from "../../../../types/index.js";
 import { readMultipart } from "../internal/multipart.shared.js";
+import { sessionActor, sessionSub } from "../internal/session.shared.js";
 import type { ParamTicketDTO } from "../ticket.schema.js";
 import {
     RequestTicketReplySchema, type ParamTicketAttachmentDTO, type ParamTicketReplyDTO, type QueryTicketReplyDTO,
@@ -12,13 +12,16 @@ import {
 } from "./reply.schema.js";
 import * as replyService from "./reply.service.js";
 
-/** The session `sub` is the only identity the service gets (S05, S10). A body never names the sender or the role. */
-const sessionSub = (c: Context): string => (c.get("user") as RequestUser).id;
+/**
+ * The viewer role of a thread read and of a link (S6 BR3). The reader gate admits three roles, so a missing role
+ * falls back to the Requester: the narrowest scope, never a wider read.
+ */
+const viewerRole = (c: Context) => sessionActor(c).role ?? "requester";
 
 export const listRepliesHandler = async (c: Context) => {
     const { number } = getValidated<ParamTicketDTO>(c, "param");
     const query = getValidated<QueryTicketReplyDTO>(c, "query");
-    return sendSuccess(c, await replyService.listReplies(sessionSub(c), number, query), 200);
+    return sendSuccess(c, await replyService.listReplies(sessionSub(c), number, query, viewerRole(c)), 200);
 };
 
 /** 200 with the reply in its deleted state. The activity log row is written only when a row changed (S02, A12). */
@@ -44,7 +47,7 @@ export const deleteAttachmentHandler = async (c: Context) => {
  */
 export const linkHandler = async (c: Context) => {
     const { number, attachment_id } = getValidated<ParamTicketAttachmentDTO>(c, "param");
-    const link = await replyService.issueAttachmentLink(sessionSub(c), number, attachment_id);
+    const link = await replyService.issueAttachmentLink(sessionSub(c), number, attachment_id, viewerRole(c));
     await logActivity(c, "CREATE", `Tautan lampiran tiket TKT-${number} berkas ${attachment_id}`);
     c.header("Cache-Control", "no-store");
     return sendSuccess(c, link, 201);
@@ -60,7 +63,7 @@ export const postReplyHandler = async (c: Context) => {
     const { fields, files } = await readMultipart(c);
     const parsed = RequestTicketReplySchema.safeParse(fields);
     if (!parsed.success) throw new ValidationError("Validasi gagal", parsed.error.issues);
-    const reply = await replyService.postReply(sessionSub(c), number, parsed.data, files);
+    const reply = await replyService.postReply(sessionSub(c), number, parsed.data, files, sessionActor(c));
     if (!reply.replayed) await logActivity(c, "CREATE", `Balasan tiket TKT-${number}`);
     return sendSuccess(c, reply, reply.replayed ? 200 : 201);
 };

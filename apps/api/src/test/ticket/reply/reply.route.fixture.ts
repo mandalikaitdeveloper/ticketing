@@ -11,6 +11,12 @@ export const REFUSED: readonly (readonly [string, Who])[] = [
     ["a Requester key with no person row", "ghost"],
 ] as const;
 
+/** The callers that the reader gate of S6 still refuses (it admits the Requester, the IT Staff, and the IT Admin). */
+export const REFUSED_READER: readonly (readonly [string, Who])[] = [
+    ["a person with no role key", "norole"], ["a person that lost the Requester key", "lost"],
+    ["a Requester key with no person row", "ghost"],
+] as const;
+
 export type RouteWorld = { tokens: Record<Who, string>; rina: TestPerson; dani: TestPerson; email: (who: Who) => string };
 
 /** Make the persons and the session tokens once per file. The tokens live as long as the persons (delete tickets, not persons, between tests). */

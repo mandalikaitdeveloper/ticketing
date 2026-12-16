@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { TICKET_STATUS, type TicketStatusDTO } from "@ticketing/shared/enums";
 import { fileHashPart } from "../../lib/idempotency.js";
 import {
-    allowedActions, createRequestHash, replyRequestHash, transition, type TicketState,
+    allowedActions, createRequestHash, replyRequestHash, targetMark, transition, type ActorKind, type TicketState,
 } from "../../modules/application/ticket/ticket.utils.js";
 
 const OTHER_STATUSES = TICKET_STATUS.filter((status) => status !== "new");
@@ -119,6 +119,14 @@ describe("replyRequestHash (AC16, AC66)", () => {
         expect(replyRequestHash(7, "Halo", [file("a.txt", "y")])).not.toBe(base);
         expect(replyRequestHash(7, "Halo", [])).not.toBe(base);
     });
+
+    test("S6: a plain reply keeps the S3 digest, and every other kind gives its own digest", () => {
+        const plain = replyRequestHash(7, "Halo", []);
+
+        expect(replyRequestHash(7, "Halo", [], "reply")).toBe(plain);
+        const kinds = (["question", "solution", "explanation"] as const).map((kind) => replyRequestHash(7, "Halo", [], kind));
+        expect(new Set([plain, ...kinds]).size).toBe(4);
+    });
 });
 
 // The S3 rows reply and remove, keyed by the S5 state. Both are Requester actions that ignore the assignment: a Requester
@@ -128,7 +136,8 @@ describe("transition (the S3 rows: reply and remove)", () => {
         expect(transition("reply", state("new", assigned))).toBe("new");
     });
 
-    test.each(OTHER_STATUSES)("reply from %s gives 409 INVALID_STATUS_TRANSITION (AC7, AC8, AB11)", (status) => {
+    // S6 widens the reply row to `in_progress` and `waiting_requester` (AC29, N2). The four final statuses stay refused (AC28).
+    test.each(["resolved", "closed", "rejected", "cancelled"] as const)("reply from %s gives 409 INVALID_STATUS_TRANSITION (AC7, AC28, AB11)", (status) => {
         expect(() => transition("reply", state(status, false))).toThrow(REFUSED);
         expect(() => transition("reply", state(status, true))).toThrow(REFUSED);
     });
@@ -166,43 +175,45 @@ describe("allowedActions", () => {
         expect(allowedActions(state("new", true), "requester")).toEqual(["reply", "remove"]);
     });
 
-    test.each(["in_progress", "waiting_requester"] as const)("AC49: a Requester gets remove only for %s", (status) => {
-        expect(allowedActions(state(status, false), "requester")).toEqual(["remove"]);
-        expect(allowedActions(state(status, true), "requester")).toEqual(["remove"]);
+    test.each(["in_progress", "waiting_requester"] as const)("AC49, AC29: a Requester gets reply and remove for %s", (status) => {
+        expect(allowedActions(state(status, false), "requester")).toEqual(["reply", "remove"]);
+        expect(allowedActions(state(status, true), "requester")).toEqual(["reply", "remove"]);
     });
 
-    test.each(["resolved", "closed", "rejected", "cancelled"] as const)("a Requester gets nothing for the final status %s (AC34, AC48)", (status) => {
+    test.each(["closed", "rejected", "cancelled"] as const)("a Requester gets nothing for the final status %s (AC34, AC48)", (status) => {
         expect(allowedActions(state(status, false), "requester")).toEqual([]);
         expect(allowedActions(state(status, true), "requester")).toEqual([]);
     });
 
-    test("the IT Admin never gets reply or remove: they are Requester actions of S3", () => {
+    test("the IT Admin never gets remove: it is a Requester action of S3", () => {
         for (const status of TICKET_STATUS) {
             for (const assigned of [false, true]) {
-                const actions = allowedActions(state(status, assigned), "it_admin");
-                expect(actions).not.toContain("reply");
-                expect(actions).not.toContain("remove");
+                expect(allowedActions(state(status, assigned), "it_admin")).not.toContain("remove");
             }
         }
     });
 
-    test("BR21: the IT Admin gets assign, reject, and change_type for a new ticket with no assignee", () => {
-        expect(allowedActions(state("new", false), "it_admin")).toEqual(["assign", "reject", "change_type"]);
+    test("BR21, AC27: the IT Admin gets reply, assign, reject, and change_type for a new ticket with no assignee", () => {
+        expect(allowedActions(state("new", false), "it_admin")).toEqual(["reply", "assign", "reject", "change_type"]);
     });
 
-    test("the IT Admin gets reassign, reject, change_priority, and change_target for a new assigned ticket", () => {
-        expect(allowedActions(state("new", true), "it_admin")).toEqual(["reject", "reassign", "change_priority", "change_target"]);
+    test("the IT Admin gets reply, reject, reassign, change_priority, and change_target for a new assigned ticket", () => {
+        expect(allowedActions(state("new", true), "it_admin")).toEqual(["reply", "reject", "reassign", "change_priority", "change_target"]);
     });
 
     test("the IT Admin gets no change_target in waiting_requester (AC41)", () => {
-        expect(allowedActions(state("waiting_requester", true), "it_admin")).toEqual(["reassign", "change_priority"]);
+        expect(allowedActions(state("waiting_requester", true), "it_admin")).toEqual(["reply", "reassign", "change_priority"]);
     });
 
-    test("the IT Admin gets nothing for a rejected, cancelled, resolved, or closed ticket (AC34)", () => {
-        for (const status of ["rejected", "cancelled", "resolved", "closed"] as const) {
+    test("the IT Admin gets nothing for a rejected, cancelled, or closed ticket (AC34)", () => {
+        for (const status of ["rejected", "cancelled", "closed"] as const) {
             expect(allowedActions(state(status, false), "it_admin")).toEqual([]);
             expect(allowedActions(state(status, true), "it_admin")).toEqual([]);
         }
+    });
+
+    test("the IT Admin gets only close for a resolved ticket (AC48)", () => {
+        expect(allowedActions(state("resolved", true), "it_admin")).toEqual(["close"]);
     });
 
     test("an IT Staff and no role get nothing in S5", () => {
@@ -220,6 +231,169 @@ describe("allowedActions", () => {
                 }
             }
         }
+    });
+});
+
+const WORKER = ["worker"] as const;
+const REQUESTER = ["requester"] as const;
+const ADMIN = ["it_admin"] as const;
+const BOTH = ["worker", "it_admin"] as const;
+
+/** The statuses from which the action is allowed for the kinds, for a state with the given assignment. */
+const statusesFor = (action: Parameters<typeof transition>[0], assigned: boolean, kinds: readonly ActorKind[]): TicketStatusDTO[] =>
+    TICKET_STATUS.filter((status) => {
+        try {
+            transition(action, state(status, assigned), kinds);
+            return true;
+        } catch {
+            return false;
+        }
+    });
+
+describe("transition: the S6 rows (flow.md → Validator)", () => {
+    test("AC15: start is allowed only from an assigned `new` ticket, for a worker, and ends in in_progress", () => {
+        expect(statusesFor("start", true, WORKER)).toEqual(["new"]);
+        expect(statusesFor("start", false, WORKER)).toEqual([]);
+        expect(transition("start", state("new", true), WORKER)).toBe("in_progress");
+    });
+
+    test("AC18: request_info is allowed only from an assigned `in_progress` ticket and ends in waiting_requester", () => {
+        expect(statusesFor("request_info", true, WORKER)).toEqual(["in_progress"]);
+        expect(statusesFor("request_info", false, WORKER)).toEqual([]);
+        expect(transition("request_info", state("in_progress", true), WORKER)).toBe("waiting_requester");
+    });
+
+    test("AC20: resolve is allowed only from `in_progress` (`waiting_requester` is refused) and ends in resolved", () => {
+        expect(statusesFor("resolve", true, WORKER)).toEqual(["in_progress"]);
+        expect(() => transition("resolve", state("waiting_requester", true), WORKER)).toThrow(REFUSED);
+        expect(transition("resolve", state("in_progress", true), WORKER)).toBe("resolved");
+    });
+
+    test("AC23: reopen is allowed only from `resolved`, for the requester, and ends in in_progress", () => {
+        expect(statusesFor("reopen", true, REQUESTER)).toEqual(["resolved"]);
+        expect(transition("reopen", state("resolved", true), REQUESTER)).toBe("in_progress");
+        expect(statusesFor("reopen", true, WORKER)).toEqual([]);
+        expect(statusesFor("reopen", true, ADMIN)).toEqual([]);
+    });
+
+    test("AC50: close is allowed only from `resolved`, for a worker or an IT Admin, and ends in closed", () => {
+        expect(statusesFor("close", true, WORKER)).toEqual(["resolved"]);
+        expect(statusesFor("close", true, ADMIN)).toEqual(["resolved"]);
+        expect(statusesFor("close", true, REQUESTER)).toEqual([]);
+        expect(transition("close", state("resolved", true), ADMIN)).toBe("closed");
+        expect(() => transition("close", state("new", true), WORKER)).toThrow(REFUSED);
+    });
+
+    test("an IT Admin who is not the worker cannot start, ask, or resolve", () => {
+        for (const action of ["start", "request_info", "resolve"] as const) expect(statusesFor(action, true, ADMIN)).toEqual([]);
+    });
+
+    test("AC28: reply is refused in resolved, closed, rejected, and cancelled for every kind", () => {
+        for (const status of ["resolved", "closed", "rejected", "cancelled"] as const) {
+            for (const kinds of [REQUESTER, WORKER, ADMIN, BOTH]) {
+                expect(() => transition("reply", state(status, true), kinds)).toThrow(REFUSED);
+            }
+        }
+    });
+
+    test("AC26, AC27, AC29: reply is allowed in the three live statuses for the requester, the worker, and the IT Admin", () => {
+        for (const kinds of [REQUESTER, WORKER, ADMIN]) {
+            expect(statusesFor("reply", true, kinds)).toEqual(["new", "in_progress", "waiting_requester"]);
+        }
+        expect(transition("reply", state("in_progress", true), REQUESTER)).toBe("in_progress");
+    });
+
+    test("a kind outside the row gives 409: remove is a requester action only", () => {
+        expect(statusesFor("remove", true, REQUESTER)).toEqual(["new", "in_progress", "waiting_requester"]);
+        expect(statusesFor("remove", true, BOTH)).toEqual([]);
+    });
+
+    test("an empty list of kinds gives 409 for every S6 action", () => {
+        for (const action of ["start", "request_info", "resolve", "reopen", "close", "reply"] as const) {
+            expect(statusesFor(action, true, [])).toEqual([]);
+        }
+    });
+});
+
+describe("allowedActions: the kinds of the viewer (S6)", () => {
+    test("a worker gets start for a new assigned ticket, and reply", () => {
+        expect(allowedActions(state("new", true), WORKER)).toEqual(["reply", "start"]);
+    });
+
+    test("a worker gets reply, request_info, and resolve for an in_progress ticket", () => {
+        expect(allowedActions(state("in_progress", true), WORKER)).toEqual(["reply", "request_info", "resolve"]);
+    });
+
+    test("a worker gets reply only for a waiting ticket, and close only for a resolved ticket", () => {
+        expect(allowedActions(state("waiting_requester", true), WORKER)).toEqual(["reply"]);
+        expect(allowedActions(state("resolved", true), WORKER)).toEqual(["close"]);
+    });
+
+    test("the requester gets reopen for a resolved ticket, and nothing for a closed one", () => {
+        expect(allowedActions(state("resolved", true), REQUESTER)).toEqual(["reopen"]);
+        expect(allowedActions(state("closed", true), REQUESTER)).toEqual([]);
+    });
+
+    test("an IT Admin who is the worker gets the union of both rows, once each, in table order", () => {
+        expect(allowedActions(state("new", true), BOTH)).toEqual(["reply", "reject", "reassign", "change_priority", "change_target", "start"]);
+        expect(allowedActions(state("in_progress", true), BOTH)).toEqual(["reply", "reassign", "change_priority", "change_target", "request_info", "resolve"]);
+        expect(allowedActions(state("resolved", true), BOTH)).toEqual(["close"]);
+    });
+
+    test("an empty list of kinds gets nothing, and a role gives the kinds of that role only", () => {
+        expect(allowedActions(state("in_progress", true), [])).toEqual([]);
+        expect(allowedActions(state("in_progress", true), "it_staff")).toEqual([]);
+    });
+
+    test("agrees with transition: every listed action is allowed for those kinds", () => {
+        for (const status of TICKET_STATUS) {
+            for (const assigned of [false, true]) {
+                for (const kinds of [REQUESTER, WORKER, ADMIN, BOTH]) {
+                    for (const action of allowedActions(state(status, assigned), kinds)) {
+                        expect(() => transition(action, state(status, assigned), kinds)).not.toThrow();
+                    }
+                }
+            }
+        }
+    });
+});
+
+describe("targetMark (flow.md → Lateness mark, BR23, BR24)", () => {
+    const TARGET = new Date("2027-01-12T11:00:00Z"); // Tue 12 Jan 2027 18.00 WIB
+    const at = (offsetMs: number) => new Date(TARGET.getTime() + offsetMs);
+    const ticket = (status: TicketStatusDTO, extra: Partial<Parameters<typeof targetMark>[0]> = {}) =>
+        ({ status, assigned: true, target_at: TARGET, resolved_at: null, ...extra }) satisfies Parameters<typeof targetMark>[0];
+
+    test("AC56: in_progress at the target gives no mark, one minute later gives overdue", () => {
+        expect(targetMark(ticket("in_progress"), TARGET)).toBeNull();
+        expect(targetMark(ticket("in_progress"), at(60_000))).toBe("overdue");
+        expect(targetMark(ticket("in_progress"), at(-60_000))).toBeNull();
+    });
+
+    test("AC57: an assigned `new` ticket past the target is overdue; waiting_requester is never late", () => {
+        expect(targetMark(ticket("new"), at(60_000))).toBe("overdue");
+        expect(targetMark(ticket("waiting_requester"), at(86_400_000))).toBeNull();
+    });
+
+    test("AC58: resolved at the target is on_time, one minute later is overdue; closed keeps the mark", () => {
+        expect(targetMark(ticket("resolved", { resolved_at: TARGET }), at(10 * 86_400_000))).toBe("on_time");
+        expect(targetMark(ticket("resolved", { resolved_at: at(60_000) }), at(10 * 86_400_000))).toBe("overdue");
+        expect(targetMark(ticket("closed", { resolved_at: TARGET }), at(10 * 86_400_000))).toBe("on_time");
+        expect(targetMark(ticket("closed", { resolved_at: at(60_000) }), at(10 * 86_400_000))).toBe("overdue");
+    });
+
+    test("AC59: rejected and cancelled have no mark, also when past the target", () => {
+        expect(targetMark(ticket("rejected"), at(86_400_000))).toBeNull();
+        expect(targetMark(ticket("cancelled"), at(86_400_000))).toBeNull();
+    });
+
+    test("AB13: a new ticket with no assignee and a closed ticket with no resolve time have no mark", () => {
+        expect(targetMark({ status: "new", assigned: false, target_at: null, resolved_at: null }, at(86_400_000))).toBeNull();
+        expect(targetMark(ticket("closed"), at(86_400_000))).toBeNull();
+    });
+
+    test("AC60: after a reopen the old target applies: in_progress with the old past target is overdue", () => {
+        expect(targetMark(ticket("in_progress", { resolved_at: null }), at(5 * 86_400_000))).toBe("overdue");
     });
 });
 

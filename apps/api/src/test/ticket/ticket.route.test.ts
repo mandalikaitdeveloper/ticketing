@@ -141,9 +141,9 @@ describe("the gate of the ticket endpoints", () => {
         expect(await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).toMatchObject({ status: "new", version: 1 });
     });
 
+    // S6 widens the reader gate to the IT Staff (N2 item 6): their 200 and 404 by scope are in work.route.test.ts.
     test.each([
-        ["an IT Staff", "staff"], ["Eka (Requester and IT Staff keys)", "eka"], ["a person with no role key", "norole"],
-        ["a person that lost the Requester key", "lost"],
+        ["a person with no role key", "norole"], ["a person that lost the Requester key", "lost"],
     ] as const)("AC2, AB18: 403 for %s on each reader endpoint", async (_label, who) => {
         const ticket = await insertTicket(rina, category);
         for (const [name, method, path, body] of READER_REQUESTS(ticket.number)) {
@@ -151,6 +151,13 @@ describe("the gate of the ticket endpoints", () => {
             expect({ name, status: res.status }).toEqual({ name, status: 403 });
         }
     });
+
+    test.each([["an IT Staff", "staff"], ["Eka (Requester and IT Staff keys)", "eka"]] as const)(
+        "S6: %s keeps the S5 gate on the categories read: 403",
+        async (_label, who) => {
+            expect((await call("GET", "/categories", tokens[who])).status).toBe(403);
+        },
+    );
 
     test.each([["the IT Admin", "admin"], ["Z (is_system, no key)", "z"]] as const)(
         "AC64: %s reads the categories, the detail, and the history of any ticket (reader gate)",
@@ -623,7 +630,7 @@ describe("GET /api/app/tickets/assignments", () => {
         const data = await dataOf(res);
         expect(ResponseTicketAssignmentListSchema.safeParse(data).success).toBe(true);
         expect(data.items.map((item: { number: number }) => item.number)).toEqual([open.number]);
-        expect(data.items[0]).toMatchObject({ requester: { name: "Rina" }, allowed_actions: ["assign", "reject", "change_type"] });
+        expect(data.items[0]).toMatchObject({ requester: { name: "Rina" }, allowed_actions: ["reply", "assign", "reject", "change_type"] });
     });
 
     test("AC6: the view assigned holds the assigned ticket with its staff", async () => {
@@ -1064,7 +1071,7 @@ describe("the reader gate scope and the missing routes", () => {
     test("the detail shows the IT Admin its own actions and the Requester none after the assignment", async () => {
         const ticket = await assignedTicket();
 
-        expect((await dataOf(await call("GET", `/${ticket.number}`, tokens.admin))).allowed_actions).toEqual(["reject", "reassign", "change_priority", "change_target"]);
+        expect((await dataOf(await call("GET", `/${ticket.number}`, tokens.admin))).allowed_actions).toEqual(["reply", "reject", "reassign", "change_priority", "change_target"]);
     });
 
     test.each([

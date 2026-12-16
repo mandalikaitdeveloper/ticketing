@@ -149,11 +149,11 @@ describe("listAssignmentQueue: the row", () => {
 
         expect(unassigned).toMatchObject({
             number: BASE_NUMBER + 1, status: "new", requester: { name: "Rina" }, assignee: null, priority: null, target_at: null,
-            version: 1, allowed_actions: ["assign", "reject", "change_type"],
+            version: 1, allowed_actions: ["reply", "assign", "reject", "change_type"],
         });
         expect(assigned).toMatchObject({
             requester: { name: "Rina" }, assignee: { id: staffA.person.id, name: "Staff A" }, priority: "medium", version: 3,
-            allowed_actions: ["reject", "reassign", "change_priority", "change_target"],
+            allowed_actions: ["reply", "reject", "reassign", "change_priority", "change_target"],
         });
     });
 
@@ -248,5 +248,43 @@ describe("listAssignmentQueue: cost (D09, T09)", () => {
         } finally {
             spy.mockRestore();
         }
+    });
+});
+
+describe("listAssignmentQueue: the S6 fields of a row (AC48, AC55, AC57, AC59)", () => {
+    const TARGET = new Date("2027-01-12T11:00:00Z");
+    const CLOSE_AT = new Date("2027-01-19T03:00:00Z");
+
+    test("AC57, AC59: each row holds the mark from one `now`; a waiting row and a row with no assignee hold none", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 200, title: "late", status: "in_progress", assignee_id: staffA.person.id, target_at: TARGET });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 201, title: "waiting", status: "waiting_requester", assignee_id: staffA.person.id, target_at: TARGET });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 202, title: "on time", status: "resolved", assignee_id: staffA.person.id, target_at: TARGET, resolved_at: TARGET, close_allowed_at: CLOSE_AT });
+
+        const result = await listAssignmentQueue(admin.sub, query({ view: "assigned" }), { now: new Date(TARGET.getTime() + 60_000) });
+
+        const marks = Object.fromEntries(result.items.map((item) => [item.title, item.target_mark]));
+        expect(ResponseTicketAssignmentListSchema.safeParse(result).success).toBe(true);
+        expect(marks).toEqual({ late: "overdue", waiting: null, "on time": "on_time" });
+    });
+
+    test("AC48, AC55: a resolved row holds `close_allowed_at` and the action `close` for the IT Admin, also before that time", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 210, title: "resolved", status: "resolved", assignee_id: staffA.person.id, resolved_at: TARGET, close_allowed_at: CLOSE_AT });
+
+        const result = await listAssignmentQueue(admin.sub, query({ view: "assigned" }), { now: TARGET });
+
+        expect(result.items[0]).toMatchObject({ close_allowed_at: CLOSE_AT, allowed_actions: ["close"] });
+    });
+
+    test("an IT Admin who holds the IT Staff key and is the assignee sees the worker actions of the row (the union)", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 220, title: "own work", status: "in_progress", assignee_id: admin.person.id });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 221, title: "other work", status: "in_progress", assignee_id: staffA.person.id });
+
+        const withKey = await listAssignmentQueue(admin.sub, query({ view: "assigned" }), { holdsItStaffKey: true });
+        const withoutKey = await listAssignmentQueue(admin.sub, query({ view: "assigned" }), { holdsItStaffKey: false });
+
+        const actionsOf = (result: typeof withKey, title: string) => result.items.find((item) => item.title === title)?.allowed_actions;
+        expect(actionsOf(withKey, "own work")).toEqual(["reply", "reassign", "change_priority", "change_target", "request_info", "resolve"]);
+        expect(actionsOf(withKey, "other work")).toEqual(["reply", "reassign", "change_priority", "change_target"]);
+        expect(actionsOf(withoutKey, "own work")).toEqual(["reply", "reassign", "change_priority", "change_target"]);
     });
 });
