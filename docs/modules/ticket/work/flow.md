@@ -67,7 +67,7 @@ The S2 order holds: scope, replay, version, validator, field rules, write. S6 fi
 
 | Order | Check | Code | Applies to |
 |---|---|---|---|
-| 1 | The ticket exists in the scope of the viewer | 404 `TICKET_NOT_FOUND` | every S6 read and write |
+| 1 | The ticket exists in the scope of the viewer. The scope reads the requester or the assignee, never the status | 404 `TICKET_NOT_FOUND` | every S6 read and write |
 | 2 | The actor kind of the action is in the kinds of the caller (an IT Admin who is not the worker on a worker action) | 403 | start, request-info, resolve |
 | 3 | Replay: the same sender and key, the same hash and kind, the same ticket (S3 rule) | 200 replayed, or 409 `IDEMPOTENCY_CONFLICT` | request-info, resolve, reopen, reply |
 | 4 | The request version equals the stored version | 409 `STALE_VERSION` | every S6 write |
@@ -77,6 +77,8 @@ The S2 order holds: scope, replay, version, validator, field rules, write. S6 fi
 | 8 | The write | 200 | every S6 write |
 
 Checks 1 to 6 run again after the row lock, in the same order, as in S3. The reads before the lock are fast paths only. Step 7 runs before the first object reaches the storage (S3 rule).
+
+Replay comes before every status rule. A request whose key and hash match a stored entry of the same ticket, kind, and sender returns at step 3 with 200 and `replayed: true`. It never reaches the version check, the validator, the grace check, or the T10 branch. So a retry of an answer that already moved the ticket to `in_progress` (or later to `resolved`, or back to `waiting_requester` after a new question) gets the replay, never 409, and never a second status change. Only the scope of step 1 and the actor kind of step 2 run before the replay, as in S3: they read who the person is on the ticket, not its status. A retry after a reassign therefore gets 404 for the old assignee, because the person is no longer in scope.
 
 ## Write shape
 
@@ -106,7 +108,7 @@ sequenceDiagram
 
 ## Answer (T10) inside the reply post
 
-The S3 reply post gets one branch. After the checks, when the sender is the Requester and the status is `waiting_requester`:
+The S3 reply post gets one branch. It runs only for a first post: a replay returned at step 3 before it. After the checks, when the sender is the Requester and the locked status is `waiting_requester`:
 
 1. `wait = now - waiting_since` (exact time).
 2. `target_at = shiftTarget(target_at, wait)` of `src/lib/working-time.ts`: add `wait`, then move a result on a non-working day of Asia/Jakarta to the next working day at the same time of day (BR13). The default predicate is Monday to Friday; S8 passes the holidays.
