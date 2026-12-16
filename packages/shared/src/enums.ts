@@ -8,6 +8,8 @@ export const LogActivities = ["CREATE", "UPDATE", "DELETE", "CLEAN", "LOGIN", "L
 export const TICKET_STATUS = ["new", "in_progress", "waiting_requester", "resolved", "closed", "rejected", "cancelled"] as const;
 // Not a Prisma enum: the statuses that count as open work (data.md → Enums). `open_tickets` and the staff load read it.
 export const TICKET_OPEN_STATUSES = ["new", "in_progress", "waiting_requester"] as const satisfies readonly (typeof TICKET_STATUS)[number][];
+// A ticket is late when its status is in this list and target_at is earlier than now (ADR 0020 decision 3). The S6 targetMark states the same rule for one ticket.
+export const TICKET_LATE_STATUSES = ["new", "in_progress"] as const satisfies readonly (typeof TICKET_STATUS)[number][];
 export const TICKET_TYPE = ["incident", "service", "access", "project"] as const;
 export const TICKET_PRIORITY = ["high", "medium", "low"] as const;
 export const TICKET_CHANGE_TYPE = ["created", "edited", "cancelled", "replied", "reply_deleted", "attachment_deleted", "assigned", "reassigned", "rejected", "reclassified", "reprioritized", "started", "info_requested", "answered", "resolved", "reopened", "closed"] as const;
