@@ -5,6 +5,12 @@ import { attachmentError, ticketMultipart } from "@/features/ticket/reply/attach
 const pdf = new File(["PDF"], "catatan.pdf", { type: "application/pdf" });
 
 describe("S3 attachment inputs", () => {
+    it("accepts the MIME types a browser reports for a text file", () => {
+        const text = new File(["ok"], "hasil.txt", { type: "text/plain" });
+        const encodedText = new File(["ok"], "hasil.txt", { type: "text/plain; charset=utf-8" });
+        expect(attachmentError([text, encodedText])).toBeNull();
+    });
+
     it("accepts the supported formats and rejects empty, oversize, or mismatched files", () => {
         expect(attachmentError([pdf, new File(["ok"], "hasil.txt")])).toBeNull();
         expect(attachmentError([new File([], "kosong.txt")])).toMatch(/kosong/);

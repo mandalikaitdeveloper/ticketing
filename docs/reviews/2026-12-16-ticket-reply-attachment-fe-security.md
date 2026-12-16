@@ -2,9 +2,9 @@
 
 Skill: frontend-security-review
 Scope: apps/web/src/features/ticket, apps/web/src/app/(application)/ticket, apps/web/src/components/ui
-Findings: None in the frontend changes.
-Remediation: None required.
-Re-review: `security-quality: PASS (91 changed files, 1 security scope(s))` against the merge base. All 18 ticket logic tests and 18 ticket UI tests passed.
+Findings: No open security findings. The browser reported TXT files as `text/plain`, which the picker rejected.
+Remediation: Compare base MIME types and still require a matching extension. Use base MIME types in the file chooser.
+Re-review: `security-quality: PASS (91 changed files, 1 security scope(s))` against the merge base. All 19 ticket logic tests passed after the MIME fix.
 Status: PASS
 
 The ticket route keeps the Requester check. The reply form uses the server's `allowed_actions`. Delete controls use the item's `removable` flag.

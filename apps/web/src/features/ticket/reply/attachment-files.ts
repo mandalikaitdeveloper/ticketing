@@ -3,8 +3,10 @@ import {
 } from "@ticketing/shared/ticket/ticket.schema";
 import { ApiClientError } from "@/lib/api";
 
-const formats = Object.values(TICKET_ATTACHMENT_KIND_MAP);
-export const TICKET_ATTACHMENT_ACCEPT = formats.map((format) => format.content_type).join(",");
+const formats = Object.values(TICKET_ATTACHMENT_KIND_MAP).map(({ extension, content_type: contentType }) => ({
+    extension, mimeType: contentType.split(";")[0],
+}));
+export const TICKET_ATTACHMENT_ACCEPT = formats.map((format) => format.mimeType).join(",");
 const SIZE_LABEL = Math.ceil(TICKET_ATTACHMENT_MAX_BYTES / 1024 ** 2);
 
 export function attachmentError(files: readonly File[]): string | null {
@@ -13,8 +15,9 @@ export function attachmentError(files: readonly File[]): string | null {
         if (file.size < TICKET_ATTACHMENT_MIN_BYTES) return `${file.name} kosong. Pilih file lain.`;
         if (file.size > TICKET_ATTACHMENT_MAX_BYTES) return `${file.name} lebih dari ${SIZE_LABEL} MB. Pilih file yang lebih kecil.`;
         const extension = file.name.split(".").at(-1)?.toLowerCase();
+        const mimeType = file.type.split(";")[0];
         const known = formats.some((format) => (format.extension === extension || (format.extension === "jpg" && extension === "jpeg"))
-            && (!file.type || format.content_type === file.type));
+            && (!file.type || format.mimeType === mimeType));
         if (!known) return `${file.name} bukan PDF, JPG, PNG, atau TXT. Pilih file lain.`;
     }
     return null;
