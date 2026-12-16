@@ -27,7 +27,7 @@ The choices below are the ones that S6 reuses and that a reviewer must not re-de
    typing error cannot give the Bun default of 24 hours. `.env.example` holds placeholders, and the test environment sets dummy values.
 3. **Upload order.** Checks, then the objects, then one database transaction, then cleanup. No storage
    call runs inside the transaction (D03). A failure after the first object deletes the objects of
-   this request. A failed delete logs the key (BR12, A14).
+   this request at once. A failed delete logs the key and inserts a `storage_cleanup` row, and a crash leaves the object to the daily sweep (BR12, A14). No row points to such an object, so it cannot be opened.
 4. **The type comes from the content.** A helper `apps/api/src/lib/document-file.ts` reads the bytes
    and returns one kind: `pdf`, `jpg`, `png`, or `txt`, or nothing. PDF, JPEG, and PNG use their
    signature. TXT must be valid UTF-8 without a NUL byte (README A10). The caller passes the size
