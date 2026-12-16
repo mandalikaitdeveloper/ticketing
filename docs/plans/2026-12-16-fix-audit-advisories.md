@@ -63,11 +63,14 @@ its hand-off.
 | baseline | – | claude:claude-opus-5-5 | 2eb08aa | `bun run --cwd apps/api test` | 0 | 451 pass, 0 fail on `ticketing_chore_audit_test`, `REDIS_DB=4` |
 | T1 | T1 | claude:claude-opus-5-5 | 2eb08aa → T1 | `bun audit fix`; `bun audit`; the api, web, shared gates; `test:scripts` | 0; 1; 0; 0; 0; 0 | `cross-spawn` 7.1.1, `ws` 8.23.0, `semver` 6.3.2, `effect` 3.22.6. Audit: 3 moderate left (`minimatch` 10.2.6 ×2, N2a; `semver` 7.8.5, T2). The `minimatch` 11.0.13 override failed `check:arch` (`makeRe is not a function`) and was removed. Web gate first failed on `apps/api` source types: a fresh worktree has no `apps/api/dist/rpc.d.ts`; green after `turbo run typecheck` built it (`frontend-verify` runs turbo for this). Web 253 + 10, shared 76, scripts 227 pass |
 | T2 | T2 | claude:claude-opus-5-5 | fb4b2d0 → T2 | `bun audit`; `bun run --cwd apps/api test`; api gate; `bun src/worker.ts` (12 s, `REDIS_DB=3`) | 1; 0; 0; 0 | `bullmq` 6.7.15 brings `semver` 7.8.6, `cron-parser` 5.10.7, `msgpackr` 2.1.4. Audit: only `minimatch` 10.2.6 ×2 (N2a). API 451 pass, 0 fail. Worker registered `activity-log-cleanup` and `session-cleanup` with their schedulers under `ticketing:*`, then shut down clean. The `msgpackr-extract` postinstall stays blocked as before (optional native addon; prebuilt `@msgpackr-extract/*` packages load) |
+| T3 | T3 | claude:claude-opus-5-5 | 6b71b7d | `check:bun`; `turbo run typecheck --force`; api, web, shared gates; api test; web `test:ui`; `test:scripts`; `typecheck:scripts`; web build; `check-parity --strict`; `check:security --base ffe3864`; `bun audit` | 0 ×12; 1 | Typecheck 4/4; API 451, web logic 253 + arch 10, web UI 161, shared 76, scripts 227 pass, 0 fail; parity 0 error; `security-quality: PASS (4 changed files, 0 security scope(s))`; audit: `minimatch@10.2.6` ×2 moderate only (N2a) |
+| self-review BE | – | claude:claude-opus-5-5 | 6b71b7d | plan-mini checklist | 0 | Only `package.json`, `apps/api/package.json`, `bun.lock`, the plan, and L162 change; no source change; Redis indexes 3 and 4 were empty before use (`dbsize` 0 except the worker's own 14 `ticketing:*` keys in index 3) |
+| hand-off | – | claude:claude-opus-5-5 | 6b71b7d | – | – | End stop before push. Merge order: `refactor/rename-drp-to-ticketing`, `docs/team-holders`, then this branch after a rebase on `main` |
 
 ## Record
 
-Fast: the verify output goes here.
+Fast: verify output in ledger row T3. Residual: `minimatch` 10.2.6 (N2a), 2 moderate advisories.
 
 QA report: n/a — dependency change, no endpoint, screen, or form
 
-Lessons: PENDING
+Lessons: L162. Repeated without a new lesson: L024 (web typecheck in a new worktree needs `apps/api/dist`) and L105 (`dbsize` before a `REDIS_DB` index); `lessons.ts find` was not run before T1. Follow-up for both: a `start-feature` step 2B line, on a `docs/` branch with a cross-family review

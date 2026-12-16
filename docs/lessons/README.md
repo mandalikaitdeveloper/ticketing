@@ -174,3 +174,4 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L159 | 2026-12-16 | tooling | Run lsof on a port before you start a local service; a wildcard listener can share the port. | redis, port, lsof, bind, local-service, isolation | active |
 | L160 | 2026-12-16 | process | In a rename, run the final whole-tree name scan before the first CODE review, not only per-task token greps. | rename, scan, grep, token, ac1, code-review | active |
 | L161 | 2026-12-16 | process | Put the type check in the Verification of every task that edits a .ts file, docs tracks included. | typecheck, verification, plan, docs-track, tsc | active |
+| L162 | 2026-12-16 | tooling | Before an override crosses a major version, read each dependent's range and run its gate. | overrides, audit, minimatch, archunit, major, bun-audit | active |
