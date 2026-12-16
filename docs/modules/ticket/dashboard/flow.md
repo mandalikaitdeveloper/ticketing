@@ -100,7 +100,7 @@ S12 locks after S6 (user Q1). At its lock `ARC` checks the S6 contract on the br
 1. `tickets.first_responded_at` exists, is a nullable timestamp, and its writer sets it once at the first IT reply or question, and at a resolve when it is still empty (FRM-IT-03 §XV).
 2. T10 of S6 moves `target_at` forward and keeps it in the same column (FRM-IT-03 §XV "Geser target_at").
 3. S6 declares or does not declare an index that starts with `first_responded_at`. The S12 migration adds it only when it is missing.
-4. S6 defines `isTicketLate` or a function with the same rule, or neither.
+4. S6 defines `isTicketLate` or a function with the same rule, or neither. (Pre-lock wording; superseded by the result below: S6 defines `targetMark`.)
 
 Result at the lock (2026-12-16, `ARC`, rebased on `feature/s6-integration` 44a5e5d, S6 contract a215e97): 1 pass (`../work/data.md` → Data rules: written once with `COALESCE` at the first IT reply, question, or resolve; no path clears it). 2 pass (`../work/flow.md` → T10: `target_at = shiftTarget(target_at, wait)` in the same column). 3: S6 declares no index on `first_responded_at`, so the S12 migration adds it; `(status, target_at)` already exists from the S9 migration `ticket_notification`. 4: S6 defines `targetMark` with the same rule, so S12 reuses it.
 
