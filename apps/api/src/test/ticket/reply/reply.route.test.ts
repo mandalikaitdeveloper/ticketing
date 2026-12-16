@@ -64,6 +64,7 @@ afterEach(async () => {
     await prisma.ticketAttachment.deleteMany({ where: ofPrefix });
     await prisma.ticketReply.deleteMany({ where: ofPrefix });
     await prisma.ticketChange.deleteMany({ where: ofPrefix });
+    await prisma.notification.deleteMany({ where: { ticket: { requester: { sub: { startsWith: PREFIX } } } } });
     await prisma.ticket.deleteMany({ where: { requester: { sub: { startsWith: PREFIX } } } });
 });
 afterAll(async () => {

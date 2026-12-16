@@ -44,6 +44,25 @@ export function jakartaToday(now: Date): string {
     return `${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}`;
 }
 
+const CALENDAR_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+/** Asia/Jakarta is UTC+7 all year (no daylight saving time), so a day starts 7 hours before 00:00 UTC. */
+const ZONE_OFFSET_MS = 7 * HOUR_MS;
+
+/**
+ * The first instant of a calendar date `YYYY-MM-DD` in `WORKING_TIME_ZONE`, as a UTC `Date` (S11 ADR 0019 decision 3).
+ * The end bound of a day is the start of the next date. Throws `RangeError` for a value that is not a real calendar date.
+ */
+export function jakartaDayStart(date: string): Date {
+    const match = CALENDAR_DATE.exec(date);
+    if (!match) throw new RangeError("date must be YYYY-MM-DD");
+    const [year, month, day] = [Number(match[1]), Number(match[2]), Number(match[3])];
+    const utc = new Date(Date.UTC(year, month - 1, day));
+    if (utc.getUTCFullYear() !== year || utc.getUTCMonth() !== month - 1 || utc.getUTCDate() !== day) {
+        throw new RangeError("date must be a real calendar date");
+    }
+    return new Date(utc.getTime() - ZONE_OFFSET_MS);
+}
+
 /**
  * The predicate of ADR 0015 decision 3 with holidays (ADR 0017 decision 3): true for Monday to Friday
  * when the date string of the day is not in `holidays`. The service loads the dates first and passes the set.

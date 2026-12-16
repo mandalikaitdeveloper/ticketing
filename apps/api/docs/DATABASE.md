@@ -171,7 +171,7 @@ erDiagram
 | `Department` (`departments`) | Department of the ERP, written at login (S1) | `department` |
 | `Person` (`persons`) | Person directory, written at login; holds the three role-key flags (S1) | `department`, `me` |
 | `Category` (`categories`) | Ticket categories; five seed rows (S1) | `department`, `ticket` |
-| `Ticket` (`tickets`) | One ticket of a Requester with its status, version, and idempotency record (S2). S6 adds four nullable columns: `waiting_since`, `resolved_at`, `close_allowed_at`, `first_responded_at`. Four CHECKs tie them to the status: `tickets_waiting_since_status`, `tickets_resolved_pair`, `tickets_resolved_status`, `tickets_close_after_resolve`. S12 reads the table for the dashboard cards and adds the index `tickets_first_responded_at_idx` on `(first_responded_at)` for the 30-day first-response read. The late read uses the index `(status, target_at)` of S9 | `ticket`, `ticket/work`, `ticket/dashboard` |
+| `Ticket` (`tickets`) | One ticket of a Requester with its status, version, and idempotency record (S2). S6 adds four nullable columns: `waiting_since`, `resolved_at`, `close_allowed_at`, `first_responded_at`. Four CHECKs tie them to the status: `tickets_waiting_since_status`, `tickets_resolved_pair`, `tickets_resolved_status`, `tickets_close_after_resolve`. S7 adds the index `(resolved_at)` (`tickets_resolved_at_idx`) for the 30-day resolution-time read. S12 reads the table for the dashboard cards and adds the index `tickets_first_responded_at_idx` on `(first_responded_at)` for the 30-day first-response read. The late read uses the index `(status, target_at)` of S9 | `ticket`, `ticket/work`, `ticket/summary`, `ticket/dashboard` |
 | `TicketChange` (`ticket_changes`) | Append-only history of a ticket (S2) | `ticket` |
 | `TicketReply` (`ticket_replies`) | One entry of the ticket thread; the text is erased on delete and the row stays as a mark (S3). S6 adds `kind` (`TicketReplyKind`, default `reply`) and two CHECKs: `ticket_replies_kind_sender`, `ticket_replies_delete_scope` | `ticket/reply`, `ticket/work` |
 | `TicketAttachment` (`ticket_attachments`) | One file of a ticket: the storage key, the detected kind, the cleaned name, the size (S3) | `ticket/reply` |
@@ -183,7 +183,9 @@ erDiagram
 `Category` (S1, changed by S8): `sort_order` defaults to 1 and has the CHECK `categories_sort_order_range`
 (`sort_order BETWEEN 1 AND 999`). The IT Admin adds, renames, orders, and deactivates categories (S8, `category`).
 
-This map lists the models of S1, S2, S3, S5, and S8. The tables of later slices (notifications)
+| `Notification` (`notifications`) | One bell notification for each recipient of each ticket event (S9). PK `id` is an `Int` identity and the order key. Unique `(recipient_id, dedupe_key)`. Three FKs (`recipient_id`, `staff_id` to `persons`, `ticket_number` to `tickets`), all `RESTRICT`. CHECKs `notifications_staff_by_type` and `notifications_read_after_seen`. S9 also adds the index `tickets (status, target_at)` | `ticket/notification` |
+
+This map lists the models of S1, S2, S3, S5, S8, and S9. The tables of later slices
 have no row here yet [Certain: `schema.prisma` holds them].
 `docs/modules/ticket/data.md` describes the ticket models.
 
@@ -198,6 +200,8 @@ have no row here yet [Certain: `schema.prisma` holds them].
 | `TicketType` | `incident`, `service`, `access`, `project` |
 | `TicketPriority` | `high`, `medium`, `low` |
 | `TicketChangeType` | `created`, `edited`, `cancelled`, `replied`, `reply_deleted`, `attachment_deleted`, `assigned`, `reassigned`, `rejected`, `reclassified`, `reprioritized`, `started`, `info_requested`, `answered`, `resolved`, `reopened`, `closed` (S6), and the values that later slices add |
+| `NotificationType` | `ticket_created`, `ticket_cancelled`, `ticket_rejected`, `ticket_assigned`, `ticket_reassigned`, `work_started`, `info_requested`, `requester_replied`, `it_replied`, `target_missed`, `ticket_resolved`, `ticket_reopened`, `ticket_closed` (S9), and the values that later slices add |
+| `NotificationAudience` | `requester`, `assignee`, `previous_assignee`, `it_admin` |
 | `TicketReplyKind` | `reply`, `question`, `solution`, `explanation` (S6) |
 | `TicketAttachmentKind` | `pdf`, `jpg`, `png`, `txt` |
 | `TicketSenderRole` | `requester`, `it_staff`, `it_admin` |

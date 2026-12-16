@@ -20,6 +20,11 @@ const R002_EXEMPT = new Set<string>([
     // enqueueCleanHandler: only enqueues a job; the real mutation and CLEAN audit
     // log happen in the worker processor. (decided 2026-06-19)
     "enqueueCleanHandler",
+    // seenHandler, readHandler: change only the read state of the person's own notifications, at each panel open and each
+    // click. A log row for each click is noise; the ticket actions that write a notification keep their own row.
+    // (S9, docs/modules/notification/api.md → Activity log, decided 2026-12-17)
+    "seenHandler",
+    "readHandler",
 ]);
 
 // Collect handler identifiers registered under a mutating HTTP verb in routes,
