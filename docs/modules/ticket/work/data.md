@@ -95,7 +95,7 @@ L137 check: `scripts/`, `prisma/seed-data/`, `packages/shared/scripts/`, and the
 
 ## Data rules
 
-- `waiting_since` is set at T9 and cleared at T10 in the same statement as the status (CHECK). A reassign or a priority change keeps it (BR14).
+- `waiting_since` is set at T9 and cleared at T10 in the same statement as the status (CHECK). A reassign or a priority change keeps it (BR14). Any later writer that moves a ticket out of `waiting_requester` must clear it in the same `UPDATE`. S10 T15 (close without a response, `waiting_requester` to `closed`) is such a writer (FRM-IT-03 §XV: "T14, T15 Tutup: Kosongkan waiting_since"). Without the clear, `tickets_waiting_since_status` refuses the write.
 - `resolved_at` and `close_allowed_at` are set together at T12 and cleared together at T13. T14 keeps both, so the mark of a closed ticket stays (BR24).
 - `first_responded_at` is written only while null (`WHERE first_responded_at IS NULL` inside the locked write, or a `COALESCE`). No path clears it.
 - `target_at` gets one more writer: the answer (T10). It moves the value later. It never sets null, so `tickets_assignment_complete` of S5 holds.
@@ -117,3 +117,4 @@ L137 check: `scripts/`, `prisma/seed-data/`, `packages/shared/scripts/`, and the
 | S5 assign, reassign, change priority | – | kept | – | – | as S5 |
 | S5 reject | `rejected` | – (only `new`) | – | – | – |
 | `resetDatabase()` | truncate | truncate | truncate | truncate | truncate |
+| S10 T15 (later slice, bound by this table) | `closed` | null (same `UPDATE`) | kept null | – | – |

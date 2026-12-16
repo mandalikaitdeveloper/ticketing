@@ -25,7 +25,7 @@ Slice S6 adds the work of the IT Staff: start (T7), request info (T9), the answe
 
 - A person can hold two actor kinds on one ticket (an IT Admin who is the assignee). `allowed_actions` is the union of the rows of both kinds.
 - S7 can count the "Perlu tanggapan" and "Perlu ditutup" numbers with the same helper and the same statuses. A count of late tickets must repeat the rule of `targetMark` in SQL. S12 decides that when it needs it; the rule stays one table in `flow.md`.
-- S10 adds T11 and T15 on the same columns: it reads `waiting_since` and calls `addWorkingDays`. T15 closes without `resolved_at`, which the CHECK of `tickets` allows.
+- S10 adds T11 and T15 on the same columns: it reads `waiting_since` and calls `addWorkingDays`. T15 closes without `resolved_at`, which the CHECK of `tickets` allows. T15 must clear `waiting_since` in the same `UPDATE` as the status, or the CHECK `tickets_waiting_since_status` refuses it (FRM-IT-03 §XV).
 - S8 passes a holiday predicate. `close_allowed_at` of a ticket resolved before S8 keeps its value.
 - The S3 reply flow gets one branch (the answer). Its tests for `in_progress` and `waiting_requester` change from 409 to 200.
 
