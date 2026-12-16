@@ -47,6 +47,8 @@ its hand-off.
 | T1 RED | T1 | claude:claude-opus-5-5 | 6967147 | `GIT_CONFIG_GLOBAL=<noident> GIT_CONFIG_NOSYSTEM=1 bun test scripts/__tests__/check-positions.test.ts -t mergeResolutionFiles` | 1 | `error: Aborting commit due to empty commit message.` at `:613`, the CI symptom. git 2.56.1 (the runner version) with an identity passes, so the version is not the cause |
 | T1 | T1 | claude:claude-opus-5-5 | 6967147 → T1 | same test; `bun run test:scripts` without and with the identity; `bun run typecheck:scripts`; `lessons.ts check` | 0; 0; 0; 0; 0 | 1 pass; 227 pass, 0 fail both ways; L163 |
 | review CODE r1 | – | codex:gpt-6-luna low | 7a5c4b1 | `codex exec -s read-only` | 0 | REVISE, 1 medium (F1: lesson not in the fix commit), rejected with evidence (`git show --stat b45cbad` lists L163): `docs/reviews/2026-12-16-ci-merge-test-code-branch-r1.md` |
+| review CODE r2 | – | codex:gpt-6-luna low | ec3f213 | `codex exec -s read-only` (delta `7a5c4b1..ec3f213`) | 0 | APPROVED, no findings; r1 F1 rejection confirmed: `docs/reviews/2026-12-16-ci-merge-test-code-branch-r2.md` |
+| hand-off | T2 | claude:claude-opus-5-5 | ec3f213 | push, PR | – | Push `bugfix/ci-merge-test`, open the PR to `main`, wait for `ci-ok`. Merge by the user |
 
 ## Record
 
@@ -56,7 +58,7 @@ Fix: one `gitEnv` constant for the `run` helper and the conflicting merge (`b45c
 Test: `mergeResolutionFiles (real git)` — failed before without an identity, passes after with and without one
 Verification: `test:scripts` 227 pass without and with the identity; `typecheck:scripts` exit 0; `check:security`: `security-quality: PASS (4 changed files, 0 security scope(s))`. The full CI runs on the PR
 Security: none — checked: test-only change, no production source, no secret, no network; the env values are fixed test literals
-Review: PENDING
+Review: `docs/reviews/2026-12-16-ci-merge-test-code-branch-r1.md` REVISE (F1 rejected with evidence), `docs/reviews/2026-12-16-ci-merge-test-code-branch-r2.md` APPROVED
 Related risks: none found; no other git spawn in `scripts/__tests__` or the skill tests lacks the identity (`git grep`)
 
 QA report: n/a — test-only change, no endpoint, screen, or form
