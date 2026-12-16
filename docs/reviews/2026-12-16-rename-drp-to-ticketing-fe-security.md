@@ -21,13 +21,14 @@ Findings:
 
 Remediation: Finding 1 is fixed by T14 (docs track) before the branch CODE review. No other change needed.
 
-Re-review: checked by hand after T9 (`dea5649`): no new `dangerouslySetInnerHTML`, `eval`,
-`new Function`, `window.location` target, or `import.meta.env` value; `localStorage` holds only the
-sidebar flag and `sessionStorage` only the SSO attempt time stamps (renamed keys, same content);
-`isSafeReturnTo` and the loop breaker are unchanged (`auth.sso.test.ts`, `auth.bootstrap.test.ts`
-green). The removed `VITE_GOOGLE_*_SHEET_URL` values were public links, not secrets. The branch
-scan `bun run check:security -- --base e0478a16318214e74caf3589ab1c8c7d7d339bdb --head HEAD` runs
-after this file is committed; its line is recorded in the plan ledger row `security fe`.
+Re-review: checked by hand after T9 (`dea5649`) and after the CODE review r1 fix `106d61c`: no new
+`dangerouslySetInnerHTML`, `eval`, `new Function`, `window.location` target, or `import.meta.env`
+value; `localStorage` holds only the sidebar flag and `sessionStorage` only the SSO attempt time
+stamps (renamed keys, same content); `isSafeReturnTo` and the loop breaker are unchanged
+(`auth.sso.test.ts`, `auth.bootstrap.test.ts` green). The print host timeout text now names
+Ticketing (`public-assets.test.ts`). At `106d61c`:
+`bun run check:security -- --base e0478a16318214e74caf3589ab1c8c7d7d339bdb --head HEAD` printed
+`security-quality: PASS (145 changed files, 2 security scope(s))`.
 Status: PASS
 
 ### Coverage (owasp.md)

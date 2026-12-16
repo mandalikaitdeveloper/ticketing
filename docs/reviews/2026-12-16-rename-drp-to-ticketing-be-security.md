@@ -26,11 +26,13 @@ Remediation:
   runs `bun audit fix` and records the result. Reported to the user at the end stop.
 - Finding 2: fixed by T13 (docs track) before the branch CODE review.
 
-Re-review: `bun run check:security -- --base e0478a16318214e74caf3589ab1c8c7d7d339bdb --head HEAD`
-at `8c33b6d` printed `security-quality: FAIL (0 finding(s), 1 evidence error(s))` (this file was
-missing). After this file is committed, the same scan runs again; its line is recorded in the plan
-ledger row `security be`. Route gates rechecked by hand: every `.get/.post` in
-`modules/application/*/*.route.ts` has `requirePerm` except `me.route.ts` (S01 exception).
+Re-review: after the CODE review r1 fixes (`090b8cc` be, `3731454` contract), at `106d61c`:
+`bun run check:security -- --base e0478a16318214e74caf3589ab1c8c7d7d339bdb --head HEAD` printed
+`security-quality: PASS (145 changed files, 2 security scope(s))`. The first scan at `8c33b6d` failed only for this missing file. Route gates rechecked by
+hand: every `.get/.post` in `modules/application/*/*.route.ts` has `requirePerm` except
+`me.route.ts` (S01 exception). The r1 fixes add a `REDIS_DB` integer validator, an empty
+`REDIS_DB=` in `.env.example`, and a guard that refuses a blank index; all are covered by tests
+(`env.defaults.test.ts`, `test-environment.test.ts`).
 Status: PASS
 
 ## Changes with a security effect
