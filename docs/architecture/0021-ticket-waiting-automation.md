@@ -1,6 +1,6 @@
 # 0021 Ticket waiting automation: stored wait schedule, system actor, waiting job, and business clock
 
-Status: Proposed (2026-12-16, design of slice S10 `ticket-waiting-automation`). Accepted at the start bundle of `docs/plans/2026-12-16-ticket-waiting-automation.md`.
+Status: Accepted (2026-12-16, start bundle of the plan `docs/plans/2026-12-16-ticket-waiting-automation.md`).
 
 ## Context
 

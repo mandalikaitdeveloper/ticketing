@@ -88,7 +88,7 @@ Notes (only decisions a skill template cannot show):
 
 | Track | Owner | Worktree / branch | May write | Must not write |
 |---|---|---|---|---|
-| contract | Mikael (`ARC`; executor PENDING) | `feature/ticket-waiting-automation-arc` | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/`, `packages/shared/src/ticket/`, `packages/shared/src/enums.ts`. No route (flow §6.2). `ARC` keeps these after the lock | `apps/web/`, `apps/api/src/` |
+| contract | Mikael (`ARC`; claude:claude-sonnet-5-5 subagent, user answer at the start bundle) | `feature/ticket-waiting-automation-arc` | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/`, `packages/shared/src/ticket/`, `packages/shared/src/enums.ts`. No route (flow §6.2). `ARC` keeps these after the lock | `apps/web/`, `apps/api/src/` |
 | be | Mikael (`BE`; executor PENDING) | `feature/ticket-waiting-automation-be` | `apps/api/src/modules/application/ticket/` (all sub-folders), `apps/api/src/modules/application/holiday/` (T10 default only), `apps/api/src/test/ticket/`, `apps/api/src/test/holiday/`, `apps/api/src/test/lib/clock.test.ts`, `apps/api/src/test/config/`, `apps/api/src/test/migration/ticket-waiting-automation.migration.test.ts`, `apps/api/docs/DATABASE.md`, `apps/api/docs/ERROR_HANDLING.md`, `apps/api/.env.example`, `docs/reviews/2026-12-16-ticket-waiting-automation-be-security.md`; backend wiring (§6.3): `apps/api/src/lib/clock.ts`, `apps/api/src/lib/errors.ts`, `apps/api/src/config/env.ts`, `apps/api/src/config/queue.ts`, `apps/api/src/worker.ts` | `apps/web/`, `packages/`, `apps/api/prisma/`, `apps/api/docs/postman/` |
 | fe | Kujangga (`FE`; executor PENDING) | `feature/ticket-waiting-automation-fe` | `apps/web/src/features/ticket/` (all sub-folders), `apps/web/src/test/ticket/`, the S9 bell item file and its test (under `apps/web/src/features/ticket/notification/` or the folder as built), `docs/reviews/2026-12-16-ticket-waiting-automation-fe-security.md` | `apps/api/`, `packages/` |
 | docs | plan owner (`ARC`, Mikael) | `feature/ticket-waiting-automation-arc` or the records branch into `feature/s10-integration`, after the tracks merge | the files of the Delta rows, `docs/modules/ticket/automation/`, `docs/prd/README.md`, `apps/api/docs/postman/ticketing.postman_collection.json`, the plan's ledger | `apps/*/src/`, `packages/` |
@@ -109,13 +109,13 @@ Show these items to the user in the start bundle, together with the module docs,
 
 ## Execution Context
 
-- Plan approved: PENDING
-- Execution mode: PENDING
+- Plan approved: user, 2026-12-16 (start bundle, flow §5): module docs, ADR 0021, and this plan, with the FRM deviations, every ASSUMPTION row, and the start bundle notes
+- Execution mode: 1 (Full execution), user choice at the start bundle. Run scope: the ARC contract tasks T4–T6, then stop at the T6 hand-off
 - Transport: inline
 - Orchestrator: none
 - Doc author: SA = Mikael (claude:claude-opus-5-5, this session), ARC = Mikael (claude:claude-opus-5-5, this session)
 - Doc reviewer: codex:gpt-6-luna, effort medium, cap 5 (roster 2026-12-16; prompt-review rule 7 proposes high)
-- Main executor (contract, ARC): PENDING
+- Main executor (contract, ARC): Mikael (claude:claude-sonnet-5-5 subagent; this session runs `migrate diff` and checks the SQL), user answer at the start bundle 2026-12-16
 - Parallel executors: be = PENDING (BE holder Mikael); fe = PENDING (FE holder Kujangga)
 - Code reviewer: PENDING
 - Review cap: 5
@@ -125,7 +125,13 @@ Show these items to the user in the start bundle, together with the module docs,
 - Positions: SA=Mikael; ARC=Mikael; BE=Mikael; FE=Kujangga; QA=Ragel Listiyono
 - QA report: docs/qa/<YYYY-MM-DD>-ticket-waiting-automation.md — black box AC1 to AC35, white box BR1 to BR24
 - Base commit: PENDING (N1); Contract SHA: PENDING; Fork SHA: PENDING (N7)
-- Environment per track: PENDING (N8)
+- Environment per track: contract = dev DB `ticketing_ticket_waiting_automation_contract`, test DB `ticketing_ticket_waiting_automation_contract_test` (createdb approved by the user at the start bundle 2026-12-16); no Redis-flushing test (L105). `be` and `fe`: PENDING; `be` needs a Redis instance before its first test (N8)
+
+## GitHub
+
+- Milestone: #10 (https://github.com/mikaeladityan/ticketing/milestone/10)
+- Issues: one per position, titled `ticket-waiting-automation — <track>`: discovery #48 (T1–T3), contract #49 (T4–T6), be #50 (T7–T18), fe #51 (T19–T25), qa #52 (T28–T31), docs #90 (T26–T27)
+- Branch cleanup: ask after merge (`delete_branch_on_merge` is off, `POLICY.md`)
 
 ## Ledger
 
@@ -143,3 +149,5 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | review PLAN r1 | – | codex:gpt-6-luna medium | b5b4ef9 | codex exec -s read-only (stdin closed) | 0 | REVISE, 1 medium (T10 proves the business clock on 3 paths only): accepted; T10 lists every BR22 path, T12, T13, T15 add a default-clock case |
 | review PLAN r2 | – | codex:gpt-6-luna medium | b6ec2f7 | codex exec -s read-only | 0 | REVISE, F1 of r1 mostly fixed; 1 medium (S5 reassign without `now` not tested): accepted; T10 adds reassign, T12 names each S10 writer |
 | review PLAN r3 | – | codex:gpt-6-luna medium | ac28eb4 | codex exec -s read-only | 0 | APPROVED, no finding. PLAN review closed |
+| start bundle | – | user | 4cee5c2 | start bundle (AskUserQuestion) | – | Approved: module docs, ADR 0021, plan; mode 1; ARC executor claude:claude-sonnet-5-5 subagent; contract databases approved; be, fe, code reviewer, finish stay PENDING |
+| github-tracking | – | claude:claude-opus-5-5 | 4cee5c2 | issue bodies set (#48–#52, `issue-io.ts set`); `gh.ts labels ensure`; `issue create` (docs #90); `issue tick` | 0 | Checklists in #48–#52 and #90; T1–T3 and T5 ticked |

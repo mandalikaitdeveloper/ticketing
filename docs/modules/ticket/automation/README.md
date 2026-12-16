@@ -1,9 +1,9 @@
 # Ticket waiting automation
 
-Status: designed (2026-12-16). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md).
+Status: planned (2026-12-16, [plan](../../../plans/2026-12-16-ticket-waiting-automation.md)). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md).
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Base path: `/api/app/tickets` (web routes `/ticket/...`)
-Plans: none yet
+Plans: [2026-12-16-ticket-waiting-automation](../../../plans/2026-12-16-ticket-waiting-automation.md)
 Decision record: [ADR 0021](../../../architecture/0021-ticket-waiting-automation.md)
 Slice: S10 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-waiting-automation`](https://github.com/mikaeladityan/ticketing/milestone/10))
 
