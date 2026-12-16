@@ -42,6 +42,7 @@ Worked examples (all times Asia/Jakarta, UTC+7; the default hours are 8, 24, and
 
 ## Revisit when
 
+- A later slice clears the assignee, the priority, or the target. Then it must clear all three or change the CHECK `tickets_assignment_complete`.
 - The office works on a Saturday, or a company calendar replaces the Monday to Friday default. Then the default predicate changes.
 - A deployment needs a zone other than Asia/Jakarta. Then the constant becomes a setting, and the product text "Asia/Jakarta" (S2 BR18) changes.
 - The validator table needs data that is not on the ticket row, or passes a screen of rows. Then split it by actor kind (0013).

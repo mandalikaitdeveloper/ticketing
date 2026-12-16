@@ -98,7 +98,8 @@ The retention job of S1 stays open (S2 A6). With S5 a person who is the assignee
 ## Data rules
 
 - The three values `assignee_id`, `priority`, and `target_at` are all set or all empty. The database refuses a row with a mix (D13). No action clears them: a reassign names another person (BR19).
-- A rejected ticket keeps its assignee (A9). The CHECK holds.
+- A rejected ticket keeps its assignee (A9) and its priority and target. An unassigned reject has all three empty. Assign (T6) sets all three together, and change priority keeps the target. The CHECK holds.
+- A later slice that clears the assignee, the priority, or the target must clear all three or change this CHECK.
 - `Ticket.version` rises by 1 in the same statement that writes the change (`{ increment: 1 }`, D08), inside the locked transaction (flow.md → Write shape).
 - `ticket_target_defaults.resolution_hours` is an `Int`. The range 1 to 720 gives at most 30 days of hours (A12).
 - Times are stored in UTC. The proposal and the weekday check use Asia/Jakarta (ADR 0015).

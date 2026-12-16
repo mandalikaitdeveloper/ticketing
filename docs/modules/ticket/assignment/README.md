@@ -155,7 +155,7 @@ One rule per row, with its source. Status `draft` means the rule rests on the FR
 | BR11 | The IT Admin rejects a ticket that has the status `new`, with or without an assignee (T5). A reason is required. The status becomes `rejected`. The Requester reads the reason. A `rejected` ticket is final and read only. | FRM-IT-03 T5, TG-08 (W), §XVII; S1 Q11; `docs/product-context.md` | validator + service | assumption (A4) |
 | BR12 | The IT Admin reassigns a ticket to another IT Staff (T8). The ticket must have an assignee, and its status must be `new`, `in_progress`, or `waiting_requester`. The new staff must differ from the current staff. The status does not change. The new staff must be eligible (BR5). | FRM-IT-03 T8, TG-06 (W), §XI no. 9 | validator + service | assumption (A2) |
 | BR13 | The IT Admin changes the priority and the target of an assigned ticket (F-14). The statuses are `in_progress` and `waiting_requester`. While the status is `waiting_requester` the target cannot change and the priority can. The target rules of BR7 apply. For a `new` ticket with an assignee, the IT Admin may change both with a separate action (A1). | FRM-IT-03 F-14, §VIII point 8, §XVII detail table, TG-09, HK-12 | validator + service | assumption (A1) |
-| BR14 | The IT Admin changes the request type and the category of a ticket that has the status `new` (F-13). Any type can change to any type, and the status does not change. The new category must be active. | FRM-IT-03 §IV, §V, §XVII; S1 Q11 (T16 void); `docs/product-context.md` | service | assumption (A3); clear (S2 A7) |
+| BR14 | The IT Admin changes the request type and the category of a ticket that has the status `new` and no assignee (F-13, A3). Any type can change to any type, and the status does not change. The new category must be active. | FRM-IT-03 §IV, §V, §XVII; S1 Q11 (T16 void); `docs/product-context.md` | service | assumption (A3); clear (S2 A7) |
 | BR15 | Each S5 change carries the `version` that the client read. A different version gives 409 `STALE_VERSION` and changes nothing. A wrong status gives 409 `INVALID_STATUS_TRANSITION`. The stale version wins. Two IT Admins who act on one version: one succeeds and one gets 409. | FRM-IT-03 NF-06, TG-07 (W); ADR 0013; rules D12, D14 | conditional write + lock | draft |
 | BR16 | Each S5 change writes one history row in the same transaction. The row holds the actor, the time, and the old and the new value. An assignment row names the staff, the priority, and the target. A reject row holds the reason. The actor and the staff show the current name. | FRM-IT-03 §XI no. 18, TG-06, TG-09, NF-05; ADR 0013; S1 A6; rule S17 | service transaction | draft |
 | BR17 | The Requester edits and cancels a ticket only while the status is `new` and the ticket has no assignee. After an assignment, edit and cancel give 409, and the detail hides both buttons. This replaces "while `new`" in S2 BR19 and S2 BR28. A later change goes through a reply (S3). A ticket that must be withdrawn is rejected by the IT Admin (BR11). S5 builds no reply, so until S3 merges no channel exists. | S2 Q8 (user); user Q1; S2 BR19, BR28 | validator + service | clear |
@@ -168,7 +168,7 @@ One rule per row, with its source. Status `draft` means the rule rests on the FR
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC70, white box BR1 to BR23. Persons: Rina and Dani (Requester, department `gudang`), IT Admin A1 and A2, IT Staff S1, S2, and S3 (S3 never logged in), Tono (IT Staff key removed at the last login), Eka (Requester key and IT Staff key), Z (`is_system`, no role key). All times are Asia/Jakarta (UTC+7) unless a row says UTC. Dates: Monday 11 Jan 2027, Friday 15 Jan 2027, Saturday 16 Jan 2027, Sunday 17 Jan 2027, Monday 18 Jan 2027. Rows that rest on an ASSUMPTION or an open question say "draft" in the last column.
+QA scope: black box AC1 to AC71, white box BR1 to BR23. Persons: Rina and Dani (Requester, department `gudang`), IT Admin A1 and A2, IT Staff S1, S2, and S3 (S3 never logged in), Tono (IT Staff key removed at the last login), Eka (Requester key and IT Staff key), Z (`is_system`, no role key). All times are Asia/Jakarta (UTC+7) unless a row says UTC. Dates: Monday 11 Jan 2027, Friday 15 Jan 2027, Saturday 16 Jan 2027, Sunday 17 Jan 2027, Monday 18 Jan 2027. Rows that rest on an ASSUMPTION or an open question say "draft" in the last column.
 
 | ID | Rule | Given / when / then | Screen | Covered by |
 |---|---|---|---|---|
@@ -239,9 +239,10 @@ QA scope: black box AC1 to AC70, white box BR1 to BR23. Persons: Rina and Dani (
 | AC65 | BR21 | Given the S2 validator has the rows of S2, when S5 adds T5, T6, and T8, then the S2 pairs (create, edit, cancel) give the same answers as before. | - | service test (WB-01) |
 | AC66 | BR2 | Given a Requester Gita has no department and creates a ticket, when A1 opens the queue, then the ticket shows with "Tanpa departemen". | queue | route test |
 | AC67 | BR17, BR11 | Given Rina's ticket is assigned to S1 and Rina wants to withdraw it, when she looks for a cancel action, then none shows. When A1 rejects the ticket with a reason, then the status is `rejected` and Rina reads the reason. No new screen or status is used (Q1). | ticket detail, reject dialog | QA black box |
-| AC68 | BR1 | Given Z (`is_system`, no role key) is logged in, when Z creates, edits, or cancels a ticket, then the answer is 403 and no ticket changes (user Q4c). | - | route test |
+| AC68 | BR1 | Given Z (`is_system`, no role key) is logged in, when Z lists tickets (`GET /tickets`), creates, edits, or cancels a ticket, then each of the four Requester endpoints answers 403 before any scope check, and no ticket changes (user Q4c). | - | route test |
 | AC69 | BR23 | Given Z (`is_system`, no role key) logs in for the first time, then a person row exists for Z. When Z rejects Rina's `new` ticket with a reason, then the history row has Z as the actor and shows the name of Z. | ticket detail | service test |
 | AC70 | BR23, BR5 | Given Z has a person row and no IT Staff key, when A1 requests the IT Staff list, then Z is not in it. When A1 assigns a ticket to Z, then the answer is 422. | assign dialog | route test |
+| AC71 | BR12, BR13 | Given a ticket is `waiting_requester` (fixture) and assigned to S1, when A1 reassigns it to S2 with a new `target_at`, then the answer is 409 `INVALID_STATUS_TRANSITION` and nothing changes. Without `target_at` the reassign answers 200 (A2). | - | route test |
 
 ## Abuse cases
 
@@ -344,16 +345,16 @@ The slice rule of the parallel run forbids edits outside this folder. The `ARC` 
 | C1 | Problem and outcome | Clear | `Problem and impact`; `docs/prd/README.md` → S5 |
 | C2 | Actors, permissions, scope | Clear | IT Admin: FRM-IT-03 §IV; S1 BR2. `is_system`: user Q4, Q4b, Q4c; BR1, BR23. Requester sees the staff name: FRM-IT-03 §X, SA draft §2.1. IT Admin as assignee: S1 A1 |
 | C3 | Scope and non-goals | Clear | `Scope` and `Non-goals`; user Q1 (no new screen or status; replies S3, IT replies S6); user Q5 (settings screen in S5) |
-| C4 | Rules and examples | Clear | BR1 to BR23 each have an example (AC1 to AC70). Open details are ASSUMPTION rows A1 to A12 |
+| C4 | Rules and examples | Clear | BR1 to BR23 each have an example (AC1 to AC71). Open details are ASSUMPTION rows A1 to A13 |
 | C5 | Data, lifecycle, delete strategy | Clear | No deletion: S2 BR11, BR19. The assignee never goes empty: FRM-IT-03 §XI no. 9; a rejected ticket keeps it (A9). Reason limit 1000 (A4). Hours range 1 to 720 (A12). Person row of an `is_system` account: user Q4b |
 | C6 | States and transitions | Clear | T5, T6, and T8: FRM-IT-03 §VII, T16 void. Priority and target of a `new` assigned ticket: A1. Reassign dialog: A2. Type and category: A3. Tickets in no queue view: A6 |
-| C7 | UX flow and list mode | Clear | List mode, order, and search of the queue: ASSUMPTION A5, approved at Ready and recorded in `ui.md` → List loading mode. The order of the second tab is open (D3). The screens are in `ui.md` |
+| C7 | UX flow and list mode | Clear | List mode, order, and search of the queue: ASSUMPTION A5, approved at Ready and recorded in `ui.md` → List loading mode. The order of the second tab is decided: latest change first (user D3, 2026-12-16). The screens are in `ui.md` |
 | C8 | Edge, failure, and abuse cases | Clear | AB1 to AB17. Target cap: A8. Actor of an `is_system` action: user Q4b (AB15) |
 | C9 | Integrations and background work | N/A | S5 has no queue, no storage, no Sheets, and no notification (bell S9, automation S10) |
 | C10 | Non-functional, privacy, compliance | Clear | Body 32 KiB and the global limiter (S2). Reason limit (A4). Staff name shown to the Requester: FRM-IT-03 §X; UU 27/2022 Pasal 16 ayat (2), secondary source |
 | C11 | Impact on modules and the contract | Clear | `Codebase findings` → Affected. The S1 person list gets an additive count (A7). S1 Q14 is superseded for `is_system` (S1 docs and plan change on the S1 branch). The S2 contract keeps a required actor |
 | C12 | Terminology | Clear | "Sub kanban" is not a term: it means replies (user Q1). New terms "assign", "reassign", "assignee", and "queue": ASSUMPTION A10 |
-| C13 | Completion signal | Clear | AC1 to AC70 name their test or QA case |
+| C13 | Completion signal | Clear | AC1 to AC71 name their test or QA case |
 
 ## Clarifications
 

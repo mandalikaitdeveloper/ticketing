@@ -16,6 +16,8 @@ S5 adds no permission key (S1 BR11). Each endpoint runs one of three chains. The
 
 `requireRole` takes one or more roles (S2 flow → Access gate gives it one). The role check runs before any ticket lookup (AB1). An `is_system` account passes `requirePerm` and `requireAnyPerm`. Its derived role is IT Admin when it holds no role key. So it passes the IT Admin gate and the reader gate, and it fails the Requester gate (BR1, user Q4, Q4c). `GET /api/app/persons` keeps its S1 gate.
 
+An `is_system` account without a Requester role gets 403 from `requireRole("requester")` on every Requester endpoint: `GET /tickets`, `POST /tickets`, `PATCH /tickets/:number`, and `POST /tickets/:number/cancel`. The 403 comes before any scope check (Q4c, AC68).
+
 ## Endpoints
 
 | Method | Path | Purpose (consumer) | Gate | Success | Errors | ACs | Status |
@@ -33,6 +35,8 @@ S5 adds no permission key (S1 BR11). Each endpoint runs one of three chains. The
 | GET | `/api/app/target-defaults` | The default hours per priority (ui.md → settings: Page data) | IT Admin gate | 200 | 401, 403 | AC27 | planned |
 | PUT | `/api/app/target-defaults` | Replace the three default hours (ui.md → settings: Simpan). Writes the activity log `UPDATE` | IT Admin gate | 200 | 401, 403, 413, 422 | AC28, AC29 | planned |
 | GET | `/api/app/persons` | The IT Staff options and the staff filter, with `it_staff=true&take=100`. Changed: each item gains `open_tickets` (ui.md → assign dialog: Staf IT; reassign dialog: Staf IT; queue: Staf IT select) | `ticketing:role:it-admin` (S1 gate) | 200 | 401, 403, 422 | AC15, AC16, AC70 | planned (changed, S1) |
+
+`allowed_actions` lists `change_type` only when the status is `new` AND the ticket has no assignee (A3).
 
 Not in S5: any endpoint that removes an assignee or deletes a ticket (BR19). The router answers 404 (AC62). Also not in S5: a reply (S3, S6), a start, resolve, or close action (S6), a counter (S7), a holiday (S8), and an endpoint for the IT Staff.
 
@@ -116,4 +120,4 @@ No S5 route skips the global limiter (S15, S2 BR31). The proposal read and the q
 | 2026-12-16 | Add 9 endpoints: queue, proposal, assign, reassign, reject, change-type, change-priority, and the two `target-defaults` routes. Add `zDateTime`, the request and answer schemas of those endpoints, and 5 values of `TICKET_CHANGE_TYPE` | no (additive) | planned (no plan yet) |
 | 2026-12-16 | S2 reads `GET /tickets/:number`, `GET /tickets/:number/changes`, and `GET /tickets/categories` change their gate from the Requester gate to the ticket reader gate. A Requester sees no difference | no (a gate that admits one more role) | planned (no plan yet) |
 | 2026-12-16 | S2 answer `ResponseTicketSchema` (`.strict()`) gains `assignee` and `reject_reason`. `TICKET_ACTIONS` gains `assign`, `reassign`, `reject`, `change_type`, `change_priority`, `change_target`. The edit and cancel rules gain the guard "no assignee" | no in effect: the S2 web casts the answer without a runtime parse, and no release exists before S7 (`docs/prd/README.md` → Delivery slices). Ships with the web change in the same slice (L034) | planned (no plan yet) |
-| 2026-12-16 | S1 answer `ResponsePersonSchema` (`.strict()`) gains `open_tickets` (A7) | no in effect, for the same reason. The S1 web has no person list screen | planned (no plan yet) |
+| 2026-12-16 | `GET /api/app/persons`: owner is the S1 contract (`ARC`). The S1 `.strict()` answer `ResponsePersonSchema` gains the field `open_tickets` (A7) in the contract lock of S5. Additive | no in effect, for the same reason. The S1 web has no person list screen | planned (no plan yet) |

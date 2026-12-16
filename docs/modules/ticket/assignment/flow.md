@@ -52,11 +52,11 @@ T5 from a `new` ticket with an assignee ends in `rejected`, and the assignee sta
 | assign | `new` | no assignee | `new` | IT Admin | S5 |
 | reject | `new` | any | `rejected` | IT Admin | S5 |
 | reassign | `new`, `in_progress`, `waiting_requester` | assigned | same status | IT Admin | S5 |
-| change_type | `new` | no assignee | same status | IT Admin | S5 |
+| change_type | `new` (only with no assignee) | no assignee | same status | IT Admin | S5 |
 | change_priority | `new`, `in_progress`, `waiting_requester` | assigned | same status | IT Admin | S5 |
 | change_target | `new`, `in_progress` | assigned | same status | IT Admin | S5 |
 
-`change_target` is separate so that the rule "no target change while waiting for the Requester" lives in the table (BR13, AC41). A request that carries `priority` is checked as `change_priority`. A request that carries `target_at` is checked as `change_target`. A reassign that carries either one is checked as that action too. Any refusal gives 409 and changes nothing. `allowed_actions` of the detail lists `change_target` so that the dialogs know when the target field is read only.
+`change_type` needs both conditions: the status is `new` AND the ticket has no assignee (A3). A `new` ticket with an assignee gets 409. `change_target` is separate so that the rule "no target change while waiting for the Requester" lives in the table (BR13, AC41). A request that carries `priority` is checked as `change_priority`. A request that carries `target_at` is checked as `change_target`. A reassign that carries either one is checked as that action too. Any refusal gives 409 and changes nothing. So a reassign with `target_at` on a `waiting_requester` ticket gives 409 `INVALID_STATUS_TRANSITION` (AC71). The reassign schema keeps `target_at` optional. `allowed_actions` of the detail lists `change_target` so that the dialogs know when the target field is read only.
 
 Any pair that the table does not list gives 409 (BR21). The S2 pairs give the same answers as before for an unassigned ticket (AC65).
 

@@ -119,7 +119,7 @@ Riwayat @table
 | Ubah, Batalkan Tiket (header, S2) | unchanged. Shown only when `allowed_actions` holds `edit` or `cancel`. After an assignment the server removes both, so the detail hides them | S2 dialogs | Requester | AC54, AC55, AC58, AC67 |
 | Tugaskan (header, primary) | – | → assign dialog. Shown only when `allowed_actions` holds `assign` | IT Admin | AC10, AC11 |
 | Alihkan (header) | – | → reassign dialog. Shown only when `allowed_actions` holds `reassign` | IT Admin | AC35 |
-| Ubah Jenis dan Kategori (header) | – | → change type dialog. Shown only when `allowed_actions` holds `change_type` | IT Admin | AC44 |
+| Ubah Jenis dan Kategori (header) | – | → change type dialog. Shown only when `allowed_actions` holds `change_type` (status `new` AND no assignee, A3) | IT Admin | AC44 |
 | Ubah Prioritas dan Target (header) | – | → edit priority dialog. Shown only when `allowed_actions` holds `change_priority` | IT Admin | AC40, AC43 |
 | Tolak Tiket (header, destructive) | – | → reject dialog. Shown only when `allowed_actions` holds `reject` | IT Admin | AC30, AC31 |
 | Next-actor message (`Alert`) | from `status` and `assignee`: "Menunggu ditinjau tim IT." for `new` with no assignee. "Ditugaskan ke <nama staf>. Menunggu pekerjaan dimulai." for `new` with an assignee. "Tiket ditolak. Tidak ada tindakan lanjutan." for `rejected`. The text for `cancelled` is that of S2 | – | Requester, IT Admin | AC60, AC61, AC34 |
@@ -273,6 +273,7 @@ Roles come from `README.md` → Actors and permissions. The `is_system` column i
 | change the default hours (same) | deny (403) | deny (403) | allow | allow |
 | edit or cancel an own ticket after the assignment (Requester gate of S2) | deny (409) | deny (403) | deny (403) | deny (403) |
 | create a ticket (Requester gate of S2) | allow | deny (403) | deny (403) | deny (403) |
+| list own tickets, and edit or cancel an own `new` ticket with no assignee (Requester gate of S2) | allow | deny (403) | deny (403) | deny (403) |
 
 The `is_system` account never acts as a Requester (BR1, Q4c). The IT Staff reads tickets from S6. The web guard is a UX control. The backend is the authority (BR1).
 
