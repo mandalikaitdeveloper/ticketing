@@ -262,7 +262,7 @@ describe("GET /api/app/tickets/:number and /changes", () => {
         const changes = await call("GET", `/${ticket.number}/changes`, tokens.rina);
 
         expect(detail.status).toBe(200);
-        expect(ResponseTicketSchema.parse(await dataOf(detail))).toMatchObject({ number: ticket.number, allowed_actions: ["edit", "cancel"] });
+        expect(ResponseTicketSchema.parse(await dataOf(detail))).toMatchObject({ number: ticket.number, allowed_actions: ["edit", "cancel", "reply", "remove"] });
         expect(ResponseTicketChangeListSchema.parse(await dataOf(changes)).items).toHaveLength(1);
     });
 

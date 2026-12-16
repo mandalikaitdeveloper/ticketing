@@ -32,12 +32,47 @@ describe("transition (the S2 rows of the validator)", () => {
     });
 });
 
-describe("allowedActions", () => {
-    test("is edit and cancel for new (AC34)", () => {
-        expect(allowedActions("new")).toEqual(["edit", "cancel"]);
+describe("transition (the S3 rows: reply and remove)", () => {
+    test("reply from new ends in new (AC7)", () => {
+        expect(transition("reply", "new")).toBe("new");
     });
 
-    test.each(OTHER_STATUSES)("is empty for %s in S2 (AC34)", (status) => {
+    test.each(OTHER_STATUSES)("reply from %s gives 409 INVALID_STATUS_TRANSITION (AC7, AC8, AB11)", (status) => {
+        expect(() => transition("reply", status)).toThrow(expect.objectContaining({ statusCode: 409, code: "INVALID_STATUS_TRANSITION" }));
+    });
+
+    test.each(["new", "in_progress", "waiting_requester"] as const)("remove from %s returns the same status (AC48, AC49)", (status) => {
+        expect(transition("remove", status)).toBe(status);
+    });
+
+    test.each(["resolved", "closed", "rejected", "cancelled"] as const)("remove from %s gives 409 INVALID_STATUS_TRANSITION (AC48, AB11)", (status) => {
+        expect(() => transition("remove", status)).toThrow(expect.objectContaining({ statusCode: 409, code: "INVALID_STATUS_TRANSITION" }));
+    });
+
+    test("remove and reply have no start status", () => {
+        expect(() => transition("remove", null)).toThrow(expect.objectContaining({ statusCode: 409 }));
+        expect(() => transition("reply", null)).toThrow(expect.objectContaining({ statusCode: 409 }));
+    });
+
+    test("the S2 create, edit, and cancel pairs give the same answers as before", () => {
+        expect(transition("create", null)).toBe("new");
+        expect(transition("edit", "new")).toBe("new");
+        expect(transition("cancel", "new")).toBe("cancelled");
+        expect(() => transition("edit", "in_progress")).toThrow(expect.objectContaining({ code: "INVALID_STATUS_TRANSITION" }));
+        expect(() => transition("cancel", "waiting_requester")).toThrow(expect.objectContaining({ code: "INVALID_STATUS_TRANSITION" }));
+    });
+});
+
+describe("allowedActions", () => {
+    test("is edit, cancel, reply, and remove for new (AC34, S3)", () => {
+        expect(allowedActions("new")).toEqual(["edit", "cancel", "reply", "remove"]);
+    });
+
+    test.each(["in_progress", "waiting_requester"] as const)("is remove only for %s (AC49)", (status) => {
+        expect(allowedActions(status)).toEqual(["remove"]);
+    });
+
+    test.each(["resolved", "closed", "rejected", "cancelled"] as const)("is empty for the final status %s (AC34, AC48)", (status) => {
         expect(allowedActions(status)).toEqual([]);
     });
 

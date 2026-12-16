@@ -139,7 +139,7 @@ describe("getTicket", () => {
 
         expect(ResponseTicketSchema.safeParse(result).success).toBe(true);
         expect(result).toMatchObject({
-            number: ticket.number, status: "new", priority: null, target_at: null, version: 1, allowed_actions: ["edit", "cancel"],
+            number: ticket.number, status: "new", priority: null, target_at: null, version: 1, allowed_actions: ["edit", "cancel", "reply", "remove"],
             requester: { id: rina.person.id, name: "Rina" }, department: { slug: `${PREFIX}gudang` }, category: { id: category.id },
         });
     });
