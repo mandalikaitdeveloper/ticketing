@@ -1,12 +1,26 @@
 import { z } from "zod";
-import { TicketChangeTypeEnumSchema, TicketPriorityEnumSchema, TicketStatusEnumSchema, TicketTypeEnumSchema } from "../enums.js";
+import type { TicketAttachmentKindDTO } from "../enums.js";
+import { TicketAttachmentKindEnumSchema, TicketChangeTypeEnumSchema, TicketPriorityEnumSchema, TicketStatusEnumSchema, TicketTypeEnumSchema } from "../enums.js";
 import { zDate, zQueryNumber } from "../lib/boundary.js";
 import { rejectUnknownKey } from "../lib/list-query.js";
 
 // Actions the detail offers to its viewer. The status table that decides them stays in the backend (ADR 0013).
-export const TICKET_ACTIONS = ["edit", "cancel"] as const;
+export const TICKET_ACTIONS = ["edit", "cancel", "reply", "remove"] as const;
 export const TicketActionEnumSchema = z.enum(TICKET_ACTIONS);
 export type TicketActionEnumDTO = z.infer<typeof TicketActionEnumSchema>;
+
+// Limits of one post (BR14, BR15). The web imports them (FT02). The service checks the size after the parse.
+export const TICKET_ATTACHMENT_MAX_FILES = 3;
+export const TICKET_ATTACHMENT_MAX_BYTES = 5_242_880;
+export const TICKET_ATTACHMENT_MIN_BYTES = 1;
+
+// One map for the backend and the web accept list (BR13, BR19). The kind comes from the bytes, never from the declared type.
+export const TICKET_ATTACHMENT_KIND_MAP = {
+  pdf: { content_type: "application/pdf", disposition: "inline", extension: "pdf" },
+  jpg: { content_type: "image/jpeg", disposition: "inline", extension: "jpg" },
+  png: { content_type: "image/png", disposition: "inline", extension: "png" },
+  txt: { content_type: "text/plain; charset=utf-8", disposition: "attachment", extension: "txt" },
+} as const satisfies Record<TicketAttachmentKindDTO, { content_type: string; disposition: "inline" | "attachment"; extension: string }>;
 
 const rejectUnknownField = (issue: { code: string }): string | undefined =>
   issue.code === "unrecognized_keys" ? "Field tidak dikenal" : undefined;
@@ -80,6 +94,21 @@ export const QueryTicketChangeSchema = z.strictObject(
 );
 export type QueryTicketChangeDTO = z.infer<typeof QueryTicketChangeSchema>;
 
+// A deleted item keeps its mark and loses its name (BR26). Never names object_key, request_hash, or the ticket number (H04).
+export const ResponseTicketAttachmentSchema = z.object({
+  id: z.string(),
+  kind: TicketAttachmentKindEnumSchema,
+  original_name: z.string().nullable(),
+  size_bytes: z.number().int().positive(),
+  created_at: zDate,
+  deleted_at: zDate.nullable(),
+  removable: z.boolean(),
+}).strict().refine((item) => (item.deleted_at === null) === (item.original_name !== null), {
+  message: "Nama berkas dan waktu hapus tidak sesuai",
+  path: ["original_name"],
+});
+export type ResponseTicketAttachmentDTO = z.infer<typeof ResponseTicketAttachmentSchema>;
+
 // Never names idempotency_key, request_hash, requester_id, or the category id of the row (H04).
 export const ResponseTicketSchema = z.object({
   number: z.number().int().positive(),
@@ -94,6 +123,7 @@ export const ResponseTicketSchema = z.object({
   target_at: zDate.nullable(),
   version: z.number().int().positive(),
   allowed_actions: z.array(TicketActionEnumSchema),
+  attachments: z.array(ResponseTicketAttachmentSchema).max(TICKET_ATTACHMENT_MAX_FILES),
   created_at: zDate,
   updated_at: zDate,
 }).strict();

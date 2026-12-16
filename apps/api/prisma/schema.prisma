@@ -153,9 +153,11 @@ model Person {
   created_at          DateTime @default(now())
   updated_at          DateTime @updatedAt
 
-  department Department?    @relation(fields: [department_id], references: [id], onDelete: Restrict)
-  tickets    Ticket[]
-  changes    TicketChange[]
+  department       Department?            @relation(fields: [department_id], references: [id], onDelete: Restrict)
+  tickets          Ticket[]
+  changes          TicketChange[]
+  replies          TicketReply[]
+  attachment_links TicketAttachmentLink[]
 
   @@index([department_id])
   @@map("persons")
@@ -203,6 +205,27 @@ enum TicketChangeType {
   created
   edited
   cancelled
+  replied
+  reply_deleted
+  attachment_deleted
+}
+
+enum TicketAttachmentKind {
+  pdf
+  jpg
+  png
+  txt
+}
+
+enum TicketSenderRole {
+  requester
+  it_staff
+  it_admin
+}
+
+enum StorageCleanupReason {
+  orphan_upload
+  deleted_item
 }
 
 /// Hand SQL (migration ticket_request): CHECK tickets_title_not_blank,
@@ -225,10 +248,12 @@ model Ticket {
   created_at      DateTime        @default(now())
   updated_at      DateTime        @updatedAt
 
-  requester  Person         @relation(fields: [requester_id], references: [id], onDelete: Restrict)
-  department Department?    @relation(fields: [department_id], references: [id], onDelete: Restrict)
-  category   Category       @relation(fields: [category_id], references: [id], onDelete: Restrict)
-  changes    TicketChange[]
+  requester   Person             @relation(fields: [requester_id], references: [id], onDelete: Restrict)
+  department  Department?        @relation(fields: [department_id], references: [id], onDelete: Restrict)
+  category    Category           @relation(fields: [category_id], references: [id], onDelete: Restrict)
+  changes     TicketChange[]
+  replies     TicketReply[]
+  attachments TicketAttachment[]
 
   @@unique([requester_id, idempotency_key])
   @@index([requester_id, updated_at, number])
@@ -254,4 +279,82 @@ model TicketChange {
   @@unique([ticket_number, version])
   @@index([actor_id])
   @@map("ticket_changes")
+}
+
+/// Hand SQL (migration ticket_reply_attachment): CHECK ticket_replies_version_min,
+/// CHECK ticket_replies_body_not_blank, CHECK ticket_replies_body_deleted_pair,
+/// CHECK ticket_replies_request_hash_format.
+model TicketReply {
+  id              String           @id @default(uuid())
+  ticket_number   Int
+  sender_id       String
+  sender_role     TicketSenderRole
+  body            String?          @db.VarChar(2000)
+  version         Int
+  idempotency_key String           @db.Uuid
+  request_hash    String           @db.VarChar(64)
+  created_at      DateTime         @default(now())
+  deleted_at      DateTime?
+
+  ticket      Ticket             @relation(fields: [ticket_number], references: [number], onDelete: Restrict)
+  sender      Person             @relation(fields: [sender_id], references: [id], onDelete: Restrict)
+  attachments TicketAttachment[]
+
+  @@unique([ticket_number, version])
+  @@unique([sender_id, idempotency_key])
+  @@unique([id, ticket_number])
+  @@map("ticket_replies")
+}
+
+/// Hand SQL (migration ticket_reply_attachment): CHECK ticket_attachments_position_range,
+/// CHECK ticket_attachments_size_range, CHECK ticket_attachments_name_deleted_pair,
+/// CHECK ticket_attachments_name_not_blank.
+model TicketAttachment {
+  id            String               @id @default(uuid())
+  ticket_number Int
+  reply_id      String?
+  position      Int
+  object_key    String               @unique @db.VarChar(100)
+  kind          TicketAttachmentKind
+  original_name String?              @db.VarChar(255)
+  size_bytes    Int
+  created_at    DateTime             @default(now())
+  deleted_at    DateTime?
+
+  ticket Ticket                 @relation(fields: [ticket_number], references: [number], onDelete: Restrict)
+  reply  TicketReply?           @relation(fields: [reply_id, ticket_number], references: [id, ticket_number], onDelete: Restrict)
+  links  TicketAttachmentLink[]
+
+  @@unique([reply_id, position])
+  @@unique([ticket_number, position], where: raw("reply_id IS NULL"), map: "ticket_attachments_create_position_key")
+  @@index([ticket_number])
+  @@map("ticket_attachments")
+}
+
+model TicketAttachmentLink {
+  id            String   @id @default(uuid())
+  attachment_id String
+  person_id     String
+  expires_at    DateTime
+  created_at    DateTime @default(now())
+
+  attachment TicketAttachment @relation(fields: [attachment_id], references: [id], onDelete: Restrict)
+  person     Person           @relation(fields: [person_id], references: [id], onDelete: Restrict)
+
+  @@index([attachment_id, created_at])
+  @@index([person_id])
+  @@map("ticket_attachment_links")
+}
+
+/// Hand SQL (migration ticket_reply_attachment): CHECK storage_cleanup_attempts_nonneg.
+model StorageCleanup {
+  id         String               @id @default(uuid())
+  object_key String               @unique @db.VarChar(100)
+  reason     StorageCleanupReason
+  attempts   Int                  @default(0)
+  last_error String?              @db.VarChar(500)
+  created_at DateTime             @default(now())
+
+  @@index([attempts, created_at])
+  @@map("storage_cleanup")
 }

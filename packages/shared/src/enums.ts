@@ -8,7 +8,9 @@ export const LogActivities = ["CREATE", "UPDATE", "DELETE", "CLEAN", "LOGIN", "L
 export const TICKET_STATUS = ["new", "in_progress", "waiting_requester", "resolved", "closed", "rejected", "cancelled"] as const;
 export const TICKET_TYPE = ["incident", "service", "access", "project"] as const;
 export const TICKET_PRIORITY = ["high", "medium", "low"] as const;
-export const TICKET_CHANGE_TYPE = ["created", "edited", "cancelled"] as const;
+export const TICKET_CHANGE_TYPE = ["created", "edited", "cancelled", "replied", "reply_deleted", "attachment_deleted"] as const;
+export const TICKET_ATTACHMENT_KIND = ["pdf", "jpg", "png", "txt"] as const;
+export const TICKET_SENDER_ROLE = ["requester", "it_staff", "it_admin"] as const;
 
 export const IntegrationClientStatusEnumSchema = z.enum(INTEGRATION_CLIENT_STATUS);
 export const SsoSessionEndReasonEnumSchema = z.enum(SSO_SESSION_END_REASON);
@@ -17,6 +19,8 @@ export const TicketStatusEnumSchema = z.enum(TICKET_STATUS);
 export const TicketTypeEnumSchema = z.enum(TICKET_TYPE);
 export const TicketPriorityEnumSchema = z.enum(TICKET_PRIORITY);
 export const TicketChangeTypeEnumSchema = z.enum(TICKET_CHANGE_TYPE);
+export const TicketAttachmentKindEnumSchema = z.enum(TICKET_ATTACHMENT_KIND);
+export const TicketSenderRoleEnumSchema = z.enum(TICKET_SENDER_ROLE);
 
 export type IntegrationClientStatusDTO = z.infer<typeof IntegrationClientStatusEnumSchema>;
 export type SsoSessionEndReasonDTO = z.infer<typeof SsoSessionEndReasonEnumSchema>;
@@ -25,3 +29,5 @@ export type TicketStatusDTO = z.infer<typeof TicketStatusEnumSchema>;
 export type TicketTypeDTO = z.infer<typeof TicketTypeEnumSchema>;
 export type TicketPriorityDTO = z.infer<typeof TicketPriorityEnumSchema>;
 export type TicketChangeTypeDTO = z.infer<typeof TicketChangeTypeEnumSchema>;
+export type TicketAttachmentKindDTO = z.infer<typeof TicketAttachmentKindEnumSchema>;
+export type TicketSenderRoleDTO = z.infer<typeof TicketSenderRoleEnumSchema>;
