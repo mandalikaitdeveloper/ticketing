@@ -1,6 +1,6 @@
 # Ticket reply and attachment
 
-Status: discovery, round 1 answered (2026-12-16, `SA` Mikael). Not Ready: Q4b is open. Slice S3 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-reply-attachment`](https://github.com/mikaeladityan/ticketing/milestone/3), issue #14)
+Status: discovery, round 1 and Q4b answered (2026-12-16, `SA` Mikael). Not ready: the orchestrator asks the user for the Ready stop. Slice S3 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-reply-attachment`](https://github.com/mikaeladityan/ticketing/milestone/3), issue #14)
 Feature folder of the module `ticket`. Module docs of S2: [README](../README.md), [ui.md](../ui.md), [api.md](../api.md), [data.md](../data.md), [flow.md](../flow.md). Decision record: `docs/architecture/0013-ticket-change-contract.md`.
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Plans: none yet
@@ -72,7 +72,7 @@ Upload rules:
 - Practice: collect and keep personal data only as far as the purpose needs. UU 27/2022 Pasal 16 ayat (2) and Pasal 43, <https://peraturan.bpk.go.id/Details/229798/uu-no-27-tahun-2022> (article numbers from a secondary summary, as in S2). A screenshot can show personal data. The delete of Q5 helps this need. [Likely]
 - Practice: a support product keeps a posted comment unchangeable for the agent, and offers a logged redaction for sensitive text. Zendesk developer docs, "Ticket comments", <https://developer.zendesk.com/api-reference/ticketing/tickets/ticket_comments/> (search result summary only; the page was not opened). The user chose another path for the Requester (Q5): delete of the own item, with a visible mark. [Likely]
 
-Viewing and downloading a private S3 object (research for Q4 and Q4b, 2026-12-16):
+Viewing and downloading a private S3 object (research for Q4 and Q4b, 2026-12-16; the user chose option 1 of Q4b):
 
 - Practice: a presigned URL is a bearer token. Anyone who holds it can use it until it expires, and the URL can be used many times. AWS, "Download and upload objects with presigned URLs", <https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-presigned-url.html> (read 2026-12-16). [Certain]
 - Practice: S3 checks the expiry when the request arrives. A download that started before the expiry continues. A restart after the expiry fails. Same page. [Certain]
@@ -96,7 +96,7 @@ Company rules: FRM-IT-03 §IV (matrix: "Membalas tiket"), §XI no. 12 and 13, §
 
 1. Reply and delete for the Requester only (Q2), with the S2 write shape (BR11).
 2. Keep the FRM attachment limits (BR13 to BR15). Store a post and its files together or not at all (BR12).
-3. Store files in a private S3-type bucket (Q1). Decide the view and download path with Q4b.
+3. Store files in a private S3-type bucket (Q1). Serve files by a short presigned link after the check (Q4b, BR19).
 4. Check the right to read on every view and download, before any link or byte leaves (BR18).
 
 ### Weak points of the request
@@ -105,7 +105,7 @@ Status after round 1:
 
 1. **Storage config does not exist (D8 decided, Q1).** The tree has no storage helper, no storage env variable, and no S3 package (see Not found). A bucket, a key pair, and an endpoint are an ops task. It stays a design and ops item for `ARC`: name the env variables, the helper, and the test double. Slice S3 cannot be built before the bucket exists in a test and a dev environment.
 2. **A reply by a Requester has no reader until S5, and IT cannot answer until S6.** S2 Q2 and S2 BR13 give IT no read of a ticket before S5 and S6. Q2 keeps S3 to the Requester. The IT reply is a forward note for S6 (below). Until then a reply is a note that nobody in IT answers. PR-02 and PR-06 pass fully only after S6.
-3. **View in the browser contradicts the FRM text.** FRM §XV says: "Unduhan selalu melewati API dan dikirim dengan Content-Disposition: attachment". The user wants "langsung view dan unduh" (Q4). That is a deviation from the FRM (Deviations table). The cost is a stored-XSS surface that `attachment` removed. The answer on how to serve is Q4b.
+3. **View in the browser contradicts the FRM text (decided, Q4 and Q4b).** FRM §XV says: "Unduhan selalu melewati API dan dikirim dengan Content-Disposition: attachment". The user chose a view in the browser (Q4) by a short presigned link (Q4b). PNG, JPG, and PDF open inline. TXT is `attachment` only, because an S3 link cannot carry `nosniff`. This is a deviation from the FRM (Deviations). The accepted costs are the bearer-link window of about 5 minutes (AB23) and the missing scan (A2).
 4. **The FRM file types do not fit the helper of the skill.** TXT has no signature, so the content check needs another test (A10). WebP is in the helper and not in the FRM.
 5. **Create becomes multipart (Q3).** The S2 contract at `dc727c2` is JSON with a 32 KiB limit. This is a deviation from a locked contract. S3 changes it in its own contract lock (Deviations), not as an S2 edit. S2 BE and FE are built against the locked JSON contract first, so the S3 lock changes code that exists then. [Likely]
 6. **The skill pattern adds rules that the FRM never asked for.** The skill holds an active-file limit of 30, a `title` per file, and `expected_version`. Q5 chose the delete with a mark, close to the skill tombstone. The limit of 30 and the title are not adopted.
@@ -125,7 +125,7 @@ Status after round 1:
 | Source text | Deviation | Decided by |
 |---|---|---|
 | S2 locked contract: `POST /api/app/tickets` is JSON, strict, 32 KiB body limit (`docs/modules/ticket/api.md`; ADR 0013) | Create becomes multipart: the four fields, `idempotency_key`, and up to 3 files in one request. One refused file refuses the whole request (BR12). The body limit rises to fit 3 files of 5 MiB plus the text. S3 makes this change in its own contract lock (`ARC`, ADR 0013 consequences, rules H06 and H07). It is not an S2 edit. A create without a file stays valid | user Q3; FRM-IT-03 §XIV, §XV, TK-05 |
-| FRM-IT-03 §XV (Lampiran): "Unduhan selalu ... Content-Disposition: attachment" | A file can be viewed in the browser as well as downloaded. The way (link or API stream, inline types) is open: Q4b | user Q4 |
+| FRM-IT-03 §XV (Lampiran): "Unduhan selalu ... Content-Disposition: attachment" | A file can be viewed in the browser as well as downloaded. PNG, JPG, and PDF open inline. TXT is `attachment` only. The file reaches the browser by a presigned S3 link of about 5 minutes, made after the check of the right to read (BR19) | user Q4, Q4b |
 | FRM-IT-03 §IV, §VII: no delete of a reply or an attachment | The Requester removes an own reply or attachment while the ticket is open (BR25) | user Q5 |
 | FRM-IT-03 §IV matrix: IT Staff and IT Admin reply | Only the Requester replies in S3 | user Q2 |
 
@@ -164,7 +164,7 @@ Out of scope: see Non-goals and Forward notes.
 
 ## Business rules
 
-One rule per row. "A1" to "A15" are ASSUMPTION rows in `Clarifications`. "Pending Q4b" means that the open question can change the rule.
+One rule per row. "A1" to "A15" are ASSUMPTION rows in `Clarifications`. No rule is pending a question.
 
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
@@ -186,7 +186,7 @@ One rule per row. "A1" to "A15" are ASSUMPTION rows in `Clarifications`. "Pendin
 | BR16 | Attachments are optional on create and on reply. A reply with files still needs its text (BR3). The ticket edit of S2 carries no file. | FRM-IT-03 F-03, §XI no. 12, §XVII, T10; S2 BR28 | shared schema | planned |
 | BR17 | The storage name is random. The original name is data only: it is cut to 255 characters, shown as text, and never used as a path. | FRM-IT-03 §XV; rule S19; MDN | service | planned |
 | BR18 | A view or a download needs the right to read the ticket. A person without it, or an attachment that is not of that ticket, gives 404, the same answer as a missing attachment. In S3 only the Requester of the ticket reads. The IT roles get 403 until S5 and S6. | FRM-IT-03 KM-01, NF-02, §XIV (`GET /api/attachments/{id}`); S2 BR12, BR13; rule S05; OWASP API1 | service | planned |
-| BR19 | A person who may read the ticket views a file in the browser and downloads it. Which types show in the browser, how the file reaches the browser (a short link or the API), and the response headers are pending Q4b. | user Q4 ("Bisa langsung view dan unduh"); Practice lines above | route + web | pending Q4b |
+| BR19 | A person who may read the ticket views a file in the browser and downloads it. The API checks the right to read (BR18) first and then returns a presigned S3 link that is valid for about 5 minutes (A16: 300 seconds). A request of a person without the right gets 404 and no link is made. The link forces the response type from the detected content (BR13), never from the declared one. PNG, JPG, and PDF are sent with `inline`. TXT is sent with `attachment` only. Every link carries the safe file name (BR17). The link is not stored. | user Q4, Q4b (option 1); AWS presigned URL docs and GetObject `response-*` parameters (Practice lines); `file-upload` SKILL.md §3 | route + service | planned |
 | BR20 | Files live in private S3-type object storage. No public address exists for a stored file. | user Q1 (option 1); FRM-IT-03 §XII ("lokasi privat"); rule S19 | storage config | planned |
 | BR21 | A log line never holds the content of a file, the text of a reply, or a link that gives access to a file. | FRM-IT-03 §XV (Keamanan); rule S03; AWS presigned URL auditing | logger | planned |
 | BR22 | The text of a reply and the name of a file show as text. A tag or a script never runs. | FRM-IT-03 NF-03, KM-04; S2 BR10; OWASP XSS Cheat Sheet (cited in S2) | web + shared schema | planned |
@@ -197,10 +197,11 @@ One rule per row. "A1" to "A15" are ASSUMPTION rows in `Clarifications`. "Pendin
 | BR27 | A delete of a reply or an attachment of another person gives 404, the same answer as a missing item. A delete in a final status gives 409 (BR25). A delete of an item that is already deleted gives 200 with no change (A12). | user Q5; S2 BR12, A1; A12 | service | planned |
 | BR28 | A delete of a reply deletes its attachments too. A delete of one attachment leaves the reply text. | A13 | service | planned |
 | BR29 | A view or a download of a deleted attachment gives 404. | BR26; BR18 | service | planned |
+| BR30 | Each issued link writes one log row with the person, the file, and the time (and the expiry). The row holds no link and no query string. | user Q4b; AWS "Auditing presigned URLs" (record the issuance, never the link); BR21 | service + logger | planned |
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC53, white box BR1 to BR29 (QA report in `docs/qa/`). AC37 waits for Q4b.
+QA scope: black box AC1 to AC59, white box BR1 to BR30 (QA report in `docs/qa/`).
 
 The `Screen` column uses the screen names of S2 `ui.md` → Screens: ticket detail, create ticket. A `-` means that no screen is involved. The reply form is a part of ticket detail. Its layout comes with `ui.md`.
 
@@ -244,7 +245,7 @@ Example persons as in S2: Rina and Dani (Requester), Gita (Requester, no departm
 | AC34 | BR18 | Given Dani is a Requester, when he views or downloads the attachment of Rina, by address or by the API, then the answer is 404 with the body of a missing attachment (KM-01). | - | route test |
 | AC35 | BR18 | Given Dani asks for ticket 9 (his own) with the attachment id of Rina's file, then the answer is 404. | - | route test |
 | AC36 | BR18 | Given A1, S1, or Z asks for any attachment in S3, then the answer is 403. | - | route test |
-| AC37 | BR19 | Given Rina opens `foto.png` and `scan.pdf` from the ticket detail, then each shows in the browser, and she can save each file as well. The behavior for `log.txt` and the way of delivery wait for Q4b. | ticket detail | QA black box (pending Q4b) |
+| AC37 | BR19 | Given Rina owns `foto.png` and `scan.pdf` on ticket 7, when she opens each from the ticket detail, then the API returns a link whose `response-content-disposition` is `inline` and whose `response-content-type` is `image/png` and `application/pdf`, and each file shows in the browser. She can save each file as well. | ticket detail | service test (spy on the presign helper) + QA black box |
 | AC38 | BR20 | Given a stored file, when a person opens the storage address of the file without a valid link or the application, then the access is refused. | - | white box |
 | AC39 | BR21 | Given Rina posts a reply with `foto.png` and then views it, when QA reads the application log, then the log has no file content, no reply text, and no link that gives access to the file. | - | white box |
 | AC40 | BR22 | Given Rina sends the text `<script>alert(1)</script>` as a reply and a file named `<img src=x onerror=alert(1)>.png`, then the ticket detail shows both as plain text and nothing runs (KM-04). | ticket detail | UI test + QA black box (KM-04) |
@@ -261,6 +262,12 @@ Example persons as in S2: Rina and Dani (Requester), Gita (Requester, no departm
 | AC51 | BR28 | Given a reply of Rina holds 2 attachments, when she deletes the reply, then the thread shows "Balasan dihapus", both files are deleted from the storage (two delete calls), and both show as deleted. | ticket detail | service test |
 | AC52 | BR29 | Given Rina deleted `foto.png`, when she or anyone asks to view or download it, then the answer is 404. | - | route test |
 | AC53 | BR11, BR27 | Given ticket 7 is at version 3, when Rina deletes a reply with version 2, then the answer is 409 `STALE_VERSION`, and the reply stays. | ticket detail | service test |
+| AC54 | BR19 | Given Rina owns `foto.jpg` and `log.txt`, when she opens each, then the link for `foto.jpg` is `inline` with `image/jpeg`, and the link for `log.txt` is `attachment` with `text/plain` and the safe file name. The browser saves `log.txt` and does not show it. | ticket detail | service test + QA black box |
+| AC55 | BR19 | Given Rina opens a file and gets a link made at 10:00:00, when the link is used at 10:04:59, then S3 serves the file. When it is used at 10:05:01 (301 seconds after the issue), then S3 refuses it. A download that started before 10:05:00 continues. | ticket detail | QA black box with a real S3-type test bucket (white box) |
+| AC56 | BR18, BR19 | Given Dani is a Requester, when he asks for a link for the attachment of Rina, by the API or by address, then the answer is 404 with the body of a missing attachment, and no link is made: the presign helper is not called and no log row of BR30 is written. | - | route test (spy on the presign helper) |
+| AC57 | BR30 | Given Rina opens `scan.pdf`, when QA reads the log, then it holds one row with Rina, the file, the time, and the expiry, and no link and no signed query string (no `X-Amz-Signature`). | - | service test + white box |
+| AC58 | BR19, BR13 | Given a stored file has the content type PNG, when the link is made, then the forced response type is `image/png` whatever the original name or the declared type was. A TXT file that holds HTML markup is sent as `text/plain` with `attachment`. | - | service test |
+| AC59 | BR19, BR29 | Given Rina deleted `foto.png` after she got a link, when the link is used before 5 minutes pass, then S3 answers that the object does not exist, because the object was deleted (BR26). A new link request gives 404. | - | service test + white box |
 
 ## Abuse cases
 
@@ -282,14 +289,17 @@ Uploads, scoped data, deletes, and a repeatable document post are in scope. AB4 
 | AB12 | Partial failure | The storage fails after one file, or the database fails after the files reach the storage | No reply row, no ticket row, and no stored file (the orphan file is deleted or logged) | BR12 | service test with a failing double | planned |
 | AB13 | Upload cut | The network drops or the 60-second timeout ends the upload | No reply and no stored file. The form keeps its content (TK-06) | BR12 | QA black box + service test | planned |
 | AB14 | Upload flood | One Requester sends 100 posts of 3 files of 5,242,880 bytes in 15 seconds (1,572,864,000 bytes) | The global limiter answers 429 above 100 requests. The byte cost has no other limit (A3, accepted risk) | BR23 | existing limiter tests | accepted (A3) |
-| AB15 | Malicious file | A PDF with active content, or a file with malware, opened in the browser viewer | No scan in S3 (A2, accepted risk). The type check, the right to read, and the behavior set by Q4b limit the harm | BR13, BR19 | not tested | accepted (A2) |
+| AB15 | Malicious file | A PDF with active content, or a file with malware, opened in the browser viewer | No scan in S3 (A2, accepted risk). The type check, the right to read, the forced response type, and the S3 origin of the file limit the harm | BR13, BR19 | not tested | accepted (A2) |
 | AB16 | Access after key loss | A person that lost the Requester key asks for an old reply or file, or deletes one | 403. The data stays | BR1 | service test | planned |
 | AB17 | Log leak | A reply text, a file content, or a file link appears in a log line | No log line holds any of them | BR21 | white box | planned |
 | AB18 | Delete to hide evidence | A Requester posts a reply or a file, IT reads it (from S5 and S6), and the Requester deletes it | The content is gone. The mark "Balasan dihapus" and the history entry (who, when) stay for everyone on the ticket | BR26 | service test + QA black box | planned |
-| AB19 | Delete against a view | A view or a download runs while the delete runs | One of two results: the file was served before the delete, or the answer is 404 after it. Never a mark with a reachable file | BR26, BR29 | service test (parallel) | planned |
+| AB19 | Delete against a view | A view or a download runs while the delete runs, or a link was issued before the delete | One of two results: the file was served before the delete, or the answer is 404 or an S3 error after it. Never a mark with a reachable file (the object is deleted, AC59) | BR26, BR29 | service test (parallel) | planned |
 | AB20 | Delete of another person's item | Dani deletes a reply or an attachment of Rina by its id | 404, the same body as a missing item. Nothing changes | BR27 | route test | planned |
 | AB21 | Storage delete fails | The mark is set and the storage delete call fails | The answer is 200. The item shows as deleted and gives 404. The failure is logged with the key, and a cleanup removes the object later (A14) | BR26, BR29 | service test with a failing double | planned |
 | AB22 | Replay of a delete after a re-post | Rina deletes a reply, posts a new one, and replays the old delete | No effect on the new reply. The old reply stays deleted (A12) | BR27 | service test | planned |
+| AB23 | Link sharing | Rina sends her link to Dani or to someone outside within the 5 minutes | The link works until it expires (a bearer token, AWS source). Accepted risk: the window is short, and each issue is logged (BR30). The link needs a new check of the right after it expires | BR19, BR30 | QA black box | accepted (Q4b) |
+| AB24 | Link without a check | A request for a link for a file that Dani may not read, or for a deleted file | 404. No link is made. No log row | BR18, BR29 | route test | planned |
+| AB25 | Inline script in a file | A PDF or a TXT with a script is opened in the browser | The type is forced from the content. TXT is `attachment` only. The file comes from the S3 address, not the app address, so it cannot reach the app session. PDF stays an accepted risk with A2 | BR19, BR13 | QA black box | accepted (A2) |
 
 ## SOP decisions
 
@@ -302,16 +312,16 @@ Not written yet. `ARC` writes this section at the design step.
 | C1 | Problem and outcome | Clear | `Problem and impact`; FRM-IT-03 §XI no. 12 and 13; `docs/prd/README.md` S3 |
 | C2 | Actors, permissions, scope | Clear | Requester only in S3: user Q2 and S2 Q2. IT replies in S6: Forward notes. BR1, BR2, BR18 |
 | C3 | Scope and non-goals | Clear | `Scope`, `Non-goals`, `Forward notes`; user Q2 to Q5 |
-| C4 | Rules and examples | Clear | BR1 to BR29 each have an example in AC1 to AC53. The open details are ASSUMPTION rows A1 to A15 and BR19 (Q4b) |
+| C4 | Rules and examples | Clear | BR1 to BR30 each have an example in AC1 to AC59. The open details are ASSUMPTION rows A1 to A16 |
 | C5 | Data, lifecycle, delete strategy | Clear | Storage: user Q1. Delete with a mark and removed content: user Q5 (BR25 to BR29). No edit: A11. Retention: A5 |
 | C6 | States and transitions | Clear | Reply from `new` only (BR4), no status effect (BR5). Delete from `new`, `in_progress`, `waiting_requester` (BR25). T10 and T13 are S6 |
-| C7 | UX flow and list mode | Partial | List mode: A7 (paged, 20). The viewer of a file depends on Q4b. Screens come in `ui.md` after Ready |
+| C7 | UX flow and list mode | Clear | List mode: A7 (paged, 20). Viewer: user Q4b (PNG, JPG, PDF inline; TXT download). Screens come in `ui.md` after Ready |
 | C8 | Edge, failure, and abuse cases | Clear | AB1 to AB22. Open risks are accepted in A2 and A3 |
-| C9 | Integrations and background work | Partial | Storage kind: user Q1. The storage config does not exist yet (weak point 1). The delivery path of a file: Q4b. Cleanup of a failed object delete: A14 |
+| C9 | Integrations and background work | Clear | Storage kind: user Q1. The storage config does not exist yet (weak point 1). Delivery path: user Q4b (presigned link of about 5 minutes after the check, BR19, BR30). The storage config itself is a design and ops item for `ARC`. Cleanup of a failed object delete: A14 |
 | C10 | Non-functional, privacy, compliance | Clear | Limits: BR14, BR15, A1. Encryption at rest is default in S3 (AWS source). Retention: A5. Password warning: A6. Personal data: UU 27/2022 (secondary source), Q5 |
 | C11 | Impact on modules and the contract | Clear | `Codebase findings` → Affected. The create contract change: Deviations (user Q3) |
 | C12 | Terminology | Clear | New terms "Reply (Balasan)" and "Attachment (Lampiran)" and the marks "Balasan dihapus" and "Lampiran dihapus" (A15, user Q5 for the marks) |
-| C13 | Completion signal | Partial | AC1 to AC53 are the signal. AC37 waits for Q4b |
+| C13 | Completion signal | Clear | AC1 to AC59 are the signal. Each is a test or a QA black box or white box case |
 
 ## Clarifications
 
@@ -322,11 +332,14 @@ Round 1 (user answers, relayed by the coordinator):
 - Q1 (D8, where the attachments are stored) → A: option 1, private S3-type object storage. The storage config does not exist yet (weak point 1, a design and ops item). (user) Applied to BR20, C9, `Codebase findings`.
 - Q2 (who replies in S3) → A: option 1, only the Requester, as S2 Q2. IT replies come later: the orchestrator assigns them to S6, which depends on S3 and S5. S5 runs in parallel and cannot use the S3 tables. (user) Applied to BR1, `Actors and permissions`, `Forward notes`, weak point 2.
 - Q3 (create with several files and one is refused) → A: option 1, the ticket is not created at all. The text and the files are refused together, and the Requester fixes and sends again (FRM §XIV multipart, §XV one transaction, TK-05). This changes the S2 locked create contract (JSON to multipart, the 32 KiB limit). It is recorded as a deviation from the S2 contract that the S3 contract lock makes (`ARC`, ADR 0013 consequences), not as an S2 edit. (user) Applied to BR12, BR16, BR23, AC28, AC31, `Deviations`, weak point 5.
-- Q4 (how a Requester opens an attachment) → A: "Bisa langsung view dan unduh". Files can be viewed in the browser and downloaded. (user) Applied to BR19, AC37, `Deviations`, weak point 3.
+- Q4 (how a Requester opens an attachment) → A: "Bisa langsung view dan unduh". Files can be viewed in the browser and downloaded. (user) Applied to BR19, `Deviations`, weak point 3.
 - Q4 follow-up (the path: the API streams the file, or a temporary link) → A: "Kita kan menggunakan s3 coba discovery terkait best practice". The user asks for research. The research is in `Codebase findings` → Practice. The recommendation is the new question Q4b (below). (user)
+- Q4b (how the app shows and downloads a private S3 file) → A: option 1. The server checks the right to read, then returns a presigned S3 link valid for about 5 minutes. PNG, JPG, and PDF open inline in the browser. TXT downloads only (`attachment`). Each issued link is logged (who, which file, when) without the link. The response type is forced from the detected content. (user) Applied to BR19, BR30, AC37, AC54 to AC59, AB23 to AB25, `Deviations`, C7, C9, C13, weak point 3.
 - Q5 (edit or delete of a reply or an attachment) → A: the Requester may delete own replies and own attachments while the ticket is not `resolved`, `closed`, `rejected`, or `cancelled`. Everyone on the ticket sees the mark "Balasan dihapus" (the file equivalent: "Lampiran dihapus") with its time. The content is removed from storage (option 1 of the follow-up). (user) Applied to BR7, BR25 to BR29, AC43 to AC53, AB18 to AB22, `Deviations`, weak points 14 and 15.
 
-ASSUMPTION rows (the start bundle shows them). Each one closes a round-2 candidate of the first draft:
+Answers of S5 (relayed by the orchestrator, 2026-12-16): an `is_system` account gets a person row at its login. S1 Q14 is superseded for `is_system`, and the orchestrator amends S1. This does not change S3: only the Requester replies in S3, and an `is_system` account without a role key still gets 403 (BR1).
+
+ASSUMPTION rows (the start bundle shows them). A1 to A15 close the round-2 candidates of the first draft. A16 comes from Q4b:
 
 - ASSUMPTION A1 ("5 MB"): 5 MB means 5 MiB = 5 × 1,048,576 = 5,242,880 bytes. A file of 5,242,881 bytes gives 413. Source: [Guessing]; the skill uses MiB (`file-upload` SKILL.md §2). The other reading is 5,000,000 bytes.
 - ASSUMPTION A2 (virus scan): S3 has no scan. The checks are the type from content, the size, and the count. Reason: FRM §XV asks for no scan, and a scan adds a service. The user now allows a view in the browser, so a malicious PDF reaches the viewer (AB15). Source: FRM-IT-03 §XV; OWASP File Upload recommends a scan; ClamAV, <https://docs.clamav.net/manual/Usage/Scanning.html>. A scan is a later item.
@@ -343,6 +356,7 @@ ASSUMPTION rows (the start bundle shows them). Each one closes a round-2 candida
 - ASSUMPTION A13 (delete of a reply): a delete of a reply deletes its attachments too. A delete of one attachment leaves the text. Source: [Guessing]; the user named replies and attachments as separate items.
 - ASSUMPTION A14 (storage delete fails): the mark is written first. If the storage delete fails, the answer is still 200, the item gives 404 on view, and the failure is logged with the key. A cleanup later removes the object. The cleanup mechanism is a design item for `ARC` (rules J03 and J05). Source: `file-upload` SKILL.md §7 (orphan logged); [Guessing].
 - ASSUMPTION A15 (terms): `ARC` adds "Reply (Balasan)", "Attachment (Lampiran)", and the two marks to the vocabulary of `docs/product-context.md` at the design step. Source: [Guessing]. A deletion is not a new status.
+- ASSUMPTION A16 (link lifetime): the user chose about 5 minutes (Q4b). The value is 300 seconds, set in the storage config and never left to the Bun default of 24 hours. Source: user Q4b; Bun docs (default 24 hours); AWS Prescriptive Guidance (short lifetimes).
 
 Closed without an assumption: a reply with files and no text. The text is required (BR3, BR16): FRM-IT-03 §VII T10 ("Isi balasan wajib").
 
@@ -352,16 +366,11 @@ Closed without an assumption: a reply with files and no text. The text is requir
 
 ## Questions (round 2)
 
-One question stays open. It blocks BR19, AC37, C7, C9, and C13.
-
-**Q4b — Integrations (C9): Bagaimana cara aplikasi menampilkan dan mengunduh berkas lampiran dari penyimpanan S3 yang bersifat privat?**
-Kenapa penting: Pilihan ini menentukan seberapa aman berkas dibuka di browser, jenis berkas apa yang boleh tampil langsung, dan seberapa berat beban server aplikasi. Hak akses dicek lebih dulu pada semua pilihan.
-1. Server aplikasi mengecek hak akses, lalu memberi tautan sementara langsung ke S3 yang berlaku singkat, kira-kira 5 menit (rekomendasi) — gambar (PNG, JPG) dan PDF tampil di browser, sedangkan TXT hanya bisa diunduh; setiap tautan yang dibuat dicatat (siapa, berkas apa, kapan) tanpa menyimpan tautannya; jenis berkas dipaksa sesuai isi berkas yang sudah diperiksa. Server tidak membawa isi berkas, jadi ringan. Kelemahannya: siapa pun yang memegang tautan bisa membukanya sampai habis waktu, dan S3 tidak bisa menambahkan penjaga tambahan di header (nosniff), karena itu TXT tidak ditampilkan langsung. Berkas datang dari alamat S3, bukan dari alamat aplikasi, sehingga skrip di dalam berkas tidak bisa menyentuh sesi aplikasi. [AWS, using-presigned-url: tautan adalah "bearer token", cek waktu saat dipakai, catat penerbitan sebelum tautan dikembalikan; AWS Prescriptive Guidance: 60 detik praktis, server tidak membawa byte; AWS GetObject: daftar `response-*` tanpa nosniff; Bun S3: standar 24 jam, harus diatur pendek; skill `file-upload` §3; angka 5 menit [Guessing]]
-2. Server aplikasi mengambil berkas dari S3 dan mengirimkannya sendiri ke browser, dengan hak akses dicek pada setiap permintaan, tanpa tautan sama sekali — tidak ada tautan yang bisa bocor atau dibagikan, dan server bisa menambahkan header penjaga (nosniff dan sandbox) serta menampilkan TXT dengan aman. Kelemahannya: server ikut membawa berkas sampai 5 MB setiap kali dibuka, berkas datang dari alamat aplikasi yang sama sehingga risikonya lebih besar bila ada berkas palsu, dan perilaku header sandbox pada PDF belum dijamin di semua browser. [MDN nosniff; MDN CSP sandbox; AWS Prescriptive Guidance (beban byte pada server); FRM-IT-03 §XV "melewati API"]
-3. Berkas hanya bisa diunduh, tidak bisa dilihat di browser (lewat server aplikasi, header `attachment`) — paling aman terhadap skrip tersembunyi dan sama dengan teks FRM, tetapi tidak sesuai permintaan "langsung view dan unduh". Dipilih bila keamanan lebih penting dari kemudahan. [FRM-IT-03 §XV; MDN Content-Disposition]
+None open. Q4b was answered (see Clarifications). No question waits for the user in this feature. The Ready stop waits for the orchestrator, which asks the user.
 
 ## Open questions
 
-- Q4b above — owner: user, blocks: BR19, AC37, C7, C9, C13, and the Ready stop.
-- Storage config (bucket, keys, endpoint, test double) — owner: `ARC` and ops, blocks: build, not Ready.
+- Ready stop — owner: orchestrator and user. Status: not ready until the user says `ya`.
+- Storage config (bucket, keys, endpoint, link lifetime variable, test double) — owner: `ARC` and ops, blocks: build, not Ready.
 - Bucket versioning and backup policy for deleted files (weak point 15) — owner: `ARC` and ops, blocks: the promise of BR26 in production.
+- A real S3-type test bucket for AC55 and AC59 — owner: `ARC` and QA.
