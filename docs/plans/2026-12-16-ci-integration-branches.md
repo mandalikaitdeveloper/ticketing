@@ -6,7 +6,7 @@ Modules: `-`
 ## Brief
 
 - Goal: every pull request into a slice integration branch (`feature/s<N>-integration`) runs the `SOP Gate` workflow, the same as a pull request into `main`.
-- Reason: the user chose a per-position PR flow (2026-12-16). Each slice has an integration branch; the ARC, BE, FE, and QA pull requests merge into it, and only the final pull request goes to `main`. `sop-gate.yml` listens to `main` only (`.github/workflows/sop-gate.yml:24-29`), so the ARC pull requests #72–#75 and #80–#85 merged without any check, and the BE and FE pull requests would too.
+- Reason: the user chose a per-position PR flow (2026-12-16). Each slice has an integration branch. The ARC, BE, FE, and QA pull requests merge into it, and only the final pull request goes to `main`. `sop-gate.yml` listens to `main` only (`.github/workflows/sop-gate.yml:24-29`). So the ARC pull requests #72–#75 and #80–#85 merged without any check, and the BE and FE pull requests would too.
 - Expected result: a ready pull request into `feature/s1-integration` … `feature/s12-integration` starts `SOP Gate` and reports `ci-ok`. Pushes to an integration branch start nothing (they come only from merged pull requests that CI already checked).
 - Bootstrap: the existing integration branches hold the old `sop-gate.yml`. T3 merges `main` into each of them once after the merge.
 - Non-goals: branch protection (GitHub Free on a private repository refuses it, `POLICY.md`); a merge rule for integration pull requests (`POLICY.md` → Manual merge rule keeps governing `main`); merging an earlier integration branch forward into a later one (an ARC records step, noted in `docs/testing/ci.md` only).
@@ -45,3 +45,4 @@ Modules: `-`
 |---|---|---|---|---|---|---|
 | T1 | T1 | claude:claude-opus-5-5 | 5de74ce → T1 | YAML parse; `check:workflow`; `test:scripts`; `git diff --check` | 0; 0; 0; 0 | `on.pull_request.branches` = `main`, `feature/s*-integration`; workflow-check 0 error; 227 pass, 0 fail |
 | review DESIGN r1 | – | codex:gpt-6-luna medium | 74deb32 | `codex exec -s read-only` (Orca account 70a33276) | 0 | REVISE, 1 medium 1 low, both accepted: T3 bootstrap (merge `main` into each integration branch), shorter trigger sentence |
+| review DESIGN r2 | – | codex:gpt-6-luna medium | 81f4eef | `codex exec -s read-only` | 0 | APPROVED; 1 low (long sentence in the Brief) fixed in the same commit |
