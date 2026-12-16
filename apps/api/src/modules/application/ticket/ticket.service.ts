@@ -5,8 +5,8 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from ".
 import { isPrismaUniqueErrorOn } from "../../../lib/prisma-errors.js";
 import { GetPagination } from "../../../lib/utils/pagination.js";
 import type {
-    QueryTicketChangeDTO, QueryTicketDTO, RequestTicketCancelDTO, RequestTicketCreateDTO, RequestTicketEditDTO,
-    ResponseTicketCategoryListDTO, ResponseTicketChangeListDTO,
+    QueryTicketAssignmentDTO, QueryTicketChangeDTO, QueryTicketDTO, RequestTicketCancelDTO, RequestTicketCreateDTO, RequestTicketEditDTO,
+    ResponseTicketAssignmentListDTO, ResponseTicketCategoryListDTO, ResponseTicketChangeListDTO,
     ResponseTicketCreateDTO, ResponseTicketDTO, ResponseTicketListDTO,
 } from "./ticket.schema.js";
 import { allowedActions, createRequestHash, transition } from "./ticket.utils.js";
@@ -126,7 +126,7 @@ const MAX_TICKET_NUMBER = 2_147_483_647;
  * Match the title (contains, case-insensitive) OR, when the rest is digits only, the number.
  * Prisma `contains` does NOT escape `%`, `_`, or `\` (AC28 showed it: the plan N11 guess was wrong). The text goes into
  * an ILIKE pattern, so `escapeLike` puts a backslash (the Postgres default escape) before each of them.
- * The caller already filters by `requester_id` (S22).
+ * The own list adds `requester_id` (S22). The IT Admin queue adds its view and filters (S5, N9).
  */
 const escapeLike = (text: string): string => text.replace(/[\\%_]/g, (character) => `\\${character}`);
 
@@ -162,6 +162,79 @@ export async function listTickets(sub: string, query: QueryTicketDTO): Promise<R
     ]);
     // S6 BR24 computes target_mark at the read.
     const items = rows.map((row) => ({ ...row, target_mark: null }));
+    return { items, total, page: query.page, take, query };
+}
+
+/** One queue row: plain column reads and three relation reads in the one page query (D09). No description, no requester id (H04). */
+const QUEUE_SELECT = {
+    number: true,
+    title: true,
+    status: true,
+    type: true,
+    priority: true,
+    target_at: true,
+    close_allowed_at: true,
+    no_response_close_at: true,
+    version: true,
+    created_at: true,
+    updated_at: true,
+    assignee: { select: { id: true, name: true } },
+    requester: { select: { name: true } },
+    department: { select: { slug: true, display_name: true } },
+} satisfies Prisma.TicketSelect;
+
+/**
+ * The IT Admin queue (BR1 to BR3, api.md → List query). The role gate runs in the route; the only scope is the role (BR2).
+ * View `unassigned`: no assignee, status `new` unless the filter names another one, oldest number first (A5).
+ * View `assigned`: an assignee, any status, `updated_at` then `number` descending. The person row of the session must exist (AB15).
+ */
+export async function listAssignmentQueue(sub: string, query: QueryTicketAssignmentDTO): Promise<ResponseTicketAssignmentListDTO> {
+    await requirePerson(sub);
+    const unassigned = query.view === "unassigned";
+    // L049: each filter is added only when it has a value, so an absent value never drops a condition by accident.
+    const where: Prisma.TicketWhereInput = {
+        ...(unassigned
+            ? { assignee_id: null, status: query.status ?? "new" }
+            : {
+                  assignee_id: query.assignee_id ?? { not: null },
+                  ...(query.status ? { status: query.status } : {}),
+                  ...(query.priority ? { priority: query.priority } : {}),
+              }),
+        ...(query.type ? { type: query.type } : {}),
+        ...searchFilter(query.search),
+    };
+    const { skip, take } = GetPagination(query.page, query.take);
+    const [rows, total] = await Promise.all([
+        prisma.ticket.findMany({
+            where,
+            select: QUEUE_SELECT,
+            orderBy: unassigned ? [{ number: "asc" }] : [{ updated_at: "desc" }, { number: "desc" }],
+            skip,
+            take,
+        }),
+        prisma.ticket.count({ where }),
+    ]);
+    const items = rows.map((row) => ({
+        number: row.number,
+        title: row.title,
+        status: row.status,
+        type: row.type,
+        priority: row.priority,
+        target_at: row.target_at,
+        // S6 BR24 computes target_mark at the read. S10 BR24 computes both open flags with the business clock.
+        target_mark: null,
+        close_allowed_at: row.close_allowed_at,
+        no_response_close_at: row.no_response_close_at,
+        no_response_close_open: false,
+        close_open: false,
+        assignee: row.assignee,
+        requester: row.requester,
+        department: row.department,
+        version: row.version,
+        allowed_actions: allowedActions({ status: row.status, assigned: row.assignee !== null }, "it_admin"),
+        created_at: row.created_at,
+        updated_at: row.updated_at,
+    }));
     return { items, total, page: query.page, take, query };
 }
 
