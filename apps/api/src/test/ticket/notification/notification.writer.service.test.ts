@@ -78,6 +78,20 @@ describe("notifyTicketEvent", () => {
         expect(await count(event({ type: "requester_replied", version: 10, actor_role: "requester", actor_id: rina.person.id, assignee_id: null }))).toEqual({ person: 1, notification: 1 });
     });
 
+    it("AC23 and BR5: the old notifications of an IT Admin stay after ERP removes the key at the next login", async () => {
+        await run(event({ type: "ticket_created", version: 20, actor_id: rina.person.id, actor_role: "requester", assignee_id: null }));
+        const before = await prisma.notification.count({ where: { recipient_id: a2.person.id } });
+        expect(before).toBeGreaterThan(0);
+        await prisma.person.update({ where: { id: a2.person.id }, data: { holds_it_admin_key: false } });
+        try {
+            expect(await prisma.notification.count({ where: { recipient_id: a2.person.id } })).toBe(before);
+            await run(event({ type: "ticket_created", version: 21, actor_id: rina.person.id, actor_role: "requester", assignee_id: null }));
+            expect(await prisma.notification.count({ where: { recipient_id: a2.person.id } })).toBe(before);
+        } finally {
+            await prisma.person.update({ where: { id: a2.person.id }, data: { holds_it_admin_key: true } });
+        }
+    });
+
     it("writes nothing and runs no insert when the actor is the only recipient", async () => {
         const before = (await rows()).length;
         await run(event({ type: "ticket_resolved", version: 11, actor_id: rina.person.id, actor_role: "requester" }));
