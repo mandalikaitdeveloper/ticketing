@@ -24,13 +24,14 @@ export const requirePerm = (key: PermissionKey): MiddlewareHandler<{ Variables: 
  * Checks the derived role of the session, not one key (N5). `requirePerm` lets every is_system account pass and
  * lets a person with two role keys pass. This guard refuses both unless the derived role matches.
  * Chain order on a role route: requirePerm(role key), then requireRole(role).
+ * Takes one or more roles: the session passes when its derived role is any of them (the ticket reader gate, S5 N6).
  */
-export const requireRole = (role: TicketingRole): MiddlewareHandler<{ Variables: { user: RequestUser } }> =>
+export const requireRole = (...roles: [TicketingRole, ...TicketingRole[]]): MiddlewareHandler<{ Variables: { user: RequestUser } }> =>
   async (c, next) => {
     const user = c.get('user');
     const derived = user ? deriveRole({ is_system: user.is_system, permissions: user.perms ?? [] }) : null;
-    if (derived !== role) {
-      throw new ForbiddenError(`Role required: ${role}`);
+    if (derived === null || !roles.includes(derived)) {
+      throw new ForbiddenError(`Role required: ${roles.join(' or ')}`);
     }
     await next();
   };

@@ -170,4 +170,44 @@ describe("requireRole", () => {
         expect(await status({ ...baseUser, perms: [IT_ADMIN] }, "it_admin")).toBe(200);
         expect(await status({ ...baseUser, perms: [REQUESTER] }, "it_admin")).toBe(403);
     });
+
+    describe("with several roles (S5 T10, the ticket reader gate)", () => {
+        function appWithRoles(user: RequestUser | undefined, ...roles: [TicketingRole, ...TicketingRole[]]) {
+            const app = new Hono<{ Variables: { user: RequestUser } }>();
+            app.onError(errorHandler);
+            app.use("*", async (c, next) => {
+                if (user) c.set("user", user);
+                await next();
+            });
+            app.get("/guarded", requireRole(...roles), (c) => c.json({ ok: true }));
+            return app;
+        }
+        const readerStatus = async (user: RequestUser | undefined) =>
+            (await appWithRoles(user, "requester", "it_admin").request("/guarded")).status;
+
+        test("passes a Requester, an IT Admin, and Z (is_system, no key; derived role IT Admin)", async () => {
+            expect(await readerStatus({ ...baseUser, perms: [REQUESTER] })).toBe(200);
+            expect(await readerStatus({ ...baseUser, perms: [IT_ADMIN] })).toBe(200);
+            expect(await readerStatus({ ...baseUser, is_system: true, perms: [] })).toBe(200);
+        });
+
+        test("403 for an IT Staff, for Eka (Requester and IT Staff keys), and for a person with no role key (BR1, AB1)", async () => {
+            expect(await readerStatus({ ...baseUser, perms: [IT_STAFF] })).toBe(403);
+            expect(await readerStatus({ ...baseUser, perms: [REQUESTER, IT_STAFF] })).toBe(403);
+            expect(await readerStatus({ ...baseUser, perms: ["ticketing:activity-log:read"] })).toBe(403);
+        });
+
+        test("403 when no user is set (AB18)", async () => {
+            expect(await readerStatus(undefined)).toBe(403);
+        });
+
+        test("the single-role form still refuses Z (AC68, guard side)", async () => {
+            expect(await status({ ...baseUser, is_system: true, perms: [] }, "requester")).toBe(403);
+        });
+
+        test("it_admin alone passes Z and refuses an IT Staff", async () => {
+            expect((await appWithRoles({ ...baseUser, is_system: true, perms: [] }, "it_admin").request("/guarded")).status).toBe(200);
+            expect((await appWithRoles({ ...baseUser, perms: [IT_STAFF] }, "it_admin").request("/guarded")).status).toBe(403);
+        });
+    });
 });
