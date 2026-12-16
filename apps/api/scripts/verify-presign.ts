@@ -47,16 +47,16 @@ async function main(): Promise<void> {
     const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3, 4]);
     const txt = new TextEncoder().encode("catatan verifikasi");
     const pdf = new TextEncoder().encode("%PDF-1.7 verifikasi");
-    const link = (key: string, kind: "png" | "txt" | "pdf", filename: string) => {
+    const link = async (key: string, kind: "png" | "txt" | "pdf", filename: string): Promise<string> => {
         const map = TICKET_ATTACHMENT_KIND_MAP[kind];
-        return storage.presignGetUrl({ key, contentType: map.content_type, disposition: map.disposition, filename, ttlSec: TTL_SEC }).url;
+        return (await storage.presignGetUrl({ key, contentType: map.content_type, disposition: map.disposition, filename, ttlSec: TTL_SEC })).url;
     };
 
     const checks: Check[] = [
         {
             name: "an inline PNG link answers inline, image/png, and private, no-store (AC37, AC58)",
             run: async () => {
-                const response = await fetch(link(keys.png, "png", "foto.png"));
+                const response = await fetch(await link(keys.png, "png", "foto.png"));
                 if (response.status !== 200) throw new Error(`status ${response.status}`);
                 expectHeader(response, "content-disposition", /^inline/);
                 expectHeader(response, "content-type", "image/png");
@@ -66,7 +66,7 @@ async function main(): Promise<void> {
         {
             name: "a TXT link answers attachment and text/plain (AC54)",
             run: async () => {
-                const response = await fetch(link(keys.txt, "txt", "log.txt"));
+                const response = await fetch(await link(keys.txt, "txt", "log.txt"));
                 if (response.status !== 200) throw new Error(`status ${response.status}`);
                 expectHeader(response, "content-disposition", /^attachment/);
                 expectHeader(response, "content-type", /^text\/plain/);
@@ -75,7 +75,7 @@ async function main(): Promise<void> {
         {
             name: "a PDF link is inline (AC37)",
             run: async () => {
-                const response = await fetch(link(keys.pdf, "pdf", "scan.pdf"));
+                const response = await fetch(await link(keys.pdf, "pdf", "scan.pdf"));
                 if (response.status !== 200) throw new Error(`status ${response.status}`);
                 expectHeader(response, "content-disposition", /^inline/);
                 expectHeader(response, "content-type", "application/pdf");
@@ -85,7 +85,7 @@ async function main(): Promise<void> {
             name: "a link of a deleted object answers 404 (AC59)",
             run: async () => {
                 await storage.putObject(keys.gone, png, "image/png");
-                const url = link(keys.gone, "png", "hilang.png");
+                const url = await link(keys.gone, "png", "hilang.png");
                 await storage.deleteObject(keys.gone);
                 const response = await fetch(url);
                 if (response.status !== 404) throw new Error(`status ${response.status}, expected 404`);
@@ -109,7 +109,7 @@ async function main(): Promise<void> {
         {
             name: `a link works before its expiry (about 55 s of ${TTL_SEC}) and fails after it (about 65 s) (AC55)`,
             run: async () => {
-                const url = link(keys.png, "png", "foto.png");
+                const url = await link(keys.png, "png", "foto.png");
                 const issued = Date.now();
                 await Bun.sleep(Math.max(0, 55_000 - (Date.now() - issued)));
                 const before = await fetch(url);

@@ -1,5 +1,6 @@
+import { GetObjectCommand, S3Client as AwsS3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { S3Client } from "bun";
-import { createHash, createHmac } from "node:crypto";
 import { env } from "../config/env.js";
 import { StorageError } from "./errors.js";
 import { logger } from "./logger.js";
@@ -10,9 +11,9 @@ import { logger } from "./logger.js";
  * (502) with a fixed message, so no provider text leaves the API (E04). A log line holds the object key and the error name,
  * never a file name, a text, or a link (BR21).
  *
- * Presign: `Bun.S3Client.presign()` sets `response-content-type` and `response-content-disposition` but not
- * `response-cache-control`, and ADR 0014 decision 5 forces `private, no-store`. So the link is signed here with AWS
- * Signature V4 query signing (`signGetUrl`), checked against the AWS documentation vector and against Bun's own output.
+ * Put, delete, and list use `Bun.S3Client`. The presigned GET link uses the AWS SDK presigner (`getSignedUrl`), because
+ * `Bun.S3Client.presign()` cannot set `response-cache-control` and ADR 0014 decision 5 forces `private, no-store`.
+ * The SDK signs locally: no network call.
  */
 
 export type StorageConfig = {
@@ -41,61 +42,14 @@ export type ListObjectsPage = { objects: { key: string; last_modified: Date }[];
 const STORAGE_MESSAGE = "Penyimpanan berkas gagal";
 const REQUEST_TIMEOUT_MS = 30_000;
 
-// ---------- SigV4 query signing (no network) ----------
-
-type SignInput = {
-    host: string;
-    protocol: string;
-    /** The path as it is, with a leading slash. Each segment is encoded once (S3 does not encode twice). */
-    path: string;
-    region: string;
-    accessKeyId: string;
-    secretAccessKey: string;
-    expiresInSec: number;
-    now: Date;
-    query?: Record<string, string>;
-};
-
-/** RFC 3986 encoding of AWS: everything except A-Z a-z 0-9 - _ . ~ */
-const awsEncode = (value: string): string =>
-    encodeURIComponent(value).replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
-
-const hmac = (key: string | Buffer, data: string): Buffer => createHmac("sha256", key).update(data).digest();
-
-/**
- * Presigned GET URL, AWS Signature V4 with the signature in the query string.
- * Source: <https://docs.aws.amazon.com/AmazonS3/latest/API/sigv4-query-string-auth.html>. Signed headers: `host` only.
- * The payload is `UNSIGNED-PAYLOAD`. Pure: the time comes from `now`.
- */
-export function signGetUrl(input: SignInput): string {
-    const amzDate = input.now.toISOString().replace(/[:-]|\.\d{3}/g, "");
-    const dateStamp = amzDate.slice(0, 8);
-    const scope = `${dateStamp}/${input.region}/s3/aws4_request`;
-    const params: Record<string, string> = {
-        ...input.query,
-        "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
-        "X-Amz-Credential": `${input.accessKeyId}/${scope}`,
-        "X-Amz-Date": amzDate,
-        "X-Amz-Expires": String(input.expiresInSec),
-        "X-Amz-SignedHeaders": "host",
-    };
-    const canonicalQuery = Object.entries(params)
-        .map(([name, value]) => [awsEncode(name), awsEncode(value)] as const)
-        .sort(([a, av], [b, bv]) => (a === b ? (av < bv ? -1 : av > bv ? 1 : 0) : a < b ? -1 : 1))
-        .map(([name, value]) => `${name}=${value}`)
-        .join("&");
-    const canonicalPath = input.path.split("/").map(awsEncode).join("/");
-    const canonicalRequest = ["GET", canonicalPath, canonicalQuery, `host:${input.host}\n`, "host", "UNSIGNED-PAYLOAD"].join("\n");
-    const stringToSign = ["AWS4-HMAC-SHA256", amzDate, scope, createHash("sha256").update(canonicalRequest).digest("hex")].join("\n");
-    const signingKey = hmac(hmac(hmac(hmac(`AWS4${input.secretAccessKey}`, dateStamp), input.region), "s3"), "aws4_request");
-    const signature = createHmac("sha256", signingKey).update(stringToSign).digest("hex");
-    return `${input.protocol}//${input.host}${canonicalPath}?${canonicalQuery}&X-Amz-Signature=${signature}`;
-}
-
 // ---------- the Content-Disposition value (AB8) ----------
 
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/g;
 const NOT_HEADER_SAFE = /[^A-Za-z0-9._ -]/g;
+
+/** RFC 5987 value encoding: `encodeURIComponent` plus the characters it leaves (`!'()*`). */
+const encodeRfc5987 = (value: string): string =>
+    encodeURIComponent(value).replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
 
 /**
  * `<disposition>; filename="<ASCII fallback>"; filename*=UTF-8''<encoded>` (RFC 6266, RFC 5987).
@@ -110,7 +64,7 @@ function contentDisposition(disposition: string, filename: string, key: string):
     if (extension !== "" && !name.toLowerCase().endsWith(`.${extension}`)) name = `${name}.${extension}`;
     name = name.slice(0, 255);
     const fallback = name.replace(NOT_HEADER_SAFE, "_").replace(/\.{2,}/g, "_");
-    return `${disposition}; filename="${fallback}"; filename*=UTF-8''${awsEncode(name)}`;
+    return `${disposition}; filename="${fallback}"; filename*=UTF-8''${encodeRfc5987(name)}`;
 }
 
 // ---------- the client ----------
@@ -139,7 +93,13 @@ export function createStorage(config: StorageConfig) {
         endpoint: config.endpoint, region: config.region, bucket: config.bucket,
         accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey,
     });
-    const endpoint = new URL(config.endpoint);
+    // Path style: `<endpoint>/<bucket>/<key>`, as for a MinIO or another S3-compatible server. Used to sign links only.
+    const signer = new AwsS3Client({
+        region: config.region,
+        endpoint: config.endpoint,
+        credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+        forcePathStyle: true,
+    });
 
     return {
         async putObject(key: string, bytes: Uint8Array, contentType: string): Promise<void> {
@@ -175,20 +135,25 @@ export function createStorage(config: StorageConfig) {
             }
         },
 
-        /** Offline: no network call. The type, the disposition, and the cache control are forced here, never taken from a request. */
-        presignGetUrl(input: PresignGetInput): PresignedUrl {
+        /**
+         * No network call: the SDK signs locally. The type, the disposition, and the cache control are forced here,
+         * never taken from a request. The lifetime is `ttlSec` or the configured one (`S3_PRESIGNED_TTL_SEC`).
+         */
+        async presignGetUrl(input: PresignGetInput): Promise<PresignedUrl> {
             const ttl = input.ttlSec ?? config.presignedTtlSec;
-            const now = new Date();
-            const url = signGetUrl({
-                host: endpoint.host, protocol: endpoint.protocol, path: `/${config.bucket}/${input.key}`, region: config.region,
-                accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey, expiresInSec: ttl, now,
-                query: {
-                    "response-content-type": input.contentType,
-                    "response-content-disposition": contentDisposition(input.disposition, input.filename, input.key),
-                    "response-cache-control": "private, no-store",
-                },
-            });
-            return { url, expires_at: new Date(now.getTime() + ttl * 1000) };
+            const now = Date.now();
+            const url = await getSignedUrl(
+                signer,
+                new GetObjectCommand({
+                    Bucket: config.bucket,
+                    Key: input.key,
+                    ResponseCacheControl: "private, no-store",
+                    ResponseContentDisposition: contentDisposition(input.disposition, input.filename, input.key),
+                    ResponseContentType: input.contentType,
+                }),
+                { expiresIn: ttl },
+            );
+            return { url, expires_at: new Date(now + ttl * 1000) };
         },
     };
 }
@@ -210,6 +175,6 @@ export function deleteObject(key: string): Promise<void> {
 export function listObjects(input: ListObjectsInput): Promise<ListObjectsPage> {
     return storage().listObjects(input);
 }
-export function presignGetUrl(input: PresignGetInput): PresignedUrl {
+export function presignGetUrl(input: PresignGetInput): Promise<PresignedUrl> {
     return storage().presignGetUrl(input);
 }

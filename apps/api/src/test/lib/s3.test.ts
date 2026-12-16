@@ -1,8 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
-import { S3Client } from "bun";
 import { TICKET_ATTACHMENT_KIND_MAP } from "@ticketing/shared/ticket/ticket.schema";
 import * as s3Lib from "../../lib/s3.js";
-import { createStorage, signGetUrl, type StorageConfig } from "../../lib/s3.js";
+import { createStorage, type StorageConfig } from "../../lib/s3.js";
 import { installFakeStorage } from "../helpers/fake-storage.js";
 
 // T9, ADR 0014: the storage helper. Signing is offline. The wrappers run against a local Bun.serve stub that records requests.
@@ -44,9 +43,9 @@ const parse = (url: string) => new URL(url);
 describe("presignGetUrl (AC37, AC54, AC58, AB8)", () => {
     const storage = () => createStorage(config());
 
-    test.each(["pdf", "jpg", "png", "txt"] as const)("a %s link forces the type, the disposition, no-store, and the TTL", (kind) => {
+    test.each(["pdf", "jpg", "png", "txt"] as const)("a %s link forces the type, the disposition, no-store, and the TTL", async (kind) => {
         const map = TICKET_ATTACHMENT_KIND_MAP[kind];
-        const { url, expires_at } = storage().presignGetUrl({
+        const { url, expires_at } = await storage().presignGetUrl({
             key: `ticket-attachments/abc.${kind}`, contentType: map.content_type, disposition: map.disposition, filename: `scan.${kind}`,
         });
 
@@ -63,21 +62,21 @@ describe("presignGetUrl (AC37, AC54, AC58, AB8)", () => {
         expect(expires_at.getTime()).toBeLessThanOrEqual(Date.now() + 301_000);
     });
 
-    test("the link names the bucket and the key in the path and holds no other address part", () => {
-        const { url } = storage().presignGetUrl({ key: "ticket-attachments/abc.png", contentType: "image/png", disposition: "inline", filename: "a.png" });
+    test("the link names the bucket and the key in the path and holds no other address part", async () => {
+        const { url } = await storage().presignGetUrl({ key: "ticket-attachments/abc.png", contentType: "image/png", disposition: "inline", filename: "a.png" });
 
         expect(parse(url).pathname).toBe("/ticketing-attachments-test/ticket-attachments/abc.png");
         expect(parse(url).origin).toBe(`http://127.0.0.1:${stub.port}`);
     });
 
-    test("a custom TTL reaches X-Amz-Expires", () => {
-        const { url } = storage().presignGetUrl({ key: "ticket-attachments/abc.png", contentType: "image/png", disposition: "inline", filename: "a.png", ttlSec: 60 });
+    test("a custom TTL reaches X-Amz-Expires", async () => {
+        const { url } = await storage().presignGetUrl({ key: "ticket-attachments/abc.png", contentType: "image/png", disposition: "inline", filename: "a.png", ttlSec: 60 });
 
         expect(parse(url).searchParams.get("X-Amz-Expires")).toBe("60");
     });
 
-    test("a non-ASCII name keeps an ASCII fallback and an encoded filename*", () => {
-        const { url } = storage().presignGetUrl({ key: "ticket-attachments/abc.pdf", contentType: "application/pdf", disposition: "inline", filename: "Laporan çöp é.pdf" });
+    test("a non-ASCII name keeps an ASCII fallback and an encoded filename*", async () => {
+        const { url } = await storage().presignGetUrl({ key: "ticket-attachments/abc.pdf", contentType: "application/pdf", disposition: "inline", filename: "Laporan çöp é.pdf" });
 
         const disposition = parse(url).searchParams.get("response-content-disposition") ?? "";
         expect(disposition).toContain('filename="Laporan __p _.pdf"');
@@ -85,9 +84,9 @@ describe("presignGetUrl (AC37, AC54, AC58, AB8)", () => {
         expect(/^[\x20-\x7e]*$/.test(disposition)).toBe(true);
     });
 
-    test("CR, LF, a quote, and ../ in a name give no header split and no path change (AB8)", () => {
+    test("CR, LF, a quote, and ../ in a name give no header split and no path change (AB8)", async () => {
         const evil = 'a\r\nSet-Cookie: x=1"; ../../etc/passwd.png';
-        const { url } = storage().presignGetUrl({ key: "ticket-attachments/abc.png", contentType: "image/png", disposition: "inline", filename: evil });
+        const { url } = await storage().presignGetUrl({ key: "ticket-attachments/abc.png", contentType: "image/png", disposition: "inline", filename: evil });
 
         const link = parse(url);
         const disposition = link.searchParams.get("response-content-disposition") ?? "";
@@ -100,40 +99,37 @@ describe("presignGetUrl (AC37, AC54, AC58, AB8)", () => {
         expect(url).not.toMatch(/%0[dD]|%0[aA]\s*Set-Cookie/);
     });
 
-    test("an empty name becomes a name with the extension of the key", () => {
-        const { url } = storage().presignGetUrl({ key: "ticket-attachments/abc.pdf", contentType: "application/pdf", disposition: "inline", filename: "" });
+    test("an empty name becomes a name with the extension of the key", async () => {
+        const { url } = await storage().presignGetUrl({ key: "ticket-attachments/abc.pdf", contentType: "application/pdf", disposition: "inline", filename: "" });
 
         expect(parse(url).searchParams.get("response-content-disposition")).toContain('filename="lampiran.pdf"');
     });
 });
 
-describe("signGetUrl (SigV4 query signing, no network)", () => {
-    test("matches the AWS documentation vector for a presigned GET", () => {
-        // https://docs.aws.amazon.com/AmazonS3/latest/API/sigv4-query-string-auth.html (examplebucket, test.txt, 86400 seconds)
-        const url = signGetUrl({
-            host: "examplebucket.s3.amazonaws.com", protocol: "https:", path: "/test.txt", region: "us-east-1",
-            accessKeyId: "AKIAIOSFODNN7EXAMPLE", secretAccessKey: "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
-            expiresInSec: 86400, now: new Date("2013-05-24T00:00:00Z"), query: {},
-        });
-
-        expect(parse(url).searchParams.get("X-Amz-Signature")).toBe("aeeed9bbccd4d02ee5c0109b86d86835f995330da4c265957d157751f604d404");
+describe("the link is signed by the AWS SDK presigner (no hand-written signer)", () => {
+    test("the helper exports no signer of its own", () => {
+        expect("signGetUrl" in s3Lib).toBe(false);
     });
 
-    test("gives the same signature as Bun.S3Client.presign for the parameters that Bun can set", () => {
-        const bun = new S3Client({ endpoint: "http://127.0.0.1:9000", region: "us-east-1", bucket: "b-test", accessKeyId: "AK", secretAccessKey: "SK" });
-        const reference = parse(bun.presign("ticket-attachments/x.png", {
-            expiresIn: 300, method: "GET", type: "image/png", contentDisposition: 'inline; filename="a.png"',
-        }));
-        const date = reference.searchParams.get("X-Amz-Date") ?? "";
-        const now = new Date(`${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}T${date.slice(9, 11)}:${date.slice(11, 13)}:${date.slice(13, 15)}Z`);
+    test("the URL is an SDK GetObject URL: SigV4 query auth, x-id=GetObject, signed headers host, path style", async () => {
+        const { url } = await createStorage(config()).presignGetUrl({
+            key: "ticket-attachments/abc.png", contentType: "image/png", disposition: "inline", filename: "a.png",
+        });
 
-        const mine = parse(signGetUrl({
-            host: "127.0.0.1:9000", protocol: "http:", path: "/b-test/ticket-attachments/x.png", region: "us-east-1",
-            accessKeyId: "AK", secretAccessKey: "SK", expiresInSec: 300, now,
-            query: { "response-content-type": "image/png", "response-content-disposition": 'inline; filename="a.png"' },
-        }));
+        const link = parse(url);
+        expect(link.searchParams.get("x-id")).toBe("GetObject");
+        expect(link.searchParams.get("X-Amz-Algorithm")).toBe("AWS4-HMAC-SHA256");
+        expect(link.searchParams.get("X-Amz-SignedHeaders")).toBe("host");
+        expect(link.searchParams.get("X-Amz-Credential")).toStartWith("AKIATESTTESTTEST/");
+        expect(link.pathname).toBe("/ticketing-attachments-test/ticket-attachments/abc.png");
+    });
 
-        expect(mine.searchParams.get("X-Amz-Signature")).toBe(reference.searchParams.get("X-Amz-Signature"));
+    test("the secret key never appears in the URL", async () => {
+        const { url } = await createStorage(config()).presignGetUrl({
+            key: "ticket-attachments/abc.png", contentType: "image/png", disposition: "inline", filename: "a.png",
+        });
+
+        expect(url).not.toContain("secretsecretsecret");
     });
 });
 

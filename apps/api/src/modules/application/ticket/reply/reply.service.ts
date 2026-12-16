@@ -199,7 +199,7 @@ export async function issueAttachmentLink(sub: string, number: number, attachmen
     }, TX_OPTIONS);
 
     const map = TICKET_ATTACHMENT_KIND_MAP[file.kind];
-    const { url, expires_at } = s3.presignGetUrl({
+    const { url, expires_at } = await s3.presignGetUrl({
         key: file.objectKey, contentType: map.content_type, disposition: map.disposition, filename: file.name, ttlSec,
     });
     return { url, expires_at };
