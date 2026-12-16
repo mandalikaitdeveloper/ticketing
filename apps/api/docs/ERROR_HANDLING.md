@@ -1,4 +1,4 @@
-# Error Handling — DRP
+# Error Handling — Ticketing
 
 Sumber kebenaran tunggal untuk error contract BE↔FE. Per-scope doc me-link ke sini — tidak menduplikasi.
 

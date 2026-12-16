@@ -9,7 +9,7 @@ Written text in this repository follows the rules of ASD-STE100 Simplified Techn
 Apply this standard to:
 
 - Documentation, specs, plans, reviews, skills, prompt templates, and README files.
-- API contract text: schema descriptions in `@drp/shared`, the API docs in `apps/api/docs/`, and
+- API contract text: schema descriptions in `@ticketing/shared`, the API docs in `apps/api/docs/`, and
   the Integration API description.
 - UI text, error messages, and code comments.
 - Commit messages and pull request descriptions.
@@ -92,7 +92,7 @@ Before:
 
 After:
 
-1. Copy the API key immediately. The DRP shows the key one time only.
+1. Copy the API key immediately. The Ticketing shows the key one time only.
 2. Store the key in the secret manager of your backend server.
 
 UI text, same rules:

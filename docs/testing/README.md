@@ -45,7 +45,7 @@ bun run test:scripts
 bunx turbo run gate                            # conventions + arch + typecheck per package (+ web logic, shared tests)
 
 # backend (apps/api; needs apps/api/.env.test)
-bun run --cwd apps/api test:setup              # migrate drp_test
+bun run --cwd apps/api test:setup              # migrate ticketing_test
 NODE_ENV=test bun test --serial src/test/<module>/   # affected module, from apps/api
 bun run --cwd apps/api test                    # full serial suite (backend-verify)
 bun run --cwd apps/api test:migration          # migration contracts and query plans

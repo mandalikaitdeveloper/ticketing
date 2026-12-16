@@ -6,7 +6,7 @@ document, automation, and artifact in this repository. Agent workflow details li
 
 ## Use
 
-- Use this repository only to develop, test, deploy, and maintain the authorized DRP system.
+- Use this repository only to develop, test, deploy, and maintain the authorized Ticketing system.
 - Give access to the repository, environments, databases, Redis, object storage, Google
   service accounts, and other third-party services on a least-privilege basis.
 - Do not copy production data, credentials, or secret configuration into issues, pull requests,
@@ -21,7 +21,7 @@ document, automation, and artifact in this repository. Agent workflow details li
 - Write commit messages in Conventional Commits (`docs/ai-development-flow.md` §7).
   `branch-finish` checks them with `scripts/check-commit-msg.ts` before the push.
 - Keep the layer boundaries in the backend and frontend rule catalogs.
-- Add or update tests and docs when behavior, the `@drp/shared` contract, configuration, or the
+- Add or update tests and docs when behavior, the `@ticketing/shared` contract, configuration, or the
   workflow changes.
 - Merge into `main` only through a reviewed pull request, by the manual merge rule below.
 
@@ -108,7 +108,7 @@ integration with a mock without an approved technical reason.
   prefix reach the browser; never put a secret in one.
 - Every new endpoint applies authentication and a permission check (`requirePerm`), and every
   new page gates its actions in the UI (`backend-auth`, `frontend-auth`).
-- Validate all external input with the `@drp/shared` schemas. Do not build SQL from strings or
+- Validate all external input with the `@ticketing/shared` schemas. Do not build SQL from strings or
   render untrusted HTML.
 - Do not claim data isolation between organizations or deployments before an approved design
   adds it (`docs/product-context.md`).
@@ -118,7 +118,7 @@ integration with a mock without an approved technical reason.
 ## Vulnerability reporting
 
 Do not put details of an unfixed vulnerability in a public issue, discussion, or pull request.
-Report it privately to the DRP maintainers, with:
+Report it privately to the Ticketing maintainers, with:
 
 - The affected component and version or commit.
 - Minimal reproduction steps.

@@ -1,4 +1,4 @@
-# Database — DRP
+# Database — Ticketing
 
 The source of truth is `apps/api/prisma/schema.prisma` and the baseline migration in
 `apps/api/prisma/migrations/`. This file is a short map. Details of the auth models are in
@@ -59,7 +59,7 @@ erDiagram
 
 | Prisma model (table) | Purpose | Module |
 |---|---|---|
-| `SsoSession` (`sso_sessions`) | One DRP session per SSO login, with a snapshot of the ID token claims | `auth` |
+| `SsoSession` (`sso_sessions`) | One Ticketing session per SSO login, with a snapshot of the ID token claims | `auth` |
 | `RefreshToken` (`refresh_tokens`) | One row per issued refresh token; rotation by session | `auth` |
 | `LoggingActivity` (`logging_activities`) | Activity log of the app | `activity-log` |
 | `IntegrationClient` (`integration_clients`) | Server-to-server client | `integration-client` |
@@ -73,12 +73,12 @@ erDiagram
 | `IntegrationClientStatus` | `ACTIVE`, `SUSPENDED` |
 | `SsoSessionEndReason` | `LOGOUT`, `BACKCHANNEL`, `REUSE` |
 
-`bun scripts/check-parity.ts --strict` fails when a Prisma enum and its `@drp/shared` list differ.
+`bun scripts/check-parity.ts --strict` fails when a Prisma enum and its `@ticketing/shared` list differ.
 
 ## Conventions
 
 - Table and column names use `snake_case` (`@@map`).
-- DRP has no account table. ERP owns the person (ADR 0007).
+- Ticketing has no account table. ERP owns the person (ADR 0007).
 - Session rows and refresh token rows are deleted 30 days after the session ends or expires.
   A BullMQ Job Scheduler does this daily at 02:00 WIB.
 - A new model starts in `schema.prisma` with a migration. Update this ERD in the same commit.

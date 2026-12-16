@@ -1,6 +1,6 @@
 # Auth — SSO session with ERP-FLAMBOYAN
 
-Status: implemented ([2026-11-17-drp-foundation](../../plans/2026-11-17-drp-foundation.md), branch `refactor/drp-foundation`)
+Status: implemented (`2026-11-17-drp-foundation` (plan in `drp-mwsh`), branch `refactor/drp-foundation`)
 Owner modules: backend `apps/api/src/modules/auth/` (SSO login, callback, refresh, logout,
 back-channel logout, session cleanup), `apps/api/src/modules/application/me/` (`GET /`);
 contract `packages/shared/src/auth/`, `packages/shared/src/me/`; frontend
@@ -8,35 +8,35 @@ contract `packages/shared/src/auth/`, `packages/shared/src/me/`; frontend
 Base path: `/api/auth`, `/api/app/me`
 Decision record: [`0007-drp-foundation`](../../architecture/0007-drp-foundation.md)
 Design: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md)
-Plans: [2026-11-17-drp-foundation](../../plans/2026-11-17-drp-foundation.md)
+Plans: `2026-11-17-drp-foundation` (plan in `drp-mwsh`)
 Provider side: the SSO module docs of ERP-FLAMBOYAN (BR1–BR20), in the ERP repo
 
 ## Purpose
 
-DRP has no login of its own. A user starts a DRP session through the SSO of ERP-FLAMBOYAN
+Ticketing has no login of its own. A user starts a Ticketing session through the SSO of ERP-FLAMBOYAN
 (OpenID Connect, authorization code + PKCE). ERP is the source of truth for the person, the
-division, the Jabatan, and the DRP permissions. DRP keeps a short session with a snapshot of the
+division, the Jabatan, and the Ticketing permissions. Ticketing keeps a short session with a snapshot of the
 ID token claims.
 
 ## Problem and impact
 
-The full discovery is in the plan → `## Discovery`. In short: DRP must not keep passwords or a
-second account list, and an account that ERP suspends must lose DRP access at once.
+The full discovery is in the plan → `## Discovery`. In short: Ticketing must not keep passwords or a
+second account list, and an account that ERP suspends must lose Ticketing access at once.
 
 ## Actors and permissions
 
 | Actor | Can | Permission key | Scope (S05) | Status |
 |---|---|---|---|---|
-| ERP account with `sso:drp:access` | Start a DRP session; open Dashboard and Profil; Keluar | session (ERP checks the key) | own session | implemented |
-| ERP account with an `is_system` Jabatan | Everything in DRP (`is_system` from the ID token, plan Q11) | none (bypass, as `requirePerm`) | own session | implemented |
-| ERP (provider) | End DRP sessions | signed logout token | sessions of the token's `sid` or `sub` | implemented |
+| ERP account with `sso:ticketing:access` | Start a Ticketing session; open Dashboard and Profil; Keluar | session (ERP checks the key) | own session | implemented |
+| ERP account with an `is_system` Jabatan | Everything in Ticketing (`is_system` from the ID token, plan Q11) | none (bypass, as `requirePerm`) | own session | implemented |
+| ERP (provider) | End Ticketing sessions | signed logout token | sessions of the token's `sid` or `sub` | implemented |
 
-The DRP keys (`drp:activity-log:*`, `drp:integration:*`) live in the ERP registry (ERP BR18). The
-DRP copy in `packages/shared/src/rbac/permissions.ts` must list the same keys (plan Weak point 2).
+The Ticketing keys (`ticketing:activity-log:*`, `ticketing:integration:*`) live in the ERP registry (ERP BR18). The
+Ticketing copy in `packages/shared/src/rbac/permissions.ts` must list the same keys (plan Weak point 2).
 
 ## Scope
 
-- In: SSO login, callback, refresh, logout to DRP and ERP, back-channel logout, 12 h session
+- In: SSO login, callback, refresh, logout to Ticketing and ERP, back-channel logout, 12 h session
   limit, session cleanup, `GET /api/app/me`, the dashboard greeting, the read-only profile.
 - Out: password login, local accounts, local roles, profile edit, a session list screen.
 
@@ -47,10 +47,10 @@ The plan IDs are the source; this table keeps the rules of this module.
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
 | BR1 | A session starts only through ERP SSO with PKCE `S256`, `state`, and `nonce`; a short-lived login cookie binds the `state` to the browser; the client secret stays on the server (plan BR10) | RFC 9700 §2.1, §4.7 | service | implemented |
-| BR2 | DRP accepts an ID token only when the ERP JWKS verifies it and `iss`, `aud`, `exp`, `nonce` match (plan BR11) | OIDC Core §3.1.3.7 | service | implemented |
+| BR2 | Ticketing accepts an ID token only when the ERP JWKS verifies it and `iss`, `aud`, `exp`, `nonce` match (plan BR11) | OIDC Core §3.1.3.7 | service | implemented |
 | BR3 | The session takes identity, `is_system`, and permissions from the ID token only (plan BR12) | plan Q11, Q13 | service | implemented |
 | BR4 | A valid ERP logout token ends every session of its `sid`, or of its `sub` without `sid` (plan BR14) | Back-Channel Logout 1.0 | service | implemented |
-| BR5 | "Keluar" ends the DRP session and the ERP session (plan BR18) | RP-Initiated Logout 1.0 | service + web | implemented |
+| BR5 | "Keluar" ends the Ticketing session and the ERP session (plan BR18) | RP-Initiated Logout 1.0 | service + web | implemented |
 | BR6 | A session lasts at most 12 hours from login (plan BR19) | plan D3 | service | implemented |
 | BR7 | `return_to` is kept only when it is a same-origin path: it starts with `/`, its second character is not `/` or `\`, it has no `\`, no control character, and no scheme after percent-decoding, and `new URL(return_to, WEB_APP_URL).origin` equals the `WEB_APP_URL` origin; anything else becomes `/` | S26; OWASP Unvalidated Redirects | service | implemented |
 | BR8 | Every SSO login writes `LOGIN`; every logout by the user (Keluar) or by ERP (back-channel) writes `LOGOUT`. A session that ends by refresh-token reuse or by its 12 h limit writes no row (no actor action) | plan BR6; QA Q2 | service | implemented |
@@ -68,10 +68,10 @@ The plan ACs are the source. Screen per AC:
 | plan AC16, AC17 | BR3 | `is_system` opens all; one key gives only that key | `/me`, kept screens | route test |
 | plan AC18 | BR1 | ERP `access_denied` → no session, access message | `/auth/sso-error` | route test |
 | plan AC19, AC20, AC30–AC32 | BR4 | logout token ends its `sid` only, or every session of its `sub` without `sid`; a bad signature, a `nonce`, a missing `events`, a wrong `iss` or `aud`, or a replayed `jti` ends nothing | – | route test |
-| plan AC24, AC25 | BR5 | Keluar → DRP session ends, browser to ERP end-session, then signed-out page | user menu, `/auth/signed-out` | route test + QA black box |
+| plan AC24, AC25 | BR5 | Keluar → Ticketing session ends, browser to ERP end-session, then signed-out page | user menu, `/auth/signed-out` | route test + QA black box |
 | plan AC26 | BR6 | refresh after 12 h 1 min → 401, new SSO login | – | service test |
 | AC1 | BR7 | Given `return_to` is `//evil.example`, `/\evil.example`, `/%5Cevil.example`, `/%2F%2Fevil.example`, or `https://evil.example`, when the callback succeeds, then the browser goes to `/` | – | route test |
-| AC5 | BR1 | Given a callback that ends with `access_denied`, a `state` mismatch, a missing login record, or a provider error, when DRP answers, then the response clears `SSO-LOGIN` (`Max-Age=0`, `Path=/api/auth/sso`) and its Redis record is gone | – | route test |
+| AC5 | BR1 | Given a callback that ends with `access_denied`, a `state` mismatch, a missing login record, or a provider error, when Ticketing answers, then the response clears `SSO-LOGIN` (`Max-Age=0`, `Path=/api/auth/sso`) and its Redis record is gone | – | route test |
 | AC4 | BR7 | Given `return_to=/integration-client?status=ACTIVE`, when the callback succeeds, then the browser goes to that path | – | route test |
 | AC2 | BR8 | Given a successful callback for `dev@erp`, when the session starts, then one `LoggingActivity` row `LOGIN` for `dev@erp` exists | – | route test |
 | AC3 | BR9 | Given a session ended 31 days ago and one ended 29 days ago, when the cleanup job runs, then only the first is deleted | – | job test |
@@ -101,7 +101,7 @@ The plan ACs are the source. Screen per AC:
 | S15 | Rate limit per IP on `/api/auth/sso/login`, `/api/auth/sso/callback`, and `/api/auth/sso/backchannel-logout`; per IP and per session on `/api/auth/refresh` (no account exists; the session is the account-level key) | abuse-prone endpoints |
 | S26 | Redirects go only to `WEB_APP_URL` paths (BR7) or the ERP URLs from config and discovery | open redirect |
 | FS02, FS07 | Refresh cookie keeps `HttpOnly`, `SameSite=Strict`, `Path=/api/auth`, `Secure` in production (`apps/api/src/modules/auth/auth.controller.ts:14-21`); the login cookie is `SameSite=Lax` because it must reach the cross-site callback | token storage |
-| H06 | Breaking contract change accepted | DRP is a new product with no client |
+| H06 | Breaking contract change accepted | Ticketing is a new product with no client |
 
 ## Coverage
 

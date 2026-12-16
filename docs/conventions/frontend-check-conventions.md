@@ -15,7 +15,7 @@ Exit code 1 if any `error`-severity violation; `warn` never fails.
 | F002 | error | Hooks calling `useMutation` must be named `useForm*`/`useAction*` |
 | F003 | warn | Component files ≤ 400 lines |
 | F004 | error | `useMutation` call has explicit type generic |
-| F005 | warn | No local schema mirror (import from `@drp/shared`) — tracks SP4 migration |
+| F005 | warn | No local schema mirror (import from `@ticketing/shared`) — tracks SP4 migration |
 | F006 | warn  | Exported function return type uses `unknown` — use specific DTO/interface instead |
 | F007 | error | No `z.coerce.*` in production source |
 | F008 | error | A table column with a renderer `header` (arrow function, function expression, or helper call) sets `meta.label`; a spread object that replaces `header` counts as a column; an empty string `header` needs the label too; group columns and the `select` column are exempt |

@@ -1,6 +1,6 @@
 # 0011 Ticketing foundation (rename from the DRP foundation)
 
-Status: Proposed (2026-12-16, branch `refactor/rename-drp-to-ticketing`). Supersedes the naming
+Status: Accepted (2026-12-16, branch `refactor/rename-drp-to-ticketing`, plan approved at `cd2ea18`). Supersedes the naming
 parts of 0007 (package scope, permission prefix, cookie names, client id) and its statement that a
 new permission key needs an ERP release: ERP now takes the keys from a manifest file (ERP ADR 0006,
 items 10–13). The ERP SSO login model of 0007 stays.

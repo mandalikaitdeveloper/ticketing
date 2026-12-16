@@ -1,8 +1,8 @@
-# DRP — API
+# Ticketing — API
 
-Backend of DRP (Distribution Requirements Planning), a satellite app of ERP-FLAMBOYAN. A stateless
+Backend of Ticketing (the IT service desk web app), a satellite app of ERP-FLAMBOYAN. A stateless
 REST API on Bun, Hono, and Prisma. Users sign in only through the SSO of ERP-FLAMBOYAN (OpenID
-Connect). ERP owns people, divisions, Jabatan, and the DRP permission keys (`docs/architecture/0007-drp-foundation.md`).
+Connect). ERP owns people, divisions, Jabatan, and the Ticketing permission keys (`docs/architecture/0007-drp-foundation.md`, renamed by `docs/architecture/0011-ticketing-foundation.md`).
 
 ## Features
 
@@ -22,7 +22,7 @@ Connect). ERP owns people, divisions, Jabatan, and the DRP permission keys (`doc
 | ORM | [Prisma](https://www.prisma.io) 7 with `@prisma/adapter-pg` |
 | Database | PostgreSQL 14 or later |
 | Cache and queue | Redis 7 or later, BullMQ |
-| Validation | [Zod](https://zod.dev) 4, schemas in `@drp/shared` |
+| Validation | [Zod](https://zod.dev) 4, schemas in `@ticketing/shared` |
 | Auth | `openid-client` (OIDC client of ERP), PASETO v3.local |
 
 ## Quick start
@@ -36,10 +36,9 @@ Run every command from the monorepo root. `AGENTS.md` → Local setup has the fu
 5. Migrate the database: `(cd apps/api && bunx prisma migrate deploy && bunx prisma generate)`.
 6. Start the API and the worker: `bun run --cwd apps/api dev`. The API listens on `http://localhost:4000`.
 
-A session needs a running ERP-FLAMBOYAN with the SSO client `drp`. DRP has no local login and no seed.
+A session needs a running ERP-FLAMBOYAN with the SSO client `ticketing`. Ticketing has no local login and no seed.
 
-Set the optional backend variables `ERP_INTEGRATION_BASE_URL` and `ERP_INTEGRATION_API_KEY` to enable catalog reads.
-Use a scoped ERP key. See the [finished goods local trial](../../docs/modules/finished-goods/flow.md#local-trial).
+Ticketing calls no ERP Integration API: the catalog modules and `ERP_INTEGRATION_*` of the DRP foundation are removed (ADR 0011).
 
 ## Project structure
 
@@ -49,7 +48,7 @@ src/
 ├── lib/           # business-agnostic helpers (paseto, errors, api.response, logger)
 ├── middleware/    # authenticate, requirePerm, rate limit, error handler
 ├── modules/
-│   ├── application/   # activity-log, finished-goods, integration-client, me
+│   ├── application/   # activity-log, integration-client, me
 │   ├── auth/          # SSO session: login, callback, refresh, logout, back-channel logout
 │   └── integration/   # server-to-server integration API (auth only)
 ├── queues/        # shared BullMQ processors

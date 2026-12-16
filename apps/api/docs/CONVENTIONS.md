@@ -1,4 +1,4 @@
-# API Conventions — DRP
+# API Conventions — Ticketing
 
 Dokumen ini adalah sumber kebenaran tunggal untuk konvensi boundary BE↔FE. Setiap scope doc me-link ke sini — tidak menduplikasi isi.
 
@@ -26,7 +26,7 @@ Endpoint SSO (`/api/auth/sso/login`, `/callback`, `/backchannel-logout`) adalah 
 |---|---|
 | Prisma / Postgres | `snake_case` |
 | Response API (JSON) | `snake_case` — sesuai Zod DTO, **tidak di-convert ke camelCase** |
-| FE — shared Zod contract | `snake_case` — import langsung dari `@drp/shared`, tidak membuat mirror atau auto-transform |
+| FE — shared Zod contract | `snake_case` — import langsung dari `@ticketing/shared`, tidak membuat mirror atau auto-transform |
 
 > FE yang menggunakan TanStack Query menerima `snake_case` langsung dari API. Tidak ada transform layer.
 
@@ -70,7 +70,7 @@ Kolom yang boleh di-sort di-whitelist via `z.enum` di schema — tidak menerima 
 ## Tanggal & Waktu
 
 - Server simpan dan kembalikan **UTC ISO 8601** (contoh: `"2026-06-17T07:00:00.000Z"`).
-- FE dan shared schema gunakan `zDate` dari `@drp/shared/lib/boundary` saat parse
+- FE dan shared schema gunakan `zDate` dari `@ticketing/shared/lib/boundary` saat parse
   response tanggal. `z.coerce.*` dilarang di production TS/TSX; helper boundary
   ini menerima ISO string tervalidasi atau `Date` native dan menghasilkan `Date`.
 - Tampilkan ke user dalam **WIB (UTC+7)** — transformasi di UI layer.
@@ -92,9 +92,9 @@ Kolom yang boleh di-sort di-whitelist via `z.enum` di schema — tidak menerima 
 Lihat [`docs/modules/auth/README.md`](../../../docs/modules/auth/README.md) untuk sesi SSO dengan ERP-FLAMBOYAN.
 
 Ringkasan:
-- DRP tidak punya login sendiri. Sesi dimulai lewat SSO ERP (`GET /api/auth/sso/login`).
+- Ticketing tidak punya login sendiri. Sesi dimulai lewat SSO ERP (`GET /api/auth/sso/login`).
 - Access token: `Authorization: Bearer <token>` (15 menit). `authenticate` juga memeriksa sesi (cache 30 detik).
-- Refresh token: httpOnly cookie `DRP-REFRESH-TOKEN`, hanya di cookie, rotation aktif. Sesi maksimal 12 jam.
+- Refresh token: httpOnly cookie `TICKETING-REFRESH-TOKEN`, hanya di cookie, rotation aktif. Sesi maksimal 12 jam.
 - 401 → FE refresh sekali → retry; refresh gagal → browser ke SSO login dengan `return_to`
 - Tidak ada CSRF middleware — defense via `SameSite=Strict` + Origin allowlist
 

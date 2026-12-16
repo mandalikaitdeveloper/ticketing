@@ -107,7 +107,7 @@ two tiers, choose the higher one and say why.
 |---|---|---|---|---|---|
 | **Fast** | Small, reversible change in one module or feature folder, with none of the triggers in `AGENTS.md` → Fast path | The `## Design` section of the plan mini, at most 10 lines, with its `Coverage:` line | Plan mini (`templates/plan-mini.md`): brief, design, 1–3 tasks | None | Fast security check when production source changes (§2.1); `backend-verify` / `frontend-verify`; the job's reviewer (§2.0) |
 | **Standard** | One track (backend only or frontend only) and one module. Allowed triggers: Prisma migration, new endpoint, new route, form, or action, new permission key, a transaction or data-integrity change inside the module | `feature-discovery` to Ready, then the delta in the touched files of `docs/modules/<module>/` | Full plan (`templates/plan.md`) | One combined DESIGN+PLAN review | Security review of the track, one whole-branch CODE review (cap 2), then verify |
-| **Full** | Both tracks, a new module, a new or changed `@drp/shared` contract used by both apps, cross-module behavior, a destructive data operation, an unclear business rule, a breaking contract change, or an open decision from `AGENTS.md` | `feature-discovery` to Ready, then the complete `docs/modules/<module>/` | Full plan | DESIGN review, then PLAN review | Contract lock, then security and code review per track, then verify |
+| **Full** | Both tracks, a new module, a new or changed `@ticketing/shared` contract used by both apps, cross-module behavior, a destructive data operation, an unclear business rule, a breaking contract change, or an open decision from `AGENTS.md` | `feature-discovery` to Ready, then the complete `docs/modules/<module>/` | Full plan | DESIGN review, then PLAN review | Contract lock, then security and code review per track, then verify |
 | **Bug** | Unexpected behavior | The bug report in the plan mini: symptom, repro, expected result with its source (the user confirms it when no doc or test states it), root cause, fix | Plan mini with the failing test as T1 | None | Security and code review (`bug-fix` §7); escalate to Standard or Full when the fix hits their triggers |
 
 A plan mini with a fourth task or a second track escalates the tier (§2.0 rule 4). Every tier
@@ -140,9 +140,9 @@ The Fast tier has no code review gate.
 
 This flow has no §2.2. Other documents cite §2.3, so the number stays.
 
-Not applicable. The DRP platform existed before this flow: `apps/api`, `apps/web`,
+Not applicable. The Ticketing platform existed before this flow: `apps/api`, `apps/web`,
 `packages/shared`, the root workspace, and CI (`.github/workflows/sop-gate.yml`) are in place.
-The first plan under this flow starts at phase 0 (§3). DRP starts clean: the plans, specs, and
+The first plan under this flow starts at phase 0 (§3). Ticketing starts clean: the plans, specs, and
 reviews of the ERP snapshot are removed (`docs/architecture/0007-drp-foundation.md`).
 
 ## 3. Phases and skills
@@ -154,7 +154,7 @@ reviews of the ERP snapshot are removed (`docs/architecture/0007-drp-foundation.
 | 1 | Design (every tier, depth per §2) | Standard, Full: `feature-design` + `module-documentation`. Fast, Bug: `feature-plan` → plan mini (`bug-fix` §2–§4 first for Bug) | Standard, Full: `docs/modules/<module>/`; with screens, `ui.md` first, then `api.md`, `data.md`, `flow.md`. Fast, Bug: the plan mini's `## Design` | Design written; doc review done (Standard, Full) |
 | 2 | Plan (every tier) | `feature-plan` | `docs/plans/YYYY-MM-DD-<topic>.md` (plan mini for Fast and Bug) | Standard, Full: the user approves the start bundle (§5). Fast, Bug: the user answers the Plan stop (§5) |
 | 3 | Context | `feature-context-load` | Context message per track | Contract found |
-| 4 | Contract lock (Full with a frontend track) | `backend-dev-flow` → layer skills | Contract commit SHA | Prisma migration applied when the schema changes (else the inspected model is recorded, §6.2 step 1), `@drp/shared` gate and the API and web type checks pass |
+| 4 | Contract lock (Full with a frontend track) | `backend-dev-flow` → layer skills | Contract commit SHA | Prisma migration applied when the schema changes (else the inspected model is recorded, §6.2 step 1), `@ticketing/shared` gate and the API and web type checks pass |
 | 5 | Build | `feature-execute` → `backend-dev-flow` / `frontend-dev-flow` | One commit per task | Each task's `Verification` passes |
 | 6 | Gates | `backend-security-review`, `backend-code-review`, `frontend-security-review`, `frontend-code-review` | Findings with dispositions | Every finding has a disposition; CODE review `APPROVED` (§5: no user stop unless a blocker) |
 | 6.5 | QA final review (team mode; solo when `docs/qa/README.md` requires it) | `QA` position, `docs/qa/README.md`; `orchestrator` O7b | `docs/qa/<YYYY-MM-DD>-<topic>.md`: black box and white box rows, findings, sign-off | Result PASS, no high or medium finding open. Solo: `PENDING (user black box sign-off)` is allowed until the end stop (`docs/qa/README.md`) |
@@ -300,10 +300,10 @@ The mode question: `Execution mode? 1 = Full execution, 2 = Step-by-step.`
 
 ### 6.2 Contract lock
 
-The frontend track types against the `@drp/shared` schemas and DTOs, and calls the API with
+The frontend track types against the `@ticketing/shared` schemas and DTOs, and calls the API with
 `apiFetch` (`apps/web/src/lib/api.ts`), the standard transport. A new endpoint is not in
 `AppType` until the `be` track registers its route, so the typed Hono client
-(`apps/web/src/lib/api-client.ts`, `hc<AppType>` from `@drp/api/client`) can call it only after
+(`apps/web/src/lib/api-client.ts`, `hc<AppType>` from `@ticketing/api/client`) can call it only after
 that route merges. The frontend track starts only after the contract exists. The frontend
 does not need a running API or a finished backend service to start.
 
@@ -326,7 +326,7 @@ The contract owner is the `ARC` position in team mode and the `Main executor` in
    and `requirePerm(...)`. The route types reach the web app through `apps/api/src/rpc.ts`
    when the route is registered.
 4. Run, from the repo root: `bun run --cwd packages/shared gate`, `bun run check:parity`, and
-   `bunx turbo run typecheck --filter=@drp/api --filter=@drp/web`. Solo mode: all green. Team
+   `bunx turbo run typecheck --filter=@ticketing/api --filter=@ticketing/web`. Solo mode: all green. Team
    mode: `ARC` cannot fix callers in BE- or FE-owned paths. A type error is allowed only in a
    caller file that the hand-off lists, with its error. The owning track fixes it first.
 5. Commit. The commit SHA is the contract SHA. Record it in the plan.
@@ -362,8 +362,8 @@ The API reads `apps/api/.env`. Under `NODE_ENV=test`, `bun test` also loads `app
 
 | Resource | Rule |
 |---|---|
-| Postgres | One development database (`.env`) and one test database (`.env.test`) per worktree, and the two `DATABASE_URL` values differ. A track worktree never points `.env` at the developer's own development database (`orchestrator` O5). Migrations run only against these databases. The test database name must contain `_test`: `assertCurrentTestEnvironment()` (`apps/api/src/test/test-environment.ts`) refuses any other name and the development database. The main checkout tests use `drp_test`; a track worktree uses its own, for example `drp_test_be`. Before any data step, name the target database (dev, test, or production) and confirm it (L023) |
-| Prisma CLI | `prisma.config.ts` loads only `.env`, not `.env.test`. Pass the test `DATABASE_URL` inline to every Prisma CLI command for a test database. `bun run test:setup` always migrates `drp_test`; a track worktree runs `DATABASE_URL=<its test url> bunx prisma migrate deploy` from `apps/api` instead |
+| Postgres | One development database (`.env`) and one test database (`.env.test`) per worktree, and the two `DATABASE_URL` values differ. A track worktree never points `.env` at the developer's own development database (`orchestrator` O5). Migrations run only against these databases. The test database name must contain `_test`: `assertCurrentTestEnvironment()` (`apps/api/src/test/test-environment.ts`) refuses any other name and the development database. The main checkout tests use `ticketing_test`; a track worktree uses its own, for example `ticketing_test_be`. Before any data step, name the target database (dev, test, or production) and confirm it (L023) |
+| Prisma CLI | `prisma.config.ts` loads only `.env`, not `.env.test`. Pass the test `DATABASE_URL` inline to every Prisma CLI command for a test database. `bun run test:setup` always migrates `ticketing_test`; a track worktree runs `DATABASE_URL=<its test url> bunx prisma migrate deploy` from `apps/api` instead |
 | Redis | One database index per worktree in `REDIS_DB` (`REDIS_HOST`, `REDIS_PORT` stay the same). The test guard refuses a test `REDIS_DB` equal to the development `REDIS_DB` in `apps/api/.env`, because `flushRedis()` clears it. The main checkout uses its `.env` value for development and 2 for tests; track worktrees use 3 and up, one each. Under `NODE_ENV=test`, BullMQ queue names get the `test-` prefix (`src/config/queue.ts`) |
 | One runner per pair | One test runner at a time per Postgres database and Redis index pair. `src/test/setup.ts` resets both before and after the run. Record the owner and the command in the plan ledger before the run starts. Stop the runner and its child processes before you start a new one |
 | Ports | API `PORT` in `apps/api/.env` (default 4000). Web `vite dev --port 4001` (`apps/web/package.json`). The Vite proxy in `apps/web/vite.config.ts` always targets `http://localhost:4000`, so only one worktree at a time can do a browser check through the proxy |
@@ -516,7 +516,7 @@ step). Do not add, install, or require a hook. Each check runs as an explicit st
 - One question per message during design.
 - Full code in the plan.
 - A frontend task before the contract SHA exists.
-- A local frontend wire schema that copies an `@drp/shared` schema.
+- A local frontend wire schema that copies an `@ticketing/shared` schema.
 - Two agents in one checkout on different branches.
 - Two test runners on one Postgres database and Redis index pair.
 - A coordinator that edits worker code.

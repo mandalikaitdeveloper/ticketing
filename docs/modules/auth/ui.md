@@ -2,17 +2,17 @@
 
 Design rules: `docs/DESIGN.md`. Feature code: `apps/web/src/features/auth/`, `apps/web/src/features/me/`.
 Routes: `apps/web/src/app/(auth)/`, `apps/web/src/app/(application)/index.tsx`,
-`apps/web/src/app/(application)/me/`. QA report: `docs/qa/<YYYY-MM-DD>-drp-foundation.md`.
+`apps/web/src/app/(application)/me/`. QA report of the DRP foundation: `docs/qa/<YYYY-MM-DD>-drp-foundation.md` (in `drp-mwsh`).
 
-DRP has no login form. ERP-FLAMBOYAN shows the login (`api.md` → Login). The screens below are
-the DRP side of the SSO session, the dashboard, and the profile. The activity log and
+Ticketing has no login form. ERP-FLAMBOYAN shows the login (`api.md` → Login). The screens below are
+the Ticketing side of the SSO session, the dashboard, and the profile. The activity log and
 integration client screens keep their layout; only their permission keys change (plan, ADR 0007).
 
 ## Screen flow
 
 ```mermaid
 flowchart LR
-  any["Any DRP route, no session"] -->|"guard"| erp["ERP login / authorize (ERP web)"]
+  any["Any Ticketing route, no session"] -->|"guard"| erp["ERP login / authorize (ERP web)"]
   erp -->|"code"| cb["/api/auth/sso/callback"]
   cb -->|"session started"| dash["/ Dashboard"]
   cb -->|"refused or invalid"| err["/auth/sso-error"]
@@ -42,14 +42,14 @@ enter (plan BR13).
 
 ### Dashboard `/`
 
-Floorplan: initial page (one greeting, no list, no KPI; plan BR9). Task: every DRP user lands
+Floorplan: initial page (one greeting, no list, no KPI; plan BR9). Task: every Ticketing user lands
 here after login, many times a day.
 
 ```wireframe
 Sidebar @sidebar | Dashboard @primary
 Ringkasan @muted
 Dashboard
-Selamat datang di DRP · per 17 November 2026 @muted
+Selamat datang di Ticketing · per 17 November 2026 @muted
 ```
 
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
@@ -93,7 +93,7 @@ Floorplan: message page (centered card, no sidebar, `(auth)` layout).
 
 ```wireframe
 Card: Anda sudah keluar
-Sesi DRP dan ERP Anda sudah berakhir. @muted
+Sesi Ticketing dan ERP Anda sudah berakhir. @muted
 Masuk lagi @primary
 ```
 
@@ -107,29 +107,29 @@ Floorplan: message page. The `reason` search param picks the text; an unknown va
 generic text.
 
 ```wireframe
-Card: Tidak bisa masuk ke DRP
+Card: Tidak bisa masuk ke Ticketing
 <text by reason> @muted
 Coba lagi @primary
 ```
 
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Message | `reason`: `access_denied` → "Akun Anda tidak punya akses ke DRP. Hubungi admin ERP."; `invalid_request` → "Permintaan masuk tidak valid atau sudah kedaluwarsa. Coba lagi."; `provider_error` → "ERP tidak bisa dihubungi. Coba lagi beberapa saat lagi." | – | none | AC12, AC13, AC14, AC15, AC18 |
+| Message | `reason`: `access_denied` → "Akun Anda tidak punya akses ke Ticketing. Hubungi admin ERP."; `invalid_request` → "Permintaan masuk tidak valid atau sudah kedaluwarsa. Coba lagi."; `provider_error` → "ERP tidak bisa dihubungi. Coba lagi beberapa saat lagi." | – | none | AC12, AC13, AC14, AC15, AC18 |
 | Coba lagi | – | browser to `GET /api/auth/sso/login` | none | AC12 |
 
 ## Permission matrix
 
-DRP has no local roles. The columns are ERP Jabatan by the DRP keys they hold. An `is_system`
+Ticketing has no local roles. The columns are ERP Jabatan by the Ticketing keys they hold. An `is_system`
 Jabatan passes every check and is not listed.
 
-| Action (permission) | DRP user (`sso:drp:access` only) | Integration admin (`drp:integration:*`) | Auditor (`drp:activity-log:read`) |
+| Action (permission) | Ticketing user (`sso:ticketing:access` only) | Integration admin (`ticketing:integration:*`) | Auditor (`ticketing:activity-log:read`) |
 |---|---|---|---|
 | open Dashboard and Profil (session) | allow | allow | allow |
 | Keluar (session) | allow | allow | allow |
-| read activity log (`drp:activity-log:read`) | deny | deny | allow |
-| clean activity log (`drp:activity-log:clean`) | deny | deny | deny |
-| read integration clients (`drp:integration:read`) | deny | allow | deny |
-| manage integration clients and keys (`drp:integration:manage`) | deny | allow | deny |
+| read activity log (`ticketing:activity-log:read`) | deny | deny | allow |
+| clean activity log (`ticketing:activity-log:clean`) | deny | deny | deny |
+| read integration clients (`ticketing:integration:read`) | deny | allow | deny |
+| manage integration clients and keys (`ticketing:integration:manage`) | deny | allow | deny |
 
 ## List loading mode (user decision, FD04)
 
@@ -137,7 +137,7 @@ No new list screen. The activity log and integration client lists keep their cur
 
 ## Forms
 
-None. DRP has no profile form and no login form.
+None. Ticketing has no profile form and no login form.
 
 ## States
 

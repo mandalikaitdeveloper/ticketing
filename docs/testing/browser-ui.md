@@ -34,7 +34,7 @@ error/loading/empty untuk data-fetching UI.
 
 ```text
 Route: /activity-log
-Account: staff fixture; drp:activity-log:read
+Account: staff fixture; ticketing:activity-log:read
 Viewports: 390x844, 1024x768, 1440x900
 States: loading, empty, populated, 403 action hidden
 Evidence: screenshot <path> / browser unavailable (reason)

@@ -10,20 +10,21 @@ Ticketing is the IT service desk web app (`docs/product-context.md`). Employees 
 departments ask the IT team for help, and the IT team assigns, works on, and closes each ticket.
 The product rules come from FRM-IT-03. Ticketing is a satellite app of ERP-FLAMBOYAN. Users sign
 in through the SSO of ERP. ERP owns people, divisions, Jabatan, and the Ticketing permission keys
-(`docs/architecture/0007-drp-foundation.md`, to be rewritten for Ticketing). Ticketing has no
+(`docs/architecture/0007-drp-foundation.md`, renamed by `docs/architecture/0011-ticketing-foundation.md`). Ticketing has no
 built-in organization, brand, or tenant. A deployment or an organization that uses Ticketing is
 not the product identity, an authorization scope, or data to hard-code.
 
-The code base is a copy of the DRP foundation (2026-12-16). Until the rename task lands, the
-package names (`@drp/*`), the queue key prefix (`drp`), and the refresh cookie name still use
-`drp`. Use these names as the code has them; do not rename them outside that task.
+The code base is a copy of the DRP foundation (2026-12-16), renamed by ADR 0011: package scope
+`@ticketing/*`, permission prefix `ticketing:`, queue key prefix `ticketing`, cookies
+`TICKETING-REFRESH-TOKEN` and `TICKETING-SSO-LOGIN`. Older records (ADRs 0001–0010, the lessons
+index, review records) keep the DRP names as history.
 
 Bun + Turborepo monorepo with a **Hono backend** (`apps/api`, Bun + Hono 4 + Prisma 7 +
 PostgreSQL + Redis/BullMQ) and a **TanStack Start frontend** (`apps/web`, React 19 + TanStack
 Router + Query). The backend is a **modular monolith organized by feature**. The wire contract
 lives in one place and both apps import it:
-Prisma model → `@drp/shared` Zod schemas, DTOs, and enums (`packages/shared`) → backend
-re-export and `validate(...)` → Hono route types (`apps/api/src/rpc.ts`, `@drp/api/client`) →
+Prisma model → `@ticketing/shared` Zod schemas, DTOs, and enums (`packages/shared`) → backend
+re-export and `validate(...)` → Hono route types (`apps/api/src/rpc.ts`, `@ticketing/api/client`) →
 React. The frontend never declares a local copy of a wire schema.
 
 ## Communication rules
@@ -98,7 +99,7 @@ For Explain or Question to me, docs, specs, plans, skills, code comments, API de
 - `apps/api` — Hono API (`src/server.ts`) and a separate BullMQ worker process (`src/worker.ts`).
 - `apps/web` — TanStack Start app on Vite 8 (`vite dev --port 4001`). File routes in
   `src/app/`, feature logic in `src/features/<module>/`, named like the backend module.
-- `packages/shared` (`@drp/shared`) — canonical Zod schemas, DTOs, enums, and the permission
+- `packages/shared` (`@ticketing/shared`) — canonical Zod schemas, DTOs, enums, and the permission
   registry. The backend re-exports them; the frontend imports them directly.
 
 ```
@@ -138,11 +139,11 @@ For Explain or Question to me, docs, specs, plans, skills, code comments, API de
 | Runtime and tooling      | Bun 1.3.14 (pinned), Turborepo 2.x, TypeScript 7                                                                                                               |
 | HTTP                     | Hono 4 on Bun (CORS, secure headers, compression, and timeout middleware from `hono/*`); `src/lib/validator.ts` → `validate("json"\|"query"\|"param", schema)` |
 | DB                       | PostgreSQL + Prisma 7 (`@prisma/adapter-pg`), migrations in `apps/api/prisma/migrations/`                                                                      |
-| Contract                 | `@drp/shared` Zod 4 schemas and DTOs; Hono RPC types through `@drp/api/client` (`src/rpc.ts`)                                                                  |
+| Contract                 | `@ticketing/shared` Zod 4 schemas and DTOs; Hono RPC types through `@ticketing/api/client` (`src/rpc.ts`)                                                                  |
 | Auth                     | OIDC client of ERP-FLAMBOYAN (`openid-client`, authorization code + PKCE); no local login. PASETO v3.local access token and refresh cookie (`src/lib/paseto.ts`) per 12 h session; permission keys come from the ERP ID token |
 | Errors                   | `AppError` subclasses (`src/lib/errors.ts`), `errorHandler`, `sendSuccess` envelope (`src/lib/api.response.ts`)                                                |
 | Config                   | `envalid` in `src/config/env.ts`                                                                                                                               |
-| Background jobs          | Redis (ioredis) + BullMQ 6 workers in `src/worker.ts`; Job Schedulers for cron work; key prefix `drp` (ADR 0009)                                               |
+| Background jobs          | Redis (ioredis) + BullMQ 6 workers in `src/worker.ts`; Job Schedulers for cron work; key prefix `ticketing` (ADR 0009)                                               |
 | Logging                  | winston (`src/lib/logger.ts`)                                                                                                                                  |
 | Frontend                 | TanStack Start 1.169 + React 19, TanStack Router 1.170, Vite 8, Nitro (nightly)                                                                                |
 | FE data                  | TanStack Query 5.105 (`@tanstack/react-router-ssr-query`); `apiFetch` with refresh-on-401                                                                      |
@@ -179,7 +180,7 @@ QA report in `docs/qa/`. `bun run team:queue --mine` lists the work waiting for 
 ### Fast path
 
 A small, reversible change inside one module with **none** of these triggers: Prisma schema
-or migration, `@drp/shared` contract change, new endpoint, new permission key or RBAC/auth
+or migration, `@ticketing/shared` contract change, new endpoint, new permission key or RBAC/auth
 change, transaction or data-integrity change, new BullMQ queue, cross-module behavior,
 destructive operation, unclear business rule, or a bug with an unknown root cause.
 → Write the plan mini (`feature-plan`, 1–3 tasks), get the Plan stop, change the code, add or
@@ -234,7 +235,7 @@ archunit tests in `apps/api/src/test/arch/`. The most important:
   layers. `src/lib/` never imports `src/modules/`. No cross-feature service import. No import cycles.
 - Wire schemas live only in `packages/shared/src/<module>/`. The backend schema file re-exports
   them; it adds only internal schemas (job payloads, CSV sanitizers). No `z.coerce.*`: use
-  `zQueryNumber`, `zQueryBool`, and `zDate` from `@drp/shared`.
+  `zQueryNumber`, `zQueryBool`, and `zDate` from `@ticketing/shared`.
 - Only the service imports `config/prisma`. Two or more writes in one function use
   `prisma.$transaction`. A single write maps P2002/P2025 through `src/lib/prisma-errors.ts`.
 - No N+1 (no `await` in a loop over rows), no check-then-act race: catch P2002 or use an atomic
@@ -264,7 +265,7 @@ important:
 
 - Feature logic in `src/features/<module>/`; routes in `src/app/(application)/<module>/` are thin.
   Layer direction: schema → service → queries → hooks → components.
-- Wire schemas, DTOs, and enums come from `@drp/shared`. No local mirror. Form-only fields use
+- Wire schemas, DTOs, and enums come from `@ticketing/shared`. No local mirror. Form-only fields use
   `.extend()` in the feature schema file (`<feature>.schema.ts` or `<feature>-form.schema.ts`). No `z.coerce.*`: convert form values before
   `apiFetch`.
 - API calls go through `apiFetch` (`src/lib/api.ts`) in `*.service.ts`. Errors are
@@ -307,7 +308,7 @@ important:
 
 `docs/conventions/testing-policy.md` owns it. Recipes: `docs/testing/README.md`. The short form:
 
-- Backend services and endpoints, `@drp/shared` contracts, frontend logic (service, queries,
+- Backend services and endpoints, `@ticketing/shared` contracts, frontend logic (service, queries,
   hooks), and every bug fix are test-first.
 - Presentation-only UI needs visual evidence, not a new test. Browser/E2E only after the user says yes.
 - Documentation-only or skill-only changes run no build or tests.
@@ -325,7 +326,7 @@ NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/api gate   # conventio
 bun run --cwd packages/shared gate                  # when the contract changed
 bun run --cwd apps/api test                         # serial bun test, needs apps/api/.env.test
 bun run --cwd apps/api test:migration               # when a migration changed (disposable _test DB)
-bun scripts/check-parity.ts --strict                # Prisma enums ↔ @drp/shared, BE ↔ FE modules (as CI)
+bun scripts/check-parity.ts --strict                # Prisma enums ↔ @ticketing/shared, BE ↔ FE modules (as CI)
 git fetch origin main
 bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD  # security scan + evidence file
 bun audit                                           # when dependencies changed
@@ -363,7 +364,7 @@ bun install
 cp apps/api/.env.example apps/api/.env          # fill DATABASE_URL, REDIS_*, PASETO_LOCAL_KEY (64 hex chars)
 # fill ERP_OIDC_* and WEB_APP_URL: Ticketing has no local login, so a session needs ERP-FLAMBOYAN (client id `ticketing`)
 # local dev: ERP_OIDC_REDIRECT_URI=http://localhost:4000/api/auth/sso/callback (the API origin; Vite does not proxy navigations)
-# keep HOSTNAME=127.0.0.1 and REFRESH_COOKIE_NAME=DRP-REFRESH-TOKEN (ERP back-channel uses IPv4; ERP owns REFRESH-TOKEN)
+# keep HOSTNAME=127.0.0.1 and REFRESH_COOKIE_NAME=TICKETING-REFRESH-TOKEN (ERP back-channel uses IPv4; ERP owns REFRESH-TOKEN)
 # create apps/api/.env.test: NODE_ENV=test, DATABASE_URL=.../ticketing_test, REDIS_DB=2 (gitignored)
 (cd apps/api && bunx prisma migrate deploy && bunx prisma generate)   # also after every pull that changes the schema
 bun run --cwd apps/api test:setup               # migrate ticketing_test
@@ -408,7 +409,7 @@ running session keeps the text it loaded first (the 2026-10-20 flow trial ran a 
 | `backend-code-review`      | Review against rule IDs (fixes and loops; stops only for a flow §5 blocker)                                               |
 | `backend-verify`           | Quality gate before "done"                                                                                                    |
 | `frontend-dev-flow`        | Entry point for all frontend work: path choice, layer → skill map, architecture, rule catalog                                 |
-| `frontend-api-client`      | `@drp/shared` DTOs, `apiFetch` services, `ApiClientError`, query options and hooks                                            |
+| `frontend-api-client`      | `@ticketing/shared` DTOs, `apiFetch` services, `ApiClientError`, query options and hooks                                            |
 | `frontend-route`           | File routes under `src/app/`, search params, loaders, invalidation                                                            |
 | `frontend-forms`           | react-hook-form + Zod 4, mutations, server validation, error mapping, dialogs                                                 |
 | `frontend-design`           | Screen design before `frontend-ui`: floorplan, dialog or page, action placement, messages, Indonesian UI wording              |
@@ -434,7 +435,7 @@ These block the parts that depend on them. Ask the user; do not choose silently.
 | List loading mode per screen     | Every new list screen                                                                                          | Ask the user for each screen (paged or infinite); record it in the module's `ui.md`                                                                                         |
 | Dark mode                        | Any dark-mode UI work                                                                                          | A documented target in `docs/DESIGN.md`, not implemented. The UI stays light-only until an approved task updates `styles.css` and `frontend-ui`                             |
 
-Decided: the wire contract is `@drp/shared` Zod schemas imported by both apps; the frontend
+Decided: the wire contract is `@ticketing/shared` Zod schemas imported by both apps; the frontend
 keeps no local wire mirror (`docs/architecture/0001-stack.md`).
 
 Decided: background jobs use **Redis + BullMQ** in a separate worker process

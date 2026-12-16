@@ -1,8 +1,8 @@
 ---
 version: alpha
-name: DRP Operational UI
+name: Ticketing Operational UI
 description: >-
-  Bahasa visual frontend DRP (apps/web) — identitas biru operasional, layout
+  Bahasa visual frontend Ticketing (apps/web) — identitas biru operasional, layout
   padat informasi, flat dengan border jelas, dibangun di atas layer shadcn/ui.
   Token di bawah adalah mirror dari apps/web/src/styles.css (light theme).
 colors:
@@ -158,7 +158,7 @@ components:
     textColor: "{colors.sidebar-accent}"
 ---
 
-# DRP Frontend Design System
+# Ticketing Frontend Design System
 
 > **Status dokumen:** versi pertama, dibuat 2026-10-14 dari inventaris kode
 > `apps/web` pada `main` @ `1b4bbcff`. Format mengikuti spesifikasi
@@ -184,8 +184,8 @@ di code review; **SEBAIKNYA** bersifat advisory.
 
 ## Overview
 
-DRP adalah Distribution Requirements Planning, aplikasi satelit ERP-FLAMBOYAN
-(lihat `docs/product-context.md`). Fondasi DRP berisi Dashboard, Profil,
+Ticketing adalah web layanan IT (service desk), aplikasi satelit ERP-FLAMBOYAN
+(lihat `docs/product-context.md`). Fondasi Ticketing berisi Dashboard, Profil,
 Integrasi API, dan Log Aktivitas. UI-nya alat kerja harian — bukan landing
 page. Karakter visualnya:
 
@@ -199,7 +199,7 @@ page. Karakter visualnya:
 - **shadcn/ui sebagai satu-satunya layer komponen** — semua kontrol interaktif
   berasal dari `apps/web/src/components/ui/` (Radix UI + Tailwind v4 + cva).
 - **Screen patterns adapted from SAP Fiori** — page types, action placement,
-  messages, and wording follow [Screen Patterns](#screen-patterns). DRP
+  messages, and wording follow [Screen Patterns](#screen-patterns). Ticketing
   keeps its own font, palette, and components. Skill: `frontend-design`.
 
 DILARANG menulis nama deployment/organisasi (Mandalika, Flamboyan,
@@ -543,7 +543,7 @@ Page types, action placement, messages, and wording, adapted from the SAP Fiori
 for Web design guidelines (v1.154) to this stack. The skill `frontend-design`
 explains how to apply these rules and holds the detail tables. **MUST** and
 **MUST NOT** block a code review, like WAJIB and DILARANG. **SHOULD** is
-advisory, like SEBAIKNYA. A paragraph marked **DRP** is a project decision that
+advisory, like SEBAIKNYA. A paragraph marked **Ticketing** is a project decision that
 replaces the Fiori rule.
 
 The rules apply to new screens and to screens a change touches. An older
@@ -621,7 +621,7 @@ screen that differs is a Known Deviation.
 ### Actions
 
 - **DS-B01** A page MUST have at most one primary action, counted across header
-  and footer. A dialog has at most one. **DRP:** the save action uses the
+  and footer. A dialog has at most one. **Ticketing:** the save action uses the
   `success` variant and counts as that primary action.
 - **DS-B02** Finishing actions (save, create, cancel) MUST sit in the footer of
   the page or dialog. Other page actions sit in the header at the right. Table
@@ -655,7 +655,7 @@ screen that differs is a Known Deviation.
 
 - **DS-M01** Choose the channel by the situation: success with no reply
   needed → toast; field problem → at the field; page or section status →
-  `Alert`; decision or acknowledgment → dialog. **DRP:** an error that belongs
+  `Alert`; decision or acknowledgment → dialog. **Ticketing:** an error that belongs
   to no field and needs no decision may use the `errorAtom` toast.
 - **DS-M02** MUST NOT confirm success with a dialog. Exception: a dialog that
   shows a value the user must copy once, such as a new API key. MUST NOT use a
@@ -680,7 +680,7 @@ screen that differs is a Known Deviation.
   Keluarkan (link or unsaved line), Buang (unsaved changes), Batal (stop a
   dialog), Tutup (dismiss a message). The finishing action of a create form
   repeats the create verb of its object ("Tambah" or "Buat"); an edit form
-  uses "Simpan". **DRP:** the split of "Buat" and "Tambah" follows the
+  uses "Simpan". **Ticketing:** the split of "Buat" and "Tambah" follows the
   existing screens.
 - **DS-W02** Titles, tabs, menu items (navigation and actions), buttons, field
   labels, and column headers SHOULD use title case. Messages, descriptions,
@@ -863,8 +863,8 @@ Untuk setiap perubahan UI di `apps/web`:
 
 ## Known Deviations
 
-Inventaris kode `refactor/drp-foundation` (dicek ulang 2026-11-17 setelah
-pemotongan DRP; sebelumnya `main` @ `1b4bbcff`, 2026-10-14). Ini utang lama:
+Inventaris kode DRP foundation `refactor/drp-foundation` (dicek ulang 2026-11-17 setelah
+pemotongan Ticketing; sebelumnya `main` @ `1b4bbcff`, 2026-10-14). Ini utang lama:
 jangan ditiru, perbaiki saat file tersebut disentuh, dan jangan menambah yang baru.
 
 | Aturan | Lokasi |

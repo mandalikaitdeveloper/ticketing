@@ -3,16 +3,13 @@
 One folder per module, for the backend and the frontend together. Rules and templates:
 `.agents/skills/module-documentation/`. Product vocabulary: `docs/product-context.md`.
 
-DRP starts clean from `docs/architecture/0007-drp-foundation.md`. A new module, or the next
+Ticketing starts from the DRP foundation (`docs/architecture/0007-drp-foundation.md`), renamed by ADR 0011 (`docs/architecture/0011-ticketing-foundation.md`). A new module, or the next
 change to a kept module, writes `docs/modules/<module>/` with `module-documentation`.
 
 | Module | Status | Purpose | Docs |
 |---|---|---|---|
 | `auth` | implemented | SSO session with ERP-FLAMBOYAN: login, callback, refresh, logout, back-channel logout, `GET /api/app/me` | [`auth/`](auth/README.md) |
-| `finished-goods` | implemented | Read the ERP-FLAMBOYAN finished goods catalog | [`finished-goods/`](finished-goods/README.md) |
-| `warehouse` | implemented | Read the ERP-FLAMBOYAN warehouses (Gudang): list and detail | [`warehouse/`](warehouse/README.md) |
-| `outlet` | implemented | Read the ERP-FLAMBOYAN outlets: list and detail, links to Gudang | [`outlet/`](outlet/README.md) |
-| `fg-grouping` | implemented | Read the ERP-FLAMBOYAN forecast groups (FG Grouping) as a grouped list, ordered by issuance | [`fg-grouping/`](fg-grouping/README.md) |
+| `finished-goods`, `warehouse`, `outlet`, `fg-grouping` | removed | ERP catalog reads of the DRP foundation, removed by ADR 0011 | – |
 
 The foundation modules `activity-log` and `integration-client` are implemented and have no
 module docs yet. Their contract is in `packages/shared/src/` and their routes are in

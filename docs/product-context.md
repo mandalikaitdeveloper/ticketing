@@ -33,7 +33,7 @@ the user's approval first.
 ## Relation To ERP-FLAMBOYAN
 
 ERP-FLAMBOYAN is the source of truth for people, divisions, Jabatan, and the Ticketing
-permissions (`docs/architecture/0007-drp-foundation.md`, to be rewritten for Ticketing).
+permissions (`docs/architecture/0007-drp-foundation.md`, renamed by `docs/architecture/0011-ticketing-foundation.md`).
 
 - Ticketing has no password login, no local account, and no local role.
 - A user starts a Ticketing session through the SSO of ERP-FLAMBOYAN (OpenID Connect,
@@ -107,10 +107,11 @@ authorization, ticket ownership, and every mutation. The IT team does not create
 
 ## Implementation Status
 
-The code base is a copy of the DRP foundation (2026-12-16). Package names, the cookie name, and
-the queue prefix still use `drp` until the rename task lands.
+The code base is a copy of the DRP foundation (2026-12-16), renamed to Ticketing by
+`docs/plans/2026-12-16-rename-drp-to-ticketing.md` (ADR 0011). The four ERP catalog modules of the
+DRP foundation are removed.
 
-### Implemented domains (from the DRP foundation, not yet verified in Ticketing)
+### Implemented domains (from the DRP foundation; renamed and tested in Ticketing, QA report pending)
 
 - Auth: the SSO session with ERP-FLAMBOYAN, token refresh, logout, and back-channel logout
   (`docs/modules/auth/`).

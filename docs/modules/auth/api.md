@@ -1,6 +1,6 @@
 # Auth (SSO session) — API
 
-After the contract lock, the source of truth is `@drp/shared` (`packages/shared/src/auth/`,
+After the contract lock, the source of truth is `@ticketing/shared` (`packages/shared/src/auth/`,
 `packages/shared/src/me/`) and the route files in `apps/api/src/modules/auth/` and
 `apps/api/src/modules/application/me/`. Error envelope: `sendSuccess` / `errorHandler`
 (`apps/api/src/lib/api.response.ts`, `apps/api/src/middleware/error.handler.ts`).
@@ -25,7 +25,7 @@ body and `Cache-Control: no-store` (Back-Channel Logout 1.0 §2.8).
 
 | Cookie | Set by | Attributes | Life |
 |---|---|---|---|
-| `DRP-REFRESH-TOKEN` (default of `REFRESH_COOKIE_NAME`; the env var can change it) | callback, refresh (the token is only in this cookie: no response body carries it and no request body is read for it) | `HttpOnly`, `SameSite=Strict`, `Path=/api/auth`, `Secure` in production, `Domain` = `COOKIE_DOMAIN` in production when set (unchanged, `auth.controller.ts:14-21`) | refresh TTL, never past the session `expires_at` |
+| `TICKETING-REFRESH-TOKEN` (default of `REFRESH_COOKIE_NAME`; the env var can change it) | callback, refresh (the token is only in this cookie: no response body carries it and no request body is read for it) | `HttpOnly`, `SameSite=Strict`, `Path=/api/auth`, `Secure` in production, `Domain` = `COOKIE_DOMAIN` in production when set (unchanged, `auth.controller.ts:14-21`) | refresh TTL, never past the session `expires_at` |
 | `SSO-LOGIN` | login start | `HttpOnly`, `SameSite=Lax` (sent on the top-level GET callback from ERP), `Path=/api/auth/sso`, `Secure` in production; value: random login id (32 bytes) | 600 s; every callback response clears it (`Max-Age=0`, same `Path`, `SameSite`, `Secure`), on success and on every error path, also when the cookie was missing |
 
 In production the browser reaches the API through the web origin (`WEB_APP_URL`, the reverse
@@ -34,27 +34,27 @@ unchanged. In development the Vite `/api` proxy does not forward browser navigat
 answers 404, live E2E finding E1). There the login start and the redirect URI use the API origin
 (`http://localhost:4000/api/auth/sso/callback`). Cookies on `localhost` do not depend on the port,
 so the web on 4001 still sends them to the API on 4000. The refresh cookie is named
-`DRP-REFRESH-TOKEN` by default, because ERP-FLAMBOYAN uses `REFRESH-TOKEN` on the same host (E3). The web shell runs with `ssr: false`, so no SSR
+`TICKETING-REFRESH-TOKEN` by default, because ERP-FLAMBOYAN uses `REFRESH-TOKEN` on the same host (E3). The web shell runs with `ssr: false`, so no SSR
 request forwards cookies. `Strict` on the refresh cookie still works after the cross-site
-callback: the web sends the first refresh with `fetch` from a DRP page, a same-site request.
+callback: the web sends the first refresh with `fetch` from a Ticketing page, a same-site request.
 
-## ERP endpoints that DRP calls
+## ERP endpoints that Ticketing calls
 
 From the ERP discovery document (`ERP_OIDC_ISSUER` + `/.well-known/openid-configuration`):
 `authorization_endpoint` (ERP web page), `token_endpoint` (`client_secret_basic`), `jwks_uri`
 (ES256), and `end_session_endpoint` (added by the companion ERP job, ERP BR20).
 
-## Access token claims (DRP)
+## Access token claims (Ticketing)
 
 `sub` (ERP account id), `email`, `perms` (the session `permissions`), `is_system`, `role`
-(`<division>/<position>` slugs, display only), `fid` (DRP session id). The format stays
+(`<division>/<position>` slugs, display only), `fid` (Ticketing session id). The format stays
 PASETO v3.local (`apps/api/src/lib/paseto.ts`).
 
 ## Error cases
 
 | Where | Result | When | Status |
 |---|---|---|---|
-| callback | `reason=access_denied` | ERP returns `error=access_denied` (no `sso:drp:access`, account not active) | implemented |
+| callback | `reason=access_denied` | ERP returns `error=access_denied` (no `sso:ticketing:access`, account not active) | implemented |
 | callback | `reason=invalid_request` | no login cookie, or its record is unknown, used, or expired; `state` differs from the stored one; `error` other than `access_denied`; ID token fails `iss`, `aud`, `exp`, `nonce`, or signature | implemented |
 | callback | `reason=provider_error` | ERP discovery, token, or JWKS request fails or times out | implemented |
 | backchannel-logout | 400 `invalid_request` | bad signature, wrong `iss` or `aud`, no `events` claim, a `nonce` claim, neither `sid` nor `sub`, replayed `jti` | implemented |
@@ -65,4 +65,4 @@ PASETO v3.local (`apps/api/src/lib/paseto.ts`).
 
 | Date | Change | Breaking (H06) | Plan |
 |---|---|---|---|
-| 2026-11-17 | Remove `POST /api/auth/login` and the password schemas; add the SSO endpoints; `logout` returns `end_session_url`; `GET /api/app/me` returns the session identity | yes (DRP is a new product; no client exists) | [plan](../../plans/2026-11-17-drp-foundation.md) |
+| 2026-11-17 | Remove `POST /api/auth/login` and the password schemas; add the SSO endpoints; `logout` returns `end_session_url`; `GET /api/app/me` returns the session identity | yes (Ticketing is a new product; no client exists) | plan (`2026-11-17-drp-foundation`, plan in `drp-mwsh`) |

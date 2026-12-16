@@ -49,7 +49,7 @@ source text, and its test covers an alias (L075).
 `apps/web` runs the same linter shape with frontend rule **F007** (Zod-import
 `z.coerce.*` forbidden in every production `src/**/*.{ts,tsx}` file, including
 inline schemas in routes/components/helpers and FE-only `.extend()` schemas) — registered in
-`apps/web/scripts/conventions/`. `@drp/shared` (the contract source) is gated by
+`apps/web/scripts/conventions/`. `@ticketing/shared` (the contract source) is gated by
 **R009** in `packages/shared/scripts/conventions/`. All three are `error`
 severity and run inside their package `gate`.
 

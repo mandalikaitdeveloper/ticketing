@@ -31,7 +31,7 @@ Answer these with evidence (`path:line`) before you ask the user anything:
      refresh tokens), `session-cache.ts` (cache of the session check), `chunk.ts`
      (`forEachChunk`), `integration-key.ts` and `integration-auth-registry.ts` (integration
      API keys), `rate-counter.ts`, `logger.ts`, `permissions.ts` (re-export of
-     `@drp/shared/rbac/permissions`), and `utils/` (`GetPagination`);
+     `@ticketing/shared/rbac/permissions`), and `utils/` (`GetPagination`);
    - backend `apps/api/src/middleware/`: `auth.ts` (`authenticate`: token plus session check),
      `permission.ts` (`requirePerm`, `requireAnyPerm`), `rate.limit.ts` (`rateLimiter`),
      `sanitizer`, `origin.ts` (`originGuard`), `error.handler.ts` (`errorHandler`), and for the
@@ -47,7 +47,7 @@ Answer these with evidence (`path:line`) before you ask the user anything:
    - cross-track skills for a repeated feature shape: `import-pipeline`, `export-csv`,
      `print-report`, `sheet-sync`, `file-upload`.
 3. Which permission keys (`packages/shared/src/rbac/permissions.ts`), error codes
-   (`apps/api/src/lib/errors.ts`), and `@drp/shared` schemas and DTOs
+   (`apps/api/src/lib/errors.ts`), and `@ticketing/shared` schemas and DTOs
    (`packages/shared/src/<module>/`) exist that the change must follow.
 4. Which other modules call the code you will change (blast radius). For a Prisma compound key,
    check the model of each call: models share key names. Also search the table name for raw SQL (L082).
@@ -114,7 +114,7 @@ even when two features have the same lines.
 - Backend: feature code stays in `apps/api/src/modules/<area>/<module>/`. Only
   business-agnostic code moves to `apps/api/src/lib/`. `src/lib/**` never imports
   `src/modules/**` (A08, checked by arch rule B1). A service never imports another feature's
-  service (A02, arch S1); share through `src/lib/` or `@drp/shared`.
+  service (A02, arch S1); share through `src/lib/` or `@ticketing/shared`.
 - Contract: a schema shared by the API and the web app goes in `packages/shared`. A helper that
   only one side uses stays on that side.
 - Frontend: feature code stays in `apps/web/src/features/<module>/`. Only business-agnostic

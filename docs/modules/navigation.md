@@ -1,12 +1,12 @@
 # Navigation and menu search
 
-Status: implemented on `refactor/drp-foundation`.
-Plan: [DRP foundation](../plans/2026-11-17-drp-foundation.md) (task T22).
+Status: implemented on the DRP foundation branch `refactor/drp-foundation`; renamed by ADR 0011.
+Plan: DRP foundation (`2026-11-17-drp-foundation`, plan in `drp-mwsh`) (task T22).
 Code: `apps/web/src/components/layout/`. Tests: `apps/web/src/test/layout/`.
 
 ## Purpose and scope
 
-DRP users find every available destination in the sidebar, the user menu, or the menu search.
+Ticketing users find every available destination in the sidebar, the user menu, or the menu search.
 The shell shows destinations that the current session can access. Menu search does not search business
 records, run actions, or store search history. The feature adds no API, permission, or database
 model.
@@ -16,12 +16,8 @@ model.
 | Place | Item | Route | Permission key |
 |---|---|---|---|
 | Sidebar | Dashboard | `/` | none |
-| Sidebar, group "Data master" | Daftar Produk | `/finished-goods` | `drp:finished-goods:read` |
-| Sidebar, group "Data master" | Gudang ([warehouse](warehouse/ui.md#navigation)) | `/warehouse` | `drp:warehouse:read` |
-| Sidebar, group "Data master" | Outlet ([outlet](outlet/ui.md#navigation)) | `/outlet` | `drp:outlet:read` |
-| Sidebar, group "Data master" | FG Grouping ([fg-grouping](fg-grouping/ui.md#permission-matrix)) | `/fg-grouping` | `drp:fg-grouping:read` |
-| Sidebar, group "Administrasi" | Log Aktivitas | `/activity-log` | `drp:activity-log:read` |
-| Sidebar, group "Administrasi" | Integrasi API | `/integration-client` | `drp:integration:read` |
+| Sidebar, group "Administrasi" | Integrasi API | `/integration-client` | `ticketing:integration:read` |
+| Sidebar, group "Administrasi" | Log Aktivitas | `/activity-log` | `ticketing:activity-log:read` |
 | User menu | Profil | `/me` | none |
 | User menu | Keluar | none (ends the session, then goes to ERP) | none |
 

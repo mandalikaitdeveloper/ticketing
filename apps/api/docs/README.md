@@ -1,6 +1,6 @@
-# DRP API Documentation Contract
+# Ticketing API Documentation Contract
 
-This file is the index and the minimum rules for the API contract docs of DRP. It adds to the
+This file is the index and the minimum rules for the API contract docs of Ticketing. It adds to the
 lifecycle in [`docs/ai-development-flow.md`](../../../docs/ai-development-flow.md). It does not
 replace the source code or the executable schema.
 
@@ -22,7 +22,7 @@ apps/api/docs/
 ├── CONVENTIONS.md
 ├── ERROR_HANDLING.md
 ├── DATABASE.md
-└── postman/drp.postman_collection.json
+└── postman/ticketing.postman_collection.json
 ```
 
 Folder names follow the real modules in `apps/api/src/modules/`. The docs stay neutral: a
@@ -63,15 +63,15 @@ built. After that hand-off, backend and frontend can run in parallel.
 | `me` | [`docs/modules/auth/api.md`](../../../docs/modules/auth/api.md) (`GET /api/app/me`) |
 | `activity-log`, `integration-client` | No module docs yet. See the Postman folders and `packages/shared/src/`. |
 
-One Postman collection covers all of DRP:
-[`postman/drp.postman_collection.json`](./postman/drp.postman_collection.json). Add folders to it.
+One Postman collection covers all of Ticketing:
+[`postman/ticketing.postman_collection.json`](./postman/ticketing.postman_collection.json). Add folders to it.
 Do not create a second collection for the same module.
 
 ## Review checklist
 
 - [ ] Path and method match the real route.
 - [ ] Permission and status code come from the middleware and the controller.
-- [ ] Request and response name the real `@drp/shared` schema.
+- [ ] Request and response name the real `@ticketing/shared` schema.
 - [ ] Errors and optimistic-lock behavior come from the code, with no new assumption.
 - [ ] Test paths and verification commands are listed.
 - [ ] Postman holds no credential and no static token.

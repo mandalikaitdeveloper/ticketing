@@ -37,7 +37,7 @@ ada. Assert status HTTP, bukan hanya `body.status`.
 
 ## Shared contract and evidence
 
-Parse response dengan schema dari `@drp/shared`; jangan membuat mirror schema di
+Parse response dengan schema dari `@ticketing/shared`; jangan membuat mirror schema di
 test FE/BE. Untuk setiap test report, simpan command, file test, dependency
 state, hasil fresh/cache, dan failure diagnosis. Test unit service harus memakai
 fixture prefix unik dan cleanup scoped; hindari blanket `deleteMany()`.
