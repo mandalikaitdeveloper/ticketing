@@ -202,13 +202,22 @@ describe("create with files: failure paths (AB12)", () => {
 
     test("a failing delete after a failed insert leaves one orphan_upload row for each key, with the key only", async () => {
         fake.failDelete = true;
+        // A key ends in `<uuid>.png`. A UUID that ends in `a` once made the key contain the file name `a.png` (1 run in 16).
+        // The UUID is fixed so that this case runs every time. The file name holds letters that cannot occur in a hex key.
+        const originalName = "foto-asli-rahasia.png";
+        const uuid = spyOn(crypto, "randomUUID").mockReturnValue("a3444fe5-7876-44b1-8980-19d7dc04258a");
 
-        await withFailingChangeInsert(() => refused(createTicket(rina.sub, createBody(category.id), [upload("a.png", pngBytes())])));
+        try {
+            await withFailingChangeInsert(() => refused(createTicket(rina.sub, createBody(category.id), [upload(originalName, pngBytes())])));
+        } finally {
+            uuid.mockRestore();
+        }
 
         const rows = await prisma.storageCleanup.findMany();
         expect(rows).toHaveLength(1);
         expect(rows[0]).toMatchObject({ reason: "orphan_upload", object_key: fake.puts[0], attempts: 0 });
-        expect(JSON.stringify(rows)).not.toContain("a.png");
+        expect(JSON.stringify(rows)).not.toContain(originalName);
+        expect(JSON.stringify(rows)).not.toContain("rahasia");
     });
 
     test("no storage call runs inside the transaction (D03)", async () => {
