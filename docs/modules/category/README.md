@@ -1,8 +1,8 @@
 # Category
 
-Status: ready (slice S8, branch `feature/ticket-holiday-category`)
-Owner modules: backend `apps/api/src/modules/application/category/`, contract `packages/shared/src/category/`, frontend `apps/web/src/features/category/` (provisional until `feature-design`)
-Base path: decided by `feature-design`
+Status: designed (slice S8, branch `feature/ticket-holiday-category`)
+Owner modules: backend `apps/api/src/modules/application/category/`, contract `packages/shared/src/category/`, frontend `apps/web/src/features/category/` 
+Base path: `/api/app/categories` (web route `/category`). Design: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md)
 Plans: none yet
 Slice: S8 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-holiday-category`](https://github.com/mikaeladityan/ticketing/milestone/8)). The holidays of the same slice are in [`../holiday/README.md`](../holiday/README.md). The Ready stop covers both folders
 
@@ -143,15 +143,45 @@ QA scope: black box AC1 to AC21, white box BR1 to BR11 (in one QA report with th
 | AB5 | Script in the name | The name holds `<script>` or HTML | Stored and returned as typed. Every screen renders it as text | BR3 | route test + UI test | planned |
 | AB6 | Unknown id | An edit names an id that does not exist or is not a UUID | 404 for an unknown id, 422 for a malformed id | BR5 | route test | planned |
 
+## SOP decisions
+
+Written by `ARC`, 2026-12-16. Each row names the rule ID of the choice.
+
+| Topic | Decision | Rule ID | Where |
+|---|---|---|---|
+| Delete strategy | `Category`: status `is_active`, never deleted (S1). No delete route | D11 | [data.md](data.md) → Delete strategy |
+| Ownership scope | One list for the deployment. No row scope | S05, S09 | [flow.md](flow.md) → Access gate and scope |
+| Route gate | The S5 IT Admin gate on every settings endpoint. The S2 options read keeps its gate | S01, AB1 | [api.md](api.md) → Gate |
+| Permission keys | None added | S01, S1 BR11 | [api.md](api.md) → Gate |
+| Path key | The `id` (UUID). The name changes, so it is not a key | L048 | [api.md](api.md) |
+| Action endpoints | Deactivate and activate are POST actions. The PATCH writes only name and order | D12, D14 | [api.md](api.md) → Endpoints |
+| Order range | CHECK `categories_sort_order_range` 1 to 999; the S1 default 0 becomes 1 | D13 | [data.md](data.md) → Models |
+| Set rules | At most 100 rows and at least one active row: a transaction-scoped advisory lock on add and deactivate, with a count inside. Documented exception to D13 (no set constraint) | D13, D14 | [flow.md](flow.md) → Set lock |
+| Name uniqueness | The S1 index `lower(name)`; P2002 → 409 `CATEGORY_NAME_TAKEN` with the field | D13 | [data.md](data.md) → Data rules |
+| Default order | Highest number plus 1, capped at 999, read inside the add lock | BR4 | [flow.md](flow.md) → Set lock |
+| No-op change | Same values, a repeat deactivate, or a repeat activate → 200 with the item, no write, no log (A2) | D12 (S5 "No-op change") | [flow.md](flow.md) |
+| Idempotency | No `idempotency_key`. A repeat add gets 409 on the name | S11 | [api.md](api.md) |
+| S2 options read | Unchanged. It already filters by the flag and orders by the number | H06 | [flow.md](flow.md) → Effect on the form options |
+| Body limit | 32 KiB on POST and PATCH | S06 | [api.md](api.md) → Error codes |
+| Rate limit | The global limiter only | S15 | [api.md](api.md) → Rate limit |
+| Plain text | The name is stored and returned as typed | AB5 | [ui.md](ui.md) |
+| Activity log | Every write after the commit, when a value changed | S02, R002 | [flow.md](flow.md) |
+| List mode | One bounded read of every category, no pages; tabs split it on the client (user Q8) | FD04, D10 | [ui.md](ui.md) → List loading mode |
+| Contract compatibility | Five new endpoints, additive | H06 | [api.md](api.md) → Contract changes |
+| Test reset | `resetDatabase()` restores the five seed rows and deletes the others | T06 | [data.md](data.md) → Reference check |
+
 ## Delta to module-level docs
 
-The `ARC` records step applies each change after the slice merges. `feature-design` completes this table.
+The `ARC` records step applies each change after the slice merges. 
 
 | # | File | Section | Exact change |
 |---|---|---|---|
 | 1 | `docs/modules/department/README.md` | Business rules BR18; Non-goals | BR18: add "S8 adds the category settings (category BR1 to BR11)." |
 | 2 | `docs/product-context.md` | Domain Vocabulary, row Category | Replace "adds or deactivates categories" with "adds, renames, orders, deactivates, and reactivates categories" |
 | 3 | `docs/modules/README.md` | Module table | Add the row `category` |
+| 4 | `docs/modules/department/data.md` | Models row `Category`; Delete strategy row `Category` | `sort_order`: "CHECK 1 to 999 and default 1 from S8 (category data.md)". Delete strategy: replace "no change path in S1" with "change paths in S8 (category BR5 to BR7)" |
+| 5 | `docs/modules/department/ui.md`, `docs/modules/navigation.md` | Menu; Destinations | Add the IT Admin entry "Pengaturan → Kategori" (`/category`) after "Hari Libur" |
+| 6 | `docs/modules/ticket/api.md` | Endpoint `GET /tickets/categories` | Add to the purpose: "The IT Admin changes the rows in S8 (category api.md)" |
 
 ## Coverage
 
@@ -203,6 +233,26 @@ Questions for `ARC` (design tasks, not user questions):
 1. Guard "at least one active category" and "at most 100 categories" under parallel writes (AC14, AC17, D14). Neither fits a row CHECK.
 2. Decide whether the order range 1 to 999 gets a database CHECK (D13), and what the S1 default `sort_order` 0 becomes.
 3. Decide the endpoints for deactivate and reactivate, and the no-op answer (A2).
+
+
+### ARC design note (2026-12-16, `ARC` Mikael, `feature-design` step 6 part B)
+
+Files: `api.md`, `data.md`, `flow.md`, `SOP decisions`, `Delta to module-level docs`, and this note. The DESIGN review (step 7) and the plan are next.
+
+Approach: keep the S1 table, add write paths with two action endpoints for the active flag, and guard the two set rules with one advisory lock. The S2 options read needs no change.
+
+Answers to the SA questions: 1. flow.md → Set lock. 2. data.md → Models (CHECK 1 to 999, default 1). 3. api.md → Endpoints and shapes (A2 no-op).
+
+Self-review of part B, run on the files at this commit:
+
+- [x] Permission keys (none), delete strategy (status), and contract compatibility (additive) are decided.
+- [x] The Consumer rule holds. Every endpoint names its `ui.md` consumer. Every `ui.md` data name has a source in `api.md`.
+- [x] `SOP decisions` lists every choice with its rule ID.
+- [x] The design part of the `module-documentation` checklist passes.
+- [x] L137: the only `sort_order` writer is the S1 seed. `resetDatabase()` is named in `data.md`.
+- [x] L062: no per-AC test list and no lock step list.
+
+Open items for the plan: a parallel test for the two set rules; the reset of the seed rows in `resetDatabase()`.
 
 ## Open questions
 

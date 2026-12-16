@@ -1,9 +1,9 @@
 # Holiday
 
-Status: ready (slice S8, branch `feature/ticket-holiday-category`)
-Owner modules: backend `apps/api/src/modules/application/holiday/`, contract `packages/shared/src/holiday/`, frontend `apps/web/src/features/holiday/` (provisional until `feature-design`)
-Base path: decided by `feature-design`
-Decision record: [ADR 0015](../../architecture/0015-working-time-and-assignment-validator.md) (working time); ADR 0017 is reserved for this slice
+Status: designed (slice S8, branch `feature/ticket-holiday-category`)
+Owner modules: backend `apps/api/src/modules/application/holiday/`, contract `packages/shared/src/holiday/`, frontend `apps/web/src/features/holiday/` 
+Base path: `/api/app/holidays` (web route `/holiday`). Design: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md)
+Decision records: [ADR 0015](../../architecture/0015-working-time-and-assignment-validator.md) (working time), [ADR 0017](../../architecture/0017-holiday-calendar-date.md) (calendar date, predicate, today)
 Plans: none yet
 Slice: S8 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-holiday-category`](https://github.com/mikaeladityan/ticketing/milestone/8)). The category settings of the same slice are in [`../category/README.md`](../category/README.md)
 
@@ -162,9 +162,39 @@ Permissions and a value that the target proposal of every ticket reads are in sc
 | AB5 | Script in the name | The name holds `<script>` or HTML | Stored and returned as typed. The screen renders it as text | BR5 | route test + UI test | planned |
 | AB6 | Day shift by zone | A client sends a timestamp, or a server in another zone reads the date | 422 for a timestamp. The date shows the same calendar day on every layer | BR2, BR6 | route test + service test | planned |
 
+## SOP decisions
+
+Written by `ARC`, 2026-12-16. Each row names the rule ID of the choice.
+
+| Topic | Decision | Rule ID | Where |
+|---|---|---|---|
+| Delete strategy | `Holiday`: hard delete (user Q3). No row references it | D11 | [data.md](data.md) → Delete strategy |
+| Ownership scope | One list for the deployment. No row scope. Ticketing has no tenant | S05, S09 | [flow.md](flow.md) → Access gate and scope |
+| Route gate | The S5 IT Admin gate on every holiday endpoint | S01, AB1 | [api.md](api.md) → Gate |
+| Permission keys | None added. The role keys of S1 stand | S01, S1 BR11 | [api.md](api.md) → Gate |
+| Key and path | The date is the PK and the path key `/holidays/:date`. No surrogate id | D13, L048 | [data.md](data.md) → Reference check |
+| Calendar date | PostgreSQL `date`; a `YYYY-MM-DD` string on the wire through a new helper `zCalendarDate`; one UTC-parts mapping helper in `src/lib/calendar-date.ts` | H02, ADR 0017 | ADR 0017 decision 2 |
+| Today | The server clock in Asia/Jakarta (`jakartaToday`). The list answer carries `year`, `years`, `missing_years`. The web computes no year rule | FA01, ADR 0017 | [api.md](api.md) → Year options and warning |
+| Add guard | One transaction: read the taken dates, then `createMany`. The PK refuses a parallel add; P2002 maps to the same 409 with the dates | D13, D14, S11 | [flow.md](flow.md) → Add |
+| Idempotency | No `idempotency_key`. The date is the natural key: a repeat gets 409 | S11 | [api.md](api.md) → Request and answer shapes |
+| Rename and delete | One write each by the PK. P2025 → 404. Last write wins on a name | D03 | [flow.md](flow.md) → Rename, Delete |
+| No-op rename | Same name after trim → 200, no write, no log | D12 (S5 "No-op change") | [flow.md](flow.md) → Rename |
+| Proposal predicate | `workingDayPredicate(holidays)` in `src/lib/working-time.ts`, passed to the S5 `proposeTarget`. One read of a 400-day window per proposal, no cache | A08, ADR 0015, ADR 0017 | [flow.md](flow.md) → Target proposal |
+| Guard exhaustion | `suggested_at: null` and a warning log, never a 500 | ADR 0017 decision 4 | [api.md](api.md) → Target proposal |
+| Cross-module read | The ticket proposal service reads the `holidays` table through Prisma. No holiday service import | A02 | [flow.md](flow.md) → Jobs and cross-module calls |
+| Body limit | 32 KiB on POST and PATCH | S06 | [api.md](api.md) → Error codes |
+| Rate limit | The global limiter only | S15 | [api.md](api.md) → Rate limit |
+| Plain text | The name is stored and returned as typed. The web renders it as text | AB5 | [ui.md](ui.md) |
+| Activity log | Every POST, PATCH, and DELETE writes after the commit, when a value changed | S02, R002 | [flow.md](flow.md) |
+| List mode | One bounded read per year, no pages (user Q8) | FD04, D10 | [ui.md](ui.md) → List loading mode |
+| Contract compatibility | Four new endpoints and one new helper, additive. The S5 proposal keeps its shape | H06 | [api.md](api.md) → Contract changes |
+| Migration | One migration `ticket_holiday_category` for the slice, `--create-only` with hand SQL (holiday CHECK, category CHECK and default) | D01 | [data.md](data.md) → Models |
+| Contract lock order | The coordinator names the base branch before the lock (task brief). S8 touches no shared file of S1 to S5 except `boundary.ts` (one new export) and `index.ts` (new re-exports) | – | the plan |
+| Decision record | ADR 0017 holds the calendar date, the predicate, and "today" | – | ADR 0017 |
+
 ## Delta to module-level docs
 
-The slice rule of the parallel run forbids edits outside this folder, the category folder, ADR 0017, the plan, the review records, and the PRD rows. The `ARC` records step applies each change below after the slice merges. `feature-design` completes this table.
+The slice rule of the parallel run forbids edits outside this folder, the category folder, ADR 0017, the plan, the review records, and the PRD rows. The `ARC` records step applies each change below after the slice merges. 
 
 | # | File | Section | Exact change |
 |---|---|---|---|
@@ -172,6 +202,10 @@ The slice rule of the parallel run forbids edits outside this folder, the catego
 | 2 | `docs/modules/ticket/assignment/flow.md` | Target proposal, step 4 | Add "or a holiday" after "Saturday or Sunday" |
 | 3 | `docs/product-context.md` | Domain Vocabulary | Add "Holiday (Hari libur)": a date in the holiday list that the IT Admin keeps: national holiday, cuti bersama, or company leave |
 | 4 | `docs/modules/README.md` | Module table | Add the row `holiday` |
+| 5 | `docs/modules/ticket/assignment/api.md` | Target proposal, row Calculation; Contract changes | Calculation: add "or a holiday (S8, ADR 0017)" after "Saturday or Sunday". Add the S8 contract row of holiday api.md → Contract changes, row 2 |
+| 6 | `docs/architecture/README.md` | ADR index | Add the row "0017 Holiday calendar date and the holiday-aware working day" (Proposed, then Accepted at the start bundle) |
+| 7 | `docs/architecture/0015-working-time-and-assignment-validator.md` | Consequences | Add: "S8 added `workingDayPredicate` and `jakartaToday` (ADR 0017)." The record body stays (accepted history) |
+| 8 | `docs/modules/department/ui.md`, `docs/modules/navigation.md` | Menu; Destinations | Add the IT Admin entry "Pengaturan → Hari Libur" (`/holiday`) after "Target Bawaan" |
 
 ## Coverage
 
@@ -226,6 +260,26 @@ Questions for `ARC` (design tasks, not user questions):
 2. Decide the predicate that `proposeTarget` gets, how the proposal service loads the holiday dates, and what the proposal answers when no working day exists inside the guard of ADR 0015.
 3. Decide where the warning years and the Year options come from, so the web copies no date rule (FA01).
 4. Guard the add of a range against a parallel add of the same date (AC8, D13, D14).
+
+
+### ARC design note (2026-12-16, `ARC` Mikael, `feature-design` step 6 part B)
+
+Files: `api.md`, `data.md`, `flow.md`, `SOP decisions`, `Delta to module-level docs`, this note, and ADR 0017. The DESIGN review (step 7) and the plan are next.
+
+Approach: one row per calendar date, a date-only string on every layer outside the database, and a holiday-aware predicate passed to the unchanged `proposeTarget` of ADR 0015. The server decides "today" and sends the Year options and the warning years.
+
+Answers to the SA questions: 1. ADR 0017 decision 2. 2. ADR 0017 decisions 3 and 4; flow.md → Target proposal (400-day window). 3. api.md → Year options and warning. 4. flow.md → Add (PK and P2002).
+
+Self-review of part B, run on the files at this commit:
+
+- [x] Permission keys (none), delete strategy (hard), and contract compatibility (additive) are decided.
+- [x] The Consumer rule holds. Every endpoint names its `ui.md` consumer. Every `ui.md` data name has a source in `api.md`.
+- [x] `SOP decisions` lists every choice with its rule ID.
+- [x] The design part of the `module-documentation` checklist passes: every file exists, items have a status, no Zod fields or column types are copied beyond names, the Permission matrix has no empty cell, `data.md` has `Normalization` and `Reference check`.
+- [x] L137: the grep found no holiday writer. `resetDatabase()` is named in `data.md`.
+- [x] L062: the docs name rules and contracts. No per-AC test list and no lock step list.
+
+Open items for the plan (not user questions): the migration `ticket_holiday_category` by `--create-only`; a test of the date mapping with the process zone west of UTC; the S5 proposal tests with holidays (AC11, AC14 to AC19) in the `be` track after the S5 `be` merge; the update of `apps/api/docs/DATABASE.md` and the Postman collection in the records step.
 
 ## Open questions
 
