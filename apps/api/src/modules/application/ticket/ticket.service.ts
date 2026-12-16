@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import type { TicketingRole } from "@ticketing/shared/rbac/roles";
+import { canOpenTicketDetail } from "@ticketing/shared/ticket/ticket-access";
 import prisma from "../../../config/prisma.js";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../../lib/errors.js";
 import { decideReplay } from "../../../lib/idempotency.js";
@@ -327,8 +328,11 @@ export async function getTicket(
     context: ReadContext = {},
 ): Promise<ResponseTicketDTO> {
     const person = await requirePerson(sub);
-    const row = await prisma.ticket.findFirst({ where: { number, ...readerScope(role, person.id) }, select: DETAIL_SELECT });
-    if (!row) throw ticketNotFound();
+    const row = await prisma.ticket.findUnique({ where: { number }, select: DETAIL_SELECT });
+    // The shared predicate decides the scope (ADR 0019 decision 4): a missing number and a ticket out of scope give the same 404.
+    if (!row || !canOpenTicketDetail(role, person.id, { requester_id: row.requester.id, assignee_id: row.assignee?.id ?? null })) {
+        throw ticketNotFound();
+    }
     const kinds = actorKindsOf({
         role, personId: person.id, requesterId: row.requester.id, assigneeId: row.assignee?.id ?? null, holdsItStaffKey: context.holdsItStaffKey ?? false,
     });
@@ -415,8 +419,8 @@ export async function listTicketChanges(
     role: TicketingRole = "requester",
 ): Promise<ResponseTicketChangeListDTO> {
     const person = await requirePerson(sub);
-    const own = await prisma.ticket.findFirst({ where: { number, ...readerScope(role, person.id) }, select: { number: true } });
-    if (!own) throw ticketNotFound();
+    const own = await prisma.ticket.findUnique({ where: { number }, select: { requester_id: true, assignee_id: true } });
+    if (!own || !canOpenTicketDetail(role, person.id, own)) throw ticketNotFound();
     const { skip, take } = GetPagination(query.page, query.take);
     const [rows, total] = await Promise.all([
         prisma.ticketChange.findMany({

@@ -7,6 +7,7 @@ import { requireAnyPerm, requirePerm, requireRole } from "../../../middleware/pe
 import type { RequestUser } from "../../../types/index.js";
 import { limitUpload } from "./internal/body-limit.shared.js";
 import replyRoute from "./reply/reply.route.js";
+import summaryRoute from "./summary/summary.route.js";
 import workRoute from "./work/work.route.js";
 import {
     assignHandler, cancelHandler, categoriesHandler, changePriorityHandler, changesHandler, changeTypeHandler, createHandler, detailHandler,
@@ -49,6 +50,9 @@ ticketRoute.get("/categories", requireAnyPerm(PERMISSIONS.ticketing.roleRequeste
 
 // The work endpoints (S6): `/worklist` and the five actions. Mounted before `/:number`, so the word `worklist` never reaches the lookup.
 ticketRoute.route("/", workRoute);
+
+// The summary reads (S7): `/counters` and `/dashboard/*`. Mounted before `/:number`, so `counters` never reaches the lookup.
+ticketRoute.route("/", summaryRoute);
 
 ticketRoute.get(
     "/:number",
