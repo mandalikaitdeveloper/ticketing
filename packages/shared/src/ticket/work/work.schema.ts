@@ -3,7 +3,7 @@ import { TicketPriorityEnumSchema, TicketStatusEnumSchema } from "../../enums.js
 import { zDate, zQueryNumber } from "../../lib/boundary.js";
 import { rejectUnknownKey } from "../../lib/list-query.js";
 import { RequestTicketReplySchema } from "../reply/reply.schema.js";
-import { ResponseTicketSchema, TICKET_WORKLIST_TABS, TicketActionEnumSchema, TicketTargetMarkEnumSchema } from "../ticket.schema.js";
+import { ResponseTicketSchema, TICKET_WORKLIST_TABS, TicketActionEnumSchema, ticketReason, TicketTargetMarkEnumSchema } from "../ticket.schema.js";
 
 const rejectUnknownField = (issue: { code: string }): string | undefined =>
   issue.code === "unrecognized_keys" ? "Field tidak dikenal" : undefined;
@@ -16,6 +16,10 @@ export type RequestTicketStartDTO = z.input<typeof RequestTicketStartSchema>;
 
 export const RequestTicketCloseSchema = z.strictObject({ version: VersionSchema }, { error: rejectUnknownField });
 export type RequestTicketCloseDTO = z.input<typeof RequestTicketCloseSchema>;
+
+// Close without response (S10) takes a reason and the version. The reason rule is the S5 reject reason.
+export const RequestTicketCloseNoResponseSchema = z.strictObject({ reason: ticketReason("Alasan"), version: VersionSchema }, { error: rejectUnknownField });
+export type RequestTicketCloseNoResponseDTO = z.input<typeof RequestTicketCloseNoResponseSchema>;
 
 // The three text actions reuse the S3 reply schema, so the limits live in one place (api.md → Request and answer shapes).
 export const RequestTicketRequestInfoSchema = RequestTicketReplySchema;
@@ -65,6 +69,9 @@ export const ResponseTicketWorklistItemSchema = z.object({
   version: z.number().int().positive(),
   allowed_actions: z.array(TicketActionEnumSchema),
   close_allowed_at: zDate.nullable(),
+  no_response_close_at: zDate.nullable(),
+  no_response_close_open: z.boolean(),
+  close_open: z.boolean(),
   created_at: zDate,
   updated_at: zDate,
 }).strict();

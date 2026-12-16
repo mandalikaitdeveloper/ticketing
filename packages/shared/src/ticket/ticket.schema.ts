@@ -5,7 +5,7 @@ import { zDate, zDateTime, zQueryNumber } from "../lib/boundary.js";
 import { rejectUnknownKey } from "../lib/list-query.js";
 
 // Actions the detail offers to its viewer. The status table that decides them stays in the backend (ADR 0013).
-export const TICKET_ACTIONS = ["edit", "cancel", "reply", "remove", "assign", "reassign", "reject", "change_type", "change_priority", "change_target", "start", "request_info", "resolve", "reopen", "close"] as const;
+export const TICKET_ACTIONS = ["edit", "cancel", "reply", "remove", "assign", "reassign", "reject", "change_type", "change_priority", "change_target", "start", "request_info", "resolve", "reopen", "close", "close_without_response"] as const;
 export const TicketActionEnumSchema = z.enum(TICKET_ACTIONS);
 export type TicketActionEnumDTO = z.infer<typeof TicketActionEnumSchema>;
 
@@ -94,11 +94,15 @@ export const RequestTicketReassignSchema = z.strictObject(
 );
 export type RequestTicketReassignDTO = z.input<typeof RequestTicketReassignSchema>;
 
+// The reason rule of a reject (S5) and of a close without response (S10): 1 to 1000 characters after trim.
+// The label names the field in the message ("Alasan penolakan", "Alasan").
+export const ticketReason = (label: string) => z.string({ message: `${label} wajib diisi` }).trim()
+  .min(1, `${label} wajib diisi`)
+  .max(1000, `${label} maksimal 1000 karakter`);
+
 export const RequestTicketRejectSchema = z.strictObject(
   {
-    reason: z.string({ message: "Alasan penolakan wajib diisi" }).trim()
-      .min(1, "Alasan penolakan wajib diisi")
-      .max(1000, "Alasan penolakan maksimal 1000 karakter"),
+    reason: ticketReason("Alasan penolakan"),
     version: VersionSchema,
   },
   { error: rejectUnknownField },
@@ -229,6 +233,12 @@ export const ResponseTicketSchema = z.object({
   first_responded_at: zDate.nullable(),
   resolved_at: zDate.nullable(),
   close_allowed_at: zDate.nullable(),
+  // S10 waiting automation: the next priority drop, the no-response close time, the two open flags, and the close reason.
+  priority_drop_at: zDate.nullable(),
+  no_response_close_at: zDate.nullable(),
+  no_response_close_open: z.boolean(),
+  close_open: z.boolean(),
+  close_reason: z.string().nullable(),
   // The latest `solution` entry. Null unless the status is `resolved` or `closed` (BR16).
   solution: z.object({ body: z.string(), sender: z.object({ name: z.string() }).strict(), created_at: zDate }).strict().nullable(),
   version: z.number().int().positive(),
@@ -266,6 +276,9 @@ export const ResponseTicketAssignmentItemSchema = z.object({
   // BR24 and BR21
   target_mark: TicketTargetMarkEnumSchema.nullable(),
   close_allowed_at: zDate.nullable(),
+  no_response_close_at: zDate.nullable(),
+  no_response_close_open: z.boolean(),
+  close_open: z.boolean(),
   assignee: z.object({ id: z.string(), name: z.string() }).strict().nullable(),
   requester: z.object({ name: z.string() }).strict(),
   department: z.object({ slug: z.string(), display_name: z.string().nullable() }).strict().nullable(),
@@ -306,7 +319,8 @@ export type ResponseTicketListDTO = z.infer<typeof ResponseTicketListSchema>;
 export const ResponseTicketChangeSchema = z.object({
   type: TicketChangeTypeEnumSchema,
   version: z.number().int().positive(),
-  actor: z.object({ name: z.string() }).strict(),
+  // Null means the system (S10 priority drop).
+  actor: z.object({ name: z.string() }).strict().nullable(),
   before: z.record(z.string(), z.unknown()).nullable(),
   after: z.record(z.string(), z.unknown()),
   created_at: zDate,

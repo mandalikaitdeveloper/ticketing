@@ -23,10 +23,11 @@ const item = {
 const items = (n: number) => Array.from({ length: n }, (_, i) => ({ ...item, id: i + 1 }));
 
 describe("enums", () => {
-  test("NOTIFICATION_TYPE holds the 13 values in the Prisma order", () => {
+  test("NOTIFICATION_TYPE holds the 16 values in the Prisma order", () => {
     expect([...NOTIFICATION_TYPE]).toEqual([
       "ticket_created", "ticket_cancelled", "ticket_rejected", "ticket_assigned", "ticket_reassigned", "work_started", "info_requested",
       "requester_replied", "it_replied", "target_missed", "ticket_resolved", "ticket_reopened", "ticket_closed",
+      "priority_reminder", "priority_dropped", "ticket_closed_no_response",
     ]);
   });
 

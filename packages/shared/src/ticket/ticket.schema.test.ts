@@ -14,6 +14,7 @@ import {
   RequestTicketEditSchema,
   RequestTicketReassignSchema,
   RequestTicketRejectSchema,
+  ResponseTicketAssignmentItemSchema,
   ResponseTicketAssignmentListSchema,
   ResponseTicketAttachmentSchema,
   ResponseTicketCategoryListSchema,
@@ -45,12 +46,12 @@ describe("enum lists", () => {
     expect([...TICKET_CHANGE_TYPE]).toEqual([
       "created", "edited", "cancelled", "replied", "reply_deleted", "attachment_deleted",
       "assigned", "reassigned", "rejected", "reclassified", "reprioritized",
-      "started", "info_requested", "answered", "resolved", "reopened", "closed",
+      "started", "info_requested", "answered", "resolved", "reopened", "closed", "priority_dropped", "closed_no_response",
     ]);
     expect([...TICKET_ACTIONS]).toEqual([
       "edit", "cancel", "reply", "remove",
       "assign", "reassign", "reject", "change_type", "change_priority", "change_target",
-      "start", "request_info", "resolve", "reopen", "close",
+      "start", "request_info", "resolve", "reopen", "close", "close_without_response",
     ]);
     expect([...TICKET_OPEN_STATUSES]).toEqual(["new", "in_progress", "waiting_requester"]);
     expect([...TICKET_ATTACHMENT_KIND]).toEqual(["pdf", "jpg", "png", "txt"]);
@@ -194,7 +195,7 @@ describe("answers", () => {
     department: { slug: "gudang", display_name: null },
     requester: { id: "p1", name: "Rina" },
     assignee: null, reject_reason: null,
-    priority: null, target_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, solution: null, version: 1, allowed_actions: ["edit", "cancel", "reply", "remove"], attachments: [], created_at: at, updated_at: at,
+    priority: null, target_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 1, allowed_actions: ["edit", "cancel", "reply", "remove"], attachments: [], created_at: at, updated_at: at,
   };
 
   test("the detail accepts a null department, priority, and target, and returns Dates", () => {
@@ -227,6 +228,18 @@ describe("answers", () => {
     expect(ResponseTicketSchema.safeParse({ ...full, waiting_since: at }).success).toBe(false);
   });
 
+  test("the detail holds the five S10 fields, all required", () => {
+    const fields = { priority_drop_at: at, no_response_close_at: at, no_response_close_open: true, close_open: true, close_reason: "Tidak ada respon" };
+    const parsed = ResponseTicketSchema.parse({ ...detail, ...fields });
+    expect(parsed.priority_drop_at).toBeInstanceOf(Date);
+    expect(parsed.no_response_close_at).toBeInstanceOf(Date);
+    expect(parsed.close_reason).toBe("Tidak ada respon");
+    for (const key of Object.keys(fields)) {
+      const { [key]: _gone, ...rest } = { ...detail, ...fields } as Record<string, unknown>;
+      expect(ResponseTicketSchema.safeParse(rest).success).toBe(false);
+    }
+  });
+
   test("the create answer adds replayed", () => {
     expect(ResponseTicketCreateSchema.parse({ ...detail, replayed: false }).replayed).toBe(false);
     expect(ResponseTicketCreateSchema.safeParse(detail).success).toBe(false);
@@ -245,6 +258,11 @@ describe("answers", () => {
     const list = { items: [row, { ...row, type: "created", version: 1, before: null, after: { status: "new" } }], total: 2, page: 1, take: 20, query: { page: 1, take: 20 } };
     expect(ResponseTicketChangeListSchema.safeParse(list).success).toBe(true);
     expect(ResponseTicketChangeListSchema.safeParse({ ...list, items: [{ ...row, type: "deleted" }] }).success).toBe(false);
+  });
+
+  test("a history row with a null actor is the system (S10)", () => {
+    const row = { type: "priority_dropped", version: 3, actor: null, before: { priority: "high" }, after: { priority: "medium" }, created_at: at };
+    expect(ResponseTicketChangeListSchema.safeParse({ items: [row], total: 1, page: 1, take: 20, query: { page: 1, take: 20 } }).success).toBe(true);
   });
 
   test("the category options hold id and name only", () => {
@@ -303,7 +321,7 @@ describe("ResponseTicketAttachmentSchema", () => {
       category: { id: CATEGORY, name: "Aplikasi", is_active: true },
       department: null, requester: { id: "p1", name: "Rina" },
       assignee: null, reject_reason: null,
-      priority: null, target_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, solution: null, version: 1, allowed_actions: ["reply"], created_at: at, updated_at: at,
+      priority: null, target_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 1, allowed_actions: ["reply"], created_at: at, updated_at: at,
     };
     expect(ResponseTicketSchema.safeParse({ ...detail, attachments: [live, live, live] }).success).toBe(true);
     expect(ResponseTicketSchema.safeParse({ ...detail, attachments: [live, live, live, live] }).success).toBe(false);
@@ -486,11 +504,20 @@ describe("QueryTicketAssignmentSchema (AC6, AC8)", () => {
 describe("assignment answers", () => {
   const at = "2026-12-16T01:00:00.000Z";
   const item = {
-    number: 1, title: "t", status: "new", type: "incident", priority: null, target_at: null, target_mark: null, close_allowed_at: null,
+    number: 1, title: "t", status: "new", type: "incident", priority: null, target_at: null, target_mark: null, close_allowed_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false,
     assignee: null, requester: { name: "Rina" }, department: { slug: "gudang", display_name: null },
     version: 1, allowed_actions: ["assign", "reject"], created_at: at, updated_at: at,
   };
   const list = { items: [item], total: 1, page: 1, take: 20, query: { view: "unassigned", page: 1, take: 20 } };
+
+  test("the queue item holds the three S10 fields, all required", () => {
+    const parsed = ResponseTicketAssignmentItemSchema.parse({ ...item, no_response_close_at: at, no_response_close_open: true, close_open: true });
+    expect(parsed.no_response_close_at).toBeInstanceOf(Date);
+    for (const key of ["no_response_close_at", "no_response_close_open", "close_open"]) {
+      const { [key]: _gone, ...rest } = item as Record<string, unknown>;
+      expect(ResponseTicketAssignmentItemSchema.safeParse(rest).success).toBe(false);
+    }
+  });
 
   test("the queue answer holds the item, the paging fields, and the echoed query", () => {
     expect(ResponseTicketAssignmentListSchema.safeParse(list).success).toBe(true);
@@ -510,7 +537,7 @@ describe("assignment answers", () => {
     const detail = {
       number: 1, title: "t", description: "d", status: "rejected", type: "incident",
       category: { id: CATEGORY, name: "Aplikasi", is_active: true }, department: null,
-      requester: { id: "p1", name: "Rina" }, priority: "high", target_at: at, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, solution: null, version: 3,
+      requester: { id: "p1", name: "Rina" }, priority: "high", target_at: at, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 3,
       allowed_actions: [], attachments: [], created_at: at, updated_at: at,
     };
     const full = { ...detail, assignee: { id: PERSON, name: "Dani" }, reject_reason: "Di luar lingkup" };
