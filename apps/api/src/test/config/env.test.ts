@@ -65,6 +65,22 @@ describe("DEPLOYMENT_STAGE and TEST_CLOCK_AT (BR22, AC31, AB6)", () => {
         expect(result.exitCode).not.toBe(0);
     });
 
+    test.each(["2027-02-30T10:00:00Z", "2027-02-29T10:00:00+07:00", "2027-01-11T24:00:00Z", "2027-01-11T10:60:00Z", "2027-01-11T10:00:00", "2027-01-11"])(
+        "CODE r1 F1: the test time %s is refused, so no date is moved to another one",
+        async (value) => {
+            const result = await run({ DEPLOYMENT_STAGE: "test", TEST_CLOCK_AT: value });
+
+            expect(result.exitCode).not.toBe(0);
+        },
+    );
+
+    test.each(["2028-02-29T10:00:00Z", "2027-01-11T10:00:00.500+07:00", "2027-12-31T23:59:59-05:30"])("a valid test time %s starts", async (value) => {
+        const result = await run({ DEPLOYMENT_STAGE: "test", TEST_CLOCK_AT: value });
+
+        expect(result.exitCode).toBe(0);
+        expect(result.out).toContain(`CLOCK=${value}`);
+    });
+
     test("a stage outside the three values stops the start", async () => {
         const result = await run({ DEPLOYMENT_STAGE: "staging" });
 

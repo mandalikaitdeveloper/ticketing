@@ -203,6 +203,33 @@ describe("drops (AC8, AC9, BR5 to BR8, BR19)", () => {
         expect((await history(ticket.number)).filter((row) => row.type === "priority_dropped")).toHaveLength(0);
     });
 
+    test("AC12 (reminder): an answer that holds the row lock commits first: no reminder follows it (CODE r1 F1)", async () => {
+        const ticket = await waiting(20);
+        let release!: () => void;
+        const released = new Promise<void>((resolve) => { release = resolve; });
+        let taken!: () => void;
+        const lockTaken = new Promise<void>((resolve) => { taken = resolve; });
+        const answer = prisma.$transaction(async (tx) => {
+            await tx.$queryRaw`SELECT number FROM tickets WHERE number = ${ticket.number} FOR UPDATE`;
+            taken();
+            await released;
+            await tx.$executeRaw`
+                UPDATE tickets SET status = 'in_progress'::"TicketStatus", waiting_since = NULL, priority_reminder_at = NULL, next_priority_drop_at = NULL,
+                    no_response_close_at = NULL, wait_priority_dropped = false, version = version + 1 WHERE number = ${ticket.number}`;
+        }, { timeout: 20_000 });
+        await lockTaken;
+
+        // The reminder moment (Fri 15 Jan 10:00) is due, the drop moment is not.
+        const job = runTicketWaiting(wib("2027-01-15T10:05:00"));
+        await waitUntil(async () => (await lockWaiters()) >= 1);
+        release();
+        await answer;
+        const result = await job;
+
+        expect(result.reminded).toBe(0);
+        expect(await notices(ticket.number, "priority_reminder")).toBe(0);
+    });
+
     test("AC33: a drop makes an open version stale", async () => {
         const ticket = await waiting(15, { version: 3 });
         await runTicketWaiting(wib("2027-01-18T10:05:00"));

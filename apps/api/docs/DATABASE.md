@@ -18,7 +18,7 @@ erDiagram
     DEPARTMENT ||--o{ TICKET : "copied at creation (department_id, nullable)"
     CATEGORY ||--o{ TICKET : "classifies (category_id)"
     TICKET ||--|{ TICKET_CHANGE : "has history"
-    PERSON ||--o{ TICKET_CHANGE : "acts (actor_id)"
+    PERSON |o--o{ TICKET_CHANGE : "acts (actor_id, null = Sistem, S10)"
     TICKET ||--o{ TICKET_REPLY : "has replies (ticket_number)"
     PERSON ||--o{ TICKET_REPLY : "sends (sender_id)"
     TICKET ||--o{ TICKET_ATTACHMENT : "holds files (ticket_number)"

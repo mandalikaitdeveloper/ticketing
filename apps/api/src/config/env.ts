@@ -30,12 +30,19 @@ const requiredStr = makeValidator<string>((input) => {
 });
 
 // An empty value (no test clock) or an ISO 8601 instant with an offset or `Z`. A time without an offset depends on the host zone (ADR 0021).
+// The parser moves an impossible calendar date to another one (2027-02-30 becomes 2 March), so each part is checked by hand.
+const INSTANT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,3})?)?(?:Z|[+-](\d{2}):(\d{2}))$/i;
 const optionalInstant = makeValidator<string>((input) => {
-    if (input.trim() === "") return "";
-    if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(input.trim()) || Number.isNaN(Date.parse(input.trim()))) {
-        throw new Error("must be empty or an ISO 8601 instant with an offset, for example 2027-01-11T10:00:00+07:00");
-    }
-    return input.trim();
+    const text = input.trim();
+    if (text === "") return "";
+    const fail = () => new Error("must be empty or an ISO 8601 instant with an offset, for example 2027-01-11T10:00:00+07:00");
+    const parts = INSTANT.exec(text);
+    if (parts === null) throw fail();
+    const [year, month, day, hour, minute, second, offsetHour, offsetMinute] = parts.slice(1).map((part) => (part === undefined ? 0 : Number(part)));
+    const calendar = new Date(Date.UTC(year!, month! - 1, day!));
+    const dayExists = calendar.getUTCFullYear() === year && calendar.getUTCMonth() === month! - 1 && calendar.getUTCDate() === day;
+    if (!dayExists || hour! > 23 || minute! > 59 || second! > 59 || offsetHour! > 23 || offsetMinute! > 59 || Number.isNaN(Date.parse(text))) throw fail();
+    return text;
 });
 
 const _env = cleanEnv(process.env, {

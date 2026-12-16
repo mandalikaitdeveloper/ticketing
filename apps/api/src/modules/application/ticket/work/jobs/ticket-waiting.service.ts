@@ -89,7 +89,8 @@ async function drop(rows: readonly DropRow[], isWorkingDay: WorkingDayPredicate)
 /**
  * Step 3, reminders (BR4): one `INSERT ... SELECT`, no ticket write. A ticket whose drop is due gets none (A1). The key holds the
  * reminder moment, so a second run writes nothing. A row that already has its notice is left out before the limit, so sent
- * reminders never fill the batch.
+ * reminders never fill the batch. `FOR UPDATE OF t` locks the candidate rows: an answer that holds a row lock commits first, and
+ * PostgreSQL then rechecks the `WHERE`, so no reminder follows the end of the wait (BR9, CODE r1 F1).
  */
 async function remind(now: Date): Promise<number> {
     return prisma.$executeRaw`
@@ -105,6 +106,7 @@ async function remind(now: Date): Promise<number> {
                 AND n.dedupe_key = 'priority_reminder:' || t.number || ':r' || round(extract(epoch FROM t.priority_reminder_at) * 1000)::bigint)
         ORDER BY t.priority_reminder_at
         LIMIT ${BATCH}
+        FOR UPDATE OF t
         ON CONFLICT (recipient_id, dedupe_key) DO NOTHING`;
 }
 
