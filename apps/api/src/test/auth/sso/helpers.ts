@@ -3,7 +3,7 @@ import { env } from "../../../config/env.js";
 import { oidcHttp, resetOidcConfig } from "../../../modules/auth/sso/sso.shared.js";
 import { createFakeProvider, type FakeProvider } from "./fake-provider.js";
 
-export const LOGIN_COOKIE = "SSO-LOGIN";
+export const LOGIN_COOKIE = "TICKETING-SSO-LOGIN";
 export const errorUrl = (reason: string) => `${env.WEB_APP_URL}/auth/sso-error?reason=${reason}`;
 
 /** Route openid-client through the fake provider and forget the cached discovery document. */

@@ -206,16 +206,17 @@ jobs:
     timeout-minutes: 20
     env:
       NODE_ENV: test
-      DATABASE_URL: postgresql://drp@localhost:5432/drp_test?schema=public
+      DATABASE_URL: postgresql://ticketing@localhost:5432/ticketing_test?schema=public
       REDIS_HOST: 127.0.0.1
       REDIS_PORT: 6379
+      REDIS_DB: 1
       PASETO_LOCAL_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
     services:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: drp
-          POSTGRES_DB: drp_test
+          POSTGRES_USER: ticketing
+          POSTGRES_DB: ticketing_test
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 5432:5432
@@ -290,19 +291,20 @@ jobs:
     timeout-minutes: 20
     env:
       NODE_ENV: test
-      DATABASE_URL: postgresql://drp@127.0.0.1:55439/drp_test
+      DATABASE_URL: postgresql://ticketing@127.0.0.1:55439/ticketing_test
+      REDIS_DB: 1
       PASETO_LOCAL_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
     services:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_USER: drp
-          POSTGRES_DB: drp_test
+          POSTGRES_USER: ticketing
+          POSTGRES_DB: ticketing_test
           POSTGRES_HOST_AUTH_METHOD: trust
         ports:
           - 55439:5432
         options: >-
-          --health-cmd "pg_isready -U drp -d drp_test"
+          --health-cmd "pg_isready -U ticketing -d ticketing_test"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 5

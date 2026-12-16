@@ -15,6 +15,9 @@ export function assertTestEnvironment(target: TestEnvironment, databaseOnly = fa
     if (!/^postgres(?:ql)?:$/.test(database.protocol) || !TEST_DATABASE_NAME.test(database.pathname)) {
         throw new Error("Destructive tests require a database named with _test");
     }
+    if (!TICKETING_TEST_DATABASE_PATH.test(database.pathname)) {
+        throw new Error("Destructive tests require a Ticketing test database (ticketing…_test)");
+    }
     if (target.developmentDatabaseUrl) {
         const development = new URL(target.developmentDatabaseUrl);
         if (database.hostname === development.hostname &&
@@ -34,18 +37,18 @@ export function assertTestEnvironment(target: TestEnvironment, databaseOnly = fa
 /** The `_test` name rule shared by every destructive test target. */
 const TEST_DATABASE_NAME = /_test(?:$|_)/;
 
-/** The DRP names: `drp_test` or a worktree database such as `drp_foundation_test`. */
-const DRP_TEST_DATABASE_PATH = /^\/drp(?:_[a-z0-9]+)*_test(?:_[a-z0-9]+)*$/;
+/** The Ticketing names: `ticketing_test` or a worktree database such as `ticketing_rename_test` (ADR 0011 item 4). */
+const TICKETING_TEST_DATABASE_PATH = /^\/ticketing(?:_[a-z0-9]+)*_test(?:_[a-z0-9]+)*$/;
 
 /**
  * A local Postgres database that a migration test may use: localhost on the default port, a named
- * user, a DRP `_test` name, and no option other than `?schema=public`. Callers still run
+ * user, a Ticketing `_test` name, and no option other than `?schema=public`. Callers still run
  * `assertCurrentTestEnvironment`, which also refuses the development database.
  */
 export function isLocalTestDatabaseUrl(url: URL): boolean {
     return ["postgres:", "postgresql:"].includes(url.protocol)
         && ["localhost", "127.0.0.1"].includes(url.hostname) && (url.port || "5432") === "5432"
-        && TEST_DATABASE_NAME.test(url.pathname) && DRP_TEST_DATABASE_PATH.test(url.pathname) && url.username.length > 0
+        && TEST_DATABASE_NAME.test(url.pathname) && TICKETING_TEST_DATABASE_PATH.test(url.pathname) && url.username.length > 0
         && (!url.search || url.search === "?schema=public") && !url.hash;
 }
 
@@ -55,8 +58,8 @@ export function isLocalTestDatabaseUrl(url: URL): boolean {
  */
 export function isMigrationTestDatabaseUrl(url: URL): boolean {
     const ciDatabase = ["postgres:", "postgresql:"].includes(url.protocol)
-        && url.hostname === "127.0.0.1" && url.port === "55439" && url.pathname === "/drp_test"
-        && url.username === "drp" && !url.search && !url.hash;
+        && url.hostname === "127.0.0.1" && url.port === "55439" && url.pathname === "/ticketing_test"
+        && url.username === "ticketing" && !url.search && !url.hash;
     return ciDatabase || isLocalTestDatabaseUrl(url);
 }
 
@@ -76,7 +79,7 @@ export async function assertCurrentTestEnvironment(databaseOnly = false): Promis
     const development = await developmentFile.exists() ? await developmentFile.text() : undefined;
     assertTestEnvironment({
         nodeEnv: process.env.NODE_ENV, databaseUrl: process.env.DATABASE_URL,
-        redisDb: process.env.REDIS_DB ?? "0",
+        redisDb: process.env.REDIS_DB,
         ...developmentTargets(development),
     }, databaseOnly);
 }

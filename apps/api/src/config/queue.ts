@@ -12,8 +12,8 @@ export const bullConnection = {
   protocol: 2,
 } satisfies RedisOptions;
 
-// Key prefix of every DRP queue and worker: keys are `drp:<queue>:*`, apart from ERP queues under `bull:` (ADR 0009).
-export const BULL_PREFIX = "drp";
+// Key prefix of every Ticketing queue and worker: keys are `ticketing:<queue>:*`, apart from ERP queues under `bull:` (ADR 0009, ADR 0011).
+export const BULL_PREFIX = "ticketing";
 
 const prefix = env.NODE_ENV === "test" ? "test-" : "";
 

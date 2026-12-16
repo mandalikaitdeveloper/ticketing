@@ -6,7 +6,7 @@ import { createSessionCleanupWorker } from "../../modules/auth/cleanup/cleanup.w
 import { bootstrapActivityLogCleanup, createActivityLogWorker } from "../../queues/activity-log.processor.js";
 import { getCleanupQueue } from "../../queues/activity-log.queue.js";
 
-// Plan 2026-11-19-bullmq-v6: Job Schedulers (BR2, BR3), RESP2 (BR6), and the `drp` key prefix (BR7).
+// Plan 2026-11-19-bullmq-v6: Job Schedulers (BR2, BR3), RESP2 (BR6), and the key prefix (BR7; `ticketing` since ADR 0011).
 // Remove the keys only: both queues are module singletons that other test files also use, and a closed
 // singleton fails every later file of the run.
 afterAll(async () => {
@@ -41,10 +41,10 @@ describe("connection and key prefix", () => {
         expect(bullConnection.protocol).toBe(2);
     });
 
-    test("every DRP queue and worker uses the drp prefix (AC6)", async () => {
+    test("every Ticketing queue and worker uses the ticketing prefix (AC6)", async () => {
         const workers = [createSessionCleanupWorker(), createActivityLogWorker()];
         try {
-            expect(BULL_PREFIX).toBe("drp");
+            expect(BULL_PREFIX).toBe("ticketing");
             for (const queue of [getCleanupQueue(), getSessionCleanupQueue()]) expect(queue.opts.prefix).toBe(BULL_PREFIX);
             for (const worker of workers) expect(worker.opts.prefix).toBe(BULL_PREFIX);
         } finally {
@@ -52,12 +52,12 @@ describe("connection and key prefix", () => {
         }
     });
 
-    test("the schedulers write keys under drp:, none under bull: (AC6)", async () => {
+    test("the schedulers write keys under ticketing:, none under bull: (AC6)", async () => {
         await bootstrapSessionCleanup();
         await bootstrapActivityLogCleanup();
 
-        expect(await keysOf(`drp:${QUEUES.SESSION_CLEANUP}:*`)).not.toHaveLength(0);
-        expect(await keysOf(`drp:${QUEUES.ACTIVITY_LOG}:*`)).not.toHaveLength(0);
+        expect(await keysOf(`ticketing:${QUEUES.SESSION_CLEANUP}:*`)).not.toHaveLength(0);
+        expect(await keysOf(`ticketing:${QUEUES.ACTIVITY_LOG}:*`)).not.toHaveLength(0);
         expect(await keysOf("bull:*")).toEqual([]);
     });
 });
@@ -66,7 +66,7 @@ describe("legacy repeatable entries", () => {
     // A BullMQ 5 repeatable job key, `name:id:endDate:tz:pattern`, as an ERP worker writes it.
     const legacyKey = "wipe:activity-log-cleanup-cron::Asia/Jakarta:0 3 1 1,7 *";
 
-    test("an entry under bull: does not reach the DRP bootstrap or worker (AC4)", async () => {
+    test("an entry under bull: does not reach the Ticketing bootstrap or worker (AC4)", async () => {
         const legacyZset = `bull:${QUEUES.ACTIVITY_LOG}:repeat`;
         await redisClient.zadd(legacyZset, Date.now(), legacyKey);
         const worker = createActivityLogWorker();
@@ -83,13 +83,13 @@ describe("legacy repeatable entries", () => {
         }
     });
 
-    test("the same entry under drp: raises, which proves the fixture (AC4)", async () => {
-        const drpZset = `drp:${QUEUES.ACTIVITY_LOG}:repeat`;
-        await redisClient.zadd(drpZset, Date.now(), legacyKey);
+    test("the same entry under ticketing: raises, which proves the fixture (AC4)", async () => {
+        const prefixedZset = `ticketing:${QUEUES.ACTIVITY_LOG}:repeat`;
+        await redisClient.zadd(prefixedZset, Date.now(), legacyKey);
         try {
             await expect(getCleanupQueue().getJobSchedulers()).rejects.toThrow("Legacy repeatable job metadata is not supported");
         } finally {
-            await redisClient.zrem(drpZset, legacyKey);
+            await redisClient.zrem(prefixedZset, legacyKey);
         }
     });
 });

@@ -10,7 +10,8 @@ import * as ssoService from "./sso.service.js";
 import { RequestBackchannelLogoutSchema, RequestSsoCallbackQuerySchema } from "./sso.schema.js";
 import type { RequestSsoLoginQueryDTO } from "./sso.schema.js";
 
-export const LOGIN_COOKIE_NAME = "SSO-LOGIN";
+// Own name per satellite app: two apps on one host never share the login cookie (ADR 0011 item 3).
+export const LOGIN_COOKIE_NAME = "TICKETING-SSO-LOGIN";
 const LOGOUT_LOG_CHUNK = 100;
 
 // SameSite=Lax: the cookie must reach the top-level GET callback that comes from ERP (api.md → Cookies).

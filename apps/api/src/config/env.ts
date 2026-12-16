@@ -15,7 +15,7 @@ const requiredStr = makeValidator<string>((input) => {
 
 const _env = cleanEnv(process.env, {
     NODE_ENV: str({ choices: ["development", "test", "production"], default: "development" }),
-    APP_NAME: str({ default: "DRP" }),
+    APP_NAME: str({ default: "Ticketing" }),
     BASE_URL: url({ default: "http://localhost" }),
     PORT: port({ default: 4000 }),
     HOSTNAME: str({ default: "127.0.0.1" }),
@@ -34,23 +34,24 @@ const _env = cleanEnv(process.env, {
     REDIS_HOST: str({ default: "127.0.0.1" }),
     REDIS_PORT: port({ default: 6379 }),
     REDIS_PASSWORD: str({ default: "" }),
-    REDIS_DB: num({ default: 0 }),
+    // No default: a missing index must stop the start, never fall back to 0 (ADR 0011 item 9).
+    REDIS_DB: num(),
 
     // Auth
     PASETO_LOCAL_KEY: str(),
     // Whole seconds: they reach PASETO `exp` and Redis `EX`, and Redis refuses a fraction (S25).
     ACCESS_TOKEN_TTL_SEC: positiveInt({ default: 900 }),
     REFRESH_TOKEN_TTL_SEC: positiveInt({ default: 2592000 }),
-    REFRESH_COOKIE_NAME: str({ default: "DRP-REFRESH-TOKEN" }),
+    REFRESH_COOKIE_NAME: str({ default: "TICKETING-REFRESH-TOKEN" }),
     // Days a refresh token row stays after its expires_at before the cleanup job deletes it (#341).
     REFRESH_TOKEN_RETENTION_DAYS: positiveInt({ default: 30 }),
 
     // SSO client of ERP-FLAMBOYAN (docs/modules/auth/flow.md → Configuration)
     ERP_OIDC_ISSUER: url({ default: "http://localhost:3000/api/oidc" }),
-    ERP_OIDC_CLIENT_ID: str({ default: "drp" }),
+    ERP_OIDC_CLIENT_ID: str({ default: "ticketing" }),
     // Required outside development and test; the fixed default never reaches production.
     ERP_OIDC_CLIENT_SECRET: requiredStr({ devDefault: "dev-only-sso-secret" }),
-    ERP_OIDC_REDIRECT_URI: url({ default: "http://localhost:4001/api/auth/sso/callback" }),
+    ERP_OIDC_REDIRECT_URI: url({ default: "http://localhost:4000/api/auth/sso/callback" }),
     ERP_POST_LOGOUT_REDIRECT_URI: url({ default: "http://localhost:4001/auth/signed-out" }),
     ERP_WEB_URL: url({ default: "http://localhost:3001" }),
     WEB_APP_URL: url({ default: "http://localhost:4001" }),
