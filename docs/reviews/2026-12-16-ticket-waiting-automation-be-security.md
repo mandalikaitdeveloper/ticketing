@@ -70,4 +70,12 @@ Job (no HTTP): the payload is parsed with a strict empty schema (J06); the Redis
 - API9 Inventory: n/a. The route is in api.md; Postman belongs to ARC (T26).
 - API10 Third-party APIs: n/a. No outbound call.
 
+## Scan
+
+After the CODE review fixes (r1 F1 strict `TEST_CLOCK_AT`, F3 row lock on the reminder select; r2 APPROVED), on the final code:
+
+`bun run check:security -- --base c8b7fc6 --head HEAD` printed `security-quality: PASS (41 changed files, 1 security scope(s))`.
+
+The two CODE r1 fixes touch this review: F1 closes a way to set a wrong clock by a typo (AB6, A02), and F3 closes a reminder after the wait (BR9). Both have tests. No new finding.
+
 Status: PASS
