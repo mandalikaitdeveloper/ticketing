@@ -183,7 +183,7 @@ ledger rows; T0 writes `Environment per track`.
 - Team mode change: `docs/team-holders` (team mode) merges after this branch (user decision 2026-12-16)
 - Fork SHA: `n/a` (inline, one branch)
 - Base commit: `e0478a1`
-- Environment per track: `PENDING` (T0 fills it, N2)
+- Environment per track: all tracks inline on one checkout. Postgres `localhost:5432` development `ticketing`, test `ticketing_test`. Redis: own instance `127.0.0.1:6390` (data dir `~/.local/share/ticketing-redis`; the shared `6379` has no free index), development `REDIS_DB=0`, test `REDIS_DB=1`. API port 4000, Vite port 4001. PASETO: own key generated (T0)
 
 ## Ledger
 
@@ -200,3 +200,4 @@ ledger rows; T0 writes `Environment per track`.
 | self-review ARC | – | claude:claude-opus-5-5 | 4b218be → (this commit) | plan checklist after r4 | 0 | T5 runs `src/test/activity-log`; N8 (a) covers ADRs 0001–0011 and the ADR index; notes in order |
 | review PLAN r5 | – | agy:gemini-4-neon-high high | f997e84 | `agy --mode plan --sandbox` | 0 | APPROVED, no findings: `docs/reviews/2026-12-16-rename-drp-to-ticketing-plan-r5.md` |
 | approval | – | user | cd2ea18 | start bundle | – | Plan and ADR 0011 approved; Execution mode 1; Code reviewer agy:gemini-4-neon-high high |
+| T0 | T0 | claude:claude-opus-5-5 | 377851d → 377851d (no tracked file) | `createdb` x2 (user approved); Redis `6390`; `bun install`; `prisma generate`; `migrate deploy` and `migrate status` per URL; API `NODE_ENV=test bun test --serial --timeout 60000 --path-ignore-patterns '**/migration/**'`; web `test:logic`, `test:ui`; shared `gate` | 0 (install: prepare `check:bun` 1) | Baseline: API 1330 pass 0 fail; web logic 610 pass; web UI 392 pass; shared gate 195 pass. Deviation: the API `test` script and `bun install` prepare run `check:bun`, which fails on the old pin 1.3.14 until T2; the test command ran directly. Incident: port 6380 had an older Redis on `*:6380`; the own instance moved to 6390. 6379 key counts unchanged. Lesson: L159 candidate (check a port with `lsof` before starting a service) |
