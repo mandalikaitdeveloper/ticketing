@@ -1,6 +1,6 @@
 # 0015 Working time and the assignment key of the validator
 
-Status: Proposed (2026-12-16, design of slice S5, `docs/modules/ticket/assignment/`). It becomes Accepted at the start bundle of the S5 plan. Builds on 0013 (ticket change contract). Slices S8 and S10 reuse the working-time part.
+Status: Accepted (2026-12-16, start bundle of the plan `docs/plans/2026-12-16-ticket-assignment.md`).
 
 ## Context
 

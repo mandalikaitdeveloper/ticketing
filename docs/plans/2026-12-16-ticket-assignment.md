@@ -124,13 +124,13 @@ Show these items to the user in the start bundle, together with the module docs,
 
 ## Execution Context
 
-- Plan approved: PENDING
-- Execution mode: PENDING
+- Plan approved: user, 2026-12-16 (start bundle, flow §5): module docs, ADR 0015-working-time-and-assignment-validator.md, and this plan, with every ASSUMPTION row and the start bundle notes
+- Execution mode: 1 (Full execution), user choice at the start bundle. Run scope: the ARC contract tasks T4–T6, then stop at the T6 hand-off
 - Transport: cli
 - Orchestrator: claude:claude-opus-5-5 (this session)
 - Doc author: SA = Mikael (claude:claude-sonnet-5-5 worker), ARC = Mikael (claude:claude-sonnet-5-5 worker)
 - Doc reviewer: codex:gpt-6-luna, effort low (user choice 2026-12-16; prompt-review rule 7 proposes high)
-- Main executor (contract, ARC): Mikael (claude:claude-sonnet-5-5 subagent), user answer at the S2 roster question (start-feature step 4), carried to wave 2 by the user's instruction "lanjut gelombang 2 S3 dan S5" (2026-12-16); the start bundle confirms it
+- Main executor (contract, ARC): Mikael (claude:claude-sonnet-5-5 subagent), user answer at the start bundle 2026-12-16
 - Parallel executors: be = PENDING (BE holder Mikael); fe = PENDING (FE holder Kujangga)
 - Code reviewer: PENDING
 - Review cap: 5
@@ -174,3 +174,5 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | review PLAN r2 | – | codex:gpt-6-luna low | 6a4b025 | codex exec -s read-only | 0 | REVISE, 2 high accepted as clarifications (run scope and hand-off; S5-only RED after the S3 rebase), fixed in a858d35 |
 | review PLAN r3 | – | codex:gpt-6-luna low | c80ccd4 | codex exec -s read-only | 0 | REVISE, 1 high 1 medium accepted (lock order S2 → S3 → S5 stated; named RED test files), fixed in a4d4483 |
 | review PLAN r4 | – | codex:gpt-6-luna low | 84343ad | codex exec -s read-only | 0 | APPROVED, no finding |
+| start bundle | – | user | abbe2ec | start bundle (AskUserQuestion) | – | Approved: module docs, ADR, plan; mode 1; ARC executor claude:claude-sonnet-5-5 subagent; contract databases approved; lock order S2 → S3 → S5; be, fe, code reviewer, finish stay PENDING |
+| github-tracking | – | claude:claude-opus-5-5 | abbe2ec | `gh.ts issue create` (docs #69); issue bodies edited; `issue tick` | 0 | Checklists in #24, #25, #26, #27, #28, #69; T1–T3 and T5 ticked |
