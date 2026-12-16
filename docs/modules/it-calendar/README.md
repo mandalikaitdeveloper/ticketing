@@ -1,9 +1,10 @@
 # IT work calendar
 
 Status: ready (2026-12-16). No plan yet.
-Owner modules: backend `apps/api/src/modules/application/` (folder set by `ARC` in the design), contract `packages/shared/src/` (folder set by `ARC`), frontend `apps/web/src/features/` (folder set by `ARC`)
-Base path: set by `ARC` in the design (FRM-IT-03 §XIV proposes `GET /api/calendar?from=&to=`). Web path singular, API path plural (slice rule).
-Decision record: ADR 0019 (written by the design)
+Owner modules: backend `apps/api/src/modules/application/it-calendar/`, contract `packages/shared/src/it-calendar/`, frontend `apps/web/src/features/it-calendar/`
+Base path: `/api/app/it-calendar` (web route `/it-calendar`)
+Decision record: [ADR 0019](../../architecture/0019-it-work-calendar-read.md)
+Design files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md)
 Plans: none yet
 Slice: S11 of `docs/prd/README.md` → Delivery slices (milestone [`it-calendar`](https://github.com/mikaeladityan/ticketing/milestone/11), issues #53 to #57)
 
@@ -246,6 +247,12 @@ Only rules where discovery made a choice. The design adds its own rows.
 | S09 | No organization scope. Every user sees the same shown tickets, filtered by field only | `docs/product-context.md`; FRM §X |
 | S01 | No new key. The gate is the derived role | S1 BR11; FRM §IV |
 | D10 | The calendar loads one window in one request, with no page | user Q8 (option "Satu periode utuh") |
+| A01, A02 | A top-level read-only module `it-calendar`; it reads other tables through Prisma and imports no other feature's service | ADR 0019 decision 1 |
+| S05, S09 | The scope is the role. One answer shape; `detail` and `can_open` filled per viewer on the server | ADR 0019 decision 2; [flow.md](flow.md) → Viewer filter |
+| D11 | N/A: no model | [data.md](data.md) → Delete strategy |
+| D09 | One candidate query and one holiday query per read | [data.md](data.md) → Data rules |
+| H06 | Additive contract only: a new module folder, `CALENDAR_LABEL`, `zCalendarDate`, and the shared ticket detail predicate (no wire change) | [api.md](api.md) → Contract changes |
+| DRY (AGENTS.md coding guideline 3) | The ticket detail predicate moves to `packages/shared/src/ticket/` at its second use | ADR 0019 decision 4 |
 
 ## Delta to module-level docs
 
@@ -259,6 +266,8 @@ The slice rule of the parallel run forbids edits outside this folder. The `ARC` 
 | 4 | `docs/product-context.md` | Domain Vocabulary | Add "Status label (Keterangan)": Dijadwalkan, Dikerjakan, Menunggu pemohon, Selesai (S11 BR3) |
 | 5 | `docs/modules/README.md` | Modules table | Add the row `it-calendar` (planned, IT work calendar, slice S11) |
 | 6 | `docs/architecture/README.md` | ADR index | Add the row for ADR 0019 |
+| 7 | `docs/modules/ticket/flow.md` | Access gate (scope of the detail read) | Add: "The detail scope calls the shared ticket detail predicate of `packages/shared/src/ticket/`. The IT work calendar calls the same predicate for `can_open` (S11 ADR 0019 decision 4)." |
+| 8 | `docs/modules/ticket/assignment/data.md` | Reference check, row `tickets.assigned_at` | Add: "S11 reads the latest `assigned` or `reassigned` history row for the calendar (S11 data.md)." |
 
 ## Coverage
 
@@ -295,9 +304,36 @@ The slice rule of the parallel run forbids edits outside this folder. The `ARC` 
 - ASSUMPTION A3: the "Lewat target" mark of a "Selesai" item is the late mark of S6 for a resolve after the target. S11 shows it and computes nothing (BR7, BR9).
 - ASSUMPTION A4: the IT Staff filter list holds every person with the IT Staff key at the last login, also when the person has no bar in the window (BR11).
 
+### Session 2026-12-16 (design)
+
+- Q9 (the container of the summary) → A: option A, a Dialog on every size, full screen below `sm`. (user) Applied to ui.md → Summary dialog.
+- Q10 (the day list on a phone) → A: option A, a week agenda Monday to Sunday, navigation per week. (user) Applied to ui.md → Kalender IT, Phone.
+- Q11 (the first view on a desktop) → A: option A, the current month. (user) Applied to ui.md → List state in the URL.
+- Q12 ("+N lainnya") → A: option A, a dialog with every bar of that day. (user) Applied to ui.md → Day dialog.
+
 ## Ready
 
 Ready: 2026-12-16, user (SA Mikael). The Definition of Ready holds (`feature-discovery` step 7). Next: SA writes the `ui.md` requirements (`feature-design` step 6 part A).
+
+### SA hand-off (2026-12-16, `SA` Mikael, `feature-design` step 6 part A)
+
+Self-review of `README.md` and the `ui.md` requirements (Screen flow, Elements, Permission matrix): pass.
+
+- Every user answer Q1 to Q12 is in the docs, and each Clarifications entry still holds.
+- No business rule is invented. The four open items are ASSUMPTION rows A1 to A4. The design adds wording only: the empty text with a filter (DS-G06), the error and dense texts, the bar order, and the phone text "Tidak ada pekerjaan.".
+- Each AC is a test or a QA black-box step. KL-01 to KL-08 map to AC1, AC4, AC5, AC18, AC23, AC21, AC36, AC32, AC37, and AC38.
+- The screen, both dialogs, and the changed S2 element have a Screen flow node and an Elements table. The Permission matrix has no empty cell.
+
+Open questions for `ARC`: map data.md → "Facts read from other slices" to the S6 and S8 contracts at the rebase; confirm that the ticket detail predicate can move to the shared package without a change of behavior.
+
+### ARC design note (2026-12-16, `ARC` Mikael, `feature-design` step 6 part B)
+
+Self-review of `api.md`, `data.md`, `flow.md`, and ADR 0019: pass.
+
+- No permission key is added. No model, so no delete strategy. The contract change is additive (H06).
+- Consumer rule: `GET /it-calendar/entries` serves the screen and both dialogs; `GET /it-calendar/it-staff` serves the Staf IT select. Every data name of the Elements tables has a source in api.md.
+- SOP decisions list the choices with their rule IDs.
+- Known risk: seven facts wait for S6 and one for S8 (data.md). The lock cannot start before both contracts are locked (user Q1).
 
 ## Open questions
 
