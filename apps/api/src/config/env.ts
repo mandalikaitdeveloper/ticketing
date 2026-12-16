@@ -29,6 +29,15 @@ const requiredStr = makeValidator<string>((input) => {
     return input;
 });
 
+// An empty value (no test clock) or an ISO 8601 instant with an offset or `Z`. A time without an offset depends on the host zone (ADR 0021).
+const optionalInstant = makeValidator<string>((input) => {
+    if (input.trim() === "") return "";
+    if (!/(Z|[+-]\d{2}:?\d{2})$/i.test(input.trim()) || Number.isNaN(Date.parse(input.trim()))) {
+        throw new Error("must be empty or an ISO 8601 instant with an offset, for example 2027-01-11T10:00:00+07:00");
+    }
+    return input.trim();
+});
+
 const _env = cleanEnv(process.env, {
     NODE_ENV: str({ choices: ["development", "test", "production"], default: "development" }),
     APP_NAME: str({ default: "Ticketing" }),
@@ -36,6 +45,12 @@ const _env = cleanEnv(process.env, {
     PORT: port({ default: 4000 }),
     HOSTNAME: str({ default: "127.0.0.1" }),
     COOKIE_DOMAIN: str({ default: "" }),
+
+    // The kind of server (ADR 0021 decision 4). `devDefault` applies outside the production mode only, so a production-mode
+    // server without a value does not start. Only the stage `test` or `local` may run with a test clock.
+    DEPLOYMENT_STAGE: str({ choices: ["local", "test", "production"], devDefault: "local" }),
+    // The business clock start (BR22). Empty: the real time. Read once by `src/lib/clock.ts`.
+    TEST_CLOCK_AT: optionalInstant({ default: "" }),
 
     // Database
     DATABASE_URL: url(),
@@ -105,6 +120,11 @@ if (_env.NODE_ENV === "production") {
     if (insecure.length > 0) {
         throw new Error(`${insecure.join(", ")} must use https in production`);
     }
+}
+
+// A test clock on a production server shifts every deadline (AB6). The API and the worker both import this file.
+if (_env.TEST_CLOCK_AT !== "" && _env.DEPLOYMENT_STAGE === "production") {
+    throw new Error("TEST_CLOCK_AT must be empty when DEPLOYMENT_STAGE is production");
 }
 
 if (_env.INTEGRATION_RATE_LIMIT_PER_MIN <= 0) {
