@@ -1,6 +1,6 @@
 # 0016 Ticket work and close: worker check, thread kinds, grace period, and lateness mark
 
-Status: Proposed (2026-12-16, design of slice S6 `ticket-work-close`). Accepted at the start bundle of the plan `docs/plans/2026-12-16-ticket-work-close.md`.
+Status: Accepted (2026-12-16, start bundle of the plan `docs/plans/2026-12-16-ticket-work-close.md`).
 
 ## Context
 

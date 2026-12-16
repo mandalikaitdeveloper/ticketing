@@ -93,7 +93,7 @@ Notes (only decisions a skill template cannot show):
 
 | Track | Owner | Worktree / branch | May write | Must not write |
 |---|---|---|---|---|
-| contract | Mikael (`ARC`; executor PENDING) | `feature/ticket-work-close-arc` | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/`, `packages/shared/src/ticket/`, `packages/shared/src/enums.ts`. No route (flow §6.2). `ARC` keeps these after the lock | `apps/web/`, `apps/api/src/` |
+| contract | Mikael (`ARC`; claude:claude-sonnet-5-5 subagent, user answer at the start bundle) | `feature/ticket-work-close-arc` | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/`, `packages/shared/src/ticket/`, `packages/shared/src/enums.ts`. No route (flow §6.2). `ARC` keeps these after the lock | `apps/web/`, `apps/api/src/` |
 | be | Mikael (`BE`; executor PENDING) | `feature/ticket-work-close-be` | `apps/api/src/modules/application/ticket/` (the `work/`, `reply/`, and `internal/` sub-folders included), `apps/api/src/test/ticket/`, `apps/api/src/test/lib/working-time.test.ts`, `apps/api/src/test/middleware/permission.test.ts`, `apps/api/src/test/migration/ticket-work-close.migration.test.ts`, `apps/api/docs/DATABASE.md`, `apps/api/docs/ERROR_HANDLING.md`, `docs/reviews/2026-12-16-ticket-work-close-be-security.md`; backend wiring (§6.3): `apps/api/src/modules/application/app.routes.ts`, `apps/api/src/middleware/permission.ts`, `apps/api/src/lib/working-time.ts`, `apps/api/src/lib/errors.ts` | `apps/web/`, `packages/`, `apps/api/prisma/`, `apps/api/docs/postman/` |
 | fe | Kujangga (`FE`; executor PENDING) | `feature/ticket-work-close-fe` | `apps/web/src/features/ticket/` (the `work/` and `reply/` sub-folders included), `apps/web/src/features/auth/`, `apps/web/src/app/(application)/ticket/`, `apps/web/src/app/(application)/index.tsx`, `apps/web/src/test/ticket/`, `apps/web/src/test/layout/`, `apps/web/src/test/auth/`, `apps/web/src/test/dashboard/home-redirect.test.ts`, `docs/reviews/2026-12-16-ticket-work-close-fe-security.md`; frontend wiring (§6.3): `apps/web/src/components/layout/` (`sidebar.config.ts`, `use.navigation.ts`), `apps/web/src/routeTree.gen.ts` | `apps/api/`, `packages/` |
 | docs | plan owner (`ARC`, Mikael) | `feature/ticket-work-close-arc` or the records branch into `feature/s6-integration`, after the tracks merge | the files of the Delta rows, `docs/modules/ticket/work/`, `docs/prd/README.md`, `apps/api/docs/postman/ticketing.postman_collection.json`, the plan's ledger | `apps/*/src/`, `packages/` |
@@ -115,13 +115,13 @@ Show these items to the user in the start bundle, together with the module docs,
 
 ## Execution Context
 
-- Plan approved: PENDING
-- Execution mode: PENDING
+- Plan approved: user, 2026-12-16 (start bundle, flow §5): module docs, ADR 0016, and this plan, with the two FRM deviations, every ASSUMPTION row, and the start bundle notes
+- Execution mode: 1 (Full execution), user choice at the start bundle. Run scope: the ARC contract tasks T4–T6, then stop at the T6 hand-off
 - Transport: inline
 - Orchestrator: none
 - Doc author: SA = Mikael (claude:claude-opus-5-5, this session), ARC = Mikael (claude:claude-opus-5-5, this session)
 - Doc reviewer: codex:gpt-6-luna, effort medium (roster 2026-12-16; prompt-review rule 7 proposes high)
-- Main executor (contract, ARC): PENDING (the roster names this session; asked at the start bundle)
+- Main executor (contract, ARC): Mikael (claude:claude-sonnet-5-5 subagent; this session runs `migrate diff` and checks the SQL), user answer at the start bundle 2026-12-16
 - Parallel executors: be = PENDING (BE holder Mikael); fe = PENDING (FE holder Kujangga)
 - Code reviewer: PENDING
 - Review cap: 5
@@ -131,12 +131,12 @@ Show these items to the user in the start bundle, together with the module docs,
 - Positions: SA=Mikael; ARC=Mikael; BE=Mikael; FE=Kujangga; QA=Ragel Listiyono
 - QA report: docs/qa/<YYYY-MM-DD>-ticket-work-close.md — black box AC1 to AC70, white box BR1 to BR31
 - Base commit: PENDING (after the coordinator reply and the rebase, N1); Contract SHA: PENDING; Fork SHA: PENDING
-- Environment per track: contract = dev DB `ticketing_ticket_work_close_contract`, test DB `ticketing_ticket_work_close_contract_test` (createdb after the user's yes); no Redis-flushing test (L105). `be` and `fe`: PENDING; `be` needs a Redis instance before its first test (N9)
+- Environment per track: contract = dev DB `ticketing_ticket_work_close_contract`, test DB `ticketing_ticket_work_close_contract_test` (createdb approved by the user at the start bundle 2026-12-16); no Redis-flushing test (L105). `be` and `fe`: PENDING; `be` needs a Redis instance before its first test (N9)
 
 ## GitHub
 
 - Milestone: #6 (https://github.com/mikaeladityan/ticketing/milestone/6)
-- Issues: one per position, titled `ticket-work-close — <track>`: discovery #29 (T1–T3), contract #30 (T4–T6), be #31 (T7–T19), fe #32 (T20–T29), qa #63 (T32–T35). docs: PENDING (created at plan approval, T30–T31).
+- Issues: one per position, titled `ticket-work-close — <track>`: discovery #29 (T1–T3), contract #30 (T4–T6), be #31 (T7–T19), fe #32 (T20–T29), qa #63 (T32–T35). docs #82 (T30–T31).
 - Branch cleanup: ask after merge (`delete_branch_on_merge` is off, `POLICY.md`)
 
 ## Ledger
@@ -157,3 +157,5 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | review PLAN r1 | – | codex:gpt-6-luna medium | c87ba36 | codex exec -s read-only | 0 | REVISE, 1 medium (T15 may move a step out of `reply.service.ts`; T16 had no order on it): accepted; T15 lists the file, T16 depends on T15 |
 | review PLAN r2 | – | codex:gpt-6-luna medium | b2a235b | codex exec -s read-only | 0 | REVISE, F1 confirmed fixed; 1 medium (parity proof of the new leaf) accepted as a clarification: T17 records the parity output, N4 names T30 strict as the proof |
 | review PLAN r3 | – | codex:gpt-6-luna medium | 961af75 | codex exec -s read-only | 0 | APPROVED, no finding. PLAN review closed |
+| start bundle | – | user | ffa691c | start bundle (AskUserQuestion) | – | Approved: module docs, ADR 0016, plan; mode 1; ARC executor claude:claude-sonnet-5-5 subagent; contract databases approved; be, fe, code reviewer, finish stay PENDING |
+| github-tracking | – | claude:claude-opus-5-5 | ffa691c | `gh.ts labels ensure`; `milestone create` (reuses #6); issue bodies set (#29, #30, #31, #32, #63); `issue create` (docs #82); `issue tick` | 0 | Checklists in #29, #30, #31, #32, #63, #82; T1–T3 and T5 ticked |
