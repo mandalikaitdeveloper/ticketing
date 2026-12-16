@@ -41,6 +41,13 @@ describe("sidebar navigation", () => {
         expect(current.map((link) => link.getAttribute("href"))).toEqual(["/activity-log"]);
     });
 
+    it("shows the Pengaturan destination to IT Admin", () => {
+        state.permissions = [PERMISSIONS.ticketing.roleItAdmin];
+        render(<SidebarNav />);
+        expect(linkNames()).toEqual(["Dashboard", "Departemen"]);
+        expect(screen.getByText("Pengaturan")).toBeTruthy();
+    });
+
     it("keeps the group label out of the collapsed rail and calls onNavigate on a click", () => {
         const onNavigate = vi.fn();
         state.permissions = [PERMISSIONS.ticketing.activityLogRead];

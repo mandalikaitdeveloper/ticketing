@@ -2,6 +2,7 @@ import {
   Home,
   History,
   PlugZap,
+  Building2,
   type LucideIcon,
 } from "lucide-react";
 import { PERMISSIONS, type PermissionKey } from "@/shared/permissions";
@@ -61,6 +62,17 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
         url: "/activity-log",
         icon: History,
         perm: PERMISSIONS.ticketing.activityLogRead,
+      },
+    ],
+  },
+  {
+    label: "Pengaturan",
+    items: [
+      {
+        title: "Departemen",
+        url: "/department",
+        icon: Building2,
+        perm: PERMISSIONS.ticketing.roleItAdmin,
       },
     ],
   },

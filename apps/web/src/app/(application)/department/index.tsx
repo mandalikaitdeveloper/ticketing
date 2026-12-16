@@ -1,0 +1,28 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { QueryDepartmentSchema, type QueryDepartmentDTO } from "@ticketing/shared/department/department.schema";
+import { DepartmentList } from "@/features/department/components";
+import { departmentQueries } from "@/features/department/department.queries";
+import { requirePermission } from "@/features/auth/require-permission";
+import { TableSkeleton } from "@/components/ui/usage/table.skeleton";
+import { isAuthError } from "@/lib/list-page";
+import type { jotaiStore } from "@/lib/store";
+import { PERMISSIONS } from "@/shared/permissions";
+
+export function requireDepartmentPermission(store: typeof jotaiStore) {
+    requirePermission(store, PERMISSIONS.ticketing.roleItAdmin);
+}
+
+export const Route = createFileRoute("/(application)/department/")({
+    beforeLoad: ({ context }) => requireDepartmentPermission(context.store),
+    validateSearch: (search): QueryDepartmentDTO => QueryDepartmentSchema.parse(search),
+    loaderDeps: ({ search }): { search: QueryDepartmentDTO } => ({ search: QueryDepartmentSchema.parse(search) }),
+    loader: async ({ context, deps }): Promise<void> => {
+        try {
+            await context.queryClient.query({ ...departmentQueries.list(deps.search), staleTime: "static" });
+        } catch (error) {
+            if (isAuthError(error)) throw error;
+        }
+    },
+    pendingComponent: TableSkeleton,
+    component: DepartmentList,
+});
