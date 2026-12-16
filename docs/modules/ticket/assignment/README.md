@@ -1,8 +1,9 @@
 # Ticket assignment
 
-Status: Ready (2026-12-16). Design in progress: `SA` wrote [ui.md](ui.md) (part A). Design choices D1 to D4 are pending with defaults applied (Clarifications). Feature folder of the module `ticket` (`docs/modules/ticket/`). Slice S5, milestone `ticket-assignment`.
+Status: designed (2026-12-16). `SA` wrote [ui.md](ui.md) and `ARC` wrote [api.md](api.md), [data.md](data.md), [flow.md](flow.md), and ADR 0015. The DESIGN review is open. Design choices D1 to D4 are pending with defaults applied (Clarifications). Feature folder of the module `ticket` (`docs/modules/ticket/`). Slice S5, milestone `ticket-assignment`.
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
-Base path: `/api/app/tickets` (endpoints come with the design)
+Base path: `/api/app/tickets` and `/api/app/target-defaults` (web routes `/ticket/assignment`, `/ticket/$number`, `/settings/target-default`)
+Decision record: [ADR 0015](../../../architecture/0015-working-time-and-assignment-validator.md)
 Plans: none yet
 Slice: S5 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-assignment`](https://github.com/mikaeladityan/ticketing/milestone/5), issue #24)
 
@@ -265,6 +266,75 @@ Permissions, scoped data, status changes, and a priority that other parts of the
 | AB15 | Actor without a person row | An `is_system` account assigns or rejects before any person row exists (for example a session that began before the deploy) | The person row of the login exists, or the action answers 403 and the user logs in again. No history row with a missing actor | BR1, BR16, BR23 | service test | planned |
 | AB16 | Default settings by a non-admin | A Requester or an IT Staff changes the default hours | 403. No change | BR10 | route test | planned |
 | AB17 | Time zone slip | A client sends a target in local time without an offset, or an assignment at 17:30 UTC | 422 for no offset. The weekday follows Asia/Jakarta | BR7, BR9 | route test + service test | planned |
+| AB18 | Reader gate widening (added by the design) | A Requester reads or lists the history of another person's ticket by number, or an IT Staff or Eka opens any ticket, through the shared detail and history reads that the IT Admin now uses | 404 for the Requester on a ticket of another person, the same as a missing ticket. 403 for the IT Staff and for Eka. The scope follows the role at each request | BR22, S2 BR12, S2 BR13 | route test | planned |
+
+## SOP decisions
+
+Written by `ARC`, 2026-12-16. Each row names the rule ID of the choice.
+
+| Topic | Decision | Rule ID | Where |
+|---|---|---|---|
+| Delete strategy | `Ticket` and `TicketChange`: never (S2). `TicketTargetDefault`: never, three fixed rows. A person who is an assignee cannot be deleted (FK `Restrict`) | D11, S17 | [data.md](data.md) → Delete strategy |
+| Ownership scope | The IT Admin reads and writes any ticket. The Requester keeps own tickets only (404 for another). Ticketing has no tenant | S05, S09 | [flow.md](flow.md) → Access gate and scope |
+| Route gates | The IT Admin gate for every new endpoint. The ticket reader gate (`requireAnyPerm` and `requireRole("requester", "it_admin")`) for three S2 reads. The S2 write endpoints keep the Requester gate | S01, AB1 | [api.md](api.md) → Gates |
+| Permission keys | None added. The role keys of S1 stand. `requireRole` takes one or more roles | S01, S1 BR11 | [api.md](api.md) → Gates |
+| Separation of duties | No dedicated key. The role keys belong to ERP (S1 BR11). The reject action needs a reason and writes a before and after history row. No rule bars an IT Admin from acting on a ticket that the person created as a Requester: left to the plan as a question | S14 | [flow.md](flow.md) → Access gate and scope |
+| One endpoint for each action | Assign, reassign, reject, change type, and change priority are separate POST routes. The FRM (§XIV) has one `assign` for T6 and T8 and one `PATCH`. S5 splits them because each action has its own validator row, history type, and required fields | D12, H01 | [api.md](api.md) → Endpoints |
+| Shared detail | The IT Admin uses the S2 detail and history reads. One answer shape, one web query. `allowed_actions` depends on the viewer | S05, FA01 | [api.md](api.md) → Endpoints |
+| Validator key | The key is `(status, assigned)`. Six rows are added: assign, reject, reassign, change_type, change_priority, change_target. The S2 rows edit and cancel get the guard "no assignee" | D12, T07 | [flow.md](flow.md) → Validator, ADR 0015 |
+| Write shape | The S2 shape: one transaction, `FOR UPDATE` on the ticket, checks in a fixed order, version +1, one history row, activity log after the commit | D03, D08, D12, D14, S02 | [flow.md](flow.md) → Write shape, ADR 0013 |
+| Which 409 wins | `STALE_VERSION` before `INVALID_STATUS_TRANSITION` | D12 | [flow.md](flow.md) → Order of checks |
+| Idempotency | No `idempotency_key` on S5 writes. They create no document. The version is the guard, and a replay gets 409 `STALE_VERSION` | S11 | [flow.md](flow.md) → Idempotency |
+| History | Five new `TicketChangeType` values and their `before` and `after` shapes. The assignee is stored as `{ id, name }` and the read shows the current name | S17, D03, D09 | [flow.md](flow.md) → History rows |
+| Reject reason | Stored in the `rejected` history row only. The detail reads it. No column | D13 (one source of truth) | [data.md](data.md) → Normalization |
+| Assignee storage | Nullable FK `assignee_id` with `Restrict`. A CHECK ties assignee, priority, and target together (all set or all empty) | D13, D02 | [data.md](data.md) → Models |
+| Indexes | `(assignee_id, status)` and `(status, number)`. Other FRM indexes wait for an `EXPLAIN` in the plan | D02 | [data.md](data.md) → Reference check |
+| Queue views and order | Two views by the assignee. `unassigned` defaults to status `new`. Oldest first in `unassigned`. Latest change first in `assigned` (default, D3 pending). Paged, 20 rows, `take` max 100 | D10, D05, FD04 | [api.md](api.md) → List query |
+| Queue filters | `priority` and `assignee_id` only with the view `assigned`. A status that no unassigned ticket can hold gives 422 | H02, S22 | [api.md](api.md) → List query |
+| Queue search | `contains` on the title and the number over all tickets. No trigram index in S5. The plan measures and decides | S22, D02 | [data.md](data.md) → Data rules |
+| Staff options and count | `GET /persons?it_staff=true&take=100` with a new field `open_tickets`, one filtered relation count for the page. Open means new, in progress, or waiting for the Requester (default, D4 pending) | D09, D10 | [flow.md](flow.md) → Open count and staff options |
+| Proposal on the server | A read endpoint computes the proposal. The web keeps no copy of the rule | S10, FA01 | [api.md](api.md) → Target proposal |
+| Working time | One pure module in `src/lib/` with a day predicate argument. Calendar hours, then a weekend skip in Asia/Jakarta. S8 and S10 reuse it | A08, ADR 0015 | ADR 0015 |
+| Time zone | Stored in UTC. The weekday check uses the IANA zone Asia/Jakarta, not a fixed offset in code | S2 BR18, ADR 0015 | ADR 0015 |
+| Target value | The server stores the target that the IT Admin sends, checks it is later than the time of the request, and never recomputes it | S10, BR8 | [api.md](api.md) → Target proposal |
+| Target input type | A new boundary helper `zDateTime` accepts only a full timestamp with an offset. `zDate` stays for responses and date-only queries | H02, BR7 | [api.md](api.md) → Request and answer shapes |
+| Default hours | A table of three rows, a PUT that replaces all three in one transaction, and a GET. Last write wins. The activity log records each change | D03, D11, S02 | [flow.md](flow.md) → Default hours |
+| No-op change | Change type and change priority with no changed value answer 200 and write nothing. The version stays | D12 (S2 A1) | [flow.md](flow.md) → Write shape |
+| Person row of `is_system` | The login writes it (user Q4b). S5 reads it for the history actor. A session with no row gets 403 | S10, S05 | [flow.md](flow.md) → Access gate and scope |
+| Body limit | 32 KiB on every POST and PUT of S5 | S06, S22 | [api.md](api.md) → Error codes |
+| Rate limit | The global limiter only. No S5 route skips it | S15 | [api.md](api.md) → Rate limit |
+| Plain text | The reason is stored and returned as typed. The web renders it as text | BR20 | [ui.md](ui.md) |
+| Activity log | Every POST and PUT writes `UPDATE` after the commit, when a value changed | S02, R002 | [flow.md](flow.md) |
+| List mode | Paged for both queue views and the history (README A5, S2 D3) | FD04 | [ui.md](ui.md) → List loading mode |
+| Contract compatibility | Nine new endpoints and one new helper are additive. Three S2 reads change their gate. Two `.strict()` response schemas gain a field (`ResponseTicketSchema`, `ResponsePersonSchema`). No release exists before S7 and the web casts answers, so no client breaks. The web changes in the same slice | H06, L034 | [api.md](api.md) → Contract changes |
+| Shared code | The validator stays in the ticket module. The working-time module moves to `src/lib/` now, because S8 and S10 are known second users. The IT Staff predicate stays duplicated in two services, with one agreement test | A02, A08, AGENTS.md → Coding guidelines 3 | [flow.md](flow.md) → Jobs and cross-module calls |
+| Decision record | ADR 0015 holds the working time and the validator key | – | ADR 0015 |
+
+## Delta to module-level docs
+
+The slice rule of the parallel run forbids edits outside this folder. The `ARC` records step applies each change below after both slices (S3 and S5) merge. S3 may change the same S2 sections: merge the two deltas by hand.
+
+| # | File | Section | Exact change |
+|---|---|---|---|
+| 1 | `docs/modules/ticket/README.md` | Business rules, BR19 | After "only when the status is `new`" add "and the ticket has no assignee (S5 BR17)" |
+| 2 | `docs/modules/ticket/README.md` | Business rules, BR28 | After "while the status is `new`" add "and the ticket has no assignee (S5 BR17)" |
+| 3 | `docs/modules/ticket/README.md` | Business rules, BR22 | Add: "S5 adds T5, T6, T8, F-13, and F-14. The validator key is the pair status and assignment (ADR 0015)." |
+| 4 | `docs/modules/ticket/README.md` | Business rules, BR13 | Add: "From S5 the IT Admin also reads any ticket and its history, through the ticket reader gate (S5 BR22)." |
+| 5 | `docs/modules/ticket/README.md` | Acceptance criteria, AC33 and AC35 | Say "with no assignee" for the fixtures. Add one example: an assigned `new` ticket gives 409 on edit and cancel (S5 AC54, AC55) |
+| 6 | `docs/modules/ticket/README.md` | Forward notes, first item (S5, Q8) | Replace with: "Resolved by S5 BR17: edit and cancel need status `new` and no assignee. 'Sub kanban' means replies (S3) and a reject by the IT Admin (S5 Q1)." |
+| 7 | `docs/modules/ticket/README.md` | SOP decisions, rows "Route gate", "Search index", "Contract compatibility", "Priority and target columns" | Route gate: add the ticket reader gate for three reads. Search index: replace "Revisit when S5 adds a search" with "S5 decided: no trigram index (assignment/data.md → Data rules)". Contract compatibility: add the S5 changes of [api.md](api.md) → Contract changes. Priority and target: add "S5 writes them with the assignee, and a CHECK ties the three values" |
+| 8 | `docs/modules/ticket/ui.md` | Screens table, row "ticket detail" | Read permission: "Requester key and role Requester (own tickets), or IT Admin key and role IT Admin (any ticket)" |
+| 9 | `docs/modules/ticket/ui.md` | Intro paragraph, Permission matrix | Intro: the detail is shared with the IT Admin from S5. Matrix rows "open an own ticket" and "open the ticket of another person": IT Admin and `is_system` cells become `allow` (S5 ui.md → Permission matrix) |
+| 10 | `docs/modules/ticket/ui.md` | Ticket detail, Key facts | Group "Tiket": `type`, `category`, `department`. New group "Penanganan": `priority`, `target_at`, `assignee`. Reason: DS-F03 allows 5 pairs in a group. Add the sections "Alasan Penolakan" and the new Riwayat types, and the next-actor texts, as in [ui.md](ui.md) → Ticket detail |
+| 11 | `docs/modules/ticket/api.md` | Gate of every endpoint, Endpoints, shapes, Contract changes | `GET /tickets/:number`, `GET /tickets/:number/changes`, and `GET /tickets/categories` move to the ticket reader gate. The detail answer gains `assignee` and `reject_reason`. Add the S5 contract rows. The sentence "the permission column holds one entry for all rows" ends |
+| 12 | `docs/modules/ticket/flow.md` | Validator, Access gate, Order of checks, History rows | Validator: the key `(status, assigned)`, the added rows, and `allowed_actions` by role (S5 flow.md → Validator). Access gate: `requireRole` takes one or more roles, and the reader gate. Order of checks: add the S5 field rules 4a to 4c. History rows: add the five new types |
+| 13 | `docs/modules/ticket/data.md` | Models, Enums | `Ticket` gains `assignee_id`, two indexes, and the CHECK. `TicketChangeType` gains five values. Add the model `TicketTargetDefault`. Note the relation names of `Person` |
+| 14 | `docs/modules/department/api.md` | Endpoints, List query, Contract changes | `GET /persons` item gains `open_tickets` (A7). Add one contract row. Change the consumer text: the IT Staff picker of S5 now exists |
+| 15 | `docs/modules/department/ui.md` | Menu, Dashboard | The IT Admin entries "Penugasan Tiket" and "Pengaturan → Target Bawaan" come with S5. If D1 stands, the IT Admin home page `/` redirects to `/ticket/assignment` |
+| 16 | `docs/modules/README.md` | Table row `ticket` | Add to the purpose: "assignment by the IT Admin (S5)". Add the link `ticket/assignment/` |
+| 17 | `docs/product-context.md` | Domain Vocabulary | Add the terms "assign" (Tugaskan), "reassign" (Alihkan), "assignee" (Staf IT yang ditugaskan), "queue" (Penugasan Tiket), and "default target" (Target Bawaan) (A10). Note that the reject reason is part of the history |
+| 18 | `docs/prd/README.md` | Feature row of S5 | Set the status to `designed` with `Next: ARC` after the DESIGN review closes. The orchestrator writes it |
+| 19 | `docs/architecture/README.md` | ADR index | Add the row "0015 Working time and the assignment key of the validator" (Proposed, then Accepted at the start bundle). S3 adds its own row for 0014 |
 
 ## Coverage
 
@@ -276,7 +346,7 @@ Permissions, scoped data, status changes, and a priority that other parts of the
 | C4 | Rules and examples | Clear | BR1 to BR23 each have an example (AC1 to AC70). Open details are ASSUMPTION rows A1 to A12 |
 | C5 | Data, lifecycle, delete strategy | Clear | No deletion: S2 BR11, BR19. The assignee never goes empty: FRM-IT-03 §XI no. 9; a rejected ticket keeps it (A9). Reason limit 1000 (A4). Hours range 1 to 720 (A12). Person row of an `is_system` account: user Q4b |
 | C6 | States and transitions | Clear | T5, T6, and T8: FRM-IT-03 §VII, T16 void. Priority and target of a `new` assigned ticket: A1. Reassign dialog: A2. Type and category: A3. Tickets in no queue view: A6 |
-| C7 | UX flow and list mode | Clear | List mode, order, and search of the queue: ASSUMPTION A5. The orchestrator confirms it with the user at design (`AGENTS.md` → Open decisions). The screens come in `ui.md` after Ready |
+| C7 | UX flow and list mode | Clear | List mode, order, and search of the queue: ASSUMPTION A5, approved at Ready and recorded in `ui.md` → List loading mode. The order of the second tab is open (D3). The screens are in `ui.md` |
 | C8 | Edge, failure, and abuse cases | Clear | AB1 to AB17. Target cap: A8. Actor of an `is_system` action: user Q4b (AB15) |
 | C9 | Integrations and background work | N/A | S5 has no queue, no storage, no Sheets, and no notification (bell S9, automation S10) |
 | C10 | Non-functional, privacy, compliance | Clear | Body 32 KiB and the global limiter (S2). Reason limit (A4). Staff name shown to the Requester: FRM-IT-03 §X; UU 27/2022 Pasal 16 ayat (2), secondary source |
@@ -318,7 +388,7 @@ ASSUMPTION rows (the start bundle shows them):
 - ASSUMPTION A2 (reassign dialog): it may also change the priority and the target, both optional. The target is read only while `waiting_requester`. Source: FRM-IT-03 §XVII ("Alihkan memakai dialog yang sama"). Applied to BR12.
 - ASSUMPTION A3 (type and category after an assignment): the IT Admin changes them only while the ticket has the status `new` and no assignee. Source: FRM-IT-03 §V ("belum ditugaskan"); the §XVII table lists it under Baru without that condition. Applied to BR14, AC46.
 - ASSUMPTION A4 (reject reason): at most 1000 characters after trim. Source: [Guessing]; S2 limits are 120 and 4000. Applied to BR11, AB14.
-- ASSUMPTION A5 (queue list mode, order, search): paged from the server, 20 rows, oldest first in "Belum ditugaskan", search by number and title. Source: S1 Q9 and S2 Q3 (paged, 20); order and search [Guessing]. `AGENTS.md` → Open decisions asks the user for each list screen, so `ARC` confirms it in the design. Applied to BR3, AC9.
+- ASSUMPTION A5 (queue list mode, order, search): paged from the server, 20 rows, oldest first in "Belum ditugaskan", search by number and title. Source: S1 Q9 and S2 Q3 (paged, 20); order and search [Guessing]. `AGENTS.md` → Open decisions asks the user for each list screen, so `ARC` confirms it in the design. Confirmed by `ARC` (2026-12-16): the user approved A5 at Ready, and `ui.md` → List loading mode records it. The order of the tab "Sudah Ditugaskan" is open (D3). Applied to BR3, AC9.
 - ASSUMPTION A6 (tickets in no queue view): a `cancelled` or `rejected` ticket with no assignee shows only through the status filter. Source: FRM-IT-03 §XVII (tabs); weak point 10. Applied to BR3, AC6, AC7.
 - ASSUMPTION A7 (staff picker count): the picker shows the count of open tickets per IT Staff, as an additive change to the S1 person list. Source: FRM-IT-03 §XVII. Applied to weak point 12.
 - ASSUMPTION A8 (target cap): no cap on how far in the future a target may be. The history is the control. Source: [Guessing]. Applied to AB9.
@@ -327,12 +397,29 @@ ASSUMPTION rows (the start bundle shows them):
 - ASSUMPTION A12 (range of the default hours): a whole number of hours from 1 to 720. Source: [Guessing]; the FRM gives no range (§VIII). Applied to BR10, AC29.
 - ASSUMPTION A11 ("bebas diubah", Q2): the IT Admin may change the proposed target to any time later than the time of the request. A past time stays refused. Source: FRM-IT-03 TG-03 (W: "Isi target yang sudah lewat → Ditolak"); user Q2. Applied to BR7, BR8, AC18.
 
-Design choices (asked by the design session, 2026-12-16). The user has not answered yet. The docs use the default (marked `(default, Dn pending)`). The coordinator asks the user for a number, "default", or free text.
+Design choices (asked by the design session, 2026-12-16). The user has not answered yet. The docs use the default and mark each spot `(default, Dn pending)`. The user can answer with a number, "default", or free text.
 
-- D1 (home page of the IT Admin) → pending, default option 1. Applied to `ui.md` → Screen flow, Menu and home.
-- D2 (actions in a queue row) → pending, default option 1. Applied to `ui.md` → Queue, Screen flow.
-- D3 (order of the tab "Sudah Ditugaskan") → pending, default option 1. Applied to `ui.md` → Queue, List loading mode; [api.md](api.md) → List query.
-- D4 (what "tiket terbuka" counts in the staff picker) → pending, default option 1. Applied to `ui.md` → Assign dialog; [api.md](api.md); [data.md](data.md).
+**D1 — Halaman awal: Setelah masuk, Admin IT langsung melihat halaman apa?**
+Kenapa penting: Ini menentukan apakah Admin IT langsung melihat antrean tiket, atau masih melihat halaman sapaan dulu.
+1. Antrean Penugasan Tiket (rekomendasi) — Admin IT langsung bekerja tanpa klik tambahan. Pemohon sudah dibuat begitu di S2. [FRM-IT-03 §XVI: halaman awal Admin IT adalah Penugasan tiket]
+2. Halaman Dashboard sapaan seperti sekarang — Admin IT membuka antrean lewat menu. Halaman ini tidak berisi data tiket sampai Dasbor IT (S7) ada. [Menebak: tidak ada sumber]
+
+**D2 — Aksi di tabel: Bisakah Admin IT menugaskan, mengalihkan, atau menolak tiket langsung dari baris tabel antrean?**
+Kenapa penting: Ini menentukan kecepatan kerja saat antrean panjang dan risiko salah klik pada baris yang salah.
+1. Ya, ada menu aksi di setiap baris, dan tombol yang sama di halaman detail (rekomendasi) — penugasan cepat tanpa membuka detail. Dialog tetap meminta isian sebelum menyimpan. [FRM-IT-03 §XVII: "Tugaskan membuka satu dialog" pada layar Penugasan tiket]
+2. Tidak, aksi hanya ada di halaman detail — lebih aman dari salah klik, tetapi setiap penugasan butuh satu langkah tambahan. [Menebak: tidak ada sumber]
+
+**D3 — Urutan: Tab "Sudah Ditugaskan" menampilkan tiket dengan urutan apa?**
+Kenapa penting: Ini menentukan tiket mana yang muncul paling atas saat Admin IT memantau pekerjaan staf.
+1. Yang terakhir berubah dulu (rekomendasi) — sama dengan daftar Tiket Saya (S2). Urutannya sederhana dan stabil. [Praktik S2: urutan terakhir diubah]
+2. Target terdekat dulu untuk tiket yang masih terbuka — tiket yang hampir terlambat ada di atas. Tiket selesai ada di bawah. Aturan urutan lebih rumit. [FRM-IT-03 §XVII: antrean staf IT diurutkan dari target terdekat]
+
+**D4 — Hitungan: Apa yang dihitung sebagai "tiket terbuka" di daftar pilihan staf IT?**
+Kenapa penting: Angka ini membantu Admin IT membagi beban. Definisi yang berbeda menghasilkan angka yang berbeda.
+1. Baru, Diproses, dan Menunggu Pemohon (rekomendasi) — sama dengan tab "Aktif" milik staf IT. Tiket yang sudah Selesai tidak dihitung. [FRM-IT-03 §XVII: tab Aktif dari "Antrean saya"]
+2. Ditambah tiket Selesai — tiket yang menunggu penutupan ikut dihitung. Angka lebih besar. [Menebak: tidak ada sumber]
+
+Status: D1 to D4 are pending. Applied (default) to `ui.md` → Screen flow, Menu and home, Queue, Assign dialog, List loading mode; [api.md](api.md) → List query; [data.md](data.md) → Enums; [flow.md](flow.md) → Open count and staff options.
 
 ## Ready
 
@@ -357,6 +444,23 @@ Questions for `ARC` (design tasks, not user questions):
 4. The validator checks the status pair only. A `new` ticket with an assignee needs a second key (ADR 0013 → Revisit when). Write the decision record (ADR 0015) with the working-time calculation.
 5. The queue search covers all tickets. S2 left the search index open for this slice (S2 `SOP decisions`, "Search index").
 
+### ARC design note (2026-12-16, `ARC` Mikael, `feature-design` step 6 part B)
+
+Files: `api.md`, `data.md`, `flow.md`, `SOP decisions`, `Delta to module-level docs`, AB18, this note, the endpoint cells of `ui.md`, and ADR 0015. The DESIGN review (step 7) and the plan are next.
+
+Approach: S5 reuses the S2 write shape and extends the one validator with a second key, the assignment. It adds nine endpoints (one for each action, a queue, a proposal, and the default hours) and changes three S2 reads and the S1 person list in an additive way. The working-time rule moves to one shared module (ADR 0015).
+
+Self-review of part B, run on the files at this commit:
+
+- [x] Permission keys, delete strategy, and contract compatibility are decided (`SOP decisions`: keys, delete strategy, contract compatibility).
+- [x] The Consumer rule holds. Every endpoint of `api.md` names its `ui.md` consumer. Every `ui.md` data name has a source in `api.md` or `data.md`.
+- [x] `SOP decisions` lists every choice with its rule ID.
+- [x] The design part of the `module-documentation` checklist: every file is required; each item has a status; no Zod fields or column types are copied; the Permission matrix has no empty cell; the `Normalization` table and the `Reference check` exist in `data.md`; the `Abuse cases` table has AB18 added.
+- [x] L137: the grep of `scripts/`, seeds, and fixtures found no writer of the new columns. The one writer, `resetDatabase()`, is named in `data.md` → Reference check.
+- [x] L062: the module docs name rules and contracts. No per-AC test list and no step list of a lock appears. The write shape points to ADR 0013.
+
+Open items for the plan (not user questions): the contract lock needs a Prisma migration `ticket_assignment` by `--create-only`; the `EXPLAIN` of the queue search on a seeded table; a test that the staff predicate of S1 and S5 agree; the update of `apps/api/docs/DATABASE.md` and the Postman collection; the question whether an IT Admin may act on a ticket that the person created earlier as a Requester (S14).
+
 ## Open questions
 
-None for the rules. Q1 to Q5 are answered (Clarifications). Four design choices (D1 to D4) are pending with a default. The docs use the default until the user answers.
+None for the rules. Q1 to Q5 are answered (Clarifications). Four design choices (D1 to D4) are pending with a default. The docs use the default until the user answers. An answer that differs from the default changes only the spots marked `(default, Dn pending)`.

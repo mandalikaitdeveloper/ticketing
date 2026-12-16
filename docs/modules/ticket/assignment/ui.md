@@ -2,7 +2,7 @@
 
 Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Base screens of the Requester: [`../ui.md`](../ui.md) (slice S2). Feature code: `apps/web/src/features/ticket/` (provisional). Routes: `apps/web/src/app/(application)/ticket/` and `apps/web/src/app/(application)/settings/` (provisional). QA report (black box per AC): `docs/qa/2026-12-16-ticket-assignment.md` (provisional).
 
-This file holds the SA requirements for the screens of slice S5: the Screen flow, the Elements, and the Permission matrix. `ARC` fills the endpoint cells and derives [api.md](api.md) from them. Data names are the names of the wire fields. `@ticketing/shared` is their source after the contract lock.
+This file holds the SA requirements for the screens of slice S5: the Screen flow, the Elements, and the Permission matrix. `ARC` filled the endpoint cells and derived [api.md](api.md) from them (2026-12-16). Data names are the names of the wire fields. `@ticketing/shared` is their source after the contract lock.
 
 Slice S5 has two new screens (queue, settings) and five new dialogs (assign, reassign, reject, edit priority, change type). It also changes one S2 screen: the ticket detail. The S2 ticket list keeps its layout and shows the priority and the target that S5 fills.
 
@@ -10,7 +10,7 @@ The user answers the design choices D1 to D4 in README → Clarifications. Each 
 
 ## Screen flow
 
-Entry point of the IT Admin: the menu entry "Penugasan Tiket", or the home page `/` (default, D1 pending): after the login the IT Admin lands on `/ticket/assignment`. An `is_system` account without a role key has the role IT Admin and uses the same entries. The IT Staff and the Requester have no entry and get 403 on a typed URL. The Requester keeps the S2 screens.
+The IT Admin enters through the menu entry "Penugasan Tiket". The home page `/` also leads there (default, D1 pending): after the login the IT Admin lands on `/ticket/assignment`. An `is_system` account without a role key has the role IT Admin and uses the same entries. The IT Staff and the Requester have no entry and get 403 on a typed URL. The Requester keeps the S2 screens.
 
 ```mermaid
 flowchart LR
@@ -76,14 +76,14 @@ Table @table
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Title block | fixed text "Penugasan Tiket" and "Tiket dari semua pemohon." | – | IT Admin | – |
-| View tabs | `view`: "Belum Ditugaskan" (`unassigned`, the default) and "Sudah Ditugaskan" (`assigned`). The tabs show no count: counters come with S7 | switch → `ARC` | IT Admin | AC5, AC6, AC9 |
-| Search | `search` (typed text, 100 characters at most; matches the title and the number) | filter → `ARC` (same request) | IT Admin | AC5 |
-| Status select | `status`. In "Belum Ditugaskan": Baru (the default, no empty option), Ditolak, Dibatalkan. In "Sudah Ditugaskan": the seven statuses, empty means all | filter → `ARC` (same request) | IT Admin | AC6, AC7 |
-| Jenis Permintaan select | `type` (four types; empty means all) | filter → `ARC` (same request) | IT Admin | AC7 |
-| Prioritas select | `priority` (Tinggi, Sedang, Rendah; empty means all). Only in "Sudah Ditugaskan" | filter → `ARC` (same request) | IT Admin | AC7 |
-| Staf IT select | `assignee_id`: the IT Staff names; empty means all. Only in "Sudah Ditugaskan" | options → `ARC`; filter → `ARC` (same request as the list) | IT Admin | AC7 |
+| View tabs | `view`: "Belum Ditugaskan" (`unassigned`, the default) and "Sudah Ditugaskan" (`assigned`). The tabs show no count: counters come with S7 | switch → `GET /api/app/tickets/assignments?view&search&status&type&priority&assignee_id&page&take` | IT Admin | AC5, AC6, AC9 |
+| Search | `search` (typed text, 100 characters at most; matches the title and the number) | filter → `GET /api/app/tickets/assignments?view&search&status&type&priority&assignee_id&page&take` (same request) | IT Admin | AC5 |
+| Status select | `status`. In "Belum Ditugaskan": Baru (the default, no empty option), Ditolak, Dibatalkan. In "Sudah Ditugaskan": the seven statuses, empty means all | filter → `GET /api/app/tickets/assignments?view&search&status&type&priority&assignee_id&page&take` (same request) | IT Admin | AC6, AC7 |
+| Jenis Permintaan select | `type` (four types; empty means all) | filter → `GET /api/app/tickets/assignments?view&search&status&type&priority&assignee_id&page&take` (same request) | IT Admin | AC7 |
+| Prioritas select | `priority` (Tinggi, Sedang, Rendah; empty means all). Only in "Sudah Ditugaskan" | filter → `GET /api/app/tickets/assignments?view&search&status&type&priority&assignee_id&page&take` (same request) | IT Admin | AC7 |
+| Staf IT select | `assignee_id`: the IT Staff names; empty means all. Only in "Sudah Ditugaskan" | options → `GET /api/app/persons?it_staff=true&take=100`; filter → `GET /api/app/tickets/assignments?view&search&status&type&priority&assignee_id&page&take` (same request as the list) | IT Admin | AC7 |
 | Atur Ulang | – | clears `search`, `status`, `type`, `priority`, `assignee_id`; keeps the tab. Shows only while a filter differs from its default | IT Admin | AC7 |
-| Table toolbar | count of tickets (`total`) | reload → `ARC` (same request as the list) | IT Admin | AC9 |
+| Table toolbar | count of tickets (`total`) | reload → `GET /api/app/tickets/assignments?view&search&status&type&priority&assignee_id&page&take` (same request as the list) | IT Admin | AC9 |
 | Row: Tiket (first data column) | `number` as `TKT-<number>` in bold, `title` below it | row click → ticket detail | IT Admin | AC5, AC66 |
 | Row: Pemohon | `requester` (`name`), `department` (`display_name`, or `slug` when no name is set, or "Tanpa departemen") | – | IT Admin | AC5, AC66 |
 | Row: Status | `status` as a pill with text (the labels of the S2 list) | – | IT Admin | AC6, AC7 |
@@ -92,7 +92,7 @@ Table @table
 | Row: Prioritas, Staf IT, Target (only in "Sudah Ditugaskan") | `priority`, `assignee` (`name`), `target_at` in Asia/Jakarta | – | IT Admin | AC7 |
 | Row: Diperbarui (only in "Sudah Ditugaskan") | `updated_at` in Asia/Jakarta. The order is the latest change first (default, D3 pending) | – | IT Admin | AC7 |
 | Row menu "Pilih aksi" (last column; default, D2 pending) | items from `allowed_actions` of the row: Tugaskan, Alihkan, Tolak Tiket (last, after a separator, destructive). A row with no allowed action has no menu | Tugaskan → assign dialog; Alihkan → reassign dialog; Tolak Tiket → reject dialog | IT Admin | AC10, AC30, AC35 |
-| Pager | `page`, `take`, `total` | → `ARC` (same request as the list) | IT Admin | AC9 |
+| Pager | `page`, `take`, `total` | → `GET /api/app/tickets/assignments?view&search&status&type&priority&assignee_id&page&take` (same request as the list) | IT Admin | AC9 |
 
 On a phone the row shows the title, the number, and the status. The list never sorts by column (no `sortBy`). The text of a title and a requester name shows as typed, never as HTML (BR20). The "Staf IT" filter lists the persons of the IT Staff list. A person who lost the key is not in it, and a row still shows that person as the assignee.
 
@@ -115,7 +115,7 @@ Riwayat @table
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Back link | "Tiket Saya" for the Requester. "Penugasan Tiket" for the IT Admin | → ticket list, or → queue | Requester, IT Admin | – |
-| Page data | all fields come from one read of the ticket. The IT Admin reads any ticket number. The Requester reads an own ticket only | load → `ARC` | Requester (own), IT Admin | AC14, AC54, AC59, AC60, AC61, AC64 |
+| Page data | all fields come from one read of the ticket. The IT Admin reads any ticket number. The Requester reads an own ticket only | load → `GET /api/app/tickets/:number` | Requester (own), IT Admin | AC14, AC54, AC59, AC60, AC61, AC64 |
 | Ubah, Batalkan Tiket (header, S2) | unchanged. Shown only when `allowed_actions` holds `edit` or `cancel`. After an assignment the server removes both, so the detail hides them | S2 dialogs | Requester | AC54, AC55, AC58, AC67 |
 | Tugaskan (header, primary) | – | → assign dialog. Shown only when `allowed_actions` holds `assign` | IT Admin | AC10, AC11 |
 | Alihkan (header) | – | → reassign dialog. Shown only when `allowed_actions` holds `reassign` | IT Admin | AC35 |
@@ -125,7 +125,7 @@ Riwayat @table
 | Next-actor message (`Alert`) | from `status` and `assignee`: "Menunggu ditinjau tim IT." for `new` with no assignee. "Ditugaskan ke <nama staf>. Menunggu pekerjaan dimulai." for `new` with an assignee. "Tiket ditolak. Tidak ada tindakan lanjutan." for `rejected`. The text for `cancelled` is that of S2 | – | Requester, IT Admin | AC60, AC61, AC34 |
 | Key facts, group "Penanganan" (new; takes Prioritas and Target out of the group "Tiket", which then holds three pairs) | `priority` ("Belum ditetapkan" when empty), `target_at` ("–" when empty), `assignee` (`name`, or "Belum ditugaskan") | – | Requester, IT Admin | AC14, AC59, AC61 |
 | Alasan Penolakan section | `reject_reason` as plain text, line breaks kept, above the Deskripsi section. Shown only when the status is `rejected` | – | Requester, IT Admin | AC30, AC34, AC63, AC67 |
-| Riwayat section (S2 table) | the new row types: "Ditugaskan", "Dialihkan", "Ditolak", "Jenis dan Kategori Diubah", "Prioritas dan Target Diubah". Each row names the `actor` (`name`, the current name) and each changed field with its `before` and `after` value as plain text. A staff value shows the current name. A target shows in Asia/Jakarta | load and page → `ARC` | Requester, IT Admin | AC51, AC53, AC63, AC69 |
+| Riwayat section (S2 table) | the new row types: "Ditugaskan", "Dialihkan", "Ditolak", "Jenis dan Kategori Diubah", "Prioritas dan Target Diubah". Each row names the `actor` (`name`, the current name) and each changed field with its `before` and `after` value as plain text. A staff value shows the current name. A target shows in Asia/Jakarta | load and page → `GET /api/app/tickets/:number/changes?page&take` | Requester, IT Admin | AC51, AC53, AC63, AC69 |
 
 When `allowed_actions` is empty the header shows no action. The buttons are a UX control: the backend decides (BR1, BR17, BR21). The header holds at most three actions at one time, so no "Lainnya" menu is needed. The page has one primary action at most: "Tugaskan" (DS-B01).
 
@@ -145,10 +145,10 @@ Batal @muted | Tugaskan @primary
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Title block | `number` as `TKT-<number>`; the `title` of the ticket below it as muted text | – | IT Admin | – |
-| Staf IT (combobox, required) | each option shows `name` and `open_tickets`, as "Rina (2 tiket terbuka)" (the count follows the default of D4). Sends `assignee_id`. The options are the IT Staff list | options → `ARC` | IT Admin | AC10, AC15, AC16, AC70 |
-| Prioritas (radio group, required) | Tinggi, Sedang, Rendah. Sends `priority`. A new choice asks for a proposal and replaces the target field with it | proposal → `ARC` | IT Admin | AC17, AC20, AC21, AC23, AC24, AC25, AC26, AC28 |
+| Staf IT (combobox, required) | each option shows `name` and `open_tickets`, as "Rina (2 tiket terbuka)" (the count follows the default of D4). Sends `assignee_id`. The options are the IT Staff list | options → `GET /api/app/persons?it_staff=true&take=100` | IT Admin | AC10, AC15, AC16, AC70 |
+| Prioritas (radio group, required) | Tinggi, Sedang, Rendah. Sends `priority`. A new choice asks for a proposal and replaces the target field with it | proposal → `GET /api/app/tickets/:number/target-suggestion?priority` | IT Admin | AC17, AC20, AC21, AC23, AC24, AC25, AC26, AC28 |
 | Target Selesai (date picker and time field, required) | the proposed `suggested_at`, shown in Asia/Jakarta. The IT Admin changes the date and the time freely. Sends `target_at` as a full timestamp with an offset. A project ticket gets no proposal: the helper text says "Tiket proyek tidak punya usulan. Isi target sendiri." | – | IT Admin | AC11, AC18, AC20, AC21, AC22, AC23, AC24, AC25, AC26 |
-| Tugaskan (primary, footer) | sends `assignee_id`, `priority`, `target_at`, and `version` (the `version` of the ticket that the page read). Busy text "Menugaskan..." | submit → `ARC` | IT Admin | AC10, AC11, AC50, AC51 |
+| Tugaskan (primary, footer) | sends `assignee_id`, `priority`, `target_at`, and `version` (the `version` of the ticket that the page read). Busy text "Menugaskan..." | submit → `POST /api/app/tickets/:number/assign` | IT Admin | AC10, AC11, AC50, AC51 |
 | Batal | – | closes the dialog; changes nothing | IT Admin | – |
 
 Focus starts in the Staf IT field. When the proposal cannot load, the target field stays empty and the helper text says "Usulan target tidak dapat dimuat. Isi target sendiri.". The dialog has no unsaved-change guard (DS-O05).
@@ -168,10 +168,10 @@ Batal @muted | Alihkan @primary
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Title block | `number` as `TKT-<number>`; the current `assignee` (`name`) as muted text | – | IT Admin | AC35 |
-| Staf IT (combobox, required) | as in the assign dialog. The current staff is not an option (DS-O03). Sends `assignee_id` | options → `ARC` | IT Admin | AC35, AC36, AC39 |
-| Prioritas (radio group, optional) | prefilled with the current `priority`. Sends `priority` only when it changed. A new choice asks for a proposal for the target | proposal → `ARC` | IT Admin | AC35 |
+| Staf IT (combobox, required) | as in the assign dialog. The current staff is not an option (DS-O03). Sends `assignee_id` | options → `GET /api/app/persons?it_staff=true&take=100` | IT Admin | AC35, AC36, AC39 |
+| Prioritas (radio group, optional) | prefilled with the current `priority`. Sends `priority` only when it changed. A new choice asks for a proposal for the target | proposal → `GET /api/app/tickets/:number/target-suggestion?priority` | IT Admin | AC35 |
 | Target Selesai (optional) | prefilled with the current `target_at`. Sends `target_at` only when it changed. It is read only while the status is `waiting_requester` (`allowed_actions` has no `change_target`), with the text "Target tidak dapat diubah saat tiket menunggu pemohon." | – | IT Admin | AC35, AC41 |
-| Alihkan (primary, footer) | sends `assignee_id`, the changed `priority` and `target_at`, and `version`. Busy text "Mengalihkan..." | submit → `ARC` | IT Admin | AC35, AC36, AC39 |
+| Alihkan (primary, footer) | sends `assignee_id`, the changed `priority` and `target_at`, and `version`. Busy text "Mengalihkan..." | submit → `POST /api/app/tickets/:number/reassign` | IT Admin | AC35, AC36, AC39 |
 | Batal | – | closes the dialog; changes nothing | IT Admin | – |
 
 ### Reject dialog
@@ -189,7 +189,7 @@ Batal @muted | Tolak Tiket @danger
 |---|---|---|---|---|
 | Question | `number` as `TKT-<number>`. The title of the ticket shows below as muted text | – | IT Admin | AC30 |
 | Alasan (textarea, required) | sends `reason` (1 to 1000 characters after trim). The helper text says "Pemohon membaca alasan ini." The text shows as typed (BR20) | – | IT Admin | AC30, AC32, AC63 |
-| Tolak Tiket (destructive, footer) | sends `reason` and `version`. Busy text "Menolak..." | submit → `ARC` | IT Admin | AC30, AC31, AC32, AC34, AC67, AC69 |
+| Tolak Tiket (destructive, footer) | sends `reason` and `version`. Busy text "Menolak..." | submit → `POST /api/app/tickets/:number/reject` | IT Admin | AC30, AC31, AC32, AC34, AC67, AC69 |
 | Batal | – | closes the dialog; changes nothing | IT Admin | – |
 
 ### Edit priority dialog
@@ -205,9 +205,9 @@ Batal @muted | Simpan @primary
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Prioritas (radio group) | prefilled with the current `priority`. Sends `priority` only when it changed. A new choice asks for a proposal for the target | proposal → `ARC` | IT Admin | AC40, AC43 |
+| Prioritas (radio group) | prefilled with the current `priority`. Sends `priority` only when it changed. A new choice asks for a proposal for the target | proposal → `GET /api/app/tickets/:number/target-suggestion?priority` | IT Admin | AC40, AC43 |
 | Target Selesai | prefilled with the current `target_at`. Sends `target_at` only when it changed. It is read only while the status is `waiting_requester`, with the text of the reassign dialog | – | IT Admin | AC40, AC41, AC42 |
-| Simpan (primary, footer) | sends the changed fields and `version`. A save with no change closes the dialog and shows the toast "Perubahan disimpan" | submit → `ARC` | IT Admin | AC40, AC41, AC42, AC43 |
+| Simpan (primary, footer) | sends the changed fields and `version`. A save with no change closes the dialog and shows the toast "Perubahan disimpan" | submit → `POST /api/app/tickets/:number/change-priority` | IT Admin | AC40, AC41, AC42, AC43 |
 | Batal | – | closes the dialog; changes nothing | IT Admin | – |
 
 ### Change type dialog
@@ -224,8 +224,8 @@ Batal @muted | Simpan @primary
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Jenis Permintaan (radio group, required) | the four types with the examples of the create page (S2). Prefilled with the current `type`. Sends `type`. No type shows an approval text | – | IT Admin | AC44, AC45 |
-| Kategori (select, required) | the active categories (`id`, `name`). Prefilled with the current `category`. A current inactive category shows as the selected option, marked "(nonaktif)" (S2 A7). Sends `category_id` | options → `ARC` | IT Admin | AC44, AC46 |
-| Simpan (primary, footer) | sends `type`, `category_id`, and `version`. Busy text "Menyimpan..." | submit → `ARC` | IT Admin | AC44, AC45, AC46 |
+| Kategori (select, required) | the active categories (`id`, `name`). Prefilled with the current `category`. A current inactive category shows as the selected option, marked "(nonaktif)" (S2 A7). Sends `category_id` | options → `GET /api/app/tickets/categories` | IT Admin | AC44, AC46 |
+| Simpan (primary, footer) | sends `type`, `category_id`, and `version`. Busy text "Menyimpan..." | submit → `POST /api/app/tickets/:number/change-type` | IT Admin | AC44, AC45, AC46 |
 | Batal | – | closes the dialog; changes nothing | IT Admin | – |
 
 ### Settings `/settings/target-default`
@@ -244,9 +244,9 @@ Batal @muted | Simpan @primary
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Title block | fixed text "Target Bawaan" and "Dipakai sebagai usulan. Tiket lama tidak berubah." | – | IT Admin | AC27, AC28 |
-| Page data | the three default values, prefilled in the fields | load → `ARC` | IT Admin | AC27 |
+| Page data | the three default values, prefilled in the fields | load → `GET /api/app/target-defaults` | IT Admin | AC27 |
 | Tinggi, Sedang, Rendah (number fields, required) | `high_hours`, `medium_hours`, `low_hours`: a whole number of hours from 1 to 720. The unit "jam" sits beside each number | – | IT Admin | AC27, AC29 |
-| Simpan (primary, footer) | sends the three values. Busy text "Menyimpan...". The toast says "Target bawaan disimpan" | submit → `ARC` | IT Admin | AC28, AC29 |
+| Simpan (primary, footer) | sends the three values. Busy text "Menyimpan...". The toast says "Target bawaan disimpan" | submit → `PUT /api/app/target-defaults` | IT Admin | AC28, AC29 |
 | Batal | – | puts the saved values back in the fields. No request and no dialog | IT Admin | – |
 
 The next proposal uses the new hours at once. A ticket that has a target keeps it (BR10, AC28).
@@ -334,6 +334,6 @@ The loading and error states use the standard of `docs/DESIGN.md`. A missing tic
 ## Build notes for the plan
 
 - The time field of the target needs a shadcn time block. `apps/web/src/components/ui/` has none today. Add it as DS-N04 says. The web builds the timestamp from the date and the time with the offset of Asia/Jakarta, then sends it. The server never reads a local time without an offset (BR7).
-- The proposal comes from the server (`ARC` endpoint). The web keeps no copy of the working-day rule.
+- The proposal comes from the server (`GET /api/app/tickets/:number/target-suggestion`). The web keeps no copy of the working-day rule.
 - The labels of priorities, history types, and the new messages go in `ticket.labels.ts` (S2 build note).
 - The queue, the row menu, and the five dialogs use `allowed_actions` and `version` of the answer. The web never copies the validator.
