@@ -14,6 +14,15 @@ const nonNegativeInt = makeValidator<number>((input) => {
     return value;
 });
 
+// The lifetime of a presigned storage link: whole seconds from 60 to 600 (A16). The Bun default of 24 hours never reaches the code.
+const presignedTtlSec = makeValidator<number>((input) => {
+    const value = Number(input);
+    if (input.trim() === "" || !Number.isInteger(value) || value < 60 || value > 600) {
+        throw new Error("must be a whole number of seconds from 60 to 600");
+    }
+    return value;
+});
+
 // A string that is not empty, for secrets that must be set in production.
 const requiredStr = makeValidator<string>((input) => {
     if (typeof input !== "string" || input.trim() === "") throw new Error("must not be empty");
@@ -43,6 +52,15 @@ const _env = cleanEnv(process.env, {
     REDIS_PASSWORD: str({ default: "" }),
     // No default: a missing index must stop the start, never fall back to 0 (ADR 0011 item 9).
     REDIS_DB: nonNegativeInt(),
+
+    // Object storage (ADR 0014 decision 2). No default for the first five: a missing value must stop the start (S04).
+    // `requiredStr` refuses an empty value too. Tests use the fake storage and dummy values, never a real bucket (N6).
+    S3_ENDPOINT: url(),
+    S3_REGION: requiredStr(),
+    S3_BUCKET: requiredStr(),
+    S3_ACCESS_KEY_ID: requiredStr(),
+    S3_SECRET_ACCESS_KEY: requiredStr(),
+    S3_PRESIGNED_TTL_SEC: presignedTtlSec({ default: 300 }),
 
     // Auth
     PASETO_LOCAL_KEY: str(),
