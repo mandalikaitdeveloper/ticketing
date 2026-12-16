@@ -23,11 +23,11 @@ permission key (S1 BR11). The service scopes each read and write by the requeste
 | Method | Path | Purpose (consumer) | Gate | Success | Errors | ACs | Status |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/app/tickets` | List own tickets, paged (ui.md → ticket list: Search, Status select, Jenis Permintaan select, Table toolbar, Pager) | Requester gate | 200 | 401, 403, 422 | AC13, AC17, AC20 to AC28, AC45 | planned |
-| POST | `/api/app/tickets` | Create a ticket with an idempotency key (ui.md → create ticket: Buat Tiket). Writes the activity log `CREATE` on a first create | Requester gate | 201 first create, 200 replay | 401, 403, 409, 413, 422 | AC1 to AC12, AC14 to AC18, AC40 to AC44, AC60 | planned |
-| GET | `/api/app/tickets/categories` | The active categories for the form fields (ui.md → create ticket: Kategori; edit ticket: four fields) | Requester gate | 200 | 401, 403 | AC11 | planned |
+| POST | `/api/app/tickets` | Create a ticket with an idempotency key (ui.md → create ticket: Buat Tiket). Writes the activity log `CREATE` on a first create | Requester gate | 201 first create, 200 replay | 401, 403, 409, 413, 422 | AC1 to AC12, AC14 to AC18, AC40 to AC44, AC60, AC61 | planned |
+| GET | `/api/app/tickets/categories` | The active categories for the form fields. It stays active-only. The edit dialog adds the current inactive category of the ticket from the detail answer (ui.md → create ticket: Kategori; edit ticket: four fields) | Requester gate | 200 | 401, 403 | AC11 | planned |
 | GET | `/api/app/tickets/:number` | One own ticket with `allowed_actions` (ui.md → ticket detail: page data, title, header actions, key facts, Deskripsi; also the reload after a 409) | Requester gate | 200 | 401, 403, 404, 422 | AC13, AC16, AC17, AC19, AC22, AC30, AC31, AC34 | planned |
 | GET | `/api/app/tickets/:number/changes` | The history of one own ticket, paged, oldest first (ui.md → ticket detail: Riwayat section) | Requester gate | 200 | 401, 403, 404, 422 | AC19, AC29 | planned |
-| PATCH | `/api/app/tickets/:number` | Edit the four fields while the status is `new` (ui.md → edit ticket: Simpan). Writes the activity log `UPDATE` when a value changed | Requester gate | 200 | 401, 403, 404, 409, 413, 422 | AC46 to AC54 | planned |
+| PATCH | `/api/app/tickets/:number` | Edit the four fields while the status is `new` (ui.md → edit ticket: Simpan). Writes the activity log `UPDATE` when a value changed. The category must be the current one of the ticket or an active one (A7) | Requester gate | 200 | 401, 403, 404, 409, 413, 422 | AC46 to AC54, AC62 | planned |
 | POST | `/api/app/tickets/:number/cancel` | Cancel an own `new` ticket (ui.md → cancel ticket: Batalkan Tiket). Writes the activity log `UPDATE` | Requester gate | 200 | 401, 403, 404, 409, 413, 422 | AC32 to AC37 | planned |
 
 Not in S2: any delete route (BR11; a delete request gets 404 from the router, AC20), any
@@ -45,7 +45,7 @@ The route file mounts `/categories` before `/:number`. The `:number` param is a 
 | `GET /tickets` | query `search`, `status`, `type`, `page`, `take` | `PaginatedResponse` (D10). An item names `number`, `title`, `status`, `type`, `priority`, `target_at`, `updated_at` |
 | `POST /tickets` | `title`, `type`, `category_id`, `description`, `idempotency_key` | the detail of the new ticket plus `replayed` (boolean) |
 | `GET /tickets/categories` | none | `items` of `id` and `name`, ordered by `sort_order`, then `name`. At most 100 rows |
-| `GET /tickets/:number` | param `number` | `number`, `title`, `description`, `status`, `type`, `category` (`id`, `name`), `department` (`slug`, `display_name`) or null, `requester` (`id`, `name`), `priority`, `target_at`, `version`, `allowed_actions`, `created_at`, `updated_at` |
+| `GET /tickets/:number` | param `number` | `number`, `title`, `description`, `status`, `type`, `category` (`id`, `name`, `is_active`), `department` (`slug`, `display_name`) or null, `requester` (`id`, `name`), `priority`, `target_at`, `version`, `allowed_actions`, `created_at`, `updated_at` |
 | `GET /tickets/:number/changes` | param `number`; query `page`, `take` | `PaginatedResponse`. An item names `type`, `version`, `actor` (`name`), `before`, `after`, `created_at` |
 | `PATCH /tickets/:number` | `title`, `type`, `category_id`, `description`, `version` | the detail of the ticket |
 | `POST /tickets/:number/cancel` | `version` | the detail of the ticket |

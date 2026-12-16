@@ -33,7 +33,9 @@ BR26, BR29).
    `idempotency_key` (UUID). The document row holds the key and the SHA-256 of the request, with
    a unique index on the actor and the key (S11). A replay answers 200 with `replayed: true` and
    the first result. Another body answers 409 `IDEMPOTENCY_CONFLICT`. A parallel replay raises
-   P2002 on the index and takes the replay path. No second table and no retention job exist.
+   P2002 on the index and takes the replay path. Both replay paths answer with the ticket as it is
+   now (same number, current values), because a ticket is mutable and the first result is the
+   resource, not a snapshot. No second table and no retention job exist.
 
 ## Consequences
 

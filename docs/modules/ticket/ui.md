@@ -161,7 +161,7 @@ Batal @muted | Simpan @primary
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Four fields | the same four fields, labels, limits, and helper text as the create page. Prefilled with the current `title`, `type`, `category` (`id`), `description` | options → `GET /api/app/tickets/categories` (same as the create page) | Requester | AC46 to AC48, AC55 |
+| Four fields | the same four fields, labels, limits, and helper text as the create page. Prefilled with the current `title`, `type`, `category` (`id`), `description`. When the current category is inactive (`is_active` false), the Kategori field shows it as the selected option, marked "(nonaktif)" (A7). The other options are the active categories | options → `GET /api/app/tickets/categories` (same as the create page) | Requester | AC46 to AC48, AC55, AC62 |
 | Simpan (primary) | sends `title`, `type`, `category_id`, `description`, and `version` (the `version` of the detail that the page read) | submit → `PATCH /api/app/tickets/:number` | Requester | AC46, AC47, AC51, AC54 |
 | Batal | – | closes the dialog; changes nothing | Requester | – |
 

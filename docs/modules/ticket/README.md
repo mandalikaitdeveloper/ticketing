@@ -161,7 +161,7 @@ One rule per row. "A1" to "A6" are ASSUMPTION rows in `Clarifications`.
 | BR1 | Only a person whose derived role is Requester creates a ticket. IT Staff, IT Admin, and an `is_system` account without a key never create. | FRM-IT-03 §IV (`K`); `docs/modules/department/README.md` BR2, BR14, BR20 | service + guard | planned |
 | BR2 | A new ticket needs a title, a request type, a category, and a description. Title: 1 to 120 characters after trim. Description: 1 to 4000 characters after trim. The count is that of the shared schema (A5). | FRM-IT-03 §XVII, F-03; A5 | shared schema | planned |
 | BR3 | The request type is `incident`, `service`, `access`, or `project`. Every type starts as `new`. No type needs approval. | FRM-IT-03 §V; `docs/product-context.md`; S1 Q11 | shared schema + service | planned |
-| BR4 | The category must exist and be active when the ticket is created or edited. | FRM-IT-03 §V, §XIII (`categories.is_active`) | service | planned |
+| BR4 | The category must exist and be active when the ticket is created. An edit may keep the current category of the ticket, also when it is inactive (A7). An edit that picks another category needs an active one. | FRM-IT-03 §V, §XIII (`categories.is_active`) | service | planned |
 | BR5 | A create request carries the four fields of BR2 and the idempotency key (BR26). The server sets the number, the requester, the department, the status, the version, and the times. A request with any other field is refused. Priority is empty. | FRM-IT-03 §VIII (`K`); rule S10 | shared schema (strict) | planned |
 | BR6 | The server gives each ticket a number, shown as `TKT-<number>` without padding. Numbers are unique and increase. A gap is allowed. The first number is 1 (A4). | FRM-IT-03 §XIII ("Ditampilkan sebagai TKT-1048"); PostgreSQL CREATE SEQUENCE; A4 | DB constraint | planned |
 | BR7 | The requester of a ticket is the logged-in person. It never comes from input. | rule S10; OWASP API1 | service | planned |
@@ -193,7 +193,7 @@ One rule per row. "A1" to "A6" are ASSUMPTION rows in `Clarifications`.
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC60, white box BR1 to BR32 (QA report in `docs/qa/`).
+QA scope: black box AC1 to AC62, white box BR1 to BR32 (QA report in `docs/qa/`).
 
 The `Screen` column uses the screen names of `ui.md` → Screens: ticket list, create ticket, ticket detail, edit ticket, cancel ticket, discard form, logout confirm. A `-` means that no screen is involved.
 
@@ -261,6 +261,8 @@ Example persons: Rina and Dani (Requester, department `gudang`, display name "Gu
 | AC58 | BR32 | Given the discard dialog of AC57 shows, when Rina presses Batal in the dialog, then the dialog closes, she stays on the create page, and the text is still in the form. | create ticket, discard form | QA black box |
 | AC59 | BR32 | Given the create form is empty or holds only spaces, when Rina presses Batal or a menu link, then she leaves at once and no dialog shows. | create ticket | QA black box |
 | AC60 | BR26 | Given Rina created a ticket with key K1 and title "Printer lantai 2 mati", and then edited the title to "Printer lt 2 rusak", when she sends the create request again with key K1 and the first body, then the answer is 200 with `replayed: true`, no second ticket exists, and the ticket holds the edited title. | - | service test (T08) |
+| AC61 | BR26 | Given Rina created a ticket with key K1, when she sends the same create request twice at the same moment and an edit of the title lands between the first insert and the replay, then both answers hold the same number, the replay answer has `replayed: true`, and it holds the current title. One ticket exists. | - | service test (parallel, forced order, T08) |
+| AC62 | BR4, BR28 | Given the category of Rina's `new` ticket is inactive (set by a test), when she edits the title and keeps that category, then the answer is 200. When she edits it to another inactive category, then the answer is 422 on the category and the ticket does not change. | edit ticket | service test |
 
 ## Abuse cases
 
@@ -281,7 +283,7 @@ Permissions, scoped data, and a repeatable document create are in scope, so AB2 
 | AB11 | Oversized input | `take=10000`, a search of 101 characters, a title of 121, a description of 4001, or a body of 1 MB | 422 (or 413 for the body) before the data is read or stored. SQL wildcards and quotes are plain text | BR2, BR14, BR15 | route test | planned |
 | AB12 | Mass creation | One Requester sends a burst of create requests | The global limiter answers 429 above its limit. No business quota | BR31 | existing limiter tests | planned |
 | AB13 | Draft leak | Rina types in the form, logs out, Dani logs in on the same browser | The form of Dani is empty. The app keeps no draft | BR25 | QA black box (LG-09) | planned |
-| AB14 | Bad category | A create or edit request uses an inactive category, or an id of another table | 422. No change | BR4 | service test | planned |
+| AB14 | Bad category | A create request uses an inactive category, an edit picks another inactive category, or a request uses an id of another table | 422. No change | BR4 | service test | planned |
 | AB15 | Key misuse | The same key with another body, a key of another person, or a missing key | 409 `IDEMPOTENCY_CONFLICT` (A2), an own new ticket, or 422. No ticket of another person is returned | BR26 | service test | planned |
 | AB16 | Access after key loss | A person that lost the Requester key calls its old tickets | 403. The tickets stay and do not change | BR27 | service test | planned |
 
@@ -298,6 +300,7 @@ Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 
 | Edit request shape (item 2) | `PATCH /tickets/:number` with all four fields and `version`. One field set serves create and edit | H01, H02 | [api.md](api.md) |
 | Locking and version | One transaction with `SELECT ... FOR UPDATE` on the ticket row, then the checks, then the write and the change row. Two writers for one version cannot both commit | D12, D13, D14, T07 | [flow.md](flow.md) → Edit and cancel |
 | Which 409 wins (item 3) | `STALE_VERSION` before `INVALID_STATUS_TRANSITION` | D12 | [flow.md](flow.md) → Order of checks |
+| Replay result (S11 "first result") | Both replay paths (the read before the insert, and the P2002 catch path) answer 200 with `replayed: true` and the ticket as it is now: the same number and the current values, also when an edit landed in between. The first result of a create is the ticket resource with its number. A ticket is mutable (BR28), so the replay returns that same resource in its current state and never a second effect. A stored response snapshot is not needed | S11, T08, D13 | [flow.md](flow.md) → Idempotency |
 | Idempotency (item 4) | The ticket row is the record: `idempotency_key` and `request_hash`, unique with `requester_id`. Replay: 200 and `replayed: true`. First create: 201. Other body: 409 `IDEMPOTENCY_CONFLICT`. No retention job, because the record lives with the ticket. A read before the insert is a fast path; the unique index decides | S11, T08, D13, E03 | [flow.md](flow.md) → Idempotency |
 | History table (item 5) | `ticket_changes` with `type`, `version`, `actor_id`, `before`, `after`. Unique `(ticket_number, version)`. Written in the transaction of the change. The repo name `*_changes` replaces `ticket_events` | S02, S17, D03 | [flow.md](flow.md) → History rows |
 | Transaction | Create: ticket and first change in one `$transaction`. Edit and cancel: change and ticket in the locked transaction. The activity log call is outside it | D03, R002, R011 | [flow.md](flow.md) |
@@ -322,7 +325,7 @@ Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 
 | C1 | Problem and outcome | Clear | `Problem and impact`; `docs/prd/README.md` → S2 |
 | C2 | Actors, permissions, scope | Clear | Requester only in S2: user Q2. Access by role key, not by department: user Q1, Q5. FRM-IT-03 §IV; BR1, BR12, BR13, BR27 |
 | C3 | Scope and non-goals | Clear | `Scope`, `Non-goals`, `Forward notes`; user Q2, Q6, Q8, Q9 |
-| C4 | Rules and examples | Clear | BR1 to BR32 each have an example in AC1 to AC60. The open details are ASSUMPTION rows A1 to A6 |
+| C4 | Rules and examples | Clear | BR1 to BR32 each have an example in AC1 to AC62. The open details are ASSUMPTION rows A1 to A6 |
 | C5 | Data, lifecycle, delete strategy | Clear | Department copy: user Q5. No delete: BR11. Retention: ASSUMPTION A6. Number: BR6, A4 |
 | C6 | States and transitions | Clear | T1, edit, and T4 only (FRM-IT-03 §VII; `docs/product-context.md` → Ticket Statuses; user Q6). All other transitions are out of scope |
 | C7 | UX flow and list mode | Clear | List mode: user Q3 (paged, 20). Draft: user Q4. The screens come in `ui.md` after Ready |
@@ -331,7 +334,7 @@ Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 
 | C10 | Non-functional, privacy, compliance | Clear | Limits, audit, and rate (BR2, BR9, BR14, BR31). Personal data in text: BR30, retention A6 (UU 27/2022, secondary source) |
 | C11 | Impact on modules and the contract | Clear | `Codebase findings` → Affected |
 | C12 | Terminology | Clear | Terms come from `docs/product-context.md`. "Draf" is only the object of the rule "no draft" (BR25). "Tanpa departemen" is UI text. "Sub kanban" is not used in any rule: it stays a forward note for S5 (weak point 14) |
-| C13 | Completion signal | Clear | AC1 to AC60 cover BR1 to BR32 (QA black box or an automated test per row) |
+| C13 | Completion signal | Clear | AC1 to AC62 cover BR1 to BR32 (QA black box or an automated test per row) |
 
 ## Clarifications
 
@@ -381,6 +384,7 @@ ASSUMPTION rows (the start bundle shows them):
 - ASSUMPTION A3 (search): the search matches the title and the ticket number (with or without `TKT-`). Source: [Guessing]; FRM-IT-03 F-04 says only "pencarian".
 - ASSUMPTION A4 (first number): the first ticket number is 1. The FRM example `TKT-1048` is an example, not a start. Source: [Guessing].
 - ASSUMPTION A5 (character count): the limit of 120 and 4000 counts as the shared Zod schema counts after trim (UTF-16 units). The column counts code points, which never exceed that count, so the database never overflows. Source: [Likely]; JavaScript string length.
+- ASSUMPTION A7 (category kept on edit): an edit may keep the current category of the ticket even when that category is inactive. Choosing a different inactive category is refused with 422. Reason: the edit sends all four fields, so a strict BR4 would block every edit of a ticket whose category an IT Admin switched off (S8). In S2 all five seeded categories are active, so the rule applies from S8. Source: [Guessing]; ARC decision of DESIGN review r2.
 - ASSUMPTION A6 (retention): Ticketing keeps every ticket and deletes none (BR11). A retention rule for old tickets and for personal data in their text comes with a later slice. Source: [Guessing]; UU 27/2022 Pasal 43 (secondary source) asks for deletion when the purpose ends, so the later rule is a real need.
 
 ## Open items for ARC (design, not user questions)

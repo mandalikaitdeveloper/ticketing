@@ -21,7 +21,7 @@ stateDiagram-v2
 | Action | Code | From | To | Who | Guard | Side effects | Status |
 |---|---|---|---|---|---|---|---|
 | create | T1 | no ticket | `new` | derived role Requester | the four fields and a new idempotency key; an active category | one `created` change; activity log `CREATE` | planned |
-| edit | none | `new` | `new` | the requester of the ticket | the version matches; the four fields; an active category | one `edited` change and version +1 when a value changed; activity log `UPDATE` | planned |
+| edit | none | `new` | `new` | the requester of the ticket | the version matches; the four fields; the current category or an active one (A7) | one `edited` change and version +1 when a value changed; activity log `UPDATE` | planned |
 | cancel | T4 | `new` | `cancelled` | the requester of the ticket | the version matches | one `cancelled` change and version +1; activity log `UPDATE` | planned |
 
 T5 to T15 belong to S5, S6, and S10. The product text keeps the numbers of FRM-IT-03 §VII. T2, T3, and T16 do not exist (S1 Q11).
@@ -68,7 +68,7 @@ How step 3 differs from step 2 (open item 6):
 | 1 | The ticket exists and belongs to the person | 404 `TICKET_NOT_FOUND` | detail, changes, edit, cancel |
 | 2 | The version of the request equals the stored version | 409 `STALE_VERSION` | edit, cancel |
 | 3 | The validator allows the action from the stored status | 409 `INVALID_STATUS_TRANSITION` | edit, cancel |
-| 4 | The category exists and is active | 422 `VALIDATION_ERROR` on `category_id` | create, edit |
+| 4 | Create: the category exists and is active. Edit: the category is the current one of the ticket, or it exists and is active (A7) | 422 `VALIDATION_ERROR` on `category_id` | create, edit |
 | 5 | The write | 200 or 201 | create, edit, cancel |
 
 Which 409 wins (open item 3): `STALE_VERSION`. Reason: each change of the ticket raises the version, so a stale request also saw an older status. The client must reload first. A wrong-status answer is only possible with the current version: the client saw the status and still sent a wrong action. The edit checks the version before the category. A stale request with a bad category gets the 409.
@@ -115,11 +115,11 @@ Steps and decisions:
 | Record | The ticket row is the record: `idempotency_key` and `request_hash` with the unique index `(requester_id, idempotency_key)`. No second table. The record lives as long as the ticket (data.md) |
 | Scope | One person. Rina and Dani can use the same key (AC44) |
 | Hash | SHA-256 of the four fields after trim and normalization, in a fixed key order. The key is not part of the hash. Same text gives the same hash (A2). An edit never changes `idempotency_key` or `request_hash`, so the hash is always that of the create request |
-| Replay | Same person, same key, same hash: answer 200 with `replayed: true` and the first ticket. No new row, no new number, no activity log row. An edit never changes `idempotency_key` or `request_hash`. A replay after an edit compares with the hash of the create request, and answers 200 with the ticket as it is now. |
+| Replay | Same person, same key, same hash: answer 200 with `replayed: true` and the first ticket. No new row, no new number, no activity log row. An edit never changes `idempotency_key` or `request_hash`. A replay after an edit compares with the hash of the create request, and answers 200 with the ticket as it is now. Both replay paths (the read before the insert, and the P2002 catch path) answer 200 with `replayed: true` and the ticket as it is now: the same number and the current values, also when an edit landed in between. The first result of a create is the ticket resource, so no response snapshot is stored (S11, T08, D13). |
 | Other body | Same person, same key, other hash: 409 `IDEMPOTENCY_CONFLICT`, no row (A2, AC42) |
 | First create | 201 with `replayed: false` |
 | Why 200 for a replay | The status tells a client that nothing was created now. The flag repeats it for a client that reads the body only (T08) |
-| Race | The read before the insert is a fast path for the replay and for the replay of a ticket whose category went inactive. It is not the guard. The unique index is the guard (D13). Two parallel calls both miss the read. One insert wins. The other raises P2002 on the index (E03), is caught outside the transaction, and takes the replay path: read, compare the hash, answer 200 or 409 (AC41) |
+| Race | The read before the insert is a fast path for the replay and for the replay of a ticket whose category went inactive. It is not the guard. A loser of the race reads the ticket again, so an edit between the two calls shows in its answer (AC61). The unique index is the guard (D13). Two parallel calls both miss the read. One insert wins. The other raises P2002 on the index (E03), is caught outside the transaction, and takes the replay path: read, compare the hash, answer 200 or 409 (AC41) |
 | Gap | The losing insert uses one number of the sequence. The gap is allowed (BR6) |
 | Retention | None to build. The record is the ticket |
 | Reuse | S3 and later document posts add the same two columns and the same unique index to their table. The helper moves to `src/lib/` at the second use (AGENTS.md → Coding guidelines 3) |
@@ -141,7 +141,7 @@ sequenceDiagram
     A->>DB: read the ticket (version, status, fields)
     A->>A: version equal? else 409 STALE_VERSION
     A->>A: transition(action, status), else 409 INVALID_STATUS_TRANSITION
-    A->>DB: edit only: read category (active), else 422
+    A->>DB: edit only: category is the current one, or read it (active), else 422
     alt edit with no changed value
         A-->>A: nothing to write
     else a value changes or cancel
