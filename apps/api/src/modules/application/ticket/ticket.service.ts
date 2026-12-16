@@ -162,7 +162,7 @@ const MAX_TICKET_NUMBER = 2_147_483_647;
  */
 const escapeLike = (text: string): string => text.replace(/[\\%_]/g, (character) => `\\${character}`);
 
-function searchFilter(search: string | undefined): Prisma.TicketWhereInput {
+export function searchFilter(search: string | undefined): Prisma.TicketWhereInput {
     const trimmed = (search ?? "").trim();
     if (trimmed === "") return {};
     const withoutPrefix = trimmed.replace(/^tkt-/i, "");
