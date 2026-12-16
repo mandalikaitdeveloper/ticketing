@@ -317,6 +317,7 @@ model Ticket {
   @@index([assignee_id, status])
   @@index([status, number])
   @@index([status, target_at])
+  @@index([first_responded_at])
   @@map("tickets")
 }
 
