@@ -1,6 +1,6 @@
 # 0012 Person directory and role derivation
 
-Status: Proposed (2026-12-16, branch `feature/ticket-roles-department`, design stage; becomes Accepted with the start bundle). Design choices D1 to D5 answered by the user the same day. Builds on
+Status: Accepted (2026-12-16, start bundle of `docs/plans/2026-12-16-ticket-roles-department.md`). Design choices D1 to D5 answered by the user the same day. Builds on
 0007 and 0011 (ERP owns people and keys). Amends the statement of 0007 that Ticketing keeps no
 person data beyond the session snapshot.
 

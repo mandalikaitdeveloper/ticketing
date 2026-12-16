@@ -1,10 +1,10 @@
 # Department
 
-Status: planned (no plan yet; `feature-plan` writes `docs/plans/2026-12-16-ticket-roles-department.md`)
+Status: planned ([`docs/plans/2026-12-16-ticket-roles-department.md`](../../plans/2026-12-16-ticket-roles-department.md), approved 2026-12-16)
 Owner modules: backend `apps/api/src/modules/application/department/` (sub-feature `person/`), contract `packages/shared/src/department/`, frontend `apps/web/src/features/department/`
 Base paths: `/api/app/departments`, `/api/app/persons`
 Design: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md); decision record `docs/architecture/0012-person-directory-and-roles.md`
-Plans: none yet. Slice S1 of `docs/prd/README.md` → Delivery slices (milestone `ticket-roles-department`)
+Plans: [`2026-12-16-ticket-roles-department`](../../plans/2026-12-16-ticket-roles-department.md). Slice S1 of `docs/prd/README.md` → Delivery slices (milestone `ticket-roles-department`)
 
 ## Purpose
 

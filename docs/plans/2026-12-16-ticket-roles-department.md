@@ -108,8 +108,8 @@ Show these items to the user in the start bundle, together with the module docs,
 
 ## Execution Context
 
-- Plan approved: PENDING
-- Execution mode: PENDING
+- Plan approved: user, 2026-12-16 (start bundle, flow §5): module docs `docs/modules/department/`, ADR 0012, and this plan, with the K-rule change, the 12 h session, and A1, A3, A5, A6
+- Execution mode: 1 (Full execution), user choice at the start bundle. Run scope agreed at the start bundle: the contract lock T4, then stop at the T6 hand-off (the user asked "cukup sampai ARC scopes")
 - Transport: cli
 - Orchestrator: claude:claude-opus-5-5 (this session)
 - Doc author: SA = Mikael (claude:claude-sonnet-5-5 worker), ARC = Mikael (claude:claude-sonnet-5-5 worker)
@@ -129,7 +129,7 @@ Show these items to the user in the start bundle, together with the module docs,
 ## GitHub
 
 - Milestone: #1 (https://github.com/mikaeladityan/ticketing/milestone/1)
-- Issues: one per position, titled `ticket-roles-department — <track>`: discovery #4, contract #5, be #6, fe #7, qa #8. `github-tracking` reuses them by title at plan approval and fills the task checklists.
+- Issues: one per position, titled `ticket-roles-department — <track>`: discovery #4 (T1–T3), contract #5 (T4–T6), be #6 (T7–T15), fe #7 (T16–T24), docs #64 (T25–T26, created at plan approval), qa #8 (T27–T30). Checklists filled at plan approval (2026-12-16); T1, T2, T3, and T5 ticked.
 - Branch cleanup: ask after merge (`delete_branch_on_merge` is off, `POLICY.md`)
 
 ## Ledger
@@ -154,5 +154,7 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | review PLAN r1 | – | codex:gpt-6-luna low | 7bc8974 | codex exec -s read-only | 0 | REVISE: F1 high, F2 medium, F3 medium, F4 low; F1, F3, F4 accepted, F2 partly rejected (rule 2; strict parity in T25) |
 | plan fix r1 | – | claude:claude-sonnet-5-5 | 7bc8974 → 6377b51 | check:workflow; design-board render; feature-plan checklist | 0 | F1 (T27, N11, bundle note 6), F2 (T24, T25, N9), F3 (T8), F4 (bundle note 7); 12 of 12 checklist items pass |
 | review PLAN r2 | – | codex:gpt-6-luna low | a78feed | codex exec -s read-only | 0 | REVISE: F1 medium open (blocked status not in the QA guide); F2 rejection correct; F3, F4 fixed |
-| plan fix r2 | – | claude:claude-sonnet-5-5 | a78feed → (this commit) | check:workflow; design-board render | 0 | F1: blocked status removed; ERP access is a hard prerequisite (T27, N11, bundle note 6) |
+| plan fix r2 | – | claude:claude-sonnet-5-5 | a78feed → f50c563 | check:workflow; design-board render | 0 | F1: blocked status removed; ERP access is a hard prerequisite (T27, N11, bundle note 6) |
 | review PLAN r3 | – | codex:gpt-6-luna low | 323fc68 | `codex exec -s read-only` (delta `a78feed..323fc68`) | 0 | APPROVED, no findings: `docs/reviews/2026-12-16-ticket-roles-department-plan-r3.md` |
+| start bundle | – | user | 8313871 | start bundle (AskUserQuestion) | – | Approved: module docs, ADR 0012, plan; mode 1; run scope T4 then stop at T6; be, fe, code reviewer, finish stay PENDING |
+| github-tracking | – | claude:claude-opus-5-5 | 8313871 | `gh.ts labels ensure`; `milestone create` (reused #1); `issue create` (docs #64); issue bodies edited; `issue tick` | 0 | Checklists in #4, #5, #6, #7, #8, #64; T1–T3 and T5 ticked |
