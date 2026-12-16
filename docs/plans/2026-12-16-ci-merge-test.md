@@ -46,6 +46,7 @@ its hand-off.
 |---|---|---|---|---|---|---|
 | T1 RED | T1 | claude:claude-opus-5-5 | 6967147 | `GIT_CONFIG_GLOBAL=<noident> GIT_CONFIG_NOSYSTEM=1 bun test scripts/__tests__/check-positions.test.ts -t mergeResolutionFiles` | 1 | `error: Aborting commit due to empty commit message.` at `:613`, the CI symptom. git 2.56.1 (the runner version) with an identity passes, so the version is not the cause |
 | T1 | T1 | claude:claude-opus-5-5 | 6967147 → T1 | same test; `bun run test:scripts` without and with the identity; `bun run typecheck:scripts`; `lessons.ts check` | 0; 0; 0; 0; 0 | 1 pass; 227 pass, 0 fail both ways; L163 |
+| review CODE r1 | – | codex:gpt-6-luna low | 7a5c4b1 | `codex exec -s read-only` | 0 | REVISE, 1 medium (F1: lesson not in the fix commit), rejected with evidence (`git show --stat b45cbad` lists L163): `docs/reviews/2026-12-16-ci-merge-test-code-branch-r1.md` |
 
 ## Record
 
