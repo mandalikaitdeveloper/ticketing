@@ -1,7 +1,7 @@
 import { Prisma } from "@prisma/client";
-import { TICKET_LATE_STATUSES } from "@ticketing/shared/enums";
+import { TICKET_LATE_STATUSES, TICKET_OPEN_STATUSES } from "@ticketing/shared/enums";
 import prisma from "../../../../config/prisma.js";
-import type { ResponseTicketDashboardLateDTO } from "./dashboard.schema.js";
+import type { ResponseTicketDashboardLateDTO, ResponseTicketDashboardWorkloadDTO } from "./dashboard.schema.js";
 
 /**
  * The three reads of the dashboard (flow.md → Reads). Each read is one tagged SQL statement outside a transaction, so its count and
@@ -25,6 +25,35 @@ type LateRow = {
     assignee_name: string;
     total: number;
 };
+
+type WorkloadRow = { id: string; name: string; is_it_staff: boolean; open_count: number; late_count: number };
+
+/**
+ * One row for each person who holds the IT Staff key, and for each other person who is the assignee of an open ticket (BR6).
+ * The join keeps only open tickets, so `count(t.number) > 0` means "holds an open ticket". The counts come from one grouped
+ * statement (D09). `late_count` uses the same predicate as `readLate` (BR3, BR7). The order is fixed and stable (A2): the id
+ * breaks a tie of the name.
+ */
+export async function readWorkload(now: Date = new Date()): Promise<ResponseTicketDashboardWorkloadDTO> {
+    const rows = await prisma.$queryRaw<WorkloadRow[]>(Prisma.sql`
+        SELECT p.id, p.name, p.holds_it_staff_key AS is_it_staff,
+               (count(t.number))::int AS open_count,
+               (count(t.number) FILTER (WHERE t.status IN (${statusList(TICKET_LATE_STATUSES)}) AND t.target_at < ${utc(now)}))::int AS late_count
+        FROM persons p
+        LEFT JOIN tickets t ON t.assignee_id = p.id AND t.status IN (${statusList(TICKET_OPEN_STATUSES)})
+        GROUP BY p.id, p.name, p.holds_it_staff_key
+        HAVING p.holds_it_staff_key OR count(t.number) > 0
+        ORDER BY open_count DESC, late_count DESC, p.name ASC, p.id ASC`);
+    return {
+        items: rows.map((row) => ({
+            person: { id: row.id, name: row.name },
+            is_it_staff: row.is_it_staff,
+            open_count: row.open_count,
+            late_count: row.late_count,
+        })),
+        generated_at: now,
+    };
+}
 
 /**
  * The count of late tickets and the five that are late the longest (BR3, BR4, BR14, BR15).
