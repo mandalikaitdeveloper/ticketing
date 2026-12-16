@@ -122,7 +122,7 @@ Files of §6.3 have one owner: the contract files belong to `ARC` (team mode); `
 - Positions: SA=Mikael; ARC=Mikael; BE=Mikael; FE=Kujangga; QA=Ragel Listiyono
 - Run scope: this ARC run executes T4–T6 after the start bundle, then stops at the T6 hand-off. S11 locks after S6 and S8 (N1)
 - QA report: docs/qa/<YYYY-MM-DD>-it-calendar.md — black box AC1 to AC47, white box BR1 to BR24
-- Base commit: 5d31808 (`origin/feature/s12-integration`, holds S1, S2, S3, S5, S6, S8, S9, S12 contracts; branch renamed `feature/it-calendar-arc`); Contract SHA: PENDING; Fork SHA: PENDING
+- Base commit: 5d31808 (`origin/feature/s12-integration`, holds S1, S2, S3, S5, S6, S8, S9, S12 contracts; branch renamed `feature/it-calendar-arc`); Contract SHA: f17697e; Fork SHA: PENDING (the `be` and `fe` branches fork from `feature/s11-integration` after the ARC PR merges)
 - Environment per track: contract = dev DB `ticketing_it_calendar_contract`, test DB `ticketing_it_calendar_contract_test` (createdb approved by the user at the start bundle; run after the rebase of N1); no Redis-flushing test (L105). `be` and `fe`: PENDING; `be` needs a Redis instance before its first test (N8)
 
 ## GitHub
@@ -150,3 +150,14 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | github-tracking | – | claude:claude-opus-5-5 | 528df54 | issue bodies #53–#57 edited (checklists); `gh.ts labels ensure`; `gh.ts issue create` (docs #78) | 0 | T1–T3 and T5 checked in the bodies |
 | rebase on S12 integration | – | claude:claude-opus-5-5 | 76a7109 → 7244fff | `git branch -m`; `git rebase origin/feature/s12-integration` | 0 | Coordinator reply msg_f749d0fa935e: S6 a215e97, S8 6986cff, S12 0834487 locked; base 5d31808; conflicts only in `docs/prd/README.md` (S11 rows), resolved by keeping both. Fact map N3: 8 of 8 facts mapped, no blocker (7244fff) |
 | readiness O3 | – | claude:claude-opus-5-5 | 7244fff | `createdb` ×2; env files; `migrate deploy` dev+test (9 migrations); `prisma generate`; `prisma migrate diff`; baseline `packages/shared gate`, `apps/api typecheck:heap`, `apps/web typecheck` | 0; 0; 0; empty; 0; 2 errors; 1 error | Contract DBs created with the user's approval. Baseline errors: the S1 `role` errors only (`me.service.ts`, `me.route.test.ts`, `session.fixture.ts`), owned by the S1 tracks. `zCalendarDate` exists (S8); no S6 detail predicate in `packages/shared/src/ticket/` |
+| T4 contract lock | T4 | claude:claude-sonnet-5-5 (subagent) | 26d0897 → f17697e | `bun test src/it-calendar src/ticket/ticket-access.test.ts` (RED: modules missing); `packages/shared gate`; `apps/api typecheck:heap`; `apps/api build`; `apps/web typecheck`; `prisma migrate diff` | 1 → 0; 0; 1; 2; 1; 0 | 35 new tests, 311 in the package. API: the 2 baseline S1 errors only; web: the 1 baseline S1 error only; build: the S1 `me.service.ts` error; diff empty. Main session amended one schema comment (`detail` vs `can_open`, BR9/BR10) before the hand-off. `CalendarLabelEnumDTO` added for convention R005 |
+| T6 hand-off | T6 | claude:claude-opus-5-5 | f17697e → (this commit) | hand-off note below; PR to `feature/s11-integration` | – | Next BE (Mikael) and FE (Kujangga) |
+
+## Hand-off (T6, ARC Mikael, 2026-12-16)
+
+- Contract SHA: `f17697e` on `feature/it-calendar-arc`, base `5d31808` (`feature/s12-integration`). Integration branch: `feature/s11-integration` (N12).
+- What the lock breaks: nothing. The change is additive (N2): the API and web type checks show only the 3 baseline S1 `role` errors, owned by the S1 tracks.
+- New in `@ticketing/shared`: `it-calendar/it-calendar.schema.ts` (`CALENDAR_LABEL`, `QueryCalendarEntriesSchema`, `ResponseCalendarEntriesSchema`, `ResponseCalendarItStaffSchema`, the caps 62 days and 2 000 entries) and `ticket/ticket-access.ts` (`canOpenTicketDetail`). Reused: `zCalendarDate` (S8).
+- Fact map (N3, data.md): first start = earliest `started` change row; last resolve = `tickets.resolved_at`; T14 vs T15 = `resolved_at` on a `closed` ticket; overdue = `TICKET_LATE_STATUSES` and `target_at < now` (waiting never late); holidays = table `holidays`.
+- BE first task T7, then T8 (the ticket detail scope calls `canOpenTicketDetail`, no behavior change). Precondition: a Redis instance or an empty `REDIS_DB` before the first `apps/api` test (N8, L105).
+- FE first task T15, typed against the shared DTOs; strict parity fails in the `fe` branch until the `be` merge (N9).
