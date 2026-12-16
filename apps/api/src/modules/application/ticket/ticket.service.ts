@@ -36,9 +36,19 @@ const DETAIL_SELECT = {
     version: true,
     created_at: true,
     updated_at: true,
+    // The latest `rejected` history row: the source of `reject_reason` (data.md → Normalization). One row, in the same query.
+    changes: { where: { type: "rejected" }, orderBy: { version: "desc" }, take: 1, select: { after: true } },
 } satisfies Prisma.TicketSelect;
 
 type TicketDetailRow = Prisma.TicketGetPayload<{ select: typeof DETAIL_SELECT }>;
+
+/** The reason of a reject, as typed (BR20). Null unless the status is `rejected` (the answer schema rule). */
+function rejectReason(row: TicketDetailRow): string | null {
+    if (row.status !== "rejected") return null;
+    const after = row.changes[0]?.after;
+    const reason = typeof after === "object" && after !== null && !Array.isArray(after) ? after["reason"] : undefined;
+    return typeof reason === "string" ? reason : null;
+}
 
 /** The detail answer of one ticket, mapped field by field from the row (H04). */
 export function toTicketDetail(row: TicketDetailRow): ResponseTicketDTO {
@@ -52,8 +62,7 @@ export function toTicketDetail(row: TicketDetailRow): ResponseTicketDTO {
         department: row.department,
         requester: row.requester,
         assignee: row.assignee,
-        // S5 reads the history row `rejected` for the reject reason.
-        reject_reason: null,
+        reject_reason: rejectReason(row),
         priority: row.priority,
         target_at: row.target_at,
         // S6 BR23 computes target_mark at the read.

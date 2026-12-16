@@ -5,7 +5,7 @@ import {
     type QueryTicketChangeDTO, type QueryTicketDTO,
 } from "../../modules/application/ticket/ticket.schema.js";
 import { getTicket, listCategories, listTicketChanges, listTickets } from "../../modules/application/ticket/ticket.service.js";
-import { cleanupTickets, createCategory, createPerson, insertTicket, seedCategory, type TestPerson } from "./ticket.fixture.js";
+import { cleanupTickets, createCategory, createPerson, insertChange, insertTicket, seedCategory, type TestPerson } from "./ticket.fixture.js";
 
 // Fixture prefix `trs-`: cleanup deletes only these rows. Explicit ticket numbers start at 880000 to stay away from the sequence.
 const PREFIX = "trs-";
@@ -254,5 +254,59 @@ describe("listCategories", () => {
 
     test("AC45: a session sub with no person row gives 403 (flow.md → Access gate, step 6)", async () => {
         await expect(listCategories(`${PREFIX}nobody`)).rejects.toMatchObject({ statusCode: 403 });
+    });
+});
+
+describe("getTicket: assignee and reject_reason (S5 T7)", () => {
+    test("AC61: the detail names the assignee with the current name", async () => {
+        const staff = await createPerson(PREFIX, "staff", { name: "Rina Staff" });
+        const ticket = await insertTicket(rina, category, { assignee_id: staff.person.id });
+        await prisma.person.update({ where: { id: staff.person.id }, data: { name: "Rina Renamed" } });
+
+        const detail = await getTicket(rina.sub, ticket.number);
+
+        expect(ResponseTicketSchema.safeParse(detail).success).toBe(true);
+        expect(detail.assignee).toEqual({ id: staff.person.id, name: "Rina Renamed" });
+        expect(detail.priority).toBe("high");
+        expect(detail.target_at).not.toBeNull();
+    });
+
+    test("AC14: a ticket with no assignee gives assignee, priority, target, and reject_reason as null", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const detail = await getTicket(rina.sub, ticket.number);
+
+        expect([detail.assignee, detail.priority, detail.target_at, detail.reject_reason]).toEqual([null, null, null, null]);
+    });
+
+    test("AC30: the detail holds reject_reason from the rejected history row", async () => {
+        const admin = await createPerson(PREFIX, "admin", { name: "Admin" });
+        const ticket = await insertTicket(rina, category, { status: "rejected", version: 2 });
+        await insertChange(ticket.number, admin, "rejected", 2, { status: "new" }, { status: "rejected", reason: "Di luar lingkup\nlayanan IT" });
+
+        const detail = await getTicket(rina.sub, ticket.number);
+
+        expect(detail.status).toBe("rejected");
+        expect(detail.reject_reason).toBe("Di luar lingkup\nlayanan IT");
+    });
+
+    test("AC30: reject_reason is null for a status other than rejected, also when an old rejected row exists", async () => {
+        const admin = await createPerson(PREFIX, "admin", { name: "Admin" });
+        const ticket = await insertTicket(rina, category, { status: "new", version: 2 });
+        await insertChange(ticket.number, admin, "rejected", 2, { status: "new" }, { status: "rejected", reason: "stale row" });
+
+        expect((await getTicket(rina.sub, ticket.number)).reject_reason).toBeNull();
+    });
+
+    test("AC63: a reason with a script tag returns as typed", async () => {
+        const admin = await createPerson(PREFIX, "admin", { name: "Admin" });
+        const ticket = await insertTicket(rina, category, { status: "rejected", version: 2 });
+        await insertChange(ticket.number, admin, "rejected", 2, { status: "new" }, { status: "rejected", reason: "<script>alert(1)</script>" });
+
+        expect((await getTicket(rina.sub, ticket.number)).reject_reason).toBe("<script>alert(1)</script>");
+    });
+
+    test("the fixture refuses a priority or a target without an assignee (tickets_assignment_complete)", async () => {
+        await expect(insertTicket(rina, category, { priority: "high" })).rejects.toThrow("needs an assignee_id");
     });
 });

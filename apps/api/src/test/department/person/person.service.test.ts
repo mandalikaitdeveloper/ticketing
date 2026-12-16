@@ -219,4 +219,21 @@ describe("listPersons open_tickets (A7)", () => {
         const counts = Object.fromEntries(result.items.map((item) => [item.name, item.open_tickets]));
         expect(counts).toEqual({ "psv-req": 0, "psv-staff": 3, "psv-idle": 0 });
     });
+
+    test("is 0 for a person with no ticket", async () => {
+        await makePerson("none", { flags: { staff: true } });
+
+        const result = await listPersons(query({ it_staff: true }));
+
+        expect(result.items.map((item) => item.open_tickets)).toEqual([0]);
+    });
+
+    test("AC70: an is_system account with no IT Staff key is not in the list it_staff=true", async () => {
+        await makePerson("z", { is_system: true });
+        await makePerson("s1", { flags: { staff: true } });
+
+        const result = await listPersons(query({ it_staff: true }));
+
+        expect(names(result)).toEqual(["psv-s1"]);
+    });
 });

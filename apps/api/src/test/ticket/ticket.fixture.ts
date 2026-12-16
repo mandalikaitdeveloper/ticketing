@@ -1,4 +1,4 @@
-import type { Category, Person, Ticket } from "@prisma/client";
+import type { Category, Person, Prisma, Ticket, TicketChangeType } from "@prisma/client";
 import prisma from "../../config/prisma.js";
 import { createRequestHash } from "../../modules/application/ticket/ticket.utils.js";
 import type { RequestTicketCreateDTO } from "../../modules/application/ticket/ticket.schema.js";
@@ -40,6 +40,20 @@ export const createBody = (categoryId: string, overrides: Partial<RequestTicketC
 
 type TicketOverrides = Partial<Pick<Ticket, "number" | "title" | "description" | "type" | "status" | "version" | "updated_at" | "assignee_id" | "priority" | "target_at">>;
 
+/**
+ * The assignee, the priority, and the target go together or not at all: the CHECK `tickets_assignment_complete` (BR4, BR19).
+ * A fixture that sets `assignee_id` gets a priority and a target by default. One or two values without an assignee throw here,
+ * so a wrong fixture fails with a clear message and not with a constraint error.
+ */
+function assignmentValues(overrides: TicketOverrides): Pick<TicketOverrides, "assignee_id" | "priority" | "target_at"> {
+    const { assignee_id, priority, target_at } = overrides;
+    if (assignee_id === undefined || assignee_id === null) {
+        if (priority != null || target_at != null) throw new Error("fixture: a priority or a target needs an assignee_id (tickets_assignment_complete)");
+        return {};
+    }
+    return { assignee_id, priority: priority ?? "high", target_at: target_at ?? new Date(Date.now() + 86_400_000) };
+}
+
 /** A ticket row with its `created` history row, written straight through Prisma. Used to start a test from any status. */
 export async function insertTicket(owner: TestPerson, category: Category, overrides: TicketOverrides = {}): Promise<Ticket> {
     const title = overrides.title ?? "Fixture ticket";
@@ -55,9 +69,7 @@ export async function insertTicket(owner: TestPerson, category: Category, overri
             // CHECK constraints of later slices: a waiting ticket has a wait time, a resolved ticket a resolve time and a close time.
             ...(overrides.status === "waiting_requester" ? { waiting_since: new Date() } : {}),
             ...(overrides.status === "resolved" ? { resolved_at: new Date(), close_allowed_at: new Date(Date.now() + 5 * 86_400_000) } : {}),
-            ...(overrides.assignee_id !== undefined ? { assignee_id: overrides.assignee_id } : {}),
-            ...(overrides.priority !== undefined ? { priority: overrides.priority } : {}),
-            ...(overrides.target_at !== undefined ? { target_at: overrides.target_at } : {}),
+            ...assignmentValues(overrides),
             ...(overrides.updated_at ? { updated_at: overrides.updated_at } : {}),
         },
     });
@@ -66,6 +78,15 @@ export async function insertTicket(owner: TestPerson, category: Category, overri
     });
     return ticket;
 }
+
+/** One history row written straight through Prisma, for a test that starts from a status the S5 actions cannot reach. */
+export const insertChange = (
+    ticketNumber: number, actor: TestPerson, type: TicketChangeType, version: number,
+    before: Prisma.InputJsonValue | null, after: Prisma.InputJsonValue,
+) =>
+    prisma.ticketChange.create({
+        data: { ticket_number: ticketNumber, type, version, actor_id: actor.person.id, ...(before === null ? {} : { before }), after },
+    });
 
 /**
  * Force a failure of every `ticket_changes` insert while `run` works (N10, T04: no Prisma mock).
