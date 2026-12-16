@@ -4,6 +4,9 @@ Date: 2026-12-17 · Reviewer: claude:claude-sonnet-5-5 (the builder, self-review
 
 Scope: apps/api (`ticket/work` close without response and the waiting job, `ticket/reply` answer branch, `ticket` change priority and reassign, `ticket/notification` resolver, `lib/clock.ts`, `config/env.ts`, `config/queue.ts`, `worker.ts`)
 Skill: backend-security-review
+Findings: none of severity high or medium; four low notes F1 to F4, all accepted limits (see Findings below)
+Remediation: none needed for the notes; two test fixtures now clear the schedule columns (see Remediation below)
+Re-review: the checklist and the abuse-case walk were run on the final diff; `bun run check:security` output is in the Scan section
 
 ## Routes reviewed
 
