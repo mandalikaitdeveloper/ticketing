@@ -16,7 +16,7 @@ flowchart LR
   panel -->|"Esc or click outside"| shell
 ```
 
-The detail route `/ticket/$number` is shared by the roles (S5 ui.md → Screens). The menu entry that shows as active follows the role of the reader. "Antrean Saya" is the IT Staff queue of S6. Its path comes from the S6 design. S9 is built after the V1 release, so the route exists (BR16).
+The detail route `/ticket/$number` is shared by the roles (S5 ui.md → Screens). The menu entry that shows as active follows the role of the reader. "Antrean Saya" is the IT Staff queue of S6. Its path comes from the S6 design. S9 builds in wave W5, after S6 (PRD → Build order, D11), so the route exists (BR16).
 
 ## Screens
 
