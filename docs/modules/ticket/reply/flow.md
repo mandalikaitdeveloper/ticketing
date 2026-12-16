@@ -52,7 +52,7 @@ The order inside the service is fixed for every route: the person row (403), the
 |---|---|---|---|
 | 1 | Shape: the text parts parse with the strict shared schema, at most 3 files, `version` and `idempotency_key` present | 422 `VALIDATION_ERROR` | create, reply, deletes (the controller, before the service) |
 | 2 | Replay: the same person, the same key, the same hash gives the first result. Another hash gives 409 `IDEMPOTENCY_CONFLICT` | 200 or 409 | create, reply |
-| 3 | The ticket exists and belongs to the person; for an item route, the item belongs to the ticket | 404 | all |
+| 3 | The ticket exists and belongs to the person; for an item route, the item belongs to the ticket and to the person (a reply: `sender_id` is the caller; a file: its uploader is the caller, see data.md → Data rules) | 404 | all |
 | 4 | The version equals the stored version | 409 `STALE_VERSION` | reply, deletes |
 | 5 | The validator allows the action from the stored status | 409 `INVALID_STATUS_TRANSITION` | reply, deletes |
 | 6 | Create: the category exists and is active (S2) | 422 `VALIDATION_ERROR` | create |
@@ -131,7 +131,7 @@ sequenceDiagram
     participant DB as PostgreSQL
     participant S as Object storage
     A->>DB: BEGIN, lock the ticket row (scoped by the requester)
-    alt no ticket, or no item of this ticket
+    alt no ticket, no item of this ticket, or the item is not the caller's
         A-->>A: 404 (code of the item)
     end
     A->>A: version equal? else 409 STALE_VERSION
@@ -151,7 +151,7 @@ sequenceDiagram
 
 Steps and decisions:
 
-1. The order of checks is the fixed order above. An item that is already deleted gets 200 with no write only after the version and the validator pass (A12, AC50). The version stays and no change row is written.
+1. The order of checks is the fixed order above. Ownership of the item is part of check 3: a reply of another sender on an own ticket gives the same 404 as a missing reply (S05, BR27). S6 adds IT replies, and a Requester must never delete one. An item that is already deleted gets 200 with no write only after the version and the validator pass (A12, AC50). The version stays and no change row is written.
 2. The mark is one guarded `UPDATE ... WHERE id AND deleted_at IS NULL`, in the transaction. The text or the name becomes null in the same statement (BR26). A reply delete marks the live files of that reply in the same transaction (BR28). A file delete leaves the reply text (BR28).
 3. The change row holds ids and a count, never a text or a name (BR26, BR21). The shapes are in History rows below.
 4. The storage calls run after the commit, at most 3 at a time (C05, D03). The answer does not wait for a failed delete: the delete stays at `storage_deleted_at` null, the failure is logged with the key, and the answer is 200 (A14, AB21).
@@ -166,11 +166,14 @@ sequenceDiagram
     participant A as apps/api
     participant DB as PostgreSQL
     U->>A: POST the link of file F of ticket N
-    A->>DB: read the ticket by (N, requester), read the live file F of N
+    A->>DB: BEGIN, lock the ticket row FOR SHARE (scoped by the requester)
+    A->>DB: read the live file F of N
     alt no ticket or no live file
+        A->>DB: ROLLBACK
         A-->>U: 404 ATTACHMENT_NOT_FOUND, no link, no row
     else found
         A->>DB: insert the link row (person, file, expiry)
+        A->>DB: COMMIT
         A->>A: presign the GET (forced type, disposition, safe name)
         A-->>U: 201 url and expires_at, no-store
     end
@@ -179,11 +182,12 @@ sequenceDiagram
 Steps and decisions:
 
 1. The access check comes first. A person without the right, a missing file, and a deleted file give the same 404 and no link and no row (BR18, BR29, AC56, AB24).
-2. The link row is written before the link is made (BR30; AWS "Auditing presigned URLs"). If the insert fails, no link leaves. The row holds no URL.
-3. The presign is local work with no network call. The lifetime is `S3_PRESIGNED_TTL_SEC` (300 by default). The response type and the disposition come from the stored kind, never from a request value (BR19, AC58).
-4. A single write needs no transaction. The controller writes the activity log line (R002), which holds the ticket number and the file id and no URL.
-5. The answer carries `Cache-Control: no-store`. The link is a bearer token (ADR 0014).
-6. The viewer loads the link as an image `src`. This is a cross-origin image load and needs no bucket CORS `[Likely]`. AWS documents CORS for requests from page scripts, and the page does not name image loads. The plan proves it against the test bucket (AC60). The web app sets no CSP today (FS08), so no `img-src` rule blocks the S3 origin.
+2. The check, the lock, and the link row run in one short transaction (D03, D14). The lock is `FOR SHARE` on the ticket row. A delete holds `FOR UPDATE` on the same row, so the two never run together. A delete that commits first makes the re-check find the file deleted: 404 and no row (AB19). A link transaction that commits first lets the delete wait, then the delete runs.
+3. The link row is written before the link is made (BR30; AWS "Auditing presigned URLs"). If the insert fails, no link leaves. The row holds no URL. The presign runs after the commit.
+4. The presign is local signing with no network call. The lifetime is `S3_PRESIGNED_TTL_SEC` (300 by default). The response type and the disposition come from the stored kind, never from a request value (BR19, AC58).
+5. A delete that commits after the link was issued cannot revoke the URL. The object is erased after that commit, and then S3 answers 404 on the URL (AC59). The residual window is the time between the delete commit and the object erase. If the erase fails, the scheduler retries, and the URL stays usable until it expires (accepted risk, AB19).
+6. The controller writes the activity log line (R002), which holds the ticket number and the file id and no URL. The answer carries `Cache-Control: no-store`. The link is a bearer token (ADR 0014).
+7. The viewer loads the link as an image `src`. This is a cross-origin image load and needs no bucket CORS `[Likely]`. AWS documents CORS for requests from page scripts, and the page does not name image loads. The plan proves it against the test bucket (AC60). The web app sets no CSP today (FS08), so no `img-src` rule blocks the S3 origin.
 
 ## History rows (delta)
 

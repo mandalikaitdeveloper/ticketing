@@ -40,7 +40,7 @@ The choices below are the ones that S6 reuses and that a reviewer must not re-de
    `response-content-disposition` is `inline` for `pdf`, `jpg`, and `png`, and `attachment` for `txt`. The
    header carries a safe file name: `filename*` in RFC 5987 form with an ASCII fallback, with the extension of
    the kind (BR17, BR19). The answer has `Cache-Control: no-store`.
-6. **Every link is recorded, and the link is not.** A table `ticket_attachment_links` takes one row for each issued
+6. **Every link is issued under a lock and recorded, and the link is not.** One short transaction locks the ticket row `FOR SHARE`, re-checks that the file is live, and writes the row. The presign runs after the commit. A delete holds `FOR UPDATE`, so the two never overlap. A table `ticket_attachment_links` takes one row for each issued
    link: the person, the file, the time, and the expiry. The row is written before the link is made. It holds
    no URL and no query string (BR30, BR21). The activity log keeps its own line without a URL. The activity log
    can be pruned (S17), so it cannot be the only record.
@@ -67,8 +67,8 @@ Bucket requirements (an ops task, README → Open questions):
 
 - A presigned link is a bearer token. A person who holds it can use it until it expires, and nobody can revoke it.
   The window is `S3_PRESIGNED_TTL_SEC` seconds, and each issue is recorded (AB23).
-- A deleted file can stay reachable by an old link for up to the link lifetime when the object delete fails (AB19). The
-  scheduler removes it later. The window ends with the link.
+- A delete cannot revoke a link that was issued before it. The window runs from the delete commit to the object erase. When the erase fails, the link works until it expires, and the scheduler removes the object later (AB19, accepted).
+- The link log rows stay as long as the ticket. Tickets are never deleted (S2 A6), so S3 has no purge job.
 - The environment now needs five storage variables in every environment, also in tests. A test never calls the bucket:
   a service test replaces `s3.ts` with `spyOn` (T01). One QA case uses a real S3-type test bucket (AC55, AC59).
 - A crash between the first object and the commit leaves an object with no row. Nothing finds it later. The key

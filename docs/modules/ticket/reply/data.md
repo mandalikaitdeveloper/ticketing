@@ -108,7 +108,7 @@ L137 check: `scripts/`, the seed scripts, and the test fixtures hold no `ticket_
 |---|---|---|---|
 | `TicketReply` | never delete the row; the content is erased (a tombstone) | The row stays as the mark with the ticket (A5). No job deletes it | BR26. A delete sets `deleted_at` and sets `body` to null. The row is the visible mark "Balasan dihapus". It is not trash: no restore and no trash view exist, and a normal read shows the row. So rules 2 to 7 of D11 for a soft-delete table do not apply |
 | `TicketAttachment` | never delete the row; the content is erased (a tombstone) | The row stays as the mark with the ticket (A5) | BR26. A delete sets `deleted_at` and sets `original_name` to null. The object leaves the storage after the commit, and `storage_deleted_at` records it (flow.md → Delete) |
-| `TicketAttachmentLink` | never, and no update path (S17) | Kept with its ticket. A retention period comes with the retention rule of A5 | The record that a link was issued must outlast the link |
+| `TicketAttachmentLink` | never, and no update path (S17) | Rows stay as long as the ticket. Tickets are never deleted (S2 A6), so S3 builds no purge job. A future retention rule purges the rows together with the ticket (A5) | The record that a link was issued must outlast the link |
 
 The FK `Restrict` blocks the deletion of a person or a ticket that a row references. The retention job of S1 stays unbuilt (S2 data.md → Delete strategy).
 
@@ -122,5 +122,6 @@ The FK `Restrict` blocks the deletion of a person or a ticket that a row referen
 - A reply raises the ticket `version` by 1 and takes that value in `TicketReply.version`. A delete raises the version too, but it writes no new reply. So the reply versions of one ticket are unique and rise, with gaps.
 - The thread reads replies by `(ticket_number)` ordered by `version` ascending, 20 rows a page, and reads the files of the page in one more query (D09, D10). The create files are read by `ticket_number` with `reply_id IS NULL`, at most 3 rows.
 - `storage_deleted_at` is set only after the storage confirms the delete. The cleanup job reads rows with `deleted_at` set and `storage_deleted_at` null (flow.md → Cleanup job).
+- Uploader: no column stores it. The uploader of a file is the sender of its reply, or the requester of the ticket when `reply_id` is null. One source, so no copy can drift from the reply. Reason: in S3 both are the Requester, and S6 adds IT senders without a new column. A delete of a reply needs `sender_id` equal to the caller. A delete of a file needs its derived uploader equal to the caller. Another person's item gives 404 (flow.md → Order of checks).
 - A row is never read without the ticket scope of the caller (S05, flow.md → Access).
 - Row bounds: one reply for each post, at most 3 files for each post, and one link row for each issue. The thread read is paged, so an answer stays bounded (S22).

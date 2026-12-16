@@ -201,7 +201,7 @@ One rule per row. "A1" to "A15" are ASSUMPTION rows in `Clarifications`. No rule
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC62, white box BR1 to BR30 (QA report in `docs/qa/`).
+QA scope: black box AC1 to AC63, white box BR1 to BR30 (QA report in `docs/qa/`).
 
 The `Screen` column uses the screen names of [ui.md](ui.md) → Screens: create ticket, ticket detail, photo viewer (dialog), delete reply (dialog), and delete attachment (dialog). A `-` means that no screen is involved. The reply form is a part of ticket detail.
 
@@ -271,6 +271,7 @@ Example persons as in S2: Rina and Dani (Requester), Gita (Requester, no departm
 | AC60 | BR19 | Given Rina owns `foto.png` on ticket 7, when she presses "Buka", then a viewer dialog opens with the name `foto.png` and the image, loaded from the link. The viewer has no address of the file in the page text. | photo viewer (dialog) | UI test + QA black box (real S3-type test bucket) |
 | AC61 | BR19 | Given the viewer shows `foto.png`, when Rina presses "Tutup", then the dialog closes, the ticket detail stays as it was, and no request is sent. | photo viewer (dialog) | UI test |
 | AC62 | BR18, BR19, BR30 | Given the viewer is open and its link has expired (more than 300 seconds), when the image fails and Rina presses "Coba lagi", then the screen asks for a new link, the image loads, and the log holds a second link row for the file. If the file was deleted meanwhile, the answer is 404 and the viewer closes with a toast. | photo viewer (dialog) | UI test + service test |
+| AC63 | BR1, BR27 | Given ticket 7 of Rina holds a reply whose sender is another person (a fixture; S6 adds such replies) with a file, and Rina's own file on the create request, when Rina deletes that reply or that reply's file with the current version, then each answer is 404 with the body of a missing item, nothing changes, the version stays, and no history row is added. Her own items delete as in AC43 and AC45. | - | service test |
 
 ## Abuse cases
 
@@ -296,13 +297,14 @@ Uploads, scoped data, deletes, and a repeatable document post are in scope. AB4 
 | AB16 | Access after key loss | A person that lost the Requester key asks for an old reply or file, or deletes one | 403. The data stays | BR1 | service test | planned |
 | AB17 | Log leak | A reply text, a file content, or a file link appears in a log line | No log line holds any of them | BR21 | white box | planned |
 | AB18 | Delete to hide evidence | A Requester posts a reply or a file, IT reads it (from S5 and S6), and the Requester deletes it | The content is gone. The mark "Balasan dihapus" and the history entry (who, when) stay for everyone on the ticket | BR26 | service test + QA black box | planned |
-| AB19 | Delete against a view | A view or a download runs while the delete runs, or a link was issued before the delete | One of two results: the file was served before the delete, or the answer is 404 or an S3 error after it. Never a mark with a reachable file (the object is deleted, AC59) | BR26, BR29 | service test (parallel) | planned |
+| AB19 | Delete against a view | A link request runs while the delete runs, or a link was issued before the delete | The link transaction locks the ticket row `FOR SHARE` and re-checks the file. A delete that commits first gives 404 and no log row. A link issued first stays valid until the object is erased after the delete commit, then S3 answers 404 (AC59). If the erase fails, the URL works until it expires and the scheduler retries. Accepted residual window: from the delete commit to the object erase (ADR 0014) | BR26, BR29 | service test (parallel) | planned (residual window accepted) |
 | AB20 | Delete of another person's item | Dani deletes a reply or an attachment of Rina by its id | 404, the same body as a missing item. Nothing changes | BR27 | route test | planned |
 | AB21 | Storage delete fails | The mark is set and the storage delete call fails | The answer is 200. The item shows as deleted and gives 404. The failure is logged with the key, and a cleanup removes the object later (A14) | BR26, BR29 | service test with a failing double | planned |
 | AB22 | Replay of a delete after a re-post | Rina deletes a reply, posts a new one, and replays the old delete | No effect on the new reply. The old reply stays deleted (A12) | BR27 | service test | planned |
 | AB23 | Link sharing | Rina sends her link to Dani or to someone outside within the 5 minutes | The link works until it expires (a bearer token, AWS source). Accepted risk: the window is short, and each issue is logged (BR30). The link needs a new check of the right after it expires | BR19, BR30 | QA black box | accepted (Q4b) |
 | AB24 | Link without a check | A request for a link for a file that Dani may not read, or for a deleted file | 404. No link is made. No log row | BR18, BR29 | route test | planned |
 | AB25 | Inline script in a file | A PDF or a TXT with a script is opened in the browser | The type is forced from the content. TXT is `attachment` only. The file comes from the S3 address, not the app address, so it cannot reach the app session. PDF stays an accepted risk with A2 | BR19, BR13 | QA black box | accepted (A2) |
+| AB26 | Delete of an item of another sender | Rina deletes a reply, or a file of a reply, that another sender wrote on her own ticket (an IT reply from S6) | 404, the same body as a missing item. Nothing changes | BR1, BR27 | service test (fixture reply) | planned |
 
 ## SOP decisions
 
@@ -376,7 +378,7 @@ Slices S3 and S5 run at the same time. This feature writes only inside `docs/mod
 | C5 | Data, lifecycle, delete strategy | Clear | Storage: user Q1. Delete with a mark and removed content: user Q5 (BR25 to BR29). No edit: A11. Retention: A5 |
 | C6 | States and transitions | Clear | Reply from `new` only (BR4), no status effect (BR5). Delete from `new`, `in_progress`, `waiting_requester` (BR25). T10 and T13 are S6 |
 | C7 | UX flow and list mode | Clear | List mode: A7 (paged, 20). Viewer: user Q4b (PNG, JPG, PDF inline; TXT download). Screens come in `ui.md` after Ready |
-| C8 | Edge, failure, and abuse cases | Clear | AB1 to AB22. Open risks are accepted in A2 and A3 |
+| C8 | Edge, failure, and abuse cases | Clear | AB1 to AB26. Open risks are accepted in A2 and A3 |
 | C9 | Integrations and background work | Clear | Design: ADR 0014 and [flow.md](flow.md) → Cleanup job. Storage kind: user Q1. The storage config does not exist yet (weak point 1). Delivery path: user Q4b (presigned link of about 5 minutes after the check, BR19, BR30). The storage config itself is a design and ops item for `ARC`. Cleanup of a failed object delete: A14 |
 | C10 | Non-functional, privacy, compliance | Clear | Limits: BR14, BR15, A1. Encryption at rest is default in S3 (AWS source). Retention: A5. Password warning: A6. Personal data: UU 27/2022 (secondary source), Q5 |
 | C11 | Impact on modules and the contract | Clear | `Codebase findings` → Affected. The create contract change: Deviations (user Q3) |
