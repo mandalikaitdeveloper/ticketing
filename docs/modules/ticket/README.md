@@ -1,6 +1,6 @@
 # Ticket
 
-Status: discovery, answers of rounds 1 to 3 applied (slice S2, milestone `ticket-request`). Not Ready yet. No plan yet.
+Status: Ready (2026-12-16). The `ui.md` requirements are written (`SA` hand-off below). `ARC` writes the technical design next. No plan yet. Slice S2, milestone `ticket-request`.
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/` (names are set by `ARC` in the design)
 Base path: set by `ARC`
 Plans: none yet
@@ -194,6 +194,8 @@ One rule per row. "A1" to "A6" are ASSUMPTION rows in `Clarifications`.
 
 QA scope: black box AC1 to AC56, white box BR1 to BR31 (QA report in `docs/qa/`).
 
+The `Screen` column uses the screen names of `ui.md` → Screens: ticket list, create ticket, ticket detail, edit ticket, cancel ticket, discard form, logout confirm. A `-` means that no screen is involved.
+
 Example persons: Rina and Dani (Requester, department `gudang`, display name "Gudang"), Gita (Requester, no department), S1 (IT Staff), A1 (IT Admin), Z (`is_system`, no role key), Eka (keys Requester and IT Staff).
 
 | ID | Rule | Given / when / then | Screen | Covered by |
@@ -229,14 +231,14 @@ Example persons: Rina and Dani (Requester, department `gudang`, display name "Gu
 | AC29 | BR16 | Given Rina created a ticket, edited its title, and cancelled it, when she opens it, then the history shows 3 rows: "created", "edited", and "cancelled", each with Rina as actor and a time, in time order. | ticket detail | QA black box (PR-10 part) |
 | AC30 | BR16 | Given Rina created a ticket, when she opens it, then the detail says that the IT Admin acts next. | ticket detail | QA black box |
 | AC31 | BR17, BR18 | Given Rina creates a ticket at 2026-12-16 03:00 UTC, then the detail shows 16 Des 2026, 10.00 (UTC+7). | ticket detail | visual + service test |
-| AC32 | BR19, BR20 | Given Rina has a `new` ticket with version 1, when she cancels it with only the version, then the status is `cancelled`, the version is 2, the history has a "cancelled" row by Rina, and no reason was needed. | ticket detail | route test (TK-08) |
+| AC32 | BR19, BR20 | Given Rina has a `new` ticket with version 1, when she cancels it with only the version, then the status is `cancelled`, the version is 2, the history has a "cancelled" row by Rina, and no reason was needed. | ticket detail, cancel ticket | route test (TK-08) |
 | AC33 | BR19 | Given Dani sends a cancel for the ticket of Rina, then 404. Given a ticket that a test sets to `in_progress`, when Rina cancels it, then 409 and the status stays. | - | route test (TK-09) |
 | AC34 | BR21, BR22 | Given Rina cancelled her ticket, when she sends a second cancel, then 409 and nothing changes. The detail shows no cancel button and no edit button. | ticket detail | route test + QA black box |
 | AC35 | BR22 | Given one ticket in each of the 7 statuses (set by test fixtures), when the requester sends an edit, then only the ticket in `new` changes and the 6 others give 409. The same holds for a cancel: 1 of 7 succeeds and 6 give 409. | - | service test (WB-01) |
 | AC36 | BR23, BR24 | Given a new ticket has version 1, when Rina edits it with version 1, then the version is 2. When she then cancels with version 1, then 409 `STALE_VERSION` and the status stays `new`. When she cancels with version 2, then the status is `cancelled` and the version is 3. Given no version in the request, then 422. | - | service test (WB-11) |
 | AC37 | BR24 | Given Rina sends two cancel requests with version 1 at the same moment, then one gives 200 and the other 409, and the history has exactly 1 "cancelled" row. Given an edit and a cancel with version 1 at the same moment, then one gives 200 and the other 409. | - | service test (parallel) |
 | AC38 | BR25 | Given Rina typed a title and did not send it, when she reloads the page, then the form is empty. | create ticket | QA black box |
-| AC39 | BR25 | Given the form of Rina has text, when she chooses Keluar, then a confirmation shows. After she confirms, and Dani logs in on the same browser, the form is empty. Given the form has no text, then the logout shows no confirmation. | create ticket, logout | QA black box (LG-09) |
+| AC39 | BR25 | Given the form of Rina has text, when she chooses Keluar, then a confirmation shows. After she confirms, and Dani logs in on the same browser, the form is empty. Given the form has no text, then the logout shows no confirmation. | create ticket, logout confirm | QA black box (LG-09) |
 | AC40 | BR26 | Given Rina sent a create request with key K1 and got ticket number N, when she sends the same request with key K1 again, then the answer holds the same ticket (same id and number) and the table has 1 ticket row for K1. | create ticket | service test (T08) |
 | AC41 | BR26 | Given Rina sends two identical create requests with key K1 at the same moment, then 1 ticket exists and both answers hold it. | - | service test (parallel, T08) |
 | AC42 | BR26 | Given Rina made a ticket with key K1, when she sends key K1 with another title, then the answer is 409 `IDEMPOTENCY_CONFLICT` and no second ticket exists (A2). | - | service test (T08) |
@@ -357,8 +359,43 @@ ASSUMPTION rows (the start bundle shows them):
 
 Ready: 2026-12-16, user (Mikael, SA). The user approved the summary with the six ASSUMPTION rows A1 to A6.
 
-SA hand-off: none yet. The slice has screens, so `SA` writes the `ui.md` requirements next (`feature-design` step 6 part A).
+### SA hand-off (2026-12-16, `SA` Mikael, `feature-design` step 6 part A)
+
+Files: `ui.md` (new) and this README (`Screen` column, status line, this note). Next: `ARC` writes `api.md`, `data.md`, `flow.md`, and `SOP decisions`, and fills the `ARC` cells of `ui.md`.
+
+Self-review of part A, run on the files at this commit:
+
+- [x] Every user answer appears. Q1 and Q5 in the matrix and the department fact. Q2 in "Slice S2 has three screens" and the matrix. Q3 in the list loading mode. Q4 in the create page and the two confirm dialogs. Q6 in the edit dialog. Q7 in the hidden `idempotency_key`. Q8 in "Ubah" and "Batalkan Tiket" (status `new`). Q9 needs no screen. Every Clarifications entry still holds.
+- [x] No business rule or term is invented. New UI text only: the labels and the confirm questions, written with `docs/DESIGN.md` wording. "Tiket Saya" is the menu title of the FRM ("Tiket saya") in title case (DS-W02).
+- [x] Each AC has a screen or `-`. Each AC stays testable. No AC covers the discard dialog (see D1).
+- [x] Every screen is in the Screen flow. Every `Elements` row names the data it shows or sends. The Permission matrix has no empty cell.
+
+Open questions for `ARC` (design tasks, not user questions):
+
+1. The Riwayat section needs a paged read of the history (D3). The create page and the edit dialog need a read of the active categories. S1 has no category endpoint (S1 BR18). Decide the endpoints.
+2. The detail hides "Ubah" and "Batalkan Tiket" from the status. The screen must not copy the rule (frontend rule FA01). Decide how the web learns which actions are allowed.
+3. The menu entry needs the derived role, not only the key. `GET /api/app/me` gives `role` (S1). Check that the S1 menu code can gate an entry by role.
+4. The "form has text" flag crosses the `ticket` feature and the logout item. Decide the owner of the flag (`ui.md` → Build notes).
+5. A Requester whose session started before S1 has no person row. Decide the answer.
+6. The edit dialog sends all four fields and `version` (`ui.md`). Confirm the request shape (open item 2 above).
 
 ## Open questions
 
-None for the user. The items for `ARC` above are design tasks.
+Three design choices wait for the user. The documents carry the default of each one (`(default, Dn pending)`). The items for `ARC` above are design tasks, not user questions.
+
+**D1 — Flow: when does the create page ask before it drops the typed text?**
+Kenapa penting: Pemohon bisa kehilangan tulisan yang panjang. Pilihan ini menentukan kapan aplikasi bertanya dulu.
+1. Tanya saat menekan Batal, saat pindah lewat menu, dan saat Keluar (rekomendasi) — aturan DS-O05 mewajibkan peringatan untuk form halaman, dan BR25 sudah meminta untuk Keluar [`docs/DESIGN.md` DS-O05; BR25]
+2. Tanya hanya saat Keluar — sesuai kalimat BR25, tetapi tulisan hilang tanpa tanya saat pindah halaman [BR25]
+3. Tanya juga saat halaman dimuat ulang atau tab ditutup — paling aman, tetapi AC38 menulis bahwa form kosong setelah reload, dan browser menampilkan kotak tanya bawaan [AC38]
+
+**D2 — Flow: halaman awal Pemohon setelah masuk**
+Kenapa penting: Pemohon melihat halaman ini setiap kali masuk. Pilihan ini mengubah layar Dasbor dari S1.
+1. Langsung ke Tiket Saya (rekomendasi) — FRM-IT-03 §XVI menulis halaman awal Pemohon adalah "Tiket saya", dan S1 BR19 menunda entri itu sampai slice tiket [FRM-IT-03 §XVI; `docs/modules/department/README.md` BR19]
+2. Tetap Dasbor sapaan dari S1, dengan menu Tiket Saya — tidak ada perubahan di S1, tetapi Pemohon harus klik satu kali lagi [`docs/modules/department/ui.md`]
+
+**D3 — List loading mode: Riwayat di halaman Detail Tiket**
+Kenapa penting: Satu tiket bisa punya banyak perubahan. Pilihan ini menentukan cara riwayat dimuat dan batas ukuran jawaban.
+1. Paginasi dari server, 20 baris (rekomendasi) — sama dengan daftar Tiket Saya (Q3) dan batas 20 baris dari pola object page [Q3; `.agents/skills/frontend-design/references/floorplans.md` → Object page]
+2. Infinite scroll dengan tombol "Muat lagi" — cocok untuk aliran baris sejenis, tetapi riwayat dibaca dari awal ke akhir dan jarang panjang [`https://www.nngroup.com/articles/infinite-scrolling-tips/`]
+3. Semua baris sekaligus — paling sederhana, tetapi ukuran jawaban tumbuh tanpa batas saat Pemohon mengubah tiket berulang kali [rule S22]

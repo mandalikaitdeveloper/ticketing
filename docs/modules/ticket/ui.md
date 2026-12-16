@@ -1,0 +1,286 @@
+# Ticket — UI
+
+Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Feature code: `apps/web/src/features/ticket/` (provisional). Routes: `apps/web/src/app/(application)/tickets/` (provisional). QA report (black box per AC): `docs/qa/2026-12-16-ticket-request.md` (provisional).
+
+This file holds the SA requirements for the screens of slice S2: the Screen flow, the Elements, and the Permission matrix. The endpoint cells read `ARC`. `ARC` fills them and derives `api.md` from them. Data names are the names of the wire fields. `@ticketing/shared` is their source after the contract lock.
+
+Slice S2 has three screens and five dialogs. Only the Requester uses them (BR13). The IT Staff, the IT Admin, and an `is_system` account have no entry and get 403 on a typed URL.
+
+Pending design choices carry the mark `(default, Dn pending)`. They are listed in README → Open questions.
+
+## Screen flow
+
+Entry point of the Requester: the menu entry "Tiket Saya", or the home page `/` (D2). No other role has an entry. A typed URL gives the standard 403 page.
+
+```mermaid
+flowchart LR
+  home["/ home of the Requester (D2)"] -->|"redirect"| list["/tickets Tiket Saya"]
+  menu["menu: Tiket Saya"] --> list
+  list -->|"Buat Tiket"| create["/tickets/new Buat Tiket"]
+  list -->|"row"| detail["/tickets/$number Detail Tiket"]
+  create -->|"Buat Tiket"| detail
+  create -->|"Batal or menu link, form has text (D1)"| discard{{"Buang isian tiket?"}}
+  discard -->|"Buang"| list
+  create -->|"user menu Keluar, form has text"| logoutc{{"Keluar dari Ticketing?"}}
+  logoutc -->|"Keluar"| out["ERP end session"]
+  detail -->|"Ubah"| edit{{"Ubah Tiket"}}
+  edit -->|"Simpan"| detail
+  detail -->|"Batalkan Tiket"| cancel{{"Batalkan tiket TKT-n?"}}
+  cancel -->|"Batalkan Tiket"| detail
+```
+
+"Batal" in a dialog closes it and keeps the form (the edges are not drawn). With no text in the create form, "Batal", a menu link, and "Keluar" act at once.
+
+## Screens
+
+Names in the first column are the `Screen` names of README → Acceptance criteria.
+
+| Screen (README name) | Route | Purpose | Read permission | Actions (permission) | Status |
+|---|---|---|---|---|---|
+| ticket list | `/tickets` (`app/(application)/tickets/index.tsx`) | The Requester finds own tickets | Requester key and role Requester | Buat Tiket (same) | planned |
+| create ticket | `/tickets/new` | Create one ticket | Requester key and role Requester | Buat Tiket, Batal (same) | planned |
+| ticket detail | `/tickets/$number` | Read one own ticket and its history | Requester key and role Requester | Ubah, Batalkan Tiket (same, status `new`) | planned |
+| edit ticket (dialog) | on `/tickets/$number` | Change title, type, category, description | Requester key and role Requester | Simpan (same, status `new`) | planned |
+| cancel ticket (dialog) | on `/tickets/$number` | Confirm the cancel | Requester key and role Requester | Batalkan Tiket (same, status `new`) | planned |
+| discard form (dialog) | on `/tickets/new` | Confirm the loss of typed text on Batal or a menu link | Requester key and role Requester | Buang | planned |
+| logout confirm (dialog) | on `/tickets/new` | Confirm the loss of typed text on Keluar | session | Keluar | planned |
+
+"Requester key and role Requester" means `ticketing:role:requester` and a derived role of Requester. The key alone is not enough (BR1, BR13).
+
+### Menu and home (BR13, D2)
+
+| Entry | Shown to | Permission | AC |
+|---|---|---|---|
+| Tiket Saya | the Requester role only | `ticketing:role:requester` and derived role Requester | AC13, AC23 |
+| Home page `/` | the Requester goes to `/tickets` (default, D2 pending). Other roles keep the S1 home page | session | – |
+
+The IT Staff, the IT Admin, an `is_system` account without a role key, and a person with Requester and IT Staff keys see no "Tiket Saya" entry (S1 BR20, AC23, AC29). A key check alone shows the entry to an `is_system` account and to a person with two keys, so the menu reads the derived role from `GET /api/app/me`.
+
+## Elements
+
+### Ticket list `/tickets`
+
+Floorplan: list report. Task: the Requester finds an own ticket and opens it, a few times a week. The primary action "Buat Tiket" sits beside the title (DS-F02). The list has no row menu: a click on the row opens the detail, and the cancel needs the detail (DS-G04). The list is paged (D10, user Q3).
+
+```wireframe
+Sidebar @sidebar | Tiket Saya | Buat Tiket @primary
+Cari tiket | Status | Jenis Permintaan | Atur Ulang @muted
+Tiket (n) | Muat ulang @muted
+Table @table
+< 1 2 3 > @muted
+```
+
+| Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Title block | fixed text "Tiket Saya" and "Tiket yang Anda buat." | – | Requester | – |
+| Buat Tiket (primary) | – | → create ticket page | Requester | AC1 |
+| Search | `search` (typed text, 100 characters at most; matches the title and the number) | filter → `ARC` | Requester | AC27, AC28 |
+| Status select | `status` (the seven statuses; empty means all) | filter → `ARC` | Requester | AC27 |
+| Jenis Permintaan select | `type` (four types; empty means all) | filter → `ARC` | Requester | AC27 |
+| Atur Ulang | – | clears `search`, `status`, `type`; shows only while a filter is active | Requester | AC27 |
+| Table toolbar | count of tickets (`total`) | reload → `ARC` (same request as the list) | Requester | AC21, AC24 |
+| Row: Tiket (first data column) | `number` as `TKT-<number>` in bold, `title` below it | row click → ticket detail | Requester | AC14, AC19, AC21 |
+| Row: Status | `status` as a pill with text (Baru, Diproses, Menunggu Pemohon, Selesai, Ditutup, Ditolak, Dibatalkan) | – | Requester | AC20, AC32 |
+| Row: Jenis | `type` as a label (Gangguan, Permintaan Layanan, Permintaan Akses, Permintaan Proyek) | – | Requester | AC27 |
+| Row: Prioritas | `priority`; the text "Belum ditetapkan" when it is empty | – | Requester | AC13 |
+| Row: Target | `target_at` in Asia/Jakarta; the text "–" when it is empty | – | Requester | AC13 |
+| Row: Diperbarui | `updated_at` in Asia/Jakarta, for example "16 Des 2026, 10.00" | – | Requester | AC26, AC31 |
+| Pager | `page`, `take`, `total` | → `ARC` | Requester | AC24, AC25 |
+
+On a phone the row shows the title, the number, and the status (FRM-IT-03 §XVII). The order is the latest change first and is not a column sort (BR14, AC26). The title text shows as typed, never as HTML (BR10, AC19).
+
+### Create ticket `/tickets/new`
+
+Floorplan: object page, create mode (DS-F03). Dialog test (`frontend-design`): the form has 4 fields and one group, so the field count passes. A dialog fails on two lines. S3 adds attachments to this form, and "Keluar" must stay reachable while the form has text (BR25, LG-09). A modal dialog blocks the user menu. So the form is a page.
+
+```wireframe
+Sidebar @sidebar | Buat Tiket @primary
+Judul
+Jenis Permintaan
+Kategori
+Deskripsi
+Jangan menulis kata sandi di deskripsi. @muted
+Batal @muted | Buat Tiket @primary
+```
+
+| Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Title block | fixed text "Buat Tiket" | – | Requester | – |
+| Judul (input, required) | sends `title` (1 to 120 characters after trim) | – | Requester | AC5 to AC8, AC19 |
+| Jenis Permintaan (radio group, required) | sends `type`. Four options, each with one example: Gangguan ("Printer mati, VPN gagal, lupa kata sandi"), Permintaan Layanan ("Pasang aplikasi, pindah perangkat"), Permintaan Akses ("Akses baru ke menu ERP atau folder bersama"), Permintaan Proyek ("Aplikasi baru, fitur baru, laporan baru"). No type shows an approval text (BR3) | – | Requester | AC9, AC10 |
+| Kategori (select, required) | reads the active categories (`id`, `name`); sends `category_id` | options → `ARC` | Requester | AC11 |
+| Deskripsi (textarea, required) | sends `description` (1 to 4000 characters after trim). Helper text under the field warns against a password (BR30) | – | Requester | AC5 to AC7, AC55 |
+| Buat Tiket (primary, footer) | sends `title`, `type`, `category_id`, `description`, `idempotency_key`. The key is a UUID made once when the page opens (BR26). The button is busy while the request runs | submit → `ARC` | Requester | AC1, AC17, AC40 to AC43 |
+| Batal (footer) | – | → ticket list. With text in the form it opens the discard dialog first (D1) | Requester | AC38 |
+
+The form has no field for priority, status, requester, or department (BR5, AC12). The form keeps no draft: a reload empties it (BR25, AC38). "Has text" means that the title or the description holds a character other than a space. Choosing a type or a category is not text.
+
+After success the user goes to the ticket detail, and the toast reads "Tiket TKT-<number> dibuat" (FRM-IT-03 §XVII; the detail says who acts next, BR16).
+
+### Ticket detail `/tickets/$number`
+
+Floorplan: object page, display mode (DS-F03). Task: the Requester checks the status of an own ticket, and now and then edits or cancels it.
+
+```wireframe
+Sidebar @sidebar | TKT-n Judul tiket @primary | Baru | Ubah | Batalkan Tiket @danger
+Menunggu Admin IT. @muted
+Jenis | Kategori | Departemen | Prioritas | Target
+Pemohon | Dibuat | Diperbarui
+Deskripsi
+Riwayat @table
+< 1 2 > @muted
+```
+
+| Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Back link | fixed text "Tiket Saya" | → ticket list | Requester | – |
+| Page data | all fields below come from one read of the ticket | load → `ARC` | Requester | AC22 |
+| Title (`h1`) and status pill | `number` as `TKT-<number>`, `title`, `status` | – | Requester | AC14, AC19, AC32 |
+| Ubah (header) | – | → edit ticket dialog. Shown only when `allowed_actions` holds `edit` | Requester | AC34, AC46 |
+| Batalkan Tiket (header) | – | → cancel ticket dialog. Shown only when `allowed_actions` holds `cancel` | Requester | AC34 |
+| Next-actor message (`Alert`) | derived from `status`: "Menunggu Admin IT." for `new`; "Tiket dibatalkan. Tidak ada tindakan lanjutan." for `cancelled` | – | Requester | AC30 |
+| Key facts, group "Tiket" | `type`, `category` (`name`), `department` (`display_name`, or `slug` when no name is set, or "Tanpa departemen"), `priority` ("Belum ditetapkan" when empty), `target_at` ("–" when empty) | – | Requester | AC13, AC16, AC17 |
+| Key facts, group "Pencatatan" | `requester` (`name`, the current name), `created_at`, `updated_at` | – | Requester | AC16, AC31 |
+| Deskripsi section | `description` as plain text, line breaks kept | – | Requester | AC19 |
+| Riwayat section (table, paged, D3) | each row: `type` as "Dibuat", "Diubah", or "Dibatalkan"; `actor` (`name`, the current name); `created_at`; for an edit, each changed field with its `before` and `after` value as plain text | load and page → `ARC` | Requester | AC29, AC19 |
+
+When `allowed_actions` is empty (status `cancelled`) the header shows no action at all (AC34). The buttons are a UX control: the backend decides (BR22). The page has no primary action: edit and cancel are secondary decisions on an existing object (DS-B01 allows none).
+
+### Edit ticket (dialog)
+
+Dialog test: 4 fields, one group, no line items, and the user stays on the detail. A dialog fits (DS-F04).
+
+```wireframe
+Ubah Tiket
+Judul
+Jenis Permintaan
+Kategori
+Deskripsi
+Batal @muted | Simpan @primary
+```
+
+| Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Four fields | the same four fields, labels, limits, and helper text as the create page. Prefilled with the current `title`, `type`, `category` (`id`), `description` | options → `ARC` (same as the create page) | Requester | AC46 to AC48, AC55 |
+| Simpan (primary) | sends `title`, `type`, `category_id`, `description`, and `version` (the `version` of the detail that the page read) | submit → `ARC` | Requester | AC46, AC47, AC51, AC54 |
+| Batal | – | closes the dialog; changes nothing | Requester | – |
+
+Focus starts in the Judul field. A save with no change closes the dialog and shows the toast "Perubahan disimpan" (AC54, A1). The dialog has no unsaved-change guard (DS-O05).
+
+### Cancel ticket (dialog)
+
+Confirmation of an action that cannot be undone (DS-M03, DS-W04). The button label follows the business-cancel exception.
+
+```wireframe
+Batalkan tiket TKT-n?
+Tiket yang dibatalkan tidak bisa dibuka lagi. @muted
+Kembali @muted | Batalkan Tiket @danger
+```
+
+| Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Question and text | `number` as `TKT-<number>`; fixed text | – | Requester | AC32 |
+| Batalkan Tiket (destructive) | sends `version` only. No reason field (BR20) | submit → `ARC` | Requester | AC32, AC33, AC36 |
+| Kembali | – | closes the dialog; changes nothing | Requester | – |
+
+### Discard form (dialog)
+
+Shown only when the create form has text and the user presses Batal or follows a menu link (D1, default). `ConfirmDialog` shows it (DS-M03: the action loses unsaved work).
+
+```wireframe
+Buang isian tiket?
+Isian yang belum dikirim akan hilang. @muted
+Batal @muted | Buang @danger
+```
+
+| Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Question and text | fixed text | – | Requester | AC38 |
+| Buang | – | clears the form and goes to the target (ticket list or the clicked menu link). No request | Requester | AC38 |
+| Batal | – | closes the dialog; the form keeps its text | Requester | – |
+
+### Logout confirm (dialog)
+
+Shown only when the create form has text and the user chooses Keluar in the user menu (BR25, LG-09). With no text, Keluar acts at once as in S1 (`docs/modules/auth/ui.md`).
+
+```wireframe
+Keluar dari Ticketing?
+Isian tiket yang belum dikirim akan hilang. @muted
+Batal @muted | Keluar @danger
+```
+
+| Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Question and text | fixed text | – | session | AC39 |
+| Keluar | – | the logout of S1 (`POST /api/auth/logout`, exists), then the browser goes to the ERP end-session URL | session | AC39 |
+| Batal | – | closes the dialog; the form keeps its text | session | – |
+
+The app keeps no draft after the logout. The next person on the same browser sees an empty form (AC39, AB13).
+
+## Permission matrix
+
+Roles come from `README.md` → Actors and permissions. The `is_system` column is an account with `is_system` and no role key: its derived role is IT Admin (S1 BR14). A person with the Requester key and the IT Staff key has the role IT Staff, so the IT Staff column covers that person. An `is_system` account with only the Requester key has the role Requester. The cell says `deny` for each refusal. The code in brackets is the answer of the server: 403 for a wrong role, 404 for another person's ticket, 409 for a wrong status.
+
+| Action (permission) | Requester | IT Staff | IT Admin | `is_system` |
+|---|---|---|---|---|
+| see the menu entry "Tiket Saya" and open the list (`ticketing:role:requester` and role Requester) | allow | deny (403) | deny (403) | deny (403) |
+| create a ticket (same) | allow | deny (403) | deny (403) | deny (403) |
+| open an own ticket (same) | allow | deny (403) | deny (403) | deny (403) |
+| open the ticket of another person (same) | deny (404) | deny (403) | deny (403) | deny (403) |
+| edit an own ticket in status `new` (same) | allow | deny (403) | deny (403) | deny (403) |
+| edit an own ticket in another status (same) | deny (409) | deny (403) | deny (403) | deny (403) |
+| cancel an own ticket in status `new` (same) | allow | deny (403) | deny (403) | deny (403) |
+| cancel an own ticket in another status (same) | deny (409) | deny (403) | deny (403) | deny (403) |
+| edit or cancel the ticket of another person (same) | deny (404) | deny (403) | deny (403) | deny (403) |
+
+The IT Admin reads tickets from S5 and the IT Staff from S6 (Q2). The web guard is a UX control. The backend is the authority (BR1, BR13).
+
+## List loading mode (user decision, FD04)
+
+| Screen | Mode | Page size | `maxPages` (modes 2, 3) | `staleTime` | Decided |
+|---|---|---|---|---|---|
+| ticket list | paged (list pages from the server) | 20 | – | 30 s | 2026-12-16, user (Q3) |
+| Riwayat section of the ticket detail | paged (default, D3 pending) | 20 | – | 30 s | pending |
+
+Page size and `staleTime` are the template defaults. `ARC` or the plan can change them.
+
+## List state in the URL (FD04)
+
+| Screen | URL param | Control | Default |
+|---|---|---|---|
+| ticket list | `search` | search input | empty |
+| ticket list | `status` | status select | all |
+| ticket list | `type` | Jenis Permintaan select | all |
+| ticket list | `page` | pager | 1 |
+| ticket list | `take` | page size | 20 |
+| ticket detail | `page` | pager of the Riwayat section | 1 |
+
+## Forms
+
+| Form | Fields (names) | Server errors mapped | Status |
+|---|---|---|---|
+| create ticket | `title`, `type`, `category_id`, `description`, and the hidden `idempotency_key` | 422 → the fields, for example "Judul wajib diisi."; 409 (same key, other text) → `Alert` "Tiket dari isian ini sudah dibuat. Periksa Tiket Saya sebelum membuat lagi." and a new key; 403 → the standard 403 page | planned |
+| edit ticket | `title`, `type`, `category_id`, `description`, and the hidden `version` | 422 → the fields; 409 (stale) or 409 (wrong status) → toast "Tiket sudah berubah. Data dimuat ulang." and a reload of the detail; 404 → the not-found state; 403 → the standard 403 page | planned |
+| cancel ticket | the hidden `version` | 409 (stale) or 409 (wrong status) → toast "Tiket sudah berubah. Data dimuat ulang." and a reload; 404 → the not-found state | planned |
+
+Success toasts: "Tiket TKT-<number> dibuat", "Perubahan disimpan", "Tiket TKT-<number> dibatalkan". The detail shows the new values at once.
+
+## States
+
+| Screen | Loading | Empty | Error | No permission |
+|---|---|---|---|---|
+| ticket list | `TableSkeleton` in the table region only | headline "Belum ada tiket"; text "Buat tiket untuk meminta bantuan tim IT."; action "Buat Tiket" | headline "Tiket tidak dapat dimuat"; action "Coba lagi" | the standard 403 page; the menu hides the entry |
+| ticket list, filter finds nothing | – | headline "Tiket tidak ditemukan"; text "Ubah pencarian atau filter." | – | – |
+| create ticket | the categories load in the Kategori field only; the field shows "Memuat..." | – | the Kategori field shows "Kategori tidak dapat dimuat. Coba lagi." and the form cannot send | the standard 403 page |
+| ticket detail | skeleton in the page body | – | headline "Tiket tidak dapat dimuat"; action "Coba lagi" | the standard 403 page |
+| ticket detail, ticket missing or of another person | – | headline "Tiket tidak ditemukan"; text "Periksa nomor tiket atau kembali ke Tiket Saya."; action "Tiket Saya" | – | – |
+| Riwayat section | skeleton in the section only | – (a ticket always has a "Dibuat" row) | headline "Riwayat tidak dapat dimuat"; action "Coba lagi" | – |
+| edit ticket, cancel ticket | Simpan and Batalkan Tiket show "Menyimpan..." and "Membatalkan..." and stay busy | – | field message or toast (see Forms) | – |
+
+The loading and error states use the standard of `docs/DESIGN.md`. A "not found" for a ticket of another person is the same state as a missing ticket (BR12, AB10). The screen never says that the ticket exists.
+
+## Build notes for the plan
+
+- The radio group for the request type needs a shadcn `radio-group` block. `apps/web/src/components/ui/` has none today. Add it as DS-N04 says.
+- The labels of statuses and types go in one feature file (`ticket.labels.ts`), as `docs/DESIGN.md` and `frontend-design` ask.
+- The "form has text" flag lives in a small jotai atom outside the feature (`apps/web/src/lib/`). The create page sets it. The logout item of `components/layout/` reads it. Features do not import each other.
