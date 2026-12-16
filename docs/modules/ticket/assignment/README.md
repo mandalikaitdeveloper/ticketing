@@ -1,6 +1,6 @@
 # Ticket assignment
 
-Status: discovery draft, round 1 answered (2026-12-16). Not Ready: Q4b, Q4c, and Q5 are open. Feature folder of the module `ticket` (`docs/modules/ticket/`). Slice S5, milestone `ticket-assignment`.
+Status: discovery draft, rounds 1 and 2 answered (2026-12-16). No open question. Not Ready yet: the Ready stop waits for the user. Feature folder of the module `ticket` (`docs/modules/ticket/`). Slice S5, milestone `ticket-assignment`.
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Base path: `/api/app/tickets` (endpoints come with the design)
 Plans: none yet
@@ -24,7 +24,7 @@ An IT Admin reads every new ticket, decides who works on it, and sets its priori
   5. The default target hours per priority fill the suggestion of the dialog (F-28).
   6. The Requester loses edit and cancel after the assignment (S2 Q8). The Requester sees the priority, the target time, and the name of the IT Staff. A ticket that must be withdrawn after the assignment goes to the IT Admin, who rejects it (T5).
 - **Known gap.** Replies come with S3. Until S3 merges, a Requester has no channel after an assignment: no edit, no cancel, and no reply (Q1).
-- **Success signal.** QA cases TG-01 to TG-03, TG-06 to TG-08 (W), TG-04, TG-09, TG-10 (L), and the "masuk daftar Admin IT" part of TK-01 of FRM-IT-03 §XXIII pass for the S5 part. The parts of TG-01 and TG-05 that read "Antrean saya" belong to S6. PG-01 passes when the default settings are part of S5 (Q5). TG-09 needs a fixture for `in_progress` because S6 does not exist yet.
+- **Success signal.** QA cases TG-01 to TG-03, TG-06 to TG-08 (W), TG-04, TG-09, TG-10 (L), and the "masuk daftar Admin IT" part of TK-01 of FRM-IT-03 §XXIII pass for the S5 part. The parts of TG-01 and TG-05 that read "Antrean saya" belong to S6. PG-01 passes for the settings screen of S5 (Q5). TG-09 needs a fixture for `in_progress` because S6 does not exist yet.
 - **Non-goals.** Work actions of the IT Staff: start, ask info, resolve, close (S6). The IT Staff queue "Antrean saya" (S6). Counters and dashboard (S7). Holidays (S8). Bell notifications (S9). Priority drop and the automatic target move (S10). Calendar (S11). Replies and attachments (S3). IT replies by the IT Admin and the IT Staff (S6, which depends on S3 and S5). S5 builds no reply. Approval: removed (S1 Q11). Organization isolation between deployments (open decision S09).
 - **Affected modules and data.** The ticket data of S2 gets an assignee, and the history gets new change types (ADR 0013). The S2 rules for edit and cancel change (BR17). The S2 detail text "Menunggu ditinjau tim IT." changes after an assignment (BR18). The person directory of S1 feeds the staff picker. New default-target data (BR10). The sidebar gets an IT Admin entry. The `@ticketing/shared` contract grows (enums and schemas).
 
@@ -35,7 +35,7 @@ An IT Admin reads every new ticket, decides who works on it, and sets its priori
 | S1 Q11, ADR 0012 | No approval step. Every type starts as `new`. T2, T3, T16, and the status `pending_approval` do not exist. Only the IT Admin rejects (T5). |
 | S1 BR2, BR14, `roles.ts:20-37` | The role comes from the ERP keys at each request. The order is IT Admin, IT Staff, Requester. An `is_system` account without a key has the IT Admin role. |
 | S1 BR7, A1, Q12 | The IT Staff list holds every person with the IT Staff key at the last login. Nobody is hidden automatically. An IT Admin with the IT Staff key is in the list. |
-| S1 Q14 | An `is_system` account without a role key has no person row. |
+| S1 Q14 | An `is_system` account without a role key has no person row. Superseded for `is_system` accounts by S5 Q4b: it gets a person row at its login. |
 | S1 A6 | A screen shows the current name of a person. |
 | S2 Q6, Q8 | The Requester edits and cancels while the ticket is `new`. After an assignment (S5) a change goes "melalui sub kanban". The meaning is open (Q1). |
 | S2 BR22 to BR24, ADR 0013 | One validator. A `version` on each change. 409 `STALE_VERSION` wins over 409 `INVALID_STATUS_TRANSITION`. One locked transaction with a history row. |
@@ -52,7 +52,7 @@ Key names come from S1. S5 adds no key (S1 BR11). The role is the derived role, 
 | Actor | Can | Key | Scope (S05) | Status |
 |---|---|---|---|---|
 | IT Admin | Open the queue. Assign, reassign, reject, change type and category, change priority and target, set the default hours (Q5) | `ticketing:role:it-admin` and derived role IT Admin | all tickets | draft |
-| `is_system` account without a role key | Role IT Admin (S1 BR14). Passes every RBAC check, so it opens the queue and acts (Q4). The actor record is open (Q4b). Acting as a Requester is open (Q4c) | none (bypass of `requirePerm`) | all tickets | open (Q4b, Q4c) |
+| `is_system` account | Role IT Admin (S1 BR14). Passes every RBAC check, so it opens the queue and acts (Q4). It has a person row from its login, so it is a normal history actor (Q4b). It never acts as a Requester (Q4c). It is not in the IT Staff picker | none (bypass of `requirePerm`) | all tickets | draft |
 | IT Staff | Nothing in S5. 403. Reads from S6 | `ticketing:role:it-staff` | none | draft |
 | Requester | Nothing new. Loses edit and cancel after assignment (BR17). Sees priority, target, and the IT Staff name (BR18) | `ticketing:role:requester` | own tickets | draft |
 | Person with the Requester key and the IT Staff key | Role is IT Staff, so 403 | both keys | none | draft |
@@ -63,7 +63,7 @@ In scope:
 - IT Admin queue with two views and filters (FRM §XVI, §XVII).
 - Assign (T6), reassign (T8), reject (T5).
 - Change type and category (F-13). Change priority and target (F-14).
-- Default target hours per priority and the suggestion of the dialog (F-28, Q5).
+- Default target hours per priority and the suggestion of the dialog (F-28; screen in S5, user Q5).
 - The lock of Requester edit and cancel after assignment (S2 Q8).
 
 Out of scope: see Non-goals.
@@ -81,6 +81,7 @@ CodeGraph: the index of the main checkout is at `main` 5de74ce and has no S1 or 
 - Exists: error classes with `code` (`apps/api/src/lib/errors.ts:13-52`). The rules D12 to D14, S11, and S17 hold the locking, version, and history pattern (`.agents/skills/backend-dev-flow/references/rules.md:116-119, 147, 153`).
 - Reuse: the S2 write shape (one transaction, row lock, order of checks, history row) for every S5 write (ADR 0013). The S2 validator table gets new rows for T5, T6, and T8 (ADR 0013 decision 1). `requireRole("it_admin")` reuses the S2 middleware. The person list of S1 feeds the picker. `GetPagination` and the strict list-query helpers feed the queue.
 - Affected: the S2 validator checks the status pair only (`docs/modules/ticket/flow.md` → Validator, row "Actor and owner"). T6 keeps the status `new` (FRM-IT-03 §VII). "Assigned" is therefore not visible in the status. The S2 rules for edit and cancel (S2 BR19, BR28, AC33, AC35) must add a guard "no assignee". ADR 0013 says "Revisit when a rule needs data outside the status pair". [Certain]
+- Affected: S1 Q14 (no person row for an `is_system` account) is superseded by S5 Q4b. The S1 docs and plan change on the S1 branch, and S1 BE is not built yet. The login code of S1 writes a person row for every account, with the three key flags false when it has no role key.
 - Affected: the S2 detail text "Menunggu ditinjau tim IT." (S2 AC30) is true only until the assignment.
 - Affected: the S2 API strict list query has no filter by assignee or priority. The IT queue needs a separate list.
 - Affected: the S1 person item has no count of open tickets. FRM-IT-03 §XVII says the dialog shows the staff "dengan jumlah tiket terbukanya". The count needs new data from S5 (A7).
@@ -104,15 +105,15 @@ CodeGraph: the index of the main checkout is at `main` 5de74ce and has no S1 or 
 2. Gate every endpoint with `requireRole("it_admin")`. Return 403 to every other role.
 3. Keep the target a stored value that the IT Admin sends. The default hours only fill the suggestion (BR8, BR10).
 4. Compute the suggestion in one working-day function that S8 and S10 reuse. Put it on the server so the web keeps no copy of the rule.
-5. Keep S5 as one slice. It has 22 rules and 68 examples, close to S2 (32 rules, 63 examples) [Likely].
+5. Keep S5 as one slice. It has 23 rules and 70 examples, close to S2 (32 rules, 63 examples) [Likely].
 
 ### Weak points of the request
 
 1. **"Sub kanban" had no meaning. Resolved by Q1.** It means replies on the ticket (S3), and the IT Admin rejects a ticket that must be withdrawn (T5). A gap stays: replies are S3 and IT replies are S6, so until S3 merges the Requester has no channel after an assignment. Evidence: `docs/modules/ticket/README.md` Forward notes and Q8; FRM-IT-03 §XVII detail table (status Baru: "Balas").
 2. **Q8 deviates from FRM-IT-03 T4.** T4 allows a cancel from `new` with the condition "Belum diproses" (§VII), and §IV says "Membatalkan sebelum dikerjakan". After T6 the status is still `new` and nobody works yet, so the FRM lets the Requester cancel. Q8 removes that. The user decided it (S2 Q8). The row is now in the table "Deviation from FRM-IT-03" below. Evidence: FRM-IT-03 T4 and T6.
 3. **Conflict with the S2 design.** The S2 validator checks the status pair only, and T6 does not change the status. "Assigned" is data outside the status pair. S2 BR19, BR28, and AC35 say "while `new`". They stay true for S2 fixtures, but they are wrong for a `new` ticket with an assignee. This changes S2 documents and S2 code. Evidence: `docs/modules/ticket/flow.md` → Validator; `docs/architecture/0013-ticket-change-contract.md` → Revisit when.
-4. **An `is_system` account without a key cannot be a history actor. Open (Q4b).** The user said it passes every RBAC check (Q4), so it acts. `ticket_changes.actor_id` is a required reference to `persons` (`schema.prisma:246`, `:252`). S1 Q14 gives that account no person row. The session holds `id` and `email` and no name (`apps/api/src/types/index.ts:1-8`). Its first write would fail or write no actor. This is a conflict between S1 Q14, S2 (ADR 0013, revisit item 4), and the user answer. Evidence: `docs/modules/department/README.md` Q14, BR14.
-4b. **"Pass semua RBAC" may also mean acting as a Requester. Open (Q4c).** S1 BR14 says an `is_system` account never acts as a Requester, and the S2 route gate `requireRole("requester")` refuses it (`docs/modules/ticket/flow.md` → Access gate). The answer to Q4 does not say which reading holds.
+4. **An `is_system` account without a key cannot be a history actor. Resolved by Q4b.** The user said it passes every RBAC check (Q4), so it acts. `ticket_changes.actor_id` is a required reference to `persons` (`schema.prisma:246`, `:252`), and S1 Q14 gave that account no person row. The user decided that every account that logs in has a person row ("dia login erp saja sudah dipastikan punya akun"). S1 Q14 is superseded for `is_system` accounts, and the S2 contract does not change. Evidence: `docs/modules/department/README.md` Q14, BR4, BR14.
+4b. **"Pass semua RBAC" may also mean acting as a Requester. Resolved by Q4c.** No. S1 BR14 and the S2 route gate `requireRole("requester")` stand (`docs/modules/ticket/flow.md` → Access gate).
 5. **The FRM gives no action to change priority or target of a `new` ticket with an assignee.** The detail table lists for status Baru: "Tugaskan atau Alihkan, Ubah jenis dan kategori, Balas, Tolak". "Ubah prioritas dan target" appears only for Diproses and Menunggu pemohon (§XVII). Before S6 only `new` tickets exist, so F-14 has no live use in S5. Evidence: FRM-IT-03 §XVII detail table; F-14 "setelah penugasan".
 6. **FRM issue 4: no work hours. Resolved by Q2.** The suggestion counts calendar hours, 24 hours a day. An assignment on Monday at 17.00 with priority Tinggi suggests Tuesday at 01.00 (17 + 8 = 25). The IT Admin changes the date and time freely, so the night hour is a proposal and no error. Evidence: FRM-IT-03 §VIII; SA draft issue 4.
 7. **FRM issue 9: Saturday. Resolved by Q3.** Saturday and Sunday are not working days (FRM §X, §XXVI no. 14). Holidays come with S8.
@@ -124,7 +125,7 @@ CodeGraph: the index of the main checkout is at `main` 5de74ce and has no S1 or 
 13. **The IT Admin can hide lateness.** The IT Admin sets the target and "bebas mengubah" it (Q2). No rule caps the distance, and the FRM has no cap. The history is the only control (BR16, AB9, A8).
 14. **FRM text about approval is void.** The tab "Menunggu persetujuan", the action "Ganti penyetuju", the rule that a change of type to access or project needs approval (§V), and T16 must not reach the design. Evidence: S1 Q11.
 
-Conflicts with S1 or S2 decisions: weak points 2 (recorded as a deviation), 3 (S2 documents change, BR17), 4 and 4b (open, Q4b and Q4c). No other weak point found.
+Conflicts with S1 or S2 decisions: weak points 2 (recorded as a deviation), 3 (S2 documents change, BR17), and 4 (S1 Q14 superseded for `is_system`, Q4b). No other weak point found.
 
 ## Deviation from FRM-IT-03
 
@@ -140,7 +141,7 @@ One rule per row, with its source. Status `draft` means the rule rests on the FR
 
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
-| BR1 | The IT Admin queue and every S5 action are for the derived role IT Admin. An `is_system` account passes every RBAC check, so it has the same access (user Q4). The IT Staff, the Requester, and a person with the Requester key and the IT Staff key get 403. The role is read at each request. | FRM-IT-03 §IV, §XVI; S1 BR2, BR14; OWASP API5; user Q4 | guard | open (Q4b) |
+| BR1 | The IT Admin queue and every S5 action are for the derived role IT Admin. An `is_system` account passes every RBAC check, so it has the same access (user Q4). It never acts as a Requester (user Q4c; S1 BR14; S2 BR1). The IT Staff, the Requester, and a person with the Requester key and the IT Staff key get 403. The role is read at each request. | FRM-IT-03 §IV, §XVI; S1 BR2, BR14; OWASP API5; user Q4, Q4c | guard | clear |
 | BR2 | The queue lists the tickets of every Requester. The only scope is the role. The department is never a condition. | FRM-IT-03 §IV ("Admin IT: Semua"); S1 BR3; S09 | service | draft |
 | BR3 | The queue has two views. "Belum ditugaskan" holds the tickets with the status `new` and no assignee. "Sudah ditugaskan" holds the tickets that have an assignee, in any status. The list filters by status, request type, priority, and IT Staff. The list is paged from the server. | FRM-IT-03 §XVI, §XVII, §XI no. 21 | shared schema + service | assumption (A5, A6) |
 | BR4 | The IT Admin assigns a ticket that has the status `new` and no assignee (T6). The request carries the IT Staff, the priority, and the target time. All three are required. The status stays `new`. Before the assignment the priority is "Belum ditetapkan" and the target is empty. | FRM-IT-03 §VI step 3 (`K`), T6; S2 BR17 | validator + service | draft |
@@ -149,7 +150,7 @@ One rule per row, with its source. Status `draft` means the rule rests on the FR
 | BR7 | The target time is a date and a time, stored for the ticket. It must be later than the time of the request. A value without a time, or without an offset, is refused. A change that keeps the stored target skips this check. | FRM-IT-03 §II, §VIII (`K`), TG-03; S2 BR18 | shared schema + service | draft |
 | BR8 | The dialog fills a proposed target: the time of the assignment plus the default hours of the priority, counted in calendar hours, 24 hours a day. A project ticket gets no proposal. The IT Admin changes the date and the time freely (A11). The server stores the target that the IT Admin sends and never recomputes it. | user Q2 ("Usulan otomatis, bebas diubah"); FRM-IT-03 §VIII (`R`), TG-04 | server calculation + stored value | clear |
 | BR9 | When the proposed time falls on a day that is not a working day, it moves to the next working day at the same time of day. The working days are Monday to Friday. Saturday and Sunday are not working days. S5 has no holiday list. S8 adds the holidays to the same calculation. The day is the day in Asia/Jakarta. | user Q3; FRM-IT-03 §VIII (`R`), §X, §XXVI no. 14, WB-05; PRD S8; S2 BR18 | server calculation | clear |
-| BR10 | The default hours per priority are stored. The first values are 8 for `high`, 24 for `medium`, and 48 for `low`. A change of a default never changes a ticket that has a target. | FRM-IT-03 §VIII (`R`), §XI no. 16 (`K`); PRD row `target-default` | DB + service | open (Q5) |
+| BR10 | The default hours per priority are stored. The first values are 8 for `high`, 24 for `medium`, and 48 for `low`. Only the IT Admin changes them, on the screen "Pengaturan → Target bawaan" with three numbers. A value is a whole number of hours from 1 to 720 (A12). A change of a default never changes a ticket that has a target. | user Q5; FRM-IT-03 §VIII (`R`), §XI no. 16 (`K`), §XVII Pengaturan; PRD row `target-default` | DB + service + shared schema | clear (range A12) |
 | BR11 | The IT Admin rejects a ticket that has the status `new`, with or without an assignee (T5). A reason is required. The status becomes `rejected`. The Requester reads the reason. A `rejected` ticket is final and read only. | FRM-IT-03 T5, TG-08 (W), §XVII; S1 Q11; `docs/product-context.md` | validator + service | assumption (A4) |
 | BR12 | The IT Admin reassigns a ticket to another IT Staff (T8). The ticket must have an assignee, and its status must be `new`, `in_progress`, or `waiting_requester`. The new staff must differ from the current staff. The status does not change. The new staff must be eligible (BR5). | FRM-IT-03 T8, TG-06 (W), §XI no. 9 | validator + service | assumption (A2) |
 | BR13 | The IT Admin changes the priority and the target of an assigned ticket (F-14). The statuses are `in_progress` and `waiting_requester`. While the status is `waiting_requester` the target cannot change and the priority can. The target rules of BR7 apply. For a `new` ticket with an assignee, the IT Admin may change both with a separate action (A1). | FRM-IT-03 F-14, §VIII point 8, §XVII detail table, TG-09, HK-12 | validator + service | assumption (A1) |
@@ -162,17 +163,18 @@ One rule per row, with its source. Status `draft` means the rule rests on the FR
 | BR20 | The reject reason and any text of an S5 action is plain text. A script or an HTML tag shows as text. | S2 BR10; OWASP XSS Cheat Sheet (cited in S2) | web + shared schema | draft |
 | BR21 | S5 adds the rows of T5, T6, and T8 to the S2 validator table. The S2 rows keep their meaning. Any other pair of status and action gets 409. | ADR 0013 decision 1; FRM-IT-03 NF-01, WB-01 | validator | draft |
 | BR22 | The IT Admin who does not own a ticket can open it. A ticket number that does not exist gives 404. | FRM-IT-03 §IV; S2 BR12 (Requester scope only) | service | draft |
+| BR23 | An `is_system` account has a person row from its login, like any person. Its action writes a history row with its own person as the actor. The IT Staff picker lists only holders of the IT Staff key, so the account is no assignee unless it holds that key. | user Q4b ("dia login erp saja sudah dipastikan punya akun"); S1 BR5, BR7 | service (login) + DB | clear |
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC68, white box BR1 to BR22. Persons: Rina and Dani (Requester, department `gudang`), IT Admin A1 and A2, IT Staff S1, S2, and S3 (S3 never logged in), Tono (IT Staff key removed at the last login), Eka (Requester key and IT Staff key), Z (`is_system`, no role key). All times are Asia/Jakarta (UTC+7) unless a row says UTC. Dates: Monday 11 Jan 2027, Friday 15 Jan 2027, Saturday 16 Jan 2027, Sunday 17 Jan 2027, Monday 18 Jan 2027. Rows that rest on an ASSUMPTION or an open question say "draft" in the last column.
+QA scope: black box AC1 to AC70, white box BR1 to BR23. Persons: Rina and Dani (Requester, department `gudang`), IT Admin A1 and A2, IT Staff S1, S2, and S3 (S3 never logged in), Tono (IT Staff key removed at the last login), Eka (Requester key and IT Staff key), Z (`is_system`, no role key). All times are Asia/Jakarta (UTC+7) unless a row says UTC. Dates: Monday 11 Jan 2027, Friday 15 Jan 2027, Saturday 16 Jan 2027, Sunday 17 Jan 2027, Monday 18 Jan 2027. Rows that rest on an ASSUMPTION or an open question say "draft" in the last column.
 
 | ID | Rule | Given / when / then | Screen | Covered by |
 |---|---|---|---|---|
 | AC1 | BR1 | Given A1 is logged in, when A1 opens the queue, then the answer is 200. | queue | route test |
 | AC2 | BR1 | Given Rina, IT Staff S1, or Eka is logged in, when the person calls the queue or any S5 action, then each answer is 403 and no ticket changes. | - | route test (KM-02) |
 | AC3 | BR1 | Given no session, when a request calls the queue or an S5 action, then the answer is 401. | - | route test |
-| AC4 | BR1 | Given Z (`is_system`, no role key) is logged in, when Z opens the queue, then the answer is 200. When Z assigns, reassigns, rejects, or changes a ticket, then the role gate passes. The actor of the history row follows Q4b. | queue | route test (draft, Q4b) |
+| AC4 | BR1 | Given Z (`is_system`, no role key) is logged in, when Z opens the queue, then the answer is 200. When Z assigns, reassigns, rejects, or changes a ticket, then the role gate passes. The history row has Z as its actor (BR23). | queue | route test |
 | AC5 | BR2 | Given Rina has 2 `new` tickets and Dani has 3 `new` tickets, none assigned, when A1 opens "Belum ditugaskan", then 5 rows show. | queue | route test |
 | AC6 | BR3 | Given T1 is `new` and unassigned, T2 is `new` and assigned to S1, and T3 is `cancelled` and unassigned, when A1 opens each view, then "Belum ditugaskan" shows only T1 and "Sudah ditugaskan" shows only T2. | queue | route test (A6) |
 | AC7 | BR3 | Given the tickets of AC6, when A1 filters by status `cancelled`, then T3 shows. When A1 filters by staff S1, then T2 shows. When A1 filters by priority `high`, then only tickets with priority `high` show. | queue | route test |
@@ -195,9 +197,9 @@ QA scope: black box AC1 to AC68, white box BR1 to BR22. Persons: Rina and Dani (
 | AC24 | BR9 | Given the assignment time is Friday 15 Jan 2027 20:00 and the priority is `high`, then the suggestion is Monday 18 Jan 04:00 (Saturday 04:00 moves to Monday). | assign dialog | service test (WB-05) |
 | AC25 | BR9, BR8 | Given the assignment time is 2027-01-15 17:30 UTC (Saturday 16 Jan 00:30 in Asia/Jakarta) and the priority is `high`, then the suggestion is Monday 18 Jan 08:30. The weekday is that of Asia/Jakarta, not of UTC. | assign dialog | service test |
 | AC26 | BR9 | Given no holiday list exists, when the assignment time is Wednesday 23 Dec 2026 10:00 and the priority is `low`, then the suggestion is Friday 25 Dec 2026 10:00, although 25 Dec is a holiday. A1 can change it. | assign dialog | service test (S8 adds holidays) |
-| AC27 | BR10 | Given a new system, when the defaults are read, then `high` is 8, `medium` is 24, and `low` is 48. | settings | migration test or QA black box (PG-01, draft Q5) |
-| AC28 | BR10 | Given a ticket has the target Monday 11 Jan 18:00 from the default 8, when A1 changes the default of `high` to 6, then the ticket keeps Monday 11 Jan 18:00. The next suggestion at Monday 11 Jan 10:00 is 16:00. | settings, assign dialog | service test + QA black box (PG-01, draft Q5) |
-| AC29 | BR10 | Given A1 sets a default of 0 or less, or S1 or Rina sets a default, then A1 gets 422 and the others get 403. | settings | route test (draft Q5) |
+| AC27 | BR10 | Given a new system, when the defaults are read, then `high` is 8, `medium` is 24, and `low` is 48. | settings | migration test or QA black box (PG-01) |
+| AC28 | BR10 | Given a ticket has the target Monday 11 Jan 18:00 from the default 8, when A1 changes the default of `high` to 6, then the ticket keeps Monday 11 Jan 18:00. The next suggestion at Monday 11 Jan 10:00 is 16:00. | settings, assign dialog | service test + QA black box (PG-01) |
+| AC29 | BR10 | Given A1 sets a default of 0, 721, or 1.5 hours, then the answer is 422 and the value does not change. With 1 and with 720, the answer is 200. Given S1 or Rina sets a default, then the answer is 403. | settings | route test (A12) |
 | AC30 | BR11 | Given Rina's ticket is `new` and unassigned, when A1 rejects it with the reason "Duplikat TKT-40" and the current version, then the status is `rejected`, the version rises by 1, and Rina reads the reason in the detail. | reject dialog, ticket detail | route test + QA black box (TG-08) |
 | AC31 | BR11 | Given a ticket assigned to S1 with the status `new`, when A1 rejects it with a reason, then the status is `rejected` (T5 starts from `new` with or without an assignee). | reject dialog | route test |
 | AC32 | BR11 | Given A1 sends an empty reason, or a reason of only spaces, then the answer is 422 and the status stays `new`. | reject dialog | route test |
@@ -236,7 +238,9 @@ QA scope: black box AC1 to AC68, white box BR1 to BR22. Persons: Rina and Dani (
 | AC65 | BR21 | Given the S2 validator has the rows of S2, when S5 adds T5, T6, and T8, then the S2 pairs (create, edit, cancel) give the same answers as before. | - | service test (WB-01) |
 | AC66 | BR2 | Given a Requester Gita has no department and creates a ticket, when A1 opens the queue, then the ticket shows with "Tanpa departemen". | queue | route test |
 | AC67 | BR17, BR11 | Given Rina's ticket is assigned to S1 and Rina wants to withdraw it, when she looks for a cancel action, then none shows. When A1 rejects the ticket with a reason, then the status is `rejected` and Rina reads the reason. No new screen or status is used (Q1). | ticket detail, reject dialog | QA black box |
-| AC68 | BR1 | Given Z (`is_system`, no role key) is logged in, when Z creates, edits, or cancels a ticket, then the answer follows Q4c. The S2 default is 403. | - | route test (draft, Q4c) |
+| AC68 | BR1 | Given Z (`is_system`, no role key) is logged in, when Z creates, edits, or cancels a ticket, then the answer is 403 and no ticket changes (user Q4c). | - | route test |
+| AC69 | BR23 | Given Z (`is_system`, no role key) logs in for the first time, then a person row exists for Z. When Z rejects Rina's `new` ticket with a reason, then the history row has Z as the actor and shows the name of Z. | ticket detail | service test |
+| AC70 | BR23, BR5 | Given Z has a person row and no IT Staff key, when A1 requests the IT Staff list, then Z is not in it. When A1 assigns a ticket to Z, then the answer is 422. | assign dialog | route test |
 
 ## Abuse cases
 
@@ -258,8 +262,8 @@ Permissions, scoped data, status changes, and a priority that other parts of the
 | AB12 | Reassign loop | The IT Admin moves a ticket back and forth between two staff | Each move writes a history row. The same staff is refused | BR12, BR16 | route test | planned |
 | AB13 | Stored script | HTML or script in the reason | Shown as text in the detail and the history | BR20 | UI test + QA black box | planned |
 | AB14 | Oversized input | A reason over its limit, a body of 1 MB, `take=10000` on the queue | 422, or 413 for the body, before any read or write | BR3, BR11 | route test | planned (limit A4) |
-| AB15 | Actor without a person row | An `is_system` account without a key assigns or rejects | The role gate passes (Q4). The history row has an actor that follows Q4b. No row with a missing actor | BR1, BR16 | route test | open (Q4b) |
-| AB16 | Default settings by a non-admin | A Requester or an IT Staff changes the default hours | 403. No change | BR10 | route test | open (Q5) |
+| AB15 | Actor without a person row | An `is_system` account assigns or rejects before any person row exists (for example a session that began before the deploy) | The person row of the login exists, or the action answers 403 and the user logs in again. No history row with a missing actor | BR1, BR16, BR23 | service test | planned |
+| AB16 | Default settings by a non-admin | A Requester or an IT Staff changes the default hours | 403. No change | BR10 | route test | planned |
 | AB17 | Time zone slip | A client sends a target in local time without an offset, or an assignment at 17:30 UTC | 422 for no offset. The weekday follows Asia/Jakarta | BR7, BR9 | route test + service test | planned |
 
 ## Coverage
@@ -267,18 +271,18 @@ Permissions, scoped data, status changes, and a priority that other parts of the
 | # | Category | Status | Source or gap |
 |---|---|---|---|
 | C1 | Problem and outcome | Clear | `Problem and impact`; `docs/prd/README.md` → S5 |
-| C2 | Actors, permissions, scope | Partial | IT Admin and `is_system`: user Q4; FRM-IT-03 §IV; S1 BR2, BR14. Requester sees the staff name: FRM-IT-03 §X, SA draft §2.1. IT Admin as assignee: S1 A1. Open: the actor of an `is_system` action (Q4b) and acting as a Requester (Q4c) |
-| C3 | Scope and non-goals | Partial | `Scope` and `Non-goals`; user Q1 (no new screen or status; replies S3, IT replies S6). Open: the default settings screen (Q5) |
-| C4 | Rules and examples | Partial | BR1 to BR22 each have an example (AC1 to AC68). BR1 waits for Q4b and Q4c. BR10 waits for Q5. Other rows are Clear or rest on ASSUMPTION A1 to A11 |
-| C5 | Data, lifecycle, delete strategy | Partial | No deletion: S2 BR11, BR19. The assignee never goes empty: FRM-IT-03 §XI no. 9; a rejected ticket keeps it (A9). Reason limit 1000 (A4). Open: the range of the default hours (Q5) |
+| C2 | Actors, permissions, scope | Clear | IT Admin: FRM-IT-03 §IV; S1 BR2. `is_system`: user Q4, Q4b, Q4c; BR1, BR23. Requester sees the staff name: FRM-IT-03 §X, SA draft §2.1. IT Admin as assignee: S1 A1 |
+| C3 | Scope and non-goals | Clear | `Scope` and `Non-goals`; user Q1 (no new screen or status; replies S3, IT replies S6); user Q5 (settings screen in S5) |
+| C4 | Rules and examples | Clear | BR1 to BR23 each have an example (AC1 to AC70). Open details are ASSUMPTION rows A1 to A12 |
+| C5 | Data, lifecycle, delete strategy | Clear | No deletion: S2 BR11, BR19. The assignee never goes empty: FRM-IT-03 §XI no. 9; a rejected ticket keeps it (A9). Reason limit 1000 (A4). Hours range 1 to 720 (A12). Person row of an `is_system` account: user Q4b |
 | C6 | States and transitions | Clear | T5, T6, and T8: FRM-IT-03 §VII, T16 void. Priority and target of a `new` assigned ticket: A1. Reassign dialog: A2. Type and category: A3. Tickets in no queue view: A6 |
-| C7 | UX flow and list mode | Partial | List mode, order, and search of the queue: ASSUMPTION A5. `AGENTS.md` → Open decisions says to ask the user for each list screen. `ARC` asks it as a design choice, as S2 did (D3). The screens come in `ui.md` after Ready |
-| C8 | Edge, failure, and abuse cases | Partial | AB1 to AB17. Target cap: A8. Open: the actor of an `is_system` action (Q4b, AB15) |
+| C7 | UX flow and list mode | Clear | List mode, order, and search of the queue: ASSUMPTION A5. The orchestrator confirms it with the user at design (`AGENTS.md` → Open decisions). The screens come in `ui.md` after Ready |
+| C8 | Edge, failure, and abuse cases | Clear | AB1 to AB17. Target cap: A8. Actor of an `is_system` action: user Q4b (AB15) |
 | C9 | Integrations and background work | N/A | S5 has no queue, no storage, no Sheets, and no notification (bell S9, automation S10) |
 | C10 | Non-functional, privacy, compliance | Clear | Body 32 KiB and the global limiter (S2). Reason limit (A4). Staff name shown to the Requester: FRM-IT-03 §X; UU 27/2022 Pasal 16 ayat (2), secondary source |
-| C11 | Impact on modules and the contract | Clear | `Codebase findings` → Affected. The S1 person list gets an additive count (A7). An actor change (Q4b) may touch the S2 contract or S1 |
+| C11 | Impact on modules and the contract | Clear | `Codebase findings` → Affected. The S1 person list gets an additive count (A7). S1 Q14 is superseded for `is_system` (S1 docs and plan change on the S1 branch). The S2 contract keeps a required actor |
 | C12 | Terminology | Clear | "Sub kanban" is not a term: it means replies (user Q1). New terms "assign", "reassign", "assignee", and "queue": ASSUMPTION A10 |
-| C13 | Completion signal | Partial | AC1 to AC68 name their test or QA case. AC4, AC68, and the Q5 rows (AC27 to AC29) wait for the open answers |
+| C13 | Completion signal | Clear | AC1 to AC70 name their test or QA case |
 
 ## Clarifications
 
@@ -289,8 +293,13 @@ Round 1 (user answers, relayed by the coordinator):
 - Q1 (what does "sub kanban" mean) → A: option 1, replies on the ticket. The reply is a feature of S3, and the IT team reads it. When a ticket must be withdrawn after the assignment, the IT Admin rejects it (T5). No new screen and no new status. Until S3 merges, the Requester has no channel after an assignment. From the S3 answers: IT replies (IT Admin and IT Staff) come in S6, which depends on S3 and S5. S5 builds no reply. (user) Applied to BR17, AC67, `Problem and impact` (Known gap, Non-goals), `Decided before S5`, `Deviation from FRM-IT-03`, weak point 1, C3, C12.
 - Q2 (how is the target time counted) → A: first answer, user: "Jam target ditentukan secara fleksible". Follow-up → "Usulan otomatis, bebas diubah". The Assign dialog fills a proposed target from the default hours of the priority, in calendar hours, 24 hours a day. A result on a weekend moves to Monday at the same time. The IT Admin changes the date and the time freely. (user) Applied to BR8, BR9, AC20 to AC26, weak point 6, C6. FRM issue 4 is closed: no work hours.
 - Q3 (is Saturday a working day) → A: Saturday is not a working day (FRM-IT-03 §XXVI no. 14). Sunday is not either. Holidays come in S8. (user) Applied to BR9, AC23, AC24, weak point 7.
-- Q4 (may an `is_system` account act) → A: user: "Is system pass semua rbac". An `is_system` account passes every RBAC check, so it may assign, reassign, reject, and change tickets, and not only view the queue. (user) Applied to `Actors and permissions`, BR1, AC4, AB15, weak point 4. Two points stay open: Q4b and Q4c.
-- Q5 (default hours settings screen) → not answered. Stays open.
+- Q4 (may an `is_system` account act) → A: user: "Is system pass semua rbac". An `is_system` account passes every RBAC check, so it may assign, reassign, reject, and change tickets, and not only view the queue. (user) Applied to `Actors and permissions`, BR1, AC4, AB15, weak point 4. Q4b and Q4c follow.
+
+Round 2 (user answers, relayed by the coordinator):
+
+- Q4b (the actor of an `is_system` action) → A: option 1. User: "Gak mungkin tidak punya data orang boss, dia login erp saja sudah dipastikan punya akun". An `is_system` account gets a person row at its login, like any person, so it is a normal history actor. This supersedes S1 Q14 for `is_system` accounts only. The orchestrator amends the S1 docs and plan on the S1 branch (S1 BE is not built yet). The IT Staff picker still lists only holders of the IT Staff key. (user) Applied to `Actors and permissions`, BR23, AC4, AC69, AC70, AB15, weak point 4, C2, C11.
+- Q4c (may an `is_system` account act as a Requester) → A: option 1. It stays IT Admin and never acts as a Requester. The S1 and S2 decisions stand. (user) Applied to BR1, AC68, weak point 4b.
+- Q5 (default hours settings screen) → A: option 1. A small screen "Pengaturan → Target bawaan" with three numbers (Tinggi 8, Sedang 24, Rendah 48), IT Admin only, in S5. (user) Applied to BR10, AC27 to AC29, AB16, C3.
 
 Closed round-2 candidates (each was a candidate with a default; the numbers R2-n are the old labels):
 
@@ -301,7 +310,7 @@ Closed round-2 candidates (each was a candidate with a default; the numbers R2-n
 | R2-11 (inactive category on an IT edit) | Clear: S2 A7 applies to the IT Admin edit too. BR14, AC46 |
 | R2-12 (IT Admin assigns himself) | Clear: S1 A1 (an IT Admin with the IT Staff key is in the staff list). BR5, AC16 |
 | R2-1, R2-2, R2-3, R2-4, R2-7, R2-8, R2-9, R2-10, R2-13, R2-14 | ASSUMPTION rows A1 to A10 below |
-| R2-15 (range of the default hours) | Open with Q5 |
+| R2-15 (range of the default hours) | ASSUMPTION A12 |
 
 ASSUMPTION rows (the start bundle shows them):
 
@@ -315,28 +324,13 @@ ASSUMPTION rows (the start bundle shows them):
 - ASSUMPTION A8 (target cap): no cap on how far in the future a target may be. The history is the control. Source: [Guessing]. Applied to AB9.
 - ASSUMPTION A9 (rejected ticket): it keeps its assignee, and the history shows it. Source: [Guessing]; FRM-IT-03 §XI no. 9. Applied to BR19.
 - ASSUMPTION A10 (terms): "assign" ("Tugaskan"), "reassign" ("Alihkan"), "assignee", and "queue" ("Penugasan tiket") enter `docs/product-context.md` at the records step. Source: FRM-IT-03 §II, §XVII. Applied to C12.
+- ASSUMPTION A12 (range of the default hours): a whole number of hours from 1 to 720. Source: [Guessing]; the FRM gives no range (§VIII). Applied to BR10, AC29.
 - ASSUMPTION A11 ("bebas diubah", Q2): the IT Admin may change the proposed target to any time later than the time of the request. A past time stays refused. Source: FRM-IT-03 TG-03 (W: "Isi target yang sudah lewat → Ditolak"); user Q2. Applied to BR7, BR8, AC18.
 
 ## Ready
 
-Not Ready. Q4b, Q4c, and Q5 are open, and categories C2, C3, C4, C5, C7, C8, and C13 are Partial. The Definition of Ready check is in the report of this round.
+Not ready. The Definition of Ready holds (check in the report of round 2), and the user has not signed the Ready stop yet. The orchestrator asks the user.
 
 ## Open questions
 
-Three questions wait for the user. Write them to the user in plain Indonesian.
-
-**Q4b — Actors: Akun `is_system` boleh bertindak (jawaban Anda: "Is system pass semua rbac"). Tetapi riwayat tiket wajib menulis siapa pelakunya, dan akun ini tidak punya data orang di Ticketing (keputusan S1). Bagaimana riwayat mencatat pelaku saat akun `is_system` menugaskan, mengalihkan, atau menolak tiket?**
-Kenapa penting: Tanpa jawaban, aksi pertama akun ini gagal atau menulis riwayat tanpa pelaku. Jawaban ini mengubah keputusan S1 atau kontrak S2.
-1. Ticketing membuat data orang untuk akun `is_system` saat login (rekomendasi) — Pelaku selalu orang nyata dengan nama saat ini, dan kolom pelaku tetap wajib. Ini mengubah jawaban S1 Q14 (akun itu tanpa data orang). Daftar Staf IT tidak berubah, karena akun itu tidak punya kunci peran. [`apps/api/prisma/schema.prisma:241-257` (pelaku wajib); `docs/modules/department/README.md` Q14]
-2. Kolom pelaku boleh kosong, dan riwayat menyimpan label pelaku dari token, yaitu email sesi — Tidak ada data orang baru. Ini mengubah kontrak S2 (ADR 0013, bagian "Revisit when"), dan nama pelaku tidak ikut berubah bila nama di ERP berubah. Sesi hanya menyimpan `id` dan email, tanpa nama. [`apps/api/src/types/index.ts:1-8`; ADR 0013]
-3. Satu baris orang tetap bernama "Sistem" untuk semua aksi akun `is_system` — Dibuat sekali lewat migrasi, tanpa login. Kolom pelaku tetap wajib dan S10 nanti memakai baris yang sama untuk perubahan otomatis (FRM-IT-03 §XVII: "atas nama Sistem"). Kekurangannya, riwayat tidak menunjukkan akun `is_system` yang mana. [`schema.prisma:241-257`; FRM-IT-03 §XVII, HK-02]
-
-**Q4c — Actors: "Is system pass semua rbac": apakah akun `is_system` juga boleh bertindak sebagai Pemohon, yaitu membuat, mengubah, dan membatalkan tiket?**
-Kenapa penting: S1 memutuskan akun `is_system` adalah Admin IT dan tidak pernah Pemohon. S2 menolaknya dengan pemeriksaan peran Pemohon. Jawaban ini bisa mengubah dua slice yang sudah dikunci.
-1. Tidak, akun `is_system` tetap Admin IT dan tidak membuat tiket (rekomendasi) — "pass semua rbac" berarti lolos semua pemeriksaan izin Admin IT. Tim IT tidak membuat tiket. [FRM-IT-03 §IV (`K`); S1 BR14, BR20; `docs/modules/ticket/flow.md` → Access gate]
-2. Ya, akun `is_system` boleh membuat, mengubah, dan membatalkan tiket sebagai Pemohon — Ini mengubah S1 BR14, S2 BR1 dan BR13, dan pemeriksaan `requireRole("requester")`. Akun itu juga butuh data orang (terkait Q4b) dan menjadi Pemohon dari tiketnya sendiri. [`apps/api/src/middleware/permission.ts:12-15`]
-
-**Q5 — Scope: Jumlah jam target bawaan per prioritas (Tinggi 8, Sedang 24, Rendah 48). Apakah layar Pengaturan untuk mengubahnya dibuat di slice S5 ini?**
-Kenapa penting: Menentukan ukuran S5 dan kapan kasus uji PG-01 bisa dijalankan. Jawaban ini juga menentukan batas angka jam (default: bilangan bulat 1 sampai 720 [Guessing]).
-1. Ya, layar kecil Pengaturan → Target bawaan di S5 (rekomendasi) — Tiga angka, hanya Admin IT. Sesuai tabel slice, F-28 ada di S5. [`docs/prd/README.md` → Delivery slices S5; FRM-IT-03 §XVII Pengaturan]
-2. Tidak, S5 memakai angka 8, 24, dan 48 yang tersimpan di data awal. Layar Pengaturan dibuat di slice lain — S5 lebih kecil, tetapi Admin IT belum bisa mengubah angka, dan PG-01 ditunda. [Guessing]
+None. Q1 to Q5 are answered (Clarifications). The queue list mode (A5) is an ASSUMPTION that the orchestrator confirms at design.
