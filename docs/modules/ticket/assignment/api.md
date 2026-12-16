@@ -78,7 +78,7 @@ Why the detail is shared: the FRM says every role uses the same screen (§XVII).
 
 - A query schema is strict. An unknown parameter gives 422 (AC8).
 - The view `unassigned` holds the tickets with no assignee. Its `status` defaults to `new`, and a given `status` replaces the default. So the default shows only `new` tickets (AC6), and the filter `cancelled` shows a cancelled ticket with no assignee (AC7, A6). The view `assigned` holds the tickets with an assignee, in any status (BR3).
-- Fixed order, no `sortBy`. The view `unassigned`: `number` ascending, so the oldest ticket is first (A5). The view `assigned`: `updated_at` descending, then `number` descending (default, D3 pending). The option 2 of D3 puts open tickets first by `target_at` ascending, then the others by `updated_at` descending (D10 tie-break, D05 has no dynamic sort).
+- Fixed order, no `sortBy`. The view `unassigned`: `number` ascending, so the oldest ticket is first (A5). The view `assigned`: `updated_at` descending, then `number` descending. The option 2 of D3 puts open tickets first by `target_at` ascending, then the others by `updated_at` descending (D10 tie-break, D05 has no dynamic sort).
 - The read has no scope other than the role (BR2). The department is never a condition.
 - The search runs on all tickets. No trigram index exists in S5. The table is small for a service desk. `pg_trgm` is not in the baseline. The status and the assignee filter narrow most reads. The plan measures one `EXPLAIN` on a seeded table and decides (S22, D02; [data.md](data.md) → Data rules).
 

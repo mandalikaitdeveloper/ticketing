@@ -6,20 +6,20 @@ This file holds the SA requirements for the screens of slice S5: the Screen flow
 
 Slice S5 has two new screens (queue, settings) and five new dialogs (assign, reassign, reject, edit priority, change type). It also changes one S2 screen: the ticket detail. The S2 ticket list keeps its layout and shows the priority and the target that S5 fills.
 
-The user answers the design choices D1 to D4 in README → Clarifications. Each spot that rests on a default says `(default, Dn pending)`.
+The user answered the design choices D1 to D4 (README → Clarifications).
 
 ## Screen flow
 
-The IT Admin enters through the menu entry "Penugasan Tiket". The home page `/` also leads there (default, D1 pending): after the login the IT Admin lands on `/ticket/assignment`. An `is_system` account without a role key has the role IT Admin and uses the same entries. The IT Staff and the Requester have no entry and get 403 on a typed URL. The Requester keeps the S2 screens.
+The IT Admin enters through the menu entry "Penugasan Tiket". The home page `/` also leads there: after the login the IT Admin lands on `/ticket/assignment`. An `is_system` account without a role key has the role IT Admin and uses the same entries. The IT Staff and the Requester have no entry and get 403 on a typed URL. The Requester keeps the S2 screens.
 
 ```mermaid
 flowchart LR
-  home["/ home of the IT Admin (default, D1 pending)"] -->|"redirect"| queue["/ticket/assignment Penugasan Tiket"]
+  home["/ home of the IT Admin"] -->|"redirect"| queue["/ticket/assignment Penugasan Tiket"]
   menu["menu: Penugasan Tiket"] --> queue
   queue -->|"row"| detail["/ticket/$number Detail Tiket"]
-  queue -->|"row menu: Tugaskan (default, D2 pending)"| assign{{"Tugaskan TKT-n"}}
-  queue -->|"row menu: Alihkan (default, D2 pending)"| reassign{{"Alihkan TKT-n"}}
-  queue -->|"row menu: Tolak Tiket (default, D2 pending)"| reject{{"Tolak tiket TKT-n?"}}
+  queue -->|"row menu: Tugaskan"| assign{{"Tugaskan TKT-n"}}
+  queue -->|"row menu: Alihkan"| reassign{{"Alihkan TKT-n"}}
+  queue -->|"row menu: Tolak Tiket"| reject{{"Tolak tiket TKT-n?"}}
   detail -->|"Tugaskan"| assign
   detail -->|"Alihkan"| reassign
   detail -->|"Tolak Tiket"| reject
@@ -54,7 +54,7 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 |---|---|---|---|
 | Penugasan Tiket | the IT Admin role, including an `is_system` account without a role key | `ticketing:role:it-admin` and derived role IT Admin | AC1, AC4 |
 | Pengaturan → Target Bawaan (next to "Departemen" of S1) | the same | the same | AC27, AC29 |
-| Home page `/` | the IT Admin goes to `/ticket/assignment` (default, D1 pending; FRM-IT-03 §XVI). The IT Staff keeps the S1 home page. The Requester goes to `/ticket` (S2 D2) | session | AC1 |
+| Home page `/` | the IT Admin goes to `/ticket/assignment` (FRM-IT-03 §XVI). The IT Staff keeps the S1 home page. The Requester goes to `/ticket` (S2 D2) | session | AC1 |
 
 A person with the Requester key and the IT Staff key has the role IT Staff and sees none of these entries. The menu reads the derived role from `GET /api/app/me`, as in S2.
 
@@ -90,8 +90,8 @@ Table @table
 | Row: Jenis | `type` as a label (the labels of the S2 list) | – | IT Admin | AC7 |
 | Row: Dibuat (only in "Belum Ditugaskan") | `created_at` in Asia/Jakarta, for example "16 Des 2026, 10.00". The order is oldest first | – | IT Admin | AC5, AC9 |
 | Row: Prioritas, Staf IT, Target (only in "Sudah Ditugaskan") | `priority`, `assignee` (`name`), `target_at` in Asia/Jakarta | – | IT Admin | AC7 |
-| Row: Diperbarui (only in "Sudah Ditugaskan") | `updated_at` in Asia/Jakarta. The order is the latest change first (default, D3 pending) | – | IT Admin | AC7 |
-| Row menu "Pilih aksi" (last column; default, D2 pending) | items from `allowed_actions` of the row: Tugaskan, Alihkan, Tolak Tiket (last, after a separator, destructive). A row with no allowed action has no menu | Tugaskan → assign dialog; Alihkan → reassign dialog; Tolak Tiket → reject dialog | IT Admin | AC10, AC30, AC35 |
+| Row: Diperbarui (only in "Sudah Ditugaskan") | `updated_at` in Asia/Jakarta. The order is the latest change first | – | IT Admin | AC7 |
+| Row menu "Pilih aksi" (last column) | items from `allowed_actions` of the row: Tugaskan, Alihkan, Tolak Tiket (last, after a separator, destructive). A row with no allowed action has no menu | Tugaskan → assign dialog; Alihkan → reassign dialog; Tolak Tiket → reject dialog | IT Admin | AC10, AC30, AC35 |
 | Pager | `page`, `take`, `total` | → `GET /api/app/tickets/assignments?view&search&status&type&priority&assignee_id&page&take` (same request as the list) | IT Admin | AC9 |
 
 On a phone the row shows the title, the number, and the status. The list never sorts by column (no `sortBy`). The text of a title and a requester name shows as typed, never as HTML (BR20). The "Staf IT" filter lists the persons of the IT Staff list. A person who lost the key is not in it, and a row still shows that person as the assignee.
@@ -286,7 +286,7 @@ The `is_system` account never acts as a Requester (BR1, Q4c). The IT Staff reads
 
 The Staf IT options are a bounded read of one page of at most 100 persons, not a list screen. The settings screen holds no list. Page size and `staleTime` are the template defaults. `ARC` or the plan can change them.
 
-Order: "Belum Ditugaskan" shows the oldest ticket first (A5). "Sudah Ditugaskan" shows the latest change first (default, D3 pending).
+Order: "Belum Ditugaskan" shows the oldest ticket first (A5). "Sudah Ditugaskan" shows the latest change first.
 
 ## List state in the URL (FD04)
 

@@ -53,7 +53,7 @@ Tickets of S2 keep `assignee_id` null. No backfill exists.
 
 `TicketPriority` and `TicketStatus` do not change. `bun run check:parity` fails when the two lists differ (D06).
 
-One constant is new and is not an enum: `TICKET_OPEN_STATUSES` in `packages/shared/src/enums.ts` (value `new`, `in_progress`, `waiting_requester`; default, D4 pending). The count `open_tickets` uses it, and S7 reuses it for the load of the staff.
+One constant is new and is not an enum: `TICKET_OPEN_STATUSES` in `packages/shared/src/enums.ts` (value `new`, `in_progress`, `waiting_requester`). The count `open_tickets` uses it, and S7 reuses it for the load of the staff.
 
 Why five types and not one `assignment_changed`: each action has its own history shape. Each has its own label in the Riwayat section (ADR 0013 decision 3). A reader filters by type without parsing the JSON. The cost is five `ADD VALUE` statements in one migration.
 

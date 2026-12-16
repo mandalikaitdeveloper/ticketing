@@ -156,7 +156,7 @@ S8 passes a holiday-aware day predicate to the same function. S10 adds its worki
 
 ## Open count and staff options
 
-The picker and the staff filter read `GET /persons?it_staff=true&take=100`. The person service adds `open_tickets` with one filtered relation count for the page of persons (D09, no query for each person). A ticket counts when its assignee is the person and its status is in `TICKET_OPEN_STATUSES` (default, D4 pending). The IT Staff of a service desk fit in one page of 100. When the list passes 100 persons the plan adds a server search to the picker. The order is `name`, then `id` (S1).
+The picker and the staff filter read `GET /persons?it_staff=true&take=100`. The person service adds `open_tickets` with one filtered relation count for the page of persons (D09, no query for each person). A ticket counts when its assignee is the person and its status is in `TICKET_OPEN_STATUSES`. The IT Staff of a service desk fit in one page of 100. When the list passes 100 persons the plan adds a server search to the picker. The order is `name`, then `id` (S1).
 
 ## Web flow
 
