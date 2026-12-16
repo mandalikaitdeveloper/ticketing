@@ -9,6 +9,11 @@ import { bootstrapSessionCleanup } from './modules/auth/cleanup/cleanup.queue.js
 import { bootstrapTicketAttachmentCleanup } from './modules/application/ticket/attachment-cleanup/attachment-cleanup.queue.js';
 import { createTicketAttachmentCleanupWorker } from './modules/application/ticket/attachment-cleanup/attachment-cleanup.worker.js';
 
+import { bootstrapTargetMissed } from './modules/application/ticket/notification/jobs/target-missed.queue.js';
+import { createTargetMissedWorker } from './modules/application/ticket/notification/jobs/target-missed.worker.js';
+import { bootstrapNotificationRetention } from './modules/application/ticket/notification/jobs/notification-retention.queue.js';
+import { createNotificationRetentionWorker } from './modules/application/ticket/notification/jobs/notification-retention.worker.js';
+
 const workers: Worker[] = [];
 
 // `error` fires for worker/connection-level faults (rare). `failed` fires per job
@@ -51,6 +56,20 @@ bootstrapSessionCleanup().catch((error: unknown) =>
 attachWorkerLogging(QUEUES.TICKET_ATTACHMENT_CLEANUP, createTicketAttachmentCleanupWorker());
 bootstrapTicketAttachmentCleanup().catch((error: unknown) =>
   logger.error('Ticket attachment cleanup bootstrap failed', {
+    error: error instanceof Error ? error.message : String(error),
+  }),
+);
+
+attachWorkerLogging(QUEUES.NOTIFICATION_TARGET_MISSED, createTargetMissedWorker());
+bootstrapTargetMissed().catch((error: unknown) =>
+  logger.error('Target missed notification bootstrap failed', {
+    error: error instanceof Error ? error.message : String(error),
+  }),
+);
+
+attachWorkerLogging(QUEUES.NOTIFICATION_RETENTION, createNotificationRetentionWorker());
+bootstrapNotificationRetention().catch((error: unknown) =>
+  logger.error('Notification retention bootstrap failed', {
     error: error instanceof Error ? error.message : String(error),
   }),
 );
