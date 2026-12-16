@@ -3,13 +3,14 @@ import app from "../../app.js";
 import prisma from "../../config/prisma.js";
 import { PERMISSIONS } from "../../lib/permissions.js";
 import {
-    ResponseTicketCategoryListSchema, ResponseTicketChangeListSchema, ResponseTicketCreateSchema, ResponseTicketListSchema,
-    ResponseTicketSchema,
+    ResponseTicketAssignmentListSchema, ResponseTicketCategoryListSchema, ResponseTicketChangeListSchema, ResponseTicketCreateSchema,
+    ResponseTicketListSchema, ResponseTicketSchema, ResponseTicketTargetSuggestionSchema,
 } from "../../modules/application/ticket/ticket.schema.js";
 import { createSessionToken } from "../helpers/session.js";
 import { installFakeStorage, type FakeStorage } from "../helpers/fake-storage.js";
 import {
-    cleanupTickets, createBody, createPerson, exeBytes, insertTicket, multipartBody, pdfBytes, pngBytes, seedCategory, type TestPerson,
+    cleanupTickets, createBody, createPerson, exeBytes, insertTicket, multipartBody, pdfBytes, pngBytes, seedCategory, staffKeys,
+    type TestPerson,
 } from "./ticket.fixture.js";
 
 // Fixture prefix `trt-` (subs and emails): cleanup deletes only these rows.
@@ -22,6 +23,9 @@ const emails = (who: Who) => `${PREFIX}${who}@test.local`;
 
 let rina: TestPerson;
 let dani: TestPerson;
+let admin: TestPerson;
+let zPerson: TestPerson;
+let assignable: TestPerson;
 let category: Awaited<ReturnType<typeof seedCategory>>;
 
 const headers = (token?: string) => ({ ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json" });
@@ -49,10 +53,14 @@ beforeAll(async () => {
     const lost = await createPerson(PREFIX, "lost", { name: "Lost" });
     await make("rina", rina.sub, { permissions: [PERMISSIONS.ticketing.roleRequester] });
     await make("dani", dani.sub, { permissions: [PERMISSIONS.ticketing.roleRequester] });
-    await make("admin", `${PREFIX}admin-sub`, { permissions: [PERMISSIONS.ticketing.roleItAdmin] });
+    // The IT Admin and Z act through the person row of their session (S5 N6, AB15): both have one.
+    admin = await createPerson(PREFIX, "admin", { name: "Admin", keys: { it_admin: true } });
+    zPerson = await createPerson(PREFIX, "z", { name: "Z", isSystem: true, keys: {} });
+    assignable = await createPerson(PREFIX, "assignable", { name: "Staff One", keys: staffKeys });
+    await make("admin", admin.sub, { permissions: [PERMISSIONS.ticketing.roleItAdmin] });
     await make("staff", `${PREFIX}staff-sub`, { permissions: [PERMISSIONS.ticketing.roleItStaff] });
     await make("eka", `${PREFIX}eka-sub`, { permissions: [PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff] });
-    await make("z", `${PREFIX}z-sub`, { is_system: true, permissions: [] });
+    await make("z", zPerson.sub, { is_system: true, permissions: [] });
     await make("norole", `${PREFIX}norole-sub`, { permissions: [PERMISSIONS.ticketing.activityLogRead] });
     // A person that lost the Requester key in ERP: the person row and the tickets stay, the new session has no key (BR27).
     await make("lost", lost.sub, { permissions: [] });
@@ -80,30 +88,52 @@ afterAll(async () => {
     await prisma.ssoSession.deleteMany({ where: { sub: { startsWith: PREFIX } } });
 });
 
-const REQUESTS = (number: number): [string, string, string, unknown?][] => [
+type Request = [string, string, string, unknown?];
+
+// The Requester gate (S2): the four endpoints of the Requester only. Z and the IT Admin get 403 here (AC68).
+const REQUESTER_REQUESTS = (): Request[] => [
     ["list", "GET", ""],
     ["create", "POST", "", multipartBody(createBody(category.id))],
+    ["edit", "PATCH", "/1", { title: "T", type: "incident", category_id: category.id, description: "D", version: 1 }],
+    ["cancel", "POST", "/1/cancel", { version: 1 }],
+];
+
+// The ticket reader gate (S5 N6): the Requester and the IT Admin read. IT Staff and Eka get 403.
+const READER_REQUESTS = (number: number): Request[] => [
     ["categories", "GET", "/categories"],
     ["detail", "GET", `/${number}`],
     ["changes", "GET", `/${number}/changes`],
-    ["edit", "PATCH", `/${number}`, { title: "T", type: "incident", category_id: category.id, description: "D", version: 1 }],
-    ["cancel", "POST", `/${number}/cancel`, { version: 1 }],
 ];
 
-describe("the gate of the 7 endpoints", () => {
-    test("AC4: 401 without a token on each endpoint", async () => {
+const FUTURE = "2099-01-01T03:00:00.000Z";
+// The IT Admin gate (S5): the nine S5 endpoints of the ticket route.
+const ADMIN_REQUESTS = (number: number): Request[] => [
+    ["queue", "GET", "/assignments"],
+    ["suggestion", "GET", `/${number}/target-suggestion?priority=high`],
+    ["assign", "POST", `/${number}/assign`, { assignee_id: assignable.person.id, priority: "high", target_at: FUTURE, version: 1 }],
+    ["reassign", "POST", `/${number}/reassign`, { assignee_id: assignable.person.id, version: 1 }],
+    ["reject", "POST", `/${number}/reject`, { reason: "Alasan", version: 1 }],
+    ["change-type", "POST", `/${number}/change-type`, { type: "service", category_id: category.id, version: 1 }],
+    ["change-priority", "POST", `/${number}/change-priority`, { priority: "low", version: 1 }],
+];
+
+const ALL_REQUESTS = (number: number): Request[] => [...REQUESTER_REQUESTS(), ...READER_REQUESTS(number), ...ADMIN_REQUESTS(number)];
+
+describe("the gate of the ticket endpoints", () => {
+    test("AC4, AC3: 401 without a token on each endpoint", async () => {
         const ticket = await insertTicket(rina, category);
-        for (const [, method, path, body] of REQUESTS(ticket.number)) {
-            expect((await call(method, path, undefined, body)).status).toBe(401);
+        for (const [name, method, path, body] of ALL_REQUESTS(ticket.number)) {
+            const res = await call(method, path, undefined, body);
+            expect({ name, status: res.status }).toEqual({ name, status: 401 });
         }
     });
 
     test.each([
         ["an IT Admin", "admin"], ["an IT Staff", "staff"], ["Eka (Requester and IT Staff keys)", "eka"],
         ["Z (is_system, no key)", "z"], ["a person with no role key", "norole"], ["a person that lost the Requester key", "lost"],
-    ] as const)("AC2, AC3, AC23, AC49, AB4, AB16: 403 for %s on each endpoint, and no change", async (_label, who) => {
+    ] as const)("AC2, AC3, AC68, AB16: 403 for %s on each Requester endpoint, and no change", async (_label, who) => {
         const ticket = await insertTicket(rina, category);
-        for (const [name, method, path, body] of REQUESTS(ticket.number)) {
+        for (const [name, method, path, body] of REQUESTER_REQUESTS()) {
             const res = await call(method, path, tokens[who], body);
             expect({ name, status: res.status }).toEqual({ name, status: 403 });
         }
@@ -111,9 +141,49 @@ describe("the gate of the 7 endpoints", () => {
         expect(await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).toMatchObject({ status: "new", version: 1 });
     });
 
-    test("AC45: a Requester key with no person row gives 403 on each endpoint", async () => {
+    test.each([
+        ["an IT Staff", "staff"], ["Eka (Requester and IT Staff keys)", "eka"], ["a person with no role key", "norole"],
+        ["a person that lost the Requester key", "lost"],
+    ] as const)("AC2, AB18: 403 for %s on each reader endpoint", async (_label, who) => {
         const ticket = await insertTicket(rina, category);
-        for (const [name, method, path, body] of REQUESTS(ticket.number)) {
+        for (const [name, method, path, body] of READER_REQUESTS(ticket.number)) {
+            const res = await call(method, path, tokens[who], body);
+            expect({ name, status: res.status }).toEqual({ name, status: 403 });
+        }
+    });
+
+    test.each([["the IT Admin", "admin"], ["Z (is_system, no key)", "z"]] as const)(
+        "AC64: %s reads the categories, the detail, and the history of any ticket (reader gate)",
+        async (_label, who) => {
+            const ticket = await insertTicket(rina, category);
+            for (const [name, method, path] of READER_REQUESTS(ticket.number)) {
+                const res = await call(method, path, tokens[who]);
+                expect({ name, status: res.status }).toEqual({ name, status: 200 });
+            }
+        },
+    );
+
+    test.each([
+        ["a Requester", "rina"], ["an IT Staff", "staff"], ["Eka (Requester and IT Staff keys)", "eka"],
+        ["a person with no role key", "norole"], ["a person that lost the Requester key", "lost"],
+    ] as const)("AC2, AB1: 403 for %s on each IT Admin endpoint, and no change", async (_label, who) => {
+        const ticket = await insertTicket(rina, category);
+        for (const [name, method, path, body] of ADMIN_REQUESTS(ticket.number)) {
+            const res = await call(method, path, tokens[who], body);
+            expect({ name, status: res.status }).toEqual({ name, status: 403 });
+        }
+        expect(await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).toMatchObject({ status: "new", version: 1, assignee_id: null });
+    });
+
+    test("AB1: the role check runs before the ticket lookup: a Requester gets 403, not 404, for a missing number", async () => {
+        const res = await call("POST", "/999999999/assign", tokens.rina, { assignee_id: assignable.person.id, priority: "high", target_at: FUTURE, version: 1 });
+
+        expect(res.status).toBe(403);
+    });
+
+    test("AC45: a Requester key with no person row gives 403 on each Requester and reader endpoint", async () => {
+        const ticket = await insertTicket(rina, category);
+        for (const [name, method, path, body] of [...REQUESTER_REQUESTS(), ...READER_REQUESTS(ticket.number)]) {
             const res = await call(method, path, tokens.ghost, body);
             expect({ name, status: res.status }).toEqual({ name, status: 403 });
         }
@@ -527,5 +597,493 @@ describe("POST /api/app/tickets/:number/cancel", () => {
         const ticket = await insertTicket(rina, category);
 
         expect((await call("POST", `/${ticket.number}/cancel`, tokens.rina, { version: 1, pad: "x".repeat(40_000) })).status).toBe(413);
+    });
+});
+
+// ---- S5: the IT Admin endpoints (T18) ----
+
+const assignBody = (overrides: Record<string, unknown> = {}) => ({ assignee_id: assignable.person.id, priority: "high", target_at: FUTURE, version: 1, ...overrides });
+const adminRows = (who: Who = "admin") => prisma.loggingActivity.findMany({ where: { email: emails(who), activity: "UPDATE" } });
+const stored = (number: number) => prisma.ticket.findUniqueOrThrow({ where: { number } });
+const history = (number: number) => prisma.ticketChange.findMany({ where: { ticket_number: number }, orderBy: { version: "asc" } });
+/** A new ticket that the assign made: assignee `assignable`, priority high, a target, version 2. */
+const assignedTicket = (overrides: Parameters<typeof insertTicket>[2] = {}) =>
+    insertTicket(rina, category, { assignee_id: assignable.person.id, priority: "high", target_at: new Date(FUTURE), version: 2, ...overrides });
+const pathsOf = async (res: Response) => ((await errorOf(res)).details ?? []).map((detail) => String(detail.path[0]));
+
+describe("GET /api/app/tickets/assignments", () => {
+    test("AC1, AC5, AC6: 200 for the IT Admin in the shared schema; the default view holds the new unassigned ticket only", async () => {
+        const open = await insertTicket(rina, category, { title: "Open one" });
+        await assignedTicket({ title: "Assigned one" });
+        await insertTicket(rina, category, { title: "Cancelled one", status: "cancelled", version: 2 });
+
+        const res = await call("GET", "/assignments", tokens.admin);
+
+        expect(res.status).toBe(200);
+        const data = await dataOf(res);
+        expect(ResponseTicketAssignmentListSchema.safeParse(data).success).toBe(true);
+        expect(data.items.map((item: { number: number }) => item.number)).toEqual([open.number]);
+        expect(data.items[0]).toMatchObject({ requester: { name: "Rina" }, allowed_actions: ["assign", "reject", "change_type"] });
+    });
+
+    test("AC6: the view assigned holds the assigned ticket with its staff", async () => {
+        const mine = await assignedTicket({ title: "Assigned one" });
+
+        const data = await dataOf(await call("GET", "/assignments?view=assigned", tokens.admin));
+
+        expect(data.items.map((item: { number: number }) => item.number)).toContain(mine.number);
+        expect(data.items.find((item: { number: number }) => item.number === mine.number)).toMatchObject({ assignee: { name: "Staff One" }, priority: "high" });
+    });
+
+    test("AC4: Z opens the queue", async () => {
+        expect((await call("GET", "/assignments", tokens.z)).status).toBe(200);
+    });
+
+    test.each([
+        ["AC8: an unknown query key", "?foo=1"],
+        ["AC8: take 101", "?take=101"],
+        ["AB14: take 10000", "?take=10000"],
+        ["AC8: page 0", "?page=0"],
+        ["a priority in the view unassigned", "?priority=high"],
+        ["a staff in the view unassigned", `?assignee_id=${crypto.randomUUID()}`],
+        ["a status that no unassigned ticket holds", "?status=in_progress"],
+        ["an unknown view", "?view=all"],
+    ])("422: %s", async (_label, query) => {
+        expect((await call("GET", `/assignments${query}`, tokens.admin)).status).toBe(422);
+    });
+
+    test("the path /assignments is not read as a :number", async () => {
+        expect((await call("GET", "/assignments", tokens.admin)).status).not.toBe(422);
+    });
+});
+
+describe("GET /api/app/tickets/:number/target-suggestion", () => {
+    test("AC20: 200 in the shared schema with the default hours of the priority", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("GET", `/${ticket.number}/target-suggestion?priority=medium`, tokens.admin);
+
+        expect(res.status).toBe(200);
+        const data = await dataOf(res);
+        expect(ResponseTicketTargetSuggestionSchema.safeParse(data).success).toBe(true);
+        expect(data).toMatchObject({ priority: "medium", hours: 24 });
+        expect(data.suggested_at).not.toBeNull();
+    });
+
+    test("AC21: a project ticket gives suggested_at null and still names the hours", async () => {
+        const ticket = await insertTicket(rina, category, { type: "project" });
+
+        expect(await dataOf(await call("GET", `/${ticket.number}/target-suggestion?priority=high`, tokens.admin))).toMatchObject({ hours: 8, suggested_at: null });
+    });
+
+    test.each([
+        ["AC17: a priority that is not in the list", "?priority=urgent"],
+        ["a missing priority", ""],
+        ["an unknown key", "?priority=high&foo=1"],
+    ])("422: %s", async (_label, query) => {
+        const ticket = await insertTicket(rina, category);
+
+        expect((await call("GET", `/${ticket.number}/target-suggestion${query}`, tokens.admin)).status).toBe(422);
+    });
+
+    test("404 for a missing number", async () => {
+        expect((await call("GET", "/999999999/target-suggestion?priority=high", tokens.admin)).status).toBe(404);
+    });
+});
+
+describe("POST /api/app/tickets/:number/assign", () => {
+    test("AC10, AC22: 200 in the shared schema, version 2, the target as sent; one UPDATE activity row", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("POST", `/${ticket.number}/assign`, tokens.admin, assignBody());
+
+        expect(res.status).toBe(200);
+        const data = await dataOf(res);
+        expect(ResponseTicketSchema.safeParse(data).success).toBe(true);
+        expect(data).toMatchObject({ status: "new", version: 2, priority: "high", assignee: { name: "Staff One" } });
+        expect(new Date(data.target_at).toISOString()).toBe(FUTURE);
+        expect(await adminRows()).toHaveLength(1);
+        expect((await history(ticket.number)).at(-1)).toMatchObject({ type: "assigned", actor_id: admin.person.id });
+    });
+
+    test("AC4, AC69: Z assigns, and the history names Z as the actor", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        expect((await call("POST", `/${ticket.number}/assign`, tokens.z, assignBody())).status).toBe(200);
+
+        expect((await history(ticket.number)).at(-1)).toMatchObject({ type: "assigned", actor_id: zPerson.person.id });
+    });
+
+    test("AC11: an empty body gives 422 with one message for each field", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("POST", `/${ticket.number}/assign`, tokens.admin, {});
+
+        expect(res.status).toBe(422);
+        const paths = await pathsOf(res);
+        expect([...paths].sort()).toEqual(["assignee_id", "priority", "target_at", "version"]);
+    });
+
+    test.each([
+        ["AC17: priority urgent", { priority: "urgent" }],
+        ["AC19, AB10: a date only", { target_at: "2099-01-01" }],
+        ["AC19, AB10, AB17: a time without an offset", { target_at: "2099-01-01T10:00:00" }],
+        ["AC49: version 0", { version: 0 }],
+        ["AB2: an extra field status", { status: "closed" }],
+        ["AB2: an extra field requester_id", { requester_id: "x" }],
+        ["AB2: an extra field number", { number: 1 }],
+        ["AB2: an assignee name in place of the staff", { assignee_id: undefined, assignee: "Staff One" }],
+    ])("422: %s, and nothing changes", async (_label, change) => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("POST", `/${ticket.number}/assign`, tokens.admin, assignBody(change));
+
+        expect(res.status).toBe(422);
+        expect(await stored(ticket.number)).toMatchObject({ assignee_id: null, version: 1 });
+        expect(await adminRows()).toHaveLength(0);
+    });
+
+    test("AC19: a target with an offset or Z is accepted", async () => {
+        const first = await insertTicket(rina, category);
+        const second = await insertTicket(rina, category);
+
+        expect((await call("POST", `/${first.number}/assign`, tokens.admin, assignBody({ target_at: "2099-01-01T10:00:00+07:00" }))).status).toBe(200);
+        expect((await call("POST", `/${second.number}/assign`, tokens.admin, assignBody({ target_at: "2099-01-01T03:00:00Z" }))).status).toBe(200);
+    });
+
+    test("AC18: a target in the past gives 422 on target_at and writes no activity row", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("POST", `/${ticket.number}/assign`, tokens.admin, assignBody({ target_at: "2020-01-01T00:00:00.000Z" }));
+
+        expect(res.status).toBe(422);
+        expect(await pathsOf(res)).toEqual(["target_at"]);
+        expect(await adminRows()).toHaveLength(0);
+    });
+
+    test("AC15, AB3: a person with no IT Staff key gives 422 on assignee_id", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("POST", `/${ticket.number}/assign`, tokens.admin, assignBody({ assignee_id: dani.person.id }));
+
+        expect(res.status).toBe(422);
+        expect(await pathsOf(res)).toEqual(["assignee_id"]);
+    });
+
+    test("AC70: Z as the assignee gives 422", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        expect((await call("POST", `/${ticket.number}/assign`, tokens.admin, assignBody({ assignee_id: zPerson.person.id }))).status).toBe(422);
+    });
+
+    test("AC12 and AB6: a second assign gives 409, the assignee stays, and the 409 writes no activity row", async () => {
+        const ticket = await insertTicket(rina, category);
+        await call("POST", `/${ticket.number}/assign`, tokens.admin, assignBody());
+
+        const res = await call("POST", `/${ticket.number}/assign`, tokens.admin, assignBody({ version: 2 }));
+
+        expect(res.status).toBe(409);
+        expect((await errorOf(res)).code).toBe("INVALID_STATUS_TRANSITION");
+        expect(await adminRows()).toHaveLength(1);
+    });
+
+    test("AB4: a stale version gives 409 STALE_VERSION", async () => {
+        const ticket = await insertTicket(rina, category, { version: 3 });
+
+        const res = await call("POST", `/${ticket.number}/assign`, tokens.admin, assignBody());
+
+        expect(res.status).toBe(409);
+        expect((await errorOf(res)).code).toBe("STALE_VERSION");
+    });
+
+    test("404 for a missing number", async () => {
+        expect((await call("POST", "/999999999/assign", tokens.admin, assignBody())).status).toBe(404);
+    });
+});
+
+describe("POST /api/app/tickets/:number/reassign", () => {
+    test("AC35: 200, status unchanged, version 3, one UPDATE activity row", async () => {
+        const other = await createPerson(PREFIX, "other", { name: "Staff Two", keys: staffKeys });
+        const ticket = await assignedTicket();
+
+        const res = await call("POST", `/${ticket.number}/reassign`, tokens.admin, { assignee_id: other.person.id, version: 2 });
+
+        expect(res.status).toBe(200);
+        const data = await dataOf(res);
+        expect(ResponseTicketSchema.safeParse(data).success).toBe(true);
+        expect(data).toMatchObject({ status: "new", version: 3, assignee: { name: "Staff Two" } });
+        expect(await adminRows()).toHaveLength(1);
+    });
+
+    test("AC36: the same staff gives 422 on assignee_id", async () => {
+        const ticket = await assignedTicket();
+
+        const res = await call("POST", `/${ticket.number}/reassign`, tokens.admin, { assignee_id: assignable.person.id, version: 2 });
+
+        expect(res.status).toBe(422);
+        expect(await pathsOf(res)).toEqual(["assignee_id"]);
+    });
+
+    test("AC37: a ticket with no assignee gives 409", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        expect((await call("POST", `/${ticket.number}/reassign`, tokens.admin, { assignee_id: assignable.person.id, version: 1 })).status).toBe(409);
+    });
+
+    test("AC39: a person that never logged in gives 422", async () => {
+        const ticket = await assignedTicket();
+
+        expect((await call("POST", `/${ticket.number}/reassign`, tokens.admin, { assignee_id: crypto.randomUUID(), version: 2 })).status).toBe(422);
+    });
+
+    test("AC71: waiting_requester with target_at gives 409, without it gives 200", async () => {
+        const other = await createPerson(PREFIX, "other", { name: "Staff Two", keys: staffKeys });
+        const refused = await assignedTicket({ status: "waiting_requester" });
+        const allowed = await assignedTicket({ status: "waiting_requester" });
+
+        const withTarget = await call("POST", `/${refused.number}/reassign`, tokens.admin, { assignee_id: other.person.id, target_at: "2099-06-01T03:00:00Z", version: 2 });
+        const without = await call("POST", `/${allowed.number}/reassign`, tokens.admin, { assignee_id: other.person.id, version: 2 });
+
+        expect(withTarget.status).toBe(409);
+        expect(without.status).toBe(200);
+    });
+});
+
+describe("POST /api/app/tickets/:number/reject", () => {
+    test("AC30, AC63: 200, status rejected, the reason as typed, one UPDATE activity row; the Requester reads the reason", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("POST", `/${ticket.number}/reject`, tokens.admin, { reason: "<script>alert(1)</script>", version: 1 });
+
+        expect(res.status).toBe(200);
+        const data = await dataOf(res);
+        expect(ResponseTicketSchema.safeParse(data).success).toBe(true);
+        expect(data).toMatchObject({ status: "rejected", version: 2, reject_reason: "<script>alert(1)</script>", allowed_actions: [] });
+        expect(await adminRows()).toHaveLength(1);
+        expect(await dataOf(await call("GET", `/${ticket.number}`, tokens.rina))).toMatchObject({ reject_reason: "<script>alert(1)</script>" });
+        const changes = await dataOf(await call("GET", `/${ticket.number}/changes`, tokens.rina));
+        expect(changes.items.at(-1)).toMatchObject({ type: "rejected", after: { reason: "<script>alert(1)</script>" } });
+    });
+
+    test("AC31, AC67: an assigned ticket is rejected and keeps its assignee", async () => {
+        const ticket = await assignedTicket();
+
+        const res = await call("POST", `/${ticket.number}/reject`, tokens.admin, { reason: "Duplikat", version: 2 });
+
+        expect(await dataOf(res)).toMatchObject({ status: "rejected", assignee: { name: "Staff One" } });
+    });
+
+    test.each([
+        ["AC32, AB11: an empty reason", { reason: "" }],
+        ["AC32, AB11: a reason of spaces", { reason: "   \n\t " }],
+        ["AC32, AB14: a reason of 1001 characters", { reason: "a".repeat(1001) }],
+        ["a missing reason", { reason: undefined }],
+        ["AB2: an extra field status", { status: "closed" }],
+    ])("422: %s, and nothing is written", async (_label, change) => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("POST", `/${ticket.number}/reject`, tokens.admin, { reason: "Alasan", version: 1, ...change });
+
+        expect(res.status).toBe(422);
+        expect(await stored(ticket.number)).toMatchObject({ status: "new", version: 1 });
+        expect(await history(ticket.number)).toHaveLength(1);
+    });
+
+    test("AC32: a reason of 1000 characters is accepted", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        expect((await call("POST", `/${ticket.number}/reject`, tokens.admin, { reason: "a".repeat(1000), version: 1 })).status).toBe(200);
+    });
+
+    test("AC34: a second reject gives 409 and the Requester edit and cancel give 409 too", async () => {
+        const ticket = await insertTicket(rina, category);
+        await call("POST", `/${ticket.number}/reject`, tokens.admin, { reason: "Alasan", version: 1 });
+
+        expect((await call("POST", `/${ticket.number}/reject`, tokens.admin, { reason: "Lagi", version: 2 })).status).toBe(409);
+        expect((await call("POST", `/${ticket.number}/cancel`, tokens.rina, { version: 2 })).status).toBe(409);
+        expect((await call("PATCH", `/${ticket.number}`, tokens.rina, { title: "T", type: "incident", category_id: category.id, description: "D", version: 2 })).status).toBe(409);
+    });
+});
+
+describe("POST /api/app/tickets/:number/change-type", () => {
+    test("AC44: 200, the type and the category change, one UPDATE activity row", async () => {
+        const other = await prisma.category.findFirstOrThrow({ where: { is_active: true, id: { not: category.id } }, orderBy: { sort_order: "asc" } });
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("POST", `/${ticket.number}/change-type`, tokens.admin, { type: "service", category_id: other.id, version: 1 });
+
+        expect(res.status).toBe(200);
+        const data = await dataOf(res);
+        expect(ResponseTicketSchema.safeParse(data).success).toBe(true);
+        expect(data).toMatchObject({ status: "new", type: "service", version: 2, category: { id: other.id } });
+        expect(await adminRows()).toHaveLength(1);
+    });
+
+    test("a change with no new value gives 200, keeps the version, and writes no activity row (S02)", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("POST", `/${ticket.number}/change-type`, tokens.admin, { type: "incident", category_id: category.id, version: 1 });
+
+        expect(res.status).toBe(200);
+        expect((await dataOf(res)).version).toBe(1);
+        expect(await adminRows()).toHaveLength(0);
+        expect(await history(ticket.number)).toHaveLength(1);
+    });
+
+    test("AC46: an unknown category gives 422 on category_id; an in_progress ticket gives 409", async () => {
+        const open = await insertTicket(rina, category);
+        const working = await assignedTicket({ status: "in_progress" });
+
+        const unknown = await call("POST", `/${open.number}/change-type`, tokens.admin, { type: "service", category_id: crypto.randomUUID(), version: 1 });
+        const refused = await call("POST", `/${working.number}/change-type`, tokens.admin, { type: "service", category_id: category.id, version: 2 });
+
+        expect(unknown.status).toBe(422);
+        expect(await pathsOf(unknown)).toEqual(["category_id"]);
+        expect(refused.status).toBe(409);
+    });
+
+    test("422 for a missing field and for an extra field", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        expect((await call("POST", `/${ticket.number}/change-type`, tokens.admin, { type: "service", version: 1 })).status).toBe(422);
+        expect((await call("POST", `/${ticket.number}/change-type`, tokens.admin, { type: "service", category_id: category.id, version: 1, status: "closed" })).status).toBe(422);
+    });
+});
+
+describe("POST /api/app/tickets/:number/change-priority", () => {
+    test("AC43: 200, a new assigned ticket changes its priority, version +1, one UPDATE activity row", async () => {
+        const ticket = await assignedTicket();
+
+        const res = await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { priority: "low", version: 2 });
+
+        expect(res.status).toBe(200);
+        const data = await dataOf(res);
+        expect(ResponseTicketSchema.safeParse(data).success).toBe(true);
+        expect(data).toMatchObject({ priority: "low", version: 3 });
+        expect(await adminRows()).toHaveLength(1);
+    });
+
+    test("AC40: an in_progress ticket changes priority and target together", async () => {
+        const ticket = await assignedTicket({ status: "in_progress", version: 3 });
+
+        const res = await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { priority: "medium", target_at: "2099-03-01T03:00:00Z", version: 3 });
+
+        expect(await dataOf(res)).toMatchObject({ priority: "medium", version: 4 });
+        expect((await history(ticket.number)).at(-1)).toMatchObject({ type: "reprioritized" });
+    });
+
+    test("AC41: waiting_requester accepts a priority and refuses a target with 409", async () => {
+        const ticket = await assignedTicket({ status: "waiting_requester" });
+
+        expect((await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { target_at: "2099-03-01T03:00:00Z", version: 2 })).status).toBe(409);
+        expect((await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { priority: "low", version: 2 })).status).toBe(200);
+    });
+
+    test("AC42: a target before now gives 422 on target_at", async () => {
+        const ticket = await assignedTicket({ status: "in_progress" });
+
+        const res = await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { target_at: "2020-01-01T00:00:00Z", version: 2 });
+
+        expect(res.status).toBe(422);
+        expect(await pathsOf(res)).toEqual(["target_at"]);
+    });
+
+    test("a request with neither the priority nor the target gives 422, and a no-op change writes no activity row", async () => {
+        const ticket = await assignedTicket();
+
+        expect((await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { version: 2 })).status).toBe(422);
+        expect((await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { priority: "high", version: 2 })).status).toBe(200);
+        expect(await adminRows()).toHaveLength(0);
+    });
+
+    test("AB9: each change writes a history row, with no cap", async () => {
+        const ticket = await assignedTicket();
+
+        await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { priority: "low", version: 2 });
+        await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { priority: "medium", version: 3 });
+        await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { target_at: "2099-09-01T03:00:00Z", version: 4 });
+
+        expect((await history(ticket.number)).filter((row) => row.type === "reprioritized")).toHaveLength(3);
+        expect(await adminRows()).toHaveLength(3);
+    });
+});
+
+describe("the Requester after the assignment (S2 guard, BR17)", () => {
+    test("AC54, AC55: an edit and a cancel of an assigned new ticket give 409 INVALID_STATUS_TRANSITION", async () => {
+        const ticket = await assignedTicket();
+
+        const edit = await call("PATCH", `/${ticket.number}`, tokens.rina, { title: "T", type: "incident", category_id: category.id, description: "D", version: 2 });
+        const cancel = await call("POST", `/${ticket.number}/cancel`, tokens.rina, { version: 2 });
+
+        expect([edit.status, cancel.status]).toEqual([409, 409]);
+        expect((await errorOf(edit)).code).toBe("INVALID_STATUS_TRANSITION");
+        expect((await errorOf(cancel)).code).toBe("INVALID_STATUS_TRANSITION");
+        expect(await stored(ticket.number)).toMatchObject({ title: "Fixture ticket", status: "new", version: 2 });
+    });
+
+    test("AC56: a stale version after the assignment gives STALE_VERSION", async () => {
+        const ticket = await assignedTicket();
+
+        const res = await call("POST", `/${ticket.number}/cancel`, tokens.rina, { version: 1 });
+
+        expect((await errorOf(res)).code).toBe("STALE_VERSION");
+    });
+
+    test("AC58: an unassigned ticket still edits and cancels", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        expect((await call("PATCH", `/${ticket.number}`, tokens.rina, { title: "Edited", type: "incident", category_id: category.id, description: "D", version: 1 })).status).toBe(200);
+        expect((await call("POST", `/${ticket.number}/cancel`, tokens.rina, { version: 2 })).status).toBe(200);
+    });
+
+    test("BR17: the detail of an assigned ticket shows the Requester the priority, the target, the staff, and no edit or cancel", async () => {
+        const ticket = await assignedTicket();
+
+        const data = await dataOf(await call("GET", `/${ticket.number}`, tokens.rina));
+
+        // S3 reply and remove stay: only edit and cancel end with the assignment.
+        expect(data).toMatchObject({ assignee: { name: "Staff One" }, priority: "high", allowed_actions: ["reply", "remove"] });
+        expect(data.target_at).not.toBeNull();
+    });
+});
+
+describe("the reader gate scope and the missing routes", () => {
+    test("AC64: a missing number gives 404 for the IT Admin", async () => {
+        expect((await call("GET", "/999999999", tokens.admin)).status).toBe(404);
+    });
+
+    test("AB18: the Requester gets 404 for another person's ticket and history; the IT Admin gets 200", async () => {
+        const theirs = await insertTicket(dani, category);
+
+        expect((await call("GET", `/${theirs.number}`, tokens.rina)).status).toBe(404);
+        expect((await call("GET", `/${theirs.number}/changes`, tokens.rina)).status).toBe(404);
+        expect((await call("GET", `/${theirs.number}`, tokens.admin)).status).toBe(200);
+        expect((await call("GET", `/${theirs.number}/changes`, tokens.admin)).status).toBe(200);
+    });
+
+    test("the detail shows the IT Admin its own actions and the Requester none after the assignment", async () => {
+        const ticket = await assignedTicket();
+
+        expect((await dataOf(await call("GET", `/${ticket.number}`, tokens.admin))).allowed_actions).toEqual(["reject", "reassign", "change_priority", "change_target"]);
+    });
+
+    test.each([
+        ["DELETE", ""], ["DELETE", "/assignee"], ["PATCH", "/assignee"], ["POST", "/unassign"], ["POST", "/remove-assignee"],
+    ])("AC62: %s /:number%s gives 404 and changes nothing", async (method, suffix) => {
+        const ticket = await assignedTicket();
+
+        const res = await call(method, `/${ticket.number}${suffix}`, tokens.admin, { version: 2 });
+
+        expect(res.status).toBe(404);
+        expect(await stored(ticket.number)).toMatchObject({ assignee_id: assignable.person.id, version: 2 });
+    });
+
+    test.each(["assign", "reassign", "reject", "change-type", "change-priority"])("AB14: 413 above 32 KiB on /%s", async (action) => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("POST", `/${ticket.number}/${action}`, tokens.admin, { ...assignBody(), reason: "x", pad: "x".repeat(40_000) });
+
+        expect(res.status).toBe(413);
+        expect(await stored(ticket.number)).toMatchObject({ assignee_id: null, version: 1 });
     });
 });

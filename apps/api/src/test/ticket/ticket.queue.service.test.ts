@@ -1,0 +1,252 @@
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { Client as PgClient } from "pg";
+import prisma from "../../config/prisma.js";
+import { ResponseTicketAssignmentListSchema, type QueryTicketAssignmentDTO } from "../../modules/application/ticket/ticket.schema.js";
+import { listAssignmentQueue } from "../../modules/application/ticket/ticket.service.js";
+import { cleanupTickets, createPerson, insertTicket, seedCategory, type TestPerson } from "./ticket.fixture.js";
+
+// Fixture prefix `tqu-`: cleanup deletes only these rows. Explicit ticket numbers start at 870000 to stay away from the sequence.
+const PREFIX = "tqu-";
+const BASE_NUMBER = 870_000;
+
+let admin: TestPerson;
+let rina: TestPerson;
+let dani: TestPerson;
+let staffA: TestPerson;
+let staffB: TestPerson;
+let category: Awaited<ReturnType<typeof seedCategory>>;
+
+const query = (overrides: Partial<QueryTicketAssignmentDTO> = {}): QueryTicketAssignmentDTO => ({ view: "unassigned", page: 1, take: 20, ...overrides });
+const titles = (result: Awaited<ReturnType<typeof listAssignmentQueue>>) => result.items.map((item) => item.title);
+
+beforeEach(async () => {
+    admin = await createPerson(PREFIX, "admin", { name: "Admin" });
+    rina = await createPerson(PREFIX, "rina", { name: "Rina", departmentSlug: `${PREFIX}gudang` });
+    dani = await createPerson(PREFIX, "dani", { name: "Dani", departmentSlug: `${PREFIX}finance` });
+    staffA = await createPerson(PREFIX, "staff-a", { name: "Staff A" });
+    staffB = await createPerson(PREFIX, "staff-b", { name: "Staff B" });
+    category = await seedCategory();
+});
+afterEach(async () => {
+    await cleanupTickets(PREFIX);
+    await prisma.ticket.deleteMany({ where: { number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
+});
+
+describe("listAssignmentQueue: the two views (BR3)", () => {
+    test("AC5: the default view lists 5 new unassigned tickets from two Requesters, oldest first", async () => {
+        for (let index = 0; index < 3; index += 1) await insertTicket(rina, category, { number: BASE_NUMBER + index, title: `Rina ${index}` });
+        for (let index = 3; index < 5; index += 1) await insertTicket(dani, category, { number: BASE_NUMBER + index, title: `Dani ${index}` });
+
+        const result = await listAssignmentQueue(admin.sub, query());
+
+        expect(ResponseTicketAssignmentListSchema.safeParse(result).success).toBe(true);
+        expect(titles(result)).toEqual(["Rina 0", "Rina 1", "Rina 2", "Dani 3", "Dani 4"]);
+        expect(result.total).toBe(5);
+    });
+
+    test("AC6: each view shows only its own ticket, and the default status of the first view is new", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "T1 new unassigned" });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "T2 assigned", assignee_id: staffA.person.id });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 3, title: "T3 cancelled unassigned", status: "cancelled" });
+
+        expect(titles(await listAssignmentQueue(admin.sub, query({ view: "unassigned" })))).toEqual(["T1 new unassigned"]);
+        expect(titles(await listAssignmentQueue(admin.sub, query({ view: "assigned" })))).toEqual(["T2 assigned"]);
+    });
+
+    test("A6: a cancelled or rejected ticket with no assignee shows only through the status filter of the first view", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "T1 new" });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "T2 cancelled", status: "cancelled" });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 3, title: "T3 rejected", status: "rejected" });
+
+        expect(titles(await listAssignmentQueue(admin.sub, query({ status: "cancelled" })))).toEqual(["T2 cancelled"]);
+        expect(titles(await listAssignmentQueue(admin.sub, query({ status: "rejected" })))).toEqual(["T3 rejected"]);
+    });
+
+    test("the view assigned holds the tickets with an assignee in any status", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "New", assignee_id: staffA.person.id });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "Working", assignee_id: staffA.person.id, status: "in_progress" });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 3, title: "Rejected", assignee_id: staffA.person.id, status: "rejected" });
+
+        expect((await listAssignmentQueue(admin.sub, query({ view: "assigned" }))).total).toBe(3);
+    });
+});
+
+describe("listAssignmentQueue: filters (AC7)", () => {
+    test("AC7: filters by staff and by priority in the view assigned", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "A high", assignee_id: staffA.person.id, priority: "high" });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "A low", assignee_id: staffA.person.id, priority: "low" });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 3, title: "B high", assignee_id: staffB.person.id, priority: "high" });
+
+        const byStaff = await listAssignmentQueue(admin.sub, query({ view: "assigned", assignee_id: staffA.person.id }));
+        const byPriority = await listAssignmentQueue(admin.sub, query({ view: "assigned", priority: "high" }));
+        const both = await listAssignmentQueue(admin.sub, query({ view: "assigned", priority: "high", assignee_id: staffB.person.id }));
+
+        expect(titles(byStaff).sort()).toEqual(["A high", "A low"]);
+        expect(titles(byPriority).sort()).toEqual(["A high", "B high"]);
+        expect(titles(both)).toEqual(["B high"]);
+    });
+
+    test("AC7: filters by status in the view assigned", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "New", assignee_id: staffA.person.id });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "Working", assignee_id: staffA.person.id, status: "in_progress" });
+
+        expect(titles(await listAssignmentQueue(admin.sub, query({ view: "assigned", status: "in_progress" })))).toEqual(["Working"]);
+    });
+
+    test("filters by type in both views", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "Incident", type: "incident" });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "Project", type: "project" });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 3, title: "Assigned project", type: "project", assignee_id: staffA.person.id });
+
+        expect(titles(await listAssignmentQueue(admin.sub, query({ type: "project" })))).toEqual(["Project"]);
+        expect(titles(await listAssignmentQueue(admin.sub, query({ view: "assigned", type: "project" })))).toEqual(["Assigned project"]);
+    });
+});
+
+describe("listAssignmentQueue: paging and order", () => {
+    test("AC9: 25 tickets give 20 on page 1, 5 on page 2, total 25", async () => {
+        for (let index = 0; index < 25; index += 1) await insertTicket(rina, category, { number: BASE_NUMBER + index, title: `Row ${index}` });
+
+        const first = await listAssignmentQueue(admin.sub, query());
+        const second = await listAssignmentQueue(admin.sub, query({ page: 2 }));
+
+        expect([first.items.length, second.items.length, first.total, second.total]).toEqual([20, 5, 25, 25]);
+        expect(first.items[0]?.title).toBe("Row 0");
+        expect(second.items[4]?.title).toBe("Row 24");
+    });
+
+    test("the view assigned is ordered by updated_at descending, then number descending", async () => {
+        const old = new Date("2026-12-01T00:00:00.000Z");
+        const recent = new Date("2026-12-10T00:00:00.000Z");
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "Old", assignee_id: staffA.person.id, updated_at: old });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "Recent 2", assignee_id: staffA.person.id, updated_at: recent });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 3, title: "Recent 3", assignee_id: staffA.person.id, updated_at: recent });
+
+        expect(titles(await listAssignmentQueue(admin.sub, query({ view: "assigned" })))).toEqual(["Recent 3", "Recent 2", "Old"]);
+    });
+});
+
+describe("listAssignmentQueue: the row", () => {
+    test("AC66: a Requester with no department gives department null; a department gives its slug and name", async () => {
+        const gita = await createPerson(PREFIX, "gita", { name: "Gita", departmentSlug: null });
+        await insertTicket(gita, category, { number: BASE_NUMBER + 1, title: "No department" });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "With department" });
+
+        const result = await listAssignmentQueue(admin.sub, query());
+
+        expect(result.items.map((item) => [item.title, item.department])).toEqual([
+            ["No department", null],
+            ["With department", { slug: `${PREFIX}gudang`, display_name: "Gudang" }],
+        ]);
+    });
+
+    test("each row holds the requester name, the assignee, the version, and the allowed actions of the IT Admin", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "Unassigned" });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "Assigned", assignee_id: staffA.person.id, priority: "medium", version: 3 });
+
+        const unassigned = (await listAssignmentQueue(admin.sub, query())).items[0]!;
+        const assigned = (await listAssignmentQueue(admin.sub, query({ view: "assigned" }))).items[0]!;
+
+        expect(unassigned).toMatchObject({
+            number: BASE_NUMBER + 1, status: "new", requester: { name: "Rina" }, assignee: null, priority: null, target_at: null,
+            version: 1, allowed_actions: ["assign", "reject", "change_type"],
+        });
+        expect(assigned).toMatchObject({
+            requester: { name: "Rina" }, assignee: { id: staffA.person.id, name: "Staff A" }, priority: "medium", version: 3,
+            allowed_actions: ["reject", "reassign", "change_priority", "change_target"],
+        });
+    });
+
+    test("the row never names a requester id, a description, or an idempotency key (H04)", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1 });
+
+        const item = (await listAssignmentQueue(admin.sub, query())).items[0]!;
+
+        for (const name of ["requester_id", "description", "idempotency_key", "request_hash"]) expect(item).not.toHaveProperty(name);
+        expect(item.requester).toEqual({ name: "Rina" });
+    });
+
+    test("the answer echoes the query", async () => {
+        const result = await listAssignmentQueue(admin.sub, query({ search: "x", type: "incident" }));
+
+        expect(result).toMatchObject({ page: 1, take: 20, query: { view: "unassigned", search: "x", type: "incident" } });
+    });
+});
+
+describe("listAssignmentQueue: scope (BR2)", () => {
+    test("the IT Admin sees the tickets of every Requester, with no department condition", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "Gudang" });
+        await insertTicket(dani, category, { number: BASE_NUMBER + 2, title: "Finance" });
+
+        expect(titles(await listAssignmentQueue(admin.sub, query())).sort()).toEqual(["Finance", "Gudang"]);
+    });
+
+    test("AB15: a session sub with no person row gives 403 and reads nothing", async () => {
+        await expect(listAssignmentQueue(`${PREFIX}nobody`, query())).rejects.toMatchObject({ statusCode: 403 });
+    });
+});
+
+describe("listAssignmentQueue: search (S2 N11 shape)", () => {
+    test("finds a title in any case", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "Printer Lantai 2" });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "Jaringan mati" });
+
+        expect(titles(await listAssignmentQueue(admin.sub, query({ search: "printer" })))).toEqual(["Printer Lantai 2"]);
+        expect(titles(await listAssignmentQueue(admin.sub, query({ search: "LANTAI" })))).toEqual(["Printer Lantai 2"]);
+    });
+
+    test("TKT-12, tkt-12, and 12 find number 12", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 12, title: "Number twelve" });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 13, title: "Number thirteen" });
+        const number = BASE_NUMBER + 12;
+
+        for (const search of [`TKT-${number}`, `tkt-${number}`, String(number)]) {
+            expect(titles(await listAssignmentQueue(admin.sub, query({ search })))).toEqual(["Number twelve"]);
+        }
+    });
+
+    test("%, _, backslash, and SQL text are plain text", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "Disk 100% penuh" });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "Disk penuh" });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 3, title: "file_name error" });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 4, title: "fileXname error" });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 5, title: "x'; --" });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 6, title: String.raw`C:\temp error` });
+
+        expect(titles(await listAssignmentQueue(admin.sub, query({ search: "%" })))).toEqual(["Disk 100% penuh"]);
+        expect(titles(await listAssignmentQueue(admin.sub, query({ search: "_" })))).toEqual(["file_name error"]);
+        expect(titles(await listAssignmentQueue(admin.sub, query({ search: "'; --" })))).toEqual(["x'; --"]);
+        expect(titles(await listAssignmentQueue(admin.sub, query({ search: "\\" })))).toEqual([String.raw`C:\temp error`]);
+    });
+
+    test("the search runs inside the view: an assigned ticket is not found in the first view", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "Printer assigned", assignee_id: staffA.person.id });
+
+        expect((await listAssignmentQueue(admin.sub, query({ search: "printer" }))).items).toEqual([]);
+        expect(titles(await listAssignmentQueue(admin.sub, query({ view: "assigned", search: "printer" })))).toEqual(["Printer assigned"]);
+    });
+});
+
+describe("listAssignmentQueue: cost (D09, T09)", () => {
+    test("12 rows cost a fixed number of statements: the person, one list read, and one count (no N+1)", async () => {
+        for (let index = 0; index < 12; index += 1) await insertTicket(rina, category, { number: BASE_NUMBER + index });
+        const statements: string[] = [];
+        const original = PgClient.prototype.query;
+        const spy = spyOn(PgClient.prototype, "query").mockImplementation(function (this: PgClient, ...args: unknown[]) {
+            const first = args[0];
+            statements.push(typeof first === "string" ? first : String((first as { text?: string }).text));
+            return (original as (...a: unknown[]) => unknown).apply(this, args);
+        } as never);
+
+        try {
+            const result = await listAssignmentQueue(admin.sub, query());
+
+            expect(result.items).toHaveLength(12);
+            expect(statements.filter((sql) => /FROM "public"\."tickets"/.test(sql))).toHaveLength(2); // findMany + count
+            // Requester, department, and assignee come with the page: a join or one batched read, never one read per row.
+            expect(statements.length).toBeLessThanOrEqual(6);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+});

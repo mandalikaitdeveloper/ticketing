@@ -127,6 +127,27 @@ describe("flushRedis", () => {
     });
 });
 
+describe("resetDatabase: default hours (N3, AC28)", () => {
+    const hoursByPriority = async () =>
+        Object.fromEntries((await prisma.ticketTargetDefault.findMany()).map((row) => [row.priority, row.resolution_hours]));
+
+    test("puts the three default rows back to 8, 24, and 48 after a test changed them", async () => {
+        await prisma.ticketTargetDefault.update({ where: { priority: "high" }, data: { resolution_hours: 6 } });
+        await prisma.ticketTargetDefault.update({ where: { priority: "low" }, data: { resolution_hours: 720 } });
+
+        await resetDatabase();
+
+        expect(await hoursByPriority()).toEqual({ high: 8, medium: 24, low: 48 });
+    });
+
+    test("keeps exactly three rows when nothing changed", async () => {
+        await resetDatabase();
+
+        expect(await prisma.ticketTargetDefault.count()).toBe(3);
+        expect(await hoursByPriority()).toEqual({ high: 8, medium: 24, low: 48 });
+    });
+});
+
 /** Create one person and one ticket after a reset, and return the ticket. The next reset cleans them. */
 async function seedTicketAfterReset() {
     const person = await prisma.person.create({

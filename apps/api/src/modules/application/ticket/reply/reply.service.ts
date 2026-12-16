@@ -1,5 +1,4 @@
 import type { Prisma } from "@prisma/client";
-import type { TicketStatusDTO } from "@ticketing/shared/enums";
 import { TICKET_ATTACHMENT_KIND_MAP, type ResponseTicketAttachmentDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { env } from "../../../../config/env.js";
 import prisma from "../../../../config/prisma.js";
@@ -13,7 +12,7 @@ import {
     type UploadedFile,
 } from "../internal/attachment.shared.js";
 import { TX_OPTIONS, requirePerson, staleVersion, ticketNotFound } from "../ticket.service.js";
-import { allowedActions, replyRequestHash, transition } from "../ticket.utils.js";
+import { allowedActions, replyRequestHash, transition, type TicketState } from "../ticket.utils.js";
 import type {
     QueryTicketReplyDTO, RequestTicketAttachmentDeleteDTO, RequestTicketReplyDeleteDTO, RequestTicketReplyDTO,
     ResponseTicketAttachmentLinkDTO, ResponseTicketReplyCreateDTO, ResponseTicketReplyDTO, ResponseTicketReplyListDTO,
@@ -41,10 +40,11 @@ type ReplyRow = Prisma.TicketReplyGetPayload<{ select: typeof REPLY_SELECT }>;
 
 /**
  * One reply item, mapped from the row (H04). `removable` is true for a live item of the viewer while the validator allows
- * `remove` for the ticket status (BR25, BR27). The web shows "Hapus" from it and copies no rule (FA01).
+ * `remove` to the Requester for the ticket state (BR25, BR27). The web shows "Hapus" from it and copies no rule (FA01).
+ * The thread routes are Requester routes (S3), so the viewer role is the Requester.
  */
-export function toReplyItem(row: ReplyRow, viewerId: string, status: TicketStatusDTO): ResponseTicketReplyDTO {
-    const mine = row.sender_id === viewerId && allowedActions(status).includes("remove");
+export function toReplyItem(row: ReplyRow, viewerId: string, state: TicketState): ResponseTicketReplyDTO {
+    const mine = row.sender_id === viewerId && allowedActions(state, "requester").includes("remove");
     return {
         id: row.id,
         sender: { name: row.sender.name },
@@ -72,12 +72,15 @@ const findReplyByKey = (db: Prisma.TransactionClient | typeof prisma, senderId: 
 type Replayed = { replay: ResponseTicketReplyCreateDTO } | null;
 
 /** Apply the replay rule to a stored reply. A replay gives the answer, a conflict throws 409, no reply gives `null`. */
-function applyReplayRule(stored: StoredReply | null, hash: string, number: number, personId: string, status: TicketStatusDTO): Replayed {
+function applyReplayRule(stored: StoredReply | null, hash: string, number: number, personId: string, state: TicketState): Replayed {
     const decision = decideReplay(stored, hash, number);
     if (decision === "conflict") throw idempotencyConflict();
     if (decision === "none" || stored === null) return null;
-    return { replay: { ...toReplyItem(stored, personId, status), replayed: true } };
+    return { replay: { ...toReplyItem(stored, personId, state), replayed: true } };
 }
+
+/** The state that the validator reads, from a ticket row: the status and whether an assignee exists (S5, ADR 0015). */
+const stateOfRow = (row: { status: TicketState["status"]; assignee_id: string | null }): TicketState => ({ status: row.status, assigned: row.assignee_id !== null });
 
 /**
  * The ticket row of the caller, locked for the write. No row, or a ticket of another person: 404 (D04, D14).
@@ -85,9 +88,10 @@ function applyReplayRule(stored: StoredReply | null, hash: string, number: numbe
  */
 async function lockOwnTicket(
     tx: Prisma.TransactionClient, number: number, requesterId: string, notFound: () => NotFoundError = ticketNotFound,
-): Promise<{ version: number; status: TicketStatusDTO }> {
-    const [locked] = await tx.$queryRaw<{ version: number; status: TicketStatusDTO }[]>`
-        SELECT version, status::text AS status FROM tickets WHERE number = ${number} AND requester_id = ${requesterId} FOR UPDATE`;
+): Promise<TicketState & { version: number }> {
+    const [locked] = await tx.$queryRaw<{ version: number; status: TicketState["status"]; assigned: boolean }[]>`
+        SELECT version, status::text AS status, (assignee_id IS NOT NULL) AS assigned
+        FROM tickets WHERE number = ${number} AND requester_id = ${requesterId} FOR UPDATE`;
     if (!locked) throw notFound();
     return locked;
 }
@@ -112,7 +116,7 @@ export async function deleteReply(
         const reply = await tx.ticketReply.findFirst({ where: { id: replyId, ticket_number: number, sender_id: person.id }, select: { id: true, deleted_at: true } });
         if (!reply) throw replyNotFound();
         if (locked.version !== body.version) throw staleVersion();
-        transition("remove", locked.status);
+        transition("remove", locked);
 
         const keys: string[] = [];
         if (reply.deleted_at === null) {
@@ -128,7 +132,7 @@ export async function deleteReply(
             });
         }
         const row = await tx.ticketReply.findUniqueOrThrow({ where: { id: reply.id }, select: REPLY_SELECT });
-        return { item: toReplyItem(row, person.id, locked.status), keys, changed: reply.deleted_at === null };
+        return { item: toReplyItem(row, person.id, locked), keys, changed: reply.deleted_at === null };
     }, TX_OPTIONS);
 
     // After the commit (D03). A failed delete leaves a cleanup row with the key only, and the answer stays 200 (AB21).
@@ -150,7 +154,7 @@ export async function deleteAttachment(
         });
         if (!file) throw attachmentNotFound();
         if (locked.version !== body.version) throw staleVersion();
-        transition("remove", locked.status);
+        transition("remove", locked);
 
         const keys: string[] = [];
         if (file.deleted_at === null) {
@@ -219,14 +223,14 @@ async function bumpVersionWithChange(
  */
 export async function listReplies(sub: string, number: number, query: QueryTicketReplyDTO): Promise<ResponseTicketReplyListDTO> {
     const person = await requirePerson(sub);
-    const ticket = await prisma.ticket.findFirst({ where: { number, requester_id: person.id }, select: { status: true } });
+    const ticket = await prisma.ticket.findFirst({ where: { number, requester_id: person.id }, select: { status: true, assignee_id: true } });
     if (!ticket) throw ticketNotFound();
     const { skip, take } = GetPagination(query.page, query.take);
     const [rows, total] = await Promise.all([
         prisma.ticketReply.findMany({ where: { ticket_number: number }, select: REPLY_SELECT, orderBy: { version: "asc" }, skip, take }),
         prisma.ticketReply.count({ where: { ticket_number: number } }),
     ]);
-    return { items: rows.map((row) => toReplyItem(row, person.id, ticket.status)), total, page: query.page, take, query };
+    return { items: rows.map((row) => toReplyItem(row, person.id, stateOfRow(ticket))), total, page: query.page, take, query };
 }
 
 /**
@@ -244,12 +248,12 @@ export async function postReply(sub: string, number: number, body: RequestTicket
     const hash = replyRequestHash(number, text, fileHashParts(files));
 
     // Fast path: no write and no lock. The transaction below decides.
-    const ticket = await prisma.ticket.findFirst({ where: { number, requester_id: person.id }, select: { version: true, status: true } });
+    const ticket = await prisma.ticket.findFirst({ where: { number, requester_id: person.id }, select: { version: true, status: true, assignee_id: true } });
     if (!ticket) throw ticketNotFound();
-    const early = applyReplayRule(await findReplyByKey(prisma, person.id, key), hash, number, person.id, ticket.status);
+    const early = applyReplayRule(await findReplyByKey(prisma, person.id, key), hash, number, person.id, stateOfRow(ticket));
     if (early) return early.replay;
     if (ticket.version !== version) throw staleVersion();
-    transition("reply", ticket.status);
+    transition("reply", stateOfRow(ticket));
 
     const uploaded = await storeFiles(checkFiles(files));
     const objectKeys = uploaded.map((file) => file.object_key);
@@ -258,10 +262,10 @@ export async function postReply(sub: string, number: number, body: RequestTicket
     try {
         outcome = await prisma.$transaction(async (tx) => {
             const locked = await lockOwnTicket(tx, number, person.id);
-            const inLock = applyReplayRule(await findReplyByKey(tx, person.id, key), hash, number, person.id, locked.status);
+            const inLock = applyReplayRule(await findReplyByKey(tx, person.id, key), hash, number, person.id, locked);
             if (inLock) return inLock.replay;
             if (locked.version !== version) throw staleVersion();
-            transition("reply", locked.status);
+            transition("reply", locked);
 
             const nextVersion = locked.version + 1;
             const created = await tx.ticketReply.create({
@@ -285,16 +289,16 @@ export async function postReply(sub: string, number: number, body: RequestTicket
                 },
             });
             const row = await tx.ticketReply.findUniqueOrThrow({ where: { id: created.id }, select: REPLY_SELECT });
-            return { ...toReplyItem(row, person.id, locked.status), replayed: false };
+            return { ...toReplyItem(row, person.id, locked), replayed: false };
         }, TX_OPTIONS);
     } catch (error) {
         await discardObjects(objectKeys);
         // A parallel request with the same key won. Postgres cannot continue a transaction after P2002, so the
         // catch runs outside it: read the winner and apply the same replay rule (E03).
         if (!isPrismaUniqueErrorOn(error, "idempotency_key")) throw error;
-        const current = await prisma.ticket.findFirst({ where: { number, requester_id: person.id }, select: { status: true } });
+        const current = await prisma.ticket.findFirst({ where: { number, requester_id: person.id }, select: { status: true, assignee_id: true } });
         if (!current) throw ticketNotFound();
-        const late = applyReplayRule(await findReplyByKey(prisma, person.id, key), hash, number, person.id, current.status);
+        const late = applyReplayRule(await findReplyByKey(prisma, person.id, key), hash, number, person.id, stateOfRow(current));
         if (!late) throw error;
         return late.replay;
     }

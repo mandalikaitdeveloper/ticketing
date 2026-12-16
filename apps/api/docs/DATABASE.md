@@ -14,6 +14,7 @@ erDiagram
     INTEGRATION_CLIENT ||--o{ INTEGRATION_API_KEY : holds
     DEPARTMENT ||--o{ PERSON : "groups (department_id, nullable)"
     PERSON ||--o{ TICKET : "requests (requester_id)"
+    PERSON ||--o{ TICKET : "is assigned (assignee_id, nullable, S5)"
     DEPARTMENT ||--o{ TICKET : "copied at creation (department_id, nullable)"
     CATEGORY ||--o{ TICKET : "classifies (category_id)"
     TICKET ||--|{ TICKET_CHANGE : "has history"
@@ -94,7 +95,15 @@ erDiagram
         int version
         uuid idempotency_key "unique with requester_id"
         string request_hash "SHA-256 hex"
+        string assignee_id FK "S5, with priority and target_at: all set or all empty"
+        enum priority "S5"
+        datetime target_at "S5"
         datetime created_at
+        datetime updated_at
+    }
+    TICKET_TARGET_DEFAULT {
+        enum priority PK "high, medium, low"
+        int resolution_hours "1 to 720"
         datetime updated_at
     }
     TICKET_CHANGE {
@@ -168,9 +177,10 @@ erDiagram
 | `TicketAttachment` (`ticket_attachments`) | One file of a ticket: the storage key, the detected kind, the cleaned name, the size (S3) | `ticket/reply` |
 | `TicketAttachmentLink` (`ticket_attachment_links`) | One row for each presigned link that the API issued; append only (S3) | `ticket/reply` |
 | `StorageCleanup` (`storage_cleanup`) | Work queue of storage objects that must still be deleted; a key only, no FK (S3) | `ticket/attachment-cleanup` |
+| `TicketTargetDefault` (`ticket_target_defaults`) | Default resolution hours per priority; three seed rows 8, 24, 48 (S5). Never deleted | `ticket/target-default` |
 
-This map lists the models of S1, S2, and S3. The tables of later slices (notifications, holidays,
-target defaults) have no row here yet [Certain: `schema.prisma` holds them].
+This map lists the models of S1, S2, S3, and S5. The tables of later slices (notifications, holidays)
+have no row here yet [Certain: `schema.prisma` holds them].
 `docs/modules/ticket/data.md` describes the ticket models.
 
 ## Enums
@@ -183,7 +193,7 @@ target defaults) have no row here yet [Certain: `schema.prisma` holds them].
 | `TicketStatus` | `new`, `in_progress`, `waiting_requester`, `resolved`, `closed`, `rejected`, `cancelled` |
 | `TicketType` | `incident`, `service`, `access`, `project` |
 | `TicketPriority` | `high`, `medium`, `low` |
-| `TicketChangeType` | `created`, `edited`, `cancelled`, `replied`, `reply_deleted`, `attachment_deleted`, and the values that later slices add |
+| `TicketChangeType` | `created`, `edited`, `cancelled`, `replied`, `reply_deleted`, `attachment_deleted`, `assigned`, `reassigned`, `rejected`, `reclassified`, `reprioritized`, and the values that later slices add |
 | `TicketAttachmentKind` | `pdf`, `jpg`, `png`, `txt` |
 | `TicketSenderRole` | `requester`, `it_staff`, `it_admin` |
 | `StorageCleanupReason` | `orphan_upload`, `deleted_item` (internal, not on the wire) |
