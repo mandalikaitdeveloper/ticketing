@@ -6,7 +6,7 @@ Reviewer: claude:claude-sonnet-5-5 (BE executor, self-review of the builder; the
 Base: 69203aa. Tasks: T7 to T13 (commits 6f253f5, 96d7a7a, d5b4fd3, 3c707c3, 772f840, 777e8ab, 2064669)
 Findings: none high or medium. Two low findings, both accepted (F1 stale-free login failure on blank ERP claims, F2 no trigram index on directory search). One note on the activity log text (F3).
 Remediation: none needed. F1 is documented behavior (flow.md → Login write, step 6). F2 and F3 are accepted limits with the reasons below.
-Re-review: routes re-listed after the last commit (see Routes reviewed); affected tests `src/test/me`, `src/test/department`, `src/test/lib/person-directory.test.ts`, `src/test/auth`, `src/test/migration` green; `check:conventions` 0 error; `check:arch` 15 pass; `typecheck:heap` clean.
+Re-review: routes re-listed after the last commit; after commit dd3b4b7 `bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` printed `security-quality: PASS (24 changed files, 1 security scope(s))`; the CODE review round 1 (docs/reviews/2026-12-17-ticket-roles-department-be-code-r1.md) added one test only; affected tests, `apps/api gate` (conventions, arch 15 pass, typecheck), and the full `apps/api test` (551 pass) green.
 Status: PASS
 
 ## Routes reviewed: 4
