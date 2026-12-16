@@ -6,7 +6,7 @@ import { isPrismaUniqueErrorOn } from "../../../lib/prisma-errors.js";
 import { GetPagination } from "../../../lib/utils/pagination.js";
 import { proposeTarget } from "../../../lib/working-time.js";
 import type {
-    ParsedTicketAssignDTO, ParsedTicketReassignDTO, ParsedTicketRejectDTO,
+    ParsedTicketAssignDTO, ParsedTicketChangePriorityDTO, ParsedTicketChangeTypeDTO, ParsedTicketReassignDTO, ParsedTicketRejectDTO,
     QueryTicketAssignmentDTO, QueryTicketChangeDTO, QueryTicketDTO, QueryTicketTargetSuggestionDTO, RequestTicketCancelDTO,
     RequestTicketCreateDTO, RequestTicketEditDTO, ResponseTicketAssignmentListDTO, ResponseTicketCategoryListDTO,
     ResponseTicketChangeListDTO, ResponseTicketTargetSuggestionDTO,
@@ -611,6 +611,105 @@ export async function rejectTicket(sub: string, number: number, body: ParsedTick
         });
         // Read the ticket after the history row exists: the answer holds `reject_reason` from that row.
         return toTicketDetail(await tx.ticket.findUniqueOrThrow({ where: { number }, select: DETAIL_SELECT }), "it_admin");
+    }, TX_OPTIONS);
+}
+
+/** The unchanged ticket as the IT Admin reads it, inside the transaction. A request that changes no value writes nothing (A1 of S2). */
+async function unchangedDetail(tx: Prisma.TransactionClient, number: number): Promise<{ ticket: ResponseTicketDTO; changed: false }> {
+    const row = await tx.ticket.findUniqueOrThrow({ where: { number }, select: DETAIL_SELECT });
+    return { ticket: toTicketDetail(row, "it_admin"), changed: false };
+}
+
+/**
+ * Change the type and the category of a `new` ticket with no assignee (BR14, F-13, A3). The category is the current one
+ * (also when inactive now, S2 A7) or an active one. A request with no new value answers 200, keeps the version, and writes
+ * nothing. `changed` tells the controller to log.
+ */
+export async function changeTicketType(
+    sub: string,
+    number: number,
+    body: ParsedTicketChangeTypeDTO,
+): Promise<{ ticket: ResponseTicketDTO; changed: boolean }> {
+    const person = await requirePerson(sub);
+    const nextCategoryId = body.category_id.toLowerCase();
+
+    return prisma.$transaction(async (tx) => {
+        const current = await lockTicketForAdmin(tx, number);
+        if (current.version !== body.version) throw staleVersion();
+        transition("change_type", stateOf(current));
+
+        const categoryChanged = nextCategoryId !== current.category.id;
+        const category = categoryChanged
+            ? await tx.category.findFirst({ where: { id: nextCategoryId, is_active: true }, select: { id: true, name: true } })
+            : current.category;
+        if (!category) throw categoryRefused();
+
+        const before: Record<string, Prisma.InputJsonValue> = {};
+        const after: Record<string, Prisma.InputJsonValue> = {};
+        if (body.type !== current.type) { before["type"] = current.type; after["type"] = body.type; }
+        if (categoryChanged) {
+            before["category"] = { id: current.category.id, name: current.category.name };
+            after["category"] = { id: category.id, name: category.name };
+        }
+        if (Object.keys(after).length === 0) return unchangedDetail(tx, number);
+
+        const updated = await tx.ticket.update({
+            where: { number },
+            data: { type: body.type, category_id: category.id, version: { increment: 1 } },
+            select: DETAIL_SELECT,
+        });
+        await tx.ticketChange.create({
+            data: { ticket_number: number, type: "reclassified", version: updated.version, actor_id: person.id, before, after },
+        });
+        return { ticket: toTicketDetail(updated, "it_admin"), changed: true };
+    }, TX_OPTIONS);
+}
+
+/**
+ * Change the priority, the target, or both of an assigned ticket (BR13, F-14). A priority is checked as `change_priority`
+ * and a target as `change_target` (ADR 0015 decision 8), so a target in `waiting_requester` gives 409 (AC41). A target that
+ * differs from the stored one must be later than `now` (BR7). A request with no new value writes nothing.
+ */
+export async function changeTicketPriority(
+    sub: string,
+    number: number,
+    body: ParsedTicketChangePriorityDTO,
+    now: Date = new Date(),
+): Promise<{ ticket: ResponseTicketDTO; changed: boolean }> {
+    const person = await requirePerson(sub);
+
+    return prisma.$transaction(async (tx) => {
+        const current = await lockTicketForAdmin(tx, number);
+        if (current.version !== body.version) throw staleVersion();
+        const state = stateOf(current);
+        if (body.priority !== undefined) transition("change_priority", state);
+        if (body.target_at !== undefined) transition("change_target", state);
+
+        const nextPriority = body.priority;
+        const nextTarget = body.target_at;
+        const priorityChanged = nextPriority !== undefined && nextPriority !== current.priority;
+        const targetChanged = nextTarget !== undefined && nextTarget.getTime() !== current.target_at?.getTime();
+        if (nextTarget !== undefined && targetChanged) requireTargetAfter(nextTarget, now);
+        if (!priorityChanged && !targetChanged) return unchangedDetail(tx, number);
+
+        const before: Record<string, Prisma.InputJsonValue | null> = {};
+        const after: Record<string, Prisma.InputJsonValue | null> = {};
+        if (priorityChanged) { before["priority"] = current.priority; after["priority"] = nextPriority; }
+        if (targetChanged) { before["target_at"] = current.target_at?.toISOString() ?? null; after["target_at"] = nextTarget.toISOString(); }
+
+        const updated = await tx.ticket.update({
+            where: { number },
+            data: {
+                ...(priorityChanged ? { priority: nextPriority } : {}),
+                ...(targetChanged ? { target_at: nextTarget } : {}),
+                version: { increment: 1 },
+            },
+            select: DETAIL_SELECT,
+        });
+        await tx.ticketChange.create({
+            data: { ticket_number: number, type: "reprioritized", version: updated.version, actor_id: person.id, before, after },
+        });
+        return { ticket: toTicketDetail(updated, "it_admin"), changed: true };
     }, TX_OPTIONS);
 }
 
