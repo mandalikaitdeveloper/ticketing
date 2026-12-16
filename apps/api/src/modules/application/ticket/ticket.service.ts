@@ -195,7 +195,8 @@ export async function listTicketChanges(sub: string, number: number, query: Quer
 }
 
 /** The active categories for the form fields: a bounded options read of at most 100 rows, no paging (api.md). */
-export async function listCategories(): Promise<ResponseTicketCategoryListDTO> {
+export async function listCategories(sub: string): Promise<ResponseTicketCategoryListDTO> {
+    await requirePerson(sub);
     const items = await prisma.category.findMany({
         where: { is_active: true },
         select: { id: true, name: true },

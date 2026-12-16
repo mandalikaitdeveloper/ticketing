@@ -92,9 +92,9 @@ describe("the gate of the 7 endpoints", () => {
         expect(await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).toMatchObject({ status: "new", version: 1 });
     });
 
-    test("AC45: a Requester key with no person row gives 403 on the endpoints that read the person", async () => {
+    test("AC45: a Requester key with no person row gives 403 on each endpoint", async () => {
         const ticket = await insertTicket(rina, category);
-        for (const [name, method, path, body] of REQUESTS(ticket.number).filter(([name]) => name !== "categories")) {
+        for (const [name, method, path, body] of REQUESTS(ticket.number)) {
             const res = await call(method, path, tokens.ghost, body);
             expect({ name, status: res.status }).toEqual({ name, status: 403 });
         }

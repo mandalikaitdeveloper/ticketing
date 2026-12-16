@@ -16,7 +16,7 @@ export const listHandler = async (c: Context) => {
     return sendSuccess(c, await ticketService.listTickets(sessionSub(c), query), 200);
 };
 
-export const categoriesHandler = async (c: Context) => sendSuccess(c, await ticketService.listCategories(), 200);
+export const categoriesHandler = async (c: Context) => sendSuccess(c, await ticketService.listCategories(sessionSub(c)), 200);
 
 export const detailHandler = async (c: Context) => {
     const { number } = getValidated<ParamTicketDTO>(c, "param");

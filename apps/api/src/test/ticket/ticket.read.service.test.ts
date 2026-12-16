@@ -234,7 +234,7 @@ describe("listCategories", () => {
         await createCategory(`${PREFIX}active`, true);
         await createCategory(`${PREFIX}inactive`, false);
 
-        const result = await listCategories();
+        const result = await listCategories(rina.sub);
 
         expect(ResponseTicketCategoryListSchema.safeParse(result).success).toBe(true);
         const names = result.items.map((item) => item.name);
@@ -249,6 +249,10 @@ describe("listCategories", () => {
             data: Array.from({ length: 105 }, (_, index) => ({ name: `${PREFIX}bulk-${String(index).padStart(3, "0")}`, sort_order: 950, is_active: true })),
         });
 
-        expect((await listCategories()).items.length).toBe(100);
+        expect((await listCategories(rina.sub)).items.length).toBe(100);
+    });
+
+    test("AC45: a session sub with no person row gives 403 (flow.md → Access gate, step 6)", async () => {
+        await expect(listCategories(`${PREFIX}nobody`)).rejects.toMatchObject({ statusCode: 403 });
     });
 });
