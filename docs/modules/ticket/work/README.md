@@ -1,9 +1,10 @@
 # Ticket work and close
 
-Status: ready (2026-12-16). Files: this README, [ui.md](ui.md). `api.md`, `data.md`, and `flow.md` come from `ARC`.
+Status: designed (2026-12-16). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md).
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Base path: `/api/app/tickets` (web routes `/ticket/...`)
 Plans: none yet
+Decision record: [ADR 0016](../../../architecture/0016-ticket-work-and-close.md)
 Slice: S6 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-work-close`](https://github.com/mikaeladityan/ticketing/milestone/6))
 
 Rule IDs in this file (BR, AC, AB, A, Q) belong to this feature folder. A rule of another slice is named with its slice: "S2 BR14", "S3 BR4", "S5 BR17". The IT Staff accounts of the FRM test data are S1 and S2. The text says "IT Staff S1" to tell them from the slices.
@@ -289,6 +290,66 @@ Permissions, scoped data, status changes, uploads, and a lateness measure are in
 | AB17 | Lost key | An assignee who lost the IT Staff key keeps acting through an old tab | 403 at the next request. The IT Admin reassigns the ticket | BR4 | route test | planned |
 | AB18 | Time zone slip | An answer at 17:30 UTC on Friday moves a target onto Saturday in Asia/Jakarta | The weekday follows Asia/Jakarta | BR13, BR22 | service test | planned |
 
+## SOP decisions
+
+Written by `ARC`, 2026-12-16. Each row names the rule ID of the choice.
+
+| Topic | Decision | Rule ID | Where |
+|---|---|---|---|
+| Delete strategy | `Ticket`, `TicketChange`: never (S2). `TicketReply`: soft delete only for a Requester `reply` (S3); never for `question`, `solution`, `explanation`, or an IT reply. A CHECK holds it | D11, S17 | [data.md](data.md) → Delete strategy |
+| Ownership scope | Requester: own tickets. IT Staff: the tickets assigned to the person now. IT Admin: any ticket. Out of scope is 404. Ticketing has no tenant | S05, S09 | [flow.md](flow.md) → Access gate and scope |
+| Permission keys | None added. Three gates: the reader gate gains the role IT Staff; a new worker gate; a new close gate. The Requester gate of S2 serves reopen | S01, S1 BR11 | [api.md](api.md) → Gates |
+| Worker check | The assignee who holds a real IT Staff key at the request, with the role IT Staff or IT Admin (user Q2). `holdsItStaffKey(session)` ignores the `is_system` bypass | S01, S20, AB4 | ADR 0016 decision 1 |
+| Validator key | `(status, assigned)` of ADR 0015 plus the set of actor kinds of the caller. Six rows added; the S3 rows `reply` and `remove` widen | D12, T07 | [flow.md](flow.md) → Validator |
+| Grace period | `close_allowed_at` = `addWorkingDays(resolved_at, 5)`, stored at the resolve. 409 `GRACE_PERIOD_ACTIVE` before it | D12, D13 | ADR 0016 decisions 4, 5 |
+| Which 409 wins | `STALE_VERSION`, then `INVALID_STATUS_TRANSITION`, then `GRACE_PERIOD_ACTIVE` | D12 | [flow.md](flow.md) → Order of checks |
+| Write shape | The S2 shape: one transaction, `FOR UPDATE`, checks in a fixed order, version +1, one history row, activity log after the commit. The text actions add the S3 storage sequence | D03, D08, D12, D14, S02 | [flow.md](flow.md) → Write shape |
+| Thread | One thread (`ticket_replies`) with a new `kind`. T9, T12, T13 post an entry of their kind on their own route | D13, S17 | ADR 0016 decision 2 |
+| Answer (T10) | The S3 reply post of the Requester on `waiting_requester`. One `answered` change. The target moves by the exact waiting time, then off a weekend | D12, S10 | [flow.md](flow.md) → Answer |
+| Idempotency | The three text actions and the reply carry `idempotency_key` (S3 record, hash with the kind). Start and close: the version is the guard | S11, T08 | [flow.md](flow.md) → Idempotency |
+| Lateness mark | Computed at the read by `targetMark(ticket, now)`. No column, no job | D13 | ADR 0016 decision 6 |
+| First response | `first_responded_at`, written once with `COALESCE` in the locked write | D13, D14 | [data.md](data.md) → Data rules |
+| Solution | No column. The latest `solution` entry is the source | D13 | [data.md](data.md) → Normalization |
+| New columns | `waiting_since`, `resolved_at`, `close_allowed_at`, `first_responded_at`, each with a CHECK that ties it to the status | D13, D02 | [data.md](data.md) → Models |
+| Indexes | None added. The worklist uses `(assignee_id, status)`. The plan runs one `EXPLAIN` for the worklist and the "Tiket Saya" order | D02, S22 | [data.md](data.md) → Reference check |
+| Worklist | `GET /tickets/worklist`, three tabs, paged 20, take max 100, fixed order per tab | D10, D05, FD04 | [api.md](api.md) → List query |
+| "Tiket Saya" order | `waiting_requester` first by a tagged `$queryRaw` for the page numbers, then one `findMany` | D09, D10 | [flow.md](flow.md) → Lists |
+| Body limit | 32 KiB on the JSON routes. The multipart routes use the limit of the S3 reply post | S06, S22 | [api.md](api.md) → Error codes |
+| Rate limit | The global limiter only | S15 | [api.md](api.md) → Rate limit |
+| Plain text | Every text is stored and returned as typed. The web renders it as text | BR30 | [ui.md](ui.md) |
+| Activity log | `UPDATE` for each status action; `CREATE` for a reply (S3) | S02, R002 | [flow.md](flow.md) → Status lifecycle |
+| Contract compatibility | Six new endpoints, additive enums and constants, five `TICKET_ACTIONS`, new fields in four `.strict()` answers, three gates widened. No release exists before S7 and each slice ships its web in the same slice | H06, L034, L115 | [api.md](api.md) → Contract changes |
+| Shared code | `addWorkingDays` and `shiftTarget` in `src/lib/working-time.ts` (second and third users known). `targetMark` and the validator stay in the ticket module. `holdsItStaffKey` beside `requireRole` | A02, A08 | [flow.md](flow.md) → Jobs and cross-module calls |
+| Contract lock order | S6 asks the coordinator before the lock and rebases on the branch that it names (the latest locked contract) | – | plan |
+| Decision record | ADR 0016 | – | ADR 0016 |
+
+## Delta to module-level docs
+
+The slice rule of the parallel run forbids edits outside this folder. The `ARC` records step applies each change below after the slice merges. Other slices may change the same sections: merge the deltas by hand.
+
+| # | File | Section | Exact change |
+|---|---|---|---|
+| 1 | `docs/modules/ticket/README.md` | Business rules, BR13 | Add: "From S6 the IT Staff reads the tickets assigned to that person, through the ticket reader gate (S6 BR3)." |
+| 2 | `docs/modules/ticket/README.md` | Business rules, BR14 | Add: "From S6 the tickets with the status `waiting_requester` come first (S6 BR29)." |
+| 3 | `docs/modules/ticket/README.md` | Business rules, BR22 | Add: "S6 adds T7, T9, T10, T12, T13, T14 and the actor kinds of ADR 0016." |
+| 4 | `docs/modules/ticket/README.md` | Non-goals, Scope ("T7, T9, T10, T12, T13, T14 (S6)") | Point to `work/README.md` |
+| 5 | `docs/modules/ticket/ui.md` | Screens (ticket list, ticket detail), Permission matrix | The list order and the mark (S6 ui.md → Tiket Saya). The detail read permission adds the IT Staff (assigned tickets) |
+| 6 | `docs/modules/ticket/api.md` | Endpoints, Gate of every endpoint | `GET /tickets` order and `target_mark`. The detail fields of S6. The reader gate with three roles |
+| 7 | `docs/modules/ticket/flow.md` | Validator, Access gate, History rows | The actor kinds and the six rows; the reader gate scope of the IT Staff; the six history types |
+| 8 | `docs/modules/ticket/data.md` | Models, Enums | `Ticket` gains four columns and four CHECKs. `TicketChangeType` gains six values |
+| 9 | `docs/modules/ticket/reply/README.md` | BR1, BR2, BR4, BR5, BR18, Forward notes | Senders: the Requester, the worker, the IT Admin. Statuses: `new`, `in_progress`, `waiting_requester` (S6 BR10, BR11). BR5: a Requester reply on `waiting_requester` is T10 (S6 BR12). BR18: the IT roles read files in their scope. Forward note S6: resolved |
+| 10 | `docs/modules/ticket/reply/api.md` | Gate of every endpoint, Endpoints, shapes | The read, the post, and the link move to the reader gate. The deletes keep the Requester gate. An item names `kind` |
+| 11 | `docs/modules/ticket/reply/flow.md` | Validator, post sequence | The rows `reply` and `remove` of S6 flow.md. The answer branch |
+| 12 | `docs/modules/ticket/reply/data.md` | Models, Enums, Delete strategy | `TicketReply.kind`, `TicketReplyKind`, the two CHECKs |
+| 13 | `docs/modules/ticket/assignment/README.md` | BR22, AB18, Non-goals | The reader gate admits the IT Staff with an assignee scope. The S6 non-goals are built |
+| 14 | `docs/modules/ticket/assignment/api.md`, `ui.md` | Gates, queue item, row menu | Reader gate with three roles. The queue item gains `target_mark` and `close_allowed_at`; the row menu gains "Tutup Tiket" |
+| 15 | `docs/modules/ticket/assignment/flow.md` | Validator | Point to S6 flow.md for the actor kinds and the S6 rows |
+| 16 | `docs/modules/department/ui.md` | Menu, Dashboard | The IT Staff home page `/` redirects to `/ticket/worklist`. The entry "Antrean Saya" for a session with the IT Staff key |
+| 17 | `docs/modules/README.md` | Table row `ticket` | Add to the purpose: "work and close by the IT Staff (S6)". Add the link `ticket/work/` |
+| 18 | `docs/product-context.md` | Domain Vocabulary | Add the terms of A1 ("Antrean Saya", "Mulai Proses", "Minta Info", "Tandai Selesai", "Masih Bermasalah", "Tutup Tiket", "Lewat target", "Tepat waktu", "Perlu tanggapan Anda", "Respons pertama") and "masa tenggang" (5 working days, Q1) |
+| 19 | `docs/architecture/README.md` | ADR index | Add the row "0016 Ticket work and close" (Proposed, then Accepted at the start bundle). Note in the 0015 row: "Amended by 0016 (working-day count)". The text of 0015 stays as approved |
+| 20 | `docs/prd/README.md` | Feature row of S6 | The session that talks to the user writes the status |
+
 ## Coverage
 
 | # | Category | Status | Source or gap |
@@ -375,6 +436,23 @@ Questions for `ARC` (design tasks, not user questions):
 3. Decide the endpoint of the answer (T10): a reply on `waiting_requester`, or a separate action.
 4. Widen the reader gate to the IT Staff with a scope by assignee, and define the "worker" check (BR4).
 5. Name every change to the locked S2, S3, and S5 contracts (H06), and add the working-day count to ADR 0015 or a new ADR.
+
+### ARC design note (2026-12-16, `ARC` Mikael, `feature-design` step 6 part B)
+
+Files: `api.md`, `data.md`, `flow.md`, `SOP decisions`, `Delta to module-level docs`, this note, and ADR 0016. The DESIGN review (step 7) and the plan are next.
+
+Approach: S6 reuses the S2 write shape, the S3 post flow, and the S5 validator key. It adds the actor kind as a validator input, a kind on the thread, four time columns, and the working-day count. Answers to the SA questions: 1 one thread with `kind` (ADR 0016 decision 2); 2 the mark is computed at the read and the grace moment is stored at the resolve (decisions 5, 6); 3 the answer is the reply post (decision 3); 4 the reader gate admits the IT Staff with an assignee scope, and the worker is the assignee with a real IT Staff key (decisions 1, 7); 5 the contract changes are in `api.md` → Contract changes, and the working-day count is in ADR 0016.
+
+Self-review of part B, run on the files at this commit:
+
+- [x] Permission keys (none), delete strategy, and contract compatibility are decided (`SOP decisions`).
+- [x] The Consumer rule holds. Every new endpoint of `api.md` names its `ui.md` consumer. Every `ui.md` data name (`target_mark`, `first_responded_at`, `resolved_at`, `close_allowed_at`, `solution`, `kind`, `tab`) has a source in `api.md`.
+- [x] `SOP decisions` lists every choice with its rule ID.
+- [x] The design part of the `module-documentation` checklist: no Zod fields or column types copied; the matrix has no empty cell; `data.md` has the `Normalization` table, the `Reference check`, and the writers table.
+- [x] L137: the grep of `scripts/`, seeds, and fixtures found no writer of the new columns. The fixtures of S2, S3, and S5 that set `waiting_requester` or `resolved` are named in `data.md` → Reference check.
+- [x] L062: the module docs name rules and contracts. Error tables per endpoint and per-AC test lists go to the plan.
+
+Open items for the plan (not user questions): the migration `ticket_work_close` by `--create-only` with hand SQL; the `EXPLAIN` of the worklist and the "Tiket Saya" order; the change of the S2, S3, and S5 tests that fix the old behavior; the grep of the web narrowings of `TICKET_ACTIONS` and `TICKET_CHANGE_TYPE` (L115); the update of `apps/api/docs/ERROR_HANDLING.md`, `apps/api/docs/DATABASE.md`, and the Postman collection.
 
 ## Open questions
 

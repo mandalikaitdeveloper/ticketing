@@ -1,0 +1,176 @@
+# Ticket work and close — Flows
+
+Rules: [README](README.md). Data: [data.md](data.md). Endpoints: [api.md](api.md). Screens: [ui.md](ui.md). Base flows: [`../flow.md`](../flow.md) (S2), [`../reply/flow.md`](../reply/flow.md) (S3), [`../assignment/flow.md`](../assignment/flow.md) (S5). Decision records: ADR 0013 (write shape, history, version), ADR 0014 (storage), ADR 0015 (working time, validator key), [ADR 0016](../../../architecture/0016-ticket-work-and-close.md) (worker check, thread kinds, grace period, mark).
+
+S6 adds six actions to the one validator and to the one write shape of S2. Three of them post text and files through the S3 post flow. It adds no queue, no job, and no call to another feature's service.
+
+## Status lifecycle
+
+```mermaid
+stateDiagram-v2
+    new_assigned --> in_progress: start, T7 (worker)
+    in_progress --> waiting_requester: request info, T9 (worker)
+    waiting_requester --> in_progress: answer, T10 (Requester reply)
+    in_progress --> resolved: resolve, T12 (worker)
+    resolved --> in_progress: still broken, T13 (Requester)
+    resolved --> closed: close, T14 (worker or IT Admin, after the grace period)
+    closed --> [*]
+```
+
+`new_assigned` comes from S5. T11 and T15 are S10. A reply in `new`, `in_progress`, or `waiting_requester` keeps the status, except the answer (T10).
+
+| Action | Code | From | To | Who (actor kind) | Guard | Side effects | Status |
+|---|---|---|---|---|---|---|---|
+| start | T7 | `new`, assigned | `in_progress` | worker | the version matches | one `started` change, version +1, activity log `UPDATE` | planned |
+| request_info | T9 | `in_progress`, assigned | `waiting_requester` | worker | the version matches; text 1 to 2000; files as S3 | one `question` entry with its files; `waiting_since` = now; `first_responded_at` if null; one `info_requested` change, version +1; activity log `UPDATE` | planned |
+| answer | T10 | `waiting_requester` | `in_progress` | Requester (owner) through the reply post | as the S3 reply | one `reply` entry; `target_at` moved; `waiting_since` null; one `answered` change (not `replied`), version +1; activity log `CREATE` (the reply) | planned |
+| resolve | T12 | `in_progress`, assigned | `resolved` | worker | the version matches; text; files | one `solution` entry; `resolved_at` = now; `close_allowed_at` = now + 5 working days; `first_responded_at` if null; one `resolved` change, version +1; activity log `UPDATE` | planned |
+| reopen | T13 | `resolved` | `in_progress` | Requester (owner) | the version matches; text; files | one `explanation` entry; `resolved_at` and `close_allowed_at` null; one `reopened` change, version +1; activity log `UPDATE` | planned |
+| close | T14 | `resolved` | `closed` | worker or IT Admin | the version matches; now ≥ `close_allowed_at` | one `closed` change, version +1; activity log `UPDATE` | planned |
+| reply (changed S3) | – | `new`, `in_progress`, `waiting_requester` | same (except T10) | Requester (owner), worker, IT Admin | as S3 | one `reply` entry with `sender_role` = the derived role; for an IT sender `first_responded_at` if null; one `replied` change, version +1 | planned |
+
+## Validator
+
+| Item | Decision |
+|---|---|
+| Key | `(status, assigned)` of ADR 0015, plus the actor kind of the caller. ADR 0016 adds the actor kind as an input, because the worker is defined by the assignment and not by the role (user Q2) |
+| Actor kinds | `requester` (the requester of the ticket, role Requester), `worker` (the assignee, holding a real IT Staff key at the request, role IT Staff or IT Admin), `it_admin` (role IT Admin). A person can be `worker` and `it_admin` at once: an IT Admin who is the assignee. The service passes the set of kinds |
+| Output | `transition(action, state, kinds)` returns the end status or throws. `allowedActions(state, kinds)` returns the actions of the table for the viewer |
+| Time guard | The grace period is not in the table: it reads the clock. The close service checks it after the validator (Order of checks) |
+| Web | The web never copies the table (FA01). It reads `allowed_actions`, `version`, and `close_allowed_at` |
+
+| Action | From status | Assignment | To | Actor kind | Added by |
+|---|---|---|---|---|---|
+| start | `new` | assigned | `in_progress` | worker | S6 |
+| request_info | `in_progress` | assigned | `waiting_requester` | worker | S6 |
+| resolve | `in_progress` | assigned | `resolved` | worker | S6 |
+| reopen | `resolved` | assigned | `in_progress` | requester | S6 |
+| close | `resolved` | assigned | `closed` | worker, it_admin | S6 |
+| reply | `new`, `in_progress`, `waiting_requester` | any | same, or `in_progress` from `waiting_requester` for the requester | requester, worker, it_admin | S3 (`new`, requester), widened by S6 |
+| remove | `new`, `in_progress`, `waiting_requester` | any | same | requester, own `reply` items only. An own entry of another kind (an explanation) gives 409 `INVALID_STATUS_TRANSITION`; an item of another sender gives 404 (S3) | S3, kind guard by S6 |
+
+The S2 and S5 rows keep their meaning. Any pair that the table does not list gives 409. `allowed_actions` holds `close` for a `resolved` ticket when the viewer is a worker or an IT Admin, also before `close_allowed_at`. The web shows it disabled until then (ui.md).
+
+## Access gate and scope
+
+The chains are in [api.md](api.md) → Gates. The service rules:
+
+- The role comes from the session snapshot at each request (S1 BR2).
+- "Holds a real IT Staff key" reads the key list of the session. The `is_system` bypass of `requirePerm` does not count as a key. This is the only place where the service reads a key and not the role. It is named `holdsItStaffKey(session)` and lives beside `requireRole` in the middleware layer, because S7 needs it for the menu counter.
+- The scope of a read: the Requester gets `requester_id = person`; the IT Staff role gets `assignee_id = person`; the IT Admin role gets no condition. Out of scope gives 404 `TICKET_NOT_FOUND`, the same as a missing number (BR3, AB1).
+- A worker action by an IT Admin who is not the assignee: the ticket is in the IT Admin scope, so 403. By an IT Staff who is not the assignee: the ticket is out of scope, so 404 (BR4).
+- After a reassign, the scope of the old assignee no longer holds the ticket. The next request gets 404 (AB3).
+
+## Order of checks inside the service
+
+The S2 order holds: scope, replay, version, validator, field rules, write. S6 fills it as follows:
+
+| Order | Check | Code | Applies to |
+|---|---|---|---|
+| 1 | The ticket exists in the scope of the viewer | 404 `TICKET_NOT_FOUND` | every S6 read and write |
+| 2 | The actor kind of the action is in the kinds of the caller (an IT Admin who is not the worker on a worker action) | 403 | start, request-info, resolve |
+| 3 | Replay: the same sender and key, the same hash and kind, the same ticket (S3 rule) | 200 replayed, or 409 `IDEMPOTENCY_CONFLICT` | request-info, resolve, reopen, reply |
+| 4 | The request version equals the stored version | 409 `STALE_VERSION` | every S6 write |
+| 5 | The validator allows the action for `(status, assigned)` and the kinds | 409 `INVALID_STATUS_TRANSITION` | every S6 write |
+| 6 | Now ≥ `close_allowed_at` | 409 `GRACE_PERIOD_ACTIVE` | close |
+| 7 | Files: count, size, kind from the bytes (S3) | 422 | request-info, resolve, reopen, reply |
+| 8 | The write | 200 | every S6 write |
+
+Checks 1 to 6 run again after the row lock, in the same order, as in S3. The reads before the lock are fast paths only. Step 7 runs before the first object reaches the storage (S3 rule).
+
+## Write shape
+
+Every S6 write is one transaction of the shape in ADR 0013 decision 2: lock the ticket row with `SELECT ... FOR UPDATE` (D14), run the checks, write the ticket with `version + 1` (D08), insert the entry and its file rows (text actions), insert one history row, commit. The activity log call comes after the commit (R002, R011). The text actions follow the S3 post sequence for the storage: the objects are put after the checks and before the transaction, and a failed transaction queues the objects for the S3 cleanup (ADR 0014).
+
+`first_responded_at` is set with a conditional write in the same statement (`COALESCE(first_responded_at, now)`), so a race cannot set it twice. `close_allowed_at` comes from `addWorkingDays(now, 5)` of `src/lib/working-time.ts` (ADR 0016).
+
+```mermaid
+sequenceDiagram
+    actor U as Worker
+    participant W as apps/web
+    participant A as apps/api
+    participant S as Storage (S3)
+    participant DB as PostgreSQL
+    U->>W: Tandai Selesai (text, files)
+    W->>A: multipart POST /tickets/:number/resolve (body, files, version, key)
+    A->>A: gate, schema, file shape
+    A->>DB: read ticket in scope, replay lookup (fast path)
+    A->>S: put objects (after the checks)
+    A->>DB: BEGIN, SELECT ticket FOR UPDATE
+    A->>A: scope, kinds, replay, version, validator
+    A->>DB: insert solution entry and files, update ticket (status, resolved_at, close_allowed_at, first_responded_at, version + 1), insert change resolved
+    A->>DB: COMMIT
+    A->>A: activity log UPDATE
+    A-->>W: 200 detail, replayed false
+```
+
+## Answer (T10) inside the reply post
+
+The S3 reply post gets one branch. After the checks, when the sender is the Requester and the status is `waiting_requester`:
+
+1. `wait = now - waiting_since` (exact time).
+2. `target_at = shiftTarget(target_at, wait)` of `src/lib/working-time.ts`: add `wait`, then move a result on a non-working day of Asia/Jakarta to the next working day at the same time of day (BR13). The default predicate is Monday to Friday; S8 passes the holidays.
+3. The update sets the status `in_progress`, the new `target_at`, `waiting_since` null, and `version + 1`.
+4. The change row is `answered` with `before` `{ status, target_at }` and `after` `{ status, target_at, reply_id, attachments }`.
+
+An IT reply on `waiting_requester`, and a Requester reply on another status, run the S3 path with a `replied` change (BR12, BR14).
+
+## Lateness mark
+
+`targetMark(ticket, now)` is a pure function in the ticket module. It runs at each read of a detail or a list row. No column, no job (ADR 0016).
+
+| Status | Rule | Result |
+|---|---|---|
+| `new` with an assignee, `in_progress` | `now > target_at` | `overdue`, else null |
+| `waiting_requester` | never late (BR23) | null |
+| `resolved`, `closed` with `resolved_at` | `resolved_at <= target_at` | `on_time`, else `overdue` |
+| `closed` without `resolved_at` (S10), `new` without an assignee, `rejected`, `cancelled` | – | null |
+
+The `now` of a list read is one value for the whole page. The service takes the clock as an argument, so a test freezes it (AC56).
+
+## History rows
+
+New `type` values and their shapes. A row holds only the changed fields, as in S2.
+
+| `type` | `before` | `after` |
+|---|---|---|
+| `started` | `{ "status": "new" }` | `{ "status": "in_progress" }` |
+| `info_requested` | `{ "status": "in_progress" }` | `{ "status": "waiting_requester", "reply_id", "attachments": <count> }` |
+| `answered` | `{ "status": "waiting_requester", "target_at" }` | `{ "status": "in_progress", "target_at", "reply_id", "attachments": <count> }` |
+| `resolved` | `{ "status": "in_progress" }` | `{ "status": "resolved", "reply_id", "attachments": <count>, "close_allowed_at" }` |
+| `reopened` | `{ "status": "resolved" }` | `{ "status": "in_progress", "reply_id", "attachments": <count> }` |
+| `closed` | `{ "status": "resolved" }` | `{ "status": "closed" }` |
+
+The text of a question, a solution, or an explanation is not copied into the history: the thread entry holds it, and `reply_id` points to it. The times are ISO 8601 UTC strings. Nobody updates or deletes a row (S17).
+
+## Idempotency
+
+The three text actions and the reply post carry `idempotency_key` and follow the S3 record: the unique index `(sender_id, idempotency_key)` on `ticket_replies`, and a hash of the text, the files, the ticket number, and the kind. A replay answers 200 with `replayed: true` and the ticket as it is now. Start and close carry no key: a replay carries the old version and gets 409 `STALE_VERSION` (S5 rule).
+
+## Lists
+
+| List | Query | Note |
+|---|---|---|
+| worklist | `assignee_id = person AND status IN (<tab statuses>)`, optional `search`, `status`, `priority`; order per tab (api.md) | One page of rows, then the mark for each row from the same `now`. `allowed_actions` per row from the validator with the kinds of the caller |
+| "Tiket Saya" (S2, changed) | the S2 filter; order `(status = 'waiting_requester') DESC, updated_at DESC, number DESC` | Prisma cannot order by an expression. The service uses a tagged `$queryRaw` for the ordered numbers of the page, then one `findMany` by those numbers (D09, no query per row). The plan may pick two queries (waiting group, then the rest) when the count arithmetic is simpler |
+| S5 queue (changed) | unchanged | adds the mark and `close_allowed_at` per row |
+
+## Web flow
+
+| Case | Decision |
+|---|---|
+| 409 on any S6 action | The toast of ui.md → Forms, the dialog closes, the detail and the list reload. `GRACE_PERIOD_ACTIVE` names the time in the toast |
+| After an action | The detail, the thread, the history, "Antrean Saya", "Penugasan Tiket", and "Tiket Saya" queries are invalidated |
+| Text dialogs | One `idempotency_key` per dialog open, new after a success. A retry after a cut line reuses it (S3) |
+| Close button | Disabled while now < `close_allowed_at`. The web compares only for the display |
+
+## Jobs and cross-module calls
+
+S6 has no queue and no job.
+
+| Name | Kind | Detail | Status |
+|---|---|---|---|
+| Working time | `src/lib/working-time.ts` | Adds `addWorkingDays(from, days, isWorkingDay?)` and `shiftTarget(target, waitMs, isWorkingDay?)` beside `proposeTarget`. The step "move to the next working day at the same time" is shared by `proposeTarget` and `shiftTarget` (ADR 0016) | planned |
+| Real-key check | middleware helper | `holdsItStaffKey(session)` | planned |
+| Storage | S3 module | The text actions reuse the S3 put, the cleanup queue, and the link flow (ADR 0014) | planned |
+| Sidebar and home redirect | web | "Antrean Saya" for a session with the IT Staff key; the IT Staff home redirect to `/ticket/worklist` | planned |
