@@ -9,7 +9,7 @@ import {
     listCategories,
     updateCategory,
 } from "../../modules/application/category/category.service.js";
-import { getTicket, listCategories as listFormOptions } from "../../modules/application/ticket/ticket.service.js";
+import { editTicket, getTicket, listCategories as listFormOptions } from "../../modules/application/ticket/ticket.service.js";
 import { resetDatabase } from "../setup.js";
 import { cleanupTickets, createPerson, insertTicket, insertChange } from "../ticket/ticket.fixture.js";
 
@@ -242,6 +242,20 @@ describe("deactivateCategory and activateCategory", () => {
         const options = await listFormOptions(requester.sub);
         expect(options.items.map((item) => item.name)).not.toContain("Jaringan");
         expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).category_id).toBe(jaringan.id);
+        // The ticket still shows the inactive category, and the edit of the Requester keeps it as the current category (S2 A7).
+        expect((await getTicket(requester.sub, ticket.number)).category).toEqual({ id: jaringan.id, name: "Jaringan", is_active: false });
+        const edited = await editTicket(requester.sub, ticket.number, {
+            title: "Printer lantai 3 mati", type: "incident", category_id: jaringan.id, description: "Fixture description", version: 1,
+        });
+        expect(edited.changed).toBe(true);
+        expect(edited.ticket.category.id).toBe(jaringan.id);
+        // Another inactive category is not an option for the edit.
+        const other = await byName("Aplikasi");
+        await deactivateCategory(other.id);
+        const refused = await failure(() => editTicket(requester.sub, ticket.number, {
+            title: "Printer lantai 3 mati", type: "incident", category_id: other.id, description: "Fixture description", version: 2,
+        }));
+        expect(refused).toMatchObject({ statusCode: 422 });
     });
 
     test("AC13: the last active category gives 409 CATEGORY_LAST_ACTIVE", async () => {

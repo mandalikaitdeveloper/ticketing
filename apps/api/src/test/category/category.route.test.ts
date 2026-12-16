@@ -344,8 +344,13 @@ describe("no delete route and the activity log", () => {
         expect(await logRows("CREATE")).toHaveLength(1);
         const updates = await logRows("UPDATE");
         expect(updates).toHaveLength(4);
-        expect((await logRows("CREATE"))[0]!.description).toContain("Printer");
-        expect(updates[0]!.description).toContain("Printer baru");
+        expect((await logRows("CREATE"))[0]!.description).toBe("Tambah kategori Printer (urutan 6)");
+        expect(updates.map((row) => row.description)).toEqual([
+            "Ubah kategori Printer (urutan 6) menjadi Printer baru (urutan 6)",
+            "Nonaktifkan kategori Printer baru",
+            "Aktifkan kategori Printer baru",
+            "Ubah kategori Printer baru (urutan 6) menjadi Printer baru (urutan 50)",
+        ]);
     });
 
     // S26, L139, E04: a control character in a name is refused with 422, so no log line can be forged and a NUL byte never reaches Postgres (it gave a 500).

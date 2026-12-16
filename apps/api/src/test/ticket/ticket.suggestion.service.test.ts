@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import prisma from "../../config/prisma.js";
 import { logger } from "../../lib/logger.js";
+import { addHolidays } from "../../modules/application/holiday/holiday.service.js";
 import { ResponseTicketTargetSuggestionSchema } from "../../modules/application/ticket/ticket.schema.js";
 import { suggestTarget } from "../../modules/application/ticket/ticket.service.js";
 import { cleanupTickets, createPerson, insertTicket, seedCategory, type TestPerson } from "./ticket.fixture.js";
@@ -159,9 +160,14 @@ describe("suggestTarget: holidays (S8)", () => {
         const stored = wib("2026-12-25T10:00:00");
         const ticket = await insertTicket(rina, category, { assignee_id: staff.person.id, priority: "low", target_at: stored });
 
-        await holiday("2026-12-24");
-        await holiday("2026-12-25");
+        // The add goes through the holiday service, as the IT Admin does it. The date window follows the fixed `now` (N6).
+        const now = wib("2026-12-23T10:00:00");
+        const added = await addHolidays({ start_date: "2026-12-24", end_date: "2026-12-25", name: "Cuti Natal" }, now);
+        // A new proposal for the same ticket skips the holidays; the stored target of the ticket does not move (BR10).
+        const proposal = await suggestTarget(admin.sub, ticket.number, { priority: "low" }, now);
 
+        expect(added.items).toHaveLength(2);
+        expect(proposal.suggested_at).toEqual(wib("2026-12-28T10:00:00"));
         expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).target_at).toEqual(stored);
     });
 
