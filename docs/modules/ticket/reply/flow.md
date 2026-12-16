@@ -60,7 +60,7 @@ The order inside the service is fixed for every route: the person row (403), the
 | 7 | Each file: size, not empty, content kind | 413 or 422 | create, reply |
 | 8 | The write, with the storage calls around it | 200, 201 | all |
 
-Which 409 wins: `STALE_VERSION`, as in S2. A refused file is a field rule, so it comes after the two 409 checks (S2 order: ownership, version, validator, fields). A refused file is found before any object reaches the storage (step 7 runs before the first `putObject`). The transaction repeats steps 2, 4, and 5 under the lock.
+Which 409 wins: `STALE_VERSION`, as in S2. A refused file is a field rule, so it comes after the two 409 checks (S2 order: ownership, version, validator, fields). A refused file is found before any object reaches the storage (step 7 runs before the first `putObject`). The reads before the lock are fast paths only. Inside the transaction, after the lock on the ticket row (scoped by the requester), the order is fixed and the same for every write: scope and item ownership (check 2), the replay lookup within that ticket (check 3), the version (check 4), the validator (check 5), then the write.
 
 ## Post (create with files, and reply)
 
@@ -87,8 +87,9 @@ sequenceDiagram
         A->>A: check each file (size, not empty, kind)
         A->>S: put each file under a random key
         A->>DB: BEGIN, lock the ticket row
-        A->>DB: read the reply by (person, K) again
-        A->>DB: check version and validator again
+        A->>DB: re-check scope (ticket scoped by the requester)
+        A->>DB: read the reply by (person, K) within that ticket
+        A->>DB: check version, then validator
         A->>DB: insert reply and file rows, ticket version + 1, change replied
         A->>DB: COMMIT
         A->>A: logActivity CREATE
@@ -103,7 +104,7 @@ Steps and decisions:
 3. For a reply, the scope check (404) runs before the replay read, and the replay matches only a stored reply of the same ticket. The same key and body sent on another ticket of the same person gives 409, and no reply on the second ticket (AC66, AB27). The replay check runs before the version check (BR10). A retry after a success carries the old version and must get 200, not 409.
 4. Step 7 of the order reads the bytes in memory. The body limit bounds them to 16 MiB. Kind detection reads the signature (PDF, JPEG, PNG) or checks UTF-8 without a NUL byte (TXT, A10). The kind decides the stored type and the extension of the key. The declared type and the extension of the name are never used (BR13).
 5. The objects go to the storage before the transaction, one after another or at most 3 at a time (C05). No storage call runs inside the transaction (D03). A storage failure deletes the objects already stored and answers 502 `STORAGE_ERROR`. No row exists (BR12). If that delete fails, step 8 applies: the cleanup job or the sweep removes the object later.
-6. The transaction locks the ticket row (`SELECT ... FOR UPDATE` scoped by the requester, D14), repeats the replay read, the version check, and the validator, then writes. The reply takes `version = ticket.version + 1`. The ticket update raises the version and `updated_at`, so the ticket moves to the top of the list (BR11).
+6. The transaction locks the ticket row (`SELECT ... FOR UPDATE` scoped by the requester, D14), then runs the checks again in the fixed order: scope, the replay lookup within that ticket, the version, and the validator. Then it writes. The reply takes `version = ticket.version + 1`. The ticket update raises the version and `updated_at`, so the ticket moves to the top of the list (BR11).
 7. A replay found inside the transaction ends it with no write. The service then deletes the objects of this request and answers as a replay. A parallel replay that reaches the insert raises P2002 on `(sender_id, idempotency_key)`. The service catches it outside the transaction, deletes its objects, and answers as a replay: read, compare the hash, answer 200 or 409 (E03).
 8. Any error after the first `putObject`, and every lost replay of steps 6 and 7, deletes the objects of this request. When an object delete fails, the service inserts one `storage_cleanup` row (reason `orphan_upload`) for its key, in its own short write, and logs the key and never a name or a text (BR21). The cleanup job removes the object later. The error is thrown again.
    A crash between `putObject` and the transaction leaves an object with no row and no inventory row. The daily sweep of the cleanup job finds it (Cleanup job).
@@ -137,6 +138,7 @@ sequenceDiagram
     alt no ticket, no item of this ticket, or the item is not the caller's
         A-->>A: 404 (code of the item)
     end
+    A->>A: the order after the lock: scope and item ownership, then version, then validator
     A->>A: version equal? else 409 STALE_VERSION
     A->>A: transition(remove, status), else 409 INVALID_STATUS_TRANSITION
     alt item already deleted
