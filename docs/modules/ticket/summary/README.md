@@ -312,7 +312,7 @@ Written by `ARC`, 2026-12-16. Each row names the rule ID of the choice.
 | Activity log | None: the reads write nothing | R002 | [api.md](api.md) → Endpoints |
 | Rate limit | The global limiter only; poll 60 s, none while hidden | S15 | [api.md](api.md) → Rate limit |
 | List mode | Fixed-size card rows; no paging, recorded in `ui.md` | FD04 | [ui.md](ui.md) → List loading mode |
-| Contract compatibility | Additive: 5 endpoints, 7 schemas, 1 index migration | H06 | [api.md](api.md) → Contract changes |
+| Contract compatibility | Additive: 5 endpoints, 6 schemas (the cards reuse the S12 query schema), 1 index migration | H06 | [api.md](api.md) → Contract changes |
 | Ownership with S12 | Own leaf `ticket/summary/`; no S12 file edited; first builder creates the page | A02 | [flow.md](flow.md) → Ownership with S12 |
 | Contract lock order | After S6 (locked); before or after S12 as the coordinator names | H07 | [flow.md](flow.md) → Contract lock check |
 | Decision record | ADR 0022 | – | ADR 0022 |

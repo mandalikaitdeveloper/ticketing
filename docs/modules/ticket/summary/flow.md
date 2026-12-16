@@ -123,6 +123,8 @@ At its lock `ARC` checks, on the branch that the coordinator names:
 
 When item 1 or 2 fails, `ARC` stops the lock and reopens the S7 design with the user. Items 3 and 4 change only the S7 task list.
 
+Result at the lock (2026-12-16, `ARC`, rebased on `origin/feature/s11-integration` `3ed4b81`): 1 pass (`schema.prisma` `Ticket`: `resolved_at`, `close_allowed_at`; migration `20261216170000_ticket_work_close`: CHECKs `tickets_resolved_pair`, `tickets_resolved_status`). 2 pass (`packages/shared/src/enums.ts`: `assigned`, `info_requested`, `answered`). 3: no index on `resolved_at`, so the S7 migration adds it. 4: S12 is locked (`0834487`); its paths are `/dashboard/late`, `/workload`, `/first-response`, none equal to an S7 path. The four S7 cards reuse the S12 `QueryTicketDashboardSchema`.
+
 ## Jobs and cross-module calls
 
 - No job, queue, or schedule. Nothing runs between requests (BR7).

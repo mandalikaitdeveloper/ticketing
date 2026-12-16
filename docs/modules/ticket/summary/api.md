@@ -11,7 +11,7 @@ S7 adds no permission key (S1 BR11).
 | Gate | Chain | Used by |
 |---|---|---|
 | Counter gate (new) | `authenticate`, `requireAnyPerm(ticketing:role:requester, ticketing:role:it-staff, ticketing:role:it-admin)`, `validate("query", QueryTicketCountersSchema)`, then the service. The service finds the person row by the session `sub` (403 when none exists, as S5) | `GET /counters` |
-| IT Admin gate (S5, S12) | `authenticate`, `requirePerm(ticketing:role:it-admin)`, `requireRole("it_admin")`, `validate("query", QueryTicketDashboardSummarySchema)`, then the service. No `bodyLimit`: a GET has no body | the four card endpoints |
+| IT Admin gate (S5, S12) | `authenticate`, `requirePerm(ticketing:role:it-admin)`, `requireRole("it_admin")`, `validate("query", QueryTicketDashboardSchema)` (the S12 schema, reused), then the service. No `bodyLimit`: a GET has no body | the four card endpoints |
 
 An `is_system` account passes both gates: `requirePerm` and `requireAnyPerm` let it pass, and its derived role is IT Admin (S1 BR14). The counter gate has no `requireRole`, because every role reads it; the service derives the counters from the role and the key list (flow.md → Counter scope). A person with no role key gets 403 from `requireAnyPerm`.
 
@@ -37,7 +37,7 @@ No S7 endpoint writes. None writes the activity log (R002 covers POST, PUT, PATC
 | `GET /dashboard/category-counts` | query: none | `items`: each `category` (`id`, `name`, `is_active`), `count`; `total`; `generated_at` |
 | `GET /dashboard/resolution-time` | query: none | `overall` (`average_minutes`, `ticket_count`); `by_priority`: exactly 3, in the order `high`, `medium`, `low`, each `priority`, `average_minutes`, `ticket_count`; `period_start`; `generated_at` |
 
-- `QueryTicketCountersSchema` and `QueryTicketDashboardSummarySchema` are strict empty objects. Any parameter gives 422 (AB2, AC13).
+- `QueryTicketCountersSchema` (new) and `QueryTicketDashboardSchema` (S12, `packages/shared/src/ticket/dashboard/dashboard.schema.ts`, reused for the four cards) are strict empty objects. Any parameter gives 422 (AB2, AC13).
 - A counter is null when the viewer does not see its entry (BR8, flow.md → Counter scope). The keys never change, so the strict answer has one shape for every role.
 - Every answer schema is `.strict()` and is a DTO mapped from rows (H04). No answer holds a person, a ticket number, a title, a requester, or an email (BR17, AB5).
 - `count`, `total`, and `ticket_count` are whole numbers, 0 or more. In each count card, the sum of `count` equals `total` (BR11 to BR13).
@@ -68,5 +68,5 @@ No S7 route skips the global limiter (S15, S2 BR31). The counter poll costs one 
 
 | Date | Change | Breaking (H06) | Plan |
 |---|---|---|---|
-| 2026-12-16 | Add 5 endpoints under `/api/app/tickets` (`/counters` and four under `/dashboard/`), 2 query schemas, and 5 answer schemas with their DTOs | no (additive) | planned (`docs/plans/2026-12-16-ticket-dashboard.md`) |
+| 2026-12-16 | Add 5 endpoints under `/api/app/tickets` (`/counters` and four under `/dashboard/`), 1 query schema (the cards reuse the S12 `QueryTicketDashboardSchema`), and 5 answer schemas with their DTOs | no (additive) | planned (`docs/plans/2026-12-16-ticket-dashboard.md`) |
 | 2026-12-16 | Migration `ticket_dashboard`: index `tickets (resolved_at)` (data.md) | no (index only) | planned (`docs/plans/2026-12-16-ticket-dashboard.md`) |
