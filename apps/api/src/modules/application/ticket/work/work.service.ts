@@ -11,6 +11,7 @@ import {
 } from "../internal/attachment.shared.js";
 import { loadHolidayDates } from "../internal/holiday-window.shared.js";
 import { decideStored, findReplyByKey } from "../internal/reply-record.shared.js";
+import { notifyTicketEvent } from "../notification/notification.service.js";
 import type { RequestTicketReplyDTO } from "../reply/reply.schema.js";
 import { DETAIL_SELECT, TX_OPTIONS, readerScope, requirePerson, searchFilter, staleVersion, ticketNotFound, toTicketDetail } from "../ticket.service.js";
 import { actorKindsOf, allowedActions, replyRequestHash, targetMark, transition, type ActorKind, type SessionActor, type WorkAction } from "../ticket.utils.js";
@@ -177,6 +178,10 @@ export async function startTicket(
                 before: { status: current.status }, after: { status },
             },
         });
+        await notifyTicketEvent(tx, {
+            type: "work_started", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: role,
+            requester_id: current.requester_id, assignee_id: current.assignee_id,
+        });
         return answerOf(updated, person.id, session, now);
     }, TX_OPTIONS);
 }
@@ -218,6 +223,10 @@ export async function closeTicket(
                 before: { status: current.status }, after: { status },
             },
         });
+        await notifyTicketEvent(tx, {
+            type: "ticket_closed", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: role,
+            requester_id: current.requester_id, assignee_id: current.assignee_id,
+        });
         return answerOf(updated, person.id, session, now);
     }, TX_OPTIONS);
 }
@@ -231,13 +240,15 @@ type TextActionSpec = {
     kind: "question" | "solution" | "explanation";
     /** The history type. */
     change: "info_requested" | "resolved" | "reopened";
+    /** The notification type of the event (flow.md → Writers). */
+    event: "info_requested" | "ticket_resolved" | "ticket_reopened";
     /** The actor kind that runs the action. */
     actor: ActorKind;
 };
 
-const REQUEST_INFO: TextActionSpec = { action: "request_info", kind: "question", change: "info_requested", actor: "worker" };
-const RESOLVE: TextActionSpec = { action: "resolve", kind: "solution", change: "resolved", actor: "worker" };
-const REOPEN: TextActionSpec = { action: "reopen", kind: "explanation", change: "reopened", actor: "requester" };
+const REQUEST_INFO: TextActionSpec = { action: "request_info", kind: "question", change: "info_requested", event: "info_requested", actor: "worker" };
+const RESOLVE: TextActionSpec = { action: "resolve", kind: "solution", change: "resolved", event: "ticket_resolved", actor: "worker" };
+const REOPEN: TextActionSpec = { action: "reopen", kind: "explanation", change: "reopened", event: "ticket_reopened", actor: "requester" };
 
 /** The gate of the service: the worker actions need the real IT Staff key (AB17); reopen needs the Requester role (AC22). */
 function assertSession(spec: TextActionSpec, session: WorkSession): TicketingRole {
@@ -345,6 +356,11 @@ async function postTextAction(
                         ...(closeAllowedAt === null ? {} : { close_allowed_at: closeAllowedAt.toISOString() }),
                     },
                 },
+            });
+            // One event for each action (A4): request info writes `info_requested` only, never also `it_replied`.
+            await notifyTicketEvent(tx, {
+                type: spec.event, ticket_number: number, version: nextVersion, actor_id: person.id, actor_role: role,
+                requester_id: current.requester_id, assignee_id: current.assignee_id,
             });
             return withFlag(answerOf(updated, person.id, session, now), false);
         }, TX_OPTIONS);
