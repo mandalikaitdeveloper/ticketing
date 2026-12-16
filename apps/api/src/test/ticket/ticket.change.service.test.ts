@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { TICKET_STATUS } from "@ticketing/shared/enums";
 import prisma from "../../config/prisma.js";
 import { ResponseTicketSchema, type RequestTicketEditDTO } from "../../modules/application/ticket/ticket.schema.js";
-import { cancelTicket, editTicket } from "../../modules/application/ticket/ticket.service.js";
+import { cancelTicket, editTicket, getTicket } from "../../modules/application/ticket/ticket.service.js";
 import {
     cleanupTickets, createCategory, createPerson, insertTicket, lockWaiters, seedCategory, waitUntil, withFailingChangeInsert,
     type TestPerson,
@@ -274,6 +274,56 @@ describe("the status of the ticket decides the action (AC35)", () => {
             expect((await stored(forEdit.number)).title).toBe("Fixture ticket");
             expect((await stored(forCancel.number)).status).toBe(status);
         }
+    });
+});
+
+describe("the guard no assignee on edit and cancel (S5 T11, BR17)", () => {
+    test("AC54: an edit of an assigned new ticket gives 409 INVALID_STATUS_TRANSITION and nothing changes", async () => {
+        const staff = await createPerson(PREFIX, "staff", { name: "Staff" });
+        const ticket = await insertTicket(rina, category, { assignee_id: staff.person.id, version: 2 });
+
+        await expect(editTicket(rina.sub, ticket.number, editBody({ title: "Edited", version: 2 })))
+            .rejects.toMatchObject({ statusCode: 409, code: "INVALID_STATUS_TRANSITION" });
+
+        expect(await stored(ticket.number)).toMatchObject({ title: "Fixture ticket", version: 2, status: "new" });
+        expect(await history(ticket.number)).toHaveLength(1);
+    });
+
+    test("AC55: a cancel of an assigned new ticket gives 409 INVALID_STATUS_TRANSITION and nothing changes", async () => {
+        const staff = await createPerson(PREFIX, "staff", { name: "Staff" });
+        const ticket = await insertTicket(rina, category, { assignee_id: staff.person.id, version: 2 });
+
+        await expect(cancelTicket(rina.sub, ticket.number, { version: 2 }))
+            .rejects.toMatchObject({ statusCode: 409, code: "INVALID_STATUS_TRANSITION" });
+
+        expect(await stored(ticket.number)).toMatchObject({ status: "new", version: 2 });
+    });
+
+    test("AC56: a stale version after the assignment gives STALE_VERSION, which wins over the status", async () => {
+        const staff = await createPerson(PREFIX, "staff", { name: "Staff" });
+        const ticket = await insertTicket(rina, category, { assignee_id: staff.person.id, version: 2 });
+
+        await expect(editTicket(rina.sub, ticket.number, editBody({ version: 1 }))).rejects.toMatchObject({ statusCode: 409, code: "STALE_VERSION" });
+        await expect(cancelTicket(rina.sub, ticket.number, { version: 1 })).rejects.toMatchObject({ statusCode: 409, code: "STALE_VERSION" });
+    });
+
+    test("AC58: an unassigned ticket edits and cancels as in S2", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const edited = await editTicket(rina.sub, ticket.number, editBody({ title: "Edited" }));
+        const cancelled = await cancelTicket(rina.sub, ticket.number, { version: 2 });
+
+        expect(edited.ticket).toMatchObject({ title: "Edited", version: 2, allowed_actions: ["edit", "cancel"] });
+        expect(cancelled).toMatchObject({ status: "cancelled", version: 3 });
+    });
+
+    test("BR17: the detail of an assigned new ticket lists no Requester action", async () => {
+        const staff = await createPerson(PREFIX, "staff", { name: "Staff" });
+        const ticket = await insertTicket(rina, category, { assignee_id: staff.person.id, version: 2 });
+
+        const detail = await getTicket(rina.sub, ticket.number);
+
+        expect(detail.allowed_actions).toEqual([]);
     });
 });
 

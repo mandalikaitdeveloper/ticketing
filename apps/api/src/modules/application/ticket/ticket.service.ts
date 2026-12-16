@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import type { TicketingRole } from "@ticketing/shared/rbac/roles";
 import prisma from "../../../config/prisma.js";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../../lib/errors.js";
 import { isPrismaUniqueErrorOn } from "../../../lib/prisma-errors.js";
@@ -50,8 +51,8 @@ function rejectReason(row: TicketDetailRow): string | null {
     return typeof reason === "string" ? reason : null;
 }
 
-/** The detail answer of one ticket, mapped field by field from the row (H04). */
-export function toTicketDetail(row: TicketDetailRow): ResponseTicketDTO {
+/** The detail answer of one ticket, mapped field by field from the row (H04). `role` is the viewer: it filters `allowed_actions`. */
+export function toTicketDetail(row: TicketDetailRow, role: TicketingRole | null): ResponseTicketDTO {
     return {
         number: row.number,
         title: row.title,
@@ -80,8 +81,8 @@ export function toTicketDetail(row: TicketDetailRow): ResponseTicketDTO {
         // S6 BR16 reads the latest solution entry.
         solution: null,
         version: row.version,
-        // S2 actions only (edit, cancel). Later slices add the actions of their endpoints.
-        allowed_actions: allowedActions(row.status),
+        // The S2 and S5 actions of the viewer role. Later slices add the actions of their endpoints.
+        allowed_actions: allowedActions({ status: row.status, assigned: row.assignee !== null }, role),
         // S3 reads the files of the create request.
         attachments: [],
         created_at: row.created_at,
@@ -112,7 +113,7 @@ async function findReplay(requesterId: string, key: string, hash: string): Promi
     if (found.request_hash !== hash) {
         throw new ConflictError("Kunci idempotensi sudah dipakai untuk permintaan lain", "IDEMPOTENCY_CONFLICT");
     }
-    return { ...toTicketDetail(found), replayed: true };
+    return { ...toTicketDetail(found, "requester"), replayed: true };
 }
 
 const ticketNotFound = () => new NotFoundError("Tiket tidak ditemukan", "TICKET_NOT_FOUND");
@@ -169,7 +170,7 @@ export async function getTicket(sub: string, number: number): Promise<ResponseTi
     const person = await requirePerson(sub);
     const row = await prisma.ticket.findFirst({ where: { number, requester_id: person.id }, select: DETAIL_SELECT });
     if (!row) throw ticketNotFound();
-    return toTicketDetail(row);
+    return toTicketDetail(row, "requester");
 }
 
 /** A JSON column holds an object for the rows of S2. Anything else reads as no value. */
@@ -229,7 +230,7 @@ async function lockOwnTicket(tx: Prisma.TransactionClient, number: number, reque
     return tx.ticket.findUniqueOrThrow({
         where: { number },
         select: {
-            version: true, status: true, title: true, description: true, type: true,
+            version: true, status: true, assignee_id: true, title: true, description: true, type: true,
             category: { select: { id: true, name: true } },
         },
     });
@@ -256,7 +257,7 @@ export async function editTicket(
     return prisma.$transaction(async (tx) => {
         const current = await lockOwnTicket(tx, number, person.id);
         if (current.version !== body.version) throw staleVersion();
-        transition("edit", current.status);
+        transition("edit", { status: current.status, assigned: current.assignee_id !== null });
 
         // The category may stay as it is, also when it is inactive now (A7). Another category must be active.
         const categoryChanged = next.category_id !== current.category.id;
@@ -277,7 +278,7 @@ export async function editTicket(
 
         if (Object.keys(after).length === 0) {
             const unchanged = await tx.ticket.findUniqueOrThrow({ where: { number }, select: DETAIL_SELECT });
-            return { ticket: toTicketDetail(unchanged), changed: false };
+            return { ticket: toTicketDetail(unchanged, "requester"), changed: false };
         }
 
         const updated = await tx.ticket.update({
@@ -294,7 +295,7 @@ export async function editTicket(
         await tx.ticketChange.create({
             data: { ticket_number: number, type: "edited", version: updated.version, actor_id: person.id, before, after },
         });
-        return { ticket: toTicketDetail(updated), changed: true };
+        return { ticket: toTicketDetail(updated, "requester"), changed: true };
     }, TX_OPTIONS);
 }
 
@@ -305,7 +306,7 @@ export async function cancelTicket(sub: string, number: number, body: RequestTic
     return prisma.$transaction(async (tx) => {
         const current = await lockOwnTicket(tx, number, person.id);
         if (current.version !== body.version) throw staleVersion();
-        const status = transition("cancel", current.status);
+        const status = transition("cancel", { status: current.status, assigned: current.assignee_id !== null });
 
         const updated = await tx.ticket.update({
             where: { number },
@@ -318,7 +319,7 @@ export async function cancelTicket(sub: string, number: number, body: RequestTic
                 before: { status: current.status }, after: { status },
             },
         });
-        return toTicketDetail(updated);
+        return toTicketDetail(updated, "requester");
     }, TX_OPTIONS);
 }
 
@@ -365,7 +366,7 @@ export async function createTicket(sub: string, body: RequestTicketCreateDTO): P
             });
             return ticket;
         }, TX_OPTIONS);
-        return { ...toTicketDetail(created), replayed: false };
+        return { ...toTicketDetail(created, "requester"), replayed: false };
     } catch (error) {
         // A parallel request with the same key won. Postgres cannot continue a transaction after P2002, so the
         // catch runs outside it. Read the winner, compare the hash, and answer 200 or 409 as in the fast path.
