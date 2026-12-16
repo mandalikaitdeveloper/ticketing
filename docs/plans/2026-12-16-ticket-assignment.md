@@ -171,3 +171,4 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | settings path | – | claude:claude-sonnet-5-5 | 6354451 → 2392b80 | check:workflow | 0 | ui.md and README: settings screen at `/ticket/target-default` (plan N10, parity) |
 | ledger ids | – | claude:claude-opus-5-5 | 2392b80 → dc80376 | check:workflow | 0 | plan rows point at 6354451; settings path row |
 | review PLAN r1 | – | codex:gpt-6-luna low | dc80376 | codex exec -s read-only | 0 | REVISE, 2 high 5 medium 1 low: F3, F5, F8 accepted, F4 clarified (f893100); F1, F2, F6, F7 rejected with evidence |
+| review PLAN r2 | – | codex:gpt-6-luna low | 6a4b025 | codex exec -s read-only | 0 | REVISE, 2 high accepted as clarifications (run scope and hand-off; S5-only RED after the S3 rebase), fixed in a858d35 |
