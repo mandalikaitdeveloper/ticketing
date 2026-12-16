@@ -125,7 +125,7 @@ from the application before you edit code:
 Ask which business rule is correct before changing either screen when their values disagree (L149).
 
 Stop and change the tier when the fix needs:
-a Prisma migration, an `@drp/shared` contract change, a new permission key, an auth change,
+a Prisma migration, an `@ticketing/shared` contract change, a new permission key, an auth change,
 cross-module behavior, a destructive data change, or a business rule decision. Then follow
 `docs/ai-development-flow.md` §2.0 rule 4 on the same branch: `start-feature` step 4,
 `feature-discovery`, `feature-design` (Full: the module docs; Standard: the docs delta), then

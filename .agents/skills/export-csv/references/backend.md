@@ -1,8 +1,8 @@
 # Export CSV — Backend
 
 Rules: S01, S02, S06, S15, S18, H05, D04, D05, D09, D10, C05, A04.
-Example dataset: the `replenishment-plan` list (UI: "Rencana Replenishment"). DRP has no such
-module yet and no export code: No DRP reference yet; follow the template. For the module layout
+Example dataset: the `replenishment-plan` list (UI: "Rencana Replenishment"). Ticketing has no such
+module yet and no export code: No Ticketing reference yet; follow the template. For the module layout
 and the list query, copy `apps/api/src/modules/application/activity-log/`. `csvResponse` exists in
 `apps/api/src/lib/api.response.ts`.
 
@@ -13,7 +13,7 @@ export that must run in the background is a job (`backend-jobs` → long-running
 
 ```ts
 replenishmentPlanRoute.post("/report/csv",
-    requirePerm("drp:replenishment-plan:read"),                     // or the module *:export key
+    requirePerm("ticketing:replenishment-plan:read"),                     // or the module *:export key
     bodyLimit({ maxSize: REPORT_MAX_BODY_BYTES, onError: () => { throw new PayloadTooLargeError("Report body exceeds 16 MiB."); } }),
     validate("json", RequestReplenishmentPlanReportSchema),
     reportCsvHandler,
@@ -22,9 +22,9 @@ replenishmentPlanRoute.post("/report/print", /* same middleware */ reportPrintHa
 ```
 
 - Register both before any `/:slug` route.
-- New code uses `requirePerm(PERMISSIONS.<group>.<key>)` from `@drp/shared/rbac/permissions`.
+- New code uses `requirePerm(PERMISSIONS.<group>.<key>)` from `@ticketing/shared/rbac/permissions`.
 - Use a dedicated `*:export` key when the business wants CSV separate from screen read
-  (example: `drp:replenishment-plan:export`). Print keeps the read key.
+  (example: `ticketing:replenishment-plan:export`). Print keeps the read key.
 
 ## Controller
 
@@ -85,7 +85,7 @@ export const reportCsv = async (request: Request<X>ReportDTO): Promise<Buffer> =
 - Round-trip escaping: when the file must re-import a text cell that starts with `=`, `+`,
   `-`, or `@`, use a reversible marker in the shared contract (for example an
   `encodeCsvText` / `decodeCsvText` pair with a fixed prefix). The plain `'` prefix does not
-  round-trip. No DRP reference yet; follow the template.
+  round-trip. No Ticketing reference yet; follow the template.
 - The writer is copied into each service today. No shared `src/lib/` CSV writer exists. Adding
   one is a `src/lib/` change (single-writer file, flow §6.3).
 
@@ -113,16 +113,16 @@ export const DEMAND_FORECAST_EXPORT_ALL_HEADERS = { ...DEMAND_FORECAST_IMPORT_HE
 
 | Limit | Value | Source |
 |---|---|---|
-| Rows per report | 50,000 | `REPORT_MAX_ROWS` (`@drp/shared/report/report.schema`) |
+| Rows per report | 50,000 | `REPORT_MAX_ROWS` (`@ticketing/shared/report/report.schema`) |
 | Selected ids | 50,000 | `createReportRequestSchema` |
 | Request body | 16 MiB | `REPORT_MAX_BODY_BYTES` + `bodyLimit` |
-| Module constants | 50,000 | None in DRP. Do not add one |
+| Module constants | 50,000 | None in Ticketing. Do not add one |
 
 New code uses `REPORT_MAX_ROWS` through `assertReportSize`. Do not add a module constant.
 
 ## Legacy `GET /export` and `GET /export/print`
 
-DRP has no legacy export endpoints. Do not add any. Every new export uses `POST /report/csv` and
+Ticketing has no legacy export endpoints. Do not add any. Every new export uses `POST /report/csv` and
 `POST /report/print`, and every `/report/csv` handler calls `logActivity` (S18).
 
 ## Rate limit (S15)

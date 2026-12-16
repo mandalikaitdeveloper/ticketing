@@ -102,7 +102,7 @@ export function DistributionCenterList() {
                     <h1 className="text-2xl font-bold tracking-tight text-foreground">Pusat Distribusi</h1>
                     <p className="text-sm text-muted-foreground">...</p>
                 </div>
-                <Can perm={PERMISSIONS.drp.distributionCenterWrite}>
+                <Can perm={PERMISSIONS.ticketing.distributionCenterWrite}>
                     <Button size="sm"><Plus className="mr-2 size-4" /> Tambah Pusat Distribusi</Button>
                 </Can>
             </div>

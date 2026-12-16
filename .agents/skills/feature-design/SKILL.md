@@ -204,7 +204,7 @@ row; add it now only if it is missing. Then continue with `feature-plan`.
 | Ask what the code answers | Put it in `## Codebase findings` |
 | Approve section by section, or the design apart from the plan | One start bundle: design and plan together |
 | Write tasks, file lists, or code | Those belong to `feature-plan` |
-| Copy Zod fields or Prisma column types | Name them; `@drp/shared` and `schema.prisma` are the source |
+| Copy Zod fields or Prisma column types | Name them; `@ticketing/shared` and `schema.prisma` are the source |
 | Fill every template "for completeness" | Only the files the change needs |
 | Describe a state machine or layout choice in prose | One card per option on the `design-board` |
 | Write `data.md` or `api.md` before `ui.md` on a change with screens | Step 3: elements first, then the endpoints, then the tables |

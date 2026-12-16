@@ -11,7 +11,7 @@ Look for: `Seq Scan` on a large table, row estimates far from actual rows, `Sort
 call sends, reproduce it as raw SQL or log it in a local probe; never leave query logging on.
 
 Plan checks that must not regress live in `src/test/migration/`. `drp-baseline.test.ts` checks the
-baseline tables only; no DRP plan test exists yet. Add one for a hot query you index.
+baseline tables only; no Ticketing plan test exists yet. Add one for a hot query you index.
 
 ## Index design (D02)
 

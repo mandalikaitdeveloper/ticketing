@@ -27,7 +27,7 @@ Constraints:
       <T4>: <skill-a>, <skill-b>
   - Rules to meet per task: <T4>: <rule IDs>
   - Testing: docs/conventions/testing-policy.md. Write the failing test first where it
-    requires TDD (backend, @drp/shared contracts, frontend service, hooks, and logic).
+    requires TDD (backend, @ticketing/shared contracts, frontend service, hooks, and logic).
     Presentation-only UI: visual evidence; ask the orchestrator before any browser run (FQ06).
     Record one failing run for each new logic test before the task commit (L107).
     For a test written after its code: break the behavior, run the test, restore the code.

@@ -18,8 +18,8 @@ dependency change (S08). CI installs with `bun install --frozen-lockfile`, so co
 | `hono` | HTTP framework, middleware, validator, RPC types |
 | `@prisma/client`, `@prisma/adapter-pg`, `pg` | Prisma 7 on a `pg` Pool (`src/config/prisma.ts`) |
 | `prisma` (dev) | CLI: `migrate`, `generate`, `validate` |
-| `zod` | Validation; schemas come from `@drp/shared` |
-| `@drp/shared` (`workspace:*`) | Wire contract, enums, permission registry |
+| `zod` | Validation; schemas come from `@ticketing/shared` |
+| `@ticketing/shared` (`workspace:*`) | Wire contract, enums, permission registry |
 | `bullmq`, `ioredis` | Queues and Redis |
 | `paseto` | PASETO v3.local tokens (`src/lib/paseto.ts`) |
 | `envalid` | `src/config/env.ts` |
@@ -35,7 +35,7 @@ S3 uses Bun's built-in `S3Client` (`src/lib/s3.ts`); do not add an AWS SDK.
 ## `packages/shared/package.json`
 
 - Depends only on `zod`. Exports `"./*": "./src/*.ts"`, so consumers import
-  `@drp/shared/<path>/<file>` without a build step.
+  `@ticketing/shared/<path>/<file>` without a build step.
 - Scripts: `check:conventions` (R009), `typecheck`, `check`, `gate` (conventions + tsc + `bun test`).
 - Never add a server package or `@prisma/client`: `apps/web` imports this package.
 
@@ -56,13 +56,13 @@ S3 uses Bun's built-in `S3Client` (`src/lib/s3.ts`); do not add an AWS SDK.
     "gate":      { "dependsOn": ["^build"], "outputs": [] },
     "build":     { "dependsOn": ["^build"], "outputs": ["dist/**", ".output/**"] },
     "dev":       { "cache": false, "persistent": true },
-    "@drp/api#test": { "dependsOn": ["^build"], "outputs": [], "cache": false }
+    "@ticketing/api#test": { "dependsOn": ["^build"], "outputs": [], "cache": false }
   }
 }
 ```
 
-`apps/web` depends on `@drp/api` and `@drp/shared`, so `bunx turbo run typecheck --filter=@drp/web`
-builds `@drp/api` first and the web typecheck sees the current route types (H06).
+`apps/web` depends on `@ticketing/api` and `@ticketing/shared`, so `bunx turbo run typecheck --filter=@ticketing/web`
+builds `@ticketing/api` first and the web typecheck sees the current route types (H06).
 The API test task is never cached: it depends on the database.
 
 ## CI (`.github/workflows/sop-gate.yml`)

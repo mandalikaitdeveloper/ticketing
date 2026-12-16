@@ -53,7 +53,7 @@ base when main may have advanced. On uncommitted work, read the BSEC rules below
       session of the token (S01 exception, S05). BSEC001 skips that folder.
       Exception: the SSO protocol routes under `modules/auth/` (S01 exception). Check that each
       route needs its own credential: the state cookie, the signed logout token, or the refresh
-      cookie. DRP has no global lookup read route.
+      cookie. Ticketing has no global lookup read route.
 - [ ] The key matches the action: read / create or write / update / delete / restore; sensitive
       actions use their own key. Sub-routes (`/import/*`, `/export`, `/report/*`, `/sheet/*`,
       `/:slug/<action>`) included.
@@ -168,7 +168,7 @@ Stock, money, and document status are fraud targets. Apply every check that fits
       size-capped, and timed out, and re-checked before they change money or status (S23, C04).
 - [ ] No debug, test, or documentation route is served; public routes stay `/health` and
       `modules/auth/`. A new integration route is in its module docs and the Postman collection (S24).
-- [ ] DRP stores no password. SSO login checks the state cookie, PKCE, the nonce, and the ERP ID
+- [ ] Ticketing stores no password. SSO login checks the state cookie, PKCE, the nonce, and the ERP ID
       token signature and claims. Back-channel logout checks the logout token and refuses a
       replayed `jti`. A logout or back-channel logout ends the SSO session. A reused refresh
       token ends the session. The session stops at the 12 h limit, and `authenticate` checks the

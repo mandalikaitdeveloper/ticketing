@@ -12,12 +12,12 @@ propose a change. Versions and config: `setup.md`.
 | 2 | **No BFF**: the browser calls the Hono API with `apiFetch` and a Bearer token | Auth is a PASETO Bearer token + refresh cookie (`docs/architecture/0001-stack.md`), not a server session. One API serves web and mobile clients. Dev uses the Vite proxy `/api` → `:4000` so the `SameSite=Strict` refresh cookie is same-origin | A deployment needs the API on a private network only |
 | 3 | **Service layer** (`<feature>.service.ts`) with `apiFetch` | One place per endpoint, explicit DTO return types, easy to mock in tests (FA02, FQ03). `apiFetch` owns the envelope, auth header, cookie forwarding during SSR, and refresh on 401 | — |
 | 4 | **TanStack Query** as the only server-data cache, wired with `@tanstack/react-router-ssr-query` | Loader prefetch and component hooks share one `queryOptions` factory; invalidation after mutations (FA06, FD05) | — |
-| 5 | **`@drp/shared` Zod 4 schemas** as the contract | One schema validates the backend request and types the frontend. Contract drift fails `typecheck` (FT02, FF02). The typed Hono client `hc<AppType>` (`src/lib/api-client.ts`, `@drp/api/client`) exists; no feature uses it yet | The team moves services to the Hono RPC client |
+| 5 | **`@ticketing/shared` Zod 4 schemas** as the contract | One schema validates the backend request and types the frontend. Contract drift fails `typecheck` (FT02, FF02). The typed Hono client `hc<AppType>` (`src/lib/api-client.ts`, `@ticketing/api/client`) exists; no feature uses it yet | The team moves services to the Hono RPC client |
 | 6 | **Jotai** for app-wide client state only | One `jotaiStore` shared by React, router guards (`context.store`), and the API bridge: auth session atoms, `errorAtom` / `notificationAtom` toasts. URL holds list state; Query holds server data (FT07) | — |
 | 7 | **react-hook-form 7 + `@hookform/resolvers/zod` + Zod 4** for forms | Existing form primitives in `src/components/ui/form/*` (`InputForm`, `SelectForm`, ...) wrap `Controller`. `handleApiFormError` maps backend `details` to fields (FF01, FF06) | — |
 | 8 | **shadcn/ui on Radix** (per-primitive `@radix-ui/react-*` packages) + Tailwind 4 | Source in repo, tuned to `src/styles.css` tokens (FU01, FU02). No `components.json` yet; add components by copying the registry source (`frontend-ui`) | — |
 | 9 | **TanStack Table 9** in one shared `DataTable` (`src/components/ui/table/data.tsx`), with one explicit feature set (`table-features.ts`, ADR 0010) | Server-driven paging and sort through the URL; column visibility, order, pinning (`start` / `end`), selection, expanded rows, CSV and print report actions (FU06) | — |
-| 10 | **List loading modes**: `paged` (default), `infinite`, `infinite-virtual`. The user picks per screen | Every DRP list screen today is `paged` (`page` / `take` offset paging with `PaginatedResponse`). Infinite options exist for pickers (`infiniteQueryOptions`) | — |
+| 10 | **List loading modes**: `paged` (default), `infinite`, `infinite-virtual`. The user picks per screen | Every Ticketing list screen today is `paged` (`page` / `take` offset paging with `PaginatedResponse`). Infinite options exist for pickers (`infiniteQueryOptions`) | — |
 | 11 | **TanStack Virtual** (`@tanstack/react-virtual`) | `DataTable` renders only the rows in its scroll viewport (`virtualize`, on by default) | — |
 | 12 | **No ESLint or Prettier** in `apps/web` | Lint-type rules run as ts-morph conventions (`scripts/check-conventions.ts`, F001–F008, FS1) and archunit tests (`src/test/arch/`) | The team adds a linter |
 | 13 | **Vitest 5 + Testing Library + jsdom**, two suites | `test:logic` (services, queries, hooks, helpers) is in the gate; `test:ui` (component tests) is a separate CI job | — |
@@ -35,7 +35,7 @@ GET /activity-log?search=login&page=2
          (GET /api/auth/sso/login?return_to=...), the promise never settles
        identity from meQueries.session() → store.set(currentUserAtom, session)
   app/(application)/activity-log/index.tsx
-    ├─ beforeLoad: requirePermission(context.store, PERMISSIONS.drp.activityLogRead)  (FS01, UX)
+    ├─ beforeLoad: requirePermission(context.store, PERMISSIONS.ticketing.activityLogRead)  (FS01, UX)
     ├─ validateSearch: (search) => QueryActivityLogSchema.parse(search)             (FD04)
     ├─ loaderDeps: ({ search }) => ({ search })
     └─ loader: context.queryClient.ensureQueryData(activityLogQueries.list(deps.search))
@@ -63,24 +63,24 @@ infiniteQueryOptions({
   queryKey: [KEY, "all", params], initialPageParam: 1,
   queryFn: ({ pageParam }) => service.list({ ...params, page: pageParam, take: 100 }),
   getNextPageParam: (last) => (last.page * last.take < last.total ? last.page + 1 : undefined),
-})                                   (pattern only: no DRP feature uses infinite loading yet)
+})                                   (pattern only: no Ticketing feature uses infinite loading yet)
 component: useInfiniteQuery(...) → data.pages.flatMap((p) => p.items)
   "Muat lagi" button → fetchNextPage(); mode 3 renders rows through DataTable virtualize
 ```
 
-No DRP list screen uses mode 2 or 3 yet. `frontend-route/templates/list-route.md` shows how.
+No Ticketing list screen uses mode 2 or 3 yet. `frontend-route/templates/list-route.md` shows how.
 
 ## Contract chain
 
 ```
 Prisma model ─► packages/shared/src/<module>/<feature>.schema.ts (Zod + DTO types, enums.ts)
-   ├─► apps/api: re-export, validate(...), requirePerm(...) ─► src/rpc.ts (@drp/api/client)
-   └─► apps/web: import type { ResponseXDTO } from "@drp/shared/<module>/<feature>.schema"
+   ├─► apps/api: re-export, validate(...), requirePerm(...) ─► src/rpc.ts (@ticketing/api/client)
+   └─► apps/web: import type { ResponseXDTO } from "@ticketing/shared/<module>/<feature>.schema"
           → service signatures → query factory → hooks → components; form .extend() + converter
 ```
 
-A contract change breaks the web app in `bunx turbo run typecheck --filter=@drp/api
---filter=@drp/web` (flow §6.2). `bun run check:parity` checks enum and module parity.
+A contract change breaks the web app in `bunx turbo run typecheck --filter=@ticketing/api
+--filter=@ticketing/web` (flow §6.2). `bun run check:parity` checks enum and module parity.
 
 ## Directory layout
 
@@ -127,7 +127,7 @@ Plural and singular follow the backend. Auxiliary widget files may carry their o
 
 | Habit | Here | Note |
 |---|---|---|
-| Local Zod copy of the API shape | Import from `@drp/shared`; `.extend()` only for form fields | FT02, FD01 |
+| Local Zod copy of the API shape | Import from `@ticketing/shared`; `.extend()` only for form fields | FT02, FD01 |
 | axios instance or `fetch` in a component | `<feature>.service.ts` → `apiFetch` | FA02 |
 | `useEffect` + `fetch` + `useState` | Query factory + loader prefetch + `useQuery` hook | FT05 |
 | `ensureQueryData` in a new loader | `context.queryClient.query({ ...opts, staleTime: "static" })` | FD05 |

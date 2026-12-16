@@ -49,7 +49,7 @@ return type when you need only some fields.
 ## Service (logic suite, FQ07)
 
 Real source: `src/test/integration-client/integration-client.service.test.ts`. The sample below
-uses the illustrative `distribution-center` (DRP has no such module yet).
+uses the illustrative `distribution-center` (Ticketing has no such module yet).
 
 ```ts
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -143,7 +143,7 @@ it("create invalidates query with type all", async () => {
 
 ## Idempotency key (logic suite, FS10)
 
-No DRP reference yet; follow the template. The sample uses the illustrative
+No Ticketing reference yet; follow the template. The sample uses the illustrative
 `useFormReplenishmentPlanApprove`.
 
 ```tsx
@@ -183,7 +183,7 @@ it("converts the lead time string to a number for the wire body", () => {
 
 Real source for a form schema test: `src/test/integration-client/integration-client.form.test.ts`.
 
-Shared schemas (`@drp/shared`) have their own `bun test` suite in `packages/shared`
+Shared schemas (`@ticketing/shared`) have their own `bun test` suite in `packages/shared`
 (`backend-testing`). Test only the FE extension and the converter here.
 
 ## Permission guard and sidebar (logic suite, FQ04)
@@ -199,18 +199,18 @@ import { filterSidebarGroups, SIDEBAR_GROUPS } from "@/components/layout/sidebar
 import { PERMISSIONS, type PermissionKey } from "@/shared/permissions";
 
 it("does nothing before the user loads (bootstrap race)", () => {
-    expect(() => requirePermission(createStore(), PERMISSIONS.drp.integrationRead)).not.toThrow();
+    expect(() => requirePermission(createStore(), PERMISSIONS.ticketing.integrationRead)).not.toThrow();
 });
 
 it("redirects a user without the key", () => {
     const store = createStore();
     store.set(currentUserAtom, makeUser({ permissions: [] }));
-    expect(() => requirePermission(store, PERMISSIONS.drp.integrationRead)).toThrow();
+    expect(() => requirePermission(store, PERMISSIONS.ticketing.integrationRead)).toThrow();
 });
 
 it("hides the sidebar entry without the key", () => {
     const can = (perm: PermissionKey | PermissionKey[]) =>
-        (Array.isArray(perm) ? perm : [perm]).some((p) => p !== PERMISSIONS.drp.integrationRead);
+        (Array.isArray(perm) ? perm : [perm]).some((p) => p !== PERMISSIONS.ticketing.integrationRead);
     const urls = filterSidebarGroups(SIDEBAR_GROUPS, can).flatMap((g) => g.items.flatMap((i) => [i.url, ...(i.items ?? []).map((s) => s.url)]));
     expect(urls).not.toContain("/integration-client");
 });
@@ -295,8 +295,8 @@ for the first sign-in (`--save-state`); it never types credentials. Keep your ow
 folder and put the helper directory on `PYTHONPATH`:
 
 ```bash
-mkdir -p /tmp/drp-browser
-PYTHONPATH=.agents/skills/frontend-testing/scripts python3 /tmp/drp-browser/check_activity_log.py
+mkdir -p /tmp/ticketing-browser
+PYTHONPATH=.agents/skills/frontend-testing/scripts python3 /tmp/ticketing-browser/check_activity_log.py
 ```
 
 ```python
@@ -306,7 +306,7 @@ with login() as (browser, page):
     page.goto("http://localhost:4001/activity-log", wait_until="domcontentloaded")
     page.wait_for_selector("table")       # an element the page shows when it is ready
     print(page.url)                       # "/" means the account lacks the permission
-    shot(page, "activity-log-list")       # /tmp/drp-browser-evidence/activity-log-list.png
+    shot(page, "activity-log-list")       # /tmp/ticketing-browser-evidence/activity-log-list.png
     page.set_viewport_size({"width": 390, "height": 844})
     shot(page, "activity-log-mobile")
 ```

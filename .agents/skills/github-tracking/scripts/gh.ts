@@ -76,7 +76,7 @@ const api = async (method: string, path: string, body?: unknown): Promise<unknow
             Authorization: `Bearer ${token()}`,
             Accept: "application/vnd.github+json",
             "Content-Type": "application/json",
-            "User-Agent": "drp-workflow",
+            "User-Agent": "ticketing-workflow",
         },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(30_000),
@@ -130,7 +130,7 @@ const needRef = (o: Record<string, string | true>, key: string): string => {
 // Labels used by the issues. Colors follow docs/DESIGN.md (primary, accent foreground, warning,
 // muted foreground, muted, destructive, secondary).
 const LABELS: Array<{ name: string; color: string; description: string }> = [
-    { name: "track:contract", color: "253E51", description: "Contract lock: Prisma migration, @drp/shared schemas, permission keys" },
+    { name: "track:contract", color: "253E51", description: "Contract lock: Prisma migration, @ticketing/shared schemas, permission keys" },
     { name: "track:be", color: "416E8B", description: "Backend track" },
     { name: "track:fe", color: "8A5900", description: "Frontend track" },
     { name: "track:docs", color: "526B7C", description: "Docs track" },

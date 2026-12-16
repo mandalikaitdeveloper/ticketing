@@ -44,7 +44,7 @@ Files: `packages/shared/src/report/report.schema.ts` (generic) and the module sc
 
 | Item | Source |
 |---|---|
-| `REPORT_MAX_ROWS = 50_000`, `REPORT_MAX_BODY_BYTES = 16 MiB` | `@drp/shared/report/report.schema` |
+| `REPORT_MAX_ROWS = 50_000`, `REPORT_MAX_BODY_BYTES = 16 MiB` | `@ticketing/shared/report/report.schema` |
 | `REPORT_SCOPE = ["ALL", "SELECTED"]` | `packages/shared/src/enums.ts` |
 | `createReportRequestSchema(idSchema, querySchema, columnSchema)` | strict union on `scope`; `selected_ids` 1–50,000 unique |
 | `ResponseTableReportSchema` (`title`, `columns[{key,label}]`, `rows`, `total`) | print response; `total === rows.length` |

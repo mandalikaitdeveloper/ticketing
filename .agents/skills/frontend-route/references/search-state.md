@@ -43,7 +43,7 @@ export function useIntegrationClientTableState() {
 }
 ```
 
-- A list with sort params adds `sortBy`, `sortOrder`, and an `onSort` callback. No DRP
+- A list with sort params adds `sortBy`, `sortOrder`, and an `onSort` callback. No Ticketing
   reference yet; follow the template. `onSort` accepts only keys of the shared `sortBy` enum
   and resets `page: 1`.
 
@@ -53,7 +53,7 @@ export function useIntegrationClientTableState() {
 - Each filter setter resets `page: 1`. `setPageSize` resets `page: 1` too.
 - A reset button clears the input text and patches every filter to `undefined`.
 - Trash mode is a filter like any other. Use the field that the shared query schema defines;
-  a `toggleTrashMode` setter patches it and resets `page`. No DRP reference yet; follow the
+  a `toggleTrashMode` setter patches it and resets `page`. No Ticketing reference yet; follow the
   template.
 
 ### Debounced search input

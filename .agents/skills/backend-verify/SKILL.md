@@ -1,6 +1,6 @@
 ---
 name: backend-verify
-description: Required quality gate before claiming any backend work is done — runs the Bun pin check, Prisma validate/generate, migrate status on the development and test databases, check:conventions (R001–R011), check:arch (archunit), the API typecheck, the @drp/shared gate, the serial bun test suite against the test Postgres and Redis, the BE↔FE parity check, the web typecheck against the new contract, and check:security, then reports results exactly as they came out. Use EVERY time before saying "done", "selesai", "sudah beres", before a commit or PR, after a backend refactor, or when the user asks "will CI pass?", "CI lolos?", even for a one-line change.
+description: Required quality gate before claiming any backend work is done — runs the Bun pin check, Prisma validate/generate, migrate status on the development and test databases, check:conventions (R001–R011), check:arch (archunit), the API typecheck, the @ticketing/shared gate, the serial bun test suite against the test Postgres and Redis, the BE↔FE parity check, the web typecheck against the new contract, and check:security, then reports results exactly as they came out. Use EVERY time before saying "done", "selesai", "sudah beres", before a commit or PR, after a backend refactor, or when the user asks "will CI pass?", "CI lolos?", even for a one-line change.
 ---
 
 # Backend Quality Gate
@@ -23,7 +23,7 @@ it later.
 ## Full gate (from the repo root; stop at the first failure and fix it)
 
 One script runs the steps in order and stops at the first failure. Exit codes: 1 = a step failed,
-2 = bad arguments or not the DRP repo. `--only` and `--skip` do not combine. `migration-test` is
+2 = bad arguments or not the Ticketing repo. `--only` and `--skip` do not combine. `migration-test` is
 optional: it runs only when named in `--only`.
 
 ```bash
@@ -43,8 +43,8 @@ bun .agents/skills/backend-verify/scripts/backend-verify.ts --only prisma,migrat
 | 6 | `typecheck` | `bun run typecheck:heap` in `apps/api` | G13 |
 | 7 | `shared` | `bun run gate` in `packages/shared` (R009 + `tsc` + `bun test`) | H01, H02 |
 | 8 | `test` | `bun run test` in `apps/api` (serial, needs `.env.test`, real Postgres and Redis; an exported non-test `DATABASE_URL` is removed for this step). Run it alone: arch N1 times out when another suite runs beside it (L069) | T01–T08, T11 |
-| 9 | `parity` | `bun scripts/check-parity.ts --strict` (Prisma enums ↔ `@drp/shared/enums`, BE ↔ FE modules) | D06, H07 |
-| 10 | `web` | `bunx turbo run typecheck --filter=@drp/web` with `NODE_OPTIONS=--max-old-space-size=8192` (builds `@drp/api` first, then type-checks the web app against the new route types and schemas) | H06 |
+| 9 | `parity` | `bun scripts/check-parity.ts --strict` (Prisma enums ↔ `@ticketing/shared/enums`, BE ↔ FE modules) | D06, H07 |
+| 10 | `web` | `bunx turbo run typecheck --filter=@ticketing/web` with `NODE_OPTIONS=--max-old-space-size=8192` (builds `@ticketing/api` first, then type-checks the web app against the new route types and schemas) | H06 |
 | 11 | `security` | `git fetch origin main`; scan from `git merge-base origin/main HEAD` (BSEC001–BSEC005 + evidence) | S01, H02, D04, H04, J06 |
 | opt | `migration-test` | `bun run test:migration` in `apps/api` | D01, D13 |
 
@@ -88,12 +88,12 @@ Fetch `origin/main` and scan from its merge base with `HEAD` for `check:security
 | test: `Destructive tests require …` | `.env.test` missing or not isolated | Create or fix `apps/api/.env.test` (`_test` database, own `REDIS_DB`) |
 | test: `ECONNREFUSED` | Postgres or Redis down, or a sandbox | Start the service; rerun outside the sandbox and record both runs; never mock |
 | test: `relation does not exist` | Test database not migrated | In a worktree, run `env DATABASE_URL=<.env.test url> bunx prisma migrate deploy` from `apps/api`. Only the main checkout uses `bun run --cwd apps/api test:setup`. Check the target URL first (L091) |
-| parity | Prisma enum ≠ shared array, or a FE feature without a BE module | Update `@drp/shared/enums` or the module path |
+| parity | Prisma enum ≠ shared array, or a FE feature without a BE module | Update `@ticketing/shared/enums` or the module path |
 | web | Breaking contract change | Fix `apps/web` or restore compatibility (H06) |
 | security BSEC00x | Missing `requirePerm`, `c.req.json()`, raw SQL, token field, unparsed job | Fix the code (S01, H02, D04, H04, J06) |
 | security EVIDENCE | No evidence file for changed backend source | Write it (`backend-security-review` → Evidence file) |
 
-`test:setup` hard-codes `drp_test`; never run it from a worktree (L091).
+`test:setup` hard-codes `ticketing_test`; never run it from a worktree (L091).
 Prisma CLI loads `.env`, not `.env.test`.
 Replace `<.env.test url>` with the worktree's isolated `_test` database URL.
 See `docs/ai-development-flow.md` §6.4, Prisma CLI row.

@@ -31,7 +31,7 @@ Rules for scheduled work:
 - A fixed scheduler id makes the schedule exist once, even when several worker processes run the
   bootstrap. An upsert with a new pattern replaces the schedule under the same id. To stop a
   schedule, call `queue.removeJobScheduler(<id>)` in the same change.
-- The queue (a lazy getter) uses `prefix: BULL_PREFIX`, like every DRP queue.
+- The queue (a lazy getter) uses `prefix: BULL_PREFIX`, like every Ticketing queue.
 - Always set `tz`. Business times are `Asia/Jakarta`; write the local time in a comment.
 - Idempotent (J03): a restart near a tick can repeat it.
 - Batched: each run processes bounded batches, so one run never overlaps the next for long.
@@ -40,7 +40,7 @@ Rules for scheduled work:
 
 ## Retention job (soft-delete tables, D11)
 
-Every NEW soft-delete table has a retention job (user decision 2026-10-20). No table has one yet, and DRP has no retention job to copy (No DRP reference yet; follow the template);
+Every NEW soft-delete table has a retention job (user decision 2026-10-20). No table has one yet, and Ticketing has no retention job to copy (No Ticketing reference yet; follow the template);
 the existing soft-delete tables are backlog (`backend-database` → `references/soft-delete.md` → Gap).
 
 | Step | Service function | Rows |

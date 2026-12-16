@@ -1,6 +1,6 @@
 ---
 name: frontend-forms
-description: 'Forms in apps/web (TanStack Start) with react-hook-form 7 + zodResolver + Zod 4: the shared @drp/shared request schema, or a FE .extend() of it with a typed converter to the request DTO; the <Form methods={form}> wrapper and the *Form field wrappers in src/components/ui/form/ (InputForm, SelectForm, DatePickerForm, CheckboxForm, TextareaForm, MultiSelectForm, SliderForm, EnhancedCreatableCombobox); submit through a useForm<X> mutation hook; 400/422 details mapped onto fields with handleApiFormError; toasts through notificationAtom and errorAtom; forms in dialogs; the idempotency_key per dialog open; destructive confirmations with ConfirmDialog. Use whenever a screen creates or edits data, "bikin form tambah/edit", "validasi form", "error dari backend tidak muncul di field", "submit dua kali", "form di dalam dialog", "angka di form jadi string".'
+description: 'Forms in apps/web (TanStack Start) with react-hook-form 7 + zodResolver + Zod 4: the shared @ticketing/shared request schema, or a FE .extend() of it with a typed converter to the request DTO; the <Form methods={form}> wrapper and the *Form field wrappers in src/components/ui/form/ (InputForm, SelectForm, DatePickerForm, CheckboxForm, TextareaForm, MultiSelectForm, SliderForm, EnhancedCreatableCombobox); submit through a useForm<X> mutation hook; 400/422 details mapped onto fields with handleApiFormError; toasts through notificationAtom and errorAtom; forms in dialogs; the idempotency_key per dialog open; destructive confirmations with ConfirmDialog. Use whenever a screen creates or edits data, "bikin form tambah/edit", "validasi form", "error dari backend tidak muncul di field", "submit dua kali", "form di dalam dialog", "angka di form jadi string".'
 ---
 
 # Frontend — Forms
@@ -10,7 +10,7 @@ route validates the shared request schema again with `validate("json", ...)` (FF
 names equal the request DTO field names (FF03), so the converter stays small.
 
 ```
-@drp/shared Request<X>Schema ─► (FE) <X>FormSchema = Request<X>BaseSchema.extend({...}) + to<X>Request()
+@ticketing/shared Request<X>Schema ─► (FE) <X>FormSchema = Request<X>BaseSchema.extend({...}) + to<X>Request()
    ─► useForm({ resolver: zodResolver(schema), defaultValues })  +  <Form methods={form}>
    ─► submit: to<X>Request(values) → useForm<X>().create.mutateAsync(body) → service → apiFetch
         → ApiClientError 400/422 → handleApiFormError → fields │ unmapped → form message / errorAtom toast
@@ -29,7 +29,7 @@ Mutation hooks (`useForm<X>`, `useAction<X>`): `frontend-api-client/references/c
 
 ```ts
 // src/features/distribution-center/distribution-center-form.schema.ts
-// Illustrative: DRP has no distribution-center module yet. A real form schema:
+// Illustrative: Ticketing has no distribution-center module yet. A real form schema:
 // src/features/integration-client/integration-client-form.schema.ts
 export const DistributionCenterFormSchema = RequestDistributionCenterBaseSchema.extend({
     status: z.enum(["ACTIVE", "INACTIVE"]),
@@ -95,7 +95,7 @@ key pattern (FS10): `references/form-component.md`.
 | 409, 403, other 4xx without details | form message (`serverError` state) or `errorAtom` toast | same |
 | 5xx, network | `errorAtom` toast; fields untouched | same |
 | Form in a dialog | the dialog owns `open`; the form resets when it opens; close on success only | same |
-| Unsaved changes | no DRP screen uses a guard yet; `useBlocker` pattern for long page forms | same |
+| Unsaved changes | no Ticketing screen uses a guard yet; `useBlocker` pattern for long page forms | same |
 
 ## 6. Destructive actions (FF08)
 

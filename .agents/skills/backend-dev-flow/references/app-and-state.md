@@ -1,6 +1,6 @@
 # `app.ts`, `app.routes.ts`, `rpc.ts` — Global Middleware, Mounts, RPC Types
 
-DRP has no `AppState` object. Shared state lives in the `src/config/` singletons (A06), and
+Ticketing has no `AppState` object. Shared state lives in the `src/config/` singletons (A06), and
 request-scoped values live in the Hono context (`c.get("user")`, `c.get("requestId")`).
 
 ## `src/app.ts` — global middleware and top-level mounts
@@ -62,18 +62,18 @@ export default appRoutes;
 export type { AppType } from "./app.js";
 ```
 
-`apps/api/package.json` exports it as `@drp/api/client` (types from `dist/rpc.d.ts`, built by
+`apps/api/package.json` exports it as `@ticketing/api/client` (types from `dist/rpc.d.ts`, built by
 `bun run build`). `apps/web/src/lib/api-client.ts` uses `hc<AppType>("/")`. The file is
 type-only: importing it pulls no runtime code (no `Bun.serve`, no Prisma) into the frontend.
 Because the web package resolves the built declaration, the web typecheck needs the API build
-first: `bunx turbo run typecheck --filter=@drp/web` runs `^build` (H06).
+first: `bunx turbo run typecheck --filter=@ticketing/web` runs `^build` (H06).
 
 ## Route-level layers
 
 Module-specific middleware goes in the route registration, in this order:
 
 ```ts
-// Example only: DRP has no distribution-center module yet.
+// Example only: Ticketing has no distribution-center module yet.
 distributionCenterRoute.post("/report/csv",
     requirePerm(PERMISSIONS.distributionCenterRead.key),                                    // S01 first
     bodyLimit({ maxSize: REPORT_MAX_BODY_BYTES, onError: () => { throw new PayloadTooLargeError("Report body exceeds 16 MiB."); } }),

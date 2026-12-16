@@ -1,6 +1,6 @@
 ---
 name: import-pipeline
-description: File import end to end, backend and frontend in one skill — upload a CSV, parse and validate it in the API, cache the preview in Redis per owner, execute it in a BullMQ worker behind a Redis lock, and poll status, progress, and result; plus the @drp/shared contract, the upload → preview → execute → result wizard, the polling query, permission keys, tests, and plan task rows. Use when you add or change any file import (preview/execute/status endpoints, *-import.queue.ts, *-import.worker.ts, bulk/bulk.upsert.ts, features/**/import/, an import wizard route), when a plan needs import task rows, or when the user says "import CSV", "import Excel", "upload file data", "bikin fitur import", "tambah import", "preview import", "progress import", "import macet", "import gagal".
+description: File import end to end, backend and frontend in one skill — upload a CSV, parse and validate it in the API, cache the preview in Redis per owner, execute it in a BullMQ worker behind a Redis lock, and poll status, progress, and result; plus the @ticketing/shared contract, the upload → preview → execute → result wizard, the polling query, permission keys, tests, and plan task rows. Use when you add or change any file import (preview/execute/status endpoints, *-import.queue.ts, *-import.worker.ts, bulk/bulk.upsert.ts, features/**/import/, an import wizard route), when a plan needs import task rows, or when the user says "import CSV", "import Excel", "upload file data", "bikin fitur import", "tambah import", "preview import", "progress import", "import macet", "import gagal".
 ---
 
 # Import Pipeline (backend + frontend)
@@ -18,9 +18,9 @@ FE polling                   → GET  /import/status/:import_id → state + prog
 ```
 
 **Example.** This skill uses the `demand-forecast` import (CSV rows: SKU, distribution center,
-period, quantity) as its example. DRP has no import module yet (`docs/product-context.md` →
-Implementation Status). No DRP reference yet; follow the template. A JSON upload variant without a
-worker is not part of DRP. A new one needs its own design first.
+period, quantity) as its example. Ticketing has no import module yet (`docs/product-context.md` →
+Implementation Status). No Ticketing reference yet; follow the template. A JSON upload variant without a
+worker is not part of Ticketing. A new one needs its own design first.
 
 **File types.** The CSV pipeline accepts **CSV only** today (`GetUploadedFile` MIME allowlist in
 `apps/api/src/lib/get.file.ts`; tests assert that `.xlsx` gets 400). XLSX import is not
@@ -35,12 +35,12 @@ Use it for:
 
 Do not use it for:
 - A single-file document upload (attachments) → `file-upload`. `file-upload` also owns the
-  multipart helper this skill shares (`src/lib/get.file.ts`; it does not exist in DRP yet).
+  multipart helper this skill shares (`src/lib/get.file.ts`; it does not exist in Ticketing yet).
 - A CSV or print download → `export-csv`.
 - A Google Sheets mirror after the import → `sheet-sync` (the worker only enqueues one resync-all).
 
 **Tier.** A new import endpoint is **Standard** at least (new endpoint, new permission key).
-An import with its wizard is **Full**: both tracks plus a new `@drp/shared` contract
+An import with its wizard is **Full**: both tracks plus a new `@ticketing/shared` contract
 (`docs/ai-development-flow.md` §2).
 
 ## 2. Shared contract
@@ -61,9 +61,9 @@ Template: `templates/import.schema.md`.
 | Enqueue response | `{ import_id, state }`, status 202 | `ResponseEnqueueDemandForecastImportSchema` |
 | Status response | `{ import_id, state, progress 0–100, attempts_made, failed_reason, result }` | `ResponseDemandForecastImportStatusSchema` |
 | Result | counters + per-row or per-group reasons | `ResponseDemandForecastImportResultSchema` |
-| Permission key | `<module>:<scope>:import`, or the module `write`/`create` key | `drp:demand-forecast:import` |
+| Permission key | `<module>:<scope>:import`, or the module `write`/`create` key | `ticketing:demand-forecast:import` |
 
-Backend-only (not in `@drp/shared`): the queue name in `QUEUES` (`apps/api/src/config/queue.ts`),
+Backend-only (not in `@ticketing/shared`): the queue name in `QUEUES` (`apps/api/src/config/queue.ts`),
 the job payload schema (ids, mode, actor email, hash, counts; J04), the Redis key prefix, and
 `IMPORT_MAX_ROWS`.
 
@@ -134,7 +134,7 @@ Copy and adapt: `references/plan-rows.md`.
 
 ## 7. Checklist
 
-- [ ] Contract in `@drp/shared` only; BE re-exports; FE has no local header or DTO mirror (H01, FD01, FT02).
+- [ ] Contract in `@ticketing/shared` only; BE re-exports; FE has no local header or DTO mirror (H01, FD01, FT02).
 - [ ] Every route has its own `requirePerm`; the FE route guard uses the execute key (S01, FS01).
 - [ ] Upload passes `GetUploadedFile` (multipart, 10 MB, CSV MIME) before parse (S06, S19).
 - [ ] Row cap checked before row validation; DB checks batched with `in` (D09).
@@ -156,7 +156,7 @@ Copy and adapt: `references/plan-rows.md`.
 | `Prisma.raw` with string concatenation | `Prisma.sql` + `Prisma.join` (D04) |
 | Read `job.returnvalue` without an owner check | Compare the payload actor email; else 404 (S05) |
 | Return `job.failedReason` raw | Return a fixed Indonesian message (E04) |
-| Local `ImportMode` type or header array in `apps/web` | Import from `@drp/shared` (FD01) |
+| Local `ImportMode` type or header array in `apps/web` | Import from `@ticketing/shared` (FD01) |
 | `enabled: !!id` in the query factory | `queryFn: id ? … : skipToken` (FD10) |
 | `useEffect` to copy status into a step state | Derive the step during render (FT05) |
 | Native `<progress>` or hidden native file input | `@/components/ui/progress`, `@/components/ui/input` (FU01) |

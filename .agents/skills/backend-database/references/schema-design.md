@@ -106,7 +106,7 @@ for that role has no effect.
 ## 6. Migration split
 
 One logical change per migration (D01). Order the models by foreign key. A new Prisma `enum`
-goes into the migration of its first model, with the same values in `@drp/shared/enums` (D06).
+goes into the migration of its first model, with the same values in `@ticketing/shared/enums` (D06).
 Prisma has no down migration: test the change on a disposable or `_test` database before it
 runs anywhere else (`../SKILL.md` → Migration workflow).
 

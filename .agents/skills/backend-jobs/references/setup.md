@@ -30,20 +30,20 @@ export const bullConnection = {
   protocol: 2,                     // ioredis 6 defaults to RESP3; keep RESP2 (ADR 0009)
 } satisfies RedisOptions;          // BullMQ 6 has its own connection type; `satisfies` fits both
 
-export const BULL_PREFIX = "drp";  // keys `drp:<queue>:*`, apart from ERP queues under `bull:`
+export const BULL_PREFIX = "ticketing";  // keys `ticketing:<queue>:*`, apart from ERP queues under `bull:`
 
 const prefix = env.NODE_ENV === "test" ? "test-" : "";
 
 export const QUEUES = {
   ACTIVITY_LOG:    `${prefix}activity-log-cleanup`,
   SESSION_CLEANUP: `${prefix}session-cleanup`,
-  // ... one entry per queue, for example DEMAND_FORECAST_IMPORT and DRP_RUN (no module yet)
+  // ... one entry per queue, for example DEMAND_FORECAST_IMPORT and PLANNING_RUN (no module yet)
 } as const;
 ```
 
 - `bullConnection` is a plain options object. Each `Queue` and `Worker` opens its own connection from it.
 - Every `Queue` and `Worker` passes `prefix: BULL_PREFIX` (ADR 0009). A test checks the prefix of
-  each DRP queue and worker (`src/test/queues/job-schedule.test.ts`).
+  each Ticketing queue and worker (`src/test/queues/job-schedule.test.ts`).
 - Every queue name goes through `QUEUES`, so tests never touch development queues.
 
 ## Architecture tests (J07)

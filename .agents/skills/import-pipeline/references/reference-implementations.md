@@ -1,20 +1,20 @@
 # Import Pipeline — Reference Implementations and Gaps
 
-> **Status:** DRP has no import feature yet. No file in this skill points at a DRP import. The
+> **Status:** Ticketing has no import feature yet. No file in this skill points at a Ticketing import. The
 > example in this skill is the `demand-forecast` import (CSV rows: SKU, distribution center,
 > period, quantity). `docs/product-context.md` → Implementation Status says it has no module yet.
 
 ## Canonical
 
-| Part | DRP file | Note |
+| Part | Ticketing file | Note |
 |---|---|---|
-| Shared contract | No DRP reference yet; follow the template (`templates/import.schema.md`) | Zod schemas for every response (preview, enqueue, status, result), `z.uuid()` ids, state enum with 4 values, required-header list, `row_number` on issues |
-| Execute, status, worker | No DRP reference yet; follow the template | Token-fenced lock released in `finally`, request marker, payload hash, state mapping, fixed `failed_reason`, resumable chunks |
+| Shared contract | No Ticketing reference yet; follow the template (`templates/import.schema.md`) | Zod schemas for every response (preview, enqueue, status, result), `z.uuid()` ids, state enum with 4 values, required-header list, `row_number` on issues |
+| Execute, status, worker | No Ticketing reference yet; follow the template | Token-fenced lock released in `finally`, request marker, payload hash, state mapping, fixed `failed_reason`, resumable chunks |
 | BullMQ job with a Redis lock | `apps/api/src/queues/activity-log.queue.ts`, `apps/api/src/queues/activity-log.processor.ts`, `apps/api/src/modules/auth/cleanup/` | Lock functions with a token, worker `completed` and `failed` handlers, registration in `src/worker.ts` |
 | Module layout and list query | `apps/api/src/modules/application/activity-log/` | Schema re-export, service, controller, route |
-| Row preview + bulk upsert | No DRP reference yet; follow the template | One row → one entity, header map, `errors` + `warnings` per row, batched DB checks, `ON CONFLICT` bulk upsert |
-| FE service, queries, wizard | No DRP reference yet; follow the template | For the feature layout copy `apps/web/src/features/activity-log/`. Shared schema parse in the service, `skipToken`, polling stop on terminal state and 401/403/429 |
-| FE permission + invalidation | No DRP reference yet; follow the template | Dedicated import key on all four routes and the route guard; invalidation once per `import_id` |
+| Row preview + bulk upsert | No Ticketing reference yet; follow the template | One row → one entity, header map, `errors` + `warnings` per row, batched DB checks, `ON CONFLICT` bulk upsert |
+| FE service, queries, wizard | No Ticketing reference yet; follow the template | For the feature layout copy `apps/web/src/features/activity-log/`. Shared schema parse in the service, `skipToken`, polling stop on terminal state and 401/403/429 |
+| FE permission + invalidation | No Ticketing reference yet; follow the template | Dedicated import key on all four routes and the route guard; invalidation once per `import_id` |
 
 ## Gaps to close with the first import
 
@@ -34,7 +34,7 @@ Backend:
 9. **Row cap.** Set `IMPORT_MAX_ROWS`; do not rely on the 10 MB file limit only.
 
 Frontend:
-1. **No local mirrors (FD01).** Import types and header arrays from `@drp/shared`.
+1. **No local mirrors (FD01).** Import types and header arrays from `@ticketing/shared`.
 2. **`skipToken` instead of `enabled` (FD10).**
 3. **Polling.** One interval in the query factory; stop on terminal state and on 401/403/429.
 4. **Runtime parse.** Parse every response with the shared schema in the service.

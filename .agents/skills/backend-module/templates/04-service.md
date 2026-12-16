@@ -19,7 +19,7 @@ import type {
 
 const distributionCenterNotFound = () => new NotFoundError("Pusat Distribusi tidak ditemukan");
 
-/** DRP has no shared slug helper yet. A second module that needs one moves this to `src/lib/` (A08). */
+/** Ticketing has no shared slug helper yet. A second module that needs one moves this to `src/lib/` (A08). */
 const toSlug = (name: string): string =>
     name.toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
@@ -105,7 +105,7 @@ Rules this template shows:
 ## Document services (stock position, quantity, status)
 
 A function that changes an allocated quantity or the status of a document (for example approving
-or releasing a replenishment plan) adds the steps below, in this order. No DRP reference yet; follow
+or releasing a replenishment plan) adds the steps below, in this order. No Ticketing reference yet; follow
 the template.
 
 1. `idempotency_key` in the Request schema; `scope = \`${OPERATION}:${actor.id}\``;

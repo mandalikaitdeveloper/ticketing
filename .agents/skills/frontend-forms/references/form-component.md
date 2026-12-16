@@ -5,7 +5,7 @@ this file holds the code. Rules: FF01–FF08, FS10, FT05, FU04.
 
 ## 4. The form component — `DistributionCenterFormDialog`
 
-Illustrative shape: DRP has no distribution-center module yet. A real DRP dialog:
+Illustrative shape: Ticketing has no distribution-center module yet. A real Ticketing dialog:
 `src/features/integration-client/components/integration-client-form-dialog.tsx`.
 The dialog owns `open`. The form owns validation, field errors, and the pending state.
 
@@ -52,7 +52,7 @@ export function DistributionCenterFormDialog({ id, open, onOpenChange }: Props) 
                     <div className="rounded-md bg-primary/10 p-2.5"><Boxes className="size-5 text-primary" /></div>
                     <div>
                         <DialogTitle className="text-base font-bold text-foreground">{isEdit ? "Ubah Pusat Distribusi" : "Tambah Pusat Distribusi"}</DialogTitle>
-                        <DialogDescription className="text-[11px] text-muted-foreground">Status menentukan apakah Pusat Distribusi masuk Perhitungan DRP.</DialogDescription>
+                        <DialogDescription className="text-[11px] text-muted-foreground">Status menentukan apakah Pusat Distribusi masuk Perhitungan Rencana.</DialogDescription>
                     </div>
                 </DialogHeader>
                 <Form methods={form} onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
@@ -84,7 +84,7 @@ export function DistributionCenterFormDialog({ id, open, onOpenChange }: Props) 
 ### Idempotency key (FS10)
 
 Some shared request schemas carry `idempotency_key` (for example the approve and release actions of
-a replenishment plan). The backend replays the first result for a reused key. No DRP file has this
+a replenishment plan). The backend replays the first result for a reused key. No Ticketing file has this
 pattern yet; follow the template. Example: `useFormReplenishmentPlanApprove(open)` in
 `features/replenishment-plan/use.replenishment-plan.ts` with `ReplenishmentPlanApproveDialog`:
 

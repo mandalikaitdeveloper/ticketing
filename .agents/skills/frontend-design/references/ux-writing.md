@@ -1,7 +1,7 @@
 # UX writing — Indonesian UI text
 
 UI text is Indonesian (FU08, DS-T03). Identifiers, code, and docs stay English. These rules adapt
-the Fiori writing principles to Indonesian. A row marked **DRP** is a project decision where the
+the Fiori writing principles to Indonesian. A row marked **Ticketing** is a project decision where the
 Fiori rule does not transfer. Binding rules: `docs/DESIGN.md` → DS-W01–W05.
 
 ## Principles
@@ -13,7 +13,7 @@ Fiori rule does not transfer. Binding rules: `docs/DESIGN.md` → DS-W01–W05.
 - State the fix, not only the problem. Never blame the user.
 - Write short, active sentences. No slang, humor, or exclamation marks.
 - Use the direct command form. Avoid "Mohon" and "Silakan" (existing uses are old debt).
-- Keep abbreviations to the domain terms users already know (SKU, DRP). Never "Qty" or "Jml".
+- Keep abbreviations to the domain terms users already know (SKU, Ticketing). Never "Qty" or "Jml".
 - Leave room for longer text. Never size a control to the exact width of its label.
 
 ## Casing and punctuation
@@ -27,7 +27,7 @@ Fiori rule does not transfer. Binding rules: `docs/DESIGN.md` → DS-W01–W05.
 | Confirmation question | Sentence case: "Hapus Rencana Replenishment RP-0012?" | Question mark |
 
 - Title case keeps particles lowercase: di, ke, dari, dan, yang, untuk, dengan.
-- **DRP:** the documented label "Muat lagi" (FU04) keeps its casing.
+- **Ticketing:** the documented label "Muat lagi" (FU04) keeps its casing.
 - A count on a button goes in parentheses: "Hapus (3)". This is the only use of parentheses.
 - Use an ellipsis only for wait text: "Menyimpan...", "Memuat...". Never on a button that opens a
   dialog and never in a placeholder.
@@ -41,8 +41,8 @@ Use the label for its meaning only. Do not use two labels for one meaning.
 
 | Label | Use when | Never confuse with |
 |---|---|---|
-| Buat | **DRP:** the user starts a new document or process object: "Buat Rencana Replenishment", "Buat API Key" | Tambah, Simpan |
-| Tambah | **DRP:** the user adds a master-data record, or puts an item or a line into a list: "Tambah Pusat Distribusi", "Tambah Baris" | Buat |
+| Buat | **Ticketing:** the user starts a new document or process object: "Buat Rencana Replenishment", "Buat API Key" | Tambah, Simpan |
+| Tambah | **Ticketing:** the user adds a master-data record, or puts an item or a line into a list: "Tambah Pusat Distribusi", "Tambah Baris" | Buat |
 | Simpan | The user saves changes to an existing object. A create form finishes with its create verb instead: "Tambah" or "Buat" | Buat, Tambah, Ajukan, Terapkan |
 | Ajukan | The object enters an approval flow | Simpan, Kirim |
 | Kirim | The system sends something to a person or another system | Ajukan |
@@ -57,7 +57,7 @@ Use the label for its meaning only. Do not use two labels for one meaning.
 | Lanjut / Kembali | Wizard steps. Add the target when it is unclear: "Lanjut ke Ringkasan" | — |
 | Tinjau | The last wizard step before submit opens the summary | Lanjut |
 | Selesai | The user completes a guided flow | OK |
-| Terapkan | **DRP:** the user applies filter or column settings, or confirms a line or sub-item that its parent form saves | Simpan |
+| Terapkan | **Ticketing:** the user applies filter or column settings, or confirms a line or sub-item that its parent form saves | Simpan |
 | Muat lagi | The user loads the next rows of an infinite list | — |
 
 - Start every action label with a verb.
@@ -83,7 +83,7 @@ Use the label for its meaning only. Do not use two labels for one meaning.
 - A placeholder never repeats or replaces the label. A search field is the exception.
 - Use sentence case and no period. Use one placeholder style per page.
 - Put a constraint the user must know before typing in helper text under the field, not in the
-  placeholder. **DRP:** the Fiori source does not cover helper text.
+  placeholder. **Ticketing:** the Fiori source does not cover helper text.
 
 ## Messages
 
@@ -124,13 +124,13 @@ A route the user may not open is not an empty state. It shows "Akses Ditolak" th
 
 - The headline is one line in sentence case with no period.
 - Never show a generic "Tidak ada data".
-- **DRP:** an empty table cell shows "—" (the existing convention). Never "N/A", "null", or "0" for
+- **Ticketing:** an empty table cell shows "—" (the existing convention). Never "N/A", "null", or "0" for
   a missing value.
 
 ## Numbers, dates, units
 
 - Format every value with the helpers in `@/lib/utils` and `@/lib/utils/currency` (FD08, L017).
-  **DRP:** the helpers own the currency display; the Fiori currency-code rule does not apply.
+  **Ticketing:** the helpers own the currency display; the Fiori currency-code rule does not apply.
 - Format dates with `date-fns` and the `id` locale (DS-T03).
 - Indonesian has no plural form. Write the count before the noun: "3 Rencana Replenishment".
 - Never wrap or truncate a number or a button label.

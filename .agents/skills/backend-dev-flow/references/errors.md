@@ -27,7 +27,7 @@ export class ServiceUnavailableError extends AppError { retryAfterSeconds?: numb
 - Throw the subclass that matches the status, with an Indonesian message and a specific code when
   the frontend must react: `new ConflictError("Idempotency key sudah dipakai untuk payload lain", "IDEMPOTENCY_CONFLICT")`.
 - Codes are `UPPER_SNAKE`, prefixed by the area when shared names would clash
-  (`REPLENISHMENT_PLAN_NOT_FOUND`, `DRP_RUN_LOCK_TIMEOUT`).
+  (`REPLENISHMENT_PLAN_NOT_FOUND`, `PLANNING_RUN_LOCK_TIMEOUT`).
 - Keep repeated errors in module-private factories: `const planNotFound = () => new NotFoundError(…, "REPLENISHMENT_PLAN_NOT_FOUND")`.
 - Add a new subclass only for a new HTTP status that several modules need. A new business case is
   a new `code`, not a new class.
@@ -82,7 +82,7 @@ export const hasPerm = (c: Context, perm: string): boolean;   // is_system → t
 | `isPrismaSerializationError(err)` | P2034 / P2028 | Retry once or 409 |
 
 ```ts
-// Example only: DRP has no distribution-center module yet.
+// Example only: Ticketing has no distribution-center module yet.
 try {
     const row = await prisma.distributionCenter.update({ where: { slug }, data: { ...restData, updated_by: actorEmail } });
     return mapResponse(row);

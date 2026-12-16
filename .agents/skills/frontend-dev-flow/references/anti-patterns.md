@@ -1,6 +1,6 @@
 # Anti-patterns — Habits That Do Not Port
 
-Each row is a habit from a React SPA, Next.js, an older TanStack setup, or old DRP code that is
+Each row is a habit from a React SPA, Next.js, an older TanStack setup, or old Ticketing code that is
 wrong here. This is the only file in the skill that names banned APIs.
 
 | Habit | Why it is wrong here | Do this | Rule |
@@ -9,15 +9,15 @@ wrong here. This is the only file in the skill that names banned APIs.
 | axios instance, `setupCSRFToken`, or `FetchError` / `ResponseError` (axios shape) in new code | Legacy transport; the backend has no CSRF middleware | `apiFetch` + `ApiClientError`; `handleApiFormError` for forms | FA02, FD03, FS07 |
 | Access or refresh token in `localStorage` / `sessionStorage` "to survive F5" | Any XSS reads it | In-memory `accessTokenAtom` + httpOnly refresh cookie + `resolveAuthToken` | FS02 |
 | `store.set(currentUserAtom, ...)` or a token write during SSR | `jotaiStore` is shared by every server request: data leaks between users | Persist only in the browser (`if (!isServer)`) | FA07 |
-| Local `z.object({...})` that copies a request or response shape | Two contracts that drift | Import from `@drp/shared/<module>/<feature>.schema` | FT02, FD01 |
-| File that only re-exports shared schemas | Extra hop, hides the source | Import directly from `@drp/shared` | FD01 |
+| Local `z.object({...})` that copies a request or response shape | Two contracts that drift | Import from `@ticketing/shared/<module>/<feature>.schema` | FT02, FD01 |
+| File that only re-exports shared schemas | Extra hop, hides the source | Import directly from `@ticketing/shared` | FD01 |
 | `export type RequestUpdateXDTO = Partial<RequestXDTO>` | Named derivative drifts and spreads | Inline `Partial<Omit<RequestXDTO, "status">>` in the signature | FD01 |
 | `ResponseXSchema.extend(...)` to "add a missing field" | Patches the contract locally | Fix the shared schema (contract lock, flow §6.2) | FD01 |
 | `z.coerce.number()` in a form or search schema | Hides bad input, turns `""` into `0` | Convert at the form boundary; `zQueryNumber` / `zQueryBool` | FF04 |
 | `queryKey` / `queryFn` written inline in a hook and again in the loader | Two keys, double fetch, missed invalidation | One query factory in `<feature>.queries.ts` | FA06 |
 | `enabled: !!id` on a combined list + detail hook that exposes `refetch()` | Manual `refetch()` ignores `enabled`; stray `GET /<feature>/` 404s (an incident in six modules before the DRP foundation) | `queryFn: id ? factory.detail(id).queryFn : skipToken` | FD10 |
-| `refetch: () => Promise.all([list.refetch(), detail.refetch()])` in a combined hook | One query is always on `skipToken`; its `refetch()` sets the `error` state (`Missing queryFn`), so `isError` turns true after a "Refresh" click. Seen in modules removed in the DRP cut (flow trial 2026-10-20 copied it) | Call `refetch()` only on the active query, with the same condition as its `queryFn` (`frontend-api-client/references/client.md`) | FD10 |
-| Search input `useState(search.search ?? "")` + `useDebounce` + an effect that patches the URL | `useState` reads the URL once: back or forward navigation leaves stale text in the input; the mount effect resets `page` to 1. Seen in modules removed in the DRP cut (flow trial 2026-10-20 copied it) | `useDebouncedUrlInput(search.search ?? "", commitSearch)` from `@/shared/hooks` (`frontend-route/references/search-state.md`) | FD04, FT05 |
+| `refetch: () => Promise.all([list.refetch(), detail.refetch()])` in a combined hook | One query is always on `skipToken`; its `refetch()` sets the `error` state (`Missing queryFn`), so `isError` turns true after a "Refresh" click. Seen in modules removed in the Ticketing cut (flow trial 2026-10-20 copied it) | Call `refetch()` only on the active query, with the same condition as its `queryFn` (`frontend-api-client/references/client.md`) | FD10 |
+| Search input `useState(search.search ?? "")` + `useDebounce` + an effect that patches the URL | `useState` reads the URL once: back or forward navigation leaves stale text in the input; the mount effect resets `page` to 1. Seen in modules removed in the Ticketing cut (flow trial 2026-10-20 copied it) | `useDebouncedUrlInput(search.search ?? "", commitSearch)` from `@/shared/hooks` (`frontend-route/references/search-state.md`) | FD04, FT05 |
 | `queryClient.ensureQueryData` / `fetchQuery` / `prefetchQuery` in new code | Deprecated in TanStack Query 5.104 | `queryClient.query({ ...opts, staleTime: "static" })`; `infiniteQuery` for infinite options | FD05 |
 | `useMutation({ mutationFn })` with inferred generics | Silently widens when the service changes | `useMutation<ResponseDTO, ApiClientError, RequestDTO>` | FT09 |
 | Mutation inside a hook named `use<X>` | Mixes read and write concerns | `useForm<X>` / `useAction<X>` | FD10 |

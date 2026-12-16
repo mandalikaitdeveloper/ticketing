@@ -26,13 +26,13 @@ Orca worktree for a track, check out `<branch>-<track>` at the fork SHA in it fi
 each `contract` and `be` worktree. The orchestrator creates both databases in O3.
 
 In the worktree `.env`, set:
-- `DATABASE_URL` → the track development database `drp_<name>_<track>`. Never leave it
+- `DATABASE_URL` → the track development database `ticketing_<name>_<track>`. Never leave it
   on the developer's own development database. The Prisma CLI reads only `.env`
   (`apps/api/prisma.config.ts:3`), so every Prisma command in the worktree without an inline
   `DATABASE_URL` changes the database that `.env` names.
 
 In the worktree `.env.test`, set:
-- `DATABASE_URL` → the track test database `drp_<name>_<track>_test` (the name must
+- `DATABASE_URL` → the track test database `ticketing_<name>_<track>_test` (the name must
   contain `_test`; `apps/api/src/test/test-environment.ts:15-17` refuses other names). It must
   differ from the `.env` value: `test-environment.ts:18-24` refuses a test target with the same
   host, port, and database as `.env` ("Destructive tests cannot target the development
@@ -94,7 +94,7 @@ Record a stall and its relaunch as a ledger row.
 **Typecheck in workers.** `tsc` for `apps/api` and `apps/web` needs a large heap and dies with
 `JavaScript heap out of memory` at the default. Workers run `bun run --cwd apps/api typecheck:heap`
 and `bun run --cwd apps/web typecheck:heap`. `backend-verify` uses `typecheck:heap` for the API and
-keeps Turbo for the web step (Turbo builds `@drp/api` first), with the 8192 heap.
+keeps Turbo for the web step (Turbo builds `@ticketing/api` first), with the 8192 heap.
 A gate that wraps the plain `typecheck` (`apps/api gate`, `apps/web check`, Turbo) runs with
 `NODE_OPTIONS=--max-old-space-size=8192` in front, set by the orchestrator. The plain `typecheck`
 script stays for CI (`.github/workflows/sop-gate.yml` sets 4096). Add
@@ -102,7 +102,7 @@ script stays for CI (`.github/workflows/sop-gate.yml` sets 4096). Add
 to `CLAUDE_WORKER_TOOLS` (they also match `Bash(bun run *)`).
 
 **Web typecheck needs the API declarations.** `apps/web` reads the API route types from
-`@drp/api/client` → `apps/api/dist/rpc.d.ts`. `dist/` is gitignored, so a new worktree has no such
+`@ticketing/api/client` → `apps/api/dist/rpc.d.ts`. `dist/` is gitignored, so a new worktree has no such
 file and `tsc` falls back to the `apps/api` sources under the web rules (`noUnusedLocals`,
 `verbatimModuleSyntax`): about 30 false errors in `../api/src/`. Run
 `bun run --cwd apps/api build` once per worktree (after `bun install` and `prisma generate`), and
@@ -316,4 +316,4 @@ does not use `gh` (`github-tracking` → `scripts/gh.ts`).
 | Problem | Fix | Owner |
 |---|---|---|
 | AGY worker cannot run shell commands headless | The AGY worker row uses `--dangerously-skip-permissions`, with the approval recorded per plan. A narrow allow list stays the safer option: AGY reads `~/.gemini/config/config.json` ("shared config permissions") and its own project grants, not the repo `.gemini/settings.json`; the format is not verified | user |
-| `apps/api/scripts/prisma-test-target.sh` accepts only `drp_test` | A track test database cannot use it. Use `env DATABASE_URL=<track test db> bunx prisma migrate deploy` in `apps/api` | user |
+| `apps/api/scripts/prisma-test-target.sh` accepts only `ticketing_test` | A track test database cannot use it. Use `env DATABASE_URL=<track test db> bunx prisma migrate deploy` in `apps/api` | user |

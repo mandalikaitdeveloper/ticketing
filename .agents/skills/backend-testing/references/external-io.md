@@ -6,11 +6,11 @@ never faked (T04, A07).
 
 ## Use `spyOn`, scoped to one file
 
-Examples for storage and Google Sheets are templates: DRP has no such client yet. The patterns hold
+Examples for storage and Google Sheets are templates: Ticketing has no such client yet. The patterns hold
 for the first one.
 
 ```ts
-// Example only: DRP has no src/lib/s3.ts yet.
+// Example only: Ticketing has no src/lib/s3.ts yet.
 import { afterEach, spyOn } from "bun:test";
 import * as s3Lib from "../../lib/s3.js";
 
@@ -19,7 +19,7 @@ afterEach(() => putSpy.mockClear());
 ```
 
 ```ts
-// Example only: DRP has no src/lib/google-sheets.ts yet.
+// Example only: Ticketing has no src/lib/google-sheets.ts yet.
 import { GoogleSheetsClient } from "../../lib/google-sheets.js";
 
 const readSpy = spyOn(GoogleSheetsClient.prototype, "readRange").mockResolvedValue([["SKU", "CODE", "NAME"]]);
@@ -28,7 +28,7 @@ const writeSpy = spyOn(GoogleSheetsClient.prototype, "writeRange").mockResolvedV
 ```
 
 ```ts
-// Example only: DRP has no import queue yet. Real spies: src/test/auth/cleanup/cleanup.worker.test.ts.
+// Example only: Ticketing has no import queue yet. Real spies: src/test/auth/cleanup/cleanup.worker.test.ts.
 import { demandForecastImportQueue } from "../../../modules/application/demand-forecast/import/queue/demand-forecast-import.queue.js";
 
 const addSpy = spyOn(demandForecastImportQueue, "add").mockResolvedValue({} as never);   // reason: Job type not needed here
@@ -41,7 +41,7 @@ Never `mock.module` on `config/prisma.js`.
 
 ## Keep external IO in a small `src/lib/` module
 
-- One module or one client class per external system, for example `src/lib/<system>.ts` (no DRP
+- One module or one client class per external system, for example `src/lib/<system>.ts` (no Ticketing
   client yet).
 - Services call these functions; tests spy on them. No interface plus fake class (A07).
 - A kill switch in `env.ts` turns a mirror off (for example `<X>_SYNC_ENABLED=false` in `.env.test`).

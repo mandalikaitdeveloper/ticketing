@@ -1,6 +1,6 @@
 # Print and Report — Backend
 
-Canonical implementation: No DRP reference yet; follow the template. DRP has no report or print
+Canonical implementation: No Ticketing reference yet; follow the template. Ticketing has no report or print
 endpoint. Example dataset: the `replenishment-plan` list (UI: "Rencana Replenishment"). For the
 module layout and the list query, copy `apps/api/src/modules/application/activity-log/`. The
 helpers `src/lib/table-report.ts` and `packages/shared/src/report/report.schema.ts` do not exist

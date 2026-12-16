@@ -1,10 +1,10 @@
 # Export CSV — Frontend
 
-> **Status:** DRP has no report or export feature yet. The example dataset is the `replenishment-plan` list (UI: "Rencana Replenishment"). Use the pattern, not a path.
+> **Status:** Ticketing has no report or export feature yet. The example dataset is the `replenishment-plan` list (UI: "Rencana Replenishment"). Use the pattern, not a path.
 
 Rules: FA02, FA04, FT03, FT09, FD02, FD03, FU01, FU04, FU05, FU06, FU08, FS01, FS11, FQ01,
 FQ03, FQ07.
-Reference implementation: No DRP reference yet; follow the template. Names to create in
+Reference implementation: No Ticketing reference yet; follow the template. Names to create in
 `apps/web/src/features/replenishment-plan/`: `replenishment-plan.service.ts` → `exportReportCsv`,
 `report`; a hook file → `buildReplenishmentPlanReportRequest`, `useActionReplenishmentPlanReport`;
 `components/`. Pieces that exist today: `apiFetchBlob` in `apps/web/src/lib/api.ts` and
@@ -98,7 +98,7 @@ sort, page, and page size changes (`reportSelectionFingerprint` ignores `page`, 
 
 - `GenericReportActions` labels: "CSV", "Cetak / PDF", "CSV Terpilih", "Batal pilih".
   It disables both buttons while pending and SELECTED at 0 rows.
-- When CSV and print need different keys (for example `drp:replenishment-plan:export` for CSV), render separate `Button`s inside two
+- When CSV and print need different keys (for example `ticketing:replenishment-plan:export` for CSV), render separate `Button`s inside two
   `<Can>` blocks.
 - The `<Can>` key equals the backend `requirePerm` key (FS01).
 
@@ -119,4 +119,4 @@ need it; the report path uses `selectedReportIds` (`@/lib/table-report-selection
 ## Legacy path
 
 An older module could have an `exportCsv` mutation that calls `GET /export` with `visibleColumns`
-and saves the blob with an inline anchor. DRP has no such mutation. Do not add one.
+and saves the blob with an inline anchor. Ticketing has no such mutation. Do not add one.

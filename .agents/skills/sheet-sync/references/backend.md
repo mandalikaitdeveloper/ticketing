@@ -1,12 +1,12 @@
 # Google Sheets Mirror — Backend
 
-Example module: `distribution-center` (UI: "Pusat Distribusi"). DRP has no Google Sheets mirror
-and no such module yet. Canonical: No DRP reference yet; follow the template. For a BullMQ queue
+Example module: `distribution-center` (UI: "Pusat Distribusi"). Ticketing has no Google Sheets mirror
+and no such module yet. Canonical: No Ticketing reference yet; follow the template. For a BullMQ queue
 and worker read `apps/api/src/queues/activity-log.queue.ts` and `apps/api/src/modules/auth/cleanup/`.
 The gaps are in `implementations.md`.
 
 Client: `GoogleSheetsClient` (`src/lib/google-sheets.ts`, `googleapis` JWT service account; the file
-does not exist in DRP yet, create it with the first mirror):
+does not exist in Ticketing yet, create it with the first mirror):
 `readRange`, `writeRange`, `appendRange`, `clearRange`, `deleteRow`. Writes use
 `valueInputOption: "USER_ENTERED"`.
 
@@ -44,7 +44,7 @@ POST /sheet/resync/:slug   POST /sheet/resync-failed   POST /sheet/resync-all   
 
 ```ts
 // <module>/sheet/sheet.schema.ts
-export * from "@drp/shared/<module>/sheet/sheet.schema";
+export * from "@ticketing/shared/<module>/sheet/sheet.schema";
 export const XSheetSyncJobSchema = z.discriminatedUnion("action", [
     z.object({ action: z.literal("upsert"), xId: z.string().guid() }),
     z.object({ action: z.literal("delete"), xId: z.string().guid() }),
@@ -120,7 +120,7 @@ export async function enqueueXSheetSync(payload: XSheetRecordSyncJobDTO): Promis
 | `GET /sheet/resync-all/status` | read key | 200 / 404 | `{ jobId, state, synced, total, percent }`; `waiting` maps to `queued` |
 
 Mount `sheetRoute` at `/sheet` in the module route before `/:slug` routes. Every route has its own
-`requirePerm` (S01). Write key example: `drp:distribution-center:write` (a real key needs the ERP registry first).
+`requirePerm` (S01). Write key example: `ticketing:distribution-center:write` (a real key needs the ERP registry first).
 
 ## Tests
 
@@ -136,5 +136,5 @@ Never call the real API (T04).
 | `sheet.route.test.ts` | 202, 404, 409, 503, 401, 403 |
 | `<module>.service.sheet-hook.test.ts` | CRUD writes enqueue the right action |
 
-Reference folders: No DRP reference yet; follow the template. For route test layout see
+Reference folders: No Ticketing reference yet; follow the template. For route test layout see
 `apps/api/src/test/activity-log/` and `apps/api/src/test/integration-client/`.

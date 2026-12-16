@@ -21,7 +21,7 @@ Use a list report when drilldown is rare. Ask the user before you design one.
 
 ## List report
 
-Use it to find and act on objects in a large set. Most DRP list screens are list reports.
+Use it to find and act on objects in a large set. Most Ticketing list screens are list reports.
 
 Regions, top to bottom:
 
@@ -45,7 +45,7 @@ Table: column headings, rows, paging
 - A row click or the row title opens the object page.
 - After an edit, remove a row that no longer matches the filter. Do not leave a stale row.
 - Create in a dialog when the object passes the dialog test in `object-and-form.md`.
-- DRP pattern: `docs/DESIGN.md` → "List header with category and status tabs" and "Filter row".
+- Ticketing pattern: `docs/DESIGN.md` → "List header with category and status tabs" and "Filter row".
 
 ## Worklist
 
@@ -68,7 +68,7 @@ Table: toolbar, header, rows
 
 ## Object page
 
-Use it to display, create, or edit one object with several sections. DRP example:
+Use it to display, create, or edit one object with several sections. Ticketing example:
 `apps/web/src/app/(application)/integration-client/$code.tsx`.
 
 Regions, top to bottom:
@@ -118,7 +118,7 @@ Footer:
 
 ## Wizard
 
-Use it for a long or unfamiliar create or edit task. DRP primitive: `Stepper`
+Use it for a long or unfamiliar create or edit task. Ticketing primitive: `Stepper`
 (`apps/web/src/components/ui/stepper.tsx`). The import flow (`import-pipeline`) is a wizard.
 
 - Keep the flow between 3 and 8 steps. Use one form for 2 steps. Split a task above 8 steps.
@@ -136,7 +136,7 @@ Use it for a long or unfamiliar create or edit task. DRP primitive: `Stepper`
 ## Overview page
 
 Use it as a role-based entry that combines content from several modules. The dashboard is the
-DRP overview page.
+Ticketing overview page.
 
 - Use it only with 3 or more cards from 2 or more modules. Otherwise use the module's list page.
 - Order the cards by importance for the role. Mix card types: KPI, list, chart.

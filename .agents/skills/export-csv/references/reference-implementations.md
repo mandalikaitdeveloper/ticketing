@@ -1,26 +1,26 @@
 # Export CSV — Reference Implementations and Drift
 
-> **Status:** DRP has no export or report feature yet. No dataset has the typed report
+> **Status:** Ticketing has no export or report feature yet. No dataset has the typed report
 > endpoints. The example dataset in this skill is the `replenishment-plan` list (UI: "Rencana
 > Replenishment"), which has no module yet (`docs/product-context.md` → Implementation Status).
 
 ## Canonical
 
-| Part | DRP file | Note |
+| Part | Ticketing file | Note |
 |---|---|---|
-| Shared report contract | No DRP reference yet; follow the template (`templates/export.schema.md`) | Generic union + strict per-dataset query; no paging fields. `packages/shared/src/report/` does not exist yet |
-| BE service, controller, route | No DRP reference yet; follow the template | For the module layout and list query, copy `apps/api/src/modules/application/activity-log/` |
+| Shared report contract | No Ticketing reference yet; follow the template (`templates/export.schema.md`) | Generic union + strict per-dataset query; no paging fields. `packages/shared/src/report/` does not exist yet |
+| BE service, controller, route | No Ticketing reference yet; follow the template | For the module layout and list query, copy `apps/api/src/modules/application/activity-log/` |
 | BE `csvResponse` | `apps/api/src/lib/api.response.ts` | `text/csv; charset=utf-8` and `Content-Disposition` |
-| BE with a dedicated export key | No DRP reference yet; follow the template | Add the key to `packages/shared/src/rbac/permissions.ts`; a real key needs the ERP registry first |
-| BE with a reversible escape | No DRP reference yet; follow the template | A reversible marker keeps a formula-like cell importable |
+| BE with a dedicated export key | No Ticketing reference yet; follow the template | Add the key to `packages/shared/src/rbac/permissions.ts`; a real key needs the ERP registry first |
+| BE with a reversible escape | No Ticketing reference yet; follow the template | A reversible marker keeps a formula-like cell importable |
 | FE `apiFetchBlob` | `apps/web/src/lib/api.ts` | Returns a `Blob`, throws `ApiClientError` |
 | FE report buttons | `apps/web/src/components/ui/table/report-actions.tsx` | `GenericReportActions` |
-| FE service, builder, hook | No DRP reference yet; follow the template | For the feature layout, copy `apps/web/src/features/activity-log/` |
-| FE separate CSV and print keys | No DRP reference yet; follow the template | Two `<Can>` blocks, one per key |
+| FE service, builder, hook | No Ticketing reference yet; follow the template | For the feature layout, copy `apps/web/src/features/activity-log/` |
+| FE separate CSV and print keys | No Ticketing reference yet; follow the template | Two `<Can>` blocks, one per key |
 
 ## Drift
 
-DRP has no export drift to track, because no export exists. Known gaps to close with the first
+Ticketing has no export drift to track, because no export exists. Known gaps to close with the first
 export:
 
 1. **No shared CSV writer.** `src/lib/` has no CSV writer. The first export adds one

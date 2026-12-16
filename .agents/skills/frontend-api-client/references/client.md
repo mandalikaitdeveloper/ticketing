@@ -1,7 +1,7 @@
 # Data Layer — Source
 
 Code shapes for the shared transport and one example feature (`distribution-center`). The example
-is illustrative: DRP has no distribution center module yet (`docs/product-context.md` → Implementation Status).
+is illustrative: Ticketing has no distribution center module yet (`docs/product-context.md` → Implementation Status).
 For real code, read `apps/web/src/features/activity-log/` and `apps/web/src/features/integration-client/` before you copy a pattern.
 
 | File | Owns |
@@ -12,14 +12,14 @@ For real code, read `apps/web/src/features/activity-log/` and `apps/web/src/feat
 | `src/lib/api-client.ts` | `api = hc<AppType>("/")` typed Hono client (available; no feature uses it yet) |
 | `src/lib/utils/error.ts` | `handleApiFormError`, legacy `FetchError` / `ResponseError` |
 | `src/shared/store.ts` | `errorAtom`, `notificationAtom`, `authErrorAtom` |
-| `src/features/distribution-center/*` | Illustrative feature (not in DRP yet). Real references: `src/features/activity-log/`, `src/features/integration-client/` |
+| `src/features/distribution-center/*` | Illustrative feature (not in Ticketing yet). Real references: `src/features/activity-log/`, `src/features/integration-client/` |
 
 Owned elsewhere: the auth bridge and session (`frontend-auth`), route loaders and URL state
 (`frontend-route`), form schemas and converters (`frontend-forms`).
 
 ## Contents
 
-- [Contract imports (`@drp/shared`)](#contract-imports-drpshared)
+- [Contract imports (`@ticketing/shared`)](#contract-imports-ticketingshared)
 - [`src/lib/api.ts`](#srclibapits)
 - [Service — `distribution-center.service.ts`](#service--distribution-centerservicets)
 - [Query factory — `distribution-center.queries.ts`](#query-factory--distribution-centerqueriests)
@@ -31,20 +31,20 @@ Owned elsewhere: the auth bridge and session (`frontend-auth`), route loaders an
 - [Cross-feature invalidation](#cross-feature-invalidation)
 - [Tests outline](#tests-outline)
 
-## Contract imports (`@drp/shared`)
+## Contract imports (`@ticketing/shared`)
 
 ```ts
-import type { PaginatedResponse } from "@drp/shared";
-import type { DistributionCenterStatusDTO } from "@drp/shared";
+import type { PaginatedResponse } from "@ticketing/shared";
+import type { DistributionCenterStatusDTO } from "@ticketing/shared";
 import {
     QueryDistributionCenterSchema,
     type QueryDistributionCenterDTO,
     type RequestDistributionCenterDTO,
     type ResponseDistributionCenterDTO,
-} from "@drp/shared/distribution-center/distribution-center.schema";
+} from "@ticketing/shared/distribution-center/distribution-center.schema";
 ```
 
-- `@drp/shared` exports `.` (`src/index.ts`) and `./*` (`src/*.ts`). The path mirrors the
+- `@ticketing/shared` exports `.` (`src/index.ts`) and `./*` (`src/*.ts`). The path mirrors the
   backend module tree.
 - Request JSON DTOs use `z.input<>`. Query, Param, and Response DTOs use `z.infer<>` (the
   validated output). The shared file exports both the schema and the DTO type.
@@ -52,7 +52,7 @@ import {
   the service call (FF04). URL values use `zQueryNumber` / `zQueryBool`. Response dates use
   `zDate` (accepts `Date` or an ISO wire string, outputs `Date`).
 - `PaginatedResponse<T, Q>` = `{ items: T[]; total: number; page: number; take: number; query: Q }`.
-- Enums come from `@drp/shared`. Never from `@/shared/types`, never a local copy.
+- Enums come from `@ticketing/shared`. Never from `@/shared/types`, never a local copy.
 - Param schemas stay in shared. The frontend never imports `ParamXSchema` or `ParamXDTO`.
 - A list screen needs sort fields that the shared query schema lacks: `.merge()` a local sort
   schema in the FE schema file. This is the one allowed derivative, because `validateSearch`
@@ -62,7 +62,7 @@ Red flags — stop and fix:
 
 | Found | Fix |
 |---|---|
-| Local `Request/Response/QueryXSchema` | Import it from `@drp/shared` (FT02, F005) |
+| Local `Request/Response/QueryXSchema` | Import it from `@ticketing/shared` (FT02, F005) |
 | A local file that only re-exports shared | Delete it; import directly (FD01) |
 | `ResponseXSchema.extend(...)` to "add missing fields" | Fix the shared schema (backend owner) |
 | `.partial()` / `.pick()` / `.omit()` on a shared schema in a FE schema file | Inline `Partial<Omit<...>>` in the function signature |
@@ -113,8 +113,8 @@ discriminator field.
 
 ```ts
 import { apiFetch } from "@/lib/api";
-import type { PaginatedResponse } from "@drp/shared";
-import type { QueryDistributionCenterDTO, RequestDistributionCenterDTO, ResponseDistributionCenterDTO } from "@drp/shared/distribution-center/distribution-center.schema";
+import type { PaginatedResponse } from "@ticketing/shared";
+import type { QueryDistributionCenterDTO, RequestDistributionCenterDTO, ResponseDistributionCenterDTO } from "@ticketing/shared/distribution-center/distribution-center.schema";
 
 const BASE = "/distribution-center";
 
@@ -138,7 +138,7 @@ export const remove = (id: number): Promise<{ deleted: number }> => apiFetch<{ d
 ```ts
 import { queryOptions } from "@tanstack/react-query";
 import * as service from "./distribution-center.service";
-import type { QueryDistributionCenterDTO } from "@drp/shared/distribution-center/distribution-center.schema";
+import type { QueryDistributionCenterDTO } from "@ticketing/shared/distribution-center/distribution-center.schema";
 
 export const DISTRIBUTION_CENTER_KEY = "distribution.center";
 export const distributionCenterQueries = {
@@ -184,7 +184,7 @@ export function useDistributionCenter(params?: QueryDistributionCenterDTO, id?: 
 
 **Known bug pattern — do not write it.** A combined hook that returns
 `refetch: async () => { await Promise.all([list.refetch(), detail.refetch()]); }`
-has this bug. The old ERP hooks had it. No DRP file has it. One of the
+has this bug. The old ERP hooks had it. No Ticketing file has it. One of the
 two queries is always on `skipToken`. A `refetch()` on a `skipToken` query sends no request,
 but the query goes to the `error` state with `Missing queryFn`
 (`@tanstack/query-core` 5.104 `utils.ts` `ensureQueryFn`; probe 2026-10-20). The combined
@@ -197,7 +197,7 @@ but the query goes to the `error` state with `Missing queryFn`
 that returns 404, once per click. `skipToken` as `queryFn` blocks the request, but a manual
 refetch of that query still sets its `error` state (bug above). So gate the query with
 `skipToken` and gate the `refetch` call with the same condition. This happened in
-several ERP hooks that DRP does not have. Copy the gating of `queryFn` and the `refetch` from the
+several ERP hooks that Ticketing does not have. Copy the gating of `queryFn` and the `refetch` from the
 example above.
 
 WRITE — create and update:
@@ -290,7 +290,7 @@ const query = useQuery({ ...distributionCenterQueries.list({ is_active: true, so
 
 ## Infinite query
 
-DRP pagination is `page` / `take` with a `total`. An infinite list derives the next page from it
+Ticketing pagination is `page` / `take` with a `total`. An infinite list derives the next page from it
 (example `distribution-center.queries.ts`):
 
 ```ts
@@ -309,7 +309,7 @@ fetches the next page from a "Muat lagi" button (`frontend-route` `references/li
 ## Idempotency key (FS10)
 
 When the shared request schema has `idempotency_key`, the WRITE hook owns the key
-(example `useFormReplenishmentPlanApprove` in `features/replenishment-plan/use.replenishment-plan.ts`; no DRP file has it yet):
+(example `useFormReplenishmentPlanApprove` in `features/replenishment-plan/use.replenishment-plan.ts`; no Ticketing file has it yet):
 
 1. `useState(() => crypto.randomUUID())` per hook instance.
 2. A new key when the dialog opens (`open` goes from false to true).

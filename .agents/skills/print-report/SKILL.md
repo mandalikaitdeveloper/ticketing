@@ -1,11 +1,11 @@
 ---
 name: print-report
-description: 'Print and PDF output across backend and frontend — the typed table report (POST /report/print and its ALL/SELECTED request from @drp/shared/report/report.schema), src/lib/table-report.ts (row cap, selection membership), the read-only report service, the document print-data endpoint (for example a replenishment-plan print), the print HTML builders (renderCanonicalPrintHtml, renderDocumentPrintHtml, and a <feature>-print.ts file per feature), the popup flow (useActionTableReport, printTableReport, GenericReportActions, useTableReportSelection), and the grayscale print rule DS-P01. Use when you add or change a print button, a report endpoint, a print layout, a signature block, or a selected-rows report, or when the user says "cetak", "print PDF", "laporan cetak", "cetak terpilih", "tanda tangan di print", "print popup diblokir", "kolom cetak". For the CSV half of a report, also load export-csv.'
+description: 'Print and PDF output across backend and frontend — the typed table report (POST /report/print and its ALL/SELECTED request from @ticketing/shared/report/report.schema), src/lib/table-report.ts (row cap, selection membership), the read-only report service, the document print-data endpoint (for example a replenishment-plan print), the print HTML builders (renderCanonicalPrintHtml, renderDocumentPrintHtml, and a <feature>-print.ts file per feature), the popup flow (useActionTableReport, printTableReport, GenericReportActions, useTableReportSelection), and the grayscale print rule DS-P01. Use when you add or change a print button, a report endpoint, a print layout, a signature block, or a selected-rows report, or when the user says "cetak", "print PDF", "laporan cetak", "cetak terpilih", "tanda tangan di print", "print popup diblokir", "kolom cetak". For the CSV half of a report, also load export-csv.'
 ---
 
 # Print and Report Output
 
-A print in DRP is HTML that the browser prints. The API returns data, never HTML or a PDF file.
+A print in Ticketing is HTML that the browser prints. The API returns data, never HTML or a PDF file.
 The frontend writes escaped HTML into a popup window, and the user saves it as PDF.
 
 Two shapes exist:
@@ -36,7 +36,7 @@ Do not use it for:
 
 **Tier.** A new report or print-data endpoint is **Standard** at least. It changes the API
 contract and adds an export surface (S18). Endpoint plus print button plus a new or changed
-`@drp/shared` report schema is **Full** (both tracks and a shared contract, flow §2). A new renderer for data that the page already has is
+`@ticketing/shared` report schema is **Full** (both tracks and a shared contract, flow §2). A new renderer for data that the page already has is
 **Fast** when no endpoint, permission, or shared schema changes. A new permission key makes it
 Standard.
 
@@ -51,9 +51,9 @@ Both tracks depend on these. The `contract` task commits them before the `fe` ta
 | Scope enum | `REPORT_SCOPE` in `packages/shared/src/enums.ts` | `["ALL", "SELECTED"]` |
 | Limits | `REPORT_MAX_ROWS = 50_000`, `REPORT_MAX_BODY_BYTES = 16 MiB` | Same file as the request union |
 | Response | `ResponseTableReportSchema` → `{ title, columns[{key,label}], rows, total }` | Cells: string, finite number, boolean, null. `total === rows.length`. Row keys equal column keys |
-| Dataset schema | `Request<Prefix>ReportSchema`, `Response<Prefix>ReportSchema`, `<X>_REPORT_COLUMN_KEYS` in the module's shared schema | Example dataset: the `replenishment-plan` list (UI: "Rencana Replenishment"); No DRP reference yet; follow the template. Column keys are a `z.enum` (D05) |
+| Dataset schema | `Request<Prefix>ReportSchema`, `Response<Prefix>ReportSchema`, `<X>_REPORT_COLUMN_KEYS` in the module's shared schema | Example dataset: the `replenishment-plan` list (UI: "Rencana Replenishment"); No Ticketing reference yet; follow the template. Column keys are a `z.enum` (D05) |
 | Document print data | `Response<X>PrintDataSchema` in the module's shared schema | Example: `ResponseReplenishmentPlanPrintDataSchema` |
-| Permission keys | `packages/shared/src/rbac/permissions.ts` | Report: the dataset read key, or a dedicated `*:export` key. Document: a dedicated `*:print` key (example: `drp:replenishment-plan:print`; a real key needs the ERP registry first) |
+| Permission keys | `packages/shared/src/rbac/permissions.ts` | Report: the dataset read key, or a dedicated `*:export` key. Document: a dedicated `*:print` key (example: `ticketing:replenishment-plan:print`; a real key needs the ERP registry first) |
 | Error texts | `src/lib/table-report.ts` | 400 `Data terlalu besar. Persempit filter; maksimal 50.000 baris.` · 409 `Pilihan data berubah. Refresh dan pilih ulang.` · 413 `Report body exceeds 16 MiB.` |
 
 Contract-lock order:
@@ -151,7 +151,7 @@ QA report; otherwise the plan records `QA report: n/a — <reason>`.
 | Print only the current page | Send the effective query; the API returns all rows |
 | Read rows, then check the cap | `count()` first, then `assertReportSize` |
 | Open the popup after `await` | Open it in the click handler; popup blockers block late opens |
-| Script-print a `document.write` popup in the DRP tab's browsing context group (it freezes the DRP tab while the dialog is open) | Print in the noopener host `print-host.html` (`references/frontend.md` → Host flow, L057) |
+| Script-print a `document.write` popup in the Ticketing tab's browsing context group (it freezes the Ticketing tab while the dialog is open) | Print in the noopener host `print-host.html` (`references/frontend.md` → Host flow, L057) |
 | Interpolate a value without escaping | `escapeHtml` on every value, also numbers and labels |
 | Use `bg-primary` or brand colors in print | Grayscale only (DS-P01) |
 | Add a new GET `/export-rows` print path | Use `POST /report/print` (the GET paths are legacy) |

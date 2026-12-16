@@ -49,7 +49,7 @@ skipped writing it. An exported function returns its DTO: `Promise<ResponseDistr
 `console.*` gives none of them. Production source has zero `console.*` calls today; keep it so.
 
 ```ts
-logger.error("DRP run: enqueue failed", { error: err instanceof Error ? err.message : String(err), payload });
+logger.error("planning run: enqueue failed", { error: err instanceof Error ? err.message : String(err), payload });
 ```
 
 Never log the request body, a token, or a password (S03).
@@ -112,7 +112,7 @@ await importService.execute(id, "update", actorEmail);   // ImportMode = "skip" 
 
 An `index.ts` that re-exports a module's files hides the real dependency and makes cycles easy.
 Import from the file that defines the symbol. The one allowed `export *` is the BE
-schema file that re-exports `@drp/shared/<path>/<feature>.schema` (H01).
+schema file that re-exports `@ticketing/shared/<path>/<feature>.schema` (H01).
 
 ## G11 — Small functions
 
@@ -130,7 +130,7 @@ shared array differ. Variants with different fields are a zod `discriminatedUnio
 
 ## G13 — Typecheck
 
-`bun run --cwd apps/api typecheck` must pass with no new error. A `@drp/shared` change also
+`bun run --cwd apps/api typecheck` must pass with no new error. A `@ticketing/shared` change also
 needs `bun run --cwd packages/shared typecheck` and the web typecheck (H06).
 
 ## G14 — Comments and docs
@@ -146,7 +146,7 @@ needs `bun run --cwd packages/shared typecheck` and the web typecheck (H06).
 - Commit `bun.lock`. CI installs with `bun install --frozen-lockfile`.
 - Run `bun audit` after a dependency change (S08). Say in the PR why an existing dependency or
   Bun itself is not enough.
-- `@drp/shared` depends only on `zod`. Never add `@prisma/client` or a server package to it,
+- `@ticketing/shared` depends only on `zod`. Never add `@prisma/client` or a server package to it,
   because the frontend imports it.
 - Keep Prisma on `@prisma/adapter-pg` and Redis on ioredis + BullMQ (`AGENTS.md` → Monorepo orientation).
 
@@ -177,7 +177,7 @@ that has a recovery path: a mirror that records final failures and has a resync 
 
 Every `fetch` gets `signal: AbortSignal.timeout(ms)`. Every SDK client gets its timeout
 option. A hung dependency must not hold a request, a worker slot, or a transaction.
-DRP has no outbound `fetch` today; the rule applies to the first one.
+Ticketing has no outbound `fetch` today; the rule applies to the first one.
 
 ## C05 — Bound parallel work
 

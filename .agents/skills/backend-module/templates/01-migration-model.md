@@ -1,7 +1,7 @@
 # Template 01 — Prisma Model and Migration
 
 Example: `DistributionCenter`, master data with **soft delete** (D11) and a slug identity. This
-is an illustrative example: no such model exists in DRP yet. For a hard-delete
+is an illustrative example: no such model exists in Ticketing yet. For a hard-delete
 model, drop `deleted_at`, its indexes, and the restore and clean-trash endpoints. For a
 never-delete model (approved documents such as a replenishment plan), also drop the delete endpoint
 and use a status column, a `version` column, and a reversal relation instead (S13, D12).
@@ -26,7 +26,7 @@ model DistributionCenter {
   created_at DateTime                 @default(now())
   updated_at DateTime                 @updatedAt
 
-  // Example relation: StockPosition is a future model, not part of DRP yet.
+  // Example relation: StockPosition is a future model, not part of Ticketing yet.
   stock_positions StockPosition[]
 
   // One index per list filter and sort key (D02); soft-delete lists lead with deleted_at.
@@ -87,4 +87,4 @@ defense for data written by imports, workers, and future code paths (D13).
 ## Delete strategy note
 
 Write the strategy in `docs/modules/<module>/data.md`:
-`DistributionCenter — soft delete (trash, restore, clean trash with drp:distribution-center:write)`.
+`DistributionCenter — soft delete (trash, restore, clean trash with ticketing:distribution-center:write)`.

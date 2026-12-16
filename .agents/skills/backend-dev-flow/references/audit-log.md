@@ -1,13 +1,13 @@
 # Audit — Activity Log and Domain History
 
 Rule S02: every mutating handler writes the activity log after the service succeeds. Rule S17:
-durable history of documents lives in domain tables written in the same transaction. DRP has
+durable history of documents lives in domain tables written in the same transaction. Ticketing has
 two audit levels; use the one the change needs, often both.
 
 | Level | Table | Written by | Lifetime | Use for |
 |---|---|---|---|---|
-| Activity log | `logging_activities` (`LoggingActivity`: `email`, `activity`, `description` ≤ 255, `created_at`) | Controller: `logActivity(c, …)` after the service call | Operational: the clean job (`drp:activity-log:clean`) prunes it | "Who did what" for every POST/PUT/PATCH/DELETE |
-| Domain history | a `<document>_changes` table (for example `replenishment_plan_changes`, an example name: no DRP table yet), reversal and correction rows | Service, inside the `$transaction` of the change | Permanent; no update or delete path | Before/after of documents, approvals, reversals, sensitive actions (S13, S14) |
+| Activity log | `logging_activities` (`LoggingActivity`: `email`, `activity`, `description` ≤ 255, `created_at`) | Controller: `logActivity(c, …)` after the service call | Operational: the clean job (`ticketing:activity-log:clean`) prunes it | "Who did what" for every POST/PUT/PATCH/DELETE |
+| Domain history | a `<document>_changes` table (for example `replenishment_plan_changes`, an example name: no Ticketing table yet), reversal and correction rows | Service, inside the `$transaction` of the change | Permanent; no update or delete path | Before/after of documents, approvals, reversals, sensitive actions (S13, S14) |
 
 ## Activity log — `src/lib/activity-logger.ts`
 
@@ -22,7 +22,7 @@ export async function logActivityForTransaction(tx: Prisma.TransactionClient, em
 - `logActivity` and `logActivityFor` are fail-safe: they catch and log a write error, so an
   audit failure never fails a request that already committed.
 - `logActivityForTransaction(tx, …)` writes inside the caller's transaction. Use it when the
-  audit row must commit or roll back with the change (no DRP reference yet; follow the
+  audit row must commit or roll back with the change (no Ticketing reference yet; follow the
   template). A failure then fails the change.
 - Descriptions longer than 255 characters are cut with `...`.
 - Workers and auth handlers without a user context use `logActivityFor(email, …)`.
@@ -30,7 +30,7 @@ export async function logActivityForTransaction(tx: Prisma.TransactionClient, em
 ### Use in a controller
 
 ```ts
-// Example only: DRP has no distribution-center module yet.
+// Example only: Ticketing has no distribution-center module yet.
 export const createHandler = async (c: Context) => {
     const body = getValidated<RequestDistributionCenterDTO>(c, "json");
     const actorEmail = (c.get("user") as RequestUser).email;
@@ -56,7 +56,7 @@ reason and a date in the code, a test in `src/test/conventions/r002.test.ts`, an
 ## Domain history — in the service transaction
 
 ```ts
-// Example only: DRP has no replenishment-plan module yet.
+// Example only: Ticketing has no replenishment-plan module yet.
 await prisma.$transaction(async (tx) => {
     const updated = await tx.replenishmentPlan.updateMany({
         where: { id: plan.id, status: "DRAFT", version: plan.version },

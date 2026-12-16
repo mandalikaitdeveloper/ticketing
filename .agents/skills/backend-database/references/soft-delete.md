@@ -25,9 +25,9 @@ Clean trash is a user action with the module's delete permission and an activity
 (`CLEAN`). The retention job (§6) is required for a NEW soft-delete table (D11, user decision
 2026-10-20).
 
-**Gap.** No DRP table uses `deleted_at` yet, so no table has a `<table>_archive` table or a
+**Gap.** No Ticketing table uses `deleted_at` yet, so no table has a `<table>_archive` table or a
 retention job (`apps/api/prisma/schema.prisma`). Every NEW soft-delete table adds both. The examples
-below use `distribution-center`, an example name: DRP has no such module yet.
+below use `distribution-center`, an example name: Ticketing has no such module yet.
 
 ## 1. Schema
 
@@ -102,7 +102,7 @@ Routes (register static paths before `/:slug`):
 
 ## 4. Status instead of `deleted_at`
 
-DRP has no account table: ERP owns the person (ADR 0007). A row that needs a lifecycle uses a
+Ticketing has no account table: ERP owns the person (ADR 0007). A row that needs a lifecycle uses a
 status column or an `ended_at` timestamp, as `SsoSession` does (`ended_at`, `end_reason`).
 - An end is a conditional update that is re-checked in the write (`updateMany` with a `where`
   guard, `count === 0` → 404 or no-op), so two parallel ends cannot both win.

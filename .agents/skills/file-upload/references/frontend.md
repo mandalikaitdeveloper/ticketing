@@ -1,6 +1,6 @@
 # File and Document Upload — Frontend
 
-> **Status:** DRP has no upload feature yet. Use the pattern, not a path. No DRP reference yet;
+> **Status:** Ticketing has no upload feature yet. Use the pattern, not a path. No Ticketing reference yet;
 > follow the template. The example is a supporting document on a `replenishment-plan`
 > (UI: "Rencana Replenishment"). For the feature layout, copy `apps/web/src/features/integration-client/`.
 
@@ -35,7 +35,7 @@ export const upload = async (ownerType: OwnerTypeDTO, ownerSlug: string, data: {
 ## File helper (`<x>-files.ts`)
 
 ```ts
-export const X_ACCEPT = X_MIME_TYPES.join(",");                       // from @drp/shared
+export const X_ACCEPT = X_MIME_TYPES.join(",");                       // from @ticketing/shared
 export function validateXFile(file: File): string | null {            // UX only; the server re-checks
     if (file.size === 0) return "File kosong";
     if (file.size > X_MAX_BYTES) return "Ukuran maksimal 50 MB";
@@ -45,7 +45,7 @@ export function validateXFile(file: File): string | null {            // UX only
 export function defaultXTitle(fileName: string): string { /* name without extension, trimmed, max 120 */ }
 ```
 
-Pure functions, tested first (FQ01). Limits come from `@drp/shared` (FT02).
+Pure functions, tested first (FQ01). Limits come from `@ticketing/shared` (FT02).
 
 ## Hooks
 

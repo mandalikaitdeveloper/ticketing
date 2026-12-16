@@ -1,17 +1,17 @@
 ---
 name: frontend-api-client
-description: 'The typed contract and data layer of apps/web (TanStack Start): DTOs imported directly from @drp/shared (no local mirror), the feature .service.ts file with apiFetch / apiFetchBlob from @/lib/api, ApiClientError, the queryOptions factory in .queries.ts, and the use.<feature>.ts hooks split into READ / WRITE / ACTION / TableState / Query wrapper. Use whenever frontend code needs backend data, an endpoint or DTO changed, types are missing or stale ("property does not exist on type"), a mutation must refresh a list, or the user says "panggil endpoint X", "ambil data produk", "kontrak API berubah", "tipe dari backend", "hook query", "data tidak refresh".'
+description: 'The typed contract and data layer of apps/web (TanStack Start): DTOs imported directly from @ticketing/shared (no local mirror), the feature .service.ts file with apiFetch / apiFetchBlob from @/lib/api, ApiClientError, the queryOptions factory in .queries.ts, and the use.<feature>.ts hooks split into READ / WRITE / ACTION / TableState / Query wrapper. Use whenever frontend code needs backend data, an endpoint or DTO changed, types are missing or stale ("property does not exist on type"), a mutation must refresh a list, or the user says "panggil endpoint X", "ambil data produk", "kontrak API berubah", "tipe dari backend", "hook query", "data tidak refresh".'
 ---
 
 # Frontend — Contract, Services, Query Factory, and Hooks
 
-The contract lives in `@drp/shared`. The frontend imports it; it never writes a copy (FT02, FD01).
-DRP has no BFF: the browser calls the Hono API through `apiFetch` with a Bearer token. In dev the
+The contract lives in `@ticketing/shared`. The frontend imports it; it never writes a copy (FT02, FD01).
+Ticketing has no BFF: the browser calls the Hono API through `apiFetch` with a Bearer token. In dev the
 Vite proxy forwards `/api` to `:4000`.
 
 ```
 packages/shared/src/<path>/<feature>.schema.ts → Request/Response/Query<Feature>Schema + DTO types
-@drp/shared                                    → PaginatedResponse, enums, zQueryNumber / zQueryBool / zDate
+@ticketing/shared                                    → PaginatedResponse, enums, zQueryNumber / zQueryBool / zDate
 apps/web/src/lib/api.ts                        → apiFetch, apiFetchBlob, ApiClientError, setAuthBridge
 apps/web/src/lib/utils/error.ts                → handleApiFormError (forms), FetchError (legacy)
 src/features/<module>/<feature>.service.ts     → one exported function per endpoint (FA02, FD02)
@@ -28,15 +28,15 @@ Full source patterns of every file above: `references/client.md`.
 2. Find the route in `apps/api/src/modules/application/<module>/<feature>.route.ts`: method,
    path, `validate(...)` schema, `requirePerm(...)` key. Before the `be` track merges, the route
    may not exist yet (flow §6.2): take method, path, and permission key from
-   `docs/modules/<module>/api.md` or the plan, and type against the `@drp/shared` DTOs.
+   `docs/modules/<module>/api.md` or the plan, and type against the `@ticketing/shared` DTOs.
 3. Shared schema missing or wrong → stop. The backend owner changes the contract first
    (`backend-endpoint`, `backend-module`, flow §6.2 contract lock).
 4. Import the DTO types you need: `ResponseXDTO`, `RequestXDTO`, `QueryXDTO`, and
-   `PaginatedResponse` from `@drp/shared`.
+   `PaginatedResponse` from `@ticketing/shared`.
 
 Never write an interface or `z.object` that copies a wire shape (FT02, F005). Never re-export a
 shared schema from a local file. `src/lib/api-client.ts` exports a typed Hono client
-(`hc<AppType>` from `@drp/api/client`). No feature uses it yet; `apiFetch` is the standard
+(`hc<AppType>` from `@ticketing/api/client`). No feature uses it yet; `apiFetch` is the standard
 transport (flow §6.2).
 
 ## 2. The transport — `apiFetch`
@@ -47,7 +47,7 @@ transport (flow §6.2).
 - `Authorization: Bearer <token>` comes from the auth bridge (`frontend-auth`). No CSRF token (FS07).
 - 401 → refresh once through the bridge → retry once. A failed retry calls `onAuthFail`.
 - A 429 from refresh is not a logout. The caller sees the 429 (FS08).
-- DRP has no account status. An ended SSO session answers 401, and the refresh 401 starts the SSO login (`frontend-auth`).
+- Ticketing has no account status. An ended SSO session answers 401, and the refresh 401 starts the SSO login (`frontend-auth`).
 - Success unwraps the `{ status, data }` envelope and returns `data`.
 - Non-2xx throws `ApiClientError(status, message, body)` (FD03).
 - SSR: `forwardedCookieHeader()` forwards the incoming `Cookie` header (`@/lib/ssr`).
@@ -161,7 +161,7 @@ A call per row in a loop is an HTTP N+1. Ask the backend for a batch endpoint (`
 - [ ] A new endpoint has a service function with an explicit return type and a service test (FQ01, FQ07).
 - [ ] A changed list query keeps the params in the key, so cached pages do not mix (FD05).
 - [ ] Every mutation invalidates the root key with `type: "all"`.
-- [ ] A list endpoint split per permission key (for example `drp:distribution-center:read` vs a narrower example key): grep every reader of its `queryKey` and gate each with `skipToken` by the key, in every feature (L073).
+- [ ] A list endpoint split per permission key (for example `ticketing:distribution-center:read` vs a narrower example key): grep every reader of its `queryKey` and gate each with `skipToken` by the key, in every feature (L073).
 
 ## References
 

@@ -163,8 +163,8 @@ Required:
    security risks that are not handled, and SOP violations.
    CODE: look for bugs, regressions, violations of the module docs, the plan, or the rules, security
    and authorization gaps (a route without `requirePerm`, a missing activity log on a mutation, IDOR),
-   contract drift (a local frontend copy of an `@drp/shared` schema, a backend wire schema that
-   is not re-exported from `@drp/shared`, broken enum parity), tests that
+   contract drift (a local frontend copy of an `@ticketing/shared` schema, a backend wire schema that
+   is not re-exported from `@ticketing/shared`, broken enum parity), tests that
    only confirm the implementation, missing 401/403 tests, and changed files without tests.
    Always check the three integrity classes, with a scenario for each finding:
    - Idempotency (S11, T08, FS10): a stock, money, or document POST without `idempotency_key`,

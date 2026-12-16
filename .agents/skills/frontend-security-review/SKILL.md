@@ -66,7 +66,7 @@ planned route in `docs/modules/<module>/api.md` or the plan, and mark the route-
 ### 2. Tokens and session (FS02, FA07)
 
 - [ ] The access token lives only in `accessTokenAtom` (memory). The refresh token lives only
-      in the httpOnly `DRP-REFRESH-TOKEN` cookie. Neither goes to `localStorage`,
+      in the httpOnly `TICKETING-REFRESH-TOKEN` cookie. Neither goes to `localStorage`,
       `sessionStorage`, a URL, a log, or a query key.
 - [ ] Session survival after reload uses only `resolveAuthToken` (`auth.guard.ts`). No new
       persistence layer "for F5".
@@ -131,7 +131,7 @@ planned route in `docs/modules/<module>/api.md` or the plan, and mark the route-
       value the user may not change is not in the request body.
 - [ ] Every mutation whose shared request schema has `idempotency_key` sends one: a new key per
       dialog open, a new key when the payload changes, a reset after success
-      (no DRP reference yet; follow `frontend-forms`). A key per click or per `mutate` call is a finding. Build the
+      (no Ticketing reference yet; follow `frontend-forms`). A key per click or per `mutate` call is a finding. Build the
       body from user input and fixed values only, never `new Date()` per render (L035).
 - [ ] A disabled submit button is not double-submit protection. The backend check is.
 - [ ] Search params, path segments, and query keys hold ids, slugs, filters, sort, and paging

@@ -52,14 +52,14 @@ export const QueryIntegrationClientSchema = z.object({
 // src/app/(application)/integration-client/index.tsx
 import { createFileRoute } from "@tanstack/react-router";
 import { requirePermission } from "@/features/auth/require-permission";
-import { PERMISSIONS } from "@drp/shared/rbac/permissions";
+import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
 import { TableSkeleton } from "@/components/ui/usage/table.skeleton";
-import { QueryIntegrationClientSchema } from "@drp/shared/integration/client/client.schema";
+import { QueryIntegrationClientSchema } from "@ticketing/shared/integration/client/client.schema";
 import { integrationClientQueries } from "@/features/integration-client/integration-client.queries";
 import { IntegrationClientList } from "@/features/integration-client/components";
 
 export const Route = createFileRoute("/(application)/integration-client/")({
-    beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.drp.integrationRead),
+    beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.integrationRead),
     validateSearch: (search) => QueryIntegrationClientSchema.parse(search),
     loaderDeps: ({ search }) => ({ search }),
     loader: ({ context, deps }) =>
@@ -85,7 +85,7 @@ export function IntegrationClientList() {
 
     return (
         <div className="flex w-full flex-col gap-5">
-            {/* header: h1 + description + <Can perm={PERMISSIONS.drp.integrationManage}> create Button */}
+            {/* header: h1 + description + <Can perm={PERMISSIONS.ticketing.integrationManage}> create Button */}
             <Card className="rounded-md border-border shadow-none">
                 <CardHeader className="p-4 md:p-6">
                     <InputGroup className="w-full bg-card md:w-72">

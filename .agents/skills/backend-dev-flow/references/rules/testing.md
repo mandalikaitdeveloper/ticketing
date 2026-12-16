@@ -43,7 +43,7 @@ mock.
   the file that needs it (`backend-testing` → `references/external-io.md`).
 - Import-pipeline service tests may `spyOn` the queue and Redis boundary in the test file
   (for example `<feature>ImportQueue.add`, `redisClient.set`) when the test is about the pipeline
-  logic. Never Prisma. No DRP import test exists yet; follow the template. For the queue lock
+  logic. Never Prisma. No Ticketing import test exists yet; follow the template. For the queue lock
   pattern, see `src/test/activity-log/cleanup-lock.test.ts`.
 
 ## T05 — Never game the gate
@@ -58,7 +58,7 @@ fix the test and explain why in the commit message.
 - Arrange / act / assert, separated by blank lines.
 - Assert the specific error: `rejects.toMatchObject({ statusCode: 404 })` or
   `rejects.toThrow(BadRequestError)`, not only `rejects.toThrow()`.
-- Create the data a test needs inside the test, with a unique prefix (`DRP-TEST-PLAN`), and clean
+- Create the data a test needs inside the test, with a unique prefix (`Ticketing-TEST-PLAN`), and clean
   up by that prefix in `beforeEach`/`afterEach`. Never a blanket `deleteMany()` on a shared table
   in a new test.
 - No dependence on file order, wall-clock time, or row order without `orderBy`.
@@ -77,7 +77,7 @@ moment pass every single-request test and still over-allocate.
 **Pattern A — parallel calls.**
 
 ```ts
-// Example only: DRP has no stock-position module yet.
+// Example only: Ticketing has no stock-position module yet.
 test("race condition: 2 parallel IN adjusts don't lose an update", async () => {
     await stockPositionService.adjust({ ...base, quantity: 10, idempotency_key: crypto.randomUUID() }, ACTOR_USER);
 
@@ -106,7 +106,7 @@ await holder.release();
 const results = await calls;
 ```
 
-No DRP reference yet; follow the template (`holdRowLock` and `lockWaiters` are example helpers).
+No Ticketing reference yet; follow the template (`holdRowLock` and `lockWaiters` are example helpers).
 Typical cases: last unit of stock, approve or cancel twice, two documents that get the same number.
 
 ## T08 — Idempotency tests
@@ -140,14 +140,14 @@ change row. Count every side effect: the document, change rows, quantities, atta
 **Why.** An N+1 hides behind a helper (`await loadOwner(row)` inside `map`). A page of 20 rows runs
 21 queries.
 
-DRP has no statement-count helper yet: `src/config/prisma.ts` does not expose a query event or
+Ticketing has no statement-count helper yet: `src/config/prisma.ts` does not expose a query event or
 the `pg` pool to tests. Until one exists, the guard is review: check every list and detail
 function for `await` inside a loop (D09), and run `EXPLAIN ANALYZE` on new queries. Record
 "T09 helper missing" as a gap in the plan when a list or detail function changes.
 
 ## T10 — Tenant isolation: not applicable
 
-DRP has no tenant (S09). Test scope rules instead: another user's import preview → 404, a
+Ticketing has no tenant (S09). Test scope rules instead: another user's import preview → 404, a
 self-service route ignores a foreign id, an actor cannot decide their own document (S05, S14).
 
 ## T11 — Abuse-case tests

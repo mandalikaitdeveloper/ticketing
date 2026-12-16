@@ -80,7 +80,7 @@ Token values and the utility map: `references/design-tokens.md`. Short form:
 belongs to `frontend-route` and `frontend-auth`.
 
 - Desktop: `Sidebar` in an `aside` from `lg`, `w-64`, collapsible to a `w-16` icon rail with
-  ⌘B / Ctrl+B (state in `localStorage` key `drp.sidebar.collapsed`).
+  ⌘B / Ctrl+B (state in `localStorage` key `ticketing.sidebar.collapsed`).
 - Mobile: the same `Sidebar` inside a `Sheet` with an `sr-only` `SheetTitle` (DS-L03).
 - `Topbar` shows the menu trigger and the page title from `usePageTitle("...")`
   (`@/components/providers/page-title`). Call it once in each page component.

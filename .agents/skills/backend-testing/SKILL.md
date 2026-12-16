@@ -64,7 +64,7 @@ tests on in-memory ts-morph projects).
 
 | Var | `.env` (dev) | `.env.test` | Why |
 |---|---|---|---|
-| `DATABASE_URL` | development database | `drp_test` | `resetDatabase()` issues real deletes |
+| `DATABASE_URL` | development database | `ticketing_test` | `resetDatabase()` issues real deletes |
 | `REDIS_DB` | `0` or `1` | another index (for example `2`) | `flushRedis()` runs `flushdb()` |
 | A mirror kill switch (when one exists) | per environment | `false` | No live provider calls |
 
@@ -108,7 +108,7 @@ Never `.skip`, `.only`, `.todo`, or weaken a test to get green (T05).
 
 ## Known gaps
 
-None in DRP (checked 2026-11-17). When a test fails for a reason outside the change under test,
+None in Ticketing (checked 2026-11-17). When a test fails for a reason outside the change under test,
 record it here with its cause and effect. Never weaken its guard to get green (T05).
 
 ## Style (T06)

@@ -1,6 +1,6 @@
 ---
 name: frontend-verify
-description: 'Required quality gate before claiming any apps/web work is done (TanStack Start + React 19). Runs the contract checks when @drp/shared changed, the web gate (ts-morph conventions F001-F008/FS1, Vitest archunit tests FL/FN/palette, tsc), the logic and UI Vitest suites, the vite build with nitro, the route tree check, the canonical greps on added lines (tokens, native controls, deprecated TanStack Query methods, API calls outside services, browser-stored tokens, radius), check:security with its evidence file, and bun audit on dependency changes, and reports results exactly as they came out. Use EVERY time before saying "done", "selesai", "sudah beres", before a commit or PR, or when the user asks "CI lolos?", even for a one-line change.'
+description: 'Required quality gate before claiming any apps/web work is done (TanStack Start + React 19). Runs the contract checks when @ticketing/shared changed, the web gate (ts-morph conventions F001-F008/FS1, Vitest archunit tests FL/FN/palette, tsc), the logic and UI Vitest suites, the vite build with nitro, the route tree check, the canonical greps on added lines (tokens, native controls, deprecated TanStack Query methods, API calls outside services, browser-stored tokens, radius), check:security with its evidence file, and bun audit on dependency changes, and reports results exactly as they came out. Use EVERY time before saying "done", "selesai", "sudah beres", before a commit or PR, or when the user asks "CI lolos?", even for a one-line change.'
 ---
 
 # Frontend Quality Gate
@@ -30,8 +30,8 @@ the package with `--cwd` instead of changing directory.
 ```bash
 # 0. Contract — required when packages/shared changed (flow §6.2).
 bun run --cwd packages/shared gate
-NODE_OPTIONS=--max-old-space-size=8192 bunx turbo run typecheck --filter=@drp/api --filter=@drp/web   # turbo builds @drp/api (dist/rpc.d.ts) first
-bun run check:parity                     # Prisma enums ↔ @drp/shared, BE ↔ FE module parity
+NODE_OPTIONS=--max-old-space-size=8192 bunx turbo run typecheck --filter=@ticketing/api --filter=@ticketing/web   # turbo builds @ticketing/api (dist/rpc.d.ts) first
+bun run check:parity                     # Prisma enums ↔ @ticketing/shared, BE ↔ FE module parity
 
 # 1. Conventions, architecture, types. `check` = check:conventions (ts-morph F001-F008, FS1)
 #    + check:arch (Vitest + archunit: FL1-FL3, FN1, F005 contract, palette DS-C01/C03/C04/T01)
@@ -131,7 +131,7 @@ skip reason.
 | check:arch FN1 | Dotted file name repeats an ancestor folder | Rename to the leaf prefix (FA09) |
 | check:arch palette | Palette class, Gold/Zinc name, solid surface without its foreground, other font | Semantic token from `src/styles.css` (FU02) |
 | typecheck: property does not exist on a shared DTO | Contract changed | Follow the new shared field names; never loosen the type (FT02) |
-| typecheck: `labels.ts` misses a key | New enum value in `@drp/shared` | Add the Indonesian label (FU07) |
+| typecheck: `labels.ts` misses a key | New enum value in `@ticketing/shared` | Add the Indonesian label (FU07) |
 | typecheck: cannot find `./routeTree.gen` | Route tree not generated | Run `bun run --cwd apps/web build` or `dev` once; commit the file (step 5) |
 | test: `No "x" export is defined on the mock` | `vi.mock` factory misses an export | Add the export to the factory (`frontend-testing`) |
 | test: query error after a long wait | Test `QueryClient` with retries | `retry: false` in the test client (`frontend-testing`) |
@@ -164,7 +164,7 @@ Frontend verification:
 - build ✅
 - route tree ✅ tracked, regenerated, staged with the route change
 - greps 6a–6i ✅ no hit (37 added lines)
-- check:security ✅ PASS (evidence docs/reviews/2026-11-17-drp-foundation-fe-security.md)
+- check:security ✅ PASS (evidence docs/reviews/<date>-<topic>-fe-security.md)
 - bun audit ⏭️ skipped — no dependency change
 - browser ⏭️ skipped — not requested
 Lessons: L033 written (lessons.ts check ✅)

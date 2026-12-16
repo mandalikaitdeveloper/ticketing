@@ -63,7 +63,7 @@ export const exportHandler = async (c: Context) => {
   the `is_system` bypass of `requirePerm`.
 - A document action with a replay (for example release of a replenishment plan):
   `if (replayed) return sendSuccess(c, document, 200);` before `logActivity`, so a retry writes
-  no second log row. No DRP reference yet; follow the template.
+  no second log row. No Ticketing reference yet; follow the template.
 - PATCH of a subset uses `Pick<RequestFeatureDTO, "field">` inline.
 
 ## `<feature>.route.ts`
@@ -82,31 +82,31 @@ const distributionCenterRoute = new Hono<{ Variables: { user: RequestUser } }>()
 // Sub-routers and static paths BEFORE dynamic /:slug — Hono matches top-down.
 // A sub-feature router mounts here, for example distributionCenterRoute.route("/region", regionRoute);
 
-distributionCenterRoute.get("/", requirePerm(PERMISSIONS.drp.distributionCenterRead), validate("query", QueryDistributionCenterSchema), listHandler);
-distributionCenterRoute.post("/", requirePerm(PERMISSIONS.drp.distributionCenterWrite), validate("json", RequestDistributionCenterSchema), createHandler);
+distributionCenterRoute.get("/", requirePerm(PERMISSIONS.ticketing.distributionCenterRead), validate("query", QueryDistributionCenterSchema), listHandler);
+distributionCenterRoute.post("/", requirePerm(PERMISSIONS.ticketing.distributionCenterWrite), validate("json", RequestDistributionCenterSchema), createHandler);
 distributionCenterRoute.get(
     "/export",
-    requirePerm(PERMISSIONS.drp.distributionCenterRead),
+    requirePerm(PERMISSIONS.ticketing.distributionCenterRead),
     validate("query", QueryDistributionCenterSchema.omit({ page: true, take: true })),
     exportHandler,
 );
 
-distributionCenterRoute.get("/:slug", requirePerm(PERMISSIONS.drp.distributionCenterRead), validate("param", ParamDistributionCenterSchema), detailHandler);
+distributionCenterRoute.get("/:slug", requirePerm(PERMISSIONS.ticketing.distributionCenterRead), validate("param", ParamDistributionCenterSchema), detailHandler);
 distributionCenterRoute.put(
     "/:slug",
-    requirePerm(PERMISSIONS.drp.distributionCenterWrite),
+    requirePerm(PERMISSIONS.ticketing.distributionCenterWrite),
     validate("param", ParamDistributionCenterSchema),
     validate("json", RequestDistributionCenterSchema.omit({ code: true }).partial()),   // derived inline, never exported (H01)
     updateHandler,
 );
-distributionCenterRoute.delete("/:slug", requirePerm(PERMISSIONS.drp.distributionCenterWrite), validate("param", ParamDistributionCenterSchema), softDeleteHandler);
+distributionCenterRoute.delete("/:slug", requirePerm(PERMISSIONS.ticketing.distributionCenterWrite), validate("param", ParamDistributionCenterSchema), softDeleteHandler);
 
 export default distributionCenterRoute;   // R006
 ```
 
 - Order per registration: `requirePerm` → (`bodyLimit`) → `validate(...)` → handler (S01, S06, H02, H03).
 - `PERMISSIONS.<group>.<leaf>` (re-exported by `src/lib/permissions.ts`; for example
-  `PERMISSIONS.drp.integrationRead` in `integration-client.route.ts`) or the literal key. The
+  `PERMISSIONS.ticketing.integrationRead` in `integration-client.route.ts`) or the literal key. The
   `distributionCenter*` leaves are example names: add them to the registry first. Both are typed
   as `PermissionKey`, so a key outside the registry does not compile.
 - Every route has its own `requirePerm`, including `/export`, `/import/*`, and

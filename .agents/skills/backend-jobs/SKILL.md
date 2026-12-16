@@ -1,22 +1,22 @@
 ---
 name: backend-jobs
-description: Background jobs in the backend with Redis (ioredis) + BullMQ — the worker process (src/worker.ts), queue names in src/config/queue.ts, queue and worker files inside a feature, deterministic job ids, retries with attempts and backoff, Redis locks (SET NX), progress and status endpoints, Job Schedulers (cron), long-running runs such as a DRP run, and the missing outbox. Use whenever work must happen outside the request — "export besar", "jalankan tiap malam", "queue", "BullMQ", "worker", "cron", "retry job", "job stuck", "progress import" — or when you touch src/worker.ts, src/config/queue.ts, a *.queue.ts, *.worker.ts, or *.processor.ts file.
+description: Background jobs in the backend with Redis (ioredis) + BullMQ — the worker process (src/worker.ts), queue names in src/config/queue.ts, queue and worker files inside a feature, deterministic job ids, retries with attempts and backoff, Redis locks (SET NX), progress and status endpoints, Job Schedulers (cron), long-running runs such as a planning run, and the missing outbox. Use whenever work must happen outside the request — "export besar", "jalankan tiap malam", "queue", "BullMQ", "worker", "cron", "retry job", "job stuck", "progress import" — or when you touch src/worker.ts, src/config/queue.ts, a *.queue.ts, *.worker.ts, or *.processor.ts file.
 ---
 
 # Background Jobs (Redis + BullMQ)
 
 BullMQ 6 on ioredis gives typed queues, retries with backoff, delays, deterministic job ids,
-progress, Job Schedulers, and graceful shutdown. Every DRP queue and worker uses the key prefix
-`BULL_PREFIX` (`drp`) from `src/config/queue.ts` (ADR 0009). Processors run only in the worker process
+progress, Job Schedulers, and graceful shutdown. Every Ticketing queue and worker uses the key prefix
+`BULL_PREFIX` (`ticketing`) from `src/config/queue.ts` (ADR 0009). Processors run only in the worker process
 (`src/worker.ts`). Rules: J01–J10 (`../backend-dev-flow/references/rules/jobs.md`).
 
 | Reference | Read when |
 |---|---|
 | `references/setup.md` | Worker process, `QUEUES`, `bullConnection`, Redis, local run, registration |
 | `references/module-jobs.md` | Adding a queue and a worker to a feature (payload, processor, enqueue, tests) |
-| `references/outbox.md` | A DB change must trigger a job: what DRP does today and the open decision |
+| `references/outbox.md` | A DB change must trigger a job: what Ticketing does today and the open decision |
 | `references/schedules.md` | Cron work as BullMQ Job Schedulers |
-| `references/long-running.md` | DRP runs (`drp-run`), large exports, anything with progress, locks, or chunks |
+| `references/long-running.md` | planning runs (`planning-run`), large exports, anything with progress, locks, or chunks |
 
 A file import or a Google Sheets mirror has its own cross-track skill: `import-pipeline` or
 `sheet-sync`. Load it with this skill; it names the queue steps it needs from here.
@@ -27,7 +27,7 @@ A file import or a Google Sheets mirror has its own cross-track skill: `import-p
 Must the work finish before the response, and is it small?   → do it in the request (service call)
 Large file, many rows, slow external API, or CPU-heavy?      → BullMQ job + status endpoint (202)
 Mirror of a DB change that may fail without harm?            → void enqueue after the write + recovery path
-Must never be lost and must match a DB change?               → open decision: DRP has no outbox (J02)
+Must never be lost and must match a DB change?               → open decision: Ticketing has no outbox (J02)
 Runs on a timetable?                                         → Job Scheduler in the worker (J09)
 ```
 

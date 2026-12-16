@@ -2,7 +2,7 @@
 
 ## Errors (in the service file)
 
-DRP has no per-module error enum. A service throws `AppError` subclasses from
+Ticketing has no per-module error enum. A service throws `AppError` subclasses from
 `src/lib/errors.ts` (E01). Repeated errors become module-private factories at the top of the
 service, so every path uses the same message and code:
 
@@ -78,7 +78,7 @@ Rules (H01, H02):
   `Partial<Omit<RequestDistributionCenterDTO, "code">>`.
 - `z.input<>` for the Request DTO; `z.infer<>` for Response, Query, Param.
 - Enums from `../enums.js`; never inline arrays, never `@prisma/client`.
-- A list returns `PaginatedResponse<ResponseDistributionCenterDTO, QueryDistributionCenterDTO>` (from `@drp/shared`). No list schema.
+- A list returns `PaginatedResponse<ResponseDistributionCenterDTO, QueryDistributionCenterDTO>` (from `@ticketing/shared`). No list schema.
 - Booleans in a query use `zQueryBool`; numbers use `zQueryNumber.pipe(...)`; dates use `zDate`.
 - Add schema tests next to the file (`distribution-center.schema.test.ts` style) for boundary cases: empty
   string to `null`, max lengths, invalid enum, query numbers.
@@ -86,7 +86,7 @@ Rules (H01, H02):
 ## The BE re-export — `apps/api/src/modules/application/distribution-center/distribution-center.schema.ts`
 
 ```ts
-export * from "@drp/shared/distribution-center/distribution-center.schema";
+export * from "@ticketing/shared/distribution-center/distribution-center.schema";
 ```
 
 Add only BE-internal schemas below the re-export: BullMQ job payloads, CSV sanitizers, export

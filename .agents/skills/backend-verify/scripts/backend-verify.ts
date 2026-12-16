@@ -203,7 +203,7 @@ const steps: Step[] = [
         },
     },
     { id: "parity", rule: "D06, H07", commands: () => [{ argv: ["bun", "scripts/check-parity.ts", "--strict"] }] },
-    { id: "web", rule: "H06", commands: () => [{ argv: ["bunx", "turbo", "run", "typecheck", "--filter=@drp/web"], env: { NODE_OPTIONS: "--max-old-space-size=8192" } }] },
+    { id: "web", rule: "H06", commands: () => [{ argv: ["bunx", "turbo", "run", "typecheck", "--filter=@ticketing/web"], env: { NODE_OPTIONS: "--max-old-space-size=8192" } }] },
     {
         id: "security",
         rule: "S01, H02, D04, H04, J06 (BSEC001–BSEC005)",
@@ -257,7 +257,7 @@ const print = (results: string[]): void => {
 
 const main = (): void => {
     const { skip, only } = parse(process.argv.slice(2));
-    if (!existsSync(join(api, "package.json"))) fail("no apps/api/package.json; run from the DRP repo", 2);
+    if (!existsSync(join(api, "package.json"))) fail("no apps/api/package.json; run from the Ticketing repo", 2);
 
     const results: string[] = [];
     for (const step of steps) {

@@ -27,9 +27,9 @@ const router = createTanStackRouter({
 
 ### No `notFound()` from the API layer
 
-`apiFetch` throws `ApiClientError` for every non-2xx, also 404 (FD03). No DRP code calls
+`apiFetch` throws `ApiClientError` for every non-2xx, also 404 (FD03). No Ticketing code calls
 `notFound()` today. A detail route that needs a "not found" text overrides `errorComponent`
-and checks the status. Illustrative: DRP has no such route yet. Closest real route:
+and checks the status. Illustrative: Ticketing has no such route yet. Closest real route:
 `app/(application)/integration-client/$code.tsx`.
 
 ```tsx
@@ -51,7 +51,7 @@ function DistributionCenterDetailError({ error }: { error: unknown }) {
 
 ### Retry from a feature error component
 
-A feature with many query keys resets its queries before it invalidates the router. No DRP
+A feature with many query keys resets its queries before it invalidates the router. No Ticketing
 file has this yet; follow the template. Example: `ReplenishmentPlanRouteError` in
 `features/replenishment-plan/components/replenishment-plan-route-boundary.tsx`.
 

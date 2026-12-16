@@ -4,11 +4,11 @@
 
 ```
 apps/api/src/modules/application/<feature>/
-├─ <feature>.schema.ts       # export * from "@drp/shared/<path>/<feature>.schema" (+ BE-internal schemas)
+├─ <feature>.schema.ts       # export * from "@ticketing/shared/<path>/<feature>.schema" (+ BE-internal schemas)
 ├─ <feature>.service.ts      # business rules + every Prisma call; functional exports
 ├─ <feature>.controller.ts   # thin handlers: getValidated → service → logActivity → sendSuccess
 ├─ <feature>.route.ts        # new Hono<{ Variables: { user: RequestUser } }>(); requirePerm → validate → handler; export default
-├─ <sub-feature>/            # same four files (for example `<feature>/<sub-feature>/`; no DRP reference yet)
+├─ <sub-feature>/            # same four files (for example `<feature>/<sub-feature>/`; no Ticketing reference yet)
 ├─ import/                   # optional import pipeline (`import-pipeline` skill)
 │  ├─ import.{schema,service,controller,route}.ts
 │  ├─ queue/<feature>-import.{queue,worker}.ts
@@ -31,7 +31,7 @@ Rules the checkers enforce:
 A module may add files when one grows too large (a `<feature>.lines.service.ts` style split
 with an approved suffix). It must not add a new layer kind (`helpers.ts`, `common.ts`). Code shared by
 two or more features goes to `src/lib/` (business-agnostic, A08) or, for wire types, to
-`@drp/shared`.
+`@ticketing/shared`.
 
 ## A02 — No cross-feature service import (S1)
 
@@ -69,7 +69,7 @@ Type-only imports (`import type`) do not create a run-time cycle, but archunit s
 | route | `requirePerm` → `validate(...)` → handler; static paths before `/:slug`; `export default` | Business logic, Prisma |
 | controller | `getValidated<T>(c, …)`, actor email from `c.get("user")`, one service call, `logActivity`, `sendSuccess` | Business `if`s, Prisma, loops over data, transactions |
 | service | Business rules, transactions, locks, raw SQL, mapping rows to DTOs, enqueueing jobs | Import `hono` or `Context`, know HTTP status codes except through `AppError` classes |
-| schema | Re-export of `@drp/shared`; BE-internal job payload and sanitizer schemas | Import service, controller, route, or `config/prisma` |
+| schema | Re-export of `@ticketing/shared`; BE-internal job payload and sanitizer schemas | Import service, controller, route, or `config/prisma` |
 
 Checker rules: L1 schema ↛ service/controller/route; L2 service ↛ controller/route;
 L3 controller ↛ route; D1 controller/route/schema ↛ `config/prisma.ts`.
@@ -85,7 +85,7 @@ export const detail = async (slug: string): Promise<ResponseDistributionCenterDT
 
 ## A05 — The service is the data-access layer
 
-DRP has no repository layer (N2b). A service:
+Ticketing has no repository layer (N2b). A service:
 - exports functions, never a static class: `export const create = async (data, actorEmail) => {…}`;
 - keeps shared query pieces as module-private helpers: `const standardIncludes = {…} as const`,
   `buildReportWhere(query)`, `mapResponse(row)`;
@@ -113,7 +113,7 @@ under `/api/app`. Never mount application routes in `src/app.ts`.
 
 An interface plus one class for every service adds indirection and buys nothing: there is one
 database and tests use the real one (T04). External IO lives in a small `src/lib/` module with
-plain functions or one client class (`src/lib/<name>.ts`; no DRP reference yet). Tests replace it with `spyOn` (`backend-testing` →
+plain functions or one client class (`src/lib/<name>.ts`; no Ticketing reference yet). Tests replace it with `spyOn` (`backend-testing` →
 `references/external-io.md`).
 
 An interface is allowed when two or more implementations exist in production code. A test double

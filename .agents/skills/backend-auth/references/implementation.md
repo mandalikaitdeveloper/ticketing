@@ -4,7 +4,7 @@
 apps/api/src/
 ├─ lib/paseto.ts              # encryptAccess/decryptAccess, encryptRefresh/decryptRefresh, newJti
 ├─ lib/session-cache.ts       # isSessionActive (SsoSession check, Redis cache of 30 s)
-├─ lib/permissions.ts         # export * from "@drp/shared/rbac/permissions"
+├─ lib/permissions.ts         # export * from "@ticketing/shared/rbac/permissions"
 ├─ lib/validator.ts           # validate(...), hasPerm(c, key) for field gating
 ├─ middleware/auth.ts         # authenticate
 ├─ middleware/permission.ts   # requirePerm, requireAnyPerm
@@ -15,8 +15,8 @@ apps/api/src/
 └─ types/index.ts             # RequestUser, IntegrationClientContext
 ```
 
-DRP has no password, account table, role, or division. ERP-FLAMBOYAN owns them. The user signs
-in through the ERP SSO (`modules/auth/sso/`). DRP keeps one `SsoSession` row per session with a
+Ticketing has no password, account table, role, or division. ERP-FLAMBOYAN owns them. The user signs
+in through the ERP SSO (`modules/auth/sso/`). Ticketing keeps one `SsoSession` row per session with a
 snapshot of the ID token claims. The ERP claims are `erp_is_system`, `erp_division`,
 `erp_position`, and `app_permissions` (ADR 0007, ERP `docs/modules/sso/api.md`). `sso.service.ts`
 maps them to the `SsoSession` fields `is_system`, `division`, `position`, and `permissions`.
@@ -38,7 +38,7 @@ decryptAccess(token)    // throws on a bad token, an expired token, or type ≠ 
 ```
 
 - `fid` is the id of the `SsoSession`. `perms` and `is_system` come from the session snapshot.
-  Permissions therefore change only at the next login (ERP edits reach DRP after a new session).
+  Permissions therefore change only at the next login (ERP edits reach Ticketing after a new session).
 - A session lasts at most 12 h (`SSO_SESSION_MAX_AGE_SEC`, default 43200).
 - Refresh tokens rotate: each refresh issues a new `jti` in the same session. A reused `jti`
   ends the session. The refresh token travels in the `REFRESH_COOKIE_NAME` cookie; cookie paths
@@ -87,7 +87,7 @@ await service.create(body, user.email);                     // actorEmail for cr
 ## Field gating — `hasPerm(c, key)`
 
 ```ts
-const canSee = hasPerm(c, PERMISSIONS.drp.integrationManage);
+const canSee = hasPerm(c, PERMISSIONS.ticketing.integrationManage);
 return sendSuccess(c, canSee ? data : stripManageFields(data), 200);
 ```
 
@@ -99,7 +99,7 @@ It mirrors `requirePerm` (is_system → true) and reads `user.perms`, never `use
 `c.get("integrationClient")` (`{ id, code, scopes, keyId }`). `requireScope(scope)` returns 403
 `INTEGRATION_FORBIDDEN_SCOPE` when the client lacks the scope. A per-client rate limiter follows
 the authentication. Clients and keys are managed under `/api/app/integration-clients` with
-`drp:integration:read|manage`. `modules/integration/` has the auth only and no resource route yet.
+`ticketing:integration:read|manage`. `modules/integration/` has the auth only and no resource route yet.
 
 ## Rate limits (S15)
 

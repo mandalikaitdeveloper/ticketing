@@ -1,4 +1,4 @@
-# Long-Running Jobs — DRP Runs, Large Exports, Progress
+# Long-Running Jobs — Ticketing Runs, Large Exports, Progress
 
 A request that would run longer than a few seconds, or that the user may start twice, becomes a
 job with a status endpoint. The import pipeline has its own skill (`import-pipeline`).
@@ -20,21 +20,21 @@ GET /api/app/<module>/run/:jobId
   → { jobId, state: queued|active|completed|failed, progress, result? , error? }
 ```
 
-Example name: `drp-run` (UI: "Perhitungan DRP"). DRP has no `drp-run` module yet. The nearest real
+Example name: `planning-run` (UI: "Perhitungan Rencana"). Ticketing has no `planning-run` module yet. The nearest real
 code is the activity-log clean job (`src/queues/activity-log.queue.ts` for the lock functions,
 `src/queues/activity-log.processor.ts`) and the session cleanup job
-(`src/modules/auth/cleanup/`). For the run flow itself: No DRP reference yet; follow the template.
+(`src/modules/auth/cleanup/`). For the run flow itself: No Ticketing reference yet; follow the template.
 
 ## Redis locks
 
 ```ts
 const lockToken = randomUUID();
-const locked = await redisClient.set(DRP_RUN_LOCK_KEY, lockToken, "EX", 3600, "NX");
-if (!locked) throw new ConflictError("Perhitungan DRP sedang berjalan");
+const locked = await redisClient.set(PLANNING_RUN_LOCK_KEY, lockToken, "EX", 3600, "NX");
+if (!locked) throw new ConflictError("Perhitungan Rencana sedang berjalan");
 try {
     /* enqueue */
 } catch (error) {
-    await releaseDrpRunLock(lockToken);          // release on every error path
+    await releasePlanningRunLock(lockToken);          // release on every error path
     throw error;
 }
 ```
@@ -51,7 +51,7 @@ try {
 - Write results in chunks (500 rows, one transaction each, explicit `timeout`).
 - Report progress as a number (0–100) or an object (`{ synced, total, percent }`); the status DTO
   declares which.
-- Set `lockDuration` above the longest step (`DRP_RUN_LOCK_DURATION_MS`), or BullMQ marks the
+- Set `lockDuration` above the longest step (`PLANNING_RUN_LOCK_DURATION_MS`), or BullMQ marks the
   job stalled and runs it again.
 - Row-level problems are data, not job failures: collect them in the result (`warnings`, capped).
   Only infrastructure errors fail the job.
@@ -62,7 +62,7 @@ try {
 A synchronous CSV with the 50,000-row cap covers most exports (the `export-csv`
 skill). An export above the cap or too slow for a request becomes a job:
 write the file to S3 (`putObject(generateKey(...))`), keep the job result `{ key }`, and return a
-presigned download URL (`presignUrl`) from the status endpoint when `completed`. DRP has no such
+presigned download URL (`presignUrl`) from the status endpoint when `completed`. Ticketing has no such
 export yet; design it with the user first.
 
 ## Tests

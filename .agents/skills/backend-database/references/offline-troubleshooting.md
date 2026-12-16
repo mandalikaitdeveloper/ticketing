@@ -40,7 +40,7 @@ cd apps/api && bunx prisma migrate reset && SEED_TARGET_DB=<dev database name> b
 ## Reset the test database
 
 The test suite resets its data itself (`resetDatabase()` in `src/test/setup.ts`). To rebuild the
-schema of `drp_test` from the migrations, after the user agrees:
+schema of `ticketing_test` from the migrations, after the user agrees:
 
 ```bash
 cd apps/api && DATABASE_URL="<the _test URL from .env.test>" bunx prisma migrate reset --force

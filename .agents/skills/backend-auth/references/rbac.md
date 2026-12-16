@@ -8,7 +8,7 @@ ERP-FLAMBOYAN registry + Jabatan editor     ← owns the keys and who holds them
         │  ID token claim `app_permissions`
         ▼
 SsoSession.permissions (snapshot)  →  access token `perms`
-packages/shared/src/rbac/permissions.ts      ← DRP copy of the keys (CATALOG)
+packages/shared/src/rbac/permissions.ts      ← Ticketing copy of the keys (CATALOG)
         │
         ├── apps/api/src/lib/permissions.ts       (re-export)
         │     └─ requirePerm(key) on every route — THE security boundary (S01 exceptions: me/, SSO protocol)
@@ -20,30 +20,30 @@ packages/shared/src/rbac/permissions.ts      ← DRP copy of the keys (CATALOG)
 
 ```ts
 const CATALOG = {
-  drp: {
-    activityLogRead: { key: "drp:activity-log:read", description: "Lihat log aktivitas" },
-    integrationRead: { key: "drp:integration:read", description: "Lihat client & API key integrasi" },
+  ticketing: {
+    activityLogRead: { key: "ticketing:activity-log:read", description: "Lihat log aktivitas" },
+    integrationRead: { key: "ticketing:integration:read", description: "Lihat client & API key integrasi" },
     // ...
   },
 } as const;
 
-export const PERMISSIONS;                 // PERMISSIONS.drp.activityLogRead === "drp:activity-log:read"
+export const PERMISSIONS;                 // PERMISSIONS.ticketing.activityLogRead === "ticketing:activity-log:read"
 export type PermissionKey;                // union of every key
 export function getAllPermissions();      // [{ key, description, module, group? }]
 export function getAllPermissionKeys();
 ```
 
-- Keys are flat and colon-namespaced: `drp:<feature>:<action>`.
+- Keys are flat and colon-namespaced: `ticketing:<feature>:<action>`.
 - Never invent a key outside the registry. The `PermissionKey` type blocks raw strings on both sides.
-- The ERP registry must hold the same keys (ERP BR18). A key that only DRP knows is never in an
+- The ERP registry must hold the same keys (ERP BR18). A key that only Ticketing knows is never in an
   ID token, so no user can use it.
 - Tests: `packages/shared/src/rbac/permissions.test.ts` (unique keys, flat leaves).
 
 ## Who grants a key
 
-DRP stores no division, position, role, or account, and has no RBAC endpoint. An admin grants a
-DRP key to a Jabatan in the ERP Jabatan editor. The user gets the key at the next DRP login
-(the session holds a snapshot). A person that ERP suspends loses the DRP session through the
+Ticketing stores no division, position, role, or account, and has no RBAC endpoint. An admin grants a
+Ticketing key to a Jabatan in the ERP Jabatan editor. The user gets the key at the next Ticketing login
+(the session holds a snapshot). A person that ERP suspends loses the Ticketing session through the
 back-channel logout.
 
 ## `is_system` semantics
@@ -76,7 +76,7 @@ back-channel logout.
 
 ## Known gaps (accepted; do not "fix" silently)
 
-- Permission changes in ERP reach a user at the next DRP login (the session holds a snapshot of
+- Permission changes in ERP reach a user at the next Ticketing login (the session holds a snapshot of
   the claims). There is no real-time revocation of keys. A suspended person loses the session at
   once through the back-channel logout.
 - `authenticate` asks the database about a session at most once per 30 s (Redis cache).

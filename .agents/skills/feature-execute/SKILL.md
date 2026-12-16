@@ -67,7 +67,7 @@ mode skips this check.
      `_test` in the name and differs from the `.env` `DATABASE_URL`. Its `REDIS_DB` differs
      from the `.env` value. `apps/api/src/test/test-environment.ts:15-31` refuses other targets.
    - In a track worktree, the `.env` `DATABASE_URL` names the track development database
-     (`drp_<name>_<track>`), never the developer's own development database
+     (`ticketing_<name>_<track>`), never the developer's own development database
      (`orchestrator` O5, "Worktree environment").
    - The Prisma CLI reads only `.env` (`apps/api/prisma.config.ts` loads `dotenv/config`). Pass
      `env DATABASE_URL=<track dev db>` or `<track test db>` on every Prisma command.
@@ -103,7 +103,7 @@ Take tasks in `Depends` order. For each task:
 2. Load every `REQUIRED SKILL` of the task in full. A skill loaded earlier in this context does
    not need a reload unless it changed.
 3. **RED** — where `docs/conventions/testing-policy.md` requires TDD, write the test and run it.
-   It must fail for the expected reason. Keep the output. Backend, `@drp/shared` contracts, and
+   It must fail for the expected reason. Keep the output. Backend, `@ticketing/shared` contracts, and
    frontend service, hooks, and logic need TDD. Presentation-only UI uses visual evidence.
 4. **GREEN** — write the minimum code that passes, inside the task's `Files` only.
 5. Run the task's `Verification`. Keep the output and the exit code. Follow the bounded

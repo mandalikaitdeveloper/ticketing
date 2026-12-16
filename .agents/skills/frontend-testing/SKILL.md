@@ -138,7 +138,7 @@ After a yes:
 2. Separate read-only cases from writes. Writes on the dev database are destructive: confirm
    the scope first. If a fixture or permission is missing, mark the case blocked and ask.
 3. Setup: Postgres and Redis up; `apps/api/.env` on the dev database with the `ERP_OIDC_*`
-   values; `python3 -m playwright install chromium` once. DRP has no login form: the session
+   values; `python3 -m playwright install chromium` once. Ticketing has no login form: the session
    needs a live ERP-FLAMBOYAN. A person signs in once with
    `python3 .agents/skills/frontend-testing/scripts/browser_session.py --save-state`. The saved
    state (`E2E_STORAGE_STATE`) holds a cookie: keep it outside the repo and never print it.
@@ -158,8 +158,8 @@ After a yes:
    (`requirePermission` redirects). Use a saved session of a lower-privileged ERP account to check a denial.
    A limited-permission case stays browser-not-run when only a super-admin session ran (L054).
 8. Record evidence with the format in `docs/testing/browser-ui.md`. Screenshots go to
-   `/tmp/drp-browser-evidence/` and are never committed. Afterwards remove only your own
-   scratch: `rm -rf /tmp/drp-browser-evidence`. Never delete under `apps/` (flow §8.1).
+   `/tmp/ticketing-browser-evidence/` and are never committed. Afterwards remove only your own
+   scratch: `rm -rf /tmp/ticketing-browser-evidence`. Never delete under `apps/` (flow §8.1).
 
 Optional TestSprite: never a replacement for Vitest or browser evidence. Ask exactly
 `Perlu menjalankan TestSprite untuk scope ini? (yes/no)`. Run it only after a yes plus a

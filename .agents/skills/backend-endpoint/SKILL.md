@@ -1,11 +1,11 @@
 ---
 name: backend-endpoint
-description: Add or change an HTTP endpoint in an EXISTING backend module (apps/api/src/modules/application/) — new route, new query filter or sort, new request/response field in the @drp/shared schema, domain action such as POST /:slug/reverse or /:slug/approve, CSV export or report, status-code change, or any API contract change. Use whenever the user asks to "add an endpoint", "add a filter", "add a field to the response", "change API X", "endpoint untuk approve/cancel/export", "tambah kolom di response", or edits a shared schema, controller, or route, even without naming files. If the domain has no module yet, use backend-module.
+description: Add or change an HTTP endpoint in an EXISTING backend module (apps/api/src/modules/application/) — new route, new query filter or sort, new request/response field in the @ticketing/shared schema, domain action such as POST /:slug/reverse or /:slug/approve, CSV export or report, status-code change, or any API contract change. Use whenever the user asks to "add an endpoint", "add a filter", "add a field to the response", "change API X", "endpoint untuk approve/cancel/export", "tambah kolom di response", or edits a shared schema, controller, or route, even without naming files. If the domain has no module yet, use backend-module.
 ---
 
 # Add or Change an Endpoint
 
-An endpoint is a contract with the frontend. The `@drp/shared` schemas and DTOs are that
+An endpoint is a contract with the frontend. The `@ticketing/shared` schemas and DTOs are that
 contract: `apps/web` types against them and calls the API with `apiFetch`, before and after the
 route exists (flow §6.2). The route types (`src/rpc.ts`) follow when the route merges. Treat a schema change as a public API change.
 
@@ -22,7 +22,7 @@ layer: `../backend-module/templates/`.
 
 Before you touch code, write down:
 - method and path relative to the module route (`POST /:slug/reverse`);
-- param, query, and body schemas and their validation rules (which `@drp/shared` schema, new or changed);
+- param, query, and body schemas and their validation rules (which `@ticketing/shared` schema, new or changed);
 - success status and response DTO;
 - every error status, with the `AppError` class and `code` that causes it;
 - the permission key it requires (`<module>:read|create|update|delete|restore` or a dedicated key);
@@ -38,14 +38,14 @@ or method, or change the meaning of a status code or error `code` (H06).
 - Breaking → tell the user before you implement, and search `apps/web/src/features/<module>/`
   for uses.
 - Safe → add an optional response field, add an optional request field, add an endpoint.
-- A change that relaxes a stored invariant also relaxes the old bound in every `@drp/shared` response schema (L041).
+- A change that relaxes a stored invariant also relaxes the old bound in every `@ticketing/shared` response schema (L041).
 
 ### 3. Change from the inside out
 
 The type checker then guides each next step.
 
 1. **Prisma model + migration** if a column or table is needed → `backend-database`.
-2. **`@drp/shared` schema** → the new or changed field in the base Request/Response/Query/Param
+2. **`@ticketing/shared` schema** → the new or changed field in the base Request/Response/Query/Param
    schema; a new enum value in `enums.ts` too. No derived exports, no `z.coerce` (H01, H02).
    Add the shared schema test.
 3. **Service** → the function with the business rule; `$transaction` and the change row if it
@@ -74,7 +74,7 @@ activity log: `references/domain-action-example.md`.
 
 ### 6. Example — filter and sort on a list
 
-Add the filter to the Query schema in `@drp/shared` (`z.enum(...)` for closed sets,
+Add the filter to the Query schema in `@ticketing/shared` (`z.enum(...)` for closed sets,
 `zQueryNumber`/`zQueryBool` for numbers and booleans), then a conditional spread in the service's
 `where` builder. A new sort key goes into the shared `*_SORT_KEYS` array and the code-side map
 (D05), with an index (D02). Patterns: `../backend-database/references/queries.md`.
@@ -89,4 +89,4 @@ Add the filter to the Query schema in `@drp/shared` (`z.enum(...)` for closed se
   `backend-dev-flow` → Execution mode and gates). Fast path (`backend-dev-flow` §1): no code review gate; production source still runs
   the Fast security check (`docs/ai-development-flow.md` §2.1).
 - Always → `backend-verify`, including the shared gate and the web typecheck
-  (`bunx turbo run typecheck --filter=@drp/web`) so frontend breakage shows up now.
+  (`bunx turbo run typecheck --filter=@ticketing/web`) so frontend breakage shows up now.

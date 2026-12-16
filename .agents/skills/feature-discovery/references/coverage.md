@@ -21,7 +21,7 @@ Each row of the module `Coverage` table has one status: `Clear` (with its source
 | C8 | Edge, failure, and abuse cases | Concurrency, repeats, wrong order, partial failure, and the `Abuse cases` rows (D14, S11) |
 | C9 | Integrations and background work | Google Sheets, S3 storage, the integration API, BullMQ jobs, and what happens when each fails (J01–J03) |
 | C10 | Non-functional, privacy, compliance | Limits, volume, export caps (S18), audit (S02), personal data, money and stock invariants (S10, S12) |
-| C11 | Impact on modules and the contract | The modules, callers, and `@drp/shared` contract changes affected (H06), from the findings |
+| C11 | Impact on modules and the contract | The modules, callers, and `@ticketing/shared` contract changes affected (H06), from the findings |
 | C12 | Terminology | Every term exists in `docs/product-context.md`, or the user approved a new one |
 | C13 | Completion signal | The acceptance criteria that prove done; each one is an automated test or a QA black-box case |
 

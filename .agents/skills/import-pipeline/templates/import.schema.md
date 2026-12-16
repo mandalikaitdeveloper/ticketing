@@ -1,7 +1,7 @@
-# Template — `@drp/shared` import contract
+# Template — `@ticketing/shared` import contract
 
 Path: `packages/shared/src/<module>/<scope>/import/import.schema.ts`. Test next to it:
-`import.schema.test.ts`. Replace `<X>`, `<x>`, and the columns. Example: `<X>` = `DemandForecast` (rows: SKU, distribution center, period, quantity). No DRP
+`import.schema.test.ts`. Replace `<X>`, `<x>`, and the columns. Example: `<X>` = `DemandForecast` (rows: SKU, distribution center, period, quantity). No Ticketing
 reference yet; follow the template. For the schema layout read `packages/shared/src/activity-log/`.
 
 ```ts
@@ -96,7 +96,7 @@ export type Response<X>ImportStatusDTO = z.infer<typeof Response<X>ImportStatusS
 Backend-only, in `apps/api/.../import/import.schema.ts` (not shared, J04):
 
 ```ts
-export * from "@drp/shared/<module>/<scope>/import/import.schema";
+export * from "@ticketing/shared/<module>/<scope>/import/import.schema";
 
 export const <X>ImportJobPayloadSchema = z.object({
   import_id: z.uuid(),
@@ -108,4 +108,4 @@ export type <X>ImportJobPayloadDTO = z.infer<typeof <X>ImportJobPayloadSchema>;
 ```
 
 The permission key goes in `packages/shared/src/rbac/permissions.ts`, for example
-`<scope>Import: { key: "drp:<scope>:import", description: "Import CSV <scope>" }` (example key; a real key needs the ERP registry first).
+`<scope>Import: { key: "ticketing:<scope>:import", description: "Import CSV <scope>" }` (example key; a real key needs the ERP registry first).

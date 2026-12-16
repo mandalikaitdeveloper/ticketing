@@ -47,7 +47,7 @@ create a module folder.
 
 1. **One fact, one place.** Do not repeat a fact in two files. Link to it: `see data.md#replenishment-plan`.
 2. **The code wins after it exists.** After the contract lock, the source of the wire contract
-   is `@drp/shared` (`packages/shared/src/<module>/`) and the route files. `api.md` names
+   is `@ticketing/shared` (`packages/shared/src/<module>/`) and the route files. `api.md` names
    endpoints, permissions, and error cases. It never copies Zod fields. `schema.prisma` and
    `apps/api/prisma/migrations/` are the schema source. `data.md` shows the model and the
    decisions, not every column type. `ui.md` → `Elements` names data and endpoints; it copies
@@ -71,7 +71,7 @@ create a module folder.
    model that belongs to a scope (S09, T10). One row per attack: case, attack, expected result,
    rule ID, and test. Each row becomes a test (T11).
 7. **Product vocabulary** comes from `docs/product-context.md`. Do not invent domain terms. If a
-   term is `PENDING` there, ask the user. DRP has no built-in tenant: do not describe Mandalika,
+   term is `PENDING` there, ask the user. Ticketing has no built-in tenant: do not describe Mandalika,
    Flamboyan, or Performance as a scope.
 8. **Write in simplified English** (`docs/conventions/writing-standard.md`). UI text quoted from
    the screens stays in Indonesian.
@@ -80,7 +80,7 @@ create a module folder.
 10. **Never fabricate.** Read the source before you write a fact. An unknown value is
     `TBD <!-- verify -->`.
     Before you write a status code, read the route `validate(...)` status and the schema strictness (L106).
-11. **Runbook steps pass the API.** A step that tells an operator to run an DRP action must pass
+11. **Runbook steps pass the API.** A step that tells an operator to run an Ticketing action must pass
     that action's validators. Read them before you write the step (L046).
 
 ## Sources — read before writing
@@ -95,13 +95,13 @@ create a module folder.
 | `apps/api/prisma/schema.prisma` | Models, relations, indexes, enums, `deleted_at` → `data.md` |
 | `apps/web/src/app/(application)/<module>/`, `apps/web/src/features/<module>/` | Routes, screens, forms → `ui.md` |
 
-## DRP records
+## Ticketing records
 
 These records exist outside `docs/modules/` and stay current with every change:
 
 | Record | Path | Rule |
 |---|---|---|
-| Postman collection | `apps/api/docs/postman/drp.postman_collection.json` | One collection. Structure: root → module folder → feature folder → endpoint items. Variables `base_url`, `access_token`, `refresh_token`; header `Authorization: Bearer {{access_token}}`; no CSRF. Upsert by folder name; never rewrite the root `item` array. Template: `templates/postman-folder.json.tmpl`. Check: `bun run --cwd apps/api postman:validate`. A script that writes the file keeps its `\uXXXX` escape style; the diff only adds lines (L044) |
+| Postman collection | `apps/api/docs/postman/ticketing.postman_collection.json` | One collection. Structure: root → module folder → feature folder → endpoint items. Variables `base_url`, `access_token`, `refresh_token`; header `Authorization: Bearer {{access_token}}`; no CSRF. Upsert by folder name; never rewrite the root `item` array. Template: `templates/postman-folder.json.tmpl`. Check: `bun run --cwd apps/api postman:validate`. A script that writes the file keeps its `\uXXXX` escape style; the diff only adds lines (L044) |
 | QA report | `docs/qa/<YYYY-MM-DD>-<topic>.md` | Replaces the frontend UIT document for new work. Required when `docs/qa/README.md` says so: black box per AC, white box per BR, QA sign-off. Template: `docs/qa/template.md`. Otherwise the plan records `QA report: n/a — <reason>` |
 | Global API docs | `apps/api/docs/CONVENTIONS.md`, `ERROR_HANDLING.md`, `DATABASE.md` | Written once for the project: boundary casing (`snake_case` responses), ISO 8601 UTC dates with `zDate`, pagination `page` and `take` (max 100), the error envelope, the ERD. Link to them; never copy them into a module folder |
 
@@ -109,9 +109,9 @@ These records exist outside `docs/modules/` and stay current with every change:
 
 An endpoint is ready for the frontend when all of these are true:
 
-1. The request and response schemas exist once in `@drp/shared`. The backend re-exports them;
+1. The request and response schemas exist once in `@ticketing/shared`. The backend re-exports them;
    the frontend imports them. No mirror exists.
-2. A backend test parses a real response with the `@drp/shared` response schema
+2. A backend test parses a real response with the `@ticketing/shared` response schema
    (`ResponseSchema.safeParse(...)`).
 3. `api.md` lists the endpoint, its permission, its success code, and its error cases.
 4. The Postman collection has the endpoint.

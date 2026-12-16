@@ -14,11 +14,11 @@ Owned elsewhere, used here:
 |---|---|---|
 | Master data create / edit (few fields) | Form dialog opened from the list | `features/integration-client/components/integration-client-form-dialog.tsx` |
 | Detail view | Page route `$code.tsx` (`$slug/index.tsx` for a slug) | `app/(application)/integration-client/$code.tsx` |
-| Long document edit | Page route `$slug/edit.tsx` | No DRP reference yet; follow the template. |
-| Create that depends on the user's permissions | Redirect route | No DRP reference yet; follow the template. |
+| Long document edit | Page route `$slug/edit.tsx` | No Ticketing reference yet; follow the template. |
+| Create that depends on the user's permissions | Redirect route | No Ticketing reference yet; follow the template. |
 
-The detail, edit, dialog, and delete samples below use the illustrative DRP examples
-`distribution-center` and `replenishment-plan`. DRP has no module for them yet.
+The detail, edit, dialog, and delete samples below use the illustrative Ticketing examples
+`distribution-center` and `replenishment-plan`. Ticketing has no module for them yet.
 
 ## The form contract this template relies on
 
@@ -30,7 +30,7 @@ caller owns what happens after success: close the dialog, or navigate. Full form
 
 ```tsx
 export const Route = createFileRoute("/(application)/distribution-center/$slug/")({
-    beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.drp.distributionCenterRead),
+    beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.distributionCenterRead),
     loader: ({ context, params }) =>
         context.queryClient.query({ ...distributionCenterQueries.detail(params.slug), staleTime: "static" }),
     pendingComponent: DistributionCenterDetailPending,
@@ -86,7 +86,7 @@ export const Route = createFileRoute("/(application)/replenishment-plan/$slug/ed
 const [formOpen, setFormOpen] = useState(false);
 const [editId, setEditId] = useState<number | null>(null);
 
-<Can perm={PERMISSIONS.drp.distributionCenterWrite}>
+<Can perm={PERMISSIONS.ticketing.distributionCenterWrite}>
     <Button size="sm" onClick={() => { setEditId(null); setFormOpen(true); }}>
         <Plus className="mr-2 size-4" /> Tambah Pusat Distribusi
     </Button>
@@ -102,7 +102,7 @@ const [editId, setEditId] = useState<number | null>(null);
 ## Destructive actions (FF08)
 
 ```tsx
-<Can perm={PERMISSIONS.drp.distributionCenterWrite}>
+<Can perm={PERMISSIONS.ticketing.distributionCenterWrite}>
     <ConfirmDialog
         trigger={<Button variant="outline" size="sm" disabled={row.original.is_system}>
             <Trash2 className="mr-1 size-3.5" /> Hapus</Button>}

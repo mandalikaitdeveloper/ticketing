@@ -1,13 +1,13 @@
 # A Job Inside a Feature — `queue/<feature>-<job>.{queue,worker}.ts`
 
-Example: the `demand-forecast` import (`src/modules/application/demand-forecast/import/`). DRP has no
-such module yet: No DRP reference yet; follow the template. The same shape serves any feature job.
-For a real queue, worker, and lock in DRP, read `src/queues/activity-log.queue.ts` and
+Example: the `demand-forecast` import (`src/modules/application/demand-forecast/import/`). Ticketing has no
+such module yet: No Ticketing reference yet; follow the template. The same shape serves any feature job.
+For a real queue, worker, and lock in Ticketing, read `src/queues/activity-log.queue.ts` and
 `src/modules/auth/cleanup/cleanup.{queue,worker}.ts`.
 
 ```
 demand-forecast/import/
-├─ import.schema.ts                       # re-export of @drp/shared + BE-internal sanitizers
+├─ import.schema.ts                       # re-export of @ticketing/shared + BE-internal sanitizers
 ├─ import.service.ts                      # preview, getPreview, execute (lock + enqueue), getStatus
 ├─ import.controller.ts, import.route.ts
 ├─ queue/demand-forecast-import.queue.ts # Queue + enqueueDemandForecastImport()
@@ -18,7 +18,7 @@ demand-forecast/import/
 ## 1. Payload schema
 
 ```ts
-// @drp/shared/demand-forecast/import/import.schema.ts (or BE-internal in the BE schema file)
+// @ticketing/shared/demand-forecast/import/import.schema.ts (or BE-internal in the BE schema file)
 export const DemandForecastImportJobPayloadSchema = z.object({
   import_id: z.string().uuid(),
   mode: z.enum(["skip", "update"]),
@@ -97,7 +97,7 @@ attachWorkerLogging(QUEUES.DEMAND_FORECAST_IMPORT, createDemandForecastImportWor
 ## 5. Enqueue
 
 From a service function, never from a controller (A04):
-- no DB change must match the job → enqueue directly (import execute, `drp-run`);
+- no DB change must match the job → enqueue directly (import execute, `planning-run`);
 - after a DB change, best effort → `void enqueue…()` after the write, with a recovery path
   (`sheet-sync` skill);
 - after a DB change, must not be lost → open decision (`outbox.md`).

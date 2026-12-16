@@ -79,12 +79,12 @@ add it to `apps/api/.env.example` with a placeholder, and add it to the CI `env:
 | `dev` | `bun --hot src/server.ts & bun --hot src/worker.ts & wait` | API + worker with reload |
 | `start` / `worker` | `bun src/server.ts` / `bun src/worker.ts` | Production processes |
 | `typecheck` | `tsc --noEmit` | G13 |
-| `build` | `prisma generate && tsc -p tsconfig.build.json` | Emits `dist/` (RPC declarations for `@drp/api/client`) |
+| `build` | `prisma generate && tsc -p tsconfig.build.json` | Emits `dist/` (RPC declarations for `@ticketing/api/client`) |
 | `test` | `bun ../../scripts/check-bun-version.ts && NODE_ENV=test bun test --serial --timeout 60000 --path-ignore-patterns '**/migration/**'` | Full suite |
 | `test:migration` | `NODE_ENV=test bun test --serial src/test/migration/` | Migration contracts on a disposable database |
-| `test:setup` | `prisma generate` + `prisma migrate deploy` against `drp_test` | Prepare the test database |
+| `test:setup` | `prisma generate` + `prisma migrate deploy` against `ticketing_test` | Prepare the test database |
 | `check:conventions` | `bun scripts/check-conventions.ts` | R001–R011 (`--rule R002` for one rule) |
 | `check:arch` | `NODE_ENV=test ARCH_ONLY=1 bun test --timeout 60000 src/test/arch/` | Structural rules, no database |
 | `check` / `gate` | conventions + arch (+ typecheck in `gate`) | Package gate used by `turbo run gate` |
-| `integration:seed-client` | `bun scripts/seed-integration-client.ts` | Seeds an integration client. DRP has no `prisma/seed` and no RBAC seed (ADR 0007) |
+| `integration:seed-client` | `bun scripts/seed-integration-client.ts` | Seeds an integration client. Ticketing has no `prisma/seed` and no RBAC seed (ADR 0007) |
 | `gen:feature` | `bun scripts/gen-feature.ts` | Stub: prints "not implemented yet". Scaffold by copying a module (`backend-module`) |

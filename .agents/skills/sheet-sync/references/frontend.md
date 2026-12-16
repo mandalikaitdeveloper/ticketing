@@ -1,9 +1,9 @@
 # Google Sheets Mirror — Frontend
 
-> **Status:** DRP has no Google Sheets mirror yet. Use the pattern, not a path. The example is the
+> **Status:** Ticketing has no Google Sheets mirror yet. Use the pattern, not a path. The example is the
 > `distribution-center` module (UI: "Pusat Distribusi").
 
-Canonical: No DRP reference yet; follow the template. For the feature layout copy
+Canonical: No Ticketing reference yet; follow the template. For the feature layout copy
 `apps/web/src/features/integration-client/`. Files to create:
 - `apps/web/src/features/distribution-center/sheet/{sheet.service.ts,use.sheet.ts}`
 - `apps/web/src/features/distribution-center/components/{distribution-center-sheet-link-button.tsx,distribution-center-sheet-sync-drawer.tsx}`
@@ -23,7 +23,7 @@ export const resyncAll = async (): Promise<ResponseResyncAllDistributionCenterSh
 export const getResyncAllStatus = async (): Promise<ResponseResyncAllStatusDistributionCenterSheetDTO> => /* GET /resync-all/status */;
 ```
 
-- Import DTOs from `@drp/shared/<module>/sheet/sheet.schema`. No FE file that only re-exports
+- Import DTOs from `@ticketing/shared/<module>/sheet/sheet.schema`. No FE file that only re-exports
   them (FD01).
 - Encode the slug in the path.
 

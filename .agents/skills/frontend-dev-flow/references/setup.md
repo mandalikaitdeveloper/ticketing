@@ -21,8 +21,8 @@ file; they are "files with one writer" (flow §6.3).
 
 ## Package and scripts
 
-`apps/web/package.json` → `"name": "@drp/web"`, `"type": "module"`, workspace deps
-`@drp/api` (route types only, `@drp/api/client`) and `@drp/shared`.
+`apps/web/package.json` → `"name": "@ticketing/web"`, `"type": "module"`, workspace deps
+`@ticketing/api` (route types only, `@ticketing/api/client`) and `@ticketing/shared`.
 
 | Script | Command | Use |
 |---|---|---|
@@ -131,7 +131,7 @@ values; stub them with `vi.stubEnv` (`frontend-testing`).
 | `lib/utils/print-report.ts` | Print HTML builders (DS-P01) |
 | `shared/hooks.ts` | `useDebounce`, `useDebouncedUrlInput`, `useQueryParams` |
 | `shared/store.ts` | `errorAtom`, `notificationAtom`, `authErrorAtom` |
-| `shared/permissions.ts` | `PERMISSIONS`, `PermissionKey` (re-export of `@drp/shared/rbac/permissions`), `WILDCARD_PERMISSION` |
+| `shared/permissions.ts` | `PERMISSIONS`, `PermissionKey` (re-export of `@ticketing/shared/rbac/permissions`), `WILDCARD_PERMISSION` |
 
 ## Convention scripts and architecture tests
 

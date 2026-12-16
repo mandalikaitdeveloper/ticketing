@@ -16,7 +16,7 @@ level against the real test database; add a route-level twin when the middleware
 ## Race — Pattern A: parallel calls (T07)
 
 ```ts
-// Example only: DRP has no stock-position module yet (docs/product-context.md → Implementation Status).
+// Example only: Ticketing has no stock-position module yet (docs/product-context.md → Implementation Status).
 test("race condition: 2 parallel IN adjusts don't lose an update", async () => {
     await stockPositionService.adjust({ sku_slug, distribution_center_slug, mode: "IN", quantity: 10, reason: "Seed", idempotency_key: crypto.randomUUID() }, ACTOR_USER);
 
@@ -49,7 +49,7 @@ Observe lock owners through `pg_locks`; scope assertions to the blocked session 
 Parallel calls can finish in order by luck. Hold the row lock in a test transaction, start the
 calls, wait until Postgres shows them waiting, then release. Prove the test by removing the guard
 once: it must fail (L036, L009). Start a Prisma query with `.then()` before you wait for its lock:
-a stored PrismaPromise never reaches the database (L042). No DRP reference yet; follow
+a stored PrismaPromise never reaches the database (L042). No Ticketing reference yet; follow
 the template.
 
 ```ts
@@ -131,7 +131,7 @@ level, the replay returns 200 (not 201) and writes no second activity-log row.
 
 ## Statement count (T09) — gap
 
-DRP has no statement-count helper: `src/config/prisma.ts` exposes neither a query event nor the
+Ticketing has no statement-count helper: `src/config/prisma.ts` exposes neither a query event nor the
 `pg` pool. Until a helper exists:
 - review every list and detail function for `await` in a loop (D09);
 - run `EXPLAIN ANALYZE` on new queries (`backend-database` → `references/performance.md`);
@@ -141,7 +141,7 @@ ask the user first.
 
 ## Scope (T10 → S05)
 
-DRP has no tenant (S09). Test the owner and self rules instead:
+Ticketing has no tenant (S09). Test the owner and self rules instead:
 
 ```ts
 test("another user cannot read an import preview", async () => {

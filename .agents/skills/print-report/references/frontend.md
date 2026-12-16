@@ -1,9 +1,9 @@
 # Print and Report — Frontend
 
-> **Status:** DRP has no print or report feature yet. Use the pattern, not a path. The example is
+> **Status:** Ticketing has no print or report feature yet. Use the pattern, not a path. The example is
 > the `replenishment-plan` list (UI: "Rencana Replenishment").
 
-Canonical implementation: No DRP reference yet; follow the template. For the feature layout copy
+Canonical implementation: No Ticketing reference yet; follow the template. For the feature layout copy
 `apps/web/src/features/activity-log/`. Files to create in `apps/web/src/features/replenishment-plan/`:
 - Service: `replenishment-plan.service.ts` (`report`, `exportReportCsv`).
 - Hook: `use.replenishment-plan.ts` (`buildReplenishmentPlanReportRequest`,
@@ -76,8 +76,8 @@ export function useActionXReport() {
 A document print uses the same order. A detail page loads the print data with a
 query first, then opens the popup in the click and writes `renderDocumentPrintHtml(...)`.
 
-This flow keeps the popup in the browsing context group of the DRP tab. Its scripted `print()`
-pauses the DRP tab until the dialog closes (L057). New and changed prints use the host flow.
+This flow keeps the popup in the browsing context group of the Ticketing tab. Its scripted `print()`
+pauses the Ticketing tab until the dialog closes (L057). New and changed prints use the host flow.
 
 ## Host flow (`printTableReportInHost`, L057)
 
@@ -86,17 +86,17 @@ host page exists (`apps/web/public/print-host.html`); the `printTableReportInHos
 Create it in `src/lib/utils/` with the first print. The protocol is the numbered list below.
 
 1. In the click: one job id (`crypto.randomUUID()`), one `BroadcastChannel` named
-   `drp-print:<job id>`, then `window.open("/print-host.html#<job id>", "_blank", "noopener")`.
+   `ticketing-print:<job id>`, then `window.open("/print-host.html#<job id>", "_blank", "noopener")`.
 2. The static host (`apps/web/public/print-host.html`) shows "Menyiapkan laporan…" and sends
-   `ready`. The DRP tab answers `ack`.
-3. The DRP tab sends `report` (the rendered HTML) or `fail`, only after `ready`. The host answers a
+   `ready`. The Ticketing tab answers `ack`.
+3. The Ticketing tab sends `report` (the rendered HTML) or `fail`, only after `ready`. The host answers a
    report with `received` before it writes it. Only `received` resolves the print (L059).
    An `expired` message, or no `received` within 10 s, rejects with "Waktu menyiapkan laporan habis. Persempit filter atau coba lagi."
 4. `noopener` makes `window.open` return `null`, so the open result says nothing. A print tab hides
-   the DRP tab, even a slow one; a print window (Shift+click) takes the focus. Focused at the click,
+   the Ticketing tab, even a slow one; a print window (Shift+click) takes the focus. Focused at the click,
    never hidden and never blurred for 1.5 s, with no `ready` → "Pop-up diblokir browser. Izinkan
    pop-up untuk situs ini, lalu klik Print PDF lagi." Track the history (`visibilitychange`, `blur`);
-   a snapshot at 1.5 s cancels a working print when the user is back on the DRP tab.
+   a snapshot at 1.5 s cancels a working print when the user is back on the Ticketing tab.
    No `ready` within 15 s otherwise → "Tab cetak tidak merespons. Tutup tab cetak, lalu klik Print
    PDF lagi. Jika berulang, hubungi admin."
 5. The host gives up without `ack` after 15 s, or without a report 90 s after `ack`. At both

@@ -1,11 +1,11 @@
 # Import Pipeline — Frontend
 
-> **Status:** DRP has no import feature yet. Use the pattern, not a path. The example is the
+> **Status:** Ticketing has no import feature yet. Use the pattern, not a path. The example is the
 > `demand-forecast` import (UI: "Impor Demand Forecast").
 
 Rules: FA02, FA04, FA09, FT02, FT03, FT05, FT09, FD01–FD03, FD05, FD10, FF07, FU01, FU04,
 FU05, FU08, FS01, FS08, FQ01, FQ03, FQ04, FQ07.
-Reference implementation: No DRP reference yet; follow the template. For the feature layout copy
+Reference implementation: No Ticketing reference yet; follow the template. For the feature layout copy
 `apps/web/src/features/activity-log/`; for a route under `apps/web/src/app/(application)/` see
 `activity-log` and `integration-client`. Tests go in `apps/web/src/test/<module>/<scope>/import/`.
 
@@ -22,7 +22,7 @@ src/features/<module>/<scope>/import/
 ```
 
 No `import.schema.ts` in the feature folder. Header constants, DTOs, and enums come from
-`@drp/shared/<module>/<scope>/import/import.schema` (FD01, FT02).
+`@ticketing/shared/<module>/<scope>/import/import.schema` (FD01, FT02).
 
 ## Service
 

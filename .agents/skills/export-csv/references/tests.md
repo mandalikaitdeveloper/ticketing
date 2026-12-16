@@ -1,6 +1,6 @@
 # Export CSV — Tests
 
-Test-first scope: `docs/conventions/testing-policy.md`. No DRP reference yet; follow the template.
+Test-first scope: `docs/conventions/testing-policy.md`. No Ticketing reference yet; follow the template.
 For the test layout, copy the neighbor suites in `apps/api/src/test/integration-client/` and
 `apps/web/src/test/integration-client/`.
 

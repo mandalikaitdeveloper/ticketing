@@ -1,16 +1,16 @@
 # Rules H — HTTP and API Contract
 
-The API contract flows one way: Prisma model → `@drp/shared` zod schemas and DTOs
+The API contract flows one way: Prisma model → `@ticketing/shared` zod schemas and DTOs
 (`packages/shared/src/<path>/<feature>.schema.ts`) → BE re-export + `validate(...)` → Hono route
-types (`apps/api/src/rpc.ts`, exported as `@drp/api/client`). `apps/web` types against the
-`@drp/shared` DTOs and calls the API with `apiFetch`; it does not wait for the route types (flow
+types (`apps/api/src/rpc.ts`, exported as `@ticketing/api/client`). `apps/web` types against the
+`@ticketing/shared` DTOs and calls the API with `apiFetch`; it does not wait for the route types (flow
 §6.2). The frontend imports
 the same schema. A field that is not in the shared schema does not exist for the frontend.
 
-## H01 — The contract lives in `@drp/shared` (R005)
+## H01 — The contract lives in `@ticketing/shared` (R005)
 
 ```ts
-// packages/shared/src/distribution-center/distribution-center.schema.ts — the only definition (example name: DRP has no such module yet;
+// packages/shared/src/distribution-center/distribution-center.schema.ts — the only definition (example name: Ticketing has no such module yet;
 // real files: packages/shared/src/activity-log/activity-log.schema.ts, packages/shared/src/me/me.schema.ts)
 export const RequestDistributionCenterSchema = z.object({ name: z.string().trim().min(1).max(100), status: z.enum(DistributionCenterStatus).default("ACTIVE"), /* ... */ });
 export type RequestDistributionCenterDTO = z.input<typeof RequestDistributionCenterSchema>;
@@ -27,7 +27,7 @@ export type ParamDistributionCenterDTO = z.infer<typeof ParamDistributionCenterS
 
 ```ts
 // apps/api/src/modules/application/distribution-center/distribution-center.schema.ts — re-export only
-export * from "@drp/shared/distribution-center/distribution-center.schema";
+export * from "@ticketing/shared/distribution-center/distribution-center.schema";
 // + BE-internal schemas only: job payloads, CSV sanitizers, export column constants
 ```
 
@@ -41,12 +41,12 @@ export * from "@drp/shared/distribution-center/distribution-center.schema";
   `data: Partial<RequestDistributionCenterDTO>` in the service signature.
 - DTO helpers: `z.input<>` for JSON Request DTOs; `z.infer<>` for Query, Param, and Response DTOs.
 - Read-only modules export only Query + Response. Do not export dead Request or Param schemas.
-- A paginated list returns `PaginatedResponse<Response<F>DTO, Query<F>DTO>` from `@drp/shared`.
+- A paginated list returns `PaginatedResponse<Response<F>DTO, Query<F>DTO>` from `@ticketing/shared`.
   No `ResponseList<F>Schema`.
 - A non-paginated option or lookup returns an array of one shared item DTO. A projection gets its
   own `Response<F>OptionSchema` + DTO. No `{ items }` wrapper, no `…OptionListSchema`.
 - Param DTOs are used by the route only. Services take plain `string`/`number` ids.
-- Enums come from `@drp/shared/enums` (`z.enum(DistributionCenterStatus)`), never inline arrays and never
+- Enums come from `@ticketing/shared/enums` (`z.enum(DistributionCenterStatus)`), never inline arrays and never
   `@prisma/client`.
 
 ## H02 — Validated, strict request bodies (R009, BSEC002)
@@ -108,7 +108,7 @@ Never return raw `c.json(...)` from a controller.
 | Read, update, domain action, soft delete, restore | 200 |
 | Create | 201 + the created DTO |
 | Import preview stored in the cache | 201 |
-| Job enqueued (import execute, resync, DRP run) | 202 + job id |
+| Job enqueued (import execute, resync, planning run) | 202 + job id |
 | Business rule violation, duplicate key (P2002, project standard), invalid state for a simple rule | 400 |
 | No or invalid token, inactive account record missing | 401 |
 | Missing permission, inactive account, protected role, self-action | 403 |
@@ -127,15 +127,15 @@ The frontend switches on `code`. A new business case gets its own code.
 Breaking: remove or rename a response field, add a required request field, change a type,
 change a path or method, change the meaning of a status code or an error `code`.
 - Tell the user before you make a breaking change.
-- Run `bunx turbo run typecheck --filter=@drp/web` (it builds `@drp/api` first, so the web
+- Run `bunx turbo run typecheck --filter=@ticketing/web` (it builds `@ticketing/api` first, so the web
   typecheck sees the new route types and shared schemas) and fix `apps/web` in the same change.
 - Safe: add an optional response field, add an optional request field, add an endpoint.
 
 ## H07 — Commit the contract together
 
 The contract-lock commit (`docs/ai-development-flow.md` §6.2) holds the Prisma migration (only when the
-schema changes; else the plan records the inspected model), the `@drp/shared` schemas, enums, and permission keys, with `bun run --cwd packages/shared gate`,
-`bun run check:parity`, and `bunx turbo run typecheck --filter=@drp/api --filter=@drp/web` green.
+schema changes; else the plan records the inspected model), the `@ticketing/shared` schemas, enums, and permission keys, with `bun run --cwd packages/shared gate`,
+`bun run check:parity`, and `bunx turbo run typecheck --filter=@ticketing/api --filter=@ticketing/web` green.
 The frontend track starts from that commit. The BE re-export and each route land with their real
 handler; never register a placeholder route. `bun run check:parity` (enum parity) is green at the
 lock. Module parity needs the backend `*.route.ts`, so `bun scripts/check-parity.ts --strict` fails

@@ -1,7 +1,7 @@
-# Template — `@drp/shared` table report contract
+# Template — `@ticketing/shared` table report contract
 
 Add to the module schema `packages/shared/src/<module>/<scope>/<scope>.schema.ts`. Test it in
-`<scope>.schema.test.ts`. Example module: `replenishment-plan` (no module yet; No DRP reference yet; follow the template).
+`<scope>.schema.test.ts`. Example module: `replenishment-plan` (no module yet; No Ticketing reference yet; follow the template).
 For the schema layout, read `packages/shared/src/activity-log/`. Replace `<X>`, the column keys, and the query fields.
 
 ```ts
@@ -37,7 +37,7 @@ export type Response<X>ReportDTO = z.infer<typeof Response<X>ReportSchema>;
 ```
 
 Backend re-export: `<scope>.schema.ts` in the API module already does
-`export * from "@drp/shared/<module>/<scope>/<scope>.schema"`.
+`export * from "@ticketing/shared/<module>/<scope>/<scope>.schema"`.
 
 Header labels for CSV come from the import headers when the dataset is importable
 (`<X>_IMPORT_HEADERS`), so the file re-imports without renamed columns.

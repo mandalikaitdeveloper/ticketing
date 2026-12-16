@@ -3,7 +3,7 @@
 Excerpts of the real files. Read the full file before you change it. Every file here is a
 "Frontend wiring" or auth file with one writer per plan (flow §6.3).
 
-DRP has no local login. ERP-FLAMBOYAN is the only login (ADR 0007). The files below start the
+Ticketing has no local login. ERP-FLAMBOYAN is the only login (ADR 0007). The files below start the
 SSO login, keep the session, and gate the UI.
 
 ## `apps/web/src/features/auth/auth.store.ts` — atoms
@@ -23,9 +23,9 @@ export const isSuperAdminAtom = atom((get) => {
 // setTokensAtom (after refresh), clearSessionAtom (logout, failed 401)
 ```
 
-- `ResponseMeSessionDTO` comes from `@drp/shared/me/me.schema`: `sub`, `email`, `name`,
+- `ResponseMeSessionDTO` comes from `@ticketing/shared/me/me.schema`: `sub`, `email`, `name`,
   `is_system`, `division`, `position`, `permissions`, `erp_profile_url`. It is a snapshot of the
-  ERP ID token claims. `auth.schema.ts` only re-exports types from `@drp/shared`.
+  ERP ID token claims. `auth.schema.ts` only re-exports types from `@ticketing/shared`.
 - There is no `setSessionAtom`: the session identity comes from `GET /api/app/me`, and
   `bootstrapSession` writes it to `currentUserAtom`.
 
@@ -33,7 +33,7 @@ export const isSuperAdminAtom = atom((get) => {
 
 ```ts
 const SSO_LOGIN_PATH = "/api/auth/sso/login"; // a browser navigation, not an apiFetch call
-const ATTEMPTS_KEY = "drp.sso.attempts";      // time stamps only (FS02)
+const ATTEMPTS_KEY = "ticketing.sso.attempts";      // time stamps only (FS02)
 const ATTEMPT_WINDOW_MS = 30_000;
 const MAX_ATTEMPTS = 2;
 
@@ -64,7 +64,7 @@ refresh must not trigger another refresh.
 ```ts
 const authBase = () => `${backendOrigin()}/api/auth`;
 
-/** The server reads the DRP-REFRESH-TOKEN cookie. Only the access token fields leave this function. */
+/** The server reads the TICKETING-REFRESH-TOKEN cookie. Only the access token fields leave this function. */
 export const refresh = async (): Promise<ResponseRefreshDTO> => {
   const { accessToken, accessTokenExpiresIn } = await authFetch<ResponseRefreshDTO>("/refresh", {
     method: "POST",
@@ -73,16 +73,16 @@ export const refresh = async (): Promise<ResponseRefreshDTO> => {
   return { accessToken, accessTokenExpiresIn };
 };
 
-/** Ends the DRP session. The response holds the ERP end-session URL the browser must follow. */
+/** Ends the Ticketing session. The response holds the ERP end-session URL the browser must follow. */
 export const logout = (): Promise<ResponseLogoutDTO> =>
   authFetch<ResponseLogoutDTO>("/logout", { method: "POST", json: {} });
 ```
 
-`ResponseRefreshDTO` comes from `@drp/shared/auth/auth.schema`. The service has no `login` and no
+`ResponseRefreshDTO` comes from `@ticketing/shared/auth/auth.schema`. The service has no `login` and no
 `me`; the identity comes from `meQueries.session()` (`features/me/me.queries.ts`). The API sets
 the cookie with `httpOnly: true`, `sameSite: "Strict"`, `path: "/api/auth"`, and `secure` in
 production (`apps/api/src/modules/auth/`). The cookie name is `REFRESH_COOKIE_NAME` (default
-`DRP-REFRESH-TOKEN`).
+`TICKETING-REFRESH-TOKEN`).
 
 ## `apps/web/src/features/auth/auth.bridge.ts` — wire auth into `apiFetch`
 
@@ -97,7 +97,7 @@ setAuthBridge({
       const tokens = await dedupRefresh(() => authService.refresh());
       jotaiStore.set(setTokensAtom, tokens);
     } catch (err) {
-      // 401: the DRP session ended or passed its 12 h limit. A 429 is not a logout.
+      // 401: the Ticketing session ended or passed its 12 h limit. A 429 is not a logout.
       if (err instanceof ApiClientError && err.status === 401) {
         jotaiStore.set(clearSessionAtom);
         autoSsoLogin(currentReturnTo());
@@ -109,7 +109,7 @@ setAuthBridge({
 });
 ```
 
-There is no `onAccountInactive`: DRP has no local account status. ERP ends the session of a
+There is no `onAccountInactive`: Ticketing has no local account status. ERP ends the session of a
 suspended person (back-channel logout), and the next refresh answers 401.
 
 ## `apps/web/src/features/auth/auth.guard.ts` — `resolveAuthToken` and `bootstrapSession`
@@ -160,7 +160,7 @@ runs each call on its own, because a shared promise would leak one user's tokens
 
 ```tsx
 export const Route = createFileRoute("/(application)")({
-  ssr: false, // the DRP-REFRESH-TOKEN cookie (path /api/auth) does not reach page requests
+  ssr: false, // the TICKETING-REFRESH-TOKEN cookie (path /api/auth) does not reach page requests
   beforeLoad: ({ context, location }) =>
     bootstrapSession({ store: context.store, queryClient: context.queryClient, returnTo: location.href }),
   component: AppLayout,
@@ -207,7 +207,7 @@ Use it in each gated route, after the shell guard
 
 ```tsx
 export const Route = createFileRoute("/(application)/activity-log/")({
-  beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.drp.activityLogRead),
+  beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.activityLogRead),
   // validateSearch, loaderDeps, loader, component — frontend-route
 });
 ```
@@ -221,10 +221,10 @@ a broken route.
 `{ perms, isSuperAdmin, has, hasAny, hasAll }`. A super-admin passes every check.
 
 ```tsx
-<Can perm={PERMISSIONS.drp.integrationManage}>
+<Can perm={PERMISSIONS.ticketing.integrationManage}>
   <Button size="sm" onClick={openCreate}>Tambah Client</Button>
 </Can>
-<Can anyOf={[PERMISSIONS.drp.integrationRead, PERMISSIONS.drp.integrationManage]}>…</Can>
+<Can anyOf={[PERMISSIONS.ticketing.integrationRead, PERMISSIONS.ticketing.integrationManage]}>…</Can>
 ```
 
 `<Can>` props: `perm` (one key), `anyOf`, `allOf`, `fallback` (default nothing). All given
@@ -235,7 +235,7 @@ missing permission.
 ## `apps/web/src/components/layout/sidebar.config.ts` — navigation gating
 
 ```ts
-{ title: "Log Aktivitas", url: "/activity-log", icon: History, perm: PERMISSIONS.drp.activityLogRead },
+{ title: "Log Aktivitas", url: "/activity-log", icon: History, perm: PERMISSIONS.ticketing.activityLogRead },
 ```
 
 - `perm`: one key, or an array (any-of). `allOf`: every listed key, on top of `perm`.

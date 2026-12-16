@@ -5,10 +5,10 @@ description: 'File and document upload across backend and frontend — multipart
 
 # File and Document Upload
 
-DRP stores uploaded documents in S3-compatible storage. The database holds only metadata and the
+Ticketing stores uploaded documents in S3-compatible storage. The database holds only metadata and the
 storage key. The browser downloads through a short-lived presigned URL.
 
-This skill describes one pattern for every upload feature. DRP has no upload feature yet
+This skill describes one pattern for every upload feature. Ticketing has no upload feature yet
 (`docs/product-context.md` → Implementation Status). The example is a supporting document on a
 `replenishment-plan` (UI: "Rencana Replenishment"). A profile photo uses the same storage with an
 image conversion step.
@@ -42,7 +42,7 @@ The `contract` task commits these before the `fe` task starts (flow §6.2, H07).
 
 | Item | Source | Notes |
 |---|---|---|
-| Limits and types | `packages/shared/src/<module>/document-attachment/document-attachment.schema.ts` (`DOCUMENT_ATTACHMENT_MAX_BYTES` 50 MiB, `DOCUMENT_ATTACHMENT_MAX_ACTIVE` 30, `DOCUMENT_ATTACHMENT_MIME_TYPES`; example names, No DRP reference yet; follow the template) | One source. A new feature aliases these constants, it does not copy numbers |
+| Limits and types | `packages/shared/src/<module>/document-attachment/document-attachment.schema.ts` (`DOCUMENT_ATTACHMENT_MAX_BYTES` 50 MiB, `DOCUMENT_ATTACHMENT_MAX_ACTIVE` 30, `DOCUMENT_ATTACHMENT_MIME_TYPES`; example names, No Ticketing reference yet; follow the template) | One source. A new feature aliases these constants, it does not copy numbers |
 | Request base | `Request<X>AttachmentSchema` (strict): `title`, `expected_version` (`zQueryNumber.pipe(...)` for multipart strings), `idempotency_key` (`z.uuid`), `reason` | Routes `.pick()` / `.required()` the fields per action |
 | Response | `Response<X>AttachmentSchema`: `slug`, `title`, `original_name`, `mime_type` (`z.enum`), `size_bytes`, `uploaded_by`, `created_at`, `deleted_at` | Never the storage key (H04) |
 | Download | `Response<X>AttachmentDownloadSchema`: `{ url, expires_at }` | URL is presigned, TTL `S3_PRESIGNED_TTL_SEC` |
@@ -143,6 +143,6 @@ QA report; otherwise the plan records `QA report: n/a — <reason>`.
 | Write the DB row first, then upload | Upload first; delete the object if the transaction fails |
 | Return a public or permanent URL | Presigned GET with the configured TTL |
 | Proxy the file bytes through the API on download | Return `{ url, expires_at }` |
-| Copy limits into the frontend | Import them from `@drp/shared` |
+| Copy limits into the frontend | Import them from `@ticketing/shared` |
 | Resize large images in the request for a new feature | Bound the input size; move heavy work to a worker (C01) |
 | Hard-delete the object on remove | Soft delete the row; keep the object for history |

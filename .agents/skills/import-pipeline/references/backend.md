@@ -2,18 +2,18 @@
 
 Rules: J01–J10, S01, S02, S05, S06, S19, D03, D04, D09, H01, H02, H05, E01, E04, C01, C05.
 Example: the `demand-forecast` import (CSV rows: SKU, distribution center, period, quantity).
-Reference implementations: No DRP reference yet; follow the template. For the module layout copy
+Reference implementations: No Ticketing reference yet; follow the template. For the module layout copy
 `apps/api/src/modules/application/activity-log/`. For a BullMQ job with a Redis lock read
 `apps/api/src/queues/activity-log.queue.ts` and `apps/api/src/modules/auth/cleanup/`.
 The helpers `src/lib/get.file.ts`, `src/lib/csv.ts`, and `src/lib/utils/import.cache.ts` do not
-exist in DRP yet: create them with the first import (single-writer files, flow §6.3).
+exist in Ticketing yet: create them with the first import (single-writer files, flow §6.3).
 Playbook: `docs/testing/import-export-queue.md`.
 
 ## Folder structure
 
 ```
 <module>/<scope>/import/
-├─ import.schema.ts            # export * from @drp/shared + job payload schema (BE-internal)
+├─ import.schema.ts            # export * from @ticketing/shared + job payload schema (BE-internal)
 ├─ import.service.ts           # preview, getPreview, execute (lock + enqueue), getStatus
 ├─ import.controller.ts        # thin: 201 preview, 200 getPreview, 202 execute, 200 status
 ├─ import.route.ts             # /preview, /preview/:import_id, /execute, /status/:import_id
@@ -42,7 +42,7 @@ Global wiring (single-writer files, flow §6.3; the `be` task owns them):
 
 Use one permission key on all four routes. A user who can execute must also read the status.
 Put `requirePerm` on each route (S01): preview and status are the most common misses.
-Prefer `requirePerm(PERMISSIONS.<group>.<key>)` from `@drp/shared/rbac/permissions` over a string.
+Prefer `requirePerm(PERMISSIONS.<group>.<key>)` from `@ticketing/shared/rbac/permissions` over a string.
 
 ## Preview (API process)
 
@@ -151,7 +151,7 @@ export const executeHandler = async (c: Context) => {
 };
 ```
 
-`previewHandler` writes only the Redis cache. R002 has no exemption for it in DRP: log the preview, or add a reasoned `R002_EXEMPT` entry with a test and a review (`backend-dev-flow` → `references/audit-log.md`).
+`previewHandler` writes only the Redis cache. R002 has no exemption for it in Ticketing: log the preview, or add a reasoned `R002_EXEMPT` entry with a test and a review (`backend-dev-flow` → `references/audit-log.md`).
 
 ## Known gap (J10)
 

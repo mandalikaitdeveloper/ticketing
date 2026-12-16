@@ -10,7 +10,7 @@ writing or reviewing code. The rule ID points to the full reason.
 | Ports and adapters per module (`domain/`, `ports/`, `infra/`), use-case classes, an `index.ts` public API, or a DI container | A second architecture beside the feature layout; `check:arch` fails (N1, N2, N2b) | Parameter injection: `db: Prisma.TransactionClient = prisma`; IO in `src/lib/` (`docs/architecture/0005-dependency-direction.md`) | A05, A06, A07, G10 |
 | Mocking Prisma (`mock.module("…/config/prisma.js")`) | Tests pass while SQL, constraints, and locks are wrong; breaks other test files | Real test Postgres (`src/test/preload.ts`) | T04 |
 | `new PrismaClient()` or `new Redis()` in a module | A second pool; connections leak; config drifts | Import from `src/config/prisma.ts`, `src/config/redis.ts`, `bullConnection` | A06 |
-| Defining `z.object` for a wire schema in `apps/api` or `apps/web` | Two copies drift; the frontend and backend disagree silently | Define in `@drp/shared`, re-export in the BE schema file | H01 |
+| Defining `z.object` for a wire schema in `apps/api` or `apps/web` | Two copies drift; the frontend and backend disagree silently | Define in `@ticketing/shared`, re-export in the BE schema file | H01 |
 | `RequestUpdateXSchema = RequestXSchema.partial()` exported from the schema file | Derived variants multiply and drift | `.partial()` inline in the route; `Partial<RequestXDTO>` in the service signature | H01 |
 | `z.coerce.number()` | Hides type bugs; `"abc"` becomes `NaN` silently | `zQueryNumber.pipe(...)` for URL values; strict `z.number()` for JSON | H02 |
 | `const body = await c.req.json()` in a controller | No validation; any shape reaches the service | `validate("json", Schema)` + `getValidated<T>(c, "json")` | H02 |
@@ -26,7 +26,7 @@ writing or reviewing code. The rule ID points to the full reason.
 | `$queryRawUnsafe` with a template string | SQL injection | Tagged `$queryRaw\`…\`` / `Prisma.sql` | D04 |
 | `orderBy: { [query.sortBy]: "asc" }` with `sortBy: z.string()` | Arbitrary columns; errors and data probing | `z.enum(SORT_KEYS)` + a code-side map | D05 |
 | `number` arithmetic on money or quantities | Rounding errors | `Prisma.Decimal` | D07 |
-| `status: string` | Typos compile | Prisma enum + `@drp/shared/enums` + `z.enum` | G12 |
+| `status: string` | Typos compile | Prisma enum + `@ticketing/shared/enums` + `z.enum` | G12 |
 | `save(x)`, `save(x, prisma)`, or `prisma.x.create(…)` inside `prisma.$transaction(async (tx) => …)` | The write runs outside the transaction; a rollback leaves it behind; `check:conventions` fails (R011) | Pass `tx` to every helper; call `tx.x.create(…)` | D03, A05 |
 | External API call inside `prisma.$transaction` | Locks stay held while the network waits | IO before the transaction or after the commit | D03 |
 | Requiring a permission only on the parent router | Sub-routes (`/export`, `/import/preview`) slip through | `requirePerm` on every route registration | S01 |

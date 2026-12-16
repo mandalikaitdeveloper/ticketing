@@ -1,7 +1,7 @@
 {
   "topic": "replenishment-plan",
   "title": "Replenishment plan — design questions",
-  "lead": "Example board (illustration: DRP has no replenishment plan module yet). Three questions, each with a default and a diagram per option.",
+  "lead": "Example board (illustration: Ticketing has no replenishment plan module yet). Three questions, each with a default and a diagram per option.",
   "questions": [
     {
       "id": "Q1",

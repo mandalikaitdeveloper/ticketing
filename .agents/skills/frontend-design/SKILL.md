@@ -1,6 +1,6 @@
 ---
 name: frontend-design
-description: 'UX design conventions for DRP screens in apps/web, adapted from the SAP Fiori design guidelines to the DRP stack (shadcn/ui, Tailwind 4, Poppins, the operational blue tokens). Chooses the floorplan of a screen (list report, worklist, object page, wizard, overview page, initial page), decides dialog versus page for create and edit, places actions and sets button emphasis, picks the message channel (toast, field, Alert, dialog), defines the empty, loading, and busy states, and sets the Indonesian UI wording. Use before frontend-ui for new screens, layout or flow changes, and edits to filters, table toolbars, row actions, wording, or UI states. Use for ui.md and wireframes, and when the user asks for "desain halaman", "pola Fiori", "list report", "object page", "dialog atau halaman", "urutan toolbar", "aksi per baris", "split button", "konfirmasi hapus", or "empty state". Frontend only; it never changes apps/api or packages/shared.'
+description: 'UX design conventions for Ticketing screens in apps/web, adapted from the SAP Fiori design guidelines to the Ticketing stack (shadcn/ui, Tailwind 4, Poppins, the operational blue tokens). Chooses the floorplan of a screen (list report, worklist, object page, wizard, overview page, initial page), decides dialog versus page for create and edit, places actions and sets button emphasis, picks the message channel (toast, field, Alert, dialog), defines the empty, loading, and busy states, and sets the Indonesian UI wording. Use before frontend-ui for new screens, layout or flow changes, and edits to filters, table toolbars, row actions, wording, or UI states. Use for ui.md and wireframes, and when the user asks for "desain halaman", "pola Fiori", "list report", "object page", "dialog atau halaman", "urutan toolbar", "aksi per baris", "split button", "konfirmasi hapus", or "empty state". Frontend only; it never changes apps/api or packages/shared.'
 ---
 
 # Frontend — Screen Design Conventions
@@ -9,7 +9,7 @@ This skill decides **which pattern** a screen uses. `frontend-ui` decides **how 
 components and tokens. Load this skill first, then `frontend-ui`.
 
 The conventions come from the SAP Fiori for Web design guidelines (v1.154), rewritten for this
-stack. Apply the DRP rules in this skill for implementation.
+stack. Apply the Ticketing rules in this skill for implementation.
 
 **Authority.** `docs/DESIGN.md` holds the binding rules (`DS-xxx`); `docs/design.rules.json` is
 their machine-readable form. This skill explains how to apply them. When the two differ,
@@ -19,9 +19,9 @@ their machine-readable form. This skill explains how to apply them. When the two
 new screens and to screens a change touches. An old screen that differs goes to
 `docs/DESIGN.md` → Known Deviations; fix it when its file is touched.
 
-## What stays DRP
+## What stays Ticketing
 
-Fiori gives the patterns. The DRP keeps its identity. Never change these to match Fiori:
+Fiori gives the patterns. The Ticketing keeps its identity. Never change these to match Fiori:
 
 - Poppins is the only font (DS-T01). The operational blue palette stays (DS-C01–C07).
 - shadcn/ui primitives in `src/components/ui/` are the only component layer (DS-N01–N05).
@@ -29,7 +29,7 @@ Fiori gives the patterns. The DRP keeps its identity. Never change these to matc
 - Light theme only. Full-width, mobile-first pages (DS-L01, DS-L02).
 - UI text is Indonesian (FU08).
 
-A reference row marked **DRP** is a project decision that replaces the Fiori rule. Follow it.
+A reference row marked **Ticketing** is a project decision that replaces the Fiori rule. Follow it.
 
 ## Design a screen — steps
 
@@ -47,7 +47,7 @@ Do these in order. State each decision in one line in the module `ui.md` or the 
 6. **Define the states:** the empty cases, loading, error, busy, and the confirmations
    (DS-M01–M06).
 7. **Write the UI text** with `references/ux-writing.md` (DS-W01–W05).
-8. **Map each part to an DRP block** (`references/component-map.md`). A missing block follows
+8. **Map each part to an Ticketing block** (`references/component-map.md`). A missing block follows
    DS-N04.
 9. **Record it.** Write the screen in `docs/modules/<module>/ui.md` with a `wireframe` block
    (`module-documentation`). Render options with `design-board` when the user must compare.
@@ -153,7 +153,7 @@ Short form of the binding rules. The reference files hold the detail.
 - [ ] The message channel fits the situation; confirmations only where data is lost (DS-M01–M03).
 - [ ] Required marks from the wrapper; controls chosen by option count (DS-O01, DS-O02).
 - [ ] UI text uses the standard action labels and message patterns (DS-W01–W05).
-- [ ] Every part maps to an DRP block; no UI5 control and no new UI kit (DS-N04).
+- [ ] Every part maps to an Ticketing block; no UI5 control and no new UI kit (DS-N04).
 - [ ] No visual target applied in a feature file.
 - [ ] The decisions are recorded in `ui.md` or the plan; a Fast-tier change states them in its
       change report.
@@ -167,5 +167,5 @@ Short form of the binding rules. The reference files hold the detail.
 | `references/object-and-form.md` | Deciding dialog or page; form structure; control choice; validation; save, cancel, delete |
 | `references/actions-and-messages.md` | Placing actions; button emphasis; choosing a message channel; busy states; confirmations |
 | `references/ux-writing.md` | Writing any Indonesian UI text: labels, buttons, titles, messages, empty states |
-| `references/visual-alignment.md` | Mapping a Fiori visual concept to DRP tokens; checking what is binding and what is a target |
-| `references/component-map.md` | A design names a Fiori concept and you need the DRP building block |
+| `references/visual-alignment.md` | Mapping a Fiori visual concept to Ticketing tokens; checking what is binding and what is a target |
+| `references/component-map.md` | A design names a Fiori concept and you need the Ticketing building block |

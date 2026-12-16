@@ -1,6 +1,6 @@
 # Rules J — Background Jobs
 
-Stack: Redis (ioredis) + BullMQ 6, key prefix `BULL_PREFIX` (`drp`). Queue names in `src/config/queue.ts`, processors registered
+Stack: Redis (ioredis) + BullMQ 6, key prefix `BULL_PREFIX` (`ticketing`). Queue names in `src/config/queue.ts`, processors registered
 in `src/worker.ts`. How-to: `../../../backend-jobs/SKILL.md`.
 
 ## J01 — Jobs run in the worker process
@@ -18,12 +18,12 @@ Redis and Postgres do not share a transaction:
 - enqueue **inside** the transaction → the job can run before the commit, or for data that rolls back;
 - enqueue **after** the commit → the process can die between commit and enqueue, and the job is lost.
 
-DRP enqueues after the commit and has no transactional outbox. Use these patterns:
+Ticketing enqueues after the commit and has no transactional outbox. Use these patterns:
 
 | Case | Pattern | Example |
 |---|---|---|
-| No DB change must stay consistent with the job | Enqueue directly from the service | Import execute (an `enqueue<Feature>Import` function), DRP run |
-| Best-effort mirror of a DB change | `void enqueue…()` after the write; the enqueue function catches and logs; a recovery path exists | An external mirror: failure table + a resync job (no DRP reference yet) |
+| No DB change must stay consistent with the job | Enqueue directly from the service | Import execute (an `enqueue<Feature>Import` function), planning run |
+| Best-effort mirror of a DB change | `void enqueue…()` after the write; the enqueue function catches and logs; a recovery path exists | An external mirror: failure table + a resync job (no Ticketing reference yet) |
 | A DB change whose job must never be lost | **Open decision.** Ask the user. Options: a Postgres outbox table and relay, or a status row that a Job Scheduler sweeps | — |
 
 Never call `queue.add` inside a `prisma.$transaction` callback (D03).
@@ -39,7 +39,7 @@ runs the processor again. A processor must give the same result when it runs twi
 Give every job a deterministic `jobId`. BullMQ ignores an `add` with an id that already exists:
 - import: `jobId = import_id` (a double click on execute creates one job);
 - per-record sync: `` `${action}-${slug}` ``;
-- singleton job: a fixed id (`"session-cleanup"`, `"drp-run-all"`); before `add`, read the job's state:
+- singleton job: a fixed id (`"session-cleanup"`, `"planning-run-all"`); before `add`, read the job's state:
   `waiting|active|delayed` → return `already_running` (409); `completed|failed` → `remove()`, then add.
 
 ## J04 — Small payloads
@@ -52,7 +52,7 @@ await queue.add("demand-forecast-import", { import_id, mode, actorEmail }, { job
 ```
 
 Bulk rows of an import stay in the Redis import cache (a Redis cache keyed by import id,
-owner-checked, with a TTL; no DRP helper yet). Never put secrets, tokens, or file contents in a payload.
+owner-checked, with a TTL; no Ticketing helper yet). Never put secrets, tokens, or file contents in a payload.
 
 ## J05 — BullMQ owns the retry
 
@@ -71,7 +71,7 @@ Example: `bootstrapSessionCleanup` in `src/modules/auth/cleanup/cleanup.queue.ts
 ## J06 — Thin processors (BSEC005)
 
 ```ts
-// Example only: DRP has no demand-forecast import yet.
+// Example only: Ticketing has no demand-forecast import yet.
 export async function processDemandForecastImportJob(job: Job<DemandForecastImportJobPayload>): Promise<DemandForecastImportJobResult> {
     const { import_id, mode, actorEmail } = DemandForecastImportJobPayloadSchema.parse(job.data);   // re-validate
     await job.updateProgress(5);
@@ -86,7 +86,7 @@ function (T01). `check:security` fails a `*.worker.ts` that reads `job.data` wit
 ## J07 — Queue naming and connections (Q1–Q4)
 
 - Add the name to `QUEUES` in `src/config/queue.ts`: kebab-case `<module>-<job>`
-  (`demand-forecast-import`, `drp-run`). The `test-` prefix in `NODE_ENV=test` keeps test jobs
+  (`demand-forecast-import`, `planning-run`). The `test-` prefix in `NODE_ENV=test` keeps test jobs
   away from staging and development queues.
 - One payload type per queue. The owning feature defines the queue file
   (`<feature>/import/queue/<feature>-import.queue.ts`) and the worker file.
@@ -97,7 +97,7 @@ function (T01). `check:security` fails a `*.worker.ts` that reads `job.data` wit
 
 ## J08 — Redis for queues
 
-- DRP uses one Redis server: BullMQ, the import cache, rate-limit windows, and login counters
+- Ticketing uses one Redis server: BullMQ, the import cache, rate-limit windows, and login counters
   share it, separated by key prefix and `REDIS_DB`.
 - Production needs `maxmemory-policy noeviction`: any other policy can delete queue keys under
   memory pressure, and jobs disappear silently. Use AOF persistence so a restart keeps the queue.
@@ -129,5 +129,5 @@ await getSessionCleanupQueue().upsertJobScheduler(
 BullMQ job state and progress (`job.updateProgress({ synced, total, percent })`) serve the status
 endpoints while the job is retained (`removeOnComplete: { age: 3600 }`). State that users need
 after that window, or that an audit needs, goes to Postgres: sync failures
-(`<X>SyncFailure` models), import results that change master data (the rows themselves), DRP run
+(`<X>SyncFailure` models), import results that change master data (the rows themselves), planning run
 results. A status endpoint returns 404 when the job is gone; the UI treats that as "expired".

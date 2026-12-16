@@ -116,7 +116,7 @@ import type { DataTableColumnDef } from "@/components/ui/table/table-features";
 import { SortableHeader } from "@/components/ui/table/sortable";
 import { Can } from "@/components/auth/can";
 import { PERMISSIONS } from "@/shared/permissions";
-import type { ResponseDistributionCenterDTO } from "@drp/shared/distribution-center/distribution-center.schema";
+import type { ResponseDistributionCenterDTO } from "@ticketing/shared/distribution-center/distribution-center.schema";
 import { DISTRIBUTION_CENTER_STATUS_LABELS } from "../../distribution-center.labels";
 
 interface Props {
@@ -145,7 +145,7 @@ export const DistributionCenterColumns = ({ sortBy, sortOrder, onSort, onEdit, o
         meta: { label: "Aksi" },
         header: () => <span className="text-[9px] font-black uppercase">Aksi</span>,
         cell: ({ row }) => (
-            <Can perm={PERMISSIONS.drp.distributionCenterWrite}>
+            <Can perm={PERMISSIONS.ticketing.distributionCenterWrite}>
                 <Button variant="outline" size="sm" onClick={() => onEdit(row.original.id)}>Edit</Button>
             </Can>
         ),
@@ -174,15 +174,15 @@ export const DistributionCenterColumns = ({ sortBy, sortOrder, onSort, onEdit, o
 ## Labels — `<feature>.labels.ts`
 
 ```ts
-import type { DistributionCenterStatusDTO } from "@drp/shared";
+import type { DistributionCenterStatusDTO } from "@ticketing/shared";
 
 export const DISTRIBUTION_CENTER_STATUS_LABELS: Record<DistributionCenterStatusDTO, { label: string; description: string }> = {
-    ACTIVE: { label: "Aktif", description: "Ikut Perhitungan DRP" },
-    INACTIVE: { label: "Nonaktif", description: "Tidak ikut Perhitungan DRP" },
+    ACTIVE: { label: "Aktif", description: "Ikut Perhitungan Rencana" },
+    INACTIVE: { label: "Nonaktif", description: "Tidak ikut Perhitungan Rencana" },
 };
 ```
 
-A new enum value in `@drp/shared` fails `typecheck` here (FU07). Select options come from
+A new enum value in `@ticketing/shared` fails `typecheck` here (FU07). Select options come from
 `Object.entries(LABELS)`.
 
 ## List component wiring
@@ -242,7 +242,7 @@ const reportSelection = useTableReportSelection({ actor: user?.id ?? null, datas
   through `@/lib/utils/table-report` → `print-report`.
 - Prefer the backend report endpoints: they apply the export permission and the full filter
   set. `exportToCSV` in `export.ts` exports only loaded rows.
-- Example screens: No DRP reference yet; follow the template.
+- Example screens: No Ticketing reference yet; follow the template.
 
 ## Long comboboxes
 

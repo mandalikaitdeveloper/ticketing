@@ -17,7 +17,7 @@ forwards `/api` to `:4000`, so the refresh cookie stays same-origin. Feature cod
 
 ```
 Browser (React, TanStack Router + Query)
-  route beforeLoad → requirePermission (UX)      @drp/shared schemas + DTOs (the contract)
+  route beforeLoad → requirePermission (UX)      @ticketing/shared schemas + DTOs (the contract)
   loader → context.queryClient → <feature>.queries.ts → <feature>.service.ts
                                                      → apiFetch ──(Bearer, /api/app/...)──► Hono API
   component → use.<feature>.ts hooks (useQuery / useMutation) → same query factory and service
@@ -28,7 +28,7 @@ Read `references/architecture.md` once per session for the reasons behind each d
 ## 1. Choose the path
 
 **Fast path** — a small, reversible change inside one feature (label, column, style, an
-optional field already in `@drp/shared`) with none of these triggers: contract change, new
+optional field already in `@ticketing/shared`) with none of these triggers: contract change, new
 route, new service or mutation, new form or action, new permission or auth change,
 cross-feature behavior, destructive action, unclear business rule, or a bug with an unknown
 root cause.
@@ -69,7 +69,7 @@ Work in this order. Each layer type-checks against the one before it.
 | Step | Layer | Skill |
 |---|---|---|
 | 0 | Screen design for a new or changed screen: floorplan, dialog or page, action placement, message channel, states, Indonesian wording | `frontend-design` |
-| A | Contract use (`@drp/shared` DTOs), `<feature>.service.ts` (`apiFetch`), `<feature>.queries.ts`, `use.<feature>.ts` hooks, `ApiClientError` handling | `frontend-api-client` |
+| A | Contract use (`@ticketing/shared` DTOs), `<feature>.service.ts` (`apiFetch`), `<feature>.queries.ts`, `use.<feature>.ts` hooks, `ApiClientError` handling | `frontend-api-client` |
 | B | Route file: `beforeLoad` guard, `validateSearch`, `loaderDeps`, loader prefetch, TableState hook, invalidation | `frontend-route` |
 | C | Form schema (`.extend()` + converter), react-hook-form, `handleApiFormError`, form dialogs, destructive confirms | `frontend-forms` |
 | D | Components, `DataTable` columns, dialogs, layout, design tokens, component splitting | `frontend-ui` |
@@ -112,7 +112,7 @@ result in the plan ledger. A skill name without evidence is not proof that the s
 
 The full catalog with IDs is `references/rules.md`. The short form:
 
-- **One contract.** Wire schemas, DTOs, and enums come from `@drp/shared`. No local mirror, no
+- **One contract.** Wire schemas, DTOs, and enums come from `@ticketing/shared`. No local mirror, no
   named derivative DTO. A FE schema file holds only `.extend()` form fields. [FT02, FD01, FF02]
 - **Layer direction.** shared schema → `<feature>.service.ts` → `<feature>.queries.ts` →
   `use.<feature>.ts` → components → routes. No cross-feature `.service.ts` import. [FA03, FA04]

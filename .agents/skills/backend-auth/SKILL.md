@@ -1,6 +1,6 @@
 ---
 name: backend-auth
-description: Authentication and RBAC in the backend — PASETO access and refresh tokens, the authenticate middleware (token plus live SSO session), requirePerm / requireAnyPerm on routes, the shared permission registry (packages/shared/src/rbac/permissions.ts), is_system bypass, hasPerm for field gating, permission keys that come from the ERP ID token (DRP has no local division, position, role, or account), ownership and scope checks (IDOR), integration API keys and scopes, and 401/403 tests. Use whenever you add a permission key, gate a new module or endpoint, pass the actor into a service, touch token or session handling, write auth tests, or review access control — "tambah permission", "endpoint ini harus admin saja", "user hanya boleh lihat datanya sendiri", "kenapa 403", "add RBAC".
+description: Authentication and RBAC in the backend — PASETO access and refresh tokens, the authenticate middleware (token plus live SSO session), requirePerm / requireAnyPerm on routes, the shared permission registry (packages/shared/src/rbac/permissions.ts), is_system bypass, hasPerm for field gating, permission keys that come from the ERP ID token (Ticketing has no local division, position, role, or account), ownership and scope checks (IDOR), integration API keys and scopes, and 401/403 tests. Use whenever you add a permission key, gate a new module or endpoint, pass the actor into a service, touch token or session handling, write auth tests, or review access control — "tambah permission", "endpoint ini harus admin saja", "user hanya boleh lihat datanya sendiri", "kenapa 403", "add RBAC".
 ---
 
 # Authentication and Authorization
@@ -22,7 +22,7 @@ Authorization: Bearer <PASETO v3.local access token>
   → validate(...) → controller → service: scope check (S05) → 404 when out of scope
 ```
 
-Public endpoints are only `/api/auth/*` (SSO login and callback, refresh, logout, back-channel logout) and `/health`. DRP has no local login and no account status check: ERP owns the person, and an ERP suspend ends the DRP session (back-channel logout), so the next request gets 401. Integration
+Public endpoints are only `/api/auth/*` (SSO login and callback, refresh, logout, back-channel logout) and `/health`. Ticketing has no local login and no account status check: ERP owns the person, and an ERP suspend ends the Ticketing session (back-channel logout), so the next request gets 401. Integration
 clients use `/api/integration/v1/*` with an API key, `authenticateIntegration`, and
 `requireScope(scope)`, never a user token.
 
@@ -38,20 +38,20 @@ scope. No 403 test (`../backend-dev-flow/references/rules/security.md` → S01).
 cookie. BSEC001 skips that folder. Tests: each route rejects a missing, wrong, or replayed
 credential. No 403 test.
 
-DRP has no global lookup read route. Add a row to the S01 catalog before you add one.
+Ticketing has no global lookup read route. Add a row to the S01 catalog before you add one.
 
 ## Add a permission (checklist A)
 
 1. Add the key to `CATALOG` in `packages/shared/src/rbac/permissions.ts`:
    `<leaf>: { key: "<module>:<feature>:<action>", description: "<Indonesian label>" }` (add
    `group` when the module groups its keys in the UI).
-2. Key format: flat, colon-namespaced, lowercase (`drp:activity-log:read`). The DRP keys start
-   with `drp:`. No wildcards, no hierarchy.
+2. Key format: flat, colon-namespaced, lowercase (`ticketing:activity-log:read`). The Ticketing keys start
+   with `ticketing:`. No wildcards, no hierarchy.
 3. The type `PermissionKey` now includes it; `requirePerm` and the frontend `PERMISSIONS` accept it.
 4. Run the registry tests: `bun run --cwd packages/shared test` (`rbac/permissions.test.ts`).
 5. **The ERP registry comes first (ADR 0007).** Permissions come from the ERP ID token
-   (`app_permissions`). Add the same key to the ERP registry before DRP uses it. An admin then
-   grants the key in the ERP Jabatan editor. DRP has no endpoint, seed, or screen that grants a
+   (`app_permissions`). Add the same key to the ERP registry before Ticketing uses it. An admin then
+   grants the key in the ERP Jabatan editor. Ticketing has no endpoint, seed, or screen that grants a
    key. System accounts (`is_system`) bypass every check and need no grant.
 6. Lock the key in the module docs (`docs/modules/<module>/api.md`) before the BE and FE tracks start.
 

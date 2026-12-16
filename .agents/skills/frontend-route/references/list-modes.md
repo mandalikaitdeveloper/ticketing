@@ -5,7 +5,7 @@ this file holds the details. Rules: FD04, FD05, FU04.
 
 The API list endpoint is offset-based: `page` and `take` in the query, `PaginatedResponse`
 (`items`, `total`, `page`, `take`, `query`) in the response. One endpoint serves all modes.
-No DRP list screen uses mode 2 or 3 yet; build them from the parts below.
+No Ticketing list screen uses mode 2 or 3 yet; build them from the parts below.
 
 ### Mode 1 — page numbers
 
@@ -18,7 +18,7 @@ No DRP list screen uses mode 2 or 3 yet; build them from the parts below.
 
 ### Modes 2 and 3 — infinite lists
 
-No DRP reference yet; follow the template. The infinite query options use this pattern:
+No Ticketing reference yet; follow the template. The infinite query options use this pattern:
 
 ```ts
 feed: (params: Omit<QueryXDTO, "page" | "take">) =>

@@ -25,7 +25,7 @@ erDiagram
 
 ## Enums
 
-| Prisma enum | `@drp/shared` export | Values | Status |
+| Prisma enum | `@ticketing/shared` export | Values | Status |
 |---|---|---|---|
 | `<Enum>` | `<ENUM_VALUES>` in `packages/shared/src/enums.ts` | <values> | planned |
 

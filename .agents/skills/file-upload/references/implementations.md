@@ -1,18 +1,18 @@
 # File and Document Upload — Implementations and Drift
 
-> **Status:** DRP has no upload feature yet. No file in this skill points at a DRP upload
-> implementation. Where the pattern has no DRP file, this file says so.
+> **Status:** Ticketing has no upload feature yet. No file in this skill points at a Ticketing upload
+> implementation. Where the pattern has no Ticketing file, this file says so.
 
 ## Why this skill exists
 
 The upload pattern uses `src/lib/document-file.ts` and `src/lib/s3.ts` in one order: checks → S3 →
-transaction → cleanup → presigned download. DRP has no feature that uses it. The example is a
+transaction → cleanup → presigned download. Ticketing has no feature that uses it. The example is a
 supporting document on a `replenishment-plan` (UI: "Rencana Replenishment"), which has no module yet.
 
 | Feature | Backend | Frontend | Key prefix |
 |---|---|---|---|
-| Supporting document on a `replenishment-plan` (example) | No DRP reference yet; follow the template | No DRP reference yet; follow the template | `replenishment-plan-documents/<plan id>/` |
-| Profile photo, signature (images) | No DRP reference yet; follow the template (`apps/api/src/modules/application/me/` has no upload) | No DRP reference yet; follow the template | `accounts/<account id>/` (`generateKey`) |
+| Supporting document on a `replenishment-plan` (example) | No Ticketing reference yet; follow the template | No Ticketing reference yet; follow the template | `replenishment-plan-documents/<plan id>/` |
+| Profile photo, signature (images) | No Ticketing reference yet; follow the template (`apps/api/src/modules/application/me/` has no upload) | No Ticketing reference yet; follow the template | `accounts/<account id>/` (`generateKey`) |
 
 A `demand-forecast` CSV upload is a data import (preview → execute, Redis session). It belongs to
 `import-pipeline`. It shares only the multipart boundary helper `GetUploadedJsonFile` and
@@ -22,12 +22,12 @@ A `demand-forecast` CSV upload is a data import (preview → execute, Redis sess
 
 | Side | Path | Why |
 |---|---|---|
-| Backend | No DRP reference yet; follow the template | Full set to build: per-owner permission, `assertDocumentFile`, idempotency with content hash, version check, S3 cleanup, tombstone delete, audit. For the module layout, copy `apps/api/src/modules/application/integration-client/` |
-| Frontend | No DRP reference yet; follow the template | Idempotency key in the hook, safe download URL check, tests for helper, service, hooks, dialogs. For the feature layout, copy `apps/web/src/features/integration-client/` |
+| Backend | No Ticketing reference yet; follow the template | Full set to build: per-owner permission, `assertDocumentFile`, idempotency with content hash, version check, S3 cleanup, tombstone delete, audit. For the module layout, copy `apps/api/src/modules/application/integration-client/` |
+| Frontend | No Ticketing reference yet; follow the template | Idempotency key in the hook, safe download URL check, tests for helper, service, hooks, dialogs. For the feature layout, copy `apps/web/src/features/integration-client/` |
 
 ## Drift
 
-DRP has no upload code, so it has no upload drift. Gaps to close with the first upload feature:
+Ticketing has no upload code, so it has no upload drift. Gaps to close with the first upload feature:
 
 | Where | Gap | Standard |
 |---|---|---|

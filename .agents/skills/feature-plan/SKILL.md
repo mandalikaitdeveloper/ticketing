@@ -144,13 +144,13 @@ developer holds `ARC`.
    `bunx prisma migrate dev --create-only --name <name>` (user-approved, `ask` list); the
    worker reviews the SQL, removes unintended `DROP` statements (`backend-database`), applies
    it, runs `test:migration`, and commits. A later `be` migration uses the same phases.
-   Then → `@drp/shared` schemas
+   Then → `@ticketing/shared` schemas
    (`packages/shared/src/<module>/<scope>/<scope>.schema.ts` with its `.schema.test.ts`), enums
    in `packages/shared/src/enums.ts`, permission keys in
    `packages/shared/src/rbac/permissions.ts` (flow §6.2). The contract
    lock registers no placeholder route and no stub handler: routes come in `be` tasks with a real
    handler, `validate(...)`, and `requirePerm(...)`. The `fe` track types against the
-   `@drp/shared` DTOs. Until the `be` track merges, a new frontend feature folder has no backend
+   `@ticketing/shared` DTOs. Until the `be` track merges, a new frontend feature folder has no backend
    `*.route.ts`, so `check:parity --strict` fails (exit 1) in the `fe` worktree; that is expected.
    Run `bun run check:parity` (warnings only) there. The
    strict parity check runs after the merge (`orchestrator` O7, `branch-finish`). Every `fe` task
@@ -162,7 +162,7 @@ developer holds `ARC`.
    `see N3`.
 5. **Docs last.** The records task (`ARC`) updates `docs/modules/<module>/` (status
    `implemented`), the PRD row (team mode: `qa` with `Next: QA`; solo: `implemented`), and, when endpoints change, the Postman collection
-   (`module-documentation` → DRP records). It runs after the tracks merge and before the CODE
+   (`module-documentation` → Ticketing records). It runs after the tracks merge and before the CODE
    branch review. UI scope gets black box cases in the QA report (`QA` group), not a new UIT
    document; a running scope whose plan already names a UIT document keeps it.
 6. **Gates are not tasks.** The security gate runs per track after its last task. The code review
@@ -202,7 +202,7 @@ One row per track. A worker writes only its `May write` paths.
 - Before you write the table, grep tests and screens outside the module for each renamed label or
   removed symbol. Give each hit an owner row (L055).
 - Before you list a component file, check that the component has a caller: `codegraph callers <symbol>` (L103).
-- Before the plan adds a member to an `@drp/shared` union or enum, grep `apps/web` for its narrowings (L115). Solo mode: put each web fix in the contract-lock task. Team mode: `ARC` cannot write the BE- or FE-owned paths of `apps/api` and `apps/web`. `ARC` keeps its own paths there, such as `apps/api/prisma/**` and `apps/api/src/rpc.ts` (`docs/team.md` → Path ownership). List each caller fix in the hand-off with its type error. Make it the first task of the owning track (`fe` or `be`). The lock's Verification is the `packages/shared` gate plus the app type checks, with errors only in the listed callers (flow §6.2 step 4). The first track task's Verification is the type check of its app, green.
+- Before the plan adds a member to an `@ticketing/shared` union or enum, grep `apps/web` for its narrowings (L115). Solo mode: put each web fix in the contract-lock task. Team mode: `ARC` cannot write the BE- or FE-owned paths of `apps/api` and `apps/web`. `ARC` keeps its own paths there, such as `apps/api/prisma/**` and `apps/api/src/rpc.ts` (`docs/team.md` → Path ownership). List each caller fix in the hand-off with its type error. Make it the first task of the owning track (`fe` or `be`). The lock's Verification is the `packages/shared` gate plus the app type checks, with errors only in the listed callers (flow §6.2 step 4). The first track task's Verification is the type check of its app, green.
 - Before a task makes a field required or not null, grep every caller and literal fixture; list each file (L121).
 - Name a new FE feature folder by the BE module path; put `check-parity --strict` in the last `fe` task (L135).
 

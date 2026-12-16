@@ -1,4 +1,4 @@
-"""Reusable Playwright session + navigation helper for DRP (apps/web).
+"""Reusable Playwright session + navigation helper for Ticketing (apps/web).
 
 Not a test runner — a browser-evidence helper. Vitest remains the test suite;
 this exists so UI work can produce the browser and visual evidence that
@@ -7,7 +7,7 @@ this exists so UI work can produce the browser and visual evidence that
 Run it only after the user said yes to the browser gate
 (`frontend-testing` SKILL.md → "Browser and E2E gate (FQ06)").
 
-DRP has no login form. A session starts through the SSO of ERP-FLAMBOYAN, so this
+Ticketing has no login form. A session starts through the SSO of ERP-FLAMBOYAN, so this
 step NEEDS A LIVE ERP. The helper never types credentials and ships none. It reuses a
 Playwright storage state that a person saved after signing in by hand.
 
@@ -21,15 +21,15 @@ Save a session once (opens a visible browser; sign in through the ERP page, then
     python3 .agents/skills/frontend-testing/scripts/browser_session.py --save-state
 
 The state file holds the refresh cookie. Keep it outside the repo (default
-`/tmp/drp-browser-evidence/storage-state.json`), never commit it, and delete it when you are
-done. A DRP session ends after 12 h; save a new state then.
+`/tmp/ticketing-browser-evidence/storage-state.json`), never commit it, and delete it when you are
+done. A Ticketing session ends after 12 h; save a new state then.
 
 Environment (all optional):
 
     export E2E_BASE_URL='http://localhost:4001'      # default
-    export E2E_STORAGE_STATE='/tmp/drp-browser-evidence/storage-state.json'   # default
+    export E2E_STORAGE_STATE='/tmp/ticketing-browser-evidence/storage-state.json'   # default
 
-Usage: keep your automation script in a scratch folder (for example /tmp/drp-browser/).
+Usage: keep your automation script in a scratch folder (for example /tmp/ticketing-browser/).
 Run it with PYTHONPATH=.agents/skills/frontend-testing/scripts. `python3 -I` ignores
 PYTHONPATH and does not put the script folder on sys.path. Under -I, the caller adds
 this folder to sys.path itself before the import:
@@ -59,7 +59,7 @@ from contextlib import contextmanager
 from playwright.sync_api import sync_playwright
 
 BASE_URL = os.environ.get("E2E_BASE_URL", "http://localhost:4001")
-SHOT_DIR = pathlib.Path(os.environ.get("E2E_SHOT_DIR", "/tmp/drp-browser-evidence"))
+SHOT_DIR = pathlib.Path(os.environ.get("E2E_SHOT_DIR", "/tmp/ticketing-browser-evidence"))
 STATE_PATH = pathlib.Path(os.environ.get("E2E_STORAGE_STATE", str(SHOT_DIR / "storage-state.json")))
 TIMEOUT_MS = int(os.environ.get("E2E_TIMEOUT_MS", "120000"))
 
@@ -68,7 +68,7 @@ def _require_state() -> pathlib.Path:
     if not STATE_PATH.is_file():
         sys.exit(
             f"No saved session at {STATE_PATH}.\n"
-            "DRP signs in through ERP-FLAMBOYAN, so this step needs a live ERP and a person.\n"
+            "Ticketing signs in through ERP-FLAMBOYAN, so this step needs a live ERP and a person.\n"
             "Run once: python3 .agents/skills/frontend-testing/scripts/browser_session.py --save-state\n"
             "This helper intentionally ships no credentials."
         )
@@ -92,7 +92,7 @@ def save_state() -> pathlib.Path:
         page = context.new_page()
         # The shell starts the SSO login by itself when no session exists.
         page.goto(BASE_URL, wait_until="domcontentloaded")
-        input("Sign in through the ERP page, wait for the DRP dashboard, then press Enter here... ")
+        input("Sign in through the ERP page, wait for the Ticketing dashboard, then press Enter here... ")
         context.storage_state(path=str(STATE_PATH))
         browser.close()
     STATE_PATH.chmod(0o600)

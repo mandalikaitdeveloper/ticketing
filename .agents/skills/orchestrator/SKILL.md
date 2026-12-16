@@ -83,8 +83,8 @@ the user's explicit approval recorded in the plan.
 
 Also in O3, while the user is present:
 1. Create two Postgres databases per `contract` and `be` track from `Environment per track`
-   (`createdb` asks): a development database `drp_<name>_<track>` for the worktree
-   `.env`, and a test database `drp_<name>_<track>_test` for its `.env.test`. The test
+   (`createdb` asks): a development database `ticketing_<name>_<track>` for the worktree
+   `.env`, and a test database `ticketing_<name>_<track>_test` for its `.env.test`. The test
    name must contain `_test`: the guard in `apps/api/src/test/test-environment.ts:15-17`
    refuses other names. Workers cannot run `createdb`. An `fe` track that runs only Vitest
    needs no database and no Redis index.
@@ -105,7 +105,7 @@ Also in O3, while the user is present:
 **O4 — contract lock.** Only on Full with a frontend track. In team mode the `ARC` holder's
 executor commits it (`docs/team.md` → Rules that change from `solo`). The main executor runs the
 `contract` tasks in the feature worktree and commits (`feature-plan` rule 2: Prisma migration when the schema changes,
-`@drp/shared` schemas and permission keys; no placeholder route, flow §6.2). Record the contract
+`@ticketing/shared` schemas and permission keys; no placeholder route, flow §6.2). Record the contract
 SHA in the plan.
 
 Before phase A, set up the feature worktree environment with the `contract` databases (O5,
@@ -159,11 +159,11 @@ Worktree environment (each `be` worktree here; the feature worktree before O4 wi
 1. Copy `apps/api/.env` and `apps/api/.env.test` from the main checkout. Both are gitignored,
    so a new worktree has neither.
 2. In `.env`, set `DATABASE_URL` to the track development database
-   (`drp_<name>_<track>`). Never leave it on the developer's own development database:
+   (`ticketing_<name>_<track>`). Never leave it on the developer's own development database:
    the Prisma CLI reads only `.env` (`apps/api/prisma.config.ts:3`), so a Prisma command in the
    worktree would change that database.
 3. In `.env.test`, set `DATABASE_URL` to the track test database
-   (`drp_<name>_<track>_test`) and `REDIS_DB` to the track index. The two
+   (`ticketing_<name>_<track>_test`) and `REDIS_DB` to the track index. The two
    `DATABASE_URL` values must differ: the guard refuses a test target with the same host,
    port, and database as `.env` (`apps/api/src/test/test-environment.ts:18-24`). The API reads
    Redis from `REDIS_HOST`, `REDIS_PORT`, and `REDIS_DB` (`apps/api/src/config/env.ts`); it has

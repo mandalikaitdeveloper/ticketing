@@ -26,7 +26,7 @@ Rules: D01–D14 (`../backend-dev-flow/references/rules/data.md`). Read only the
 pg_isready                                         # host Postgres; no Docker (AGENTS.md → Local setup)
 cd apps/api
 bunx prisma migrate deploy && bunx prisma generate # development database from apps/api/.env
-bun run test:setup                                 # migrate drp_test
+bun run test:setup                                 # migrate ticketing_test
 ```
 
 Run Prisma commands from `apps/api`. `prisma.config.ts` loads `DATABASE_URL` from
@@ -53,7 +53,7 @@ A later migration can move a column to another table, and the old statement then
 
 **MUST: read every generated `migration.sql` before you apply or commit it (L014).** Delete every
 `DROP INDEX`, `DROP CONSTRAINT`, or other drop that your change did not intend. Prefer
-`--create-only`, so you can read the file before it runs. Known drift: none now. The DRP baseline
+`--create-only`, so you can read the file before it runs. Known drift: none now. The Ticketing baseline
 migration holds no raw-SQL index that `schema.prisma` lacks. A raw index that `schema.prisma` does not
 declare makes every `migrate dev` propose to drop it. Delete that `DROP INDEX` line by hand. Declare a new raw
 index in `schema.prisma` when Prisma can express it (a partial unique with `where: raw(...)`, a GIN trigram
@@ -87,7 +87,7 @@ Never edit a migration that ran anywhere outside your machine. Add a new one.
 - Add a required column in steps: add it as optional → backfill in a `--create-only` migration →
   make it required in the next migration.
 - Rename: add the new column → write both → switch reads → drop the old column, across releases.
-- A new enum value: add it in its own migration and update `@drp/shared/enums` in the same change
+- A new enum value: add it in its own migration and update `@ticketing/shared/enums` in the same change
   (parity). Removing a value needs a data migration first.
 - Large tables: build an index with `CREATE INDEX CONCURRENTLY` in its own `--create-only`
   migration; Prisma runs each migration in a transaction, so check the migration notes before you
@@ -101,7 +101,7 @@ Never edit a migration that ran anywhere outside your machine. Add a new one.
 ## Transactions and locks (D03, D12–D14)
 
 ```ts
-// Example only: DRP has no replenishment-plan module yet.
+// Example only: Ticketing has no replenishment-plan module yet.
 const result = await prisma.$transaction(async (tx) => {
     const [locked] = await tx.$queryRaw<Array<{ id: string; version: number }>>`
         SELECT id, version FROM replenishment_plans WHERE slug = ${slug} FOR UPDATE`;
@@ -118,7 +118,7 @@ const result = await prisma.$transaction(async (tx) => {
   (`pg_advisory_xact_lock`, `references/queries.md` → Row locks). Follow the documented lock order (`references/queries.md` → Row locks).
 - Before you add a lock, grep every writer of the table, workers included, and fit all into one order (L061).
 - Counters and stock-position quantities: `{ increment }`/`{ decrement }` with a `where` guard and a
-  `count` check (D08). No shared stock posting function exists in DRP yet.
+  `count` check (D08). No shared stock posting function exists in Ticketing yet.
 - No S3, Google, HTTP, or BullMQ calls inside the callback.
 - Bulk work: chunks of 500 rows, one transaction per chunk, explicit `{ maxWait, timeout }`.
 
@@ -136,6 +136,6 @@ const result = await prisma.$transaction(async (tx) => {
 - [ ] Invariants backed by `@unique`, partial unique, or a named `CHECK` (D13).
 - [ ] Raw SQL only as tagged templates; sort columns from an enum (D04, D05).
 - [ ] No query inside a loop (D09).
-- [ ] New Prisma enum values equal `@drp/shared/enums` (`bun scripts/check-parity.ts --strict`).
+- [ ] New Prisma enum values equal `@ticketing/shared/enums` (`bun scripts/check-parity.ts --strict`).
 - [ ] `prisma migrate reset` or a destructive command ran only after the user agreed, and only on a development or `_test` database.
 - [ ] `prisma`, `@prisma/client`, and `@prisma/adapter-pg` pinned to one exact version; an upgrade changes them alone (L066).

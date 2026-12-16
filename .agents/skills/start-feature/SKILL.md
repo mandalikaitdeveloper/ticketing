@@ -91,7 +91,7 @@ Then route:
 - Any job that escalates to Standard or Full runs step 4 before its next edit.
 
 The escalation triggers that move a change off the Fast tier are in
-`docs/ai-development-flow.md` §2: a Prisma schema or migration change, a `@drp/shared`
+`docs/ai-development-flow.md` §2: a Prisma schema or migration change, a `@ticketing/shared`
 contract change, RBAC, auth, or security, transactions or data integrity, cross-module
 behavior, a destructive operation, a materially ambiguous business rule, or a bug with an
 unknown root cause.
@@ -114,13 +114,13 @@ Do not create a new branch.
   worktree (`docs/ai-development-flow.md` §6.1 and §6.4):
 
   ```bash
-  git worktree add ../drp-mwsh-<short-name> -b <prefix>/<short-name> main
+  git worktree add ../ticketing-<short-name> -b <prefix>/<short-name> main
   ```
 
   A new worktree has no `apps/api/.env` and no `apps/api/.env.test` (both are gitignored).
   Copy them from the main checkout before the first backend command. Then:
   1. Point `.env` `DATABASE_URL` at a development database for this worktree, for example
-     `drp_<short-name>` (`createdb` asks). Never leave it on your own development
+     `ticketing_<short-name>` (`createdb` asks). Never leave it on your own development
      database: the Prisma CLI reads only `.env` (`apps/api/prisma.config.ts:3`).
   2. Point `.env.test` `DATABASE_URL` at a `_test` database for this worktree, and set its own
      `REDIS_DB`. The two `DATABASE_URL` values must differ:
@@ -128,7 +128,7 @@ Do not create a new branch.
   3. Run `bunx prisma generate` in `apps/api` before the first type check [Likely].
   4. Migrate both worktree databases from `apps/api`: `env DATABASE_URL=<dev url> bunx prisma migrate deploy`,
      then the same with the test URL. Do not use `bun run test:setup` here: it always targets
-     `drp_test`, the main checkout's test database (L091).
+     `ticketing_test`, the main checkout's test database (L091).
 
   Steps and reasons: `orchestrator` O5 "Worktree environment", flow §6.4.
 

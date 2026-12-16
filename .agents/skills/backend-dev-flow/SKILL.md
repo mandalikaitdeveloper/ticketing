@@ -1,6 +1,6 @@
 ---
 name: backend-dev-flow
-description: Entry point and architecture rules for ALL backend work in apps/api (Bun + Hono + Prisma 7 + zod + BullMQ + PASETO/RBAC) and its contract in packages/shared — a modular monolith organized by feature. Use this skill whenever you touch apps/api or a @drp/shared schema, write or review backend TypeScript, or add a feature, module, endpoint, Prisma model, migration, query, permission key, error, job, or backend test — even if the user only says "add X to the API", "make a CRUD", "fix the backend bug", "tambah endpoint", "bikin modul", or "refactor this service". It runs the preflight, maps each layer to the right sub-skill (backend-module, backend-endpoint, backend-database, backend-auth, backend-jobs, backend-testing, backend-security-review, backend-code-review, backend-verify), and holds the rule catalog the other skills cite.
+description: Entry point and architecture rules for ALL backend work in apps/api (Bun + Hono + Prisma 7 + zod + BullMQ + PASETO/RBAC) and its contract in packages/shared — a modular monolith organized by feature. Use this skill whenever you touch apps/api or a @ticketing/shared schema, write or review backend TypeScript, or add a feature, module, endpoint, Prisma model, migration, query, permission key, error, job, or backend test — even if the user only says "add X to the API", "make a CRUD", "fix the backend bug", "tambah endpoint", "bikin modul", or "refactor this service". It runs the preflight, maps each layer to the right sub-skill (backend-module, backend-endpoint, backend-database, backend-auth, backend-jobs, backend-testing, backend-security-review, backend-code-review, backend-verify), and holds the rule catalog the other skills cite.
 ---
 
 # Backend — Entry Point
@@ -12,14 +12,14 @@ the refusal of `docs/team.md` → Position guard, even when the user insists.
 `apps/api` is a **modular monolith organized by feature**. Each business feature lives in
 `src/modules/application/<feature>/` (auth and infra in `src/modules/auth/` and
 `src/modules/integration/`). A feature has its own schema re-export, service, controller, and
-route files. The wire contract lives in `packages/shared` (`@drp/shared`), and the frontend
+route files. The wire contract lives in `packages/shared` (`@ticketing/shared`), and the frontend
 imports the same schemas. A change to one feature stays inside one folder plus its shared schema.
 
 ## 1. Choose the path
 
 **Fast path** — a small, reversible change inside one module (fix a message, adjust a query
 filter inside the service, fix a service bug with a known cause) with none of these triggers:
-Prisma model or migration, an `@drp/shared` schema, DTO, or enum change (an optional field
+Prisma model or migration, an `@ticketing/shared` schema, DTO, or enum change (an optional field
 included), new endpoint, new permission key, auth change, transaction or data-integrity change,
 cross-feature call, destructive operation, unclear business rule, or a bug with an unknown root
 cause.
@@ -74,10 +74,10 @@ contract): load the one that fits together with the layer skills above.
 | File and document upload, storage, download | `file-upload` |
 
 Contract lock (`docs/ai-development-flow.md` §6.2): the migration (step A, only when the schema
-changes; else record the inspected model), the `@drp/shared` schemas, enums, and permission keys
+changes; else record the inspected model), the `@ticketing/shared` schemas, enums, and permission keys
 come first, in one commit. No placeholder route: a route is
 registered only with its real handler. After that commit, `frontend-dev-flow` can start in
-parallel, because it imports the same `@drp/shared` schema.
+parallel, because it imports the same `@ticketing/shared` schema.
 
 Typical sequences:
 - New feature: A → B → C → D → security gate → review gate → verify.
@@ -103,10 +103,10 @@ The full catalog with IDs and reasons is `references/rules.md`. The short form:
 - **Module layout.** `<feature>.{schema,service,controller,route}.ts`, approved suffixes only,
   no repository layer. [A01]
 - **Boundaries.** A service never imports another top-level feature. Shared code goes to
-  `src/lib/` (business-agnostic) or `@drp/shared`. [A02] Imports form no cycle. [A03]
+  `src/lib/` (business-agnostic) or `@ticketing/shared`. [A02] Imports form no cycle. [A03]
 - **Layering.** route → controller → service → schema. Controllers are thin. Business rules and
   every Prisma call live in the service. A service never imports `hono`. [A04, A05]
-- **Contract.** Request/Response/Query/Param schemas live only in `@drp/shared`; the BE
+- **Contract.** Request/Response/Query/Param schemas live only in `@ticketing/shared`; the BE
   `<feature>.schema.ts` only re-exports them. No `z.coerce.*`. [H01, H02]
 - **Errors.** Services throw `AppError` subclasses from `src/lib/errors.ts` with a stable
   `code`. Prisma P2002/P2025/P2003 become business errors. Only `errorHandler` renders. [E01–E04]

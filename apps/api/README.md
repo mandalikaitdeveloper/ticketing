@@ -29,7 +29,7 @@ Connect). ERP owns people, divisions, Jabatan, and the Ticketing permission keys
 
 Run every command from the monorepo root. `AGENTS.md` → Local setup has the full list.
 
-1. Clone `https://github.com/mandalikaitdeveloper/drp-mwsh.git` and open the monorepo root.
+1. Clone the Ticketing repository (its GitHub remote is not set up yet; today `origin` is a local bare repository) and open the monorepo root.
 2. Check the Bun version: `bun run check:bun`.
 3. Install dependencies: `bun install`.
 4. Copy the env file: `cp apps/api/.env.example apps/api/.env`. Fill the database, Redis, `PASETO_LOCAL_KEY`, and `ERP_OIDC_*` values.

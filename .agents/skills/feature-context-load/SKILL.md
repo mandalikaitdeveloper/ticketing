@@ -20,7 +20,7 @@ differs. The contract track (`ARC`) uses the BE steps.
 ## Input
 
 `<feature>` is the feature path under the module root, for example `replenishment/plan` or
-`distribution/center`. The backend scope, the `@drp/shared` folder, and the frontend feature folder use
+`distribution/center`. The backend scope, the `@ticketing/shared` folder, and the frontend feature folder use
 the same path. `<module>` is its first segment (`replenishment`). An optional `<neighbor>` names the
 reference feature.
 
@@ -41,7 +41,7 @@ Find the track from the request or the path:
      source of the black-box cases. Read the track PRs and the self-review ledger rows of the
      other positions. They are the input of the white-box review.
    - When `docs/modules/<module>/` does not exist yet, read `apps/api/docs/` and the code, and say
-     so in the output. These files can be stale. When they disagree with `@drp/shared` or the
+     so in the output. These files can be stale. When they disagree with `@ticketing/shared` or the
      code, the code wins; flag the difference.
    - Read the matching plan in `docs/plans/`. Extract the tasks of this track,
      their `REQUIRED SKILL`, their `Verification`, and the `Execution Context`.
@@ -63,16 +63,16 @@ Find the track from the request or the path:
      quote the exported schema and DTO names of
      `packages/shared/src/<feature>/<leaf>.schema.ts` and the permission keys of the module in
      `packages/shared/src/rbac/permissions.ts`.
-   - **FE:** Open `packages/shared/src/<feature>/<leaf>.schema.ts` (the `@drp/shared`
+   - **FE:** Open `packages/shared/src/<feature>/<leaf>.schema.ts` (the `@ticketing/shared`
      contract). Quote the exported request, response, query, and param schema and DTO names.
      Quote the permission keys of the feature. List the API routes of the feature from
      `apps/api/src/modules/application/<feature>/<leaf>.route.ts` (method, path, permission).
      The typed client is `hc<AppType>` in `apps/web/src/lib/api-client.ts`, from
-     `@drp/api/client` (`apps/api/src/rpc.ts`). If the schema file is missing, output: "Contract
+     `@ticketing/api/client` (`apps/api/src/rpc.ts`). If the schema file is missing, output: "Contract
      not yet committed. The contract lock (ARC in team mode) comes first." Then stop. The
      frontend has nothing to type against yet. A missing route file is expected before the `be`
      track merges (flow §6.2): list the planned routes from `docs/modules/<feature>/api.md` or the
-     plan, type against the `@drp/shared` DTOs, and note that the routes come from the `be` track.
+     plan, type against the `@ticketing/shared` DTOs, and note that the routes come from the `be` track.
 
 3. **Pick a neighbor reference.**
    - List the existing features: `ls apps/api/src/modules/application/<module>/` (BE) or
@@ -125,8 +125,8 @@ One message:
 > Positions: team mode <solo|team>; this session holds <codes>; next hand-off <position → holder>
 
 ### Contract
-[BE: Prisma model blocks and enums; migrations; `@drp/shared` schema names and permission keys if the feature exists]
-[FE: `@drp/shared` schema and DTO names; permission keys; route list (method, path, permission); Elements and Permission matrix rows]
+[BE: Prisma model blocks and enums; migrations; `@ticketing/shared` schema names and permission keys if the feature exists]
+[FE: `@ticketing/shared` schema and DTO names; permission keys; route list (method, path, permission); Elements and Permission matrix rows]
 [QA: permission keys and the route list, for the permission and error black-box cases]
 
 ### Neighbor reference: `<neighbor>` (shape: <shape>)
@@ -151,7 +151,7 @@ Ready to invoke `<backend-dev-flow|frontend-dev-flow>`.
 | Module docs, legacy docs, and plan all missing | Stop; ask for feature-design or feature-plan first |
 | Plan missing | Stop: "no plan — Standard and Full need one" (`AGENTS.md`). A Fast-tier change does not use this skill |
 | BE: no Prisma model for the feature | Note "Tables not yet defined — the migration task creates them" |
-| FE: `@drp/shared` schema missing | Stop; the contract lock comes first |
+| FE: `@ticketing/shared` schema missing | Stop; the contract lock comes first |
 | Team mode: no task of this track belongs to a position the session holds | Stop; report the Positions line and the holder that owns the track |
 | An `ACn` row has no `BRn`, or a `BRn` has no `ACn` | Flag it in the output; SA fixes the README before the track starts |
 | FE: route file missing, schema present | Continue: list the planned routes from `api.md` or the plan; the `be` track adds the routes (flow §6.2) |

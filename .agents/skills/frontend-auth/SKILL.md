@@ -1,6 +1,6 @@
 ---
 name: frontend-auth
-description: 'Authentication and permission gating in apps/web (TanStack Start): PASETO access token in memory (jotai accessTokenAtom), httpOnly DRP-REFRESH-TOKEN cookie with silent bootstrap (resolveAuthToken), the auth bridge into apiFetch, the (application) shell guard (ssr false, /me bootstrap), requirePermission in route beforeLoad, <Can> and usePermissions for buttons, sidebar perm gating, the is_system / wildcard / super-admin bypass, the SSO redirect with `return_to`, logout, and RBAC tests. Use when a route, button, or menu depends on a permission, a new permission key appears, or the user says "halaman ini hanya untuk admin", "sembunyikan tombol kalau tidak punya akses", "kenapa 403", "redirect ke SSO", "logout", "menu tidak muncul", "superadmin bisa tapi staff tidak".'
+description: 'Authentication and permission gating in apps/web (TanStack Start): PASETO access token in memory (jotai accessTokenAtom), httpOnly TICKETING-REFRESH-TOKEN cookie with silent bootstrap (resolveAuthToken), the auth bridge into apiFetch, the (application) shell guard (ssr false, /me bootstrap), requirePermission in route beforeLoad, <Can> and usePermissions for buttons, sidebar perm gating, the is_system / wildcard / super-admin bypass, the SSO redirect with `return_to`, logout, and RBAC tests. Use when a route, button, or menu depends on a permission, a new permission key appears, or the user says "halaman ini hanya untuk admin", "sembunyikan tombol kalau tidak punya akses", "kenapa 403", "redirect ke SSO", "logout", "menu tidak muncul", "superadmin bisa tapi staff tidak".'
 ---
 
 # Frontend — Authentication and Authorization
@@ -11,8 +11,8 @@ registry in `packages/shared/src/rbac/permissions.ts` (FS01).
 
 Code for every file: `references/files.md`. Test patterns: `references/tests.md`.
 
-DRP has no BFF and no server session. The browser holds the access token in memory and calls
-the API with `Authorization: Bearer` (`frontend-api-client`). DRP has no tenant model; the
+Ticketing has no BFF and no server session. The browser holds the access token in memory and calls
+the API with `Authorization: Bearer` (`frontend-api-client`). Ticketing has no tenant model; the
 organization boundary is an open decision in `AGENTS.md`.
 
 ## Fixed design
@@ -20,7 +20,7 @@ organization boundary is an open decision in `AGENTS.md`.
 ```
 No session: the browser goes to GET /api/auth/sso/login?return_to=<path> (full page navigation)
   API redirects to ERP login → ERP redirects to /api/auth/sso/callback
-  callback sets the DRP-REFRESH-TOKEN cookie (httpOnly) and redirects to return_to
+  callback sets the TICKETING-REFRESH-TOKEN cookie (httpOnly) and redirects to return_to
 Reload / direct URL:
   (application)/route.tsx beforeLoad (ssr: false) → bootstrapSession
     resolveAuthToken → POST /api/auth/refresh with the cookie → token (client store only)
@@ -29,11 +29,11 @@ Reload / direct URL:
 Each request: apiFetch → Bearer token from the auth bridge; 401 → refresh once → retry
 Logout: POST /api/auth/logout → end_session_url → hidden form POST to ERP → /auth/signed-out
 UI gating (UX only): route requirePermission · <Can> · sidebar perm
-Backend: authenticate (token + live session) → requirePerm("drp:module:action")  ← the real boundary
+Backend: authenticate (token + live session) → requirePerm("ticketing:module:action")  ← the real boundary
 ```
 
 - **Tokens (FS02).** The access token lives only in `accessTokenAtom`. A reload clears it. The
-  refresh token lives only in the httpOnly `DRP-REFRESH-TOKEN` cookie (`SameSite=Strict`, path
+  refresh token lives only in the httpOnly `TICKETING-REFRESH-TOKEN` cookie (`SameSite=Strict`, path
   `/api/auth`). Never `localStorage`, `sessionStorage`, a URL, or a log. Do not build a new
   persistence layer to "survive F5"; `resolveAuthToken` already does it.
 - **SSR (FA07).** `jotaiStore` is one instance per process. On the server, `resolveAuthToken`
@@ -47,7 +47,7 @@ Backend: authenticate (token + live session) → requirePerm("drp:module:action"
   login with `return_to`. ERP ends the sessions of a suspended person (back-channel logout), and
   `authenticate` answers 401 on the next request.
 - **Permission keys** come from `PERMISSIONS` (`@/shared/permissions`, re-exported from
-  `@drp/shared/rbac/permissions`). Format `module:feature:action`. `PermissionKey` rejects a raw
+  `@ticketing/shared/rbac/permissions`). Format `module:feature:action`. `PermissionKey` rejects a raw
   string, so a typo is a type error.
 - **One bypass source.** `isSuperAdminAtom` is true for `is_system === true` or the wildcard `*`
   permission. The route guard, `<Can>`, and the sidebar all read it. Never re-derive the bypass
@@ -59,7 +59,7 @@ Backend: authenticate (token + live session) → requirePerm("drp:module:action"
 |---|---|
 | Backend `requirePerm` | An `is_system: true` claim skips the key check |
 | Frontend `isSuperAdminAtom` | `is_system === true`, or the `*` permission |
-| Source of the claim | The ERP ID token (`is_system`, `app_permissions`). DRP stores no position, role, or account (ADR 0007) |
+| Source of the claim | The ERP ID token (`is_system`, `app_permissions`). Ticketing stores no position, role, or account (ADR 0007) |
 
 ## Files
 
@@ -90,7 +90,7 @@ Backend: authenticate (token + live session) → requirePerm("drp:module:action"
    (`backend-auth`). Never invent a key outside the registry: the API rejects unregistered keys
    (422) and `PermissionKey` does not compile them.
 2. Add the key to the ERP registry first (ADR 0007). Permissions come from the ERP ID token
-   (`app_permissions`). An admin grants the key in the ERP Jabatan editor, not in DRP. DRP has
+   (`app_permissions`). An admin grants the key in the ERP Jabatan editor, not in Ticketing. Ticketing has
    no endpoint to grant a key.
 3. Use the key as `PERMISSIONS.<module>.<camelKey>` in the route guard, `<Can>`, and the
    sidebar item.

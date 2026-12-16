@@ -1,6 +1,6 @@
 ---
 name: backend-module
-description: Scaffold a new feature module in the backend (apps/api/src/modules/application/<module>/) with Prisma model and migration, the @drp/shared contract (Request/Response/Query/Param schemas + DTOs), the BE schema re-export, service, controller, route, permission keys, activity log, mount in app.routes.ts or the parent route, and service + route tests. Use whenever the user asks for a new feature, domain, or resource in the API — "create a distribution center module", "add a master data CRUD", "build replenishment plan CRUD", "bikin modul pusat distribusi", "kita butuh fitur rencana replenishment" — even without the word "module", as long as no module folder exists for that domain yet. If the module already exists, use backend-endpoint instead.
+description: Scaffold a new feature module in the backend (apps/api/src/modules/application/<module>/) with Prisma model and migration, the @ticketing/shared contract (Request/Response/Query/Param schemas + DTOs), the BE schema re-export, service, controller, route, permission keys, activity log, mount in app.routes.ts or the parent route, and service + route tests. Use whenever the user asks for a new feature, domain, or resource in the API — "create a distribution center module", "add a master data CRUD", "build replenishment plan CRUD", "bikin modul pusat distribusi", "kita butuh fitur rencana replenishment" — even without the word "module", as long as no module folder exists for that domain yet. If the module already exists, use backend-endpoint instead.
 ---
 
 # New Feature Module
@@ -14,7 +14,7 @@ Before you start, read `../backend-dev-flow/SKILL.md` (preflight + rule summary)
 `../backend-dev-flow/references/rules.md`. The templates below use one worked
 example, `distribution-center` (UI: "Pusat Distribusi"): master data with a slug identity, soft
 delete with trash, P2002 mapping, and an activity log. It is an example only: no module of that
-name exists yet. Real DRP modules to copy for structure: `activity-log/` (list, filter,
+name exists yet. Real Ticketing modules to copy for structure: `activity-log/` (list, filter,
 pagination) and `integration-client/` (CRUD with status actions) in
 `apps/api/src/modules/application/`. Copy the pattern, rename, and cut what the feature does not
 need.
@@ -32,7 +32,7 @@ by copying the closest module.
   neighbors do: `integration-client.*.ts` in `integration-client/`).
 - Prisma model: PascalCase singular (`DistributionCenter`), table `@@map("distribution_centers")`.
 - URL: `/api/app/<module>` (kebab-case, mounted in `app.routes.ts`) or under the parent route.
-- Permission keys: `drp:<module>:<action>` (for example `drp:distribution-center:write`) in
+- Permission keys: `ticketing:<module>:<action>` (for example `ticketing:distribution-center:write`) in
   `packages/shared/src/rbac/permissions.ts` (`backend-auth`).
 - Write one sentence: what the module owns, and which features it reads. A service may not import
   another top-level feature (A02); plan a `src/lib/` primitive or a job instead.
@@ -90,11 +90,11 @@ is a 404; a missing key does not compile (`PermissionKey`).
 - [ ] Route: `requirePerm` then `validate` then handler on every registration; static paths before `/:slug` (S01, H02, H03).
 - [ ] Controller: `getValidated`, one service call, `logActivity` on every mutation, `sendSuccess` (A04, S02, H05).
 - [ ] Service: functional exports, no `hono` import, every multi-write in `$transaction`, single writes map P2002/P2025 (A05, D03, E03).
-- [ ] Wire schemas only in `@drp/shared`; BE schema file re-exports; 4 base pairs, no derived exports, no `z.coerce` (H01, H02).
+- [ ] Wire schemas only in `@ticketing/shared`; BE schema file re-exports; 4 base pairs, no derived exports, no `z.coerce` (H01, H02).
 - [ ] Responses mapped to the Response DTO; no internal or credential field (H04).
 - [ ] Indexes for every FK and list, filter, and sort column; soft delete has trash, restore, clean trash (D02, D11).
 - [ ] New soft-delete table: partial index `WHERE deleted_at IS NULL`, `<table>_archive`, retention job (D11, `../backend-database/references/soft-delete.md` §6).
-- [ ] Prisma enums equal `@drp/shared/enums` (D06, parity).
+- [ ] Prisma enums equal `@ticketing/shared/enums` (D06, parity).
 - [ ] Tests: each service function success + each error; each route success, 401, 403 (non-system token; none for an authenticated-only route under `me/` or an SSO protocol route, S01), 422 (T01, T02).
 - [ ] Stock position, quantity, and status paths: server-computed fields (S10), `idempotency_key` (S11), race and idempotency tests (T07, T08).
 - [ ] Module docs: `docs/modules/<module>/` lists the API, the permission keys, the delete strategy, and the abuse cases (T11).

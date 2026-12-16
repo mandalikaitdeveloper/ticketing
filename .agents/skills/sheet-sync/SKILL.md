@@ -17,7 +17,7 @@ DB → sheet. The sheet never writes back. A sheet failure never fails the busin
 ## 1. When to use
 
 Use this skill for:
-- a new mirror for a module (example: `distribution-center`, UI "Pusat Distribusi"; DRP has no mirror yet);
+- a new mirror for a module (example: `distribution-center`, UI "Pusat Distribusi"; Ticketing has no mirror yet);
 - a new, removed, or renamed sheet column;
 - a stuck resync, a header mismatch, or open sync failures.
 
@@ -28,7 +28,7 @@ Do not use it for:
 
 **Tier.** A new mirror is **Standard** at least: it adds a queue, a Prisma model, env keys, and
 endpoints. A new permission key stays Standard (flow §2). Full when two modules are involved or
-the change has a backend and a frontend track. A column change that edits the `@drp/shared`
+the change has a backend and a frontend track. A column change that edits the `@ticketing/shared`
 header contract is **Full** when the web app uses that contract (flow §2: a shared contract
 used by both apps); the import headers change with it. It is Standard only when one track
 changes and no shared contract changes.
@@ -42,7 +42,7 @@ name and the backend env belong to the `be` track after the lock; the frontend e
 
 | Item | Source | Notes |
 |---|---|---|
-| Header constants | `packages/shared/src/<module>/import/import.schema.ts` (example: `DISTRIBUTION_CENTER_IMPORT_HEADERS`; No DRP reference yet; follow the template) | One source for import, export, and sheet. Column A = `SLUG` |
+| Header constants | `packages/shared/src/<module>/import/import.schema.ts` (example: `DISTRIBUTION_CENTER_IMPORT_HEADERS`; No Ticketing reference yet; follow the template) | One source for import, export, and sheet. Column A = `SLUG` |
 | Response schemas | `packages/shared/src/<module>/sheet/sheet.schema.ts` | `Param…SheetSchema { slug }`, `ResponseResyncOne…`, `ResponseResyncFailed… { enqueued, total }`, `ResponseResyncAll… { jobId, state: "queued" }`, `ResponseResyncAllStatus… { jobId, state, synced, total, percent }` |
 | State enum | `<X>_SHEET_RESYNC_STATES` in the same file | `queued`, `active`, `completed`, `failed`, `delayed`, `waiting-children`, `prioritized`, `unknown`. Use `z.enum`, not `z.string()` (G12) |
 | Prisma model | `<X>SheetSyncFailure` in `apps/api/prisma/schema.prisma` | `<x>_id`, `action`, `error_message` (≤ 4,000), `attempt_count`, `last_attempted_at`, `resolved_at`, indexes on id, `resolved_at`, and both |

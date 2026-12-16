@@ -15,7 +15,7 @@ renders it as boxes. Other Markdown viewers show the text, which still reads as 
 ## Example
 
 ````markdown
-### List `/replenishment-plans` (illustration: DRP has no such module yet)
+### List `/replenishment-plans` (illustration: Ticketing has no such module yet)
 
 ```wireframe
 Sidebar @sidebar | Rencana Replenishment @primary

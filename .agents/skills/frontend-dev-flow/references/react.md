@@ -10,7 +10,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Can } from "@/components/auth/can";
 import { PERMISSIONS } from "@/shared/permissions";
-import type { ResponseIntegrationClientDTO } from "@drp/shared/integration/client/client.schema";
+import type { ResponseIntegrationClientDTO } from "@ticketing/shared/integration/client/client.schema";
 import { INTEGRATION_CLIENT_STATUS_LABELS } from "../integration-client.labels";
 
 interface Props {
@@ -29,7 +29,7 @@ export function IntegrationClientCard({ client, onEdit }: Props) {
             <Button type="button" variant="ghost" size="sm" onClick={() => setExpanded((v) => !v)}>
                 Detail
             </Button>
-            <Can perm={PERMISSIONS.drp.integrationManage}>
+            <Can perm={PERMISSIONS.ticketing.integrationManage}>
                 <Button type="button" variant="outline" size="sm" onClick={() => onEdit(client.code)}>
                     Edit
                 </Button>
@@ -87,7 +87,7 @@ Accepted effects in this codebase:
   `useDebouncedUrlInput(urlValue, onCommit)`, which also handles back/forward navigation.
 - `form.reset(...)` when a form dialog opens with loaded data
   (`integration-client-form-dialog.tsx`).
-- A new idempotency key when a dialog opens (FS10). No DRP reference yet; follow the template.
+- A new idempotency key when a dialog opens (FS10). No Ticketing reference yet; follow the template.
 - Window listeners with a cleanup (the `⌘B` sidebar toggle in `(application)/route.tsx`).
 
 ## Keys

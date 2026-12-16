@@ -1,6 +1,6 @@
 # File and Document Upload — Backend
 
-Canonical: No DRP reference yet; follow the template. The target shape is
+Canonical: No Ticketing reference yet; follow the template. The target shape is
 `apps/api/src/modules/application/<module>/attachment/` (`attachment.{route,controller,service}.ts`),
 for example a supporting document on a `replenishment-plan`. It has the full set: owner permission per owner
 type, `assertDocumentFile`, an active limit, `expected_version`, an idempotency key with a request
@@ -8,7 +8,7 @@ hash, S3 cleanup, a tombstone delete, and audit events.
 Simpler variant: one owner type, no idempotency key, owner lock + a change record.
 For the module layout, copy `apps/api/src/modules/application/integration-client/`.
 
-Library helpers (business-agnostic, A08). None of these files exists in DRP yet: create each one
+Library helpers (business-agnostic, A08). None of these files exists in Ticketing yet: create each one
 with the first upload feature (single-writer files, flow §6.3):
 
 | File | Exports | Use |

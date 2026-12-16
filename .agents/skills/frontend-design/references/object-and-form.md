@@ -1,7 +1,7 @@
 # Objects and forms
 
 Design rules to create, edit, display, and delete one business object. `frontend-forms` owns how
-the form is built (react-hook-form, Zod, `handleApiFormError`). A row marked **DRP** is a project
+the form is built (react-hook-form, Zod, `handleApiFormError`). A row marked **Ticketing** is a project
 decision where the Fiori rule does not transfer. Binding rules: `docs/DESIGN.md` → DS-F04,
 DS-O01–O06.
 
@@ -37,7 +37,7 @@ Use this pattern when users repeatedly enter a quantity and save a draft.
 [SAP Fiori UI Element States](https://www.sap.com/design-system/fiori-design-web/v1-154/foundations/best-practices/ui-elements/ui-element-states) guides initial focus.
 [SAP Fiori Dialog](https://www.sap.com/design-system/fiori-design-web/v1-154/ui-elements/dialog) guides the primary action.
 [Fiori Form Field Validation](https://www.sap.com/design-system/fiori-design-web/v1-154/ui-elements/form-field-validation) describes Enter for validation in S/4HANA.
-Enter to save from this field is an DRP adaptation for fast draft entry.
+Enter to save from this field is an Ticketing adaptation for fast draft entry.
 
 ## Form structure
 
@@ -100,7 +100,7 @@ See `ux-writing.md` → Placeholders and helper text. A placeholder is never the
 - When the reason is not obvious, keep the control enabled and explain on use.
 - Never show a validation state on a read-only field or in display mode.
 - Do not disable the save action because the form is invalid. Validate on submit.
-  **DRP:** disable it only while required data loads or the mutation is pending (FU04,
+  **Ticketing:** disable it only while required data loads or the mutation is pending (FU04,
   `frontend-forms`).
 
 ## Validation
@@ -137,7 +137,7 @@ See `ux-writing.md` → Placeholders and helper text. A placeholder is never the
 - Use "Terapkan" for a line or sub-item when the parent form saves everything.
 - Confirm success with a toast, not with a dialog. The one exception is a value the user must
   copy once (DS-M02).
-- **DRP:** the save button uses the `success` variant (`docs/DESIGN.md` → Form). It counts as the
+- **Ticketing:** the save button uses the `success` variant (`docs/DESIGN.md` → Form). It counts as the
   one primary action of its region.
 
 ## Unsaved changes
@@ -148,7 +148,7 @@ See `ux-writing.md` → Placeholders and helper text. A placeholder is never the
   as in the `frontend-forms` recipe.
 - The page "Batal" action on a changed form asks "Buang perubahan?" with `[Buang] [Batal]`.
 - A dialog form has no guard. It closes without a warning.
-- **DRP:** no screen has a guard yet. Build it with the `useBlocker` recipe in
+- **Ticketing:** no screen has a guard yet. Build it with the `useBlocker` recipe in
   `frontend-forms` → `references/server-errors-and-dialogs.md` §7. Ask the user before you add
   the first one.
 

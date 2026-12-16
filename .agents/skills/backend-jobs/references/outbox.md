@@ -1,6 +1,6 @@
 # Jobs After a DB Change — No Outbox Yet (J02)
 
-**Status: DRP has no transactional outbox.** This file states what the code does today, the risk,
+**Status: Ticketing has no transactional outbox.** This file states what the code does today, the risk,
 and the decision a new feature must ask for.
 
 ## The problem
@@ -11,15 +11,15 @@ Redis and Postgres do not share a transaction:
 - enqueue **after** the commit → the process can die between the commit and the enqueue, and the
   job is lost with no record that it was needed.
 
-## What DRP does today
+## What Ticketing does today
 
-The code samples use the example name `distribution-center` (UI: "Pusat Distribusi"). DRP has no such module yet.
+The code samples use the example name `distribution-center` (UI: "Pusat Distribusi"). Ticketing has no such module yet.
 
 | Pattern | Where | Why it is acceptable |
 |---|---|---|
-| Enqueue with no DB change | Activity-log clean (real). A `demand-forecast` import execute and a `drp-run` follow the same rule (no module yet) | The job is the only effect; the user retries if the enqueue fails (the request fails) |
-| `void enqueue…()` after the write, errors caught and logged inside the enqueue function | Sheet sync on create, update, delete (pattern only; No DRP reference yet; follow the template) | The sheet is a best-effort mirror. Final failures go to `<X>SheetSyncFailure`; `resync-failed` and `resync-all` repair it (`sheet-sync.md`) |
-| Enqueue at the end of a worker | Import worker → `enqueue<X>SheetResyncAll()` (pattern only; No DRP reference yet; follow the template) | Same mirror recovery |
+| Enqueue with no DB change | Activity-log clean (real). A `demand-forecast` import execute and a `planning-run` follow the same rule (no module yet) | The job is the only effect; the user retries if the enqueue fails (the request fails) |
+| `void enqueue…()` after the write, errors caught and logged inside the enqueue function | Sheet sync on create, update, delete (pattern only; No Ticketing reference yet; follow the template) | The sheet is a best-effort mirror. Final failures go to `<X>SheetSyncFailure`; `resync-failed` and `resync-all` repair it (`sheet-sync.md`) |
+| Enqueue at the end of a worker | Import worker → `enqueue<X>SheetResyncAll()` (pattern only; No Ticketing reference yet; follow the template) | Same mirror recovery |
 
 ```ts
 const row = await prisma.distributionCenter.create({ data: { ... } });

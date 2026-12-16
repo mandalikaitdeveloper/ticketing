@@ -23,7 +23,7 @@ catalog, so a checker message and a review finding name the same rule. In findin
 | R002 mutation handler calls `logActivity` | conv | S02 |
 | R003 two or more mutations need `$transaction` | conv | D03 |
 | R004 controller uses `sendSuccess`, not `c.json` | conv | H05 |
-| R005 every `XSchema` has `XDTO`; no `RequestCreate*`/`RequestUpdate*` (old design label CS1: schema in `@drp/shared` only) | conv | H01 |
+| R005 every `XSchema` has `XDTO`; no `RequestCreate*`/`RequestUpdate*` (old design label CS1: schema in `@ticketing/shared` only) | conv | H01 |
 | R006 route file has a default export | conv | A01 |
 | R007 single update/delete/upsert has try/catch (warn) | conv | E03 |
 | R008 exported function returns `unknown` (warn) | conv | G02 |
@@ -61,7 +61,7 @@ Read the detail file for the reasons, examples, and the correct pattern.
 | G09 | MUST NOT use boolean parameters for behavior switches; use a string-literal union or an options object | review |
 | G10 | MUST NOT add barrel files (`index.ts` re-export) inside a module; import from the defining file | review |
 | G11 | SHOULD keep functions at ≤ 50 lines and ≤ 4 positional parameters; split, or pass an object | review |
-| G12 | MUST make illegal states unrepresentable: Prisma `enum` + `@drp/shared/enums` array + `z.enum`, discriminated unions for variants; never free-text status | parity + review |
+| G12 | MUST make illegal states unrepresentable: Prisma `enum` + `@ticketing/shared/enums` array + `z.enum`, discriminated unions for variants; never free-text status | parity + review |
 | G13 | MUST pass `bun run typecheck` (`tsc --noEmit`, strict) with no new error | verify |
 | G14 | MUST write comments in English that explain **why**; a JSDoc line on every exported service function that throws a business error | review |
 | G15 | MUST add a package only to the workspace that uses it (`bun add` in `apps/api` or `packages/shared`), commit `bun.lock`, and give the reason in the PR | verify (`bun audit`) + review |
@@ -81,7 +81,7 @@ Read the detail file for the reasons, examples, and the correct pattern.
 | ID | Rule | Enforced by |
 |---|---|---|
 | A01 | MUST follow the module layout: `<feature>.{schema,service,controller,route}.ts`, approved suffixes only, route file `export default` | arch (N1, N2) + conv (R006) |
-| A02 | MUST NOT import another top-level feature from a service; share through `src/lib/` or `@drp/shared` | arch (S1) + review |
+| A02 | MUST NOT import another top-level feature from a service; share through `src/lib/` or `@ticketing/shared` | arch (S1) + review |
 | A03 | MUST keep imports acyclic in `src/modules/**` and `src/lib/**` | arch (C1, C2) |
 | A04 | MUST keep layers: route → controller → service → schema; only the service imports `config/prisma`; a service never imports `hono` | arch (L1–L3, D1) + review |
 | A05 | MUST keep data access in the service (functional exports, no repository layer); a function that may join a caller's transaction takes `db: Prisma.TransactionClient = prisma` | arch (N2b) + conv (R011) + review |
@@ -107,8 +107,8 @@ Read the detail file for the reasons, examples, and the correct pattern.
 | D02 | MUST index every FK and every column used in `where`/`orderBy`/join of a frequent query (`@@index`, `@unique`, GIN trigram for `contains`) | review |
 | D03 | MUST wrap two or more writes that belong together in one `prisma.$transaction(async (tx) => …)`, and pass `tx` to every helper it calls | conv (R003, R011) + review |
 | D04 | MUST write raw SQL only as tagged templates (`$queryRaw\`…\``, `Prisma.sql`, `Prisma.join`); never `$queryRawUnsafe`/`$executeRawUnsafe`; `Prisma.raw` only for code constants | sec (BSEC003) + review |
-| D05 | MUST take dynamic sort columns from a `z.enum` whitelist in `@drp/shared` and map them in code, never from raw input | review |
-| D06 | MUST keep the Prisma schema valid and the client generated, and keep Prisma enums equal to `@drp/shared/enums` | verify (`prisma validate`, `parity`) |
+| D05 | MUST take dynamic sort columns from a `z.enum` whitelist in `@ticketing/shared` and map them in code, never from raw input | review |
+| D06 | MUST keep the Prisma schema valid and the client generated, and keep Prisma enums equal to `@ticketing/shared/enums` | verify (`prisma validate`, `parity`) |
 | D07 | MUST store money and rates as `Decimal` (`@db.Decimal(p,s)`), fractional quantities as `Decimal` (whole-unit SKU counts are `Int`), calendar dates as `@db.Date`, and never do float arithmetic on them | review |
 | D08 | MUST update counters and stock-position quantities atomically (`{ increment }`/`{ decrement }` with a `where` guard, or a single SQL statement), never read-modify-write | test + review |
 | D09 | MUST NOT run a query inside a loop over rows (N+1); batch with `include`, `in`, `Prisma.join`, or `unnest`. Never loop a per-row database helper in a bulk writer (L145) | review |
@@ -134,7 +134,7 @@ Read the detail file for the reasons, examples, and the correct pattern.
 
 | ID | Rule | Enforced by |
 |---|---|---|
-| S01 | MUST put `requirePerm(key)` (or `requireAnyPerm`) on every application route, before `validate` and the handler; no route relies on a parent router. Exception, "authenticated-only": a self-service route under `modules/application/me/` that reads only the own SSO session of the token (S05). Exception, "SSO protocol": the routes under `modules/auth/` whose authority is the state cookie, the signed token, or the refresh cookie (`rules/security.md` → S01). DRP has no global lookup read route; add a row here before you add one | sec (BSEC001) + test (401/403; authenticated-only: 401 and own-session scope; SSO protocol: the failure path of its credential) + review |
+| S01 | MUST put `requirePerm(key)` (or `requireAnyPerm`) on every application route, before `validate` and the handler; no route relies on a parent router. Exception, "authenticated-only": a self-service route under `modules/application/me/` that reads only the own SSO session of the token (S05). Exception, "SSO protocol": the routes under `modules/auth/` whose authority is the state cookie, the signed token, or the refresh cookie (`rules/security.md` → S01). Ticketing has no global lookup read route; add a row here before you add one | sec (BSEC001) + test (401/403; authenticated-only: 401 and own-session scope; SSO protocol: the failure path of its credential) + review |
 | S02 | MUST write the activity log on every mutating handler after the service succeeds (`logActivity`); a document with history also writes its change row in the same transaction | conv (R002) + test |
 | S03 | MUST NOT log secrets, tokens, or passwords; a body field that holds a secret MUST match the logger's `SENSITIVE_KEY` redaction | review |
 | S04 | MUST read secrets from `src/config/env.ts` (envalid) only; never commit `.env*` files with values | review |
@@ -142,23 +142,23 @@ Read the detail file for the reasons, examples, and the correct pattern.
 | S06 | MUST set `bodyLimit` on every route that accepts a large body, and check upload size before parsing | review |
 | S07 | MUST keep CORS on the `CORS_ORIGINS` list outside development; never reflect any origin in production | review |
 | S08 | MUST pass `bun install --frozen-lockfile` and `bun audit` when dependencies change | verify + CI |
-| S09 | Tenant isolation: DRP has no tenant (`AGENTS.md` → Open decisions); MUST NOT claim isolation between organizations; scope rules use S05 | review |
+| S09 | Tenant isolation: Ticketing has no tenant (`AGENTS.md` → Open decisions); MUST NOT claim isolation between organizations; scope rules use S05 | review |
 | S10 | MUST compute authority and money fields on the server: prices, totals, status, document numbers, actor (`created_by`, `updated_by`), and timestamps; request schemas carry ids, quantities, and user text | test + review |
 | S11 | MUST require an `idempotency_key` (UUID) on every request that posts stock, money, or a document; store scope + key + `request_hash` with a unique constraint in the same transaction as the effect; replay → first result; other payload → 409 `IDEMPOTENCY_CONFLICT` | test (T08) + review |
 | S12 | MUST enforce money and quantity invariants: positive amounts unless zero is valid, `CHECK` constraints, `Decimal` arithmetic, no float | test + review |
 | S13 | MUST NOT update or delete a posted record (a `RELEASED` replenishment plan, a stock-position adjustment, a financial record); a correction is a reversal or correction row that references the original | test + review |
 | S14 | MUST guard sensitive actions with separation of duties: a dedicated permission key, a required reason, a before/after history row; an actor cannot decide their own document, manage their own account, or grant a permission they do not hold | test + review |
 | S15 | MUST rate limit abuse-prone endpoints (SSO login and callback, refresh, back-channel logout, integration, export) per account and per IP | test + review |
-| S16 | MUST verify every inbound external callback (signature, timestamp, unique event id, provider re-read); DRP has no inbound webhook today | review |
+| S16 | MUST verify every inbound external callback (signature, timestamp, unique event id, provider re-read); Ticketing has no inbound webhook today | review |
 | S17 | MUST NOT add an update or delete path to a domain history table (`*_changes`); the activity log is operational and can be cleaned, so it is not the legal audit | review |
 | S18 | MUST protect exports: read or `*:export` permission, `REPORT_MAX_ROWS` cap checked with `count()` before rendering, formula-injection escaping, and an activity log for report exports | test + review |
-| S19 | MUST validate uploads: size limit, type by magic bytes (a `src/lib/` helper; no DRP helper yet) or a MIME allowlist for CSV, random storage keys, and presigned URLs for download | test + review |
+| S19 | MUST validate uploads: size limit, type by magic bytes (a `src/lib/` helper; no Ticketing helper yet) or a MIME allowlist for CSV, random storage keys, and presigned URLs for download | test + review |
 | S20 | MUST keep each identity on its own route group: `/api/app/*` accepts only a PASETO access token, `/api/integration/v1/*` only an integration API key, `/api/auth/refresh` only a refresh token. A credential of another kind → 401. Never read the identity or role from a path, header, or body field (OWASP API5) | test (cross-identity 401 per group) + review |
-| S21 | MUST NOT fetch a URL that a user, a setting, or a job payload supplies unless it passes a host and scheme allowlist, with private, loopback, link-local, and metadata addresses blocked after DNS resolution and no redirect to an unchecked host (SSRF, OWASP API7). DRP fetches only fixed hosts today | test + review |
+| S21 | MUST NOT fetch a URL that a user, a setting, or a job payload supplies unless it passes a host and scheme allowlist, with private, loopback, link-local, and metadata addresses blocked after DNS resolution and no redirect to an unchecked host (SSRF, OWASP API7). Ticketing fetches only fixed hosts today | test + review |
 | S22 | MUST bound the cost of every request: a database `statement_timeout` and pool connection timeout (gap: none today), the 60 s Hono `timeout` in `src/app.ts`, a hard `take` maximum (D10), `bodyLimit` on large bodies (S06), `.max()` on every array and string in the shared request schema, and an index for every free-text search (OWASP API4) | review + test (limits) |
 | S23 | MUST treat third-party responses (for example an ERP endpoint or Google Sheets) as untrusted input: parse and validate the shape, set a timeout (C04) and a body size cap, and re-check any value that changes money or status before it is stored (OWASP API10) | review |
 | S24 | MUST keep the deployed surface known: no debug, test, or documentation route in production without `authenticate` and a permission; the public routes stay `/health` and `modules/auth/`; every integration route is in its module docs and the Postman collection (OWASP API9) | review + test |
-| S25 | MUST store credentials safely: DRP stores no password (ADR 0007); integration keys as a SHA-256 hash of a 256-bit secret; refresh tokens rotate per use and stay revocable in `refresh_tokens`; a reuse of a refresh token, a logout, or a back-channel logout ends the SSO session (OWASP API2) | test + review |
+| S25 | MUST store credentials safely: Ticketing stores no password (ADR 0007); integration keys as a SHA-256 hash of a 256-bit secret; refresh tokens rotate per use and stay revocable in `refresh_tokens`; a reuse of a refresh token, a logout, or a back-channel logout ends the SSO session (OWASP API2) | test + review |
 | S26 | MUST NOT write user input into a log message string, a header, or a redirect target unescaped: user values go into winston metadata fields (production logs are JSON), header values carry no CR or LF, and redirects go only to a fixed or allowlisted target | review |
 
 OWASP Top 10:2025 and API Top 10:2023 map to these rules in `rules/owasp.md`; every security review reports each item.
@@ -168,7 +168,7 @@ OWASP Top 10:2025 and API Top 10:2023 map to these rules in `rules/owasp.md`; ev
 | ID | Rule | Enforced by |
 |---|---|---|
 | J01 | MUST run job processors in the worker process (`src/worker.ts`), never in the API process; the API only enqueues | review |
-| J02 | MUST enqueue a job that follows a DB change only after the commit; DRP has no transactional outbox, so a job that must never be lost is an open decision | review |
+| J02 | MUST enqueue a job that follows a DB change only after the commit; Ticketing has no transactional outbox, so a job that must never be lost is an open decision | review |
 | J03 | MUST make every processor idempotent and give every job a deterministic `jobId` (import id, `${action}-${slug}`, fixed id for a singleton job) | test + review |
 | J04 | MUST put only ids, mode, and the actor email in a payload; bulk data stays in the Redis import cache or Postgres; no secrets | review |
 | J05 | MUST let BullMQ own the retry (`attempts` + exponential `backoff`); record a final failure where users need it | review |
@@ -190,7 +190,7 @@ OWASP Top 10:2025 and API Top 10:2023 map to these rules in `rules/owasp.md`; ev
 | T06 | MUST name tests as behavior sentences and keep them independent: unique fixture prefix, scoped cleanup | review |
 | T07 | MUST test concurrency for every function that moves stock or money or changes a status: N parallel calls with `Promise.all`, or a deterministic race that holds the row lock; assert the invariant | review |
 | T08 | MUST test idempotency for every S11 endpoint: replay → one effect and `replayed: true`; other payload → 409; parallel identical calls → one effect; key scoped per actor | review |
-| T09 | SHOULD prove list and detail endpoints have no N+1; DRP has no statement-count helper yet, so review D09 by hand and record the gap | review |
+| T09 | SHOULD prove list and detail endpoints have no N+1; Ticketing has no statement-count helper yet, so review D09 by hand and record the gap | review |
 | T10 | Tenant isolation tests: not applicable (S09); test scope rules (S05) instead | review |
 | T11 | MUST turn each row of the module's abuse-case table (`docs/modules/<module>/README.md`) into a test | review |
 | T12 | MUST NOT run k6 or other load tests without the user's explicit yes; the repo has no k6 runner | review |

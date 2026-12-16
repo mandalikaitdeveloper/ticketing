@@ -1,6 +1,6 @@
 # Route Test Helpers — Tokens, `app.request`, Fixtures
 
-DRP has no shared HTTP test helper module. Each route test file builds its tokens and header
+Ticketing has no shared HTTP test helper module. Each route test file builds its tokens and header
 helpers at the top, from the pieces below. Do not invent a `signTestToken` helper; use
 `createSessionToken`.
 
@@ -11,7 +11,7 @@ helpers at the top, from the pieces below. Do not invent a `signTestToken` helpe
 | `app` | `src/app.ts` (default export) | `await app.request(path, init)` runs the full middleware chain in process |
 | `createSessionToken(options)` | `src/test/helpers/session.ts` | Creates an `SsoSession` with one refresh token and returns `{ session, accessToken, refreshToken, jti }`. The access token carries `fid` (the session id) |
 | `encryptAccess(claims)` | `src/lib/paseto.ts` | Mints a bare access token. It has no live session unless you set `fid` to one |
-| `TEST_SUPERADMIN_ID`, `TEST_STAFF_ID` | `src/test/setup.ts` | Fixed `sub` values. DRP keeps no account table, so they seed nothing |
+| `TEST_SUPERADMIN_ID`, `TEST_STAFF_ID` | `src/test/setup.ts` | Fixed `sub` values. Ticketing keeps no account table, so they seed nothing |
 | `getAllPermissions()` | `src/lib/permissions.ts` | All keys, for a broad system token |
 | `prisma` | `src/config/prisma.ts` | Arrange data and assert persisted state |
 
@@ -30,7 +30,7 @@ let readerToken: string;     // exact-key tests
 beforeAll(async () => {
     superToken = (await createSessionToken({ is_system: true, permissions: ALL_PERMS, email: "superadmin@test.local" })).accessToken;
     noPermToken = (await createSessionToken({ is_system: false, permissions: [], email: "staff@test.local" })).accessToken;
-    readerToken = (await createSessionToken({ is_system: false, permissions: ["drp:activity-log:read"], email: "reader@test.local" })).accessToken;
+    readerToken = (await createSessionToken({ is_system: false, permissions: ["ticketing:activity-log:read"], email: "reader@test.local" })).accessToken;
 });
 ```
 
@@ -55,7 +55,7 @@ const created = await app.request("/api/app/integration-clients", { method: "POS
 Multipart upload:
 
 ```ts
-// Example only: DRP has no import endpoint yet.
+// Example only: Ticketing has no import endpoint yet.
 const form = new FormData();
 form.append("file", new File([csvText], "demand-forecast.csv", { type: "text/csv" }));
 const res = await app.request("/api/app/demand-forecast/import/preview", { method: "POST", headers: auth(superToken), body: form });

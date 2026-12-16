@@ -1,7 +1,7 @@
 # Lists, filters, and tables
 
 Design rules for a list report or a worklist (`floorplans.md`). `frontend-ui` →
-`references/data-table.md` owns how `DataTable` is built. A row marked **DRP** is a project
+`references/data-table.md` owns how `DataTable` is built. A row marked **Ticketing** is a project
 decision where the Fiori rule does not transfer. Binding rules: `docs/DESIGN.md` → DS-G01–G06.
 
 ## Filter row
@@ -14,13 +14,13 @@ decision where the Fiori rule does not transfer. Binding rules: `docs/DESIGN.md`
 - Clear the row selection when the search, a filter, or the sort changes.
 - Do not repeat a filter in the table toolbar when the filter row has it.
 - Remove a filter from the row when a tab or a view switch already applies it.
-- **DRP:** the reset action shows only while a filter is active (`docs/DESIGN.md` → Layout).
-- **DRP:** filter state lives in the URL and goes to the API (FD04, FU06). Only the `paged`
+- **Ticketing:** the reset action shows only while a filter is active (`docs/DESIGN.md` → Layout).
+- **Ticketing:** filter state lives in the URL and goes to the API (FD04, FU06). Only the `paged`
   mode keeps `page` and `take` there.
 
 ## Search
 
-- Search live with a debounce. **DRP:** use `useDebouncedUrlInput` (`@/shared/hooks`).
+- Search live with a debounce. **Ticketing:** use `useDebouncedUrlInput` (`@/shared/hooks`).
 - Match "contains" and ignore case. The API owns the match (FU06).
 - Search across the columns the user sees as the identity of the row, not one column only.
 - Keep the current sort when results arrive.
@@ -50,7 +50,7 @@ Follow [Trash views](#trash-views) for deleted records (DS-B06).
 - Keep active-list column settings in the toolbar. Reuse the `DataTable` control.
 - When space runs out, move secondary actions from the right into a menu named "Lainnya".
 - Keep available main, create, add, and delete actions visible. Use a neutral variant if the page already has a primary action.
-- **DRP:** A selection-dependent action may appear when the user selects rows. Keep it in the same toolbar.
+- **Ticketing:** A selection-dependent action may appear when the user selects rows. Keep it in the same toolbar.
 - Use one export menu when both scopes are available. Label its groups "Baris Terpilih" and "Semua Hasil Filter".
 - Show "Baris Terpilih" only with an active selection. Keep CSV and print or PDF under the scope they use.
 
@@ -115,7 +115,7 @@ Follow [Trash views](#trash-views) for deleted records (DS-B06).
 - Show one row state below the identifier at a time: for example "Draf" or "Terkunci".
 - Plan about 8 columns at full width, 3 to 5 in a narrow panel, and 1 or 2 on a phone.
 - On a small screen, keep the identifier and the key attribute. Drop low-priority columns first.
-- **DRP:** an empty cell shows "—" (`ux-writing.md`).
+- **Ticketing:** an empty cell shows "—" (`ux-writing.md`).
 
 ## Sort and column settings
 
@@ -129,7 +129,7 @@ Follow [Trash views](#trash-views) for deleted records (DS-B06).
 
 ## Loading more data
 
-- **DRP:** the list loading mode (`paged`, `infinite`, `infinite-virtual`) is an open decision.
+- **Ticketing:** the list loading mode (`paged`, `infinite`, `infinite-virtual`) is an open decision.
   Ask the user per screen and record it in `ui.md` (`AGENTS.md` → Open decisions).
 - With "Muat lagi", show the loaded and the total count near the button.
 - Keep virtualized rows on one line and truncate. Variable-height rows may wrap.
@@ -160,7 +160,7 @@ A table has four distinct empty cases. Each needs its own text (`ux-writing.md` 
 
 - Export the visible columns in the same order, with the same filter and sort (`export-csv`).
 - Use `SplitMenuButton` when a report can run directly and also offers a column picker.
-- **DRP:** a CSV export keeps tokens and raw numbers, so the file can be imported again
+- **Ticketing:** a CSV export keeps tokens and raw numbers, so the file can be imported again
   (`export-csv`). Display text belongs in a print report (`print-report`).
 - Place export last in its action group.
 - Run a large export in a worker and show progress (`export-csv`, `backend-jobs`).

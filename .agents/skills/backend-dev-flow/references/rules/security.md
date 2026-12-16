@@ -8,7 +8,7 @@ BSEC001–BSEC005 and requires a security evidence file.
 ## S01 — Explicit authorization on every route (BSEC001)
 
 ```ts
-// Example only: DRP has no distribution-center module yet.
+// Example only: Ticketing has no distribution-center module yet.
 distributionCenterRoute.post(
     "/",
     requirePerm(PERMISSIONS.distributionCenterWrite.key),   // first middleware after the path
@@ -27,7 +27,7 @@ distributionCenterRoute.post(
 - Map: list/detail/summary/export/preview/status → `*:read`; create → `*:create` or `*:write`;
   update → `*:update` or `*:write`; delete → `*:delete`; restore → `*:restore`; sensitive actions
   → their own key (S14). Follow the keys the module already has in the registry.
-- DRP has no `requireSystem` and no local login. A permission key limits a route; `is_system: true`
+- Ticketing has no `requireSystem` and no local login. A permission key limits a route; `is_system: true`
   bypasses the check.
 - Public routes live only in `src/modules/auth/` (SSO login, callback, back-channel logout,
   refresh, logout) and `/health`.
@@ -44,7 +44,7 @@ distributionCenterRoute.post(
   token (back-channel logout), or the refresh cookie (refresh, logout).
 - Tests for the SSO protocol: each route rejects a missing, wrong, or replayed credential. There
   is no 403 test, because there is no permission.
-- Global lookup read: none in DRP. `GLOBAL_LOOKUP_READ_ROUTES` in
+- Global lookup read: none in Ticketing. `GLOBAL_LOOKUP_READ_ROUTES` in
   `scripts/check-security-quality.ts` is empty. Add a row to this catalog, with an owner decision
   recorded in a plan, before you add a route to that list.
 
@@ -82,7 +82,7 @@ A permission says "may read imports". It does not say "may read this import". Wh
 to a user, the service checks it:
 
 ```ts
-// Example only (no DRP helper yet): a preview cache that stores its owner
+// Example only (no Ticketing helper yet): a preview cache that stores its owner
 const cache = await getImportPreview(importId, actorEmail); // null when another user owns it
 if (!cache) throw new NotFoundError("Preview tidak ditemukan");             // 404, not 403
 ```
@@ -101,7 +101,7 @@ bodyLimit({ maxSize: REPORT_MAX_BODY_BYTES, onError: () => { throw new PayloadTo
 
 Auth routes cap the body at 16 KiB (`src/middleware/rate.limit.ts`). A file upload goes through
 one helper in `src/lib/` that checks `Content-Length` and the file size (10 MB) before it reads
-the bytes (no DRP helper yet; the `file-upload` skill holds the template). Never derive a storage key from the user's file name (S19).
+the bytes (no Ticketing helper yet; the `file-upload` skill holds the template). Never derive a storage key from the user's file name (S19).
 
 ## S07 — CORS
 
@@ -116,13 +116,13 @@ fix or document each advisory in the PR (G15).
 
 ## Fraud and integrity (S09–S19)
 
-DRP holds, or will hold, stock positions, replenishment plans, and demand forecast values (the
+Ticketing holds, or will hold, stock positions, replenishment plans, and demand forecast values (the
 modules do not exist yet). A staff member or an API client can try to read or change them. Each rule below closes one class of fraud or error. Every module
 README lists its own abuse cases; T11 turns each one into a test.
 
 ## S09 — Tenant isolation: not applicable
 
-DRP has no tenant and no organization boundary (`docs/product-context.md`, `AGENTS.md` → Open
+Ticketing has no tenant and no organization boundary (`docs/product-context.md`, `AGENTS.md` → Open
 decisions). Do not add `tenant_id` and do not claim isolation between organizations. Scope
 rules inside one deployment use S05. A design that needs isolation is an open decision first.
 
@@ -137,7 +137,7 @@ loads reference data and rules from the database and sets the rest:
 
 - `updated_by` / `created_by` = the token's email (`(c.get("user") as RequestUser).email`), passed
   as `actorEmail`.
-- Document numbers come from a locked sequence (no DRP reference yet; follow the template).
+- Document numbers come from a locked sequence (no Ticketing reference yet; follow the template).
 - Status transitions (`DRAFT` → `APPROVED` → `RELEASED`) are set by the service, with the actor.
 - Timestamps come from `@default(now())`/`@updatedAt`; `occurred_on` from the client is checked
   against an allowed window.
@@ -151,7 +151,7 @@ schema (`.strict()`) returns 422.
 **Why.** The network drops the response of "approve plan". The browser retries, or the user
 clicks twice. Without a key, the allocation runs twice.
 
-**Pattern** (no DRP reference yet; follow the template; `replenishment-plan` is an example name):
+**Pattern** (no Ticketing reference yet; follow the template; `replenishment-plan` is an example name):
 
 1. The Request schema has `idempotency_key: z.string().uuid()` (in the body, not a header).
 2. Scope = operation + actor: `` `${CREATE_SCOPE}:${actor.id}` ``. Another actor's key is a new request.
@@ -166,7 +166,7 @@ clicks twice. Without a key, the allocation runs twice.
    winner's result (`resolveConcurrent`).
 
 ```ts
-// Example only: DRP has no replenishment-plan module yet.
+// Example only: Ticketing has no replenishment-plan module yet.
 const replay = await findReplay(prisma, scope, data.idempotency_key, requestHash);
 if (replay) return { document: replay, replayed: true };
 try {
@@ -204,11 +204,11 @@ quantity unchanged; a direct SQL write that breaks a `CHECK` fails.
 or deletes a released plan.
 
 **Pattern.** Released replenishment plans, stock-position adjustments, and approvals have no update
-or delete path. A correction is a new row (all names are examples; no DRP module exists yet):
+or delete path. A correction is a new row (all names are examples; no Ticketing module exists yet):
 - `ReplenishmentPlan.reversal_of_id @unique` (one reversal per plan) and status `CANCELLED`;
 - a correction row with `correction_of_id` for an adjustment correction.
 Period rules: demand forecast and stock-position postings check the allowed period (a period-lock
-helper; no DRP reference yet).
+helper; no Ticketing reference yet).
 
 **Test.** No update or delete function exists for posted tables (review). A reversal restores the
 quantity; a second reversal → 409; a posting outside the period window → 400.
@@ -218,11 +218,11 @@ quantity; a second reversal → 409; a posting outside the period window → 400
 **Why.** A user approves their own replenishment plan. A user releases a plan that they alone prepared and approved.
 
 **Pattern.**
-- One permission key per sensitive action (for example `drp:replenishment-plan:approve`,
-  `drp:replenishment-plan:release`; a real key needs the ERP registry first), never a generic `write`.
+- One permission key per sensitive action (for example `ticketing:replenishment-plan:approve`,
+  `ticketing:replenishment-plan:release`; a real key needs the ERP registry first), never a generic `write`.
 - A required `reason` on reversals, corrections, and cancellations.
 - The service blocks self-decisions: `if (actor.email === plan.created_by) throw approvalActorInvalid(...)`.
-- DRP has no role or position assignment: permissions come from the ERP ID token (ADR 0007).
+- Ticketing has no role or position assignment: permissions come from the ERP ID token (ADR 0007).
 - The change row holds `before` and `after` (`replenishmentPlanChange`).
 
 **Test.** The creator approves their own plan → 400 `REPLENISHMENT_APPROVAL_ACTOR_INVALID`. An actor
@@ -239,13 +239,13 @@ without the key approves a plan → 403. The change row has `before`, `after`, a
 - Refresh: a per-IP limiter and a per-session limiter (`src/modules/auth/auth.route.ts`).
 - Integration API: per client (`integration.routes.ts`, `INTEGRATION_RATE_LIMIT_PER_MIN`).
 - The client IP comes from `getConnInfo`, not from `X-Forwarded-For`.
-- DRP has no password login: ERP-FLAMBOYAN owns the login form and its lockout (ADR 0007).
+- Ticketing has no password login: ERP-FLAMBOYAN owns the login form and its lockout (ADR 0007).
 
 **Test.** N + 1 attempts → 429. An unknown and a revoked integration key give equal bodies.
 
 ## S16 — Verified external callbacks
 
-DRP has no inbound webhook today. Integration clients call `/api/integration/v1` with an API key
+Ticketing has no inbound webhook today. Integration clients call `/api/integration/v1` with an API key
 (`authenticateIntegration`, `requireScope`). The first webhook needs: HMAC over the raw body with
 a constant-time compare (`crypto.timingSafeEqual`), a timestamp window of 5 minutes or less, a
 unique provider event id (replay → 200, no effect), and a re-read from the provider before any
@@ -253,7 +253,7 @@ state change. Design it with the user first.
 
 ## S17 — Audit records that cannot change
 
-**Why.** The activity log (`logging_activities`) is operational. Users with `drp:activity-log:clean`
+**Why.** The activity log (`logging_activities`) is operational. Users with `ticketing:activity-log:clean`
 can prune it (`src/queues/activity-log.processor.ts`).
 It does not prove who changed a posted record.
 
@@ -269,11 +269,11 @@ It does not prove who changed a posted record.
 
 **Pattern.**
 - Permission: the module's `*:read` key, or a dedicated `*:export` key when the module has one
-  (for example `drp:replenishment-plan:export`).
+  (for example `ticketing:replenishment-plan:export`).
 - Cap: `REPORT_MAX_ROWS = 50_000`, checked with `count()` before rendering → 400 with a filter
-  hint (no DRP helper yet; the `export-csv` skill holds the template).
+  hint (no Ticketing helper yet; the `export-csv` skill holds the template).
 - Escaping: cells that start with `=`, `+`, `-`, `@`, tab, or CR get a `'` prefix
-  (no DRP helper yet; see the `export-csv` skill).
+  (no Ticketing helper yet; see the `export-csv` skill).
 - Report exports write `logActivity(c, "CREATE", "Report <module>: csv, scope=…")`.
 - Details: the `export-csv` skill.
 
@@ -284,9 +284,9 @@ steals a session.
 
 **Pattern.**
 - CSV import: an upload helper checks multipart, size (10 MB), and a MIME allowlist before
-  reading (no DRP helper yet; see the `file-upload` skill).
+  reading (no Ticketing helper yet; see the `file-upload` skill).
 - Documents and images: a `src/lib/` helper checks 50 MiB and the magic bytes (PDF, PNG, JPEG,
-  WebP); the declared MIME must match (no DRP helper yet).
+  WebP); the declared MIME must match (no Ticketing helper yet).
 - Storage key: `<module>/<entityId>/<uuid>.<ext>`, built by the server. Never the user's file name.
 - Download: a presigned URL with a short TTL; never serve user content inline from the API domain.
 
@@ -296,7 +296,7 @@ steals a session.
 ## Identity, outbound calls, cost, surface (S20–S26)
 
 These rules cover the OWASP API Security Top 10 (2023) items that S01–S19 do not. Each rule
-states the target. Where DRP does not meet the target today, the rule names the gap. A change
+states the target. Where Ticketing does not meet the target today, the rule names the gap. A change
 that touches the gap fixes it or records it in the review.
 
 ## S20 — One identity per route group
@@ -326,7 +326,7 @@ An integration key on one `/api/app/*` route → 401. A refresh token as the Bea
 **Why.** A setting or a job payload holds `http://169.254.169.254/` or an internal host. The API
 or the worker fetches it and leaks cloud credentials or internal data (OWASP API7).
 
-**Current state.** DRP fetches only fixed hosts. The ERP OIDC issuer comes from `env.ts`
+**Current state.** Ticketing fetches only fixed hosts. The ERP OIDC issuer comes from `env.ts`
 (`ERP_OIDC_ISSUER`), never from a request. No storage, Google, or other outbound client exists
 yet. A new outbound client takes its host from `env.ts` and signs only keys that the server
 generated (S19).
@@ -352,9 +352,9 @@ table holds pool connections. Then every user waits (OWASP API4).
 - Lists: `take` has a hard maximum in the shared Query schema (D10). `GetPagination`
   (`src/lib/utils/pagination.ts:1`) does not cap `take`; the schema must.
 - Bodies: `bodyLimit` on routes that read a large body (S06); auth routes cap at 16 KiB.
-- Request schemas: every array and string in `@drp/shared` has `.max()`.
+- Request schemas: every array and string in `@ticketing/shared` has `.max()`.
 - Search: free-text search on a large table uses a `gin_trgm_ops` index
-  (`<table>_name_trgm_idx`; no DRP table has one yet) or a prefix match.
+  (`<table>_name_trgm_idx`; no Ticketing table has one yet) or a prefix match.
 - `sanitizer` (`src/middleware/sanitizer.ts:5`) rejects a query value over 2,000 characters.
 
 **Gaps today.**
@@ -380,7 +380,7 @@ stores a wrong value that later drives a replenishment plan (OWASP API10).
 **Pattern.** Parse the response into a known shape and validate it. Set a timeout (C04) and cap
 the body size. Re-check a value that changes money or status before you store it.
 
-**Current state.** DRP has no third-party data consumer yet, apart from the ERP SSO provider.
+**Current state.** Ticketing has no third-party data consumer yet, apart from the ERP SSO provider.
 Apply this pattern to the first one (for example a demand import from ERP or Google Sheets).
 Validate each external row with a schema before it changes a record.
 
@@ -393,7 +393,7 @@ attacker a map or a control panel (OWASP API9).
 - Public routes are only `/health` (`src/app.ts:92`) and the routes in `src/modules/auth/`.
   Every other route sits under `authenticate` or `authenticateIntegration`.
 - The API serves no documentation, debug, or job-board route. The Postman collection is a file
-  (`apps/api/docs/postman/drp.postman_collection.json`), not a route.
+  (`apps/api/docs/postman/ticketing.postman_collection.json`), not a route.
 - Every integration route appears in its module docs and the Postman collection. A new route in
   `integration.routes.ts` updates both in the same change.
 
@@ -406,7 +406,7 @@ Review checks it by hand.
 that survives a logout keeps a thief logged in (OWASP API2).
 
 **Pattern.**
-- DRP stores no password. The ERP SSO authenticates the person (ADR 0007).
+- Ticketing stores no password. The ERP SSO authenticates the person (ADR 0007).
 - Integration keys: only the SHA-256 hash of a 256-bit random secret is stored
   (`src/lib/integration-key.ts:11`). The lookup is by hash; revoked and expired keys fail.
 - Refresh tokens: PASETO v3.local; the `refresh_tokens` row holds the `jti`, family, and expiry.

@@ -5,11 +5,11 @@ integrity rule a document action needs: replay first (S11), a row lock (D14), a 
 status check (D12), a change row for the history (S02, S17), the allocation guard (D08), and an
 activity log only for the first success (S02).
 
-This is an example. DRP has no replenishment-plan module yet (`docs/product-context.md` →
-Implementation Status). No DRP reference yet; follow the template. The names `replenishment-plan`,
+This is an example. Ticketing has no replenishment-plan module yet (`docs/product-context.md` →
+Implementation Status). No Ticketing reference yet; follow the template. The names `replenishment-plan`,
 `stock-position`, and the permission key are example names; a real key needs the ERP registry first.
 
-## Contract (`@drp/shared` base schema, derived inline in the route)
+## Contract (`@ticketing/shared` base schema, derived inline in the route)
 
 The shared file exports only the base `RequestReplenishmentPlanSchema` (it holds `expected_version`,
 `idempotency_key`, `reason`, and the create fields). The route derives the action body inline,
@@ -105,7 +105,7 @@ replenishmentPlanRoute.post(
 - Same key, other reason → 409 `IDEMPOTENCY_CONFLICT`.
 - Stale `expected_version` → 409 `STALE_VERSION`; a second approval with a new key → 409 `REPLENISHMENT_PLAN_APPROVED`.
 - Parallel approvals with different keys → one success (T07, held-lock race).
-- 401 without a token, 403 with `drp:replenishment-plan:read` only (T02).
+- 401 without a token, 403 with `ticketing:replenishment-plan:read` only (T02).
 
 A simpler state change without stock or idempotency (soft delete, status toggle) only needs the
 conditional `updateMany` with a `count` check (D12) — `../backend-module/templates/04-service.md`.

@@ -73,7 +73,7 @@ describe("DistributionCenterService.softDelete", () => {
 
 Per service function: success + every error it throws (T01). For a document service, add the
 T07 race (Pattern B with a held row lock when order matters), the T08 idempotency tests, and one
-test per abuse-case row (T11) — `backend-testing` → `references/integrity.md`. A real DRP service
+test per abuse-case row (T11) — `backend-testing` → `references/integrity.md`. A real Ticketing service
 test to copy for structure: `src/test/integration-client/integration-client.service.test.ts`.
 
 ## `src/test/distribution-center/distribution-center.routes.test.ts`
@@ -98,10 +98,10 @@ async function cleanup() {
 }
 
 beforeAll(async () => {
-    // The actor is an SSO session: the token carries the session email and the DRP keys of the ID token.
+    // The actor is an SSO session: the token carries the session email and the Ticketing keys of the ID token.
     superToken = (await createSessionToken({ is_system: true, permissions: ALL_PERMS, email: "superadmin@test.local" })).accessToken;
     noPermToken = (await createSessionToken({ email: "staff@test.local" })).accessToken;
-    readerToken = (await createSessionToken({ permissions: ["drp:distribution-center:read"], email: "reader@test.local" })).accessToken;
+    readerToken = (await createSessionToken({ permissions: ["ticketing:distribution-center:read"], email: "reader@test.local" })).accessToken;
 });
 
 beforeEach(cleanup);
@@ -147,7 +147,7 @@ describe("/api/app/distribution-centers", () => {
 });
 ```
 
-- The keys `drp:distribution-center:read` and `drp:distribution-center:write` are example keys. A real key needs the ERP registry first (`backend-auth`).
+- The keys `ticketing:distribution-center:read` and `ticketing:distribution-center:write` are example keys. A real key needs the ERP registry first (`backend-auth`).
 - Tokens come from `createSessionToken` (`src/test/helpers/session.ts`): it creates the
   `SsoSession` and mints the access token with `fid`. A token without a live session fails
   `authenticate` with 401.

@@ -74,7 +74,7 @@ Use the return value for the rest:
 
 ## 7. Unsaved changes
 
-No DRP screen uses an unsaved-changes guard yet. For a long page form (replenishment plan editor
+No Ticketing screen uses an unsaved-changes guard yet. For a long page form (replenishment plan editor
 size), use `useBlocker` from `@tanstack/react-router` with a shadcn `Dialog`, never
 `window.confirm`:
 

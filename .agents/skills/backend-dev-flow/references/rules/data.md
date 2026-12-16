@@ -17,7 +17,7 @@ This file states the rules and why they exist.
 - `prisma migrate reset` and `migrate dev` on a database with drift can drop data. Run them only
   against your own development or `_test` database, after the user agrees.
 - Deploys and the test database use `bunx prisma migrate deploy` (`bun run test:setup` for
-  `drp_test`). Data migrations with a contract test live in `src/test/migration/` and run
+  `ticketing_test`). Data migrations with a contract test live in `src/test/migration/` and run
   with `bun run test:migration` on a disposable database.
 
 ## D02 — Indexes
@@ -43,7 +43,7 @@ and search queries (`backend-database` → `references/performance.md`).
 Two or more writes that must succeed together run in one interactive transaction.
 
 ```ts
-// Example only: DRP has no replenishment-plan module yet.
+// Example only: Ticketing has no replenishment-plan module yet.
 const result = await prisma.$transaction(async (tx) => {
     const plan = await tx.replenishmentPlan.update({ where: { id }, data: { status: "APPROVED", version: { increment: 1 } } });
     await tx.replenishmentPlanChange.create({ data: { plan_id: id, type: "APPROVED", before, after, created_by: actorEmail } });
@@ -58,7 +58,7 @@ const result = await prisma.$transaction(async (tx) => {
 - Large batches: commit per chunk (500 rows) with an explicit `{ maxWait, timeout }`, not one
   huge transaction. A pool-wait timeout is P2028 (`isPrismaTransactionStartTimeout`).
 - A read-only report that needs one snapshot: `SET TRANSACTION READ ONLY` as the first statement
-  and `isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead` (no DRP reference yet; follow the template).
+  and `isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead` (no Ticketing reference yet; follow the template).
 
 ## D04 — No string-built SQL (BSEC003)
 
@@ -81,7 +81,7 @@ await tx.$queryRaw<Array<{ id: number }>>(Prisma.sql`SELECT id FROM distribution
 
 ## D05 — Sort whitelist
 
-Column names cannot be bind parameters. The Query schema in `@drp/shared` lists the sort keys
+Column names cannot be bind parameters. The Query schema in `@ticketing/shared` lists the sort keys
 (`DISTRIBUTION_CENTER_SORT_KEYS` + `z.enum`). The service maps each key to a fixed column:
 
 ```ts
@@ -100,7 +100,7 @@ switch (query.sortBy) { case "name": column = Prisma.sql`"row"."name"`; break; /
 - Every Prisma `enum` used on the wire has the same values as its array in
   `packages/shared/src/enums.ts`. `bun scripts/check-parity.ts --strict` fails on a difference
   (enum-parity) and on a frontend feature without a backend module (module-parity).
-- Never import an enum from `@prisma/client` into `@drp/shared`; it would pull Prisma into the frontend.
+- Never import an enum from `@prisma/client` into `@ticketing/shared`; it would pull Prisma into the frontend.
 
 ## D07 — Types
 
@@ -113,7 +113,7 @@ switch (query.sortBy) { case "name": column = Prisma.sql`"row"."name"`; break; /
 | Calendar date (period, occurred on) | `DateTime @db.Date` | A date is not a timestamp |
 | Internal id | `String @id @default(uuid())` (newer tables) or `Int @id @default(autoincrement())` | Follow the neighbor table |
 | Public identifier | `slug String @unique`, set once at create, never changed | URLs use the slug, not the internal id |
-| Status / kind | Prisma `enum` + `@drp/shared/enums` | Invalid values cannot exist (G12) |
+| Status / kind | Prisma `enum` + `@ticketing/shared/enums` | Invalid values cannot exist (G12) |
 | Client IP (new column) | `String @db.Inet` | Valid by type; `inet` supports range checks. Existing columns stay `VarChar` |
 | Free-form metadata, before/after snapshots | `Json` | Only for data with no fixed shape |
 | Table name | `@@map("snake_case_plural")`; fields `snake_case` | Matches the existing schema |
@@ -132,9 +132,9 @@ const r = await tx.stockPosition.updateMany({ where: { ...where, on_hand_quantit
 if (r.count === 0) throw new BadRequestError("Stok tidak cukup");
 ```
 
-`stock-position` is an example name: DRP has no such model yet. When several features change the
+`stock-position` is an example name: Ticketing has no such model yet. When several features change the
 same quantity, they call one shared function in `src/lib/` that locks the rows in a fixed order
-and writes the quantity. No DRP reference yet; follow the template.
+and writes the quantity. No Ticketing reference yet; follow the template.
 
 ## D09 — No N+1
 
@@ -199,7 +199,7 @@ A NEW soft-delete table MUST also have (user decision 2026-10-20):
 
 Pattern and SQL: `backend-database` → `references/soft-delete.md` → Retention.
 
-**Gap (existing tables).** No DRP table uses `deleted_at` yet (`apps/api/prisma/schema.prisma`),
+**Gap (existing tables).** No Ticketing table uses `deleted_at` yet (`apps/api/prisma/schema.prisma`),
 so none has a `<table>_archive` table or a retention job. Every NEW soft-delete table follows
 rules 5–7 from the start.
 
@@ -231,7 +231,7 @@ if (updated.count !== 1) throw staleVersion(); // 409 STALE_VERSION
 
 - Wrong status → 409 with a specific code; stale version → 409 `STALE_VERSION`. The client reloads.
 - The response DTO carries `version` so the next edit can send it.
-- No DRP reference yet; follow the template (`replenishment-plan` is an example name).
+- No Ticketing reference yet; follow the template (`replenishment-plan` is an example name).
 
 **Test.** T07: parallel approvals of one plan → exactly one success, the rest 409, one
 change row.
@@ -283,11 +283,11 @@ await prisma.$transaction(async (tx) => {
 ```
 
 - Global or cross-row decisions use a transaction-scoped advisory lock taken as the first
-  statement: `pg_advisory_xact_lock` through `tx.$queryRaw`. DRP has no shared lock helper today.
+  statement: `pg_advisory_xact_lock` through `tx.$queryRaw`. Ticketing has no shared lock helper today.
   Postgres releases it at commit or rollback.
 - A long-held advisory lock that wraps other transactions uses `advisoryLockPrisma` (a separate,
-  capped pool) so it cannot starve the main pool (no DRP reference yet; follow the template).
-- Take locks in the documented order. Example order for a stock-position posting (no DRP primitive yet):
+  capped pool) so it cannot starve the main pool (no Ticketing reference yet; follow the template).
+- Take locks in the documented order. Example order for a stock-position posting (no Ticketing primitive yet):
   plan lock → distribution center row (`FOR SHARE` by writers) → SKU row `FOR UPDATE` → balance
   rows sorted by SKU and distribution center. Write the real order next to the primitive.
 - `FOR UPDATE` on a missing row locks nothing: treat "no row" as `NotFoundError`, not as zero.
@@ -295,4 +295,4 @@ await prisma.$transaction(async (tx) => {
 
 **Test.** T07: a deterministic race. Hold the row lock in a test transaction, start the calls,
 wait until `pg_stat_activity` shows them waiting, release, then assert one success and the final
-balance (no DRP reference yet; see `backend-testing` → `references/integrity.md`).
+balance (no Ticketing reference yet; see `backend-testing` → `references/integrity.md`).

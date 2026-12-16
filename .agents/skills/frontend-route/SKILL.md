@@ -1,6 +1,6 @@
 ---
 name: frontend-route
-description: 'TanStack Router file routes in apps/web (TanStack Start, routesDirectory "app"): createFileRoute under src/app/(application)/<module>/, the per-route beforeLoad permission guard (requirePermission), validateSearch with the shared @drp/shared query schema, loaderDeps, loaders that prefetch the feature query factory through context.queryClient, pendingComponent, errorComponent, and route params ($slug, $id, $code); URL search params as list state through the use<X>TableState hook; the three list modes (paged, infinite, infinite + virtual); invalidation after mutations. Use for any new page or screen, list/detail/create/edit route, "tambah filter", "pagination", "infinite scroll", "data tidak refresh setelah simpan", "halaman detail", "row action hapus", or when a route file grows business logic.'
+description: 'TanStack Router file routes in apps/web (TanStack Start, routesDirectory "app"): createFileRoute under src/app/(application)/<module>/, the per-route beforeLoad permission guard (requirePermission), validateSearch with the shared @ticketing/shared query schema, loaderDeps, loaders that prefetch the feature query factory through context.queryClient, pendingComponent, errorComponent, and route params ($slug, $id, $code); URL search params as list state through the use<X>TableState hook; the three list modes (paged, infinite, infinite + virtual); invalidation after mutations. Use for any new page or screen, list/detail/create/edit route, "tambah filter", "pagination", "infinite scroll", "data tidak refresh setelah simpan", "halaman detail", "row action hapus", or when a route file grows business logic.'
 ---
 
 # Frontend — Routes, Loaders, and List State
@@ -37,7 +37,7 @@ src/app/
 - `routesDirectory: 'app'` is set in `apps/web/vite.config.ts`. `(application)` and `(auth)`
   are pathless groups: the route id keeps the group (`/(application)/integration-client/`),
   the URL does not (`/integration-client`).
-- Most DRP master data uses a form dialog for create and edit (`frontend-forms`). Use a page
+- Most Ticketing master data uses a form dialog for create and edit (`frontend-forms`). Use a page
   only for long documents (replenishment plan editor).
 - Path params follow the existing routes: `$slug` for records with a slug, `$id` for a numeric
   id, `$code` for a code (`integration-client/$code.tsx`).
@@ -50,9 +50,9 @@ Templates: `templates/list-route.md` (list, three modes) and `templates/form-rou
 ## Route anatomy
 
 ```tsx
-// Illustrative: DRP has no distribution-center route yet. A real route: `app/(application)/activity-log/index.tsx`.
+// Illustrative: Ticketing has no distribution-center route yet. A real route: `app/(application)/activity-log/index.tsx`.
 export const Route = createFileRoute("/(application)/distribution-center/")({
-    beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.drp.distributionCenterRead),
+    beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.distributionCenterRead),
     validateSearch: (search) => QueryDistributionCenterSchema.parse(search),      // shared schema (FD04)
     loaderDeps: ({ search }) => ({ search }),                                  // the loader key
     loader: ({ context, deps }) =>
@@ -101,7 +101,7 @@ staleTime: "static" })` (FD05). `frontend-verify` step 6d flags `ensureQueryData
 ## List state lives in the URL (FD04)
 
 - `page`, `take`, `search`, `sortBy`, `sortOrder`, and filters are search params. The shared
-  `Query<X>Schema` defines them (`zQueryNumber`, `zQueryBool` from `@drp/shared`). Never add
+  `Query<X>Schema` defines them (`zQueryNumber`, `zQueryBool` from `@ticketing/shared`). Never add
   `z.coerce` (FF04).
 - The feature hook `use<X>TableState` owns reading and writing: `useSearch({ from: ROUTE_ID })`
   and `useNavigate({ from: ROUTE_PATH })`, then `navigate({ search: (prev) => ({ ...prev, ...next }) })`.
@@ -131,7 +131,7 @@ Never pick one silently. Record the answer, the page size, and the page cap in t
 | 3 `infinite-virtual` | filters, sort | same as mode 2 | same as mode 2 | `DataTable` with `virtualize` + "Muat lagi" footer |
 
 The API serves all modes with one offset endpoint: `PaginatedResponse` (`items`, `total`,
-`page`, `take`). No DRP list screen uses mode 2 or 3 yet. Code for each mode:
+`page`, `take`). No Ticketing list screen uses mode 2 or 3 yet. Code for each mode:
 `templates/list-route.md`. Details: `references/list-modes.md`.
 
 ## Refreshing data (FD05)

@@ -59,7 +59,7 @@ say that it is a self-review, and be stricter, not looser.
 
 | Rule | Check | 🔴 when |
 |---|---|---|
-| H01 | Wire schemas only in `@drp/shared`; BE `<feature>.schema.ts` re-exports; base pairs only. Export a base schema/DTO pair for different update bounds; derive the update body inline in the route (L155) | A local wire `z.object`, a `RequestCreate*`/`RequestUpdate*` export, or an exported `Partial<…>` DTO |
+| H01 | Wire schemas only in `@ticketing/shared`; BE `<feature>.schema.ts` re-exports; base pairs only. Export a base schema/DTO pair for different update bounds; derive the update body inline in the route (L155) | A local wire `z.object`, a `RequestCreate*`/`RequestUpdate*` export, or an exported `Partial<…>` DTO |
 | H02 | `validate("json", Schema)` + `getValidated`; no `z.coerce.*` | `c.req.json()` in a controller, a mutating route without `validate`, or any `z.coerce` |
 | H03 | `validate("param"\|"query", …)` with `zQueryNumber`/`zQueryBool` | Raw `c.req.param()`/`c.req.query()`, or a hand-written `transform(Number)` |
 | S01 | Every route registration starts with `requirePerm`/`requireAnyPerm`, except the S01 exceptions (authenticated-only under `me/`; the SSO protocol routes under `modules/auth/`) | A route without it (BSEC001), a sub-route relying on the parent, or a new global lookup entry without a row in the S01 catalog |
@@ -81,7 +81,7 @@ say that it is a self-review, and be stricter, not looser.
 | D11 | Delete strategy per model; soft-delete reads filter `deleted_at`; a NEW soft-delete table has a partial index `WHERE deleted_at IS NULL`, `<table>_archive`, and a retention job (90 days archive, FK-referenced rows kept; 365 days purge) | Missing filter, missing restore or clean-trash gate; a new soft-delete table without the partial index, archive, or retention job; a retention `NOT EXISTS` list that misses an inbound FK |
 | D01 | Every `migration.sql` drops only what the change intends | An unintended `DROP INDEX`/`DROP CONSTRAINT`, for example a partial or trigram index that exists only as raw SQL (`schema.prisma` does not declare it) |
 | D02 | Index for every new `where`/`orderBy`/FK column | Missing `@@index` |
-| D06 | Prisma enums equal `@drp/shared/enums` | Parity error |
+| D06 | Prisma enums equal `@ticketing/shared/enums` | Parity error |
 | H04 | Mapped DTOs; no credential fields | Raw Prisma row returned, or a token field in a schema (BSEC004) |
 | J06 | Worker parses `job.data` | Unparsed payload (BSEC005) |
 | J02/J03 | Enqueue after commit; deterministic `jobId`; idempotent processor | `queue.add` inside `$transaction`, random job ids on retries, non-idempotent writes |

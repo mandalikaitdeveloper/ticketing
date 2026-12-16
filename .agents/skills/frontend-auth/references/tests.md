@@ -15,7 +15,7 @@ import { currentUserAtom } from "@/features/auth/auth.store";
 import { makeSession } from "./session.fixture";
 
 const store = createStore();
-store.set(currentUserAtom, makeSession({ permissions: [PERMISSIONS.drp.activityLogRead] }));
+store.set(currentUserAtom, makeSession({ permissions: [PERMISSIONS.ticketing.activityLogRead] }));
 ```
 
 - A new `createStore()` per test. Never the app `jotaiStore` (state leaks between tests).
@@ -28,24 +28,24 @@ store.set(currentUserAtom, makeSession({ permissions: [PERMISSIONS.drp.activityL
 ```ts
 // @vitest-environment jsdom
 it("does nothing when no user is loaded yet (bootstrap race)", () => {
-  expect(() => requirePermission(createStore(), PERMISSIONS.drp.activityLogRead)).not.toThrow();
+  expect(() => requirePermission(createStore(), PERMISSIONS.ticketing.activityLogRead)).not.toThrow();
 });
 it("passes with at least one of an array of permissions", () => {
   const store = createStore();
-  store.set(currentUserAtom, makeSession({ permissions: [PERMISSIONS.drp.integrationRead] }));
+  store.set(currentUserAtom, makeSession({ permissions: [PERMISSIONS.ticketing.integrationRead] }));
   expect(() =>
-    requirePermission(store, [PERMISSIONS.drp.activityLogRead, PERMISSIONS.drp.integrationRead]),
+    requirePermission(store, [PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.integrationRead]),
   ).not.toThrow();
 });
 it("redirects when the user lacks the required permission", () => {
   const store = createStore();
   store.set(currentUserAtom, makeSession({ permissions: [] }));
-  expect(() => requirePermission(store, PERMISSIONS.drp.activityLogRead)).toThrow();
+  expect(() => requirePermission(store, PERMISSIONS.ticketing.activityLogRead)).toThrow();
 });
 it("bypasses the check for a wildcard-permission super-admin", () => {
   const store = createStore();
   store.set(currentUserAtom, makeSession({ permissions: ["*"] }));
-  expect(() => requirePermission(store, PERMISSIONS.drp.activityLogRead)).not.toThrow();
+  expect(() => requirePermission(store, PERMISSIONS.ticketing.activityLogRead)).not.toThrow();
 });
 ```
 

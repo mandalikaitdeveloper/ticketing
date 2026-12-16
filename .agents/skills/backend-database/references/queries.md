@@ -5,7 +5,7 @@
 Use the generated client first. It is typed from the schema, so a renamed column fails `tsc`.
 
 ```ts
-// Example only: DRP has no distribution-center module yet.
+// Example only: Ticketing has no distribution-center module yet.
 const row = await prisma.distributionCenter.findUnique({ where: { slug } });
 if (!row || row.deleted_at !== null) throw new NotFoundError("Pusat Distribusi tidak ditemukan");
 ```
@@ -151,9 +151,9 @@ const r = await tx.stockPosition.updateMany({
 if (r.count === 0) throw new BadRequestError("Stok tidak mencukupi", "STOCK_INSUFFICIENT");
 ```
 
-`stock-position` is an example name: DRP has no such model yet. When several modules change the same
+`stock-position` is an example name: Ticketing has no such model yet. When several modules change the same
 quantity, move the guarded update into one shared `src/lib/` function that takes a
-`Prisma.TransactionClient`. No DRP reference yet; follow the template.
+`Prisma.TransactionClient`. No Ticketing reference yet; follow the template.
 
 ## Row locks
 
@@ -164,7 +164,7 @@ const [locked] = await tx.$queryRaw<Array<{ id: string; version: number }>>`
 
 - `FOR UPDATE` for a row you will change; `FOR SHARE` for a row whose state you rely on but do not
   change (a writer locks the `distribution_centers` row `FOR SHARE` to read its `status`).
-- Example lock order for stock-position postings (no DRP posting code yet): plan lock → distribution
+- Example lock order for stock-position postings (no Ticketing posting code yet): plan lock → distribution
   center (`FOR SHARE`) → SKU row (`FOR UPDATE`) → balance rows sorted by SKU and distribution center.
   Write the real order in the module `data.md`.
 - `FOR UPDATE SKIP LOCKED` lets several workers take different rows of a queue table.
@@ -175,7 +175,7 @@ const [locked] = await tx.$queryRaw<Array<{ id: string; version: number }>>`
 
 ```ts
 // transaction-scoped: released at commit or rollback
-await tx.$queryRaw`SELECT pg_advisory_xact_lock(${LOCK_KEY})`;   // fixed key; DRP has no shared lock helper
+await tx.$queryRaw`SELECT pg_advisory_xact_lock(${LOCK_KEY})`;   // fixed key; Ticketing has no shared lock helper
 
 // keyed by a value, on the dedicated lock pool
 await advisoryLockPrisma.$transaction(async (lockTx) => {

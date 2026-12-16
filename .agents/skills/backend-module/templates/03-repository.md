@@ -1,6 +1,6 @@
 # Template 03 — Data-Access Helpers (inside the service)
 
-DRP has no repository layer: `check:arch` fails on a `*.repository.ts` file or a `repositories/`
+Ticketing has no repository layer: `check:arch` fails on a `*.repository.ts` file or a `repositories/`
 folder (N2b). The service is the data-access layer (A05). Keep the reusable query pieces as
 **module-private** constants and functions at the top of `<feature>.service.ts`, under a
 `// ── Private helpers` banner. Export only the service functions.

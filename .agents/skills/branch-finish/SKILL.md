@@ -76,7 +76,7 @@ Then run the three repo checks below on the final commit; CI also runs the first
    `Re-review:`, the exact line `Status: PASS`, and the skill name
    `backend-security-review` or `frontend-security-review` for each scope.
    `--base <sha>` and `--head <sha>` change the range.
-2. `bun scripts/check-parity.ts --strict` — Prisma enums must equal the `@drp/shared` enums.
+2. `bun scripts/check-parity.ts --strict` — Prisma enums must equal the `@ticketing/shared` enums.
    Every frontend feature folder and route folder must match a backend module that has a
    `*.route.ts`.
 3. `bun run check:bun` — the local Bun matches the `packageManager` pin. A frontend-only branch
@@ -103,7 +103,7 @@ Check these. The status edits were made before the last CODE review round (`feat
   mode, the rows are `qa` with `Next: QA` (records done). Nobody edits them after the CODE
   approval: `team:queue` shows `qa-passed` from the PASS QA report. The next branch that touches
   a released row sets `implemented` (only rows that exist).
-- The Postman collection (`apps/api/docs/postman/drp.postman_collection.json`) has
+- The Postman collection (`apps/api/docs/postman/ticketing.postman_collection.json`) has
   the new or changed endpoints: `bun run --cwd apps/api postman:validate` exits 0.
 - A change with UI scope has its black box cases in the QA report (`docs/qa/`), or the plan
   records `QA report: n/a — <reason>`.
