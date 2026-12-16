@@ -293,12 +293,13 @@ describe("the filters (BR11, AC26 to AC29, AB2, AB7)", () => {
 });
 
 describe("the holidays and the cap on the wire (BR13, BR21)", () => {
+    // A date in 2098 and a filter by the name prefix: other test files may leave rows in the `holidays` table (CI run, PR #117).
     test("the holidays of the window are in the answer", async () => {
-        await prisma.holiday.create({ data: { date: new Date(`${addCalendarDays(today(), 3)}T00:00:00Z`), name: `${PREFIX}Libur uji` } });
+        await prisma.holiday.create({ data: { date: new Date("2098-06-15T00:00:00Z"), name: `${PREFIX}Libur uji` } });
 
-        const data = ResponseCalendarEntriesSchema.parse((await bodyOf(await get(`/entries?${window()}`, tokens.rina))).data);
+        const data = ResponseCalendarEntriesSchema.parse((await bodyOf(await get("/entries?from=2098-06-01&to=2098-06-30", tokens.rina))).data);
 
-        expect(data.holidays).toEqual([{ date: addCalendarDays(today(), 3), name: `${PREFIX}Libur uji` }]);
+        expect(data.holidays.filter((holiday) => holiday.name.startsWith(PREFIX))).toEqual([{ date: "2098-06-15", name: `${PREFIX}Libur uji` }]);
     });
 
     test("a window that holds too many tickets is 422 CALENDAR_TOO_MANY_ENTRIES", async () => {

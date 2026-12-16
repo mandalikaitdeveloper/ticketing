@@ -223,21 +223,30 @@ describe("listEntries: the filters (BR11)", () => {
 });
 
 describe("listEntries: holidays (BR13)", () => {
+    // The `holidays` table has a calendar date as its key and no owner, so other test files may leave rows in it. This test uses dates in
+    // 2098 and checks only its own rows by the name prefix, so a foreign row never collides with it or changes its result (CI run, PR #117).
     test("AC32 data side: the holidays of the window are in the answer, ordered by date, with their names", async () => {
         await prisma.holiday.createMany({
             data: [
-                { date: new Date("2026-12-25T00:00:00Z"), name: `${PREFIX}Natal` },
-                { date: new Date("2026-12-24T00:00:00Z"), name: `${PREFIX}Cuti Bersama` },
-                { date: new Date("2027-01-01T00:00:00Z"), name: `${PREFIX}Tahun Baru` },
+                { date: new Date("2098-06-25T00:00:00Z"), name: `${PREFIX}Natal` },
+                { date: new Date("2098-06-24T00:00:00Z"), name: `${PREFIX}Cuti Bersama` },
+                { date: new Date("2098-07-01T00:00:00Z"), name: `${PREFIX}Tahun Baru` },
+                { date: new Date("2098-06-26T00:00:00Z"), name: "foreign holiday of another test" },
             ],
         });
 
-        const result = await listEntries(rina.sub, "requester", query({ from: "2026-12-01", to: "2026-12-31" }), NOW);
+        try {
+            const result = await listEntries(rina.sub, "requester", query({ from: "2098-06-01", to: "2098-06-30" }), NOW);
 
-        expect(result.holidays).toEqual([
-            { date: "2026-12-24", name: `${PREFIX}Cuti Bersama` },
-            { date: "2026-12-25", name: `${PREFIX}Natal` },
-        ]);
+            // The row of 1 Jul is outside the window. The foreign row of 26 Jun is inside it and shows: the read lists every holiday of the window.
+            expect(result.holidays.filter((holiday) => holiday.name.startsWith(PREFIX))).toEqual([
+                { date: "2098-06-24", name: `${PREFIX}Cuti Bersama` },
+                { date: "2098-06-25", name: `${PREFIX}Natal` },
+            ]);
+            expect(result.holidays.map((holiday) => holiday.date)).toContain("2098-06-26");
+        } finally {
+            await prisma.holiday.deleteMany({ where: { date: new Date("2098-06-26T00:00:00Z") } });
+        }
     });
 });
 
