@@ -10,7 +10,7 @@ Modules: [notification](../modules/notification/README.md) (slice S9 of `docs/pr
 - Contract: one new model `Notification` with two CHECKs and a unique `(recipient_id, dedupe_key)`, two enums (`NotificationType` 13 values, `NotificationAudience` 4 values), one index `tickets (status, target_at)`, one migration, and the shared schemas of three endpoints. No permission key. No existing schema changes. Details: [data.md](../modules/notification/data.md), [api.md](../modules/notification/api.md).
 - Backend: the pure recipient resolver and the writer `notifyTicketEvent(tx, event)`; one call in each ticket event of S2, S3, S5, and S6; the bell reads and marks; three endpoints; the target job and the retention job. Flow: [flow.md](../modules/notification/flow.md).
 - Frontend: the bell and the notification panel in the top bar, the poll every 60 seconds, the event text and the link per recipient. Screens: [ui.md](../modules/notification/ui.md).
-- Rules BR1 to BR22, examples AC1 to AC40, abuse cases AB1 to AB8, ASSUMPTION rows A1 to A4: README. Decision record: ADR 0018 (stays `Proposed` until the approval commit, N10).
+- Rules BR1 to BR22, examples AC1 to AC40, abuse cases AB1 to AB8, ASSUMPTION rows A1 to A4: README. Decision record: ADR 0018 (Accepted at the start bundle, N10).
 - Non-goals: email or WhatsApp (FRM-IT-03 §XXVI no. 4), the S10 events and the branch "prioritas pernah turun" (user Q8), a full notification page (user Q4), notification settings, removal of the S7 counters (user Q7), organization isolation (open decision S09).
 - Codebase findings: README → Codebase findings. Delta found while planning: N2 (what the lock breaks), N5 (S6 call sites), N7 (Redis).
 
@@ -110,13 +110,13 @@ Show these items to the user in the start bundle, together with the module docs,
 
 ## Execution Context
 
-- Plan approved: PENDING (start bundle)
-- Execution mode: PENDING
+- Plan approved: user, 2026-12-16 (start bundle, flow §5): module docs, ADR 0018, and this plan, with every ASSUMPTION row (A1 to A4) and the start bundle notes
+- Execution mode: 1 (Full execution), user choice at the start bundle. Run scope: the ARC contract tasks T4–T6, then stop at the T6 hand-off
 - Transport: inline
 - Orchestrator: none (this session is the orchestrator and the doc author; the coordinator session only sequences the contract locks)
 - Doc author: SA = Mikael, ARC = Mikael (claude:claude-opus-5-5, this session)
 - Doc reviewer: codex:gpt-6-luna, effort medium (user roster 2026-12-16)
-- Main executor (contract, ARC): claude:claude-opus-5-5, this session (user roster 2026-12-16: "contract executor = you"); confirmed at the start bundle
+- Main executor (contract, ARC): Mikael (claude:claude-sonnet-5-5 subagent; this session runs `migrate diff` and checks the result), user answer at the start bundle 2026-12-16
 - Parallel executors: be = PENDING (BE holder Mikael); fe = PENDING (FE holder Kujangga)
 - Code reviewer: PENDING
 - Review cap: 5
@@ -128,12 +128,12 @@ Show these items to the user in the start bundle, together with the module docs,
 - QA report: docs/qa/<YYYY-MM-DD>-ticket-notification.md — black box AC1 to AC40, white box BR1 to BR22
 - Base commit: PENDING (the rebase of N1); Contract SHA: PENDING; Fork SHA: PENDING
 - Integration branch: `feature/s9-integration` (created by the coordinator, N12); ARC branch `feature/ticket-notification-arc`
-- Environment per track: contract = dev DB `ticketing_ticket_notification_contract`, test DB `ticketing_ticket_notification_contract_test` (createdb after the user's yes); no Redis-flushing test (L105). `be` and `fe`: PENDING; `be` needs a Redis instance before its first test (N7)
+- Environment per track: contract = dev DB `ticketing_ticket_notification_contract`, test DB `ticketing_ticket_notification_contract_test` (createdb approved by the user at the start bundle); no Redis-flushing test (L105). `be` and `fe`: PENDING; `be` needs a Redis instance before its first test (N7)
 
 ## GitHub
 
 - Milestone: #9 (https://github.com/mikaeladityan/ticketing/milestone/9)
-- Issues: one per position, created earlier: #43 to #47. A docs issue is created at plan approval (T23–T24).
+- Issues: one per position, titled `ticket-notification — <track>`: discovery #43 (T1–T3), contract #44 (T4–T6), be #45 (T7–T17), fe #46 (T18–T22), qa #47 (T25–T28), docs #76 (T23–T24, created at plan approval).
 - Branch cleanup: ask after merge (`delete_branch_on_merge` is off, `POLICY.md`)
 
 ## Ledger
@@ -150,3 +150,5 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | self-review ARC | T5 | claude:claude-opus-5-5 | 16dc649 → (this commit) | feature-plan checklist | 0 | pass, 12 of 12 items; every AC of AC1 to AC40 and every AB of AB1 to AB8 maps to a Verification (L007, script check); the 3 endpoints have one ui.md consumer each; L024, L067, L085, L091, L105, L111, L115, L120, L121, L135, L137, L138, L144, L148, L161 checked; red items listed in N2 |
 | review PLAN r1 | – | codex:gpt-6-luna medium | 3641ada | codex exec -s read-only | 0 | REVISE, 1 medium 1 low, both accepted: route-level call-site tests in T9–T11; scheduler checks for both jobs (`docs/reviews/2026-12-16-ticket-notification-plan-r1.md`) |
 | review PLAN r2 | – | codex:gpt-6-luna medium | 99065a9 | codex exec -s read-only | 0 | APPROVED, no finding (`docs/reviews/2026-12-16-ticket-notification-plan-r2.md`) |
+| start bundle | – | user | ed04758 | start bundle (AskUserQuestion) | – | Approved: module docs, ADR 0018, plan, A1–A4; mode 1; contract executor claude:claude-sonnet-5-5 subagent; contract databases approved; be, fe, code reviewer, finish stay PENDING |
+| github-tracking | – | claude:claude-opus-5-5 | (this commit) | `gh issue edit` ×5; `gh.ts issue create` (docs #76); `gh.ts issue tick` | 0 | Checklists in #43–#47 and #76; T1–T3 and T5 ticked |

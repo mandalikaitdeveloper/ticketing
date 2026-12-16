@@ -1,9 +1,9 @@
 # Notification
 
-Status: designed (2026-12-16). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Decision record: [ADR 0018](../../architecture/0018-ticket-notification-write.md). Slice S9, milestone [`ticket-notification`](https://github.com/mikaeladityan/ticketing/milestone/9).
+Status: planned (2026-12-16, [plan](../../plans/2026-12-16-ticket-notification.md)). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Decision record: [ADR 0018](../../architecture/0018-ticket-notification-write.md). Slice S9, milestone [`ticket-notification`](https://github.com/mikaeladityan/ticketing/milestone/9).
 Owner modules: backend `apps/api/src/modules/application/ticket/notification/`, contract `packages/shared/src/ticket/notification/`, frontend `apps/web/src/features/ticket/notification/` and the top bar (ADR 0018 decision 1)
 Base path: `/api/app/notifications` (FRM-IT-03 §XIV names `/api/notifications`)
-Plans: none yet
+Plans: [2026-12-16-ticket-notification](../../plans/2026-12-16-ticket-notification.md)
 Slice: S9 of `docs/prd/README.md` → Delivery slices (issues #43 to #47)
 
 Rule IDs in this file (BR, AC, AB, A, Q) belong to this folder. "S2 BR19" names a rule of `docs/modules/ticket/README.md`. "S3" is `docs/modules/ticket/reply/README.md`. "S5" is `docs/modules/ticket/assignment/README.md`. "S1" is `docs/modules/department/README.md`. The IT Staff accounts of the FRM test data are "IT Staff S1" and "IT Staff S2", to tell them from the slices.

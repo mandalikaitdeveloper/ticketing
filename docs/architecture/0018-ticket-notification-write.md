@@ -1,6 +1,6 @@
 # 0018 Ticket notification write
 
-Status: Proposed (2026-12-16, design of slice S9 `ticket-notification`). Accepted at the start bundle of `docs/plans/2026-12-16-ticket-notification.md`.
+Status: Accepted (2026-12-16, start bundle of the plan `docs/plans/2026-12-16-ticket-notification.md`).
 
 ## Context
 

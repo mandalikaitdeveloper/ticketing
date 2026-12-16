@@ -74,5 +74,5 @@ The seen and read handlers write no activity log. They change only the read stat
 
 | Date | Change | Breaking (H06) | Plan |
 |---|---|---|---|
-| 2026-12-16 | Add 3 endpoints: list, seen, read. Add the shared schemas of their requests and answers, and the enums `NOTIFICATION_TYPE` and `NOTIFICATION_AUDIENCE` | no (additive) | planned (no plan yet) |
-| 2026-12-16 | No existing schema of S1, S2, S3, or S5 changes. The ticket services gain an internal call; their answers stay the same | no | planned (no plan yet) |
+| 2026-12-16 | Add 3 endpoints: list, seen, read. Add the shared schemas of their requests and answers, and the enums `NOTIFICATION_TYPE` and `NOTIFICATION_AUDIENCE` | no (additive) | planned (2026-12-16-ticket-notification.md) |
+| 2026-12-16 | No existing schema of S1, S2, S3, or S5 changes. The ticket services gain an internal call; their answers stay the same | no | planned (2026-12-16-ticket-notification.md) |
