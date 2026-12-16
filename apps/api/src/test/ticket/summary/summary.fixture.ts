@@ -47,7 +47,7 @@ export async function ticketStatementsOf<T>(run: () => Promise<T>): Promise<{ re
                 const first = call[0] as unknown;
                 return typeof first === "string" ? first : ((first as { text?: string } | undefined)?.text ?? "");
             })
-            .filter((text) => /FROM\s+("public"\.)?"?tickets"?/i.test(text));
+            .filter((text) => /(FROM|JOIN)\s+("public"\.)?"?tickets"?\b/i.test(text));
         return { result, statements };
     } finally {
         spy.mockRestore();

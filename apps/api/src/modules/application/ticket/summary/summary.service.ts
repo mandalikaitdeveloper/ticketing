@@ -1,8 +1,11 @@
 import { Prisma } from "@prisma/client";
+import { TICKET_PRIORITY, TICKET_STATUS, type TicketPriorityDTO, type TicketStatusDTO } from "@ticketing/shared/enums";
 import prisma from "../../../../config/prisma.js";
 import { requirePerson } from "../ticket.service.js";
 import type { SessionActor } from "../ticket.utils.js";
-import type { ResponseTicketCountersDTO } from "./summary.schema.js";
+import type {
+    ResponseTicketCategoryCountsDTO, ResponseTicketCountersDTO, ResponseTicketPriorityCountsDTO, ResponseTicketStatusCountsDTO,
+} from "./summary.schema.js";
 
 /**
  * The reads of the ticket summary (S7, flow.md → Reads): the menu counters and the four dashboard cards.
@@ -55,4 +58,48 @@ export async function getTicketCounters(sub: string, session: SessionActor, now:
         for (const rule of rules) counters[rule.key] = Number(row?.[rule.key] ?? 0);
     }
     return { ...counters, generated_at: now };
+}
+
+/** The raw count of a `GROUP BY` row: `count(*)` is a bigint. */
+type CountRow = { count: bigint };
+
+/**
+ * Jumlah per Status (BR11): every ticket, no period. One row for each of the 7 statuses in the order of `TICKET_STATUS`, 0 for a missing one.
+ * The total is the sum of the rows, so the card always adds up (AC14, AC15).
+ */
+export async function getStatusCounts(now: Date = new Date()): Promise<ResponseTicketStatusCountsDTO> {
+    const rows = await prisma.$queryRaw<Array<CountRow & { status: TicketStatusDTO }>>`
+        SELECT status::text AS status, count(*) AS count FROM tickets GROUP BY status`;
+    const counts = new Map(rows.map((row) => [row.status, Number(row.count)]));
+    const items = TICKET_STATUS.map((status) => ({ status, count: counts.get(status) ?? 0 }));
+    return { items, total: items.reduce((sum, item) => sum + item.count, 0), generated_at: now };
+}
+
+/**
+ * Jumlah per Prioritas (BR12): the rows `high`, `medium`, `low`, and "no priority" (null), 0 for a missing one.
+ * A ticket has no priority until an IT Admin assigns it (S5), so the null row is real data.
+ */
+export async function getPriorityCounts(now: Date = new Date()): Promise<ResponseTicketPriorityCountsDTO> {
+    const rows = await prisma.$queryRaw<Array<CountRow & { priority: TicketPriorityDTO | null }>>`
+        SELECT priority::text AS priority, count(*) AS count FROM tickets GROUP BY priority`;
+    const counts = new Map(rows.map((row) => [row.priority, Number(row.count)]));
+    const items = [...TICKET_PRIORITY, null].map((priority) => ({ priority, count: counts.get(priority) ?? 0 }));
+    return { items, total: items.reduce((sum, item) => sum + item.count, 0), generated_at: now };
+}
+
+/**
+ * Jumlah per Kategori (BR13): each category with at least one ticket, and each active category with none.
+ * An inactive category with tickets stays, with `is_active` false. The order is the S8 order: `sort_order`, `name`, `id` (api.md → Order of rows).
+ * Every ticket has a category (required FK), so the sum of the rows is the total of all tickets.
+ */
+export async function getCategoryCounts(now: Date = new Date()): Promise<ResponseTicketCategoryCountsDTO> {
+    const rows = await prisma.$queryRaw<Array<CountRow & { id: string; name: string; is_active: boolean }>>`
+        SELECT c.id, c.name, c.is_active, count(t.number) AS count
+        FROM categories c
+        LEFT JOIN tickets t ON t.category_id = c.id
+        GROUP BY c.id, c.name, c.is_active, c.sort_order
+        HAVING c.is_active OR count(t.number) > 0
+        ORDER BY c.sort_order, c.name, c.id`;
+    const items = rows.map((row) => ({ category: { id: row.id, name: row.name, is_active: row.is_active }, count: Number(row.count) }));
+    return { items, total: items.reduce((sum, item) => sum + item.count, 0), generated_at: now };
 }
