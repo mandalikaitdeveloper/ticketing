@@ -1,0 +1,128 @@
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
+import app from "../../../app.js";
+import prisma from "../../../config/prisma.js";
+import { PERMISSIONS } from "../../../lib/permissions.js";
+import { ResponseTargetDefaultSchema } from "../../../modules/application/ticket/target-default/target-default.schema.js";
+import { createSessionToken } from "../../helpers/session.js";
+
+// Fixture prefix `ttr-` (subs and emails): cleanup deletes only these rows. The three default rows are restored after each test.
+const PREFIX = "ttr-";
+const PATH = "/api/app/target-defaults";
+const DEFAULTS = { high_hours: 8, medium_hours: 24, low_hours: 48 };
+
+type Who = "admin" | "z" | "rina" | "staff" | "eka";
+const tokens = {} as Record<Who, string>;
+const email = (who: Who) => `${PREFIX}${who}@test.local`;
+
+const headers = (token?: string) => ({ ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json" });
+const call = (method: string, token?: string, body?: unknown) =>
+    app.request(PATH, { method, headers: headers(token), ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+const dataOf = async (res: Response) => (await res.json()).data;
+const rows = async () => Object.fromEntries((await prisma.ticketTargetDefault.findMany()).map((row) => [row.priority, row.resolution_hours]));
+const updateRows = () => prisma.loggingActivity.findMany({ where: { email: email("admin"), activity: "UPDATE" } });
+
+beforeAll(async () => {
+    const make = async (who: Who, options: Omit<NonNullable<Parameters<typeof createSessionToken>[0]>, "sub" | "email">) => {
+        tokens[who] = (await createSessionToken({ sub: `${PREFIX}${who}-sub`, email: email(who), ...options })).accessToken;
+    };
+    await make("admin", { permissions: [PERMISSIONS.ticketing.roleItAdmin] });
+    await make("z", { is_system: true, permissions: [] });
+    await make("rina", { permissions: [PERMISSIONS.ticketing.roleRequester] });
+    await make("staff", { permissions: [PERMISSIONS.ticketing.roleItStaff] });
+    await make("eka", { permissions: [PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff] });
+});
+
+afterEach(async () => {
+    await prisma.$executeRaw`
+        INSERT INTO ticket_target_defaults (priority, resolution_hours, updated_at)
+        VALUES ('high'::"TicketPriority", 8, now()), ('medium'::"TicketPriority", 24, now()), ('low'::"TicketPriority", 48, now())
+        ON CONFLICT (priority) DO UPDATE SET resolution_hours = EXCLUDED.resolution_hours`;
+    await prisma.loggingActivity.deleteMany({ where: { email: { startsWith: PREFIX } } });
+});
+afterAll(async () => {
+    await prisma.ssoSession.deleteMany({ where: { sub: { startsWith: PREFIX } } });
+});
+
+describe("the gate of the two target-defaults endpoints", () => {
+    test("AC3: 401 without a token on both", async () => {
+        expect((await call("GET")).status).toBe(401);
+        expect((await call("PUT", undefined, DEFAULTS)).status).toBe(401);
+    });
+
+    test.each([["a Requester", "rina"], ["an IT Staff", "staff"], ["Eka (Requester and IT Staff keys)", "eka"]] as const)(
+        "AC2, AB16: 403 for %s on both, and no change",
+        async (_label, who) => {
+            expect((await call("GET", tokens[who])).status).toBe(403);
+            expect((await call("PUT", tokens[who], { high_hours: 1, medium_hours: 2, low_hours: 3 })).status).toBe(403);
+
+            expect(await rows()).toEqual({ high: 8, medium: 24, low: 48 });
+            expect(await updateRows()).toHaveLength(0);
+        },
+    );
+
+    test("AC4: Z (is_system, no role key; derived role IT Admin) reads and saves", async () => {
+        expect((await call("GET", tokens.z)).status).toBe(200);
+        expect((await call("PUT", tokens.z, DEFAULTS)).status).toBe(200);
+    });
+});
+
+describe("GET /api/app/target-defaults", () => {
+    test("AC27: 200 with 8, 24, and 48 in the shared schema", async () => {
+        const res = await call("GET", tokens.admin);
+
+        expect(res.status).toBe(200);
+        const data = await dataOf(res);
+        expect(ResponseTargetDefaultSchema.safeParse(data).success).toBe(true);
+        expect(data).toEqual(DEFAULTS);
+    });
+});
+
+describe("PUT /api/app/target-defaults", () => {
+    test("AC28: 200, the read shows the new values, and one UPDATE activity row names the three values", async () => {
+        const res = await call("PUT", tokens.admin, { high_hours: 6, medium_hours: 24, low_hours: 48 });
+
+        expect(res.status).toBe(200);
+        const data = await dataOf(res);
+        expect(ResponseTargetDefaultSchema.safeParse(data).success).toBe(true);
+        expect(data).toEqual({ high_hours: 6, medium_hours: 24, low_hours: 48 });
+        expect(await dataOf(await call("GET", tokens.admin))).toEqual(data);
+        const logged = await updateRows();
+        expect(logged).toHaveLength(1);
+        expect(logged[0]?.description).toContain("6");
+    });
+
+    test.each([
+        ["AC29: 0 hours", { high_hours: 0 }],
+        ["AC29: 721 hours", { medium_hours: 721 }],
+        ["AC29: 1.5 hours", { low_hours: 1.5 }],
+        ["a negative number", { high_hours: -1 }],
+        ["a string", { high_hours: "8" }],
+        ["a missing key", { low_hours: undefined }],
+        ["an extra key", { urgent_hours: 4 }],
+    ])("422: %s, and nothing changes", async (_label, change) => {
+        const res = await call("PUT", tokens.admin, { ...DEFAULTS, ...change });
+
+        expect(res.status).toBe(422);
+        expect(await rows()).toEqual({ high: 8, medium: 24, low: 48 });
+        expect(await updateRows()).toHaveLength(0);
+    });
+
+    test("AC29: 1 and 720 hours are accepted", async () => {
+        const res = await call("PUT", tokens.admin, { high_hours: 1, medium_hours: 720, low_hours: 48 });
+
+        expect(res.status).toBe(200);
+        expect(await rows()).toEqual({ high: 1, medium: 720, low: 48 });
+    });
+
+    test("S06: 413 above 32 KiB, and nothing changes", async () => {
+        const res = await call("PUT", tokens.admin, { ...DEFAULTS, pad: "x".repeat(40_000) });
+
+        expect(res.status).toBe(413);
+        expect(await rows()).toEqual({ high: 8, medium: 24, low: 48 });
+    });
+
+    test("a delete and a post get 404 or 405 from the router", async () => {
+        expect([404, 405]).toContain((await call("DELETE", tokens.admin)).status);
+        expect([404, 405]).toContain((await call("POST", tokens.admin, DEFAULTS)).status);
+    });
+});
