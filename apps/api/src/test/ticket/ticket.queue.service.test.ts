@@ -252,6 +252,33 @@ describe("listAssignmentQueue: cost (D09, T09)", () => {
     });
 });
 
+describe("listAssignmentQueue: the S10 fields of a row (AC35, BR24)", () => {
+    const CLOSE = new Date("2027-01-18T03:00:00.000Z");
+
+    test("AC35: a waiting row carries the close moment and the open flag from one `now`; the action stays in the list", async () => {
+        const waiting = await insertTicket(rina, category, { number: BASE_NUMBER + 500, status: "waiting_requester", assignee_id: staffA.person.id });
+        await prisma.ticket.update({ where: { number: waiting.number }, data: { no_response_close_at: CLOSE } });
+        const assigned = (context: { now: Date }) => listAssignmentQueue(admin.sub, query({ view: "assigned" }), context);
+
+        const early = (await assigned({ now: new Date("2027-01-18T02:59:00.000Z") })).items[0]!;
+        const open = (await assigned({ now: CLOSE })).items[0]!;
+
+        expect(early).toMatchObject({ no_response_close_at: CLOSE, no_response_close_open: false, close_open: false });
+        expect(early.allowed_actions).toContain("close_without_response");
+        expect(open).toMatchObject({ no_response_close_at: CLOSE, no_response_close_open: true, close_open: false });
+    });
+
+    test("AC35: a resolved row carries `close_open` from `close_allowed_at`", async () => {
+        await insertTicket(rina, category, {
+            number: BASE_NUMBER + 501, status: "resolved", assignee_id: staffA.person.id, resolved_at: new Date("2027-01-11T03:00:00.000Z"), close_allowed_at: CLOSE,
+        });
+        const assigned = (now: Date) => listAssignmentQueue(admin.sub, query({ view: "assigned" }), { now });
+
+        expect((await assigned(new Date("2027-01-18T02:59:00.000Z"))).items[0]!.close_open).toBe(false);
+        expect((await assigned(CLOSE)).items[0]!.close_open).toBe(true);
+    });
+});
+
 describe("listAssignmentQueue: the S6 fields of a row (AC48, AC55, AC57, AC59)", () => {
     const TARGET = new Date("2027-01-12T11:00:00Z");
     const CLOSE_AT = new Date("2027-01-19T03:00:00Z");

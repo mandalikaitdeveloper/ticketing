@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { TICKET_STATUS, type TicketStatusDTO } from "@ticketing/shared/enums";
 import { fileHashPart } from "../../lib/idempotency.js";
 import {
-    allowedActions, createRequestHash, replyRequestHash, targetMark, transition, type ActorKind, type TicketState,
+    allowedActions, closeOpenFlags, createRequestHash, replyRequestHash, targetMark, transition, type ActorKind, type TicketState,
 } from "../../modules/application/ticket/ticket.utils.js";
 
 const OTHER_STATUSES = TICKET_STATUS.filter((status) => status !== "new");
@@ -202,7 +202,7 @@ describe("allowedActions", () => {
     });
 
     test("the IT Admin gets no change_target in waiting_requester (AC41)", () => {
-        expect(allowedActions(state("waiting_requester", true), "it_admin")).toEqual(["reply", "reassign", "change_priority"]);
+        expect(allowedActions(state("waiting_requester", true), "it_admin")).toEqual(["reply", "reassign", "change_priority", "close_without_response"]);
     });
 
     test("the IT Admin gets nothing for a rejected, cancelled, or closed ticket (AC34)", () => {
@@ -324,8 +324,8 @@ describe("allowedActions: the kinds of the viewer (S6)", () => {
         expect(allowedActions(state("in_progress", true), WORKER)).toEqual(["reply", "request_info", "resolve"]);
     });
 
-    test("a worker gets reply only for a waiting ticket, and close only for a resolved ticket", () => {
-        expect(allowedActions(state("waiting_requester", true), WORKER)).toEqual(["reply"]);
+    test("a worker gets reply and close_without_response for a waiting ticket, and close only for a resolved ticket", () => {
+        expect(allowedActions(state("waiting_requester", true), WORKER)).toEqual(["reply", "close_without_response"]);
         expect(allowedActions(state("resolved", true), WORKER)).toEqual(["close"]);
     });
 
@@ -394,6 +394,69 @@ describe("targetMark (flow.md → Lateness mark, BR23, BR24)", () => {
 
     test("AC60: after a reopen the old target applies: in_progress with the old past target is overdue", () => {
         expect(targetMark(ticket("in_progress", { resolved_at: null }), at(5 * 86_400_000))).toBe("overdue");
+    });
+});
+
+describe("S10 T11: the row close_without_response (AC22, BR1)", () => {
+    const waiting = { status: "waiting_requester", assigned: true } as const;
+
+    test("AC22: only a `waiting_requester` assigned ticket allows it, for a worker and for an IT Admin; the end status is `closed`", () => {
+        expect(transition("close_without_response", waiting, ["worker"])).toBe("closed");
+        expect(transition("close_without_response", waiting, ["it_admin"])).toBe("closed");
+        expect(transition("close_without_response", waiting, ["worker", "it_admin"])).toBe("closed");
+    });
+
+    test("AC22: the 7 statuses give 409 `INVALID_STATUS_TRANSITION` except `waiting_requester`", () => {
+        const refusedFor = TICKET_STATUS.filter((status) => {
+            try {
+                transition("close_without_response", { status, assigned: true }, ["worker", "it_admin"]);
+                return false;
+            } catch (error) {
+                return (error as { code?: string }).code === "INVALID_STATUS_TRANSITION";
+            }
+        });
+        expect(refusedFor).toEqual(TICKET_STATUS.filter((status) => status !== "waiting_requester"));
+        expect(TICKET_STATUS).toHaveLength(7);
+    });
+
+    test("the Requester kind is refused", () => {
+        expect(() => transition("close_without_response", waiting, ["requester"])).toThrow();
+        expect(() => transition("close_without_response", waiting, [])).toThrow();
+    });
+
+    test("allowedActions lists it for the worker and for an IT Admin on a waiting ticket, also before the close moment", () => {
+        expect(allowedActions(waiting, ["worker"])).toContain("close_without_response");
+        expect(allowedActions(waiting, ["it_admin"])).toContain("close_without_response");
+        expect(allowedActions(waiting, "it_admin")).toContain("close_without_response");
+    });
+
+    test("allowedActions hides it from the Requester, from an IT Staff role that is not the worker, and on other statuses", () => {
+        expect(allowedActions(waiting, ["requester"])).not.toContain("close_without_response");
+        expect(allowedActions(waiting, "requester")).not.toContain("close_without_response");
+        expect(allowedActions(waiting, "it_staff")).not.toContain("close_without_response");
+        expect(allowedActions({ status: "in_progress", assigned: true }, ["worker", "it_admin"])).not.toContain("close_without_response");
+        expect(allowedActions({ status: "resolved", assigned: true }, ["worker", "it_admin"])).not.toContain("close_without_response");
+    });
+});
+
+describe("closeOpenFlags (BR24, AC34)", () => {
+    const close = new Date("2027-01-18T03:00:00.000Z");
+    const waiting = { status: "waiting_requester", no_response_close_at: close, close_allowed_at: null } as const;
+    const resolved = { status: "resolved", no_response_close_at: null, close_allowed_at: close } as const;
+
+    test("no_response_close_open is false one minute before the moment and true at the moment", () => {
+        expect(closeOpenFlags(waiting, new Date("2027-01-18T02:59:00.000Z"))).toEqual({ no_response_close_open: false, close_open: false });
+        expect(closeOpenFlags(waiting, close)).toEqual({ no_response_close_open: true, close_open: false });
+    });
+
+    test("close_open is false before `close_allowed_at` and true from it, only while `resolved`", () => {
+        expect(closeOpenFlags(resolved, new Date("2027-01-18T02:59:00.000Z"))).toEqual({ no_response_close_open: false, close_open: false });
+        expect(closeOpenFlags(resolved, close)).toEqual({ no_response_close_open: false, close_open: true });
+        expect(closeOpenFlags({ ...resolved, status: "closed" }, close).close_open).toBe(false);
+    });
+
+    test("a waiting ticket without a close moment is never open", () => {
+        expect(closeOpenFlags({ ...waiting, no_response_close_at: null }, close).no_response_close_open).toBe(false);
     });
 });
 

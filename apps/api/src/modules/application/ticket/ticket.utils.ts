@@ -17,10 +17,10 @@ import { requestHash, type FileHashPart } from "../../../lib/idempotency.js";
 export type TransitionAction =
     | "create" | "edit" | "cancel" | "reply" | "remove"
     | "assign" | "reject" | "reassign" | "change_type" | "change_priority" | "change_target"
-    | "start" | "request_info" | "resolve" | "reopen" | "close";
+    | "start" | "request_info" | "resolve" | "reopen" | "close" | "close_without_response";
 
-/** The S6 actions. A call that names one of them must pass the actor kinds of the caller. */
-export type WorkAction = "start" | "request_info" | "resolve" | "reopen" | "close";
+/** The S6 actions and the S10 close without a response. A call that names one of them must pass the actor kinds of the caller. */
+export type WorkAction = "start" | "request_info" | "resolve" | "reopen" | "close" | "close_without_response";
 
 /** What the validator reads of a ticket. The service reads `assigned` from `assignee_id` under the row lock. */
 export type TicketState = { status: TicketStatusDTO; assigned: boolean };
@@ -61,6 +61,8 @@ const TRANSITIONS: readonly TransitionRow[] = [
     { action: "resolve", from: ["in_progress"], assignment: "assigned", to: "resolved", actors: ["worker"] },
     { action: "reopen", from: ["resolved"], assignment: "assigned", to: "in_progress", actors: ["requester"] },
     { action: "close", from: ["resolved"], assignment: "assigned", to: "closed", actors: ["worker", "it_admin"] },
+    // S10 BR1: the worker or the IT Admin closes a silent ticket. The time guard (`no_response_close_at`) is not here: the service checks it.
+    { action: "close_without_response", from: ["waiting_requester"], assignment: "assigned", to: "closed", actors: ["worker", "it_admin"] },
 ];
 
 const INVALID_TRANSITION = "INVALID_STATUS_TRANSITION";
@@ -145,6 +147,21 @@ export function targetMark(ticket: TargetMarkInput, now: Date): TicketTargetMark
     if (status === "in_progress" || (status === "new" && ticket.assigned)) return now.getTime() > target.getTime() ? "overdue" : null;
     if ((status === "resolved" || status === "closed") && resolvedAt !== null) return resolvedAt.getTime() <= target.getTime() ? "on_time" : "overdue";
     return null;
+}
+
+/** What `closeOpenFlags` reads of a ticket. */
+export type CloseOpenInput = { status: TicketStatusDTO; no_response_close_at: Date | null; close_allowed_at: Date | null };
+
+/**
+ * The two open flags of an answer (S10 BR24, ADR 0021 decision 5), both from one `now`. The web compares no time.
+ * `no_response_close_open`: a waiting ticket whose close moment has come. `close_open`: a resolved ticket whose grace period has ended.
+ */
+export function closeOpenFlags(ticket: CloseOpenInput, now: Date): { no_response_close_open: boolean; close_open: boolean } {
+    const reached = (moment: Date | null): boolean => moment !== null && now.getTime() >= moment.getTime();
+    return {
+        no_response_close_open: ticket.status === "waiting_requester" && reached(ticket.no_response_close_at),
+        close_open: ticket.status === "resolved" && reached(ticket.close_allowed_at),
+    };
 }
 
 /**

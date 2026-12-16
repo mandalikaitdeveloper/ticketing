@@ -174,6 +174,31 @@ describe("listWorklist: the filters (D3, search)", () => {
     });
 });
 
+describe("listWorklist: the S10 fields of a row (AC35, BR24)", () => {
+    const CLOSE = new Date("2027-01-18T03:00:00.000Z");
+
+    test("AC35: a waiting row carries the close moment, the open flag from one `now`, and the action `close_without_response`", async () => {
+        const waiting = await insertTicket(rina, category, { number: BASE_NUMBER + 600, status: "waiting_requester", assignee_id: s1.person.id });
+        await prisma.ticket.update({ where: { number: waiting.number }, data: { no_response_close_at: CLOSE } });
+
+        const early = (await listWorklist(s1.sub, query(), staffSession, new Date("2027-01-18T02:59:00.000Z"))).items[0]!;
+        const open = (await listWorklist(s1.sub, query(), staffSession, CLOSE)).items[0]!;
+
+        expect(early).toMatchObject({ no_response_close_at: CLOSE, no_response_close_open: false, close_open: false });
+        expect(early.allowed_actions).toContain("close_without_response");
+        expect(open).toMatchObject({ no_response_close_at: CLOSE, no_response_close_open: true, close_open: false });
+    });
+
+    test("AC35: a resolved row carries `close_open` from `close_allowed_at`", async () => {
+        await insertTicket(rina, category, {
+            number: BASE_NUMBER + 601, status: "resolved", assignee_id: s1.person.id, resolved_at: at(5), close_allowed_at: CLOSE,
+        });
+
+        expect((await listWorklist(s1.sub, query({ tab: "to_close" }), staffSession, new Date("2027-01-18T02:59:00.000Z"))).items[0]!.close_open).toBe(false);
+        expect((await listWorklist(s1.sub, query({ tab: "to_close" }), staffSession, CLOSE)).items[0]!.close_open).toBe(true);
+    });
+});
+
 describe("listWorklist: the S6 fields of a row (BR21, BR23, D1)", () => {
     test("each row holds the target mark from one `now`, `close_allowed_at`, and the actions of the caller by status", async () => {
         const TARGET = new Date("2027-01-12T11:00:00Z");
@@ -189,7 +214,7 @@ describe("listWorklist: the S6 fields of a row (BR21, BR23, D1)", () => {
         const byTitle = Object.fromEntries(active.items.map((item) => [item.title, item]));
         expect(byTitle["late"]).toMatchObject({ target_mark: "overdue", allowed_actions: ["reply", "request_info", "resolve"] });
         expect(byTitle["fresh"]).toMatchObject({ target_mark: null, allowed_actions: ["reply", "start"] });
-        expect(byTitle["waiting"]).toMatchObject({ target_mark: null, allowed_actions: ["reply"] });
+        expect(byTitle["waiting"]).toMatchObject({ target_mark: null, allowed_actions: ["reply", "close_without_response"] });
         expect(toClose.items[0]).toMatchObject({ target_mark: "on_time", close_allowed_at: at(19), allowed_actions: ["close"] });
     });
 

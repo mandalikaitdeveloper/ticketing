@@ -72,7 +72,7 @@ describe("requestInfo (AC16, AC17, AC18, AC43)", () => {
         const result = await requestInfo(s1.sub, ticket.number, input(3, { body: "  Nomor seri printer? " }), [], STAFF, MON);
 
         expect(ResponseTicketWorkResultSchema.safeParse(result).success).toBe(true);
-        expect(result).toMatchObject({ status: "waiting_requester", version: 4, replayed: false, allowed_actions: ["reply"] });
+        expect(result).toMatchObject({ status: "waiting_requester", version: 4, replayed: false, allowed_actions: ["reply", "close_without_response"] });
         expect(await stored(ticket.number)).toMatchObject({ status: "waiting_requester", version: 4, waiting_since: MON });
         const [entry] = await entries(ticket.number);
         expect(entry).toMatchObject({ kind: "question", sender_role: "it_staff", sender_id: s1.person.id, body: "Nomor seri printer?", version: 4 });

@@ -21,7 +21,7 @@ import {
     ATTACHMENT_SELECT, assertFileCount, attachmentRows, checkFiles, discardObjects, fileHashParts, storeFiles, toAttachmentItem, type UploadedFile,
 } from "./internal/attachment.shared.js";
 import { notifyTicketEvent } from "./notification/notification.service.js";
-import { actorKindsOf, allowedActions, createRequestHash, targetMark, transition, type ActorKind, type TicketState } from "./ticket.utils.js";
+import { actorKindsOf, allowedActions, closeOpenFlags, createRequestHash, targetMark, transition, type ActorKind, type TicketState } from "./ticket.utils.js";
 
 export const TX_OPTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
 
@@ -55,8 +55,9 @@ export const DETAIL_SELECT = {
     },
     created_at: true,
     updated_at: true,
-    // The latest `rejected` history row: the source of `reject_reason` (data.md → Normalization). One row, in the same query.
-    changes: { where: { type: "rejected" }, orderBy: { version: "desc" }, take: 1, select: { after: true } },
+    // The latest `rejected` or `closed_no_response` history row: the source of `reject_reason` and `close_reason` (data.md → Normalization).
+    // A ticket never has both: a reject needs `new`, the close without a response needs `waiting_requester`. One row, in the same query.
+    changes: { where: { type: { in: ["rejected", "closed_no_response"] } }, orderBy: { version: "desc" }, take: 1, select: { type: true, after: true } },
     // The latest `solution` entry (S6 BR16): one row, in the same query. It shows only while the status is `resolved` or `closed`.
     replies: {
         where: { kind: "solution" },
@@ -68,13 +69,20 @@ export const DETAIL_SELECT = {
 
 type TicketDetailRow = Prisma.TicketGetPayload<{ select: typeof DETAIL_SELECT }>;
 
-/** The reason of a reject, as typed (BR20). Null unless the status is `rejected` (the answer schema rule). */
-function rejectReason(row: TicketDetailRow): string | null {
-    if (row.status !== "rejected") return null;
-    const after = row.changes[0]?.after;
+/** The reason that the latest reason row of `type` holds, as typed. Null when that row is not the latest reason row. */
+function reasonOf(row: TicketDetailRow, type: "rejected" | "closed_no_response"): string | null {
+    const change = row.changes[0];
+    if (change?.type !== type) return null;
+    const after = change.after;
     const reason = typeof after === "object" && after !== null && !Array.isArray(after) ? after["reason"] : undefined;
     return typeof reason === "string" ? reason : null;
 }
+
+/** The reason of a reject, as typed (BR20). Null unless the status is `rejected` (the answer schema rule). */
+const rejectReason = (row: TicketDetailRow): string | null => (row.status === "rejected" ? reasonOf(row, "rejected") : null);
+
+/** The reason of a close without a response (S10 BR14). Null unless the status is `closed` and the row exists. */
+const closeReason = (row: TicketDetailRow): string | null => (row.status === "closed" ? reasonOf(row, "closed_no_response") : null);
 
 /** The solution block (S6 BR16, A4): the latest `solution` entry while the status is `resolved` or `closed`, else null. */
 function solutionOf(row: TicketDetailRow): ResponseTicketDTO["solution"] {
@@ -109,11 +117,8 @@ export function toTicketDetail(row: TicketDetailRow, viewer: readonly ActorKind[
         close_allowed_at: row.close_allowed_at,
         priority_drop_at: row.next_priority_drop_at,
         no_response_close_at: row.no_response_close_at,
-        // S10 BR24 computes both open flags with the business clock.
-        no_response_close_open: false,
-        close_open: false,
-        // S10 reads the history row `closed_no_response` for the close reason.
-        close_reason: null,
+        ...closeOpenFlags(row, now),
+        close_reason: closeReason(row),
         solution: solutionOf(row),
         version: row.version,
         // The S2, S3, and S5 actions of the viewer role. Later slices add the actions of their endpoints.
@@ -290,12 +295,10 @@ export async function listAssignmentQueue(
         type: row.type,
         priority: row.priority,
         target_at: row.target_at,
-        // S10 BR24 computes both open flags with the business clock.
         target_mark: targetMark({ status: row.status, assigned: row.assignee !== null, target_at: row.target_at, resolved_at: row.resolved_at }, now),
         close_allowed_at: row.close_allowed_at,
         no_response_close_at: row.no_response_close_at,
-        no_response_close_open: false,
-        close_open: false,
+        ...closeOpenFlags(row, now),
         assignee: row.assignee,
         requester: row.requester,
         department: row.department,

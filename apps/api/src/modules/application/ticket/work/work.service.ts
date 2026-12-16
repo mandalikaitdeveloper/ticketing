@@ -15,7 +15,7 @@ import { decideStored, findReplyByKey } from "../internal/reply-record.shared.js
 import { notifyTicketEvent } from "../notification/notification.service.js";
 import type { RequestTicketReplyDTO } from "../reply/reply.schema.js";
 import { DETAIL_SELECT, TX_OPTIONS, readerScope, requirePerson, searchFilter, staleVersion, ticketNotFound, toTicketDetail } from "../ticket.service.js";
-import { actorKindsOf, allowedActions, replyRequestHash, targetMark, transition, type ActorKind, type SessionActor, type WorkAction } from "../ticket.utils.js";
+import { actorKindsOf, allowedActions, closeOpenFlags, replyRequestHash, targetMark, transition, type ActorKind, type SessionActor, type WorkAction } from "../ticket.utils.js";
 import type { ResponseTicketDTO } from "../ticket.schema.js";
 import type {
     QueryTicketWorklistDTO, RequestTicketCloseDTO, RequestTicketStartDTO, ResponseTicketWorklistDTO, ResponseTicketWorkResultDTO,
@@ -100,9 +100,7 @@ export async function listWorklist(
             allowed_actions: allowedActions({ status: row.status, assigned: true }, kinds),
             close_allowed_at: row.close_allowed_at,
             no_response_close_at: row.no_response_close_at,
-            // S10 BR24 computes both open flags with the business clock.
-            no_response_close_open: false,
-            close_open: false,
+            ...closeOpenFlags(row, now),
             created_at: row.created_at,
             updated_at: row.updated_at,
         };
