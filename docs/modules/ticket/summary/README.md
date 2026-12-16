@@ -1,8 +1,9 @@
 # Ticket summary: menu counters and dashboard counts
 
-Status: ready, design in progress (slice S7, branch `feature/ticket-dashboard`)
-Owner modules: provisional, `feature-design` decides. Backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/` and `apps/web/src/components/layout/`
-Base path: provisional, `feature-design` decides
+Status: designed, DESIGN review next (slice S7, branch `feature/ticket-dashboard`)
+Owner modules: backend `apps/api/src/modules/application/ticket/summary/`, contract `packages/shared/src/ticket/summary/`, frontend `apps/web/src/features/ticket/summary/` and the sidebar in `apps/web/src/components/layout/`
+Base path: `/api/app/tickets` (`/counters`, `/dashboard/status-counts`, `/dashboard/priority-counts`, `/dashboard/category-counts`, `/dashboard/resolution-time`); web route `/ticket/dashboard` (S12)
+Decision record: [ADR 0022](../../../architecture/0022-menu-counters-and-resolution-time.md)
 Plans: `docs/plans/2026-12-16-ticket-dashboard.md` (not written yet)
 Slice: S7 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-dashboard`](https://github.com/mikaeladityan/ticketing/milestone/7), issues #33 to #37)
 
@@ -73,7 +74,7 @@ CodeGraph: this worktree has no `.codegraph/`. The findings come from file reads
 - Exists: the sidebar gates an item by `perm` (`apps/web/src/components/layout/sidebar.config.ts`). The sidebar has no count element yet. [Certain]
 - Exists: the global limiter allows 100 requests per 15 seconds per client in production (`apps/api/src/app.ts:80-84`). A counter read every 60 seconds and the S9 bell poll every 60 seconds use 2 of them per minute. [Certain]
 - Exists: the page `/` is the S1 greeting (`apps/web/src/app/(application)/index.tsx`). It shows no ticket data. [Certain]
-- Affected: S6 is not locked. Its approved design (worktree `ticket-work-close` at `51f90dd`) adds `resolved_at`, `close_allowed_at`, `waiting_since`, `first_responded_at` and the history types `info_requested`, `answered`, `resolved`, `reopened`, `closed` (`docs/modules/ticket/work/data.md` → Models, flow.md → History rows). S7 needs `resolved_at`, `close_allowed_at`, and the two history types. ADR 0016 → Consequences: "S7 can count the 'Perlu tanggapan' and 'Perlu ditutup' numbers with the same helper and the same statuses." [Certain]
+- Affected: S6 was not locked at discovery. It locked at `a215e97` (`origin/feature/s6-integration` `44a5e5d`) during the design; the lock holds the facts below (`flow.md` → Contract lock check). Its approved design (worktree `ticket-work-close` at `51f90dd`) adds `resolved_at`, `close_allowed_at`, `waiting_since`, `first_responded_at` and the history types `info_requested`, `answered`, `resolved`, `reopened`, `closed` (`docs/modules/ticket/work/data.md` → Models, flow.md → History rows). S7 needs `resolved_at`, `close_allowed_at`, and the two history types. ADR 0016 → Consequences: "S7 can count the 'Perlu tanggapan' and 'Perlu ditutup' numbers with the same helper and the same statuses." [Certain]
 - Affected: S12 is planned, not locked (worktree `ticket-dashboard-cards` at `2e60393`). It owns `/ticket/dashboard`, the page component, the menu entry "Dasbor IT", and the API base `/api/app/tickets/dashboard` (S12 api.md, plan N11). [Certain]
 - Affected: the FRM mockup file `dashboard.js` ("kartu yang ada") is not in the repo and not in the FRM text. The content of the existing cards comes only from DB-01 and DB-02. [Certain]
 - Affected: the PRD row "Dashboard: greeting screen (V1 keeps the existing dashboard ...)" reads F-25 as the greeting page. DB-01 and DB-02 need counts and an average. The row needs a fix (Delta row 1). [Certain]
@@ -92,7 +93,7 @@ CodeGraph: this worktree has no `.codegraph/`. The findings come from file reads
 1. Compute every counter and every count at the read (S12 ADR 0020 decision 1). Store nothing.
 2. Derive the scope of each counter from the session only. Take no person parameter.
 3. Reuse the S6 statuses and columns and the S12 first-assignment rule. Define no second meaning.
-4. Keep S7 one slice: 19 rules, small reads, no migration expected. [Likely]
+4. Keep S7 one slice: 19 rules, five small reads, one index migration (ADR 0022). [Likely]
 
 ### Weak points of the request
 
@@ -287,6 +288,35 @@ ASSUMPTION rows (the Ready stop and the start bundle show them):
 - ASSUMPTION A3 (priority row): the average per priority uses the priority of the ticket at the read, not at the resolve. Source: no history read for the priority; S12 counts by the current assignee (S12 weak point 6). [Guessing] Applied to BR16, AC32.
 - ASSUMPTION A4 (card order and names): the four card names and their order (BR10) follow the DB-01 wording and the order of the words in it. Source: FRM-IT-03 DB-01, DB-02; [Guessing] for the names. Applied to BR10.
 
+## SOP decisions
+
+Written by `ARC`, 2026-12-16. Each row names the rule ID of the choice.
+
+| Topic | Decision | Rule ID | Where |
+|---|---|---|---|
+| Delete strategy | None: S7 adds no data. The read models keep theirs (S2, S8) | D11 | [data.md](data.md) → Delete strategy |
+| Ownership scope | Counters: the session scope of each entry. Cards: the IT Admin reads all tickets. No department or tenant condition | S05, S09 | [flow.md](flow.md) → Counter scope |
+| Route gates | Counter gate `requireAnyPerm` of the three role keys; the S5 IT Admin gate on the four cards | S01, OWASP API5 | [api.md](api.md) → Gates |
+| Permission keys | None added | S01, S1 BR11 | [api.md](api.md) → Gates |
+| Counter shape | One answer with three fixed keys; null for a hidden entry | H06, L034, OWASP API3 | ADR 0022 decision 1 |
+| One endpoint per card | Four GET routes under `/dashboard/`; no S12 answer grows | H06, L034 | ADR 0020 decision 2, ADR 0022 decision 4 |
+| Computed at the read | No counter, snapshot, or job | D08, D13 | ADR 0020 decision 1 |
+| Clock | One `now` per request from the controller; `generated_at` in each answer; the web formats only | S10, FA01 | [flow.md](flow.md) → Time |
+| Waiting time | Pairs of `info_requested` and `answered` history rows; no stored total | D13 | ADR 0022 decision 3 |
+| First assignment | The earliest `assigned` history row (S12) | D13 | ADR 0020 decision 5 |
+| Raw SQL | Tagged templates with `Prisma.join`; one statement per read | D09, S22 | [flow.md](flow.md) → Reads |
+| Indexes | `tickets (resolved_at)`; the counters reuse S2 and S5 indexes; one `EXPLAIN` per read in the plan | D02 | [data.md](data.md) → Models |
+| Row bounds | Counters: 1 row. Status 7, priority 4, average 3 rows. Category: one row per category | D10, S22 | [api.md](api.md) → Order of rows |
+| Query input | Strict empty query schemas; any parameter gives 422 | H02, AB2 | [api.md](api.md) → Request and answer shapes |
+| Answer minimization | Counts, averages, and category names only | H04, OWASP API3 | [api.md](api.md) → Request and answer shapes |
+| Activity log | None: the reads write nothing | R002 | [api.md](api.md) → Endpoints |
+| Rate limit | The global limiter only; poll 60 s, none while hidden | S15 | [api.md](api.md) → Rate limit |
+| List mode | Fixed-size card rows; no paging, recorded in `ui.md` | FD04 | [ui.md](ui.md) → List loading mode |
+| Contract compatibility | Additive: 5 endpoints, 7 schemas, 1 index migration | H06 | [api.md](api.md) → Contract changes |
+| Ownership with S12 | Own leaf `ticket/summary/`; no S12 file edited; first builder creates the page | A02 | [flow.md](flow.md) → Ownership with S12 |
+| Contract lock order | After S6 (locked); before or after S12 as the coordinator names | H07 | [flow.md](flow.md) → Contract lock check |
+| Decision record | ADR 0022 | – | ADR 0022 |
+
 ## Delta to module-level docs
 
 The slice rule of the parallel run forbids edits outside this folder, the plan, the review records, ADR 0022, and the S7 PRD row. The `ARC` records step applies each change below after S7 merges. Other slices may change the same sections: merge the deltas by hand.
@@ -300,7 +330,10 @@ The slice rule of the parallel run forbids edits outside this folder, the plan, 
 | 5 | `docs/modules/ticket/dashboard/README.md` (S12) | Non-goals, BR2 | Name the S7 cards above the S12 cards (BR10). Merge the folders `summary/` and `dashboard/` if `ARC` decides so |
 | 6 | `docs/modules/ticket/ui.md`, `assignment/ui.md`, `work/ui.md` | Menu | Each entry names its counter rule (BR2, BR3, BR4) |
 
-`feature-design` adds rows for `api.md`, `data.md`, and `docs/architecture/README.md` (ADR 0022).
+| 7 | `docs/architecture/README.md` | ADR index | Add the row "0022 Menu counters and the resolution-time read" (Proposed, then Accepted at the start bundle) |
+| 8 | `docs/modules/ticket/api.md` | Endpoints intro | Add one line: the S7 reads live under `/api/app/tickets/counters` and `/api/app/tickets/dashboard/` ([`summary/api.md`](summary/api.md)) and mount before `/:number` |
+| 9 | `docs/modules/ticket/data.md` | Models, row `Ticket` | Add the index `(resolved_at)` |
+| 10 | `apps/api/docs/DATABASE.md` | `tickets` indexes | Add `(resolved_at)` (a BE task of the plan) |
 
 ## Ready
 
@@ -324,6 +357,24 @@ Questions for `ARC` (design tasks, not user questions):
 3. Decide how the service reads the waiting periods (BR15) and the first assignment (S12 ADR 0020 decision 5).
 4. Decide the indexes for the counters and for the 30-day read of `resolved_at`.
 5. Record the dependency on the S6 facts and on the S12 page as checks at the contract lock.
+
+
+### ARC design note (2026-12-16, `ARC` Mikael, `feature-design` step 6 part B)
+
+Files: `api.md`, `data.md`, `flow.md`, `SOP decisions`, the `Delta to module-level docs` rows 7 to 10, this note, and ADR 0022. The endpoint cells of `ui.md` stand as `SA` wrote them. The DESIGN review (step 7) and the plan are next.
+
+Approach: one counter read with three fixed keys whose scope comes from the session, and four small card reads under the S12 prefix, all computed at the request with one server `now`. The waiting time comes from the S6 history pairs. One index migration.
+
+Self-review of part B, run on the files at this commit:
+
+- [x] Permission keys (none), delete strategy (none), and contract compatibility (additive) are decided (`SOP decisions`).
+- [x] The Consumer rule holds. Each of the five endpoints names its `ui.md` consumer. Every `ui.md` data name (`my_tickets`, `worklist`, `assignment_queue`, `items`, `status`, `priority`, `category`, `name`, `is_active`, `count`, `total`, `overall`, `by_priority`, `average_minutes`, `ticket_count`, `generated_at`) has its source in [api.md](api.md).
+- [x] `SOP decisions` lists every choice with its rule ID.
+- [x] The design part of the `module-documentation` checklist: every file the change needs exists; each item has a status; no Zod fields or column types are copied; the Permission matrix has no empty cell; `data.md` has the `Normalization` table and the `Reference check`; the `Abuse cases` table exists.
+- [x] L137: no invariant is added, so no fixture or script can break.
+- [x] L062: the module docs name rules and contracts. The lock steps and the test list belong to the plan.
+
+Open items for the plan (not user questions): the checks of [flow.md](flow.md) → Contract lock check at T4; one `EXPLAIN` per read; the agreement test of the counter conditions and the sidebar gates; `holdsItStaffKey` from the S6 `be` track or a copy at the same path; the update of `apps/api/docs/DATABASE.md` and the Postman collection.
 
 ## Open questions
 
