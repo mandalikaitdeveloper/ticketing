@@ -1,8 +1,6 @@
 # 0014 Attachment storage and delivery
 
-Status: Proposed (2026-12-16, design of slice S3, `docs/modules/ticket/reply/`). It becomes Accepted
-at the start bundle of the S3 plan. Builds on 0013 (ticket change contract) and on the rules S06,
-S19, S22, D03, J02, and J09 of `.agents/skills/backend-dev-flow/references/rules.md`.
+Status: Accepted (2026-12-16, start bundle of the plan `docs/plans/2026-12-16-ticket-reply-attachment.md`).
 
 ## Context
 

@@ -123,13 +123,13 @@ Show these items to the user in the start bundle, together with the module docs,
 
 ## Execution Context
 
-- Plan approved: PENDING
-- Execution mode: PENDING
+- Plan approved: user, 2026-12-16 (start bundle, flow §5): module docs, ADR 0014-attachment-storage-and-delivery.md, and this plan, with every ASSUMPTION row and the start bundle notes
+- Execution mode: 1 (Full execution), user choice at the start bundle. Run scope: the ARC contract tasks T4–T6, then stop at the T6 hand-off
 - Transport: cli
 - Orchestrator: claude:claude-opus-5-5 (this session)
 - Doc author: SA = Mikael (claude:claude-sonnet-5-5 worker), ARC = Mikael (claude:claude-sonnet-5-5 worker)
 - Doc reviewer: codex:gpt-6-luna, effort medium (user choice 2026-12-16, from the S3 PLAN review on; the DESIGN review ran at effort low)
-- Main executor (contract, ARC): PENDING (asked in the start bundle; the S2 roster answer was claude:claude-sonnet-5-5 subagent)
+- Main executor (contract, ARC): Mikael (claude:claude-sonnet-5-5 subagent), user answer at the start bundle 2026-12-16
 - Parallel executors: be = PENDING (BE holder Mikael); fe = PENDING (FE holder Kujangga)
 - Code reviewer: PENDING
 - Review cap: 5
@@ -185,3 +185,5 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | review PLAN r1 | – | codex:gpt-6-luna medium | c42322b | codex exec -s read-only | 0 | REVISE, 2 high: ARC executor set PENDING; Depends chains T10 → T11, T36 → T37 (T14–T17 already chained), fixed in 04878dd |
 | review PLAN r2 | – | codex:gpt-6-luna medium | 513b939 | codex exec -s read-only | 0 | REVISE, 1 medium accepted (409 precedence with an invalid file), fixed in 44ab94a |
 | review PLAN r3 | – | codex:gpt-6-luna medium | b2b0a7b | codex exec -s read-only | 0 | APPROVED, no finding |
+| start bundle | – | user | 8fb2bae | start bundle (AskUserQuestion) | – | Approved: module docs, ADR, plan; mode 1; ARC executor claude:claude-sonnet-5-5 subagent; contract databases approved; lock order S2 → S3 → S5; be, fe, code reviewer, finish stay PENDING |
+| github-tracking | – | claude:claude-opus-5-5 | 8fb2bae | `gh.ts issue create` (docs #68); issue bodies edited; `issue tick` | 0 | Checklists in #14, #15, #16, #17, #18, #68; T1–T3 and T5 ticked |
