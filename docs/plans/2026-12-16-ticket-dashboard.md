@@ -133,7 +133,7 @@ Show these items to the user in the start bundle, together with the module docs,
 - Positions: SA=Mikael; ARC=Mikael; BE=Mikael; FE=Kujangga; QA=Ragel Listiyono
 - Run scope: the start bundle approves the whole plan and the mode. This run executes T4–T6 and stops at the T6 hand-off. BE, FE, ARC records, and QA are separate runs, each blocked until its PENDING executor is answered (flow §5 → Executor rule)
 - QA report: docs/qa/<YYYY-MM-DD>-ticket-dashboard.md — black box AC1 to AC32, white box BR1 to BR19
-- Base commit: PENDING (N1); Contract SHA: PENDING; Fork SHA: PENDING
+- Base commit: 4fd1a0e (the lock-check commit after the rebase onto `origin/feature/s11-integration` 3ed4b81, N1); Contract SHA: PENDING; Fork SHA: PENDING
 - Environment per track: contract = dev DB `ticketing_ticket_dashboard_contract`, test DB `ticketing_ticket_dashboard_contract_test` (createdb approved by the user at the start bundle); no Redis-flushing test (L105). `be` and `fe`: PENDING; `be` needs a Redis instance before its first test (N8)
 
 ## GitHub
@@ -161,3 +161,4 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | review PLAN r2 | – | agy:gemini-4-neon-medium | 6a93c04 | agy --mode plan --sandbox | 0 | APPROVED, no finding (`docs/reviews/2026-12-16-ticket-dashboard-plan-r2.md`) |
 | start bundle | – | user | d14e1b4 | start bundle (AskUserQuestion) | – | Approved: module docs, ADR 0022, plan, A1–A4; mode 1; ARC executor claude:claude-sonnet-5-5 subagent; contract databases approved; be, fe, code reviewer, finish stay PENDING |
 | github-tracking | – | claude:claude-opus-5-5 | d14e1b4 | `gh issue edit` #33–#37 (task checklists; T1–T3 and T5 checked); `gh.ts issue create` (docs #86) | 0 | Milestone #7; issues #33 discovery, #34 contract, #35 be, #36 fe, #37 qa, #86 docs |
+| rebase on S11 | – | claude:claude-opus-5-5 | 11393df → 4fd1a0e | `git rebase origin/feature/s11-integration` (coordinator reply msg_c1c738db3fa9) | 0 | No conflict; base 3ed4b81 holds S1, S2, S3, S5, S9, S8, S6, S12, S11; branch renamed to `feature/ticket-dashboard-arc` (N12); lock checks 1–4 pass (flow.md → Contract lock check) |
