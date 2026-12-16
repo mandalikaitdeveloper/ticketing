@@ -180,5 +180,5 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | review DESIGN r16 | – | codex:gpt-6-luna low | 1054056 | codex exec -s read-only | 0 | REVISE, 1 medium accepted as wording (`parseBody` buffering); fixed in 3a09be4 |
 | review DESIGN r17 | – | codex:gpt-6-luna low | df89145 | codex exec -s read-only | 0 | REVISE, 1 medium accepted (the 15-minute run resumes a saved sweep cursor); fixed in 63c7575 |
 | review DESIGN r18 | – | codex:gpt-6-luna low | 303864c | codex exec -s read-only | 0 | APPROVED, no finding; DESIGN review closes (cb76f0c) |
-| plan | – | claude:claude-sonnet-5-5 | cb76f0c → plan commit | check:workflow; design-board render | 0 | 39 tasks (T1–T39), notes N1–N14; board `.design-board/reply.html` |
-| self-review ARC | – | claude:claude-sonnet-5-5 | cb76f0c → plan commit | feature-plan checklist | 0 | pass, 12 of 12 items; every AC of AC1 to AC66 maps to a Verification (L007); L024, L062, L085, L091, L105, L115, L120, L121, L137, L161 checked; broken callers listed in N3 |
+| plan | – | claude:claude-sonnet-5-5 | cb76f0c → ba8fbc2 | check:workflow; design-board render | 0 | 39 tasks (T1–T39), notes N1–N14; board `.design-board/reply.html` |
+| self-review ARC | – | claude:claude-sonnet-5-5 | cb76f0c → ba8fbc2 | feature-plan checklist | 0 | pass, 12 of 12 items; every AC of AC1 to AC66 maps to a Verification (L007); L024, L062, L085, L091, L105, L115, L120, L121, L137, L161 checked; broken callers listed in N3 |
