@@ -1,6 +1,6 @@
 # Review: ticket-reply-attachment — PLAN r1
 
-Reviewed commit: `c42322b` · Reviewer: Codex CLI 0.172.0, model `gpt-6-luna`, effort `low` (user choice), `codex exec -s read-only`
+Reviewed commit: `c42322b` · Reviewer: Codex CLI 0.172.0, model `gpt-6-luna`, effort `medium` (user choice 2026-12-16), `codex exec -s read-only`
 Author: Claude Code docs workers (`claude-sonnet-5-5`), orchestrator `claude-opus-5-5` · Prompt: `/tmp/ticket-reply-attachment/review/plan-r1.codex.spec.txt`
 
 ## Reviewer reply (verbatim)
