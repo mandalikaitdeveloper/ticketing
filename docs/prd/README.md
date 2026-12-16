@@ -75,7 +75,7 @@ regression (FRM-IT-03 §XXV).
 
 | Slice | Plan topic (milestone) | Scope (FRM-IT-03 features) | Transitions | Depends | Open decisions |
 |---|---|---|---|---|---|
-| S1 | `ticket-roles-department` ([#1](https://github.com/mikaeladityan/ticketing/milestone/1)) | Requester, IT Staff, and IT Admin keys and the manifest; user directory; departments from `erp_division`, display name by IT Admin (F-01, F-27 without head and backup); initial categories | – | – | D2 division to department |
+| S1 | `ticket-roles-department` ([#1](https://github.com/mikaeladityan/ticketing/milestone/1)) | Requester, IT Staff, and IT Admin keys and the manifest; user directory; departments from `erp_division`, display name by IT Admin (F-01, F-27 without head and backup); initial categories | – | – | – (D1, D2, D10 decided: `docs/modules/department/README.md` → Clarifications) |
 | S2 | `ticket-request` ([#2](https://github.com/mikaeladityan/ticketing/milestone/2)) | Create, list, detail with history, and cancel for tickets of all four request types; status validator; optimistic version (F-02, F-03 without attachments, F-04, F-05, F-07) | T1 (all types → `new`), T4 | S1 | D10 list mode |
 | S3 | `ticket-reply-attachment` ([#3](https://github.com/mikaeladityan/ticketing/milestone/3)) | Replies with sender identity; attachments on create and reply (F-06, NF-04) | – | S2 | D8 storage location |
 | S4 | `ticket-approval` ([#4](https://github.com/mikaeladityan/ticketing/milestone/4), closed) | Removed 2026-12-16: no approval step (user decision, `docs/modules/department/README.md` → Clarifications Q11). Access and Project tickets go straight to `new` | – | – | – |
