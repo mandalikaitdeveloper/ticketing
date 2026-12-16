@@ -93,7 +93,7 @@ Conflicts with S1, S2, S3, or S5 decisions: none.
 | BR1 | Only the derived role IT Admin reads the settings list and changes a category. An `is_system` account has the same access. The IT Staff and the Requester get 403 on these settings. The S2 options read keeps its own gate. | FRM-IT-03 §XIV; S1 BR14; S5 BR1; OWASP API5 | guard | clear |
 | BR2 | The IT Admin adds a category with a name and an optional order number. A new category is active. | FRM-IT-03 §V, §XVII; user Q7 | shared schema + service | clear |
 | BR3 | A name has 1 to 100 characters after the spaces at both ends are removed. It is unique among all categories, active and inactive, without regard to case. | S1 `data.md` (unique `lower(name)`, not blank, `VarChar(100)`) | shared schema + DB | clear |
-| BR4 | The order number is a whole number from 1 to 999. Without a number, a new category gets the highest current number plus 1. Two categories may have the same number. The form options and the settings list order by the number, then by the name. | user Q7; S2 `api.md:47` | shared schema + service | assumption (A1) |
+| BR4 | The order number is a whole number from 1 to 999. Without a number, a new category gets the highest current number plus 1, or 999 when the highest is 999. Two categories may have the same number. The form options and the settings list order by the number, then by the name. | user Q7; S2 `api.md:47` | shared schema + service | assumption (A1) |
 | BR5 | The IT Admin renames a category and changes its order number, whether it is active or inactive. Every ticket shows the current name. A history row keeps the name of its time. | user Q5; FRM-IT-03 §XVII | service | clear |
 | BR6 | The IT Admin deactivates an active category, unless it is the last active category. An inactive category leaves the options of the create form, of the edit form (except as the current category of the ticket), and of the change type dialog. Tickets that use it keep it. | user Q6; FRM-IT-03 §V, PG-04; S2 A7; S5 BR14 | service | clear |
 | BR7 | The IT Admin reactivates an inactive category. It returns to the form options at its order number. | user Q6 | service | clear |
@@ -158,7 +158,7 @@ Written by `ARC`, 2026-12-16. Each row names the rule ID of the choice.
 | Order range | CHECK `categories_sort_order_range` 1 to 999; the S1 default 0 becomes 1 | D13 | [data.md](data.md) → Models |
 | Set rules | At most 100 rows and at least one active row: a transaction-scoped advisory lock on add and deactivate, with a count inside. Documented exception to D13 (no set constraint) | D13, D14 | [flow.md](flow.md) → Set lock |
 | Name uniqueness | The S1 index `lower(name)`; P2002 → 409 `CATEGORY_NAME_TAKEN` with the field | D13 | [data.md](data.md) → Data rules |
-| Default order | Highest number plus 1, capped at 999, read inside the add lock | BR4 | [flow.md](flow.md) → Set lock |
+| Default order | Highest number plus 1, read inside the add lock. At 999 the new category gets 999 (equal numbers allowed) | BR4 | [flow.md](flow.md) → Set lock |
 | No-op change | Same values, a repeat deactivate, or a repeat activate → 200 with the item, no write, no log (A2) | D12 (S5 "No-op change") | [flow.md](flow.md) |
 | Idempotency | No `idempotency_key`. A repeat add gets 409 on the name | S11 | [api.md](api.md) |
 | S2 options read | Unchanged. It already filters by the flag and orders by the number | H06 | [flow.md](flow.md) → Effect on the form options |

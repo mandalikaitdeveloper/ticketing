@@ -60,7 +60,7 @@ Table @table
 |---|---|---|---|---|
 | Title and description | fixed text "Hari Libur" and "Hari libur tidak dihitung sebagai hari kerja. Perubahan berlaku untuk usulan berikutnya. Target tiket yang sudah ada tidak berubah." | – | IT Admin | AC14 |
 | Tambah Hari Libur (primary, header) | – | → add dialog | IT Admin | AC3, AC4 |
-| Warning (`Alert`, warning) | one line per year in `missing_years`: "Hari libur tahun <year> belum diisi. Isi sebelum tahun itu dimulai." for the next year; "Hari libur tahun <year> belum diisi." for the current year. Hidden when the list is empty | load → `GET /api/app/holidays?year` (same request as the table) | IT Admin | AC21, AC22 |
+| Warning (`Alert`, warning) | one line per year in `missing_years`: "Hari libur tahun <year> belum diisi. Isi sebelum tahun itu dimulai." for the next year; "Hari libur tahun <year> belum diisi." for the current year. It shows for every year in `missing_years`, whatever year the Tahun select shows. Hidden when `missing_years` is empty | load → `GET /api/app/holidays?year` (same request as the table) | IT Admin | AC21, AC22 |
 | Tahun (select) | the options `years`, the selected `year`. Default: the current year that the server sends | filter → `GET /api/app/holidays?year` | IT Admin | AC20 |
 | Table toolbar | count of holidays in the year (the length of `items`); "Muat ulang" | reload → same request | IT Admin | AC20 |
 | Row: Tanggal (first data column, bold) | `date`, shown as "Jumat, 25 Des 2026" (weekday and date, Indonesian). The text "(akhir pekan)" follows a Saturday or a Sunday | – | IT Admin | AC11, AC20 |
@@ -169,7 +169,7 @@ Success toasts: "<n> hari libur ditambahkan", "Nama hari libur disimpan", "Hari 
 | holiday list | `TableSkeleton` in the table region only; the Tahun select stays usable | headline "Belum ada hari libur tahun <year>"; text "Tambahkan hari libur nasional, cuti bersama, dan cuti perusahaan."; action "Tambah Hari Libur" (secondary) | headline "Hari libur tidak dapat dimuat"; action "Coba lagi" | the standard 403 page; the menu hides the entry |
 | add, rename, delete | the button shows its busy text and stays busy | – | field message or toast (see Forms) | – |
 
-The list has one filter with a value always set, so the "search finds nothing" and "set a filter first" cases do not occur. The empty state of a year replaces the warning for that same year.
+The list has one filter with a value always set, so the "search finds nothing" and "set a filter first" cases do not occur. The warning and the empty state are independent: the warning follows `missing_years`, and the empty state follows the items of the selected year. Both may show at once.
 
 ## Build notes for the plan
 

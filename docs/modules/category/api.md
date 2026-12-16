@@ -34,7 +34,7 @@ Why two action endpoints and not `is_active` in the PATCH: deactivate has its ow
 
 - Every request schema is strict. An unknown key gives 422 (AB2). `is_active` in a PATCH body is an unknown key.
 - `name` is 1 to 100 characters after trim (BR3). The name order of BR4 is the database order of `name` (`ORDER BY sort_order, name`), as in the S2 options read.
-- `sort_order` is a whole number from 1 to 999 (BR4, A1). Without it, the service sets the highest current number plus 1, capped at 999.
+- `sort_order` is a whole number from 1 to 999 (BR4, A1). Without it, the service sets the highest current number plus 1. When the highest number is 999, the new category gets 999 too: equal numbers are allowed, and the name orders them (BR4).
 - `limit` lets the web hide "Tambah Kategori" at 100 without a copy of the number (FA01).
 - The param `id` is a UUID (`z.guid()` as the S2 `category_id`). A malformed id gives 422, an unknown id gives 404 (AB6).
 - A deactivate of an inactive category, and an activate of an active one, answer 200 with the item and write nothing (A2, AC16).

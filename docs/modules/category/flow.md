@@ -34,7 +34,7 @@ Two writes can break a rule over the set: add (BR8, at most 100) and deactivate 
 
 | Write | Inside the lock, in this order |
 |---|---|
-| add | 1. count all rows; 100 or more → 409 `CATEGORY_LIMIT_REACHED`. 2. without `sort_order`, read the highest number and add 1, capped at 999. 3. insert. P2002 on the name index → 409 `CATEGORY_NAME_TAKEN` |
+| add | 1. count all rows; 100 or more → 409 `CATEGORY_LIMIT_REACHED`. 2. without `sort_order`, read the highest number and add 1; when the highest is 999, use 999 (equal numbers are allowed, BR4). 3. insert. P2002 on the name index → 409 `CATEGORY_NAME_TAKEN` |
 | deactivate | 1. read the row by id; none → 404. 2. already inactive → answer the row, no write (A2). 3. count the active rows; 1 → 409 `CATEGORY_LAST_ACTIVE`. 4. update `is_active = false` |
 
 Two adds at 99 rows, or two deactivations of the last two active rows, run one after the other. The second sees the first one's commit and gets 409 (AC14, AC17). Rename, reorder, and activate take no lock: the name index guards the name, and an activate can break no set rule.
