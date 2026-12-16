@@ -48,7 +48,10 @@ and 10). The client code of Ticketing is `ticketing`.
 9. Isolation from DRP on one host: Ticketing uses its own Redis database index (development and
    test) and its own `PASETO_LOCAL_KEY`. Keys without the BullMQ prefix
    (`session:active:<id>`, `integration:auth-registry:<gen>`) are isolated by the index, because
-   BullMQ refuses an ioredis `keyPrefix`.
+   BullMQ refuses an ioredis `keyPrefix`. `REDIS_DB` has no default, so a missing value stops
+   the start instead of falling back to index 0. DRP and Ticketing must use different indexes.
+   Each kept catalog leaf gets a `group` (`Log Aktivitas`, `Integrasi`), because ERP requires it
+   in the manifest.
 
 ```mermaid
 flowchart LR
@@ -59,7 +62,7 @@ flowchart LR
   subgraph T["Ticketing monorepo"]
     WEB["@ticketing/web<br/>TanStack Start"]
     API["@ticketing/api<br/>Hono + Prisma"]
-    SH["@ticketing/shared<br/>Zod contract + PERMISSIONS.TICKETING"]
+    SH["@ticketing/shared<br/>Zod contract + PERMISSIONS.ticketing"]
     WK["worker<br/>BullMQ prefix ticketing"]
   end
   PG[("PostgreSQL<br/>ticketing")]
