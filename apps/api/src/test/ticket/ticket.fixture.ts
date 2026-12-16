@@ -7,9 +7,16 @@ import type { RequestTicketCreateDTO } from "../../modules/application/ticket/ti
 
 export type TestPerson = { person: Person; sub: string };
 
-type PersonOptions = { name?: string; departmentSlug?: string | null };
+type RoleKeys = { requester?: boolean; it_staff?: boolean; it_admin?: boolean };
+type PersonOptions = { name?: string; departmentSlug?: string | null; keys?: RoleKeys; isSystem?: boolean };
 
-/** A person row as the login would write it. `departmentSlug` makes (or reuses) a department with that slug. */
+/** The IT Staff, as the picker of S1 lists them: the key held at the last login (S1 BR7). */
+export const staffKeys: RoleKeys = { it_staff: true };
+
+/**
+ * A person row as the login would write it. `departmentSlug` makes (or reuses) a department with that slug.
+ * `keys` sets the role-key flags (default: the Requester key only). `isSystem` marks an `is_system` account.
+ */
 export async function createPerson(prefix: string, label: string, options: PersonOptions = {}): Promise<TestPerson> {
     const sub = `${prefix}${label}-${crypto.randomUUID()}`;
     const department = options.departmentSlug
@@ -17,8 +24,11 @@ export async function createPerson(prefix: string, label: string, options: Perso
         : null;
     const person = await prisma.person.create({
         data: {
-            sub, email: `${sub}@test.local`, name: options.name ?? label, is_system: false, department_id: department?.id ?? null,
-            holds_requester_key: true, holds_it_staff_key: false, holds_it_admin_key: false, last_login_at: new Date(),
+            sub, email: `${sub}@test.local`, name: options.name ?? label, is_system: options.isSystem ?? false, department_id: department?.id ?? null,
+            holds_requester_key: options.keys?.requester ?? (options.keys === undefined),
+            holds_it_staff_key: options.keys?.it_staff ?? false,
+            holds_it_admin_key: options.keys?.it_admin ?? false,
+            last_login_at: new Date(),
         },
     });
     return { person, sub };
@@ -114,6 +124,29 @@ export async function lockWaiters(): Promise<number> {
         SELECT COUNT(*)::int AS waiting FROM pg_stat_activity
         WHERE datname = current_database() AND wait_event_type = 'Lock'`;
     return row?.waiting ?? 0;
+}
+
+/**
+ * A deterministic race (L036): hold the row lock of one ticket, start the callers, wait until `waiters` sessions wait for
+ * the lock, then release. Every caller reaches the lock before any of them can commit, so a missing lock or version check fails the test.
+ */
+export async function raceOnHeldLock(number: number, waiters: number, start: () => Promise<unknown>[]): Promise<PromiseSettledResult<unknown>[]> {
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    let taken!: () => void;
+    const lockTaken = new Promise<void>((resolve) => { taken = resolve; });
+    const holder = prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT number FROM tickets WHERE number = ${number} FOR UPDATE`;
+        taken();
+        await released;
+    }, { timeout: 20_000 });
+    await lockTaken;
+    const calls = start().map((call): Promise<PromiseSettledResult<unknown>> =>
+        call.then((value) => ({ status: "fulfilled", value }), (reason: unknown) => ({ status: "rejected", reason })));
+    await waitUntil(async () => (await lockWaiters()) >= waiters);
+    release();
+    await holder;
+    return Promise.all(calls);
 }
 
 export async function waitUntil(done: () => Promise<boolean>): Promise<void> {
