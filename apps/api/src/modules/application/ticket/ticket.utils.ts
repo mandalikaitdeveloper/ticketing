@@ -1,6 +1,6 @@
-import { createHash } from "node:crypto";
 import type { TicketStatusDTO, TicketTypeDTO } from "@ticketing/shared/enums";
 import { ConflictError } from "../../../lib/errors.js";
+import { requestHash, type FileHashPart } from "../../../lib/idempotency.js";
 
 /**
  * The status validator of the ticket (ADR 0013 decision 1, flow.md → Validator).
@@ -47,10 +47,12 @@ export type CreateHashFields = {
 };
 
 /**
- * SHA-256 of the four fields of a create request after trim, in a fixed key order (BR26, A2).
- * The idempotency key is not part of the hash. JSON keeps the boundary between two fields unambiguous.
+ * SHA-256 of the four fields of a create request after trim, in a fixed order (BR26, A2), and the file list in order
+ * (ADR 0013 decision 4, N2). The idempotency key is not part of the hash. The generic part lives in `lib/idempotency.ts`.
+ * A create with no file adds no part, so its digest is the S2 digest.
  */
-export function createRequestHash(fields: CreateHashFields): string {
-    const canonical = JSON.stringify([fields.title.trim(), fields.type, fields.category_id.toLowerCase(), fields.description.trim()]);
-    return createHash("sha256").update(canonical).digest("hex");
+export function createRequestHash(fields: CreateHashFields, files: readonly FileHashPart[] = []): string {
+    const parts: unknown[] = [fields.title.trim(), fields.type, fields.category_id.toLowerCase(), fields.description.trim()];
+    if (files.length > 0) parts.push(files);
+    return requestHash(parts);
 }

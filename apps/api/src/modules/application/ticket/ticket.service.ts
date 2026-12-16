@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "../../../config/prisma.js";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../../lib/errors.js";
+import { decideReplay } from "../../../lib/idempotency.js";
 import { isPrismaUniqueErrorOn } from "../../../lib/prisma-errors.js";
 import { GetPagination } from "../../../lib/utils/pagination.js";
 import type {
@@ -105,8 +106,9 @@ async function findReplay(requesterId: string, key: string, hash: string): Promi
         where: { requester_id_idempotency_key: { requester_id: requesterId, idempotency_key: key } },
         select: { ...DETAIL_SELECT, request_hash: true },
     });
-    if (!found) return null;
-    if (found.request_hash !== hash) {
+    const decision = decideReplay(found, hash);
+    if (!found || decision === "none") return null;
+    if (decision === "conflict") {
         throw new ConflictError("Kunci idempotensi sudah dipakai untuk permintaan lain", "IDEMPOTENCY_CONFLICT");
     }
     return { ...toTicketDetail(found), replayed: true };

@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { TICKET_STATUS } from "@ticketing/shared/enums";
+import { fileHashPart } from "../../lib/idempotency.js";
 import { allowedActions, createRequestHash, transition } from "../../modules/application/ticket/ticket.utils.js";
 
 const OTHER_STATUSES = TICKET_STATUS.filter((status) => status !== "new");
@@ -80,5 +82,30 @@ describe("createRequestHash (BR26, A2)", () => {
         const a = createRequestHash({ ...fields, title: "ab", description: "c" });
         const b = createRequestHash({ ...fields, title: "a", description: "bc" });
         expect(a).not.toBe(b);
+    });
+
+    describe("with files (S3 N2: the create is multipart)", () => {
+        const file = (name: string, content: string) => fileHashPart(name, new TextEncoder().encode(content));
+
+        test("a create with no file keeps the S2 digest", () => {
+            const s2Digest = createHash("sha256")
+                .update(JSON.stringify([fields.title, fields.type, fields.category_id, fields.description]))
+                .digest("hex");
+
+            expect(createRequestHash(fields)).toBe(s2Digest);
+            expect(createRequestHash(fields, [])).toBe(s2Digest);
+        });
+
+        test("differs from the hash with no file, and for one changed name, size, content, or order", () => {
+            const files = [file("a.txt", "hello"), file("b.txt", "world")];
+            const hash = createRequestHash(fields, files);
+
+            expect(hash).not.toBe(createRequestHash(fields));
+            expect(createRequestHash(fields, [...files].reverse())).not.toBe(hash);
+            expect(createRequestHash(fields, [file("c.txt", "hello"), files[1]!])).not.toBe(hash);
+            expect(createRequestHash(fields, [file("a.txt", "hellO"), files[1]!])).not.toBe(hash);
+            expect(createRequestHash(fields, [files[0]!])).not.toBe(hash);
+            expect(createRequestHash(fields, files)).toBe(hash);
+        });
     });
 });
