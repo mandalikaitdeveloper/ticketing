@@ -223,6 +223,8 @@ enum TicketChangeType {
   resolved
   reopened
   closed
+  priority_dropped
+  closed_no_response
 }
 
 enum TicketAttachmentKind {
@@ -264,6 +266,9 @@ enum NotificationType {
   ticket_resolved
   ticket_reopened
   ticket_closed
+  priority_reminder
+  priority_dropped
+  ticket_closed_no_response
 }
 
 enum NotificationAudience {
@@ -279,27 +284,32 @@ enum NotificationAudience {
 /// Hand SQL (migration ticket_assignment): CHECK tickets_assignment_complete
 /// (num_nulls(assignee_id, priority, target_at) IN (0, 3)).
 /// Hand SQL (migration ticket_work_close): CHECK tickets_waiting_since_status, tickets_resolved_pair, tickets_resolved_status, tickets_close_after_resolve.
+/// Hand SQL (migration ticket_waiting_automation): CHECK tickets_wait_schedule_status, tickets_drop_pair, tickets_reminder_before_drop, tickets_drop_priority.
 model Ticket {
-  number             Int             @id @default(autoincrement())
-  requester_id       String
-  department_id      String?
-  category_id        String
-  assignee_id        String?
-  type               TicketType
-  title              String          @db.VarChar(120)
-  description        String          @db.VarChar(4000)
-  status             TicketStatus    @default(new)
-  priority           TicketPriority?
-  target_at          DateTime?
-  waiting_since      DateTime?
-  resolved_at        DateTime?
-  close_allowed_at   DateTime?
-  first_responded_at DateTime?
-  version            Int             @default(1)
-  idempotency_key    String          @db.Uuid
-  request_hash       String          @db.VarChar(64)
-  created_at         DateTime        @default(now())
-  updated_at         DateTime        @updatedAt
+  number                Int             @id @default(autoincrement())
+  requester_id          String
+  department_id         String?
+  category_id           String
+  assignee_id           String?
+  type                  TicketType
+  title                 String          @db.VarChar(120)
+  description           String          @db.VarChar(4000)
+  status                TicketStatus    @default(new)
+  priority              TicketPriority?
+  target_at             DateTime?
+  waiting_since         DateTime?
+  resolved_at           DateTime?
+  close_allowed_at      DateTime?
+  first_responded_at    DateTime?
+  priority_reminder_at  DateTime?
+  next_priority_drop_at DateTime?
+  no_response_close_at  DateTime?
+  wait_priority_dropped Boolean         @default(false)
+  version               Int             @default(1)
+  idempotency_key       String          @db.Uuid
+  request_hash          String          @db.VarChar(64)
+  created_at            DateTime        @default(now())
+  updated_at            DateTime        @updatedAt
 
   requester     Person             @relation("TicketRequester", fields: [requester_id], references: [id], onDelete: Restrict)
   assignee      Person?            @relation("TicketAssignee", fields: [assignee_id], references: [id], onDelete: Restrict)
@@ -317,24 +327,27 @@ model Ticket {
   @@index([assignee_id, status])
   @@index([status, number])
   @@index([status, target_at])
+  @@index([status, next_priority_drop_at])
+  @@index([status, priority_reminder_at])
   @@index([first_responded_at])
   @@index([resolved_at])
   @@map("tickets")
 }
 
 /// Hand SQL (migration ticket_request): CHECK ticket_changes_version_positive.
+/// Hand SQL (migration ticket_waiting_automation): CHECK ticket_changes_system_actor ((actor_id IS NULL) = (type::text = 'priority_dropped')).
 model TicketChange {
   id            Int              @id @default(autoincrement())
   ticket_number Int
   type          TicketChangeType
   version       Int
-  actor_id      String
+  actor_id      String?
   before        Json?
   after         Json
   created_at    DateTime         @default(now())
 
-  ticket Ticket @relation(fields: [ticket_number], references: [number], onDelete: Restrict)
-  actor  Person @relation(fields: [actor_id], references: [id], onDelete: Restrict)
+  ticket Ticket  @relation(fields: [ticket_number], references: [number], onDelete: Restrict)
+  actor  Person? @relation(fields: [actor_id], references: [id], onDelete: Restrict)
 
   @@unique([ticket_number, version])
   @@index([actor_id])

@@ -12,11 +12,11 @@ export const TICKET_OPEN_STATUSES = ["new", "in_progress", "waiting_requester"] 
 export const TICKET_LATE_STATUSES = ["new", "in_progress"] as const satisfies readonly (typeof TICKET_STATUS)[number][];
 export const TICKET_TYPE = ["incident", "service", "access", "project"] as const;
 export const TICKET_PRIORITY = ["high", "medium", "low"] as const;
-export const TICKET_CHANGE_TYPE = ["created", "edited", "cancelled", "replied", "reply_deleted", "attachment_deleted", "assigned", "reassigned", "rejected", "reclassified", "reprioritized", "started", "info_requested", "answered", "resolved", "reopened", "closed"] as const;
+export const TICKET_CHANGE_TYPE = ["created", "edited", "cancelled", "replied", "reply_deleted", "attachment_deleted", "assigned", "reassigned", "rejected", "reclassified", "reprioritized", "started", "info_requested", "answered", "resolved", "reopened", "closed", "priority_dropped", "closed_no_response"] as const;
 export const TICKET_ATTACHMENT_KIND = ["pdf", "jpg", "png", "txt"] as const;
 export const TICKET_SENDER_ROLE = ["requester", "it_staff", "it_admin"] as const;
 export const TICKET_REPLY_KIND = ["reply", "question", "solution", "explanation"] as const;
-export const NOTIFICATION_TYPE = ["ticket_created", "ticket_cancelled", "ticket_rejected", "ticket_assigned", "ticket_reassigned", "work_started", "info_requested", "requester_replied", "it_replied", "target_missed", "ticket_resolved", "ticket_reopened", "ticket_closed"] as const;
+export const NOTIFICATION_TYPE = ["ticket_created", "ticket_cancelled", "ticket_rejected", "ticket_assigned", "ticket_reassigned", "work_started", "info_requested", "requester_replied", "it_replied", "target_missed", "ticket_resolved", "ticket_reopened", "ticket_closed", "priority_reminder", "priority_dropped", "ticket_closed_no_response"] as const;
 export const NOTIFICATION_AUDIENCE = ["requester", "assignee", "previous_assignee", "it_admin"] as const;
 
 export const IntegrationClientStatusEnumSchema = z.enum(INTEGRATION_CLIENT_STATUS);
