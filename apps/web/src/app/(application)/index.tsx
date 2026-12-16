@@ -1,0 +1,32 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { usePageTitle } from "@/components/providers/page-title";
+import { brand } from "@/lib/brand";
+
+export const Route = createFileRoute("/(application)/")({
+    component: Dashboard,
+});
+
+function Dashboard() {
+    usePageTitle("Dashboard");
+    const today = new Date().toLocaleDateString("id-ID", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+    });
+
+    return (
+        <div className="flex w-full flex-col gap-6">
+            <div className="flex flex-col gap-1">
+                <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-primary">
+                    Ringkasan
+                </span>
+                <h1 className="text-2xl font-bold leading-tight tracking-tight text-foreground md:text-[28px]">
+                    Dashboard
+                </h1>
+                <p className="text-sm text-muted-foreground">
+                    Selamat datang di {brand.name} &middot; per {today}
+                </p>
+            </div>
+        </div>
+    );
+}

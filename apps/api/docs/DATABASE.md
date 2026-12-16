@@ -1,0 +1,85 @@
+# Database — DRP
+
+The source of truth is `apps/api/prisma/schema.prisma` and the baseline migration in
+`apps/api/prisma/migrations/`. This file is a short map. Details of the auth models are in
+[`docs/modules/auth/data.md`](../../../docs/modules/auth/data.md).
+
+Rules for the schema, the migrations, queries, and transactions: skill `backend-database`.
+
+## Global ERD
+
+```mermaid
+erDiagram
+    SSO_SESSION ||--o{ REFRESH_TOKEN : rotates
+    INTEGRATION_CLIENT ||--o{ INTEGRATION_API_KEY : holds
+    LOGGING_ACTIVITY {
+        int id PK
+        string email
+        enum activity
+        string description
+        datetime created_at
+    }
+    SSO_SESSION {
+        string id PK
+        string sub
+        string sid
+        string email
+        boolean is_system
+        string_array permissions
+        datetime expires_at
+        datetime ended_at
+    }
+    REFRESH_TOKEN {
+        string id PK
+        string jti UK
+        string session_id FK
+        datetime expires_at
+        datetime revoked_at
+    }
+    INTEGRATION_CLIENT {
+        string id PK
+        string code UK
+        string name
+        string_array scopes
+        enum status
+    }
+    INTEGRATION_API_KEY {
+        string id PK
+        string client_id FK
+        string key_prefix UK
+        string key_hash UK
+        datetime expires_at
+        datetime revoked_at
+    }
+```
+
+`LoggingActivity` has no foreign key. Its `email` column holds the ERP email of the actor.
+
+## Models
+
+| Prisma model (table) | Purpose | Module |
+|---|---|---|
+| `SsoSession` (`sso_sessions`) | One DRP session per SSO login, with a snapshot of the ID token claims | `auth` |
+| `RefreshToken` (`refresh_tokens`) | One row per issued refresh token; rotation by session | `auth` |
+| `LoggingActivity` (`logging_activities`) | Activity log of the app | `activity-log` |
+| `IntegrationClient` (`integration_clients`) | Server-to-server client | `integration-client` |
+| `IntegrationApiKey` (`integration_api_keys`) | API key of a client; only the SHA-256 hash is stored | `integration-client` |
+
+## Enums
+
+| Prisma enum | Values |
+|---|---|
+| `LogActivities` | `CREATE`, `UPDATE`, `DELETE`, `CLEAN`, `LOGIN`, `LOGOUT` |
+| `IntegrationClientStatus` | `ACTIVE`, `SUSPENDED` |
+| `SsoSessionEndReason` | `LOGOUT`, `BACKCHANNEL`, `REUSE` |
+
+`bun scripts/check-parity.ts --strict` fails when a Prisma enum and its `@drp/shared` list differ.
+
+## Conventions
+
+- Table and column names use `snake_case` (`@@map`).
+- DRP has no account table. ERP owns the person (ADR 0007).
+- Session rows and refresh token rows are deleted 30 days after the session ends or expires.
+  A BullMQ Job Scheduler does this daily at 02:00 WIB.
+- A new model starts in `schema.prisma` with a migration. Update this ERD in the same commit.
+- The baseline migration applies to an empty database only.

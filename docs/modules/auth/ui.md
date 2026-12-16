@@ -1,0 +1,150 @@
+# Auth (SSO session) — UI
+
+Design rules: `docs/DESIGN.md`. Feature code: `apps/web/src/features/auth/`, `apps/web/src/features/me/`.
+Routes: `apps/web/src/app/(auth)/`, `apps/web/src/app/(application)/index.tsx`,
+`apps/web/src/app/(application)/me/`. QA report: `docs/qa/<YYYY-MM-DD>-drp-foundation.md`.
+
+DRP has no login form. ERP-FLAMBOYAN shows the login (`api.md` → Login). The screens below are
+the DRP side of the SSO session, the dashboard, and the profile. The activity log and
+integration client screens keep their layout; only their permission keys change (plan, ADR 0007).
+
+## Screen flow
+
+```mermaid
+flowchart LR
+  any["Any DRP route, no session"] -->|"guard"| erp["ERP login / authorize (ERP web)"]
+  erp -->|"code"| cb["/api/auth/sso/callback"]
+  cb -->|"session started"| dash["/ Dashboard"]
+  cb -->|"refused or invalid"| err["/auth/sso-error"]
+  err -->|"Coba lagi"| erp
+  dash -->|"user menu: Profil"| me["/me Profil"]
+  me -->|"Kelola profil di ERP"| erpme["ERP profile (new tab)"]
+  dash -->|"user menu: Keluar"| erpout["ERP end-session"]
+  erpout -->|"post-logout redirect"| out["/auth/signed-out"]
+  out -->|"Masuk lagi"| erp
+```
+
+Entry point: every user enters through the guard. There are no local roles; ERP decides who may
+enter (plan BR13).
+
+## Screens
+
+| Route | Purpose | Read permission | Actions (permission) | Status |
+|---|---|---|---|---|
+| `/` (`app/(application)/index.tsx`) | Dashboard greeting | session | – | implemented |
+| `/me` (`app/(application)/me/index.tsx`) | Profile, read-only | session | open the ERP profile | implemented |
+| `/auth/signed-out` (`app/(auth)/signed-out.tsx`) | Message after logout | none | Masuk lagi | implemented |
+| `/auth/sso-error` (`app/(auth)/sso-error.tsx`) | Message after a refused or failed SSO login | none | Coba lagi | implemented |
+| Topbar user menu (`components/layout/`) | Identity and session actions | session | Profil, Buka ERP, Keluar | implemented |
+| `/login` | Removed; the router shows the not-found page | – | – | implemented |
+
+## Elements
+
+### Dashboard `/`
+
+Floorplan: initial page (one greeting, no list, no KPI; plan BR9). Task: every DRP user lands
+here after login, many times a day.
+
+```wireframe
+Sidebar @sidebar | Dashboard @primary
+Ringkasan @muted
+Dashboard
+Selamat datang di DRP · per 17 November 2026 @muted
+```
+
+| Element | Data shown (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Title block | `brand.name`, today's date (client clock) | – (no data request) | session | AC9, AC10 |
+| Greeting | session `name` from `GET /api/app/me` (already loaded by the shell) | – | session | AC10 |
+
+### Profile `/me`
+
+Floorplan: object page, display only (plan BR16). No edit control, no form.
+
+```wireframe
+Sidebar @sidebar | Profil @primary
+Header: name | Kelola profil di ERP @secondary
+Section Identitas: Nama | Email
+Section Jabatan: Divisi | Jabatan | Akses sistem @muted
+```
+
+| Element | Data shown (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Header | `name` | – | session | AC22 |
+| Identitas | `name`, `email` | `GET /api/app/me` | session | AC22 |
+| Jabatan | `division`, `position`, `is_system` (shown as "Akses sistem" only when true) | `GET /api/app/me` | session | AC16, AC22 |
+| Kelola profil di ERP | `erp_profile_url` (the ERP profile page `ERP_WEB_URL/me`) | open in a new tab (`rel="noopener noreferrer"`) | session | AC22 |
+
+### Topbar user menu
+
+| Element | Data shown (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Trigger | `name`, initials | – | session | – |
+| Profil | – | → `/me` | session | AC22 |
+| Buka ERP | `erp_web_url` | navigate in the same tab; hidden when the URL is not http or https | session | addendum T34 |
+| Keluar | – | `POST /api/auth/logout` → browser to `end_session_url` | session | AC24 |
+
+"Keluar" ends the session at once; it has no confirmation (no data loss, DS-M). The button shows
+a busy state until the browser leaves.
+
+### Signed out `/auth/signed-out`
+
+Floorplan: message page (centered card, no sidebar, `(auth)` layout).
+
+```wireframe
+Card: Anda sudah keluar
+Sesi DRP dan ERP Anda sudah berakhir. @muted
+Masuk lagi @primary
+```
+
+| Element | Data shown (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Masuk lagi | – | browser to `GET /api/auth/sso/login` | none | AC25 |
+
+### SSO error `/auth/sso-error`
+
+Floorplan: message page. The `reason` search param picks the text; an unknown value shows the
+generic text.
+
+```wireframe
+Card: Tidak bisa masuk ke DRP
+<text by reason> @muted
+Coba lagi @primary
+```
+
+| Element | Data shown (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Message | `reason`: `access_denied` → "Akun Anda tidak punya akses ke DRP. Hubungi admin ERP."; `invalid_request` → "Permintaan masuk tidak valid atau sudah kedaluwarsa. Coba lagi."; `provider_error` → "ERP tidak bisa dihubungi. Coba lagi beberapa saat lagi." | – | none | AC12, AC13, AC14, AC15, AC18 |
+| Coba lagi | – | browser to `GET /api/auth/sso/login` | none | AC12 |
+
+## Permission matrix
+
+DRP has no local roles. The columns are ERP Jabatan by the DRP keys they hold. An `is_system`
+Jabatan passes every check and is not listed.
+
+| Action (permission) | DRP user (`sso:drp:access` only) | Integration admin (`drp:integration:*`) | Auditor (`drp:activity-log:read`) |
+|---|---|---|---|
+| open Dashboard and Profil (session) | allow | allow | allow |
+| Keluar (session) | allow | allow | allow |
+| read activity log (`drp:activity-log:read`) | deny | deny | allow |
+| clean activity log (`drp:activity-log:clean`) | deny | deny | deny |
+| read integration clients (`drp:integration:read`) | deny | allow | deny |
+| manage integration clients and keys (`drp:integration:manage`) | deny | allow | deny |
+
+## List loading mode (user decision, FD04)
+
+No new list screen. The activity log and integration client lists keep their current mode.
+
+## Forms
+
+None. DRP has no profile form and no login form.
+
+## States
+
+| Screen | Loading | Empty | Error | No permission |
+|---|---|---|---|---|
+| Shell (guard) | full-page spinner while the refresh cookie bootstrap runs | – | refresh 401 → browser to `GET /api/auth/sso/login?return_to=<current path>` | – |
+| Dashboard | none (no request) | – | – | – |
+| Profil | skeleton of the two sections | – | `Alert` "Profil tidak bisa dimuat. Muat ulang halaman." | – |
+| Keluar | button busy | – | toast "Gagal keluar. Coba lagi." and the session stays | – |
+| Kept screens | unchanged | unchanged | unchanged | sidebar hides the menu; direct URL shows the standard 403 page |

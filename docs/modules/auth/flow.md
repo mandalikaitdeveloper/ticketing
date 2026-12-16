@@ -1,0 +1,100 @@
+# Auth (SSO session) — Flows
+
+## Session lifecycle
+
+```mermaid
+stateDiagram-v2
+    [*] --> active: SSO callback succeeds
+    active --> active: refresh (rotation)
+    active --> ended: Keluar (LOGOUT)
+    active --> ended: ERP logout token (BACKCHANNEL)
+    active --> ended: refresh token reuse (REUSE)
+    active --> expired: 12 h after login
+    ended --> [*]: cleanup after 30 days
+    expired --> [*]: cleanup after 30 days
+```
+
+| Transition | Who | Guard | Side effects | Status |
+|---|---|---|---|---|
+| → active | callback | `state` known and unused; ID token valid (plan BR11) | session row, refresh token row, refresh cookie, activity log `LOGIN` | implemented |
+| active → active | web (refresh) | session not ended, `expires_at` in the future, token not reused | new refresh token row, old one revoked | implemented |
+| active → ended (LOGOUT) | user | valid refresh cookie | `ended_at`, cookie cleared, activity log `LOGOUT`, browser to ERP end-session | implemented |
+| active → ended (BACKCHANNEL) | ERP | valid logout token (plan BR14) | every session of the `sid` (or `sub`) ended, activity log `LOGOUT` | implemented |
+| active → ended (REUSE) | system | a revoked refresh token is presented | the session ends | implemented |
+| active → expired | time | `expires_at` passed | none; the next refresh returns 401 | implemented |
+
+## Login
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant W as DRP web :4001
+    participant A as DRP API :4000
+    participant R as Redis
+    participant E as ERP (web + API)
+    U->>W: open a DRP route
+    W->>A: POST /api/auth/refresh (no cookie)
+    A-->>W: 401
+    W->>A: browser to GET /api/auth/sso/login?return_to=/path
+    A->>R: SET sso:login:<login id> {state, verifier, nonce, return_to} EX 600
+    A-->>U: 302 ERP authorize (code_challenge S256, state, nonce), Set-Cookie SSO-LOGIN=<login id> (Lax)
+    U->>E: login or reuse the ERP session; ERP checks sso:drp:access
+    E-->>U: 302 /api/auth/sso/callback?code&state (via the :4001 proxy)
+    U->>A: GET /api/auth/sso/callback (Cookie SSO-LOGIN)
+    A->>R: GETDEL sso:login:<login id>; compare state (every response clears SSO-LOGIN)
+    A->>E: POST token endpoint (client_secret_basic, code, verifier)
+    E-->>A: id_token
+    A->>A: verify signature (JWKS), iss, aud, exp, nonce; read claims
+    A->>A: create SsoSession + RefreshToken; logActivity LOGIN
+    A-->>U: 302 return_to, Set-Cookie DRP-REFRESH-TOKEN (httpOnly)
+    W->>A: POST /api/auth/refresh
+    A-->>W: access token (claims from the session)
+```
+
+## Logout (DRP and ERP)
+
+```mermaid
+sequenceDiagram
+    actor U as User
+    participant W as DRP web
+    participant A as DRP API
+    participant E as ERP
+    U->>W: Keluar
+    W->>A: POST /api/auth/logout (cookie)
+    A->>A: end session (LOGOUT), clear cookie, logActivity LOGOUT
+    A-->>W: { end_session_url }
+    W->>E: hidden form POST to the end-session endpoint (id_token_hint, post_logout_redirect_uri, state in the body)
+    E->>E: end the ERP session of the sid; queue back-channel logout tokens (ERP BR13)
+    E-->>U: 302 /auth/signed-out
+    E-)A: POST /api/auth/sso/backchannel-logout (session already ended: 200, no change)
+```
+
+## Back-channel logout (ERP → DRP)
+
+ERP posts `logout_token` (form field). DRP verifies the signature with the ERP JWKS, `iss`,
+`aud` (= `ERP_OIDC_CLIENT_ID`), `iat`, `exp`, the `events` claim
+`http://schemas.openid.net/event/backchannel-logout`, no `nonce`, and a `jti` that is new
+(`SET NX`). It ends every active session with that `sid`, or with that `sub` when the token has
+no `sid`. A token that matches no active session still answers 200.
+
+## Configuration
+
+| Env (`apps/api/src/config/env.ts`) | Default (development) | Use |
+|---|---|---|
+| `ERP_OIDC_ISSUER` | `http://localhost:3000/api/oidc` | discovery, `iss` check |
+| `ERP_OIDC_CLIENT_ID` | `drp` | `aud` check, token request |
+| `ERP_OIDC_CLIENT_SECRET` | – (required) | token request |
+| `ERP_OIDC_REDIRECT_URI` | `http://localhost:4001/api/auth/sso/callback` | authorize and token request |
+| `ERP_POST_LOGOUT_REDIRECT_URI` | `http://localhost:4001/auth/signed-out` | end-session URL |
+| `ERP_WEB_URL` | `http://localhost:3001` | `erp_profile_url` |
+| `SSO_SESSION_MAX_AGE_SEC` | 43,200 | session `expires_at` (plan BR19) |
+| `WEB_APP_URL` | `http://localhost:4001` | redirect target base after callback and on error |
+
+Production requires `https` for every URL above, as the ERP provider does.
+
+## Jobs and cross-module calls
+
+| Name | Queue (`src/config/queue.ts`) | Trigger | Lock / idempotency key | Retry | Status |
+|---|---|---|---|---|---|
+| session cleanup | `SESSION_CLEANUP` (renamed from `REFRESH_TOKEN_CLEANUP`) | Job Scheduler, fixed scheduler id `session-cleanup`, prefix `drp` (ADR 0009), `tz` `Asia/Jakarta`, daily 02:00 (J09) | idempotent delete by date (J03); Redis `SET NX` lock, released in `finally` | BullMQ default | implemented |
+| activity log write | existing `logActivity` | LOGIN, LOGOUT | – | – | kept |

@@ -1,0 +1,122 @@
+// prisma/schema.prisma
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum LogActivities {
+  CREATE
+  UPDATE
+  DELETE
+  CLEAN
+  LOGIN
+  LOGOUT
+}
+
+model LoggingActivity {
+  id          Int           @id @default(autoincrement())
+  email       String
+  activity    LogActivities
+  description String        @db.VarChar(255)
+  created_at  DateTime      @default(now())
+
+  @@index([email, activity])
+  @@index([created_at])
+  @@index([activity, created_at])
+  @@map("logging_activities")
+}
+
+enum IntegrationClientStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model IntegrationClient {
+  id          String                  @id @default(uuid())
+  code        String                  @unique @db.VarChar(40)
+  name        String                  @db.VarChar(100)
+  domain      String?                 @db.VarChar(255)
+  description String?
+  scopes      String[]
+  status      IntegrationClientStatus @default(ACTIVE)
+  created_by  String                  @db.VarChar(100)
+  updated_by  String?                 @db.VarChar(100)
+  created_at  DateTime                @default(now())
+  updated_at  DateTime                @updatedAt
+
+  api_keys IntegrationApiKey[]
+
+  @@index([status, name])
+  @@index([updated_at])
+  @@map("integration_clients")
+}
+
+model IntegrationApiKey {
+  id           String    @id @default(uuid())
+  client_id    String
+  key_prefix   String    @unique @db.VarChar(16)
+  key_hash     String    @unique @db.Char(64)
+  label        String    @db.VarChar(100)
+  expires_at   DateTime?
+  revoked_at   DateTime?
+  revoked_by   String?   @db.VarChar(100)
+  last_used_at DateTime?
+  last_used_ip String?   @db.VarChar(64)
+  created_by   String    @db.VarChar(100)
+  created_at   DateTime  @default(now())
+
+  client IntegrationClient @relation(fields: [client_id], references: [id], onDelete: Restrict)
+
+  @@index([client_id, revoked_at])
+  @@map("integration_api_keys")
+}
+
+enum SsoSessionEndReason {
+  LOGOUT
+  BACKCHANNEL
+  REUSE
+}
+
+model SsoSession {
+  id            String               @id @default(uuid())
+  sub           String               @db.VarChar(64)
+  sid           String               @db.VarChar(64)
+  email         String               @db.VarChar(100)
+  name          String               @db.VarChar(200)
+  is_system     Boolean
+  division      String?              @db.VarChar(100)
+  position      String?              @db.VarChar(100)
+  permissions   String[]
+  id_token      String               @db.Text
+  started_at    DateTime             @default(now())
+  expires_at    DateTime
+  ended_at      DateTime?
+  end_reason    SsoSessionEndReason?
+  refresh_tokens RefreshToken[]
+
+  @@index([sid])
+  @@index([sub])
+  @@index([expires_at])
+  @@map("sso_sessions")
+}
+
+model RefreshToken {
+  id             String     @id @default(cuid())
+  jti            String     @unique @db.VarChar(64)
+  session_id     String
+  session        SsoSession @relation(fields: [session_id], references: [id], onDelete: Cascade)
+  expires_at     DateTime
+  revoked_at     DateTime?
+  replaced_by_id String?
+  user_agent     String?    @db.VarChar(500)
+  ip             String?    @db.VarChar(45)
+  created_at     DateTime   @default(now())
+
+  @@index([session_id])
+  @@index([expires_at])
+  @@map("refresh_tokens")
+}

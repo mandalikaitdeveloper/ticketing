@@ -1,0 +1,120 @@
+# Auth — SSO session with ERP-FLAMBOYAN
+
+Status: implemented ([2026-11-17-drp-foundation](../../plans/2026-11-17-drp-foundation.md), branch `refactor/drp-foundation`)
+Owner modules: backend `apps/api/src/modules/auth/` (SSO login, callback, refresh, logout,
+back-channel logout, session cleanup), `apps/api/src/modules/application/me/` (`GET /`);
+contract `packages/shared/src/auth/`, `packages/shared/src/me/`; frontend
+`apps/web/src/features/auth/`, `apps/web/src/features/me/`
+Base path: `/api/auth`, `/api/app/me`
+Decision record: [`0007-drp-foundation`](../../architecture/0007-drp-foundation.md)
+Design: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md)
+Plans: [2026-11-17-drp-foundation](../../plans/2026-11-17-drp-foundation.md)
+Provider side: the SSO module docs of ERP-FLAMBOYAN (BR1–BR20), in the ERP repo
+
+## Purpose
+
+DRP has no login of its own. A user starts a DRP session through the SSO of ERP-FLAMBOYAN
+(OpenID Connect, authorization code + PKCE). ERP is the source of truth for the person, the
+division, the Jabatan, and the DRP permissions. DRP keeps a short session with a snapshot of the
+ID token claims.
+
+## Problem and impact
+
+The full discovery is in the plan → `## Discovery`. In short: DRP must not keep passwords or a
+second account list, and an account that ERP suspends must lose DRP access at once.
+
+## Actors and permissions
+
+| Actor | Can | Permission key | Scope (S05) | Status |
+|---|---|---|---|---|
+| ERP account with `sso:drp:access` | Start a DRP session; open Dashboard and Profil; Keluar | session (ERP checks the key) | own session | implemented |
+| ERP account with an `is_system` Jabatan | Everything in DRP (`is_system` from the ID token, plan Q11) | none (bypass, as `requirePerm`) | own session | implemented |
+| ERP (provider) | End DRP sessions | signed logout token | sessions of the token's `sid` or `sub` | implemented |
+
+The DRP keys (`drp:activity-log:*`, `drp:integration:*`) live in the ERP registry (ERP BR18). The
+DRP copy in `packages/shared/src/rbac/permissions.ts` must list the same keys (plan Weak point 2).
+
+## Scope
+
+- In: SSO login, callback, refresh, logout to DRP and ERP, back-channel logout, 12 h session
+  limit, session cleanup, `GET /api/app/me`, the dashboard greeting, the read-only profile.
+- Out: password login, local accounts, local roles, profile edit, a session list screen.
+
+## Business rules
+
+The plan IDs are the source; this table keeps the rules of this module.
+
+| ID | Rule | Source | Enforced in | Status |
+|---|---|---|---|---|
+| BR1 | A session starts only through ERP SSO with PKCE `S256`, `state`, and `nonce`; a short-lived login cookie binds the `state` to the browser; the client secret stays on the server (plan BR10) | RFC 9700 §2.1, §4.7 | service | implemented |
+| BR2 | DRP accepts an ID token only when the ERP JWKS verifies it and `iss`, `aud`, `exp`, `nonce` match (plan BR11) | OIDC Core §3.1.3.7 | service | implemented |
+| BR3 | The session takes identity, `is_system`, and permissions from the ID token only (plan BR12) | plan Q11, Q13 | service | implemented |
+| BR4 | A valid ERP logout token ends every session of its `sid`, or of its `sub` without `sid` (plan BR14) | Back-Channel Logout 1.0 | service | implemented |
+| BR5 | "Keluar" ends the DRP session and the ERP session (plan BR18) | RP-Initiated Logout 1.0 | service + web | implemented |
+| BR6 | A session lasts at most 12 hours from login (plan BR19) | plan D3 | service | implemented |
+| BR7 | `return_to` is kept only when it is a same-origin path: it starts with `/`, its second character is not `/` or `\`, it has no `\`, no control character, and no scheme after percent-decoding, and `new URL(return_to, WEB_APP_URL).origin` equals the `WEB_APP_URL` origin; anything else becomes `/` | S26; OWASP Unvalidated Redirects | service | implemented |
+| BR8 | Every SSO login writes `LOGIN`; every logout by the user (Keluar) or by ERP (back-channel) writes `LOGOUT`. A session that ends by refresh-token reuse or by its 12 h limit writes no row (no actor action) | plan BR6; QA Q2 | service | implemented |
+| BR9 | Session rows are deleted 30 days after the session ends or expires | UU 27/2022; ADR 0007 | job | implemented |
+
+## Acceptance criteria
+
+The plan ACs are the source. Screen per AC:
+
+| ID | Rule | Given / when / then | Screen | Covered by |
+|---|---|---|---|---|
+| plan AC11 | BR1 | no session → browser to ERP authorize with S256, `state`, `nonce` | any route | route test + QA black box |
+| plan AC12, AC27 | BR1 | unknown `state`, or a `state` without its browser's login cookie → no session, SSO error page | `/auth/sso-error` | route test |
+| plan AC13–AC15, AC28, AC29 | BR2 | bad signature, wrong `aud`, wrong `nonce`, wrong `iss`, past `exp` → no session | `/auth/sso-error` | service test |
+| plan AC16, AC17 | BR3 | `is_system` opens all; one key gives only that key | `/me`, kept screens | route test |
+| plan AC18 | BR1 | ERP `access_denied` → no session, access message | `/auth/sso-error` | route test |
+| plan AC19, AC20, AC30–AC32 | BR4 | logout token ends its `sid` only, or every session of its `sub` without `sid`; a bad signature, a `nonce`, a missing `events`, a wrong `iss` or `aud`, or a replayed `jti` ends nothing | – | route test |
+| plan AC24, AC25 | BR5 | Keluar → DRP session ends, browser to ERP end-session, then signed-out page | user menu, `/auth/signed-out` | route test + QA black box |
+| plan AC26 | BR6 | refresh after 12 h 1 min → 401, new SSO login | – | service test |
+| AC1 | BR7 | Given `return_to` is `//evil.example`, `/\evil.example`, `/%5Cevil.example`, `/%2F%2Fevil.example`, or `https://evil.example`, when the callback succeeds, then the browser goes to `/` | – | route test |
+| AC5 | BR1 | Given a callback that ends with `access_denied`, a `state` mismatch, a missing login record, or a provider error, when DRP answers, then the response clears `SSO-LOGIN` (`Max-Age=0`, `Path=/api/auth/sso`) and its Redis record is gone | – | route test |
+| AC4 | BR7 | Given `return_to=/integration-client?status=ACTIVE`, when the callback succeeds, then the browser goes to that path | – | route test |
+| AC2 | BR8 | Given a successful callback for `dev@erp`, when the session starts, then one `LoggingActivity` row `LOGIN` for `dev@erp` exists | – | route test |
+| AC3 | BR9 | Given a session ended 31 days ago and one ended 29 days ago, when the cleanup job runs, then only the first is deleted | – | job test |
+
+## Abuse cases
+
+| ID | Case | Attack | Expected result | Rule | Test | Status |
+|---|---|---|---|---|---|---|
+| AB1 | Code theft | A stolen code is sent without the verifier | ERP refuses; no session | BR1 | ERP AC2 (provider) | implemented |
+| AB2 | Login CSRF | The attacker starts a login, then sends the victim the callback URL with the attacker's code and valid `state` | the victim's browser has no matching login cookie → no session | BR1 | route test (plan AC27) | implemented |
+| AB8 | Refresh flood | Many refresh calls from one IP or for one session | 429 after the limit | S15 | route test | implemented |
+| AB3 | ID token replay | A captured ID token in a new callback | `nonce` mismatch → no session | BR2 | service test (AC15) | implemented |
+| AB4 | Forged logout | A fake logout token to log users out | signature check fails → 400 | BR4 | route test (AC20) | implemented |
+| AB5 | Logout replay | The same logout token sent twice | second `jti` → 400, no change | BR4 | route test | implemented |
+| AB6 | Open redirect | `return_to` to another site | `/` | BR7 | route test (AC1) | implemented |
+| AB7 | Refresh token theft | A rotated refresh token is used again | the session ends (`REUSE`) | BR3 | service test | implemented |
+
+## SOP decisions
+
+| Rule | Decision | Reason |
+|---|---|---|
+| D11 | Hard delete of sessions after 30 days by a job | personal data; no screen reads them |
+| S01 | Back-channel, login, and callback routes have no `requirePerm`; the signed token or the `state` is the authority | protocol endpoints; no actor yet |
+| S05 | `GET /api/app/me` reads only the token's session | self-service |
+| J03, J09 | Session cleanup: BullMQ Job Scheduler with the fixed scheduler id `session-cleanup` (ADR 0009), `tz` `Asia/Jakarta`, daily at 02:00; the processor is idempotent (a delete by date); `SET NX` lock released in `finally` | reuse of the existing refresh token cleanup |
+| S25, M1 | `authenticate` checks the session of every access token through its `fid` claim: the session must exist, belong to `sub`, not have ended, and not have passed `expires_at`. Redis caches a positive answer for 30 s (`session:active:<fid>`). Each path that ends a session commits first, then writes the ended-session marker `session:ended:<fid>` and deletes the cache key. The marker lives `ACCESS_TOKEN_TTL_SEC` + 30 s + 60 s (default 990 s), so a cache fill that read the database before the end cannot restore the entry. This check supersedes the token-only check of plan N11 (be security M1) | An ended or suspended session gets 401 on the next request, not after the token expires |
+| S15 | Rate limit per IP on `/api/auth/sso/login`, `/api/auth/sso/callback`, and `/api/auth/sso/backchannel-logout`; per IP and per session on `/api/auth/refresh` (no account exists; the session is the account-level key) | abuse-prone endpoints |
+| S26 | Redirects go only to `WEB_APP_URL` paths (BR7) or the ERP URLs from config and discovery | open redirect |
+| FS02, FS07 | Refresh cookie keeps `HttpOnly`, `SameSite=Strict`, `Path=/api/auth`, `Secure` in production (`apps/api/src/modules/auth/auth.controller.ts:14-21`); the login cookie is `SameSite=Lax` because it must reach the cross-site callback | token storage |
+| H06 | Breaking contract change accepted | DRP is a new product with no client |
+
+## Coverage
+
+See the plan → `## Discovery` → `Coverage` (all Clear).
+
+## Clarifications
+
+See the plan → `Clarifications` (Session and Design session 2026-11-17).
+
+## Ready
+
+Ready: 2026-11-17, user (plan discovery). Design: 2026-11-17, this session.
+
+## Open questions
+
+None.

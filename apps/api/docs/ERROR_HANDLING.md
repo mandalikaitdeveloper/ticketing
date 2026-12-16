@@ -1,0 +1,109 @@
+# Error Handling — DRP
+
+Sumber kebenaran tunggal untuk error contract BE↔FE. Per-scope doc me-link ke sini — tidak menduplikasi.
+
+---
+
+## Error Response Shape
+
+Semua error dari `AppError`, `HTTPException`, not-found, dan fallback internal:
+
+```json
+{
+  "success": false,
+  "error": "ValidationError",
+  "message": "Pesan error yang human-readable",
+  "code": "ERROR_CODE_SCREAMING_SNAKE",
+  "details": [],
+  "requestId": "..."
+}
+```
+
+Shape dihandle oleh `src/middleware/error.handler.ts`; route not-found di `src/app.ts`. FE parse via:
+
+```ts
+type ApiError = { success: false; error: string; message: string; code: string; details?: unknown; requestId?: string };
+```
+
+---
+
+## HTTP Status Code Mapping
+
+| HTTP | Class | Code | Trigger umum |
+|---|---|---|---|
+| `400` | `BadRequestError` | `BAD_REQUEST` / code domain | Business rule ditolak (mis. stok tidak cukup) |
+| `401` | `UnauthorizedError` | `UNAUTHORIZED` | Token expired / invalid / missing |
+| `403` | `ForbiddenError` | `FORBIDDEN` | Permission tidak cukup |
+| `404` | `NotFoundError` | `NOT_FOUND` | Resource tidak ditemukan |
+| `409` | `ConflictError` | `CONFLICT` | State conflict (mis. hide record yang sudah hidden) |
+| `422` | `ValidationError` | `VALIDATION_ERROR` | Zod gagal di route validator (`validate`), dengan `details` per field |
+| `429` | `TooManyRequestsError` | `TOO_MANY_REQUESTS` | Rate limit terlampaui |
+
+---
+
+## Error Classes (`src/lib/errors.ts`)
+
+```ts
+class AppError extends Error {
+    statusCode: number;
+    code: string;
+}
+
+class NotFoundError extends AppError       // 404, NOT_FOUND
+class UnauthorizedError extends AppError   // 401, UNAUTHORIZED
+class ForbiddenError extends AppError      // 403, FORBIDDEN
+class ValidationError extends AppError {   // 422, VALIDATION_ERROR
+    details?: unknown;                     // array Zod error
+}
+class ConflictError extends AppError       // 409, CONFLICT
+class TooManyRequestsError extends AppError // 429, TOO_MANY_REQUESTS
+```
+
+---
+
+## ValidationError — `details` shape
+
+Saat Zod gagal parse, `details` berisi array isu:
+
+```json
+{
+  "success": false,
+  "error": "ValidationError",
+  "message": "Validasi gagal",
+  "code": "VALIDATION_ERROR",
+  "details": [
+    { "path": ["name"], "message": "Required" },
+    { "path": ["email"], "message": "Invalid email" }
+  ]
+}
+```
+
+FE: iterasi `details` untuk per-field error message di form.
+
+---
+
+## Konvensi FE — error handling
+
+```ts
+// Contoh pattern di service FE
+const res = await fetch(url, opts);
+if (!res.ok) {
+    const err = await res.json() as ApiError;
+    // err.code untuk conditional handling
+    // err.message untuk display ke user
+    throw err;
+}
+```
+
+- **401** → trigger refresh flow (lihat [`docs/modules/auth/README.md`](../../../docs/modules/auth/README.md))
+- **403** → tampilkan "Akses ditolak", tidak retry
+- **400/422** → status route tetap mengikuti kontrak endpoint; keduanya memakai envelope yang sama dan per-field error dari `details`
+- **5xx** lainnya → generic error toast
+
+---
+
+## Referensi
+
+- [`CONVENTIONS.md`](CONVENTIONS.md) — konvensi response shape & casing
+- [`docs/modules/auth/README.md`](../../../docs/modules/auth/README.md) — SSO session, 401, and refresh flow
+- [`src/lib/errors.ts`](../src/lib/errors.ts) — source of truth error classes

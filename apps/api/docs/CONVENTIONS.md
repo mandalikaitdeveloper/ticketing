@@ -1,0 +1,120 @@
+# API Conventions — DRP
+
+Dokumen ini adalah sumber kebenaran tunggal untuk konvensi boundary BE↔FE. Setiap scope doc me-link ke sini — tidak menduplikasi isi.
+
+---
+
+## Response Shape
+
+Semua endpoint sukses menggunakan `sendSuccess` dari `src/lib/api.response.ts`:
+
+```ts
+{ status: "success", data: T }
+```
+
+Semua endpoint error menggunakan `AppError` dari `src/lib/errors.ts`. Bentuk error lengkap ada di [`ERROR_HANDLING.md`](ERROR_HANDLING.md).
+
+Status code sukses: `200` (read/update/delete), `201` (create), `202` (enqueue BullMQ).
+
+Endpoint SSO (`/api/auth/sso/login`, `/callback`, `/backchannel-logout`) adalah pengecualian: login dan callback menjawab dengan redirect, back-channel dengan body kosong.
+
+---
+
+## Casing
+
+| Layer | Casing |
+|---|---|
+| Prisma / Postgres | `snake_case` |
+| Response API (JSON) | `snake_case` — sesuai Zod DTO, **tidak di-convert ke camelCase** |
+| FE — shared Zod contract | `snake_case` — import langsung dari `@drp/shared`, tidak membuat mirror atau auto-transform |
+
+> FE yang menggunakan TanStack Query menerima `snake_case` langsung dari API. Tidak ada transform layer.
+
+---
+
+## Pagination
+
+| Param | Type | Default | Max |
+|---|---|---|---|
+| `page` | `number` | `1` | — |
+| `take` | `number` | `20` | `100` |
+
+Response pagination:
+
+```json
+{
+  "status": "success",
+  "data": {
+    "items": [...],
+    "total": 42,
+    "page": 1,
+    "take": 20
+  }
+}
+```
+
+---
+
+## Filter & Sort
+
+| Param | Type | Keterangan |
+|---|---|---|
+| `search` | `string` | Full-text / ILIKE search (kolom per-modul) |
+| `sortBy` | `z.enum([...])` | Di-whitelist per-scope schema |
+| `sortOrder` | `"asc" \| "desc"` | Default `"asc"` |
+
+Kolom yang boleh di-sort di-whitelist via `z.enum` di schema — tidak menerima kolom arbitrary.
+
+---
+
+## Tanggal & Waktu
+
+- Server simpan dan kembalikan **UTC ISO 8601** (contoh: `"2026-06-17T07:00:00.000Z"`).
+- FE dan shared schema gunakan `zDate` dari `@drp/shared/lib/boundary` saat parse
+  response tanggal. `z.coerce.*` dilarang di production TS/TSX; helper boundary
+  ini menerima ISO string tervalidasi atau `Date` native dan menghasilkan `Date`.
+- Tampilkan ke user dalam **WIB (UTC+7)** — transformasi di UI layer.
+
+---
+
+## `null` vs Field Absent vs Empty String
+
+| Value | Makna |
+|---|---|
+| `null` | Kosong eksplisit (field ada tapi tidak berisi nilai) |
+| Field absent (PATCH) | Tidak diubah — Prisma `update` hanya field yang hadir |
+| `""` empty string | **Tidak digunakan** — gunakan `null` untuk kosong |
+
+---
+
+## Auth
+
+Lihat [`docs/modules/auth/README.md`](../../../docs/modules/auth/README.md) untuk sesi SSO dengan ERP-FLAMBOYAN.
+
+Ringkasan:
+- DRP tidak punya login sendiri. Sesi dimulai lewat SSO ERP (`GET /api/auth/sso/login`).
+- Access token: `Authorization: Bearer <token>` (15 menit). `authenticate` juga memeriksa sesi (cache 30 detik).
+- Refresh token: httpOnly cookie `DRP-REFRESH-TOKEN`, hanya di cookie, rotation aktif. Sesi maksimal 12 jam.
+- 401 → FE refresh sekali → retry; refresh gagal → browser ke SSO login dengan `return_to`
+- Tidak ada CSRF middleware — defense via `SameSite=Strict` + Origin allowlist
+
+---
+
+## Referensi
+
+- [`ERROR_HANDLING.md`](ERROR_HANDLING.md) — error shape & catalog
+- [`docs/modules/auth/README.md`](../../../docs/modules/auth/README.md) — sesi SSO dan flow refresh
+
+## Verification Gates
+
+Backend semantic and structural rules run from `apps/api`:
+
+```bash
+bun run check:conventions
+bun run check:arch
+bun run gate
+```
+
+`check:conventions` enforces R001–R011; `check:arch` enforces the structural
+rules. `gate` runs both checks plus TypeScript. The repository-wide gate is
+`bunx turbo run gate`, which also runs the frontend and shared-package gates.

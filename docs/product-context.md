@@ -1,0 +1,141 @@
+# Ticketing Product Context
+
+This document is the canonical product and domain context for Ticketing. Read it before you
+design, specify, plan, or build a change that touches the product domain. The technical
+conventions stay the authority for implementation detail. This document sets the product
+identity, the vocabulary, and the boundaries that every change must keep.
+
+## Product Identity And Deployment Scope
+
+Ticketing is the IT service desk web app. Employees of other departments ask the IT team for
+help. The IT team assesses, assigns, works on, and closes each request. Ticketing is a
+satellite app of ERP-FLAMBOYAN.
+
+Ticketing has no built-in organization, brand, or tenant. A deployment or an organization that
+uses Ticketing is not the product identity, an authorization scope, or data to hard-code. The
+web brand name comes from build-time configuration
+(`docs/architecture/0004-brand-per-deployment.md`).
+
+A change that adds an organization boundary, data ownership per deployment, or isolation
+between deployments needs its own approved spec.
+
+## Source Documents
+
+| Document | Owns |
+| --- | --- |
+| FRM-IT-03 Rev.00 (Dokumentasi Web Ticketing IT, 15 Dec 2026) | Flow, roles, statuses T1–T16, priority and target rules, notification events, IT work calendar, QA test cases. Part B (architecture) is input only, not a decision. |
+| FRM-IT-02 (Sprint Plan) | Schedule and effort. It needs a revision: FRM-IT-03 §III lists the differences. |
+
+Each rule in FRM-IT-03 has a mark. `K` is a company decision and binding. `R` is a
+recommendation that holds until the company changes it. A design that changes a `K` rule needs
+the user's approval first.
+
+## Relation To ERP-FLAMBOYAN
+
+ERP-FLAMBOYAN is the source of truth for people, divisions, Jabatan, and the Ticketing
+permissions (`docs/architecture/0007-drp-foundation.md`, to be rewritten for Ticketing).
+
+- Ticketing has no password login, no local account, and no local role.
+- A user starts a Ticketing session through the SSO of ERP-FLAMBOYAN (OpenID Connect,
+  authorization code with PKCE). Ticketing is its own SSO client in ERP.
+- The session keeps a snapshot of the ERP ID token claims: identity, `is_system`, division
+  (`erp_division`), Jabatan (`erp_position`), and the permission keys (`app_permissions`).
+- ERP can end Ticketing sessions through back-channel logout.
+- A new Ticketing permission key goes into the Ticketing manifest. The ERP admin uploads it and
+  gives the key to a Jabatan.
+
+## Domain Vocabulary
+
+| Term | Meaning |
+| --- | --- |
+| Ticketing | The product that this document defines. |
+| ERP-FLAMBOYAN (ERP) | The ERP product. It is the OpenID Connect provider and the source of truth for people and permissions. |
+| Satellite app | A separate internal app that signs users in through ERP. Ticketing is a satellite app. |
+| Ticket (Tiket) | A problem report or a help request to the IT team. Shown as `TKT-<number>`. |
+| Requester (Pemohon) | An employee outside the IT department who creates a ticket. The mockup used "Pelapor"; do not use that word. |
+| Approver (Penyetuju) | The head of the requester's department, or the backup approver. Approves or rejects access and project requests. Not a role: a person is an approver through the approval record. |
+| IT Staff (Staf IT) | A member of the IT team who works on the tickets assigned to them. |
+| IT Admin (Admin IT) | The IT service manager. Assesses, assigns, and monitors every ticket, and changes the settings. |
+| Request type (Jenis permintaan) | `incident` (Gangguan), `service` (Permintaan layanan), `access` (Permintaan akses), `project` (Permintaan proyek). `access` and `project` need approval. |
+| Category (Kategori) | A topic of a ticket, for example Jaringan. The IT Admin adds or deactivates categories. |
+| Priority (Prioritas) | `high` (Tinggi), `medium` (Sedang), `low` (Rendah). Empty ("Belum ditetapkan") until the IT Admin assigns the ticket. |
+| Target time (Target waktu) | The date and time a ticket must be resolved. Stored per ticket. There is no target for the first response. |
+| Working day (Hari kerja) | Monday to Friday, except the dates in the holiday list. |
+| Waiting for requester (Menunggu pemohon) | IT needs an answer from the requester. The target time stops while a ticket waits. |
+| Priority drop (Prioritas turun) | After 5 working days without an answer, the priority goes down one level, until `low`. |
+| Bell (Lonceng) | The in-app notification. It is the only notification channel. |
+| IT work calendar (Kalender kerja IT) | A view of the assigned tickets for every user. It shows title, department, IT Staff, status, and dates. |
+| Division | The ERP unit of a person (`erp_division`, a slug). Ticketing maps it to a department for approval. |
+| Jabatan | The position of a person in ERP. Ticketing shows it and does not manage it. A Jabatan with `is_system` passes every permission check. |
+| Activity log | Record of the actions in the app. It does not replace a permission check or a business rule. |
+
+## Ticket Statuses
+
+| Code | Label | Who acts |
+| --- | --- | --- |
+| `pending_approval` | Menunggu persetujuan | Approver |
+| `new` | Baru | IT Admin, then the assigned IT Staff |
+| `in_progress` | Diproses | IT Staff |
+| `waiting_requester` | Menunggu pemohon | Requester |
+| `resolved` | Selesai | IT Staff or IT Admin (close) |
+| `closed` | Ditutup | Nobody. Read only. |
+| `rejected` | Ditolak | Nobody. Read only. |
+| `cancelled` | Dibatalkan | Nobody. Read only. |
+
+The valid transitions are T1–T16 in FRM-IT-03 §VII. The server refuses every other transition.
+A closed ticket never opens again.
+
+## Domain Boundaries And Source Of Truth
+
+The wire contract between backend and frontend lives in `packages/shared` as Zod schemas, DTOs,
+and enums. The Hono and Prisma backend in `apps/api` owns database access and every mutation.
+The TanStack Start frontend in `apps/web` uses the contract and keeps no local copy of a wire
+schema.
+
+An approved feature spec can add behavior to a domain. It must not contradict this document,
+FRM-IT-03 `K` rules, or the canonical source of a domain without a deliberate and approved
+change.
+
+## Authorization And Audit Boundary
+
+The permission keys come from the ERP ID token. The planned keys are: create ticket
+(Requester), IT Staff, and IT Admin. Their final names are set in the auth design. When an
+account holds several keys, the order is IT Admin, IT Staff, then Requester.
+
+The frontend guard is a UX control. The backend stays the authority for authentication,
+authorization, ticket ownership, and every mutation. The IT team does not create tickets.
+
+## Implementation Status
+
+The code base is a copy of the DRP foundation (2026-12-16). Package names, the cookie name, and
+the queue prefix still use `drp` until the rename task lands.
+
+### Implemented domains (from the DRP foundation, not yet verified in Ticketing)
+
+- Auth: the SSO session with ERP-FLAMBOYAN, token refresh, logout, and back-channel logout
+  (`docs/modules/auth/`).
+- Me: the read-only session identity and the profile screen.
+- Activity log: list, filter, and clean.
+- Integration client: clients and API keys, and the auth of the integration API.
+- Dashboard: a greeting screen.
+
+### Target domains (no module yet)
+
+- Version 1: tickets, approval, assignment with priority and target time, work and closing,
+  department settings, default targets.
+- Version 2: priority drop after 5 working days, close without answer, holidays, bell,
+  IT work calendar, new dashboard cards, category settings.
+- Out of scope for both versions: email or WhatsApp notifications, report export, live chat,
+  internal IT notes, satisfaction rating, multi-level approval.
+
+Do not describe a target domain as available behavior before its spec, contract,
+implementation, and tests have landed.
+
+## Documentation Authority
+
+- This document is the authority for the Ticketing identity, the vocabulary, the domain
+  boundaries, and the limit between implemented and target claims.
+- `docs/architecture/` holds the decisions that shape more than one module.
+- `CLAUDE.md`, `.claude/CLAUDE.md`, `AGENTS.md`, `docs/ai-development-flow.md`, and
+  `docs/conventions/` define the workflow and the technical standards.
+- When a feature contradicts this document, update and approve this document first.

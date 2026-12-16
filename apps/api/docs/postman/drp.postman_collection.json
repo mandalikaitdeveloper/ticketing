@@ -1,0 +1,888 @@
+{
+  "info": {
+    "name": "DRP API",
+    "description": "Endpoints of the DRP foundation: SSO session, own session identity, activity log, integration clients, the finished goods catalog, the warehouses, and the integration API auth. DRP has no password login. Run the SSO login in a browser, then copy the access token from the refresh response into `access_token`. Keep no credential or token in this file.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{access_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:4000"
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "integration_key",
+      "value": ""
+    },
+    {
+      "key": "client_code",
+      "value": "example_client"
+    },
+    {
+      "key": "key_prefix",
+      "value": ""
+    },
+    {
+      "key": "job_id",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth (SSO)",
+      "description": "The login and the callback are browser navigations. Postman can show the redirect, but a session starts only in a browser.",
+      "item": [
+        {
+          "name": "SSO login (start)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/sso/login?return_to=/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "sso",
+                "login"
+              ],
+              "query": [
+                {
+                  "key": "return_to",
+                  "value": "/"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "302 to the ERP authorize URL. Sets the SSO-LOGIN cookie. 429 after the rate limit."
+          }
+        },
+        {
+          "name": "SSO callback",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/sso/callback?code=<code>&state=<state>",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "sso",
+                "callback"
+              ],
+              "query": [
+                {
+                  "key": "code",
+                  "value": "<code>"
+                },
+                {
+                  "key": "state",
+                  "value": "<state>"
+                }
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "302 to return_to on success, or to /auth/sso-error?reason= on failure. Needs the SSO-LOGIN cookie."
+          }
+        },
+        {
+          "name": "Refresh",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "http://localhost:4001"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/refresh",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "refresh"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Reads the DRP-REFRESH-TOKEN cookie only. 200 returns accessToken and accessTokenExpiresIn. 401 when the session ended or passed 12 h."
+          }
+        },
+        {
+          "name": "Logout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Origin",
+                "value": "http://localhost:4001"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "logout"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "Reads the DRP-REFRESH-TOKEN cookie. 200 returns end_session_url. The web posts its query fields as a hidden form to the ERP end-session endpoint."
+          }
+        },
+        {
+          "name": "Back-channel logout (from ERP)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "logout_token",
+                  "value": "<signed logout token>",
+                  "type": "text"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/sso/backchannel-logout",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "sso",
+                "backchannel-logout"
+              ]
+            },
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "ERP calls this endpoint. 200 with an empty body, 400 for an invalid token, 429 after the rate limit."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Me",
+      "item": [
+        {
+          "name": "Session identity",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "me"
+              ]
+            },
+            "description": "sub, email, name, is_system, division, position, permissions, erp_profile_url. 401 without a live session."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Activity log",
+      "item": [
+        {
+          "name": "List activity logs",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/activity-logs?page=1&take=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "activity-logs"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "take",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Permission drp:activity-log:read. Filters: search, email, activity, date_from, date_to."
+          }
+        },
+        {
+          "name": "Enqueue clean",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"mode\": \"olderThan\",\n  \"days\": 90\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/activity-logs/clean",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "activity-logs",
+                "clean"
+              ]
+            },
+            "description": "Permission drp:activity-log:clean. Body mode is olderThan (with days) or all. 202 returns the job id."
+          }
+        },
+        {
+          "name": "Clean status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/activity-logs/clean/{{job_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "activity-logs",
+                "clean",
+                "{{job_id}}"
+              ]
+            },
+            "description": "Permission drp:activity-log:clean."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Integration client",
+      "item": [
+        {
+          "name": "List clients",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/integration-clients?page=1&take=25",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "integration-clients"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "take",
+                  "value": "25"
+                }
+              ]
+            },
+            "description": "Permission drp:integration:read."
+          }
+        },
+        {
+          "name": "Create client",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"code\": \"example_client\",\n  \"name\": \"Example client\",\n  \"domain\": null,\n  \"description\": null,\n  \"scopes\": []\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/integration-clients",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "integration-clients"
+              ]
+            },
+            "description": "Permission drp:integration:manage. The scope registry is empty, so scopes stays []."
+          }
+        },
+        {
+          "name": "Client detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/integration-clients/{{client_code}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "integration-clients",
+                "{{client_code}}"
+              ]
+            },
+            "description": "Permission drp:integration:read."
+          }
+        },
+        {
+          "name": "Update client",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Example client\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/integration-clients/{{client_code}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "integration-clients",
+                "{{client_code}}"
+              ]
+            },
+            "description": "Permission drp:integration:manage."
+          }
+        },
+        {
+          "name": "Suspend client",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/integration-clients/{{client_code}}/suspend",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "integration-clients",
+                "{{client_code}}",
+                "suspend"
+              ]
+            },
+            "description": "Permission drp:integration:manage."
+          }
+        },
+        {
+          "name": "Activate client",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/integration-clients/{{client_code}}/activate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "integration-clients",
+                "{{client_code}}",
+                "activate"
+              ]
+            },
+            "description": "Permission drp:integration:manage."
+          }
+        },
+        {
+          "name": "Create API key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"label\": \"Primary key\",\n  \"expires_at\": null\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/integration-clients/{{client_code}}/keys",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "integration-clients",
+                "{{client_code}}",
+                "keys"
+              ]
+            },
+            "description": "Permission drp:integration:manage. The response is the only one that holds the plaintext api_key. A client holds at most two active keys."
+          }
+        },
+        {
+          "name": "Revoke API key",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/integration-clients/{{client_code}}/keys/{{key_prefix}}/revoke",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "integration-clients",
+                "{{client_code}}",
+                "keys",
+                "{{key_prefix}}",
+                "revoke"
+              ]
+            },
+            "description": "Permission drp:integration:manage."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Finished goods",
+      "item": [
+        {
+          "name": "Catalog",
+          "item": [
+            {
+              "name": "List finished goods",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/app/finished-goods?page=1&take=25",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "app",
+                    "finished-goods"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "take",
+                      "value": "25"
+                    },
+                    {
+                      "key": "search",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "category_slug",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "size",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "status",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "gender",
+                      "value": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Requires drp:finished-goods:read. Returns items, the filtered total, page, take, and query. An out-of-range page has empty items and the filtered total. Invalid query returns 422. ERP connection or quota failures return 503."
+              }
+            },
+            {
+              "name": "List finished goods filter options",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/app/finished-goods/filter-options",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "app",
+                    "finished-goods",
+                    "filter-options"
+                  ]
+                },
+                "description": "Requires drp:finished-goods:read. Returns ERP category slugs and names and numeric sizes. ERP connection or quota failures return 503."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Warehouse",
+      "item": [
+        {
+          "name": "Gudang",
+          "item": [
+            {
+              "name": "List warehouses",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/app/warehouses?page=1&take=25",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "app",
+                    "warehouses"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "take",
+                      "value": "25"
+                    },
+                    {
+                      "key": "search",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "type",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Requires drp:warehouse:read. Returns items (slug, name, type, address, latitude, longitude, updated_at), the filtered total, page, take, and query. type is FINISH_GOODS or RAW_MATERIAL; sortBy is name, created_at, or updated_at (default updated_at desc). An out-of-range page has empty items and the filtered total. Invalid query returns 422. ERP connection or quota failures return 503; an invalid ERP response returns 502."
+              }
+            },
+            {
+              "name": "Warehouse detail",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/app/warehouses/:slug",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "app",
+                    "warehouses",
+                    ":slug"
+                  ],
+                  "variable": [
+                    {
+                      "key": "slug",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "Requires drp:warehouse:read. Returns the warehouse with stock_role, created_at, updated_at, and the supplied outlets (slug, code, name, type, priority) sorted by name. An unknown or deleted slug returns 404 WAREHOUSE_NOT_FOUND. A slug outside [a-z0-9-] returns 422. ERP failures return 502 or 503."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Outlet",
+      "item": [
+        {
+          "name": "Outlet",
+          "item": [
+            {
+              "name": "List outlets",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/app/outlets?page=1&take=25",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "app",
+                    "outlets"
+                  ],
+                  "query": [
+                    {
+                      "key": "page",
+                      "value": "1"
+                    },
+                    {
+                      "key": "take",
+                      "value": "25"
+                    },
+                    {
+                      "key": "search",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "type",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortBy",
+                      "value": "",
+                      "disabled": true
+                    },
+                    {
+                      "key": "sortOrder",
+                      "value": "",
+                      "disabled": true
+                    }
+                  ]
+                },
+                "description": "Requires drp:outlet:read. Returns items (slug, code, name, type, phone, updated_at, suppliers with slug, name, priority; at most 100 per outlet), the filtered total, page, take, and query. search matches name or code; type is RETAIL, ONLINE, or POPUP; sortBy is code, name, type, or updated_at (default updated_at desc; created_at returns 422). An out-of-range page has empty items and the filtered total. Invalid query returns 422. ERP connection or quota failures return 503 ERP_OUTLET_UNAVAILABLE; an invalid ERP response returns 502 ERP_OUTLET_BAD_RESPONSE."
+              }
+            },
+            {
+              "name": "Outlet detail",
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": {
+                  "raw": "{{base_url}}/api/app/outlets/:code",
+                  "host": [
+                    "{{base_url}}"
+                  ],
+                  "path": [
+                    "api",
+                    "app",
+                    "outlets",
+                    ":code"
+                  ],
+                  "variable": [
+                    {
+                      "key": "code",
+                      "value": ""
+                    }
+                  ]
+                },
+                "description": "Requires drp:outlet:read. Finds the outlet by its exact, case-sensitive code. Returns slug, code, name, type, phone, address, latitude, longitude, created_at, updated_at, and the suppliers sorted by priority, name, then slug. An unknown or deleted code returns 404 OUTLET_NOT_FOUND. A code with whitespace or a control character, or over 50 characters, returns 422; a raw or encoded . or .. changes the path and returns 404. ERP failures return 502 or 503."
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "FG Grouping",
+      "item": [
+        {
+          "name": "List FG groups",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/fg-grouping?page=1&take=25",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "fg-grouping"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "take",
+                  "value": "25"
+                },
+                {
+                  "key": "search",
+                  "value": "",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Requires drp:fg-grouping:read. Returns items (kind GROUP or UNGROUPED, id, name, member_count, members with slug, code, name, role, status), the section total, page, take, and query. take is 1-100. Sections are ordered by the issuance of the latest closed month in ERP (the figure is never returned); UNGROUPED is last. A section sends at most 500 members; a page sends at most 5,000 members and 3 MiB of serialized members. Invalid query returns 422. ERP connection or quota failures return 503 ERP_FG_GROUPING_UNAVAILABLE; an invalid ERP response returns 502 ERP_FG_GROUPING_BAD_RESPONSE."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Integration API (auth only)",
+      "description": "DRP has no integration resource route. The auth middleware still runs for every path under /api/integration/v1.",
+      "item": [
+        {
+          "name": "Integration key check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/integration/v1/",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "integration",
+                "v1"
+              ]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{integration_key}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "401 INTEGRATION_UNAUTHORIZED for a missing, unknown, or expired key. 403 INTEGRATION_CLIENT_SUSPENDED for a suspended client. With a valid key the path has no route, so the answer is 404."
+          }
+        }
+      ]
+    }
+  ]
+}

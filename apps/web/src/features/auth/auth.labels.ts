@@ -1,0 +1,16 @@
+import { SsoErrorReasonSchema } from "@drp/shared/auth/auth.schema";
+import type { SsoErrorReasonDTO } from "./auth.schema";
+
+export const SSO_ERROR_MESSAGES: Record<SsoErrorReasonDTO, string> = {
+  access_denied: "Akun Anda tidak punya akses ke DRP. Hubungi admin ERP.",
+  invalid_request: "Permintaan masuk tidak valid atau sudah kedaluwarsa. Coba lagi.",
+  provider_error: "ERP tidak bisa dihubungi. Coba lagi beberapa saat lagi.",
+};
+
+const SSO_ERROR_GENERIC_MESSAGE = "Proses masuk tidak berhasil. Coba lagi.";
+
+/** Text for the `reason` search param. An unknown value shows the generic text and is never rendered itself. */
+export function ssoErrorMessage(reason: string | undefined): string {
+  const known = SsoErrorReasonSchema.safeParse(reason);
+  return known.success ? SSO_ERROR_MESSAGES[known.data] : SSO_ERROR_GENERIC_MESSAGE;
+}

@@ -1,0 +1,66 @@
+import { Worker } from 'bullmq';
+import { logger } from './lib/logger.js';
+import { QUEUES } from './config/queue.js';
+import { redisClient } from './config/redis.js';
+import { bootstrapActivityLogCleanup, createActivityLogWorker } from './queues/activity-log.processor.js';
+import { ACTIVITY_LOG_QUEUE, releaseCleanLock } from './queues/activity-log.queue.js';
+import { createSessionCleanupWorker } from './modules/auth/cleanup/cleanup.worker.js';
+import { bootstrapSessionCleanup } from './modules/auth/cleanup/cleanup.queue.js';
+
+const workers: Worker[] = [];
+
+// `error` fires for worker/connection-level faults (rare). `failed` fires per job
+// whose processor threw — this was previously unlistened for every queue except
+// activityLog (and there only to release a lock, not to log), so job failures were
+// silently swallowed by BullMQ instead of reaching the console/log file.
+function attachWorkerLogging(name: string, worker: Worker) {
+  worker.on('error', (err) => {
+    logger.error(`Worker error on queue '${name}'`, { error: err.message, stack: err.stack });
+  });
+  worker.on('failed', (job, err) => {
+    logger.error(`Job failed on queue '${name}'`, {
+      jobId: job?.id,
+      jobName: job?.name,
+      attemptsMade: job?.attemptsMade,
+      error: err.message,
+      stack: err.stack,
+    });
+  });
+  workers.push(worker);
+  logger.info(`Registered worker for queue: ${name}`);
+}
+
+const activityLogWorker = createActivityLogWorker();
+activityLogWorker.on('completed', async (job) => {
+  if (job.name === 'clean' && job.id) await releaseCleanLock(job.id);
+});
+activityLogWorker.on('failed', async (job) => {
+  if (job?.name === 'clean' && job.id) await releaseCleanLock(job.id);
+});
+attachWorkerLogging(ACTIVITY_LOG_QUEUE, activityLogWorker);
+
+attachWorkerLogging(QUEUES.SESSION_CLEANUP, createSessionCleanupWorker());
+bootstrapSessionCleanup().catch((error: unknown) =>
+  logger.error('Session cleanup bootstrap failed', {
+    error: error instanceof Error ? error.message : String(error),
+  }),
+);
+
+bootstrapActivityLogCleanup().catch((error: unknown) =>
+  logger.error('Activity log cleanup bootstrap failed', {
+    error: error instanceof Error ? error.message : String(error),
+  }),
+);
+
+const shutdown = async () => {
+  logger.info('Shutting down worker process...');
+  // close() without force=true waits for the active job to finish before closing
+  await Promise.all(workers.map((w) => w.close()));
+  logger.info('Workers shutdown complete.');
+  process.exit(0);
+};
+
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
+
+logger.info('BullMQ Worker registry started and listening for jobs.');

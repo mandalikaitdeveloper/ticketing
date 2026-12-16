@@ -1,0 +1,55 @@
+// @vitest-environment jsdom
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Route } from "@/app/(application)/index";
+
+const mocks = vi.hoisted(() => ({
+    apiFetch: vi.fn(),
+    usePermissions: vi.fn(),
+}));
+
+vi.mock("@/lib/api", () => ({ apiFetch: mocks.apiFetch }));
+vi.mock("@/lib/brand", () => ({ brand: { name: "DRP" } }));
+vi.mock("@/features/auth/use.permissions", () => ({ usePermissions: mocks.usePermissions }));
+
+function renderDashboard() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const Dashboard = Route.options.component!;
+    render(
+        <QueryClientProvider client={client}>
+            <Dashboard />
+        </QueryClientProvider>,
+    );
+    return client;
+}
+
+beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-17T09:00:00+07:00"));
+});
+
+afterEach(() => {
+    cleanup();
+    vi.useRealTimers();
+    vi.clearAllMocks();
+});
+
+describe("dashboard greeting (plan AC10)", () => {
+    it("shows the label, the title, the brand, and today's date", () => {
+        renderDashboard();
+
+        expect(screen.getByText("Ringkasan")).toBeTruthy();
+        expect(screen.getByRole("heading", { level: 1, name: "Dashboard" })).toBeTruthy();
+        expect(screen.getByText("Selamat datang di DRP · per 17 November 2026")).toBeTruthy();
+    });
+
+    it("sends no data request and reads no permission", () => {
+        const client = renderDashboard();
+
+        expect(mocks.apiFetch).not.toHaveBeenCalled();
+        expect(mocks.usePermissions).not.toHaveBeenCalled();
+        expect(client.getQueryCache().getAll()).toEqual([]);
+        expect(client.isFetching()).toBe(0);
+    });
+});

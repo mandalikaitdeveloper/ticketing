@@ -1,0 +1,55 @@
+{
+    "name": "@drp/api",
+    "type": "module",
+    "exports": {
+        "./client": {
+            "types": "./dist/rpc.d.ts",
+            "default": "./src/rpc.ts"
+        }
+    },
+    "scripts": {
+        "dev": "bun --hot src/server.ts & bun --hot src/worker.ts & wait",
+        "start": "bun src/server.ts",
+        "worker": "bun src/worker.ts",
+        "worker:dev": "bun --hot src/worker.ts",
+        "typecheck": "tsc --noEmit",
+        "typecheck:heap": "NODE_OPTIONS=--max-old-space-size=8192 tsc --noEmit",
+        "build": "prisma generate && NODE_OPTIONS=--max-old-space-size=4096 tsc -p tsconfig.build.json",
+        "test": "bun ../../scripts/check-bun-version.ts && NODE_ENV=test bun test --serial --timeout 60000 --path-ignore-patterns '**/migration/**'",
+        "test:migration": "NODE_ENV=test bun test --serial src/test/migration/",
+        "test:setup": "bunx prisma generate && if [ -f .env.test ]; then scripts/prisma-test-target.sh migrate deploy; else DATABASE_URL=\"postgresql://drp@localhost:5432/drp_test?schema=public\" bunx prisma migrate deploy; fi",
+        "postman:validate": "bun scripts/sync-postman.ts validate",
+        "postman:push": "bun scripts/sync-postman.ts push",
+        "check:conventions": "bun scripts/check-conventions.ts",
+        "check:arch": "NODE_ENV=test ARCH_ONLY=1 bun test --timeout 60000 src/test/arch/",
+        "check": "bun run check:conventions && bun run check:arch",
+        "gate": "bun run check:conventions && bun run check:arch && bun run typecheck",
+        "gen:feature": "bun scripts/gen-feature.ts",
+        "integration:seed-client": "bun scripts/seed-integration-client.ts"
+    },
+    "dependencies": {
+        "@drp/shared": "workspace:*",
+        "@prisma/adapter-pg": "7.10.1",
+        "@prisma/client": "7.10.1",
+        "bullmq": "6.6.1",
+        "envalid": "9.0.0",
+        "hono": "^4.13.16",
+        "ioredis": "6.0.0",
+        "jose": "^6.2.17",
+        "openid-client": "6.9.0",
+        "paseto": "4.0.1",
+        "pg": "8.23.0",
+        "winston": "^3.19.0",
+        "zod": "^4.6.7"
+    },
+    "devDependencies": {
+        "@types/bun": "1.4.4",
+        "@types/node": "26.6.6",
+        "@types/pg": "8.23.1",
+        "archunit": "2.5.4",
+        "dotenv": "18.0.9",
+        "prisma": "7.10.1",
+        "ts-morph": "^28.0.0",
+        "typescript": "7.0.2"
+    }
+}

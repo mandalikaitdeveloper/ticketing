@@ -1,0 +1,22 @@
+import prisma from '../config/prisma.js';
+import { redisClient } from '../config/redis.js';
+import { assertCurrentTestEnvironment } from './test-environment.js';
+
+// Fixed subjects for route tests. DRP keeps no account table: a token carries the identity.
+export const TEST_SUPERADMIN_ID = "aaaaaaaa-0000-0000-0000-000000000001";
+export const TEST_STAFF_ID      = "aaaaaaaa-0000-0000-0000-000000000002";
+
+export async function resetDatabase(): Promise<void> {
+  await assertCurrentTestEnvironment();
+  // API keys restrict their client; refresh tokens cascade with their session.
+  await prisma.integrationApiKey.deleteMany();
+  await prisma.integrationClient.deleteMany();
+  await prisma.loggingActivity.deleteMany();
+  await prisma.refreshToken.deleteMany();
+  await prisma.ssoSession.deleteMany();
+}
+
+export async function flushRedis(): Promise<void> {
+  await assertCurrentTestEnvironment();
+  await redisClient.flushdb();
+}
