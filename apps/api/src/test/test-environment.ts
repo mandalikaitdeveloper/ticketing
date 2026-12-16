@@ -27,8 +27,10 @@ export function assertTestEnvironment(target: TestEnvironment, databaseOnly = fa
         }
     }
     if (databaseOnly) return;
-    const redisDb = Number(target.redisDb);
-    if (target.redisDb === undefined || !Number.isInteger(redisDb) || redisDb < 0 ||
+    // A blank value is not index 0: `Number("")` would pass it to FLUSHDB on index 0 (ADR 0011 item 9).
+    const rawRedisDb = target.redisDb?.trim();
+    const redisDb = rawRedisDb ? Number(rawRedisDb) : Number.NaN;
+    if (!rawRedisDb || !Number.isInteger(redisDb) || redisDb < 0 ||
         (target.developmentRedisDb !== undefined && redisDb === Number(target.developmentRedisDb))) {
         throw new Error("Destructive tests require an isolated Redis database");
     }

@@ -5,18 +5,19 @@ import { join } from "node:path";
 
 const envModule = join(import.meta.dir, "../../config/env.ts");
 const queueModule = join(import.meta.dir, "../../config/queue.ts");
+const redisModule = join(import.meta.dir, "../../config/redis.ts");
 const controllerModule = join(import.meta.dir, "../../modules/auth/sso/sso.controller.ts");
 const examplePath = join(import.meta.dir, "../../../.env.example");
 const BASE_ENV = { NODE_ENV: "test", DATABASE_URL: "postgresql://local@localhost/ticketing_test", PASETO_LOCAL_KEY: "0".repeat(64) };
 
 // A child process with a clean environment and a clean cwd, so no .env file or inherited variable hides a default.
-async function runChild(script: string, env: Record<string, string>): Promise<{ code: number; out: string }> {
+async function runChild(script: string, env: Record<string, string>): Promise<{ code: number; out: string; err: string }> {
     const proc = Bun.spawn([process.execPath, "-e", script], {
         cwd: mkdtempSync(join(tmpdir(), "ticketing-env-")),
         env, stdout: "pipe", stderr: "pipe",
     });
-    const out = await new Response(proc.stdout).text();
-    return { code: await proc.exited, out: out.trim().split("\n").pop() ?? "" };
+    const [out, err] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    return { code: await proc.exited, out: out.trim().split("\n").pop() ?? "", err };
 }
 
 const DEFAULT_KEYS = ["HOSTNAME", "APP_NAME", "REFRESH_COOKIE_NAME", "ERP_OIDC_CLIENT_ID", "ERP_OIDC_REDIRECT_URI"] as const;
@@ -48,10 +49,31 @@ describe("env defaults", () => {
     test("the start fails without REDIS_DB instead of falling back to index 0 (ADR 0011 item 9)", async () => {
         const script = `await import(${JSON.stringify(envModule)}); console.log("started");`;
 
-        const { code, out } = await runChild(script, BASE_ENV);
+        const { code, out, err } = await runChild(script, BASE_ENV);
 
         expect(code).not.toBe(0);
         expect(out).not.toBe("started");
+        expect(err).toContain("REDIS_DB");
+    });
+
+    for (const value of ["", "-1", "1.5", "0 # comment"]) {
+        test(`the start fails for REDIS_DB=${JSON.stringify(value)}`, async () => {
+            const script = `await import(${JSON.stringify(envModule)}); console.log("started");`;
+
+            const { code, err } = await runChild(script, { ...BASE_ENV, REDIS_DB: value });
+
+            expect(code).not.toBe(0);
+            expect(err).toContain("REDIS_DB");
+        });
+    }
+
+    test("the Redis client uses env.REDIS_DB", async () => {
+        const script = `const { redisClient } = await import(${JSON.stringify(redisModule)}); redisClient.on("error", () => {}); console.log(JSON.stringify({ db: redisClient.options.db })); redisClient.disconnect(); process.exit(0);`;
+
+        const { code, out } = await runChild(script, { ...BASE_ENV, REDIS_DB: "7", REDIS_PORT: "1" });
+
+        expect(code).toBe(0);
+        expect(JSON.parse(out)).toEqual({ db: 7 });
     });
 
     test("the BullMQ connection uses env.REDIS_DB", async () => {
@@ -70,6 +92,7 @@ describe("env defaults", () => {
         expect(example).toMatch(/^REFRESH_COOKIE_NAME=TICKETING-REFRESH-TOKEN$/m);
         expect(example).toMatch(/^ERP_OIDC_CLIENT_ID=ticketing$/m);
         expect(example).toMatch(/^ERP_OIDC_REDIRECT_URI=http:\/\/localhost:4000\/api\/auth\/sso\/callback$/m);
-        expect(example).toMatch(/^REDIS_DB=\d+$/m);
+        // No index in the template: a copied .env stops the start until the operator picks a free index.
+        expect(example).toMatch(/^REDIS_DB=$/m);
     });
 });

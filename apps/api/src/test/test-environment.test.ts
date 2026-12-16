@@ -21,8 +21,12 @@ describe("destructive test environment guard", () => {
         expect(() => assertTestEnvironment({ ...isolated, databaseUrl: "postgresql://local@localhost/drp_test" })).toThrow("Ticketing");
         expect(() => assertTestEnvironment({ ...isolated, databaseUrl: "postgresql://local@localhost/other_test" })).toThrow("Ticketing");
     });
-    test("rejects a missing test REDIS_DB instead of using index 0", () => {
-        expect(() => assertTestEnvironment({ ...isolated, redisDb: undefined })).toThrow("Redis");
+    test("rejects a missing or blank test REDIS_DB instead of using index 0", () => {
+        const ci = { nodeEnv: "test", databaseUrl: isolated.databaseUrl };
+        for (const redisDb of [undefined, "", "   "]) {
+            expect(() => assertTestEnvironment({ ...ci, redisDb })).toThrow("Redis");
+            expect(() => assertTestEnvironment({ ...isolated, developmentRedisDb: "2", redisDb })).toThrow("Redis");
+        }
     });
     test("rejects shared development Redis before FLUSHDB", () => {
         expect(() => assertTestEnvironment({ ...isolated, redisDb: "0" })).toThrow("Redis");

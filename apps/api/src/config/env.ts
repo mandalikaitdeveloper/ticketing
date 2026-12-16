@@ -7,6 +7,13 @@ const positiveInt = makeValidator<number>((input) => {
     return value;
 });
 
+// A whole number of at least 0, for a Redis database index. `num()` would accept "-1", "1.5", and "0 # comment".
+const nonNegativeInt = makeValidator<number>((input) => {
+    const value = Number(input);
+    if (input.trim() === "" || !Number.isInteger(value) || value < 0) throw new Error("must be a whole number of at least 0");
+    return value;
+});
+
 // A string that is not empty, for secrets that must be set in production.
 const requiredStr = makeValidator<string>((input) => {
     if (typeof input !== "string" || input.trim() === "") throw new Error("must not be empty");
@@ -35,7 +42,7 @@ const _env = cleanEnv(process.env, {
     REDIS_PORT: port({ default: 6379 }),
     REDIS_PASSWORD: str({ default: "" }),
     // No default: a missing index must stop the start, never fall back to 0 (ADR 0011 item 9).
-    REDIS_DB: num(),
+    REDIS_DB: nonNegativeInt(),
 
     // Auth
     PASETO_LOCAL_KEY: str(),
