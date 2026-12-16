@@ -26,11 +26,12 @@ describe("navigation catalog", () => {
         expect(searchNavigation(entries, "dua")).toEqual(entries);
     });
 
-    it("lists every foundation destination once", () => {
+    it("lists every destination once", () => {
         expect(catalog().map(entry => entry.item.url)).toEqual([
             "/",
             "/integration-client",
             "/activity-log",
+            "/department",
             "/me",
         ]);
     });

@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './app/__root'
 import { Route as applicationRouteRouteImport } from './app/(application)/route'
 import { Route as applicationIndexRouteImport } from './app/(application)/index'
 import { Route as applicationActivityLogIndexRouteImport } from './app/(application)/activity-log/index'
+import { Route as applicationDepartmentIndexRouteImport } from './app/(application)/department/index'
 import { Route as applicationIntegrationClientIndexRouteImport } from './app/(application)/integration-client/index'
 import { Route as applicationIntegrationClientCodeRouteImport } from './app/(application)/integration-client/$code'
 import { Route as applicationMeIndexRouteImport } from './app/(application)/me/index'
@@ -31,6 +32,12 @@ const applicationActivityLogIndexRoute =
   applicationActivityLogIndexRouteImport.update({
     id: '/activity-log/',
     path: '/activity-log/',
+    getParentRoute: () => applicationRouteRoute,
+  } as any)
+const applicationDepartmentIndexRoute =
+  applicationDepartmentIndexRouteImport.update({
+    id: '/department/',
+    path: '/department/',
     getParentRoute: () => applicationRouteRoute,
   } as any)
 const applicationIntegrationClientIndexRoute =
@@ -67,6 +74,7 @@ export interface FileRoutesByFullPath {
   '/auth/signed-out': typeof authAuthSignedOutRoute
   '/auth/sso-error': typeof authAuthSsoErrorRoute
   '/activity-log/': typeof applicationActivityLogIndexRoute
+  '/department/': typeof applicationDepartmentIndexRoute
   '/integration-client/': typeof applicationIntegrationClientIndexRoute
   '/me/': typeof applicationMeIndexRoute
 }
@@ -76,6 +84,7 @@ export interface FileRoutesByTo {
   '/auth/signed-out': typeof authAuthSignedOutRoute
   '/auth/sso-error': typeof authAuthSsoErrorRoute
   '/activity-log': typeof applicationActivityLogIndexRoute
+  '/department': typeof applicationDepartmentIndexRoute
   '/integration-client': typeof applicationIntegrationClientIndexRoute
   '/me': typeof applicationMeIndexRoute
 }
@@ -87,6 +96,7 @@ export interface FileRoutesById {
   '/(auth)/auth/signed-out': typeof authAuthSignedOutRoute
   '/(auth)/auth/sso-error': typeof authAuthSsoErrorRoute
   '/(application)/activity-log/': typeof applicationActivityLogIndexRoute
+  '/(application)/department/': typeof applicationDepartmentIndexRoute
   '/(application)/integration-client/': typeof applicationIntegrationClientIndexRoute
   '/(application)/me/': typeof applicationMeIndexRoute
 }
@@ -98,6 +108,7 @@ export interface FileRouteTypes {
     | '/auth/signed-out'
     | '/auth/sso-error'
     | '/activity-log/'
+    | '/department/'
     | '/integration-client/'
     | '/me/'
   fileRoutesByTo: FileRoutesByTo
@@ -107,6 +118,7 @@ export interface FileRouteTypes {
     | '/auth/signed-out'
     | '/auth/sso-error'
     | '/activity-log'
+    | '/department'
     | '/integration-client'
     | '/me'
   id:
@@ -117,6 +129,7 @@ export interface FileRouteTypes {
     | '/(auth)/auth/signed-out'
     | '/(auth)/auth/sso-error'
     | '/(application)/activity-log/'
+    | '/(application)/department/'
     | '/(application)/integration-client/'
     | '/(application)/me/'
   fileRoutesById: FileRoutesById
@@ -148,6 +161,13 @@ declare module '@tanstack/react-router' {
       path: '/activity-log'
       fullPath: '/activity-log/'
       preLoaderRoute: typeof applicationActivityLogIndexRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
+    '/(application)/department/': {
+      id: '/(application)/department/'
+      path: '/department'
+      fullPath: '/department/'
+      preLoaderRoute: typeof applicationDepartmentIndexRouteImport
       parentRoute: typeof applicationRouteRoute
     }
     '/(application)/integration-client/': {
@@ -192,6 +212,7 @@ interface applicationRouteRouteChildren {
   applicationIndexRoute: typeof applicationIndexRoute
   applicationIntegrationClientCodeRoute: typeof applicationIntegrationClientCodeRoute
   applicationActivityLogIndexRoute: typeof applicationActivityLogIndexRoute
+  applicationDepartmentIndexRoute: typeof applicationDepartmentIndexRoute
   applicationIntegrationClientIndexRoute: typeof applicationIntegrationClientIndexRoute
   applicationMeIndexRoute: typeof applicationMeIndexRoute
 }
@@ -200,6 +221,7 @@ const applicationRouteRouteChildren: applicationRouteRouteChildren = {
   applicationIndexRoute: applicationIndexRoute,
   applicationIntegrationClientCodeRoute: applicationIntegrationClientCodeRoute,
   applicationActivityLogIndexRoute: applicationActivityLogIndexRoute,
+  applicationDepartmentIndexRoute: applicationDepartmentIndexRoute,
   applicationIntegrationClientIndexRoute:
     applicationIntegrationClientIndexRoute,
   applicationMeIndexRoute: applicationMeIndexRoute,

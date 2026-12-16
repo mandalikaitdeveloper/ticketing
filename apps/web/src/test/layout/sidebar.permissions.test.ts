@@ -35,16 +35,16 @@ function labelsOf(groups: SidebarGroupConfig[]): Array<string | undefined> {
     return groups.map((group) => group.label);
 }
 
-const ALL_TITLES = ["Dashboard", "Integrasi API", "Log Aktivitas"];
-const ALL_URLS = ["/", "/integration-client", "/activity-log"];
+const ALL_TITLES = ["Dashboard", "Integrasi API", "Log Aktivitas", "Departemen"];
+const ALL_URLS = ["/", "/integration-client", "/activity-log", "/department"];
 
 describe("sidebar tree", () => {
-    it("holds Dashboard, Integrasi API, and Log Aktivitas (ADR 0011 item 5)", () => {
+    it("holds the foundation destinations and the department list", () => {
         expect(titlesOf(SIDEBAR_GROUPS)).toEqual(ALL_TITLES);
     });
 
     it("has no Data master group: the catalog screens of the DRP foundation are removed (plan AC6)", () => {
-        expect(labelsOf(SIDEBAR_GROUPS)).toEqual([undefined, "Administrasi"]);
+        expect(labelsOf(SIDEBAR_GROUPS)).toEqual([undefined, "Administrasi", "Pengaturan"]);
         expect(SIDEBAR_GROUPS.some((group) => group.label === "Data master")).toBe(false);
     });
 
@@ -56,6 +56,16 @@ describe("sidebar tree", () => {
 
     it("shows every destination for a super-admin via bypass", () => {
         expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([], true)))).toEqual(ALL_TITLES);
+    });
+
+    it.each([PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff])("hides Pengaturan for %s", (permission) => {
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([permission])))).toEqual(["Dashboard"]);
+    });
+
+    it("shows only Dashboard and Departemen to IT Admin with only the role key", () => {
+        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.roleItAdmin]));
+        expect(titlesOf(groups)).toEqual(["Dashboard", "Departemen"]);
+        expect(labelsOf(groups)).toEqual([undefined, "Pengaturan"]);
     });
 
     it("shows only Dashboard for a user with no permissions and hides the empty groups", () => {
