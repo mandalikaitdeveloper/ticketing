@@ -1,6 +1,6 @@
 # IT work calendar
 
-Status: designed (2026-12-16, DESIGN review approved at `d65f9ea`). Plan: [2026-12-16-it-calendar](../../plans/2026-12-16-it-calendar.md) (pending approval).
+Status: planned (2026-12-16, start bundle approved). Plan: [2026-12-16-it-calendar](../../plans/2026-12-16-it-calendar.md).
 Owner modules: backend `apps/api/src/modules/application/it-calendar/`, contract `packages/shared/src/it-calendar/`, frontend `apps/web/src/features/it-calendar/`
 Base path: `/api/app/it-calendar` (web route `/it-calendar`)
 Decision record: [ADR 0019](../../architecture/0019-it-work-calendar-read.md)

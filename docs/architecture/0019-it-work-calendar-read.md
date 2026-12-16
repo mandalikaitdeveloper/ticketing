@@ -1,6 +1,6 @@
 # 0019 IT work calendar: one derived read with a viewer field filter
 
-Status: Proposed (2026-12-16, design of slice S11 `it-calendar`). Accepted at the start bundle of the S11 plan.
+Status: Accepted (2026-12-16, start bundle of the plan `docs/plans/2026-12-16-it-calendar.md`).
 
 ## Context
 

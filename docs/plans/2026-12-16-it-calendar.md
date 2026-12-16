@@ -86,7 +86,7 @@ Notes (only decisions a skill template cannot show):
 
 | Track | Holder (position; executor) | Branch | May write | Must not write |
 |---|---|---|---|---|
-| contract | Mikael (`ARC`; executor PENDING) | `feature/it-calendar-arc` → `feature/s11-integration` | `packages/shared/src/it-calendar/`, `packages/shared/src/enums.ts`, `packages/shared/src/lib/boundary.ts` and `boundary.test.ts`, `packages/shared/src/ticket/ticket-access.ts` and `ticket-access.test.ts`, `docs/modules/it-calendar/data.md` (fact map, N3). No route (flow §6.2). `ARC` keeps these paths after the lock (team mode) | `apps/api/src/`, `apps/web/`, `apps/api/prisma/` (no change planned) |
+| contract | Mikael (`ARC`; claude:claude-sonnet-5-5 subagent, start bundle) | `feature/it-calendar-arc` → `feature/s11-integration` | `packages/shared/src/it-calendar/`, `packages/shared/src/enums.ts`, `packages/shared/src/lib/boundary.ts` and `boundary.test.ts`, `packages/shared/src/ticket/ticket-access.ts` and `ticket-access.test.ts`, `docs/modules/it-calendar/data.md` (fact map, N3). No route (flow §6.2). `ARC` keeps these paths after the lock (team mode) | `apps/api/src/`, `apps/web/`, `apps/api/prisma/` (no change planned) |
 | be | Mikael (`BE`; executor PENDING) | `feature/it-calendar-be` → `feature/s11-integration` | `apps/api/src/modules/application/it-calendar/`, `apps/api/src/modules/application/ticket/ticket.service.ts` (T8 only), `apps/api/src/modules/application/app.routes.ts`, `apps/api/src/lib/working-time.ts`, `apps/api/src/test/it-calendar/`, `apps/api/src/test/ticket/` (T8 cases), `apps/api/src/test/lib/working-time.test.ts` | `packages/`, `apps/web/`, `docs/` except its security evidence file and ledger rows |
 | fe | Kujangga (`FE`; executor PENDING) | `feature/it-calendar-fe` → `feature/s11-integration` | `apps/web/src/features/it-calendar/`, `apps/web/src/app/(application)/it-calendar/`, `apps/web/src/routeTree.gen.ts`, `apps/web/src/components/layout/sidebar.config.ts`, `apps/web/src/test/it-calendar/`, `apps/web/src/test/layout/`, the S2 create form and its test (T21 only) | `packages/`, `apps/api/`, `docs/` except its security evidence file and ledger rows |
 | docs | plan owner (`ARC`, Mikael) | a records branch → `feature/s11-integration`, after the tracks merge | `docs/modules/`, `docs/product-context.md`, `docs/architecture/README.md`, `docs/prd/README.md`, `apps/api/docs/postman/ticketing.postman_collection.json`, the plan's ledger | `apps/*/src/`, `packages/` |
@@ -105,13 +105,13 @@ Files of §6.3 have one owner: the contract files belong to `ARC` (team mode); `
 
 ## Execution Context
 
-- Plan approved: PENDING
-- Execution mode: PENDING
+- Plan approved: user, 2026-12-16 (start bundle, flow §5): module docs, ADR 0019, and this plan, with the ASSUMPTION rows A1 to A4 and the start bundle notes
+- Execution mode: 1 (Full execution), user choice at the start bundle
 - Transport: inline
 - Orchestrator: none (this session is the doc author and runs the contract track inline)
 - Doc author: SA = Mikael, ARC = Mikael (claude:claude-opus-5-5, this session)
 - Doc reviewer: codex:gpt-6-luna, effort medium (roster answer; prompt-review rule 7 proposes high)
-- Main executor (contract, ARC): PENDING
+- Main executor (contract, ARC): Mikael (claude:claude-sonnet-5-5 subagent for T4; this session runs T5–T6), user answer at the start bundle 2026-12-16
 - Parallel executors: be = PENDING (BE holder Mikael); fe = PENDING (FE holder Kujangga)
 - Code reviewer: PENDING
 - Review cap: 5
@@ -123,12 +123,13 @@ Files of §6.3 have one owner: the contract files belong to `ARC` (team mode); `
 - Run scope: this ARC run executes T4–T6 after the start bundle, then stops at the T6 hand-off. S11 locks after S6 and S8 (N1)
 - QA report: docs/qa/<YYYY-MM-DD>-it-calendar.md — black box AC1 to AC47, white box BR1 to BR24
 - Base commit: PENDING (the rebase of N1); Contract SHA: PENDING; Fork SHA: PENDING
-- Environment per track: contract = dev DB `ticketing_it_calendar_contract`, test DB `ticketing_it_calendar_contract_test` (createdb after the user's yes); no Redis-flushing test (L105). `be` and `fe`: PENDING; `be` needs a Redis instance before its first test (N8)
+- Environment per track: contract = dev DB `ticketing_it_calendar_contract`, test DB `ticketing_it_calendar_contract_test` (createdb approved by the user at the start bundle; run after the rebase of N1); no Redis-flushing test (L105). `be` and `fe`: PENDING; `be` needs a Redis instance before its first test (N8)
 
 ## GitHub
 
 - Milestone: #11 (https://github.com/mikaeladityan/ticketing/milestone/11)
-- Issues: PENDING (the existing issues #53 to #57 are reused by title at plan approval; a docs issue is added then)
+- Issues: one per position, titled `it-calendar — <track>`: discovery #53 (T1–T3), contract #54 (T4–T6), be #55 (T7–T14), fe #56 (T15–T23), qa #57 (T26–T29), docs #78 (T24–T25)
+- Branch cleanup: ask after merge (`delete_branch_on_merge` is off, `POLICY.md`)
 
 ## Ledger
 
@@ -145,3 +146,5 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | self-review ARC | – | claude:claude-opus-5-5 | 18ed090 → e3e8072 | feature-plan checklist | – | pass, 12 of 12 items; every AC of AC1 to AC47 maps to a track Verification (L007, checked by script); L024, L067, L105, L111, L115, L120, L121, L135, L148 checked; no caller breaks (N2) |
 | review PLAN r1 | – | codex:gpt-6-luna medium | e3e8072 | codex exec -s read-only | 0 | REVISE, 2 medium accepted (L024 build in T4, AC21 wire assertion in T11); fixed before d66df9f |
 | review PLAN r2 | – | codex:gpt-6-luna medium | d66df9f | codex exec -s read-only | 0 | APPROVED, no finding |
+| start bundle | – | user | 528df54 | start bundle (AskUserQuestion) | – | Approved: module docs, ADR 0019, plan; mode 1; contract executor claude:claude-sonnet-5-5 subagent; contract databases approved; be, fe, code reviewer, finish stay PENDING |
+| github-tracking | – | claude:claude-opus-5-5 | 528df54 | issue bodies #53–#57 edited (checklists); `gh.ts labels ensure`; `gh.ts issue create` (docs #78) | 0 | T1–T3 and T5 checked in the bodies |
