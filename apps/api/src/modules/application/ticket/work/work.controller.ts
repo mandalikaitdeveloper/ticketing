@@ -8,7 +8,7 @@ import { sessionActor, sessionSub } from "../internal/session.shared.js";
 import type { ParamTicketDTO } from "../ticket.schema.js";
 import {
     RequestTicketReopenSchema, RequestTicketRequestInfoSchema, RequestTicketResolveSchema,
-    type QueryTicketWorklistDTO, type RequestTicketCloseDTO, type RequestTicketStartDTO,
+    type QueryTicketWorklistDTO, type RequestTicketCloseDTO, type RequestTicketCloseNoResponseDTO, type RequestTicketStartDTO,
 } from "./work.schema.js";
 import * as workService from "./work.service.js";
 
@@ -31,6 +31,15 @@ export const closeHandler = async (c: Context) => {
     const body = getValidated<RequestTicketCloseDTO>(c, "json");
     const ticket = await workService.closeTicket(sessionSub(c), number, body, sessionActor(c));
     await logActivity(c, "UPDATE", `Tutup tiket TKT-${number}`);
+    return sendSuccess(c, ticket, 200);
+};
+
+/** Close a silent ticket with a reason (S10 T15). The activity log names the ticket only, never the reason (S02). */
+export const closeNoResponseHandler = async (c: Context) => {
+    const { number } = getValidated<ParamTicketDTO>(c, "param");
+    const body = getValidated<RequestTicketCloseNoResponseDTO>(c, "json");
+    const ticket = await workService.closeWithoutResponse(sessionSub(c), number, body, sessionActor(c));
+    await logActivity(c, "UPDATE", `Tutup tiket TKT-${number} tanpa tanggapan`);
     return sendSuccess(c, ticket, 200);
 };
 

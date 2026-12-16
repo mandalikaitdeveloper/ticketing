@@ -57,7 +57,7 @@ describe("storage variables (S04)", () => {
 describe("S3_ENDPOINT in production (S3 security review)", () => {
     // A presigned link carries its signature in the query string, so a link over http leaks it on the wire.
     const production = {
-        NODE_ENV: "production", ERP_OIDC_CLIENT_SECRET: "secret", ERP_OIDC_ISSUER: "https://erp.example/api/oidc",
+        NODE_ENV: "production", DEPLOYMENT_STAGE: "production", ERP_OIDC_CLIENT_SECRET: "secret", ERP_OIDC_ISSUER: "https://erp.example/api/oidc",
         ERP_OIDC_REDIRECT_URI: "https://app.example/api/auth/sso/callback", ERP_POST_LOGOUT_REDIRECT_URI: "https://app.example/auth/signed-out",
         ERP_WEB_URL: "https://erp.example", WEB_APP_URL: "https://app.example",
     };

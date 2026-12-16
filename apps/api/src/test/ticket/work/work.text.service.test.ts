@@ -72,7 +72,7 @@ describe("requestInfo (AC16, AC17, AC18, AC43)", () => {
         const result = await requestInfo(s1.sub, ticket.number, input(3, { body: "  Nomor seri printer? " }), [], STAFF, MON);
 
         expect(ResponseTicketWorkResultSchema.safeParse(result).success).toBe(true);
-        expect(result).toMatchObject({ status: "waiting_requester", version: 4, replayed: false, allowed_actions: ["reply"] });
+        expect(result).toMatchObject({ status: "waiting_requester", version: 4, replayed: false, allowed_actions: ["reply", "close_without_response"] });
         expect(await stored(ticket.number)).toMatchObject({ status: "waiting_requester", version: 4, waiting_since: MON });
         const [entry] = await entries(ticket.number);
         expect(entry).toMatchObject({ kind: "question", sender_role: "it_staff", sender_id: s1.person.id, body: "Nomor seri printer?", version: 4 });
@@ -302,7 +302,14 @@ describe("the three text actions: replay, version, atomicity, races (AC62, AC64,
 
     /** The Requester answer is T16. Here the ticket goes back to in_progress by a direct write, so the replay is the only guard. */
     async function reopenInfo(number: number) {
-        await prisma.ticket.update({ where: { number }, data: { status: "in_progress", waiting_since: null, version: { increment: 1 } } });
+        // The S10 CHECK `tickets_wait_schedule_status`: the schedule that request info stored ends with the wait, as the answer does.
+        await prisma.ticket.update({
+            where: { number },
+            data: {
+                status: "in_progress", waiting_since: null, version: { increment: 1 },
+                priority_reminder_at: null, next_priority_drop_at: null, no_response_close_at: null, wait_priority_dropped: false,
+            },
+        });
     }
 
     test("the same key with another body gives 409 IDEMPOTENCY_CONFLICT, and with another kind too", async () => {

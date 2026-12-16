@@ -539,6 +539,120 @@ describe("POST /:number/close (AC47 to AC49, AC55, AB7)", () => {
     });
 });
 
+describe("POST /:number/close-without-response (S10 T16: AC19 to AC23, AC32, AB2 to AB4)", () => {
+    const REASON = "Tidak ada jawaban 5 hari kerja";
+    // The route has no test clock: a close moment in 2020 is open, one in 2099 is not.
+    const waitingTicket = (closeAt: Date, overrides: Parameters<typeof insertTicket>[2] = {}) =>
+        insertTicket(people.rina, category, {
+            assignee_id: people.s1.person.id, status: "waiting_requester", version: 4, priority: "high", waiting_since: new Date("2019-12-30T03:00:00.000Z"), ...overrides,
+        }).then(async (ticket) => {
+            await prisma.ticket.update({
+                where: { number: ticket.number },
+                data: { priority_reminder_at: new Date(closeAt.getTime() - 3 * 86_400_000), next_priority_drop_at: closeAt, no_response_close_at: closeAt },
+            });
+            return ticket;
+        });
+    const close = (number: number, who: Who | undefined, body: unknown) => call("POST", `/${number}/close-without-response`, who === undefined ? undefined : tokens[who], body);
+
+    test("401: no token", async () => {
+        expect((await close(1, undefined, { reason: REASON, version: 4 })).status).toBe(401);
+    });
+
+    test("AC20: S1 closes after the close moment: 200 with the detail, `close_reason`, and one UPDATE row", async () => {
+        const ticket = await waitingTicket(PAST);
+
+        const res = await close(ticket.number, "s1", { reason: REASON, version: 4 });
+
+        expect(res.status).toBe(200);
+        expect(ResponseTicketSchema.parse(await dataOf(res))).toMatchObject({ status: "closed", version: 5, close_reason: REASON, no_response_close_at: null });
+        expect(await logs("s1", "UPDATE")).toBe(1);
+        const row = await stored(ticket.number);
+        expect(row).toMatchObject({ status: "closed", waiting_since: null, next_priority_drop_at: null, wait_priority_dropped: false });
+    });
+
+    test("AC19, AB2: before the close moment the answer is 409 `RESPONSE_WAIT_ACTIVE` in the error envelope with the moment; no activity row", async () => {
+        const ticket = await waitingTicket(FUTURE);
+
+        const res = await close(ticket.number, "s1", { reason: REASON, version: 4 });
+        const body = await res.json() as { code: string; details?: { no_response_close_at?: string } };
+
+        expect([res.status, body.code]).toEqual([409, "RESPONSE_WAIT_ACTIVE"]);
+        expect(body.details?.no_response_close_at).toBe(FUTURE.toISOString());
+        expect((await stored(ticket.number)).status).toBe("waiting_requester");
+        expect(await prisma.loggingActivity.count({ where: { email: { startsWith: PREFIX }, activity: "UPDATE" } })).toBe(0);
+    });
+
+    test("AC21: A1 and Z close; Rina gets 403 and `norole` gets 403", async () => {
+        const first = await waitingTicket(PAST);
+        const second = await waitingTicket(PAST);
+        const third = await waitingTicket(PAST);
+
+        expect((await close(first.number, "a1", { reason: REASON, version: 4 })).status).toBe(200);
+        expect((await close(second.number, "z", { reason: REASON, version: 4 })).status).toBe(200);
+        expect((await close(third.number, "rina", { reason: REASON, version: 4 })).status).toBe(403);
+        expect((await close(third.number, "norole", { reason: REASON, version: 4 })).status).toBe(403);
+        expect((await stored(third.number)).status).toBe("waiting_requester");
+    });
+
+    test("AC21, AB3: S2, who is not the assignee, gets 404", async () => {
+        const ticket = await waitingTicket(PAST);
+
+        expect((await close(ticket.number, "s2", { reason: REASON, version: 4 })).status).toBe(404);
+        expect((await stored(ticket.number)).status).toBe("waiting_requester");
+    });
+
+    test("AC22: an `in_progress` ticket gives 409 INVALID_STATUS_TRANSITION", async () => {
+        const ticket = await assigned("s1", { version: 4 });
+
+        const res = await close(ticket.number, "s1", { reason: REASON, version: 4 });
+
+        expect([res.status, (await errorOf(res)).code]).toEqual([409, "INVALID_STATUS_TRANSITION"]);
+    });
+
+    test.each([["empty", ""], ["spaces", "   "], ["1001 characters", "a".repeat(1001)]])("AC23: a reason that is %s gives 422 and the ticket does not change", async (_label, reason) => {
+        const ticket = await waitingTicket(PAST);
+
+        const res = await close(ticket.number, "s1", { reason, version: 4 });
+
+        expect(res.status).toBe(422);
+        expect((await stored(ticket.number)).status).toBe("waiting_requester");
+    });
+
+    test("AC23: a reason of 1000 characters gives 200", async () => {
+        const ticket = await waitingTicket(PAST);
+
+        expect((await close(ticket.number, "s1", { reason: "a".repeat(1000), version: 4 })).status).toBe(200);
+    });
+
+    test.each([{ status: "closed" }, { priority: "low" }, { actor_id: "x" }, { no_response_close_at: "2020-01-01T00:00:00Z" }])("AC32, AB4: the extra key %j gives 422", async (extra) => {
+        const ticket = await waitingTicket(PAST);
+
+        expect((await close(ticket.number, "s1", { reason: REASON, version: 4, ...extra })).status).toBe(422);
+        expect((await stored(ticket.number)).status).toBe("waiting_requester");
+    });
+
+    test("AC32: a missing or invalid version gives 422, and an old version gives 409 STALE_VERSION", async () => {
+        const ticket = await waitingTicket(PAST);
+
+        expect((await close(ticket.number, "s1", { reason: REASON })).status).toBe(422);
+        expect((await close(ticket.number, "s1", { reason: REASON, version: 0 })).status).toBe(422);
+        const stale = await close(ticket.number, "s1", { reason: REASON, version: 3 });
+        expect([stale.status, (await errorOf(stale)).code]).toEqual([409, "STALE_VERSION"]);
+    });
+
+    test("a JSON body over 32 KiB gives 413", async () => {
+        const ticket = await waitingTicket(PAST);
+
+        const res = await close(ticket.number, "s1", { reason: REASON, version: 4, pad: "x".repeat(33 * 1024) });
+
+        expect(res.status).toBe(413);
+    });
+
+    test("a malformed number gives 422", async () => {
+        expect((await close(0, "s1", { reason: REASON, version: 4 })).status).toBe(422);
+    });
+});
+
 describe("GET /tickets keeps the Requester gate and the new order (AC59, AC68)", () => {
     test("AC68: the waiting ticket comes first; AC59: a late in_progress ticket carries `overdue`", async () => {
         await insertTicket(people.rina, category, { title: "newer", status: "in_progress", assignee_id: people.s1.person.id, target_at: new Date(Date.now() - 3_600_000) });

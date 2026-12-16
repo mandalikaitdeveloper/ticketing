@@ -4,6 +4,7 @@ import { TICKET_ATTACHMENT_KIND_MAP, type ResponseTicketAttachmentDTO } from "@t
 import { env } from "../../../../config/env.js";
 import prisma from "../../../../config/prisma.js";
 import * as s3 from "../../../../lib/s3.js";
+import { businessNow } from "../../../../lib/clock.js";
 import { ConflictError, ForbiddenError, NotFoundError } from "../../../../lib/errors.js";
 import { isPrismaUniqueErrorOn } from "../../../../lib/prisma-errors.js";
 import { GetPagination } from "../../../../lib/utils/pagination.js";
@@ -59,9 +60,9 @@ async function lockForReply(tx: Prisma.TransactionClient, number: number, person
         : Prisma.sql`AND requester_id = ${personId}`;
     const [locked] = await tx.$queryRaw<{
         version: number; status: TicketState["status"]; assignee_id: string | null; requester_id: string;
-        target_at: Date | null; waiting_since: Date | null; first_responded_at: Date | null;
+        target_at: Date | null; waiting_since: Date | null; first_responded_at: Date | null; wait_priority_dropped: boolean;
     }[]>`
-        SELECT version, status::text AS status, assignee_id, requester_id, target_at, waiting_since, first_responded_at
+        SELECT version, status::text AS status, assignee_id, requester_id, target_at, waiting_since, first_responded_at, wait_priority_dropped
         FROM tickets WHERE number = ${number} ${scope} FOR UPDATE`;
     if (!locked) throw ticketNotFound();
     return locked;
@@ -224,7 +225,7 @@ export async function postReply(
     body: RequestTicketReplyDTO,
     files: readonly UploadedFile[],
     session: ReplySession = REQUESTER_SESSION,
-    now: Date = new Date(),
+    now: Date = businessNow(),
 ): Promise<ResponseTicketReplyCreateDTO> {
     const role = session.role;
     if (role === null) throw new ForbiddenError("Peran tidak dikenali");
@@ -298,7 +299,13 @@ export async function postReply(
                 where: { number },
                 data: {
                     version: { increment: 1 },
-                    ...(answer ? { status: "in_progress", target_at: target, waiting_since: null } : {}),
+                    // S10 BR9: the answer ends the wait and its schedule. The flag was read under the lock above (T14 notifies on it).
+                    ...(answer
+                        ? {
+                            status: "in_progress", target_at: target, waiting_since: null,
+                            priority_reminder_at: null, next_priority_drop_at: null, no_response_close_at: null, wait_priority_dropped: false,
+                        }
+                        : {}),
                     ...(itSender && locked.first_responded_at === null ? { first_responded_at: now } : {}),
                 },
                 select: { number: true },
@@ -320,6 +327,8 @@ export async function postReply(
             await notifyTicketEvent(tx, {
                 type: role === "requester" ? "requester_replied" : "it_replied", ticket_number: number, version: nextVersion,
                 actor_id: person.id, actor_role: role, requester_id: locked.requester_id, assignee_id: locked.assignee_id,
+                // S10 BR12: the flag was read under the lock, before the update cleared it.
+                priority_dropped_in_wait: answer && locked.wait_priority_dropped,
             });
             const row = await tx.ticketReply.findUniqueOrThrow({ where: { id: created.id }, select: REPLY_SELECT });
             return { ...toReplyItem(row, person.id, answer ? { ...state, status: "in_progress" } : state, role), replayed: false };

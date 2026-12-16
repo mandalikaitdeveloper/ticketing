@@ -5,8 +5,8 @@ import { requireAnyPerm, requirePerm, requireRole } from "../../../../middleware
 import type { RequestUser } from "../../../../types/index.js";
 import { limitDeleteBody, limitUpload } from "../internal/body-limit.shared.js";
 import { ParamTicketSchema } from "../ticket.schema.js";
-import { closeHandler, reopenHandler, requestInfoHandler, resolveHandler, startHandler, worklistHandler } from "./work.controller.js";
-import { QueryTicketWorklistSchema, RequestTicketCloseSchema, RequestTicketStartSchema } from "./work.schema.js";
+import { closeHandler, closeNoResponseHandler, reopenHandler, requestInfoHandler, resolveHandler, startHandler, worklistHandler } from "./work.controller.js";
+import { QueryTicketWorklistSchema, RequestTicketCloseNoResponseSchema, RequestTicketCloseSchema, RequestTicketStartSchema } from "./work.schema.js";
 
 /**
  * The work endpoints of the assignee (api.md → Endpoints), mounted by the ticket route before `/:number`.
@@ -66,6 +66,15 @@ workRoute.post(
     validate("param", ParamTicketSchema),
     validate("json", RequestTicketCloseSchema),
     closeHandler,
+);
+workRoute.post(
+    "/:number/close-without-response",
+    requireAnyPerm(PERMISSIONS.ticketing.roleItStaff, PERMISSIONS.ticketing.roleItAdmin),
+    requireRole("it_staff", "it_admin"),
+    limitDeleteBody,
+    validate("param", ParamTicketSchema),
+    validate("json", RequestTicketCloseNoResponseSchema),
+    closeNoResponseHandler,
 );
 
 export default workRoute;

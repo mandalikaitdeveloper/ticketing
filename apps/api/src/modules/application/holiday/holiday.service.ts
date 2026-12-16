@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import prisma from "../../../config/prisma.js";
 import { calendarDateRange, fromCalendarDate, toCalendarDate } from "../../../lib/calendar-date.js";
+import { businessNow } from "../../../lib/clock.js";
 import { ConflictError, NotFoundError, ValidationError } from "../../../lib/errors.js";
 import { isPrismaNotFoundError, isPrismaUniqueError } from "../../../lib/prisma-errors.js";
 import { jakartaToday } from "../../../lib/working-time.js";
@@ -57,7 +58,7 @@ async function readTakenDates(client: Prisma.TransactionClient | typeof prisma, 
  * the read of taken dates only names them in the answer, and a P2002 of the insert gives the same 409 (flow.md → Add).
  * The controller writes the activity log after the commit.
  */
-export async function addHolidays(body: RequestHolidayCreateDTO, now: Date = new Date()): Promise<ResponseHolidayCreateDTO> {
+export async function addHolidays(body: RequestHolidayCreateDTO, now: Date = businessNow()): Promise<ResponseHolidayCreateDTO> {
     const today = jakartaToday(now);
     const windowStart = `${yearOf(today) - YEARS_BEFORE}-01-01`;
     const windowEnd = `${yearOf(today) + YEARS_AFTER}-12-31`;
@@ -128,7 +129,7 @@ export async function deleteHoliday(date: string): Promise<ResponseHolidayItemDT
 }
 
 /** The holidays of one year, the Year options, and the years that need the warning (BR6, BR13, AC20 to AC22). */
-export async function listHolidays(query: QueryHolidayListDTO, now: Date = new Date()): Promise<ResponseHolidayListDTO> {
+export async function listHolidays(query: QueryHolidayListDTO, now: Date = businessNow()): Promise<ResponseHolidayListDTO> {
     const today = jakartaToday(now);
     const currentYear = yearOf(today);
     const years = Array.from({ length: YEARS_BEFORE + 1 + YEARS_AFTER }, (_, index) => currentYear - YEARS_BEFORE + index);

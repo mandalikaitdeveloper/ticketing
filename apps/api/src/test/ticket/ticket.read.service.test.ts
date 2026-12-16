@@ -753,3 +753,107 @@ describe("S6 T12: the answer fields (AC39, AC59, S6 BR16, BR23)", () => {
         expect((await getTicket(a1.sub, ticket.number, "it_admin")).allowed_actions).toEqual(["close"]);
     });
 });
+
+describe("S10 T11: the open flags and the close reason of the detail (AC26, AC27, AC34)", () => {
+    const CLOSE = new Date("2027-01-18T03:00:00.000Z");
+    const BEFORE = new Date("2027-01-18T02:59:00.000Z");
+
+    test("AC34: `no_response_close_open` is false at 09:59 and true at 10:00 WIB, from one `now`", async () => {
+        const staff = await createPerson(PREFIX, "staf20", { keys: { it_staff: true } });
+        const ticket = await insertTicket(rina, category, { status: "waiting_requester", assignee_id: staff.person.id });
+        await prisma.ticket.update({ where: { number: ticket.number }, data: { no_response_close_at: CLOSE } });
+
+        expect((await getTicket(rina.sub, ticket.number, "requester", { now: BEFORE })).no_response_close_open).toBe(false);
+        const open = await getTicket(rina.sub, ticket.number, "requester", { now: CLOSE });
+        expect(open.no_response_close_open).toBe(true);
+        expect(open.close_open).toBe(false);
+        expect(open.no_response_close_at).toEqual(CLOSE);
+    });
+
+    test("AC34: `close_open` is true from `close_allowed_at` on a resolved ticket", async () => {
+        const staff = await createPerson(PREFIX, "staf21", { keys: { it_staff: true } });
+        const ticket = await insertTicket(rina, category, {
+            status: "resolved", assignee_id: staff.person.id, resolved_at: new Date("2027-01-11T03:00:00.000Z"), close_allowed_at: CLOSE,
+        });
+
+        expect((await getTicket(rina.sub, ticket.number, "requester", { now: BEFORE })).close_open).toBe(false);
+        const open = await getTicket(rina.sub, ticket.number, "requester", { now: CLOSE });
+        expect(open.close_open).toBe(true);
+        expect(open.no_response_close_open).toBe(false);
+    });
+
+    test("AC20: `close_reason` is the reason of the latest `closed_no_response` row, in the same query as `reject_reason`", async () => {
+        const staff = await createPerson(PREFIX, "staf22", { keys: { it_staff: true } });
+        const ticket = await insertTicket(rina, category, { status: "closed", assignee_id: staff.person.id, version: 3 });
+        await insertChange(ticket.number, staff, "closed_no_response", 3, { status: "waiting_requester" }, { status: "closed", reason: "Pemohon tidak menjawab" });
+
+        const result = await getTicket(rina.sub, ticket.number);
+
+        expect(ResponseTicketSchema.safeParse(result).success).toBe(true);
+        expect(result.close_reason).toBe("Pemohon tidak menjawab");
+        expect(result.reject_reason).toBeNull();
+    });
+
+    test("`close_reason` is null for a ticket closed by the normal close and for a ticket that waits", async () => {
+        const staff = await createPerson(PREFIX, "staf23", { keys: { it_staff: true } });
+        const closed = await insertTicket(rina, category, { status: "closed", assignee_id: staff.person.id, version: 3 });
+        await insertChange(closed.number, staff, "closed", 3, { status: "resolved" }, { status: "closed" });
+        const waiting = await insertTicket(rina, category, { status: "waiting_requester", assignee_id: staff.person.id });
+
+        expect((await getTicket(rina.sub, closed.number)).close_reason).toBeNull();
+        expect((await getTicket(rina.sub, waiting.number)).close_reason).toBeNull();
+    });
+
+    test("`reject_reason` still reads the latest `rejected` row", async () => {
+        const admin = await createPerson(PREFIX, "adm20", { keys: { it_admin: true } });
+        const ticket = await insertTicket(rina, category, { status: "rejected", version: 2 });
+        await insertChange(ticket.number, admin, "rejected", 2, { status: "new" }, { status: "rejected", reason: "Bukan tugas IT" });
+
+        const result = await getTicket(rina.sub, ticket.number);
+
+        expect(result.reject_reason).toBe("Bukan tugas IT");
+        expect(result.close_reason).toBeNull();
+    });
+});
+
+describe("S10 T7: the stored wait moments and the system actor", () => {
+    test("the detail names the stored drop and close moments; the flags and the reason stay neutral until T11", async () => {
+        const staff = await createPerson(PREFIX, "staf10", { keys: { it_staff: true } });
+        const drop = new Date("2027-01-18T03:00:00Z");
+        const reminder = new Date("2027-01-15T03:00:00Z");
+        const close = new Date("2027-01-18T03:00:00Z");
+        const ticket = await insertTicket(rina, category, { status: "waiting_requester", assignee_id: staff.person.id });
+        await prisma.ticket.update({
+            where: { number: ticket.number },
+            data: { priority_reminder_at: reminder, next_priority_drop_at: drop, no_response_close_at: close },
+        });
+
+        const result = await getTicket(rina.sub, ticket.number);
+
+        expect(ResponseTicketSchema.safeParse(result).success).toBe(true);
+        expect(result.priority_drop_at).toEqual(drop);
+        expect(result.no_response_close_at).toEqual(close);
+        expect(result.no_response_close_open).toBe(false);
+        expect(result.close_open).toBe(false);
+        expect(result.close_reason).toBeNull();
+    });
+
+    test("the history shows a row without an actor as `actor: null` and keeps the row in the list", async () => {
+        const staff = await createPerson(PREFIX, "staf11", { keys: { it_staff: true } });
+        const ticket = await insertTicket(rina, category, { status: "waiting_requester", assignee_id: staff.person.id });
+        await prisma.ticketChange.create({
+            data: {
+                ticket_number: ticket.number, type: "priority_dropped", version: 2, actor_id: null,
+                before: { priority: "high" }, after: { priority: "medium", next_priority_drop_at: null },
+            },
+        });
+
+        const result = await listTicketChanges(rina.sub, ticket.number, changeQuery());
+
+        expect(ResponseTicketChangeListSchema.safeParse(result).success).toBe(true);
+        expect(result.total).toBe(2);
+        expect(result.items.map((item) => item.type)).toEqual(["created", "priority_dropped"]);
+        expect(result.items[1]!.actor).toBeNull();
+        expect(result.items[0]!.actor).toEqual({ name: "Rina" });
+    });
+});

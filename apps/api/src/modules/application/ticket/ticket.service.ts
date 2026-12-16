@@ -7,8 +7,10 @@ import { decideReplay } from "../../../lib/idempotency.js";
 import { isPrismaUniqueErrorOn } from "../../../lib/prisma-errors.js";
 import { GetPagination } from "../../../lib/utils/pagination.js";
 import { addCalendarDays, fromCalendarDate, toCalendarDate } from "../../../lib/calendar-date.js";
+import { businessNow } from "../../../lib/clock.js";
 import { logger } from "../../../lib/logger.js";
-import { jakartaToday, proposeTarget, workingDayPredicate } from "../../../lib/working-time.js";
+import { jakartaToday, proposeTarget, workingDayPredicate, type WorkingDayPredicate } from "../../../lib/working-time.js";
+import type { TicketPriorityDTO } from "@ticketing/shared/enums";
 import type {
     ParsedTicketAssignDTO, ParsedTicketChangePriorityDTO, ParsedTicketChangeTypeDTO, ParsedTicketReassignDTO, ParsedTicketRejectDTO,
     QueryTicketAssignmentDTO, QueryTicketChangeDTO, QueryTicketDTO, QueryTicketTargetSuggestionDTO, RequestTicketCancelDTO,
@@ -20,7 +22,11 @@ import {
     ATTACHMENT_SELECT, assertFileCount, attachmentRows, checkFiles, discardObjects, fileHashParts, storeFiles, toAttachmentItem, type UploadedFile,
 } from "./internal/attachment.shared.js";
 import { notifyTicketEvent } from "./notification/notification.service.js";
-import { actorKindsOf, allowedActions, createRequestHash, targetMark, transition, type ActorKind, type TicketState } from "./ticket.utils.js";
+import { loadHolidayDates } from "./internal/holiday-window.shared.js";
+import {
+    actorKindsOf, allowedActions, closeOpenFlags, createRequestHash, dropPairFrom, targetMark, transition,
+    type ActorKind, type DropPair, type TicketState,
+} from "./ticket.utils.js";
 
 export const TX_OPTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
 
@@ -54,8 +60,9 @@ export const DETAIL_SELECT = {
     },
     created_at: true,
     updated_at: true,
-    // The latest `rejected` history row: the source of `reject_reason` (data.md → Normalization). One row, in the same query.
-    changes: { where: { type: "rejected" }, orderBy: { version: "desc" }, take: 1, select: { after: true } },
+    // The latest `rejected` or `closed_no_response` history row: the source of `reject_reason` and `close_reason` (data.md → Normalization).
+    // A ticket never has both: a reject needs `new`, the close without a response needs `waiting_requester`. One row, in the same query.
+    changes: { where: { type: { in: ["rejected", "closed_no_response"] } }, orderBy: { version: "desc" }, take: 1, select: { type: true, after: true } },
     // The latest `solution` entry (S6 BR16): one row, in the same query. It shows only while the status is `resolved` or `closed`.
     replies: {
         where: { kind: "solution" },
@@ -67,13 +74,20 @@ export const DETAIL_SELECT = {
 
 type TicketDetailRow = Prisma.TicketGetPayload<{ select: typeof DETAIL_SELECT }>;
 
-/** The reason of a reject, as typed (BR20). Null unless the status is `rejected` (the answer schema rule). */
-function rejectReason(row: TicketDetailRow): string | null {
-    if (row.status !== "rejected") return null;
-    const after = row.changes[0]?.after;
+/** The reason that the latest reason row of `type` holds, as typed. Null when that row is not the latest reason row. */
+function reasonOf(row: TicketDetailRow, type: "rejected" | "closed_no_response"): string | null {
+    const change = row.changes[0];
+    if (change?.type !== type) return null;
+    const after = change.after;
     const reason = typeof after === "object" && after !== null && !Array.isArray(after) ? after["reason"] : undefined;
     return typeof reason === "string" ? reason : null;
 }
+
+/** The reason of a reject, as typed (BR20). Null unless the status is `rejected` (the answer schema rule). */
+const rejectReason = (row: TicketDetailRow): string | null => (row.status === "rejected" ? reasonOf(row, "rejected") : null);
+
+/** The reason of a close without a response (S10 BR14). Null unless the status is `closed` and the row exists. */
+const closeReason = (row: TicketDetailRow): string | null => (row.status === "closed" ? reasonOf(row, "closed_no_response") : null);
 
 /** The solution block (S6 BR16, A4): the latest `solution` entry while the status is `resolved` or `closed`, else null. */
 function solutionOf(row: TicketDetailRow): ResponseTicketDTO["solution"] {
@@ -86,7 +100,7 @@ function solutionOf(row: TicketDetailRow): ResponseTicketDTO["solution"] {
  * The detail answer of one ticket, mapped field by field from the row (H04). `viewer` filters `allowed_actions`: the actor
  * kinds of the caller on this ticket, or a role for a caller that knows only the role. `now` is read once by the caller (BR23).
  */
-export function toTicketDetail(row: TicketDetailRow, viewer: readonly ActorKind[] | TicketingRole | null, now: Date = new Date()): ResponseTicketDTO {
+export function toTicketDetail(row: TicketDetailRow, viewer: readonly ActorKind[] | TicketingRole | null, now: Date = businessNow()): ResponseTicketDTO {
     const state = { status: row.status, assigned: row.assignee !== null };
     const actions = allowedActions(state, viewer);
     return {
@@ -108,11 +122,8 @@ export function toTicketDetail(row: TicketDetailRow, viewer: readonly ActorKind[
         close_allowed_at: row.close_allowed_at,
         priority_drop_at: row.next_priority_drop_at,
         no_response_close_at: row.no_response_close_at,
-        // S10 BR24 computes both open flags with the business clock.
-        no_response_close_open: false,
-        close_open: false,
-        // S10 reads the history row `closed_no_response` for the close reason.
-        close_reason: null,
+        ...closeOpenFlags(row, now),
+        close_reason: closeReason(row),
         solution: solutionOf(row),
         version: row.version,
         // The S2, S3, and S5 actions of the viewer role. Later slices add the actions of their endpoints.
@@ -188,7 +199,7 @@ const LIST_SELECT = {
  * groups with the same filter: the waiting group, then the rest. The count of the waiting group decides which group the page
  * starts in (flow.md → Lists, the two-query form). `now` is one value for the whole page (BR23).
  */
-export async function listTickets(sub: string, query: QueryTicketDTO, now: Date = new Date()): Promise<ResponseTicketListDTO> {
+export async function listTickets(sub: string, query: QueryTicketDTO, now: Date = businessNow()): Promise<ResponseTicketListDTO> {
     const person = await requirePerson(sub);
     const where: Prisma.TicketWhereInput = {
         requester_id: person.id,
@@ -257,7 +268,7 @@ export async function listAssignmentQueue(
     context: ReadContext = {},
 ): Promise<ResponseTicketAssignmentListDTO> {
     const person = await requirePerson(sub);
-    const now = context.now ?? new Date();
+    const now = context.now ?? businessNow();
     const unassigned = query.view === "unassigned";
     // L049: each filter is added only when it has a value, so an absent value never drops a condition by accident.
     const where: Prisma.TicketWhereInput = {
@@ -289,12 +300,10 @@ export async function listAssignmentQueue(
         type: row.type,
         priority: row.priority,
         target_at: row.target_at,
-        // S10 BR24 computes both open flags with the business clock.
         target_mark: targetMark({ status: row.status, assigned: row.assignee !== null, target_at: row.target_at, resolved_at: row.resolved_at }, now),
         close_allowed_at: row.close_allowed_at,
         no_response_close_at: row.no_response_close_at,
-        no_response_close_open: false,
-        close_open: false,
+        ...closeOpenFlags(row, now),
         assignee: row.assignee,
         requester: row.requester,
         department: row.department,
@@ -348,7 +357,7 @@ export async function suggestTarget(
     sub: string,
     number: number,
     query: QueryTicketTargetSuggestionDTO,
-    now: Date = new Date(),
+    now: Date = businessNow(),
 ): Promise<ResponseTicketTargetSuggestionDTO> {
     await requirePerson(sub);
     // S8 (flow.md → Target proposal 4a): one read of the holiday dates from today in Asia/Jakarta through 400 days later.
@@ -616,6 +625,29 @@ function requireTargetAfter(target: Date, now: Date): void {
 }
 
 /**
+ * The holiday predicate for a rise from `low` inside a wait (S10 BR11), read once before the lock (ADR 0017). Null when the
+ * request cannot be that rise, so no holiday read happens. The locked state decides again: a race falls back to a read in the lock.
+ */
+async function holidaysForRise(number: number, next: TicketPriorityDTO | undefined, now: Date): Promise<WorkingDayPredicate | null> {
+    if (next !== "high" && next !== "medium") return null;
+    const row = await prisma.ticket.findUnique({ where: { number }, select: { status: true, priority: true } });
+    return row?.status === "waiting_requester" && row.priority === "low" ? workingDayPredicate(await loadHolidayDates(now)) : null;
+}
+
+/**
+ * The moments that a priority change sets inside a wait (S10 BR11). A new `low` clears the reminder and the drop moments (the CHECK
+ * `tickets_drop_priority`). A rise from `low` sets them from `now`. Any other change keeps them. The close moment and the flag never change here.
+ */
+async function waitSchedulePatch(
+    current: LockedTicket, next: TicketPriorityDTO, now: Date, preloaded: WorkingDayPredicate | null,
+): Promise<Partial<DropPair>> {
+    if (current.status !== "waiting_requester") return {};
+    if (next === "low") return { priority_reminder_at: null, next_priority_drop_at: null };
+    if (current.priority !== "low") return {};
+    return dropPairFrom(next, now, preloaded ?? workingDayPredicate(await loadHolidayDates(now)));
+}
+
+/**
  * Assign a `new` ticket with no assignee (BR4, T6). The staff, the priority, and the target go together (the CHECK
  * `tickets_assignment_complete`). The server stores the target that the IT Admin sends and never computes it (BR8).
  * Order of checks: 404, version (409), validator (409), staff (422), target (422), then the write (flow.md).
@@ -624,7 +656,7 @@ export async function assignTicket(
     sub: string,
     number: number,
     body: ParsedTicketAssignDTO,
-    now: Date = new Date(),
+    now: Date = businessNow(),
 ): Promise<ResponseTicketDTO> {
     const person = await requirePerson(sub);
 
@@ -664,9 +696,10 @@ export async function reassignTicket(
     sub: string,
     number: number,
     body: ParsedTicketReassignDTO,
-    now: Date = new Date(),
+    now: Date = businessNow(),
 ): Promise<ResponseTicketDTO> {
     const person = await requirePerson(sub);
+    const holidays = await holidaysForRise(number, body.priority, now);
 
     return prisma.$transaction(async (tx) => {
         const current = await lockTicketForAdmin(tx, number);
@@ -692,7 +725,7 @@ export async function reassignTicket(
             where: { number },
             data: {
                 assignee_id: staff.id,
-                ...(priorityChanged && body.priority !== undefined ? { priority: body.priority } : {}),
+                ...(priorityChanged && body.priority !== undefined ? { priority: body.priority, ...(await waitSchedulePatch(current, body.priority, now, holidays)) } : {}),
                 ...(targetChanged ? { target_at: nextTarget } : {}),
                 version: { increment: 1 },
             },
@@ -801,9 +834,10 @@ export async function changeTicketPriority(
     sub: string,
     number: number,
     body: ParsedTicketChangePriorityDTO,
-    now: Date = new Date(),
+    now: Date = businessNow(),
 ): Promise<{ ticket: ResponseTicketDTO; changed: boolean }> {
     const person = await requirePerson(sub);
+    const holidays = await holidaysForRise(number, body.priority, now);
 
     return prisma.$transaction(async (tx) => {
         const current = await lockTicketForAdmin(tx, number);
@@ -827,7 +861,7 @@ export async function changeTicketPriority(
         const updated = await tx.ticket.update({
             where: { number },
             data: {
-                ...(priorityChanged ? { priority: nextPriority } : {}),
+                ...(priorityChanged && nextPriority !== undefined ? { priority: nextPriority, ...(await waitSchedulePatch(current, nextPriority, now, holidays)) } : {}),
                 ...(targetChanged ? { target_at: nextTarget } : {}),
                 version: { increment: 1 },
             },
