@@ -2,8 +2,8 @@ import { existsSync } from "node:fs";
 import { resolve } from "node:path";
 
 // Postman collection of Ticketing. `postman:validate` checks the JSON; `postman:push` sends it to the
-// collection named by POSTMAN_COLLECTION_UID. There is no default UID: the default of the DRP
-// foundation pointed at its own collection (ADR 0011, plan AC10).
+// collection named by POSTMAN_COLLECTION_UID. There is no default UID: the default of the
+// DRP foundation pointed at its own collection (ADR 0011, plan AC10).
 export const COLLECTION_PATH = resolve(import.meta.dir, "..", "docs", "postman", "ticketing.postman_collection.json");
 const API_BASE = "https://api.getpostman.com";
 /** Outbound call limit (C04). */
