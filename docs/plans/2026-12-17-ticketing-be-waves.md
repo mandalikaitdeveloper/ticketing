@@ -41,6 +41,8 @@ its hand-off.
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| T1 | T1 | claude:claude-opus-5-5 | 69203aa → e283b80 | `bun run check:workflow`; `git diff --check`; `grep -rn 'V1 release' docs/modules docs/prd` | 0; 0; 0 | `workflow-check: 0 error`; no whitespace error; one hit left, the it-calendar history line ("said … before D11") |
+| self-review SA | T1 | claude:claude-opus-5-5 | e283b80 | checklist | 0 | D11 matches the two user answers; the wave table matches the `Depends` column; each changed module sentence keeps its conclusion; writing standard kept |
 
 ## Record
 
