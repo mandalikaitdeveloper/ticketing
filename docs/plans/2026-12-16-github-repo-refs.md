@@ -13,7 +13,7 @@ Modules: `-`
 
 - `POLICY.md:36-39` names `mandalikaitdeveloper/drp-mwsh` and says the protection API answers 404. For `mikaeladityan/ticketing` (private, GitHub Free), both the branch protection API and the rulesets API answer 403 "Upgrade to GitHub Pro or make this repository public to enable this feature." (`gh api`, 2026-12-16). `delete_branch_on_merge` is `false`. The manual merge rule stays the binding control.
 - `.agents/skills/orchestrator/references/transports.md:16-17` uses the worktree path `../drp-mwsh-<name>-be` and `-fe`, a rename leftover. `start-feature` already uses `../ticketing-<short-name>`.
-- `git grep drp-mwsh` outside history records finds only these two places.
+- `git grep drp-mwsh` finds these two places and history citations only. The module docs `docs/modules/auth/README.md:3,11`, `docs/modules/auth/api.md:68`, `docs/modules/auth/ui.md:5`, and `docs/modules/navigation.md:4` cite the DRP foundation plan and QA report "in `drp-mwsh`", where those records live. They stay unchanged (Non-goals).
 - Merge after `bugfix/ci-merge-test`: before that fix, the `workflow` job of every PR is red.
 
 ## Tasks
@@ -44,6 +44,7 @@ its hand-off.
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
 | T1 | T1 | claude:claude-opus-5-5 | 23ee991 → T1 | `bun run check:workflow`; `git diff --check`; `git grep -n drp-mwsh -- POLICY.md .agents` | 0; 0; 1 (no match) | workflow-check 0 error; no whitespace error; no `drp-mwsh` left in `POLICY.md` or `.agents/` |
+| review DESIGN r1 | – | codex:gpt-6-luna low | 7dfacbf | `codex exec -s read-only` | 0 | REVISE, 2 medium: F1 (API claims not verifiable: no network in the sandbox) accepted with host evidence; F2 (plan claim "only two places") accepted, plan sentence fixed: `docs/reviews/2026-12-16-github-repo-refs-design-r1.md` |
 
 ## Record
 
