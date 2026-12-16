@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import prisma from "../config/prisma.js";
-import { resetDatabase } from "./setup.js";
+import { redisClient } from "../config/redis.js";
+import { flushRedis, resetDatabase } from "./setup.js";
 
 describe("resetDatabase", () => {
     test("removes API keys before the client they restrict, and sessions with their refresh tokens", async () => {
@@ -70,6 +71,59 @@ describe("resetDatabase", () => {
 
         const next = await seedTicketAfterReset();
         expect(next.number).toBe(1);
+    });
+
+    test("removes replies, files, links, and cleanup rows before the ticket and persons they restrict (N4, L009)", async () => {
+        const person = await prisma.person.create({
+            data: {
+                sub: "reset-replier", email: "replier@test.local", name: "Reset Replier", is_system: false,
+                holds_requester_key: true, holds_it_staff_key: false, holds_it_admin_key: false, last_login_at: new Date(),
+            },
+        });
+        const category = await prisma.category.findFirstOrThrow({ orderBy: { sort_order: "asc" } });
+        const ticket = await prisma.ticket.create({
+            data: {
+                requester_id: person.id, category_id: category.id, type: "incident", title: "Reply ticket", description: "Reply text",
+                idempotency_key: crypto.randomUUID(), request_hash: "d".repeat(64),
+            },
+        });
+        const reply = await prisma.ticketReply.create({
+            data: {
+                ticket_number: ticket.number, sender_id: person.id, sender_role: "requester", body: "Hello", version: 2,
+                idempotency_key: crypto.randomUUID(), request_hash: "e".repeat(64),
+            },
+        });
+        const attachment = await prisma.ticketAttachment.create({
+            data: {
+                ticket_number: ticket.number, reply_id: reply.id, position: 1, object_key: `ticket-attachments/${crypto.randomUUID()}.png`,
+                kind: "png", original_name: "foto.png", size_bytes: 10,
+            },
+        });
+        await prisma.ticketAttachmentLink.create({
+            data: { attachment_id: attachment.id, person_id: person.id, expires_at: new Date(Date.now() + 60_000) },
+        });
+        await prisma.storageCleanup.create({ data: { object_key: `ticket-attachments/${crypto.randomUUID()}.pdf`, reason: "orphan_upload" } });
+
+        await resetDatabase();
+
+        expect(await prisma.ticketAttachmentLink.count()).toBe(0);
+        expect(await prisma.ticketAttachment.count()).toBe(0);
+        expect(await prisma.ticketReply.count()).toBe(0);
+        expect(await prisma.storageCleanup.count()).toBe(0);
+        expect(await prisma.ticket.count()).toBe(0);
+        expect(await prisma.person.count()).toBe(0);
+    });
+});
+
+describe("flushRedis", () => {
+    test("removes the sweep cursor key of the attachment cleanup (N7)", async () => {
+        const key = "ticketing:ticket-attachment-sweep:cursor";
+        await redisClient.set(key, "cursor-token");
+        expect(await redisClient.get(key)).toBe("cursor-token");
+
+        await flushRedis();
+
+        expect(await redisClient.get(key)).toBeNull();
     });
 });
 

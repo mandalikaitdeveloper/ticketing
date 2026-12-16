@@ -39,7 +39,7 @@ describe("createTicket", () => {
         expect(ResponseTicketCreateSchema.safeParse(result).success).toBe(true);
         expect(result).toMatchObject({
             status: "new", version: 1, priority: null, target_at: null, replayed: false, title: body.title, type: "incident",
-            requester: { id: rina.person.id, name: "Rina" }, category: { id: category.id, is_active: true }, allowed_actions: ["edit", "cancel"],
+            requester: { id: rina.person.id, name: "Rina" }, category: { id: category.id, is_active: true }, allowed_actions: ["edit", "cancel", "reply", "remove"],
         });
         const history = await historyOf(result.number);
         expect(history).toHaveLength(1);

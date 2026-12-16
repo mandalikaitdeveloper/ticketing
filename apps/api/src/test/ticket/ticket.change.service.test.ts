@@ -313,17 +313,17 @@ describe("the guard no assignee on edit and cancel (S5 T11, BR17)", () => {
         const edited = await editTicket(rina.sub, ticket.number, editBody({ title: "Edited" }));
         const cancelled = await cancelTicket(rina.sub, ticket.number, { version: 2 });
 
-        expect(edited.ticket).toMatchObject({ title: "Edited", version: 2, allowed_actions: ["edit", "cancel"] });
+        expect(edited.ticket).toMatchObject({ title: "Edited", version: 2, allowed_actions: ["edit", "cancel", "reply", "remove"] });
         expect(cancelled).toMatchObject({ status: "cancelled", version: 3 });
     });
 
-    test("BR17: the detail of an assigned new ticket lists no Requester action", async () => {
+    test("BR17: the detail of an assigned new ticket lists no edit and no cancel for the Requester, and keeps the S3 reply and remove", async () => {
         const staff = await createPerson(PREFIX, "staff", { name: "Staff" });
         const ticket = await insertTicket(rina, category, { assignee_id: staff.person.id, version: 2 });
 
         const detail = await getTicket(rina.sub, ticket.number);
 
-        expect(detail.allowed_actions).toEqual([]);
+        expect(detail.allowed_actions).toEqual(["reply", "remove"]);
     });
 });
 

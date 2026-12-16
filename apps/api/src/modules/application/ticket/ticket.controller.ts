@@ -2,13 +2,16 @@ import type { Context } from "hono";
 import { deriveRole, type TicketingRole } from "@ticketing/shared/rbac/roles";
 import { logActivity } from "../../../lib/activity-logger.js";
 import { sendSuccess } from "../../../lib/api.response.js";
+import { ValidationError } from "../../../lib/errors.js";
 import { getValidated } from "../../../lib/validator.js";
 import type { RequestUser } from "../../../types/index.js";
+import { readMultipart } from "./internal/multipart.shared.js";
 import * as ticketService from "./ticket.service.js";
+import { RequestTicketCreateSchema } from "./ticket.schema.js";
 import type {
     ParamTicketDTO, ParsedTicketAssignDTO, ParsedTicketChangePriorityDTO, ParsedTicketChangeTypeDTO, ParsedTicketReassignDTO,
     ParsedTicketRejectDTO, QueryTicketAssignmentDTO, QueryTicketChangeDTO, QueryTicketDTO, QueryTicketTargetSuggestionDTO,
-    RequestTicketCancelDTO, RequestTicketCreateDTO, RequestTicketEditDTO,
+    RequestTicketCancelDTO, RequestTicketEditDTO,
 } from "./ticket.schema.js";
 
 /** The session `sub` is the only identity the service gets (S05, S10). A body never names the requester. */
@@ -41,10 +44,17 @@ export const changesHandler = async (c: Context) => {
     return sendSuccess(c, await ticketService.listTicketChanges(sessionSub(c), number, query, viewerRole(c)), 200);
 };
 
-/** 201 on a first create, 200 on a replay. The activity log row is written on a first create only (S02). */
+/**
+ * 201 on a first create, 200 on a replay. The activity log row is written on a first create only (S02).
+ * The body is `multipart/form-data` since S3 (N2, H06): the text parts parse with the strict shared schema (the accepted
+ * H02 pattern of the `file-upload` skill), and the part `files` goes to the service as bytes. The log line names the
+ * ticket and never a file name or a link (BR21).
+ */
 export const createHandler = async (c: Context) => {
-    const body = getValidated<RequestTicketCreateDTO>(c, "json");
-    const ticket = await ticketService.createTicket(sessionSub(c), body);
+    const { fields, files } = await readMultipart(c);
+    const parsed = RequestTicketCreateSchema.safeParse(fields);
+    if (!parsed.success) throw new ValidationError("Validasi gagal", parsed.error.issues);
+    const ticket = await ticketService.createTicket(sessionSub(c), parsed.data, files);
     if (!ticket.replayed) await logActivity(c, "CREATE", `Tiket TKT-${ticket.number}`);
     return sendSuccess(c, ticket, ticket.replayed ? 200 : 201);
 };

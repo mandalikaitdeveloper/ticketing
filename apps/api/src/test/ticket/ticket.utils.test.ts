@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { TICKET_STATUS, type TicketStatusDTO } from "@ticketing/shared/enums";
-import { allowedActions, createRequestHash, transition, type TicketState } from "../../modules/application/ticket/ticket.utils.js";
+import { fileHashPart } from "../../lib/idempotency.js";
+import {
+    allowedActions, createRequestHash, replyRequestHash, transition, type TicketState,
+} from "../../modules/application/ticket/ticket.utils.js";
 
 const OTHER_STATUSES = TICKET_STATUS.filter((status) => status !== "new");
 const state = (status: TicketStatusDTO, assigned: boolean): TicketState => ({ status, assigned });
@@ -98,18 +102,88 @@ describe("transition: the S5 rows (flow.md → Validator)", () => {
     });
 });
 
+describe("replyRequestHash (AC16, AC66)", () => {
+    const file = (name: string, content: string) => fileHashPart(name, new TextEncoder().encode(content));
+
+    test("is 64 hex characters, the same for the same input, and the same after trim of the text", () => {
+        expect(replyRequestHash(7, "Halo", [])).toMatch(/^[0-9a-f]{64}$/);
+        expect(replyRequestHash(7, "Halo", [])).toBe(replyRequestHash(7, "Halo", []));
+        expect(replyRequestHash(7, "  Halo\n", [])).toBe(replyRequestHash(7, "Halo", []));
+    });
+
+    test("differs for another ticket number, another text, and another file set", () => {
+        const base = replyRequestHash(7, "Halo", [file("a.txt", "x")]);
+
+        expect(replyRequestHash(10, "Halo", [file("a.txt", "x")])).not.toBe(base);
+        expect(replyRequestHash(7, "Halo!", [file("a.txt", "x")])).not.toBe(base);
+        expect(replyRequestHash(7, "Halo", [file("a.txt", "y")])).not.toBe(base);
+        expect(replyRequestHash(7, "Halo", [])).not.toBe(base);
+    });
+});
+
+// The S3 rows reply and remove, keyed by the S5 state. Both are Requester actions that ignore the assignment: a Requester
+// may reply and remove after an assignment, while S5 BR17 locks only edit and cancel.
+describe("transition (the S3 rows: reply and remove)", () => {
+    test.each([false, true])("reply from new ends in new, assigned %s (AC7)", (assigned) => {
+        expect(transition("reply", state("new", assigned))).toBe("new");
+    });
+
+    test.each(OTHER_STATUSES)("reply from %s gives 409 INVALID_STATUS_TRANSITION (AC7, AC8, AB11)", (status) => {
+        expect(() => transition("reply", state(status, false))).toThrow(REFUSED);
+        expect(() => transition("reply", state(status, true))).toThrow(REFUSED);
+    });
+
+    test.each(["new", "in_progress", "waiting_requester"] as const)("remove from %s returns the same status, assigned or not (AC48, AC49)", (status) => {
+        expect(transition("remove", state(status, false))).toBe(status);
+        expect(transition("remove", state(status, true))).toBe(status);
+    });
+
+    test.each(["resolved", "closed", "rejected", "cancelled"] as const)("remove from %s gives 409 INVALID_STATUS_TRANSITION (AC48, AB11)", (status) => {
+        expect(() => transition("remove", state(status, false))).toThrow(REFUSED);
+        expect(() => transition("remove", state(status, true))).toThrow(REFUSED);
+    });
+
+    test("remove and reply have no start state", () => {
+        expect(() => transition("remove", null)).toThrow(expect.objectContaining({ statusCode: 409 }));
+        expect(() => transition("reply", null)).toThrow(expect.objectContaining({ statusCode: 409 }));
+    });
+
+    test("the S2 create, edit, and cancel pairs give the same answers as before, for an unassigned ticket", () => {
+        expect(transition("create", null)).toBe("new");
+        expect(transition("edit", state("new", false))).toBe("new");
+        expect(transition("cancel", state("new", false))).toBe("cancelled");
+        expect(() => transition("edit", state("in_progress", false))).toThrow(expect.objectContaining({ code: "INVALID_STATUS_TRANSITION" }));
+        expect(() => transition("cancel", state("waiting_requester", false))).toThrow(expect.objectContaining({ code: "INVALID_STATUS_TRANSITION" }));
+    });
+});
+
 describe("allowedActions", () => {
-    test("AC34: a Requester gets edit and cancel for a new ticket with no assignee", () => {
-        expect(allowedActions(state("new", false), "requester")).toEqual(["edit", "cancel"]);
+    test("AC34, S3: a Requester gets edit, cancel, reply, and remove for a new ticket with no assignee", () => {
+        expect(allowedActions(state("new", false), "requester")).toEqual(["edit", "cancel", "reply", "remove"]);
     });
 
-    test("BR17, AC54: a Requester gets nothing once the ticket has an assignee", () => {
-        expect(allowedActions(state("new", true), "requester")).toEqual([]);
+    test("BR17, AC54: once the ticket has an assignee a Requester keeps reply and remove and loses edit and cancel", () => {
+        expect(allowedActions(state("new", true), "requester")).toEqual(["reply", "remove"]);
     });
 
-    test.each(OTHER_STATUSES)("a Requester gets nothing for %s (AC34)", (status) => {
+    test.each(["in_progress", "waiting_requester"] as const)("AC49: a Requester gets remove only for %s", (status) => {
+        expect(allowedActions(state(status, false), "requester")).toEqual(["remove"]);
+        expect(allowedActions(state(status, true), "requester")).toEqual(["remove"]);
+    });
+
+    test.each(["resolved", "closed", "rejected", "cancelled"] as const)("a Requester gets nothing for the final status %s (AC34, AC48)", (status) => {
         expect(allowedActions(state(status, false), "requester")).toEqual([]);
         expect(allowedActions(state(status, true), "requester")).toEqual([]);
+    });
+
+    test("the IT Admin never gets reply or remove: they are Requester actions of S3", () => {
+        for (const status of TICKET_STATUS) {
+            for (const assigned of [false, true]) {
+                const actions = allowedActions(state(status, assigned), "it_admin");
+                expect(actions).not.toContain("reply");
+                expect(actions).not.toContain("remove");
+            }
+        }
     });
 
     test("BR21: the IT Admin gets assign, reject, and change_type for a new ticket with no assignee", () => {
@@ -183,5 +257,30 @@ describe("createRequestHash (BR26, A2)", () => {
         const a = createRequestHash({ ...fields, title: "ab", description: "c" });
         const b = createRequestHash({ ...fields, title: "a", description: "bc" });
         expect(a).not.toBe(b);
+    });
+
+    describe("with files (S3 N2: the create is multipart)", () => {
+        const file = (name: string, content: string) => fileHashPart(name, new TextEncoder().encode(content));
+
+        test("a create with no file keeps the S2 digest", () => {
+            const s2Digest = createHash("sha256")
+                .update(JSON.stringify([fields.title, fields.type, fields.category_id, fields.description]))
+                .digest("hex");
+
+            expect(createRequestHash(fields)).toBe(s2Digest);
+            expect(createRequestHash(fields, [])).toBe(s2Digest);
+        });
+
+        test("differs from the hash with no file, and for one changed name, size, content, or order", () => {
+            const files = [file("a.txt", "hello"), file("b.txt", "world")];
+            const hash = createRequestHash(fields, files);
+
+            expect(hash).not.toBe(createRequestHash(fields));
+            expect(createRequestHash(fields, [...files].reverse())).not.toBe(hash);
+            expect(createRequestHash(fields, [file("c.txt", "hello"), files[1]!])).not.toBe(hash);
+            expect(createRequestHash(fields, [file("a.txt", "hellO"), files[1]!])).not.toBe(hash);
+            expect(createRequestHash(fields, [files[0]!])).not.toBe(hash);
+            expect(createRequestHash(fields, files)).toBe(hash);
+        });
     });
 });

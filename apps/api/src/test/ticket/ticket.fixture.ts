@@ -1,4 +1,4 @@
-import type { Category, Person, Prisma, Ticket, TicketChangeType } from "@prisma/client";
+import type { Category, Person, Prisma, Ticket, TicketAttachment, TicketAttachmentKind, TicketChangeType, TicketReply } from "@prisma/client";
 import prisma from "../../config/prisma.js";
 import { createRequestHash } from "../../modules/application/ticket/ticket.utils.js";
 import type { RequestTicketCreateDTO } from "../../modules/application/ticket/ticket.schema.js";
@@ -98,6 +98,89 @@ export const insertChange = (
         data: { ticket_number: ticketNumber, type, version, actor_id: actor.person.id, ...(before === null ? {} : { before }), after },
     });
 
+/** Bytes that carry the signature of a kind, padded to `size` bytes. The name of the file never decides the kind (BR13). */
+function withHead(head: number[], size: number, fill = 0x20): Uint8Array {
+    const bytes = new Uint8Array(Math.max(size, head.length)).fill(fill);
+    bytes.set(head);
+    return bytes;
+}
+export const pngBytes = (size = 64): Uint8Array => withHead([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], size, 0x01);
+export const jpgBytes = (size = 64): Uint8Array => withHead([0xff, 0xd8, 0xff, 0xe0], size, 0x01);
+export const pdfBytes = (size = 64): Uint8Array => withHead([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37], size, 0x20);
+export const txtBytes = (text = "catatan log"): Uint8Array => new TextEncoder().encode(text);
+/** The bytes of an .exe (MZ header with NUL bytes): no allowed kind, whatever name the test gives them. */
+export const exeBytes = (size = 64): Uint8Array => withHead([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00], size, 0x00);
+export const gifBytes = (): Uint8Array => new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 0x01, 0x00, 0x01, 0x00, 0x80, 0x00, 0x00]);
+export const docxBytes = (): Uint8Array => withHead([0x50, 0x4b, 0x03, 0x04], 64, 0x00);
+
+export const upload = (name: string, bytes: Uint8Array): { name: string; bytes: Uint8Array } => ({ name, bytes });
+
+/**
+ * The `multipart/form-data` body of a create or a reply (S3 N2). Text parts are `fields` (an array repeats the part),
+ * files go under the part `files`. The caller sends it without a Content-Type header, so the boundary is set from the body.
+ */
+export function multipartBody(
+    fields: Record<string, string | number | readonly (string | number)[]>,
+    files: readonly { name: string; bytes: Uint8Array }[] = [],
+): FormData {
+    const form = new FormData();
+    for (const [name, value] of Object.entries(fields)) {
+        for (const item of Array.isArray(value) ? value : [value]) form.append(name, String(item));
+    }
+    for (const file of files) form.append("files", new File([file.bytes as BlobPart], file.name, { type: "application/octet-stream" }));
+    return form;
+}
+
+type AttachmentOverrides = {
+    replyId?: string | null;
+    position?: number;
+    kind?: TicketAttachmentKind;
+    name?: string;
+    size?: number;
+    deleted?: boolean;
+    objectKey?: string;
+};
+
+/** A file row written straight through Prisma. `replyId` null (the default) is a file of the create request (S3 data.md). */
+export function insertAttachment(ticket: Ticket, overrides: AttachmentOverrides = {}): Promise<TicketAttachment> {
+    const kind = overrides.kind ?? "png";
+    const deleted = overrides.deleted ?? false;
+    return prisma.ticketAttachment.create({
+        data: {
+            ticket_number: ticket.number,
+            reply_id: overrides.replyId ?? null,
+            position: overrides.position ?? 1,
+            object_key: overrides.objectKey ?? `ticket-attachments/${crypto.randomUUID()}.${kind}`,
+            kind,
+            // CHECK: the name and `deleted_at` are a pair (data.md).
+            original_name: deleted ? null : (overrides.name ?? `file.${kind}`),
+            size_bytes: overrides.size ?? 1024,
+            deleted_at: deleted ? new Date() : null,
+        },
+    });
+}
+
+type ReplyOverrides = { body?: string; version?: number; deleted?: boolean; createdAt?: Date; idempotencyKey?: string };
+
+/** A reply row written straight through Prisma. It sets the version of the reply only: the caller raises the ticket version when a test needs it. */
+export function insertReply(ticket: Ticket, sender: TestPerson, overrides: ReplyOverrides = {}): Promise<TicketReply> {
+    const deleted = overrides.deleted ?? false;
+    return prisma.ticketReply.create({
+        data: {
+            ticket_number: ticket.number,
+            sender_id: sender.person.id,
+            sender_role: "requester",
+            // CHECK: the body and `deleted_at` are a pair (data.md).
+            body: deleted ? null : (overrides.body ?? "Fixture reply"),
+            version: overrides.version ?? ticket.version + 1,
+            idempotency_key: overrides.idempotencyKey ?? crypto.randomUUID(),
+            request_hash: "a".repeat(64),
+            ...(overrides.createdAt ? { created_at: overrides.createdAt } : {}),
+            deleted_at: deleted ? new Date() : null,
+        },
+    });
+}
+
 /**
  * Force a failure of every `ticket_changes` insert while `run` works (N10, T04: no Prisma mock).
  * A temporary BEFORE INSERT trigger raises an exception. The tests run serial and the `_test` database only,
@@ -149,6 +232,18 @@ export async function raceOnHeldLock(number: number, waiters: number, start: () 
     return Promise.all(calls);
 }
 
+/**
+ * Number of sessions of this database that sit inside a transaction and wait for the next statement.
+ * A service that calls the storage inside `$transaction` shows 1 or more at that moment (D03, N9). The caller's own
+ * connection is another one, so the count does not include the query itself.
+ */
+export async function idleTransactions(): Promise<number> {
+    const [row] = await prisma.$queryRaw<Array<{ open: number }>>`
+        SELECT COUNT(*)::int AS open FROM pg_stat_activity
+        WHERE datname = current_database() AND state = 'idle in transaction'`;
+    return row?.open ?? 0;
+}
+
 export async function waitUntil(done: () => Promise<boolean>): Promise<void> {
     for (let attempt = 0; attempt < 250; attempt += 1) {
         if (await done()) return;
@@ -161,6 +256,11 @@ export async function waitUntil(done: () => Promise<boolean>): Promise<void> {
 export async function cleanupTickets(prefix: string): Promise<void> {
     const persons = await prisma.person.findMany({ where: { sub: { startsWith: prefix } }, select: { id: true } });
     const ids = persons.map((person) => person.id);
+    // S3 rows restrict the ticket and the person: links, files, then replies go first (data.md).
+    const tickets = { requester_id: { in: ids } };
+    await prisma.ticketAttachmentLink.deleteMany({ where: { OR: [{ person_id: { in: ids } }, { attachment: { ticket: tickets } }] } });
+    await prisma.ticketAttachment.deleteMany({ where: { ticket: tickets } });
+    await prisma.ticketReply.deleteMany({ where: { OR: [{ sender_id: { in: ids } }, { ticket: tickets }] } });
     await prisma.ticketChange.deleteMany({ where: { OR: [{ actor_id: { in: ids } }, { ticket: { requester_id: { in: ids } } }] } });
     await prisma.ticket.deleteMany({ where: { requester_id: { in: ids } } });
     await prisma.loggingActivity.deleteMany({ where: { email: { startsWith: prefix } } });

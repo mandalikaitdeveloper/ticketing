@@ -8,7 +8,12 @@ const queueModule = join(import.meta.dir, "../../config/queue.ts");
 const redisModule = join(import.meta.dir, "../../config/redis.ts");
 const controllerModule = join(import.meta.dir, "../../modules/auth/sso/sso.controller.ts");
 const examplePath = join(import.meta.dir, "../../../.env.example");
-const BASE_ENV = { NODE_ENV: "test", DATABASE_URL: "postgresql://local@localhost/ticketing_test", PASETO_LOCAL_KEY: "0".repeat(64) };
+// The five storage variables have no default (S3 T9), so a clean child needs dummy values.
+const S3_DUMMY = {
+    S3_ENDPOINT: "http://127.0.0.1:9000", S3_REGION: "us-east-1", S3_BUCKET: "ticketing-attachments-test",
+    S3_ACCESS_KEY_ID: "dummy-access-key", S3_SECRET_ACCESS_KEY: "dummy-secret-key",
+};
+const BASE_ENV = { NODE_ENV: "test", DATABASE_URL: "postgresql://local@localhost/ticketing_test", PASETO_LOCAL_KEY: "0".repeat(64), ...S3_DUMMY };
 
 // A child process with a clean environment and a clean cwd, so no .env file or inherited variable hides a default.
 async function runChild(script: string, env: Record<string, string>): Promise<{ code: number; out: string; err: string }> {
