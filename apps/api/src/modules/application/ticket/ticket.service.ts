@@ -1,12 +1,14 @@
 import type { Prisma } from "@prisma/client";
 import type { TicketingRole } from "@ticketing/shared/rbac/roles";
 import prisma from "../../../config/prisma.js";
-import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../../lib/errors.js";
+import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../../lib/errors.js";
 import { isPrismaUniqueErrorOn } from "../../../lib/prisma-errors.js";
 import { GetPagination } from "../../../lib/utils/pagination.js";
+import { proposeTarget } from "../../../lib/working-time.js";
 import type {
-    QueryTicketAssignmentDTO, QueryTicketChangeDTO, QueryTicketDTO, RequestTicketCancelDTO, RequestTicketCreateDTO, RequestTicketEditDTO,
-    ResponseTicketAssignmentListDTO, ResponseTicketCategoryListDTO, ResponseTicketChangeListDTO,
+    QueryTicketAssignmentDTO, QueryTicketChangeDTO, QueryTicketDTO, QueryTicketTargetSuggestionDTO, RequestTicketCancelDTO,
+    RequestTicketCreateDTO, RequestTicketEditDTO, ResponseTicketAssignmentListDTO, ResponseTicketCategoryListDTO,
+    ResponseTicketChangeListDTO, ResponseTicketTargetSuggestionDTO,
     ResponseTicketCreateDTO, ResponseTicketDTO, ResponseTicketListDTO,
 } from "./ticket.schema.js";
 import { allowedActions, createRequestHash, transition } from "./ticket.utils.js";
@@ -238,22 +240,75 @@ export async function listAssignmentQueue(sub: string, query: QueryTicketAssignm
     return { items, total, page: query.page, take, query };
 }
 
-/** One own ticket. A ticket of another person and a missing number give the same 404 (BR12, AB10). */
-export async function getTicket(sub: string, number: number): Promise<ResponseTicketDTO> {
+/**
+ * The scope of a ticket read by the viewer role (BR2, S05, AB18). The IT Admin reads any ticket. Every other role gets the
+ * own tickets only: a role that the route gate lets through by mistake still sees nothing of another person.
+ */
+const readerScope = (role: TicketingRole, personId: string): Prisma.TicketWhereInput =>
+    role === "it_admin" ? {} : { requester_id: personId };
+
+/** One ticket. A ticket out of the scope of the role and a missing number give the same 404 (BR12, AB10, AB18). */
+export async function getTicket(sub: string, number: number, role: TicketingRole = "requester"): Promise<ResponseTicketDTO> {
     const person = await requirePerson(sub);
-    const row = await prisma.ticket.findFirst({ where: { number, requester_id: person.id }, select: DETAIL_SELECT });
+    const row = await prisma.ticket.findFirst({ where: { number, ...readerScope(role, person.id) }, select: DETAIL_SELECT });
     if (!row) throw ticketNotFound();
-    return toTicketDetail(row, "requester");
+    return toTicketDetail(row, role);
+}
+
+/**
+ * The target proposal of one priority for one ticket (api.md → Target proposal, BR8, BR9). A read: it ignores the status.
+ * The default hours come from the table at each call, so a change shows at once (BR10). A `project` ticket gets no time (AC21).
+ * `now` is an argument so a test passes a fixed value (N7). A missing default row is a server error, never an invented value.
+ */
+export async function suggestTarget(
+    sub: string,
+    number: number,
+    query: QueryTicketTargetSuggestionDTO,
+    now: Date = new Date(),
+): Promise<ResponseTicketTargetSuggestionDTO> {
+    await requirePerson(sub);
+    const [ticket, defaults] = await Promise.all([
+        prisma.ticket.findUnique({ where: { number }, select: { type: true } }),
+        prisma.ticketTargetDefault.findUnique({ where: { priority: query.priority }, select: { resolution_hours: true } }),
+    ]);
+    if (!ticket) throw ticketNotFound();
+    if (!defaults) throw new AppError("Target bawaan belum tersedia", 500, "TARGET_DEFAULT_MISSING");
+    const hours = defaults.resolution_hours;
+    return { priority: query.priority, hours, suggested_at: ticket.type === "project" ? null : proposeTarget(now, hours) };
 }
 
 /** A JSON column holds an object for the rows of S2. Anything else reads as no value. */
 const asRecord = (value: Prisma.JsonValue | null): Record<string, unknown> | null =>
     typeof value === "object" && value !== null && !Array.isArray(value) ? value : null;
 
-/** The history of one own ticket, oldest first (flow.md → History rows). The actor name is the current one (S1 A6). */
-export async function listTicketChanges(sub: string, number: number, query: QueryTicketChangeDTO): Promise<ResponseTicketChangeListDTO> {
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+    typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The id of the `assignee` reference inside a before or after object, or `null`. */
+const assigneeIdOf = (values: Record<string, unknown> | null): string | null => {
+    const reference = values?.["assignee"];
+    return isRecord(reference) && typeof reference["id"] === "string" ? reference["id"] : null;
+};
+
+/** Put the current name into the `assignee` reference. The stored name stays when the person no longer exists (S1 A6, BR16). */
+function withCurrentAssigneeName(values: Record<string, unknown> | null, names: ReadonlyMap<string, string>): Record<string, unknown> | null {
+    const id = assigneeIdOf(values);
+    const current = id === null ? undefined : names.get(id);
+    return values !== null && id !== null && current !== undefined ? { ...values, assignee: { id, name: current } } : values;
+}
+
+/**
+ * The history of one ticket in the scope of the role, oldest first (flow.md → History rows). The actor name and the names of
+ * the assignees are the current ones (S1 A6, AC53). One batched person read serves the whole page (D09).
+ */
+export async function listTicketChanges(
+    sub: string,
+    number: number,
+    query: QueryTicketChangeDTO,
+    role: TicketingRole = "requester",
+): Promise<ResponseTicketChangeListDTO> {
     const person = await requirePerson(sub);
-    const own = await prisma.ticket.findFirst({ where: { number, requester_id: person.id }, select: { number: true } });
+    const own = await prisma.ticket.findFirst({ where: { number, ...readerScope(role, person.id) }, select: { number: true } });
     if (!own) throw ticketNotFound();
     const { skip, take } = GetPagination(query.page, query.take);
     const [rows, total] = await Promise.all([
@@ -266,12 +321,18 @@ export async function listTicketChanges(sub: string, number: number, query: Quer
         }),
         prisma.ticketChange.count({ where: { ticket_number: number } }),
     ]);
-    const items = rows.map((row) => ({
+    const parsed = rows.map((row) => ({ row, before: asRecord(row.before), after: asRecord(row.after) ?? {} }));
+    const assigneeIds = [...new Set(parsed.flatMap(({ before, after }) => [assigneeIdOf(before), assigneeIdOf(after)]).filter((id): id is string => id !== null))];
+    const people = assigneeIds.length === 0
+        ? []
+        : await prisma.person.findMany({ where: { id: { in: assigneeIds } }, select: { id: true, name: true } });
+    const names = new Map(people.map((item) => [item.id, item.name]));
+    const items = parsed.map(({ row, before, after }) => ({
         type: row.type,
         version: row.version,
         actor: row.actor,
-        before: asRecord(row.before),
-        after: asRecord(row.after) ?? {},
+        before: withCurrentAssigneeName(before, names),
+        after: withCurrentAssigneeName(after, names) ?? {},
         created_at: row.created_at,
     }));
     return { items, total, page: query.page, take, query };

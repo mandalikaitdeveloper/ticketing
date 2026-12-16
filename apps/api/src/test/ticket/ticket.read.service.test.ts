@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { Client as PgClient } from "pg";
 import prisma from "../../config/prisma.js";
 import {
     ResponseTicketCategoryListSchema, ResponseTicketChangeListSchema, ResponseTicketListSchema, ResponseTicketSchema,
@@ -308,5 +309,138 @@ describe("getTicket: assignee and reject_reason (S5 T7)", () => {
 
     test("the fixture refuses a priority or a target without an assignee (tickets_assignment_complete)", async () => {
         await expect(insertTicket(rina, category, { priority: "high" })).rejects.toThrow("needs an assignee_id");
+    });
+});
+
+describe("reader scope by role (S5 T13, BR2, AB18)", () => {
+    test("AC64: the IT Admin reads a ticket of any Requester, with the actions of the IT Admin", async () => {
+        const admin = await createPerson(PREFIX, "admin", { name: "Admin" });
+        const ticket = await insertTicket(dani, category, { title: "Dani ticket" });
+
+        const detail = await getTicket(admin.sub, ticket.number, "it_admin");
+
+        expect(ResponseTicketSchema.safeParse(detail).success).toBe(true);
+        expect(detail).toMatchObject({ title: "Dani ticket", requester: { name: "Dani" }, allowed_actions: ["assign", "reject", "change_type"] });
+    });
+
+    test("AC64: a missing number gives 404 for the IT Admin", async () => {
+        const admin = await createPerson(PREFIX, "admin", { name: "Admin" });
+
+        await expect(getTicket(admin.sub, BASE_NUMBER + 999, "it_admin")).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+    });
+
+    test("AB18: a Requester reads another person's ticket and history as 404; the IT Admin gets 200", async () => {
+        const admin = await createPerson(PREFIX, "admin", { name: "Admin" });
+        const theirs = await insertTicket(dani, category);
+
+        await expect(getTicket(rina.sub, theirs.number, "requester")).rejects.toMatchObject({ statusCode: 404 });
+        await expect(listTicketChanges(rina.sub, theirs.number, changeQuery(), "requester")).rejects.toMatchObject({ statusCode: 404 });
+        expect((await getTicket(admin.sub, theirs.number, "it_admin")).number).toBe(theirs.number);
+        expect((await listTicketChanges(admin.sub, theirs.number, changeQuery(), "it_admin")).total).toBe(1);
+    });
+
+    test("allowed_actions differs by viewer on one assigned new ticket", async () => {
+        const admin = await createPerson(PREFIX, "admin", { name: "Admin" });
+        const staff = await createPerson(PREFIX, "staff", { name: "Staff" });
+        const ticket = await insertTicket(rina, category, { assignee_id: staff.person.id, version: 2 });
+
+        expect((await getTicket(rina.sub, ticket.number, "requester")).allowed_actions).toEqual([]);
+        expect((await getTicket(admin.sub, ticket.number, "it_admin")).allowed_actions)
+            .toEqual(["reject", "reassign", "change_priority", "change_target"]);
+    });
+
+    test("the role defaults to the Requester scope, the least privilege", async () => {
+        const theirs = await insertTicket(dani, category);
+
+        await expect(getTicket(rina.sub, theirs.number)).rejects.toMatchObject({ statusCode: 404 });
+    });
+});
+
+describe("listTicketChanges: current names and the S5 rows (S5 T13)", () => {
+    const rowOf = (items: Awaited<ReturnType<typeof listTicketChanges>>["items"], type: string) => items.find((item) => item.type === type)!;
+
+    test("AC53: a renamed actor and a renamed staff show the new name", async () => {
+        const admin = await createPerson(PREFIX, "admin", { name: "Old Admin" });
+        const staff = await createPerson(PREFIX, "staff", { name: "Old Staff" });
+        const ticket = await insertTicket(rina, category, { assignee_id: staff.person.id, version: 2 });
+        await insertChange(ticket.number, admin, "assigned", 2,
+            { assignee: null, priority: null, target_at: null },
+            { assignee: { id: staff.person.id, name: "Old Staff" }, priority: "high", target_at: "2027-01-11T11:00:00.000Z" });
+        await prisma.person.update({ where: { id: admin.person.id }, data: { name: "New Admin" } });
+        await prisma.person.update({ where: { id: staff.person.id }, data: { name: "New Staff" } });
+
+        const result = await listTicketChanges(admin.sub, ticket.number, changeQuery(), "it_admin");
+
+        const row = rowOf(result.items, "assigned");
+        expect(row.actor).toEqual({ name: "New Admin" });
+        expect(row.after).toMatchObject({ assignee: { id: staff.person.id, name: "New Staff" }, priority: "high" });
+        expect(row.before).toEqual({ assignee: null, priority: null, target_at: null });
+    });
+
+    test("a reassign row names both staff with the current names", async () => {
+        const admin = await createPerson(PREFIX, "admin", { name: "Admin" });
+        const first = await createPerson(PREFIX, "first", { name: "First Old" });
+        const second = await createPerson(PREFIX, "second", { name: "Second Old" });
+        const ticket = await insertTicket(rina, category, { assignee_id: second.person.id, version: 3 });
+        await insertChange(ticket.number, admin, "reassigned", 3,
+            { assignee: { id: first.person.id, name: "First Old" } }, { assignee: { id: second.person.id, name: "Second Old" } });
+        await prisma.person.update({ where: { id: first.person.id }, data: { name: "First New" } });
+
+        const row = rowOf((await listTicketChanges(admin.sub, ticket.number, changeQuery(), "it_admin")).items, "reassigned");
+
+        expect(row.before).toEqual({ assignee: { id: first.person.id, name: "First New" } });
+        expect(row.after).toEqual({ assignee: { id: second.person.id, name: "Second Old" } });
+    });
+
+    test("the stored name stays when the person no longer exists", async () => {
+        const admin = await createPerson(PREFIX, "admin", { name: "Admin" });
+        const ticket = await insertTicket(rina, category, { version: 2 });
+        await insertChange(ticket.number, admin, "reassigned", 2,
+            { assignee: { id: crypto.randomUUID(), name: "Gone Person" } }, { assignee: { id: crypto.randomUUID(), name: "Other Gone" } });
+
+        const row = rowOf((await listTicketChanges(admin.sub, ticket.number, changeQuery(), "it_admin")).items, "reassigned");
+
+        expect(row.before).toMatchObject({ assignee: { name: "Gone Person" } });
+        expect(row.after).toMatchObject({ assignee: { name: "Other Gone" } });
+    });
+
+    test("AC63: a reject reason with a script tag returns as typed", async () => {
+        const admin = await createPerson(PREFIX, "admin", { name: "Admin" });
+        const ticket = await insertTicket(rina, category, { status: "rejected", version: 2 });
+        await insertChange(ticket.number, admin, "rejected", 2, { status: "new" }, { status: "rejected", reason: "<script>alert(1)</script>" });
+
+        const row = rowOf((await listTicketChanges(rina.sub, ticket.number, changeQuery(), "requester")).items, "rejected");
+
+        expect(row.after).toEqual({ status: "rejected", reason: "<script>alert(1)</script>" });
+    });
+
+    test("D09: the number of person reads does not grow with the number of assignment rows", async () => {
+        const admin = await createPerson(PREFIX, "admin", { name: "Admin" });
+        const staff = await createPerson(PREFIX, "staff", { name: "Staff" });
+        const personReads = async (ticketNumber: number): Promise<number> => {
+            const statements: string[] = [];
+            const original = PgClient.prototype.query;
+            const spy = spyOn(PgClient.prototype, "query").mockImplementation(function (this: PgClient, ...args: unknown[]) {
+                const first = args[0];
+                statements.push(typeof first === "string" ? first : String((first as { text?: string }).text));
+                return (original as (...a: unknown[]) => unknown).apply(this, args);
+            } as never);
+            try {
+                await listTicketChanges(admin.sub, ticketNumber, changeQuery(), "it_admin");
+            } finally {
+                spy.mockRestore();
+            }
+            return statements.filter((sql) => /FROM "public"\."persons"/.test(sql)).length;
+        };
+        const small = await insertTicket(rina, category, { version: 3 });
+        for (let version = 2; version <= 3; version += 1) {
+            await insertChange(small.number, admin, "reassigned", version, { assignee: { id: staff.person.id, name: "S" } }, { assignee: { id: staff.person.id, name: "S" } });
+        }
+        const large = await insertTicket(rina, category, { version: 13 });
+        for (let version = 2; version <= 13; version += 1) {
+            await insertChange(large.number, admin, "reassigned", version, { assignee: { id: staff.person.id, name: "S" } }, { assignee: { id: staff.person.id, name: "S" } });
+        }
+
+        expect(await personReads(large.number)).toBe(await personReads(small.number));
     });
 });
