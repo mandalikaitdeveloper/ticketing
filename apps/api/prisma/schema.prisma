@@ -168,10 +168,11 @@ model Person {
 
 /// Hand SQL (migration ticket_roles_department): CHECK categories_name_not_blank,
 /// UNIQUE INDEX categories_name_lower_key ON (lower(name)), seed of the five BR17 rows.
+/// Hand SQL (migration ticket_holiday_category): CHECK categories_sort_order_range (sort_order BETWEEN 1 AND 999).
 model Category {
   id         String   @id @default(uuid())
   name       String   @db.VarChar(100)
-  sort_order Int      @default(0)
+  sort_order Int      @default(1)
   is_active  Boolean  @default(true)
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
@@ -356,6 +357,16 @@ model TicketTargetDefault {
   updated_at       DateTime       @updatedAt
 
   @@map("ticket_target_defaults")
+}
+
+/// Hand SQL (migration ticket_holiday_category): CHECK holidays_name_not_blank.
+model Holiday {
+  date       DateTime @id @db.Date
+  name       String   @db.VarChar(100)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@map("holidays")
 }
 
 /// Hand SQL (migration ticket_reply_attachment): CHECK ticket_replies_version_min,
