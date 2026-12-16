@@ -1,8 +1,8 @@
 # Ticket
 
-Status: Ready (2026-12-16). The `ui.md` requirements are written (`SA` hand-off below). `ARC` writes the technical design next. No plan yet. Slice S2, milestone `ticket-request`.
-Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/` (names are set by `ARC` in the design)
-Base path: set by `ARC`
+Status: designed (2026-12-16). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Three design choices (D1 to D3) wait for the user, each with its default. No plan yet. Slice S2, milestone `ticket-request`.
+Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
+Base path: `/api/app/tickets` (web routes `/tickets`)
 Plans: none yet
 Slice: S2 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-request`](https://github.com/mikaeladityan/ticketing/milestone/2), issue #9)
 
@@ -282,8 +282,34 @@ Permissions, scoped data, and a repeatable document create are in scope, so AB2 
 
 ## SOP decisions
 
-None yet. `ARC` writes this section in the design (delete strategy D11, ownership scope S05, list
-pagination D10, idempotency S11, locking D12 to D14).
+Written by `ARC`, 2026-12-16. The open items of discovery are answered here. Pending user choices:
+D1 to D3 (`Open questions`).
+
+| Topic | Decision | Rule ID | Where |
+|---|---|---|---|
+| Delete strategy | `Ticket`: never. `TicketChange`: never, no update path. A retention job for persons is not built in S2 (A6) | D11, S17 | [data.md](data.md) |
+| Ownership scope | A Requester reads and writes own tickets only. Another person's ticket and a missing ticket both give 404 `TICKET_NOT_FOUND`. Ticketing has no tenant | S05, S09 | [flow.md](flow.md) |
+| Route gate (item 6) | `requirePerm(ticketing:role:requester)`, then the new `requireRole("requester")`, then `validate`. The role check refuses `is_system` without a key and a person with several role keys whose role is higher. No new permission key | S01, S20, BR1, BR13 | [flow.md](flow.md) → Access gate |
+| Status enum and validator (item 1) | The enum holds all 7 statuses (AC35 fixtures, fixed vocabulary). The validator holds the three S2 rows: create, edit, cancel. Later slices add rows with their endpoints and tests | D12, D06, H06, T07 | [data.md](data.md), [flow.md](flow.md) → Validator |
+| Edit request shape (item 2) | `PATCH /tickets/:number` with all four fields and `version`. One field set serves create and edit | H01, H02 | [api.md](api.md) |
+| Locking and version | One transaction with `SELECT ... FOR UPDATE` on the ticket row, then the checks, then the write and the change row. Two writers for one version cannot both commit | D12, D13, D14, T07 | [flow.md](flow.md) → Edit and cancel |
+| Which 409 wins (item 3) | `STALE_VERSION` before `INVALID_STATUS_TRANSITION` | D12 | [flow.md](flow.md) → Order of checks |
+| Idempotency (item 4) | The ticket row is the record: `idempotency_key` and `request_hash`, unique with `requester_id`. Replay: 200 and `replayed: true`. First create: 201. Other body: 409 `IDEMPOTENCY_CONFLICT`. No retention job, because the record lives with the ticket. A read before the insert is a fast path; the unique index decides | S11, T08, D13, E03 | [flow.md](flow.md) → Idempotency |
+| History table (item 5) | `ticket_changes` with `type`, `version`, `actor_id`, `before`, `after`. Unique `(ticket_number, version)`. Written in the transaction of the change. The repo name `*_changes` replaces `ticket_events` | S02, S17, D03 | [flow.md](flow.md) → History rows |
+| Transaction | Create: ticket and first change in one `$transaction`. Edit and cancel: change and ticket in the locked transaction. The activity log call is outside it | D03, R002, R011 | [flow.md](flow.md) |
+| Ticket number | `Int` identity sequence, first value 1, gaps allowed, shown as `TKT-<number>`, used in every path | D13, L048 | [data.md](data.md) |
+| List pagination | `page`, `take` (max 100, default 20), order `updated_at` descending then `number` descending, `PaginatedResponse`. No `sortBy` | D10, D05, FD04 | [api.md](api.md) |
+| History pagination | A separate paged read, oldest first, so one answer stays bounded. The mode awaits D3 | D10, S22 | [api.md](api.md) |
+| Category options | `GET /tickets/categories`, hard limit 100 rows, no `page`. A deliberate exception to D10: the table is small and the IT Admin edits it in S8 | D10 (exception), S22 | [api.md](api.md) |
+| Search index | No trigram index. The search runs on the rows of one requester, after the `requester_id` filter. Revisit when S5 adds a search over all tickets | S22, D02 | [data.md](data.md) |
+| Body limit | 32 KiB on `POST /tickets`, `PATCH /tickets/:number`, and `POST /tickets/:number/cancel` | S06, S22 | [api.md](api.md) |
+| Rate limit (item 7) | No new rule. No ticket route skips the global limiter | S15, BR31 | [api.md](api.md) → Rate limit |
+| Plain text (BR10) | The API stores and returns text as typed. The web renders it as text. No sanitizer rewrites the value | BR10 | [ui.md](ui.md) |
+| Authority fields | Number, requester, department, status, version, times, and priority are server values | S10 | [api.md](api.md) |
+| Contract compatibility | Only new endpoints, enums, and schemas. No existing schema changes | H06 | [api.md](api.md) |
+| Priority and target columns | Nullable columns and the `TicketPriority` enum exist now, always null in S2. S5 writes them without a contract change | H06, D06 | [data.md](data.md) |
+| Shared code | The validator and the idempotency helper stay in the ticket module until a second feature needs them. `requireRole` is a middleware | A08, AGENTS.md → Coding guidelines 3 | [flow.md](flow.md) |
+| Decision record | `docs/architecture/0013-ticket-change-contract.md` holds the pattern that S3, S5, S6, and S10 reuse | – | ADR 0013 |
 
 ## Coverage
 
@@ -347,13 +373,15 @@ ASSUMPTION rows (the start bundle shows them):
 
 ## Open items for ARC (design, not user questions)
 
-1. Does the S2 validator hold the full table of 13 transitions (T1, T4 to T15) or only the S2 actions? Does the status enum hold all 7 statuses in S2? (AC35 needs the 7 values for its fixtures.)
-2. Edit request shape: all four fields, or any of them? (AC46 to AC54 are written to work with both.)
-3. Order of the checks when a request is both stale and in a wrong state: which 409 code wins? AC34 asserts 409 only.
-4. Idempotency: retention of the key record, the status code of a replay (200 or 201), and the `replayed` flag of rule T08.
-5. The history row format: the actions "created", "edited", "cancelled", and the old and new values (FRM-IT-03 `ticket_events`: `before` and `after`).
-6. Which of the ticket endpoints are mounted and gated by the role check (BR1, BR13), and how the explicit check differs from `requirePerm` (weak point 8).
-7. The rate limiter needs no new rule. ARC confirms that no ticket route is skipped by the global limiter.
+All seven items are answered by `ARC` in the design (2026-12-16). The answer of each item is in `SOP decisions` above.
+
+1. The validator and the status enum: the enum holds all 7 statuses, the validator holds the 3 S2 rows. Answered in [flow.md](flow.md) → Validator and [data.md](data.md) → Enums.
+2. The edit request shape: all four fields and `version`. Answered in [api.md](api.md).
+3. Which 409 wins: `STALE_VERSION`. Answered in [flow.md](flow.md) → Order of checks.
+4. Idempotency: columns on the ticket row, replay 200 with `replayed: true`, no retention job. Answered in [flow.md](flow.md) → Idempotency.
+5. The history row format: `ticket_changes` with `before` and `after`. Answered in [flow.md](flow.md) → History rows.
+6. The route gate: the key check plus `requireRole("requester")`. Answered in [flow.md](flow.md) → Access gate.
+7. The rate limiter: no ticket route skips it. Answered in [api.md](api.md) → Rate limit.
 
 ## Ready
 
@@ -378,6 +406,8 @@ Open questions for `ARC` (design tasks, not user questions):
 4. The "form has text" flag crosses the `ticket` feature and the logout item. Decide the owner of the flag (`ui.md` → Build notes).
 5. A Requester whose session started before S1 has no person row. Decide the answer.
 6. The edit dialog sends all four fields and `version` (`ui.md`). Confirm the request shape (open item 2 above).
+
+`ARC` reply (2026-12-16, same day): 1. Two reads: a paged history read and a category options read ([api.md](api.md)). 2. The detail answer carries `allowed_actions` ([flow.md](flow.md) → Validator). 3. The menu gates the entry by role. If the S1 menu code has no role field, the plan adds one. 4. A jotai atom in `apps/web/src/lib/` ([flow.md](flow.md) → Web flow). 5. 403, and the person logs in again ([flow.md](flow.md) → Access gate). 6. Confirmed.
 
 ## Open questions
 
