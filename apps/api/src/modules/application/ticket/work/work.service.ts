@@ -18,7 +18,7 @@ import { DETAIL_SELECT, TX_OPTIONS, readerScope, requirePerson, searchFilter, st
 import { actorKindsOf, allowedActions, closeOpenFlags, replyRequestHash, targetMark, transition, waitScheduleFrom, type ActorKind, type SessionActor, type WorkAction } from "../ticket.utils.js";
 import type { ResponseTicketDTO } from "../ticket.schema.js";
 import type {
-    QueryTicketWorklistDTO, RequestTicketCloseDTO, RequestTicketStartDTO, ResponseTicketWorklistDTO, ResponseTicketWorkResultDTO,
+    QueryTicketWorklistDTO, RequestTicketCloseDTO, RequestTicketCloseNoResponseDTO, RequestTicketStartDTO, ResponseTicketWorklistDTO, ResponseTicketWorkResultDTO,
 } from "./work.schema.js";
 
 /**
@@ -128,7 +128,10 @@ async function lockForWork(tx: Prisma.TransactionClient, number: number, personI
     if (locked.length === 0) throw ticketNotFound();
     return tx.ticket.findUniqueOrThrow({
         where: { number },
-        select: { status: true, version: true, priority: true, assignee_id: true, requester_id: true, close_allowed_at: true, first_responded_at: true },
+        select: {
+            status: true, version: true, priority: true, assignee_id: true, requester_id: true, close_allowed_at: true,
+            no_response_close_at: true, first_responded_at: true,
+        },
     });
 }
 
@@ -227,6 +230,56 @@ export async function closeTicket(
             requester_id: current.requester_id, assignee_id: current.assignee_id,
         });
         return answerOf(updated, person.id, session, now);
+    }, TX_OPTIONS);
+}
+
+const responseWaitActive = (closeAt: Date | null) =>
+    new ConflictError("Tiket belum dapat ditutup tanpa tanggapan", "RESPONSE_WAIT_ACTIVE", closeAt === null ? undefined : { no_response_close_at: closeAt.toISOString() });
+
+/**
+ * Close a `waiting_requester` ticket that got no answer, with a reason (S10 T15, BR13 to BR15). The worker and the IT Admin close.
+ * Order of checks (flow.md): the scope (404), the kind (403), the version (409), the validator (409), the close moment (409),
+ * then the write. All of them run under the row lock. A ticket that waits without a close moment is not open yet (BR21).
+ * The reason lives in the `closed_no_response` history row, as typed (BR14). `now` is an argument so a test freezes the clock (N6).
+ */
+export async function closeWithoutResponse(
+    sub: string,
+    number: number,
+    body: RequestTicketCloseNoResponseDTO,
+    session: WorkSession,
+    now: Date = businessNow(),
+): Promise<ResponseTicketDTO> {
+    if (!isItRole(session.role)) throw notWorker();
+    const role = session.role;
+    const person = await requirePerson(sub);
+
+    return prisma.$transaction(async (tx) => {
+        const current = await lockForWork(tx, number, person.id, role);
+        const kinds = actorKindsOf({ role, personId: person.id, assigneeId: current.assignee_id, holdsItStaffKey: session.holdsItStaffKey });
+        if (kinds.length === 0) throw notWorker();
+        if (current.version !== body.version) throw staleVersion();
+        const status = transition("close_without_response", stateOf(current), kinds);
+        if (current.no_response_close_at === null || now.getTime() < current.no_response_close_at.getTime()) {
+            throw responseWaitActive(current.no_response_close_at);
+        }
+
+        const updated = await tx.ticket.update({
+            where: { number },
+            data: {
+                status, waiting_since: null, priority_reminder_at: null, next_priority_drop_at: null, no_response_close_at: null,
+                wait_priority_dropped: false, version: { increment: 1 },
+            },
+            select: DETAIL_SELECT,
+        });
+        // The reason is stored as typed (BR14). The row is read back with the detail: `close_reason` comes from this row.
+        const change = await tx.ticketChange.create({
+            data: {
+                ticket_number: number, type: "closed_no_response", version: updated.version, actor_id: person.id,
+                before: { status: current.status }, after: { status, reason: body.reason },
+            },
+            select: { type: true, after: true },
+        });
+        return answerOf({ ...updated, changes: [change] }, person.id, session, now);
     }, TX_OPTIONS);
 }
 

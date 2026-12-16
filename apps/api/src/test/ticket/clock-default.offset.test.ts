@@ -6,7 +6,7 @@ import { postReply } from "../../modules/application/ticket/reply/reply.service.
 import {
     assignTicket, changeTicketPriority, getTicket, reassignTicket, suggestTarget,
 } from "../../modules/application/ticket/ticket.service.js";
-import { closeTicket, requestInfo, resolveTicket, type WorkSession } from "../../modules/application/ticket/work/work.service.js";
+import { closeTicket, closeWithoutResponse, requestInfo, resolveTicket, type WorkSession } from "../../modules/application/ticket/work/work.service.js";
 import { cleanupTickets, createPerson, insertTicket, seedCategory, type TestPerson } from "./ticket.fixture.js";
 
 // T10 (BR22): every ticket service reads the business clock when the caller passes no `now`.
@@ -162,6 +162,16 @@ suite("S10 schedule writers read the business clock (T12, BR22)", () => {
 
         await expectPairFromTestTime(ticket.number);
         expect((await stored(ticket.number)).no_response_close_at!.getTime()).toBeGreaterThanOrEqual(testTime() + 5 * DAY);
+    });
+
+    test("close without a response checks the close moment on the test time", async () => {
+        const ticket = await waitingLow(15);
+        await prisma.ticket.update({ where: { number: ticket.number }, data: { no_response_close_at: between() } });
+
+        // On the real clock the close moment is still ahead (409). On the test time it has passed.
+        const result = await closeWithoutResponse(s1.sub, ticket.number, { reason: "Tidak ada jawaban", version: 4 }, STAFF);
+
+        expect(result.status).toBe("closed");
     });
 
     test("the answer clears the schedule", async () => {
