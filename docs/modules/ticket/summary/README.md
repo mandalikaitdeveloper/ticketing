@@ -1,6 +1,6 @@
 # Ticket summary: menu counters and dashboard counts
 
-Status: designed, DESIGN review next (slice S7, branch `feature/ticket-dashboard`)
+Status: designed, DESIGN review approved at r2 (slice S7, branch `feature/ticket-dashboard`)
 Owner modules: backend `apps/api/src/modules/application/ticket/summary/`, contract `packages/shared/src/ticket/summary/`, frontend `apps/web/src/features/ticket/summary/` and the sidebar in `apps/web/src/components/layout/`
 Base path: `/api/app/tickets` (`/counters`, `/dashboard/status-counts`, `/dashboard/priority-counts`, `/dashboard/category-counts`, `/dashboard/resolution-time`); web route `/ticket/dashboard` (S12)
 Decision record: [ADR 0022](../../../architecture/0022-menu-counters-and-resolution-time.md)
