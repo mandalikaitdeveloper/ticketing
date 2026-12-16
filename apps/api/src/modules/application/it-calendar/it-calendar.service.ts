@@ -92,7 +92,7 @@ export function candidateQuery(input: CandidateInput): Prisma.Sql {
     if (open.length > 0) shown.push(Prisma.sql`t.status::text IN (${Prisma.join(open)})`);
     if (done.length > 0) shown.push(Prisma.sql`(t.status::text IN (${Prisma.join(done)}) AND t.resolved_at IS NOT NULL AND t.resolved_at >= ${input.from_start})`);
     // No bound on `created_at`: no constraint orders it before the history rows, so a bound could hide a backfilled ticket (CODE review r2 F1).
-    // The work follows the tickets resolved since `from` plus the open ones: about 24 ms at 10 000 tickets (N7), and a new index is a
+    // The work follows the tickets resolved since `from` plus the open ones: about 10 to 12 ms at 10 000 tickets (N7), and a new index is a
     // migration through `ARC` when the plan passes the threshold (data.md → Data rules).
     const filters: Prisma.Sql[] = [Prisma.sql`(${Prisma.join(shown, " OR ")})`];
     if (input.staff_id !== undefined) filters.push(Prisma.sql`t.assignee_id = ${input.staff_id}`);
