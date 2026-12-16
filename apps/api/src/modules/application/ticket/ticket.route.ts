@@ -5,10 +5,11 @@ import { PERMISSIONS } from "../../../lib/permissions.js";
 import { validate } from "../../../lib/validator.js";
 import { requirePerm, requireRole } from "../../../middleware/permission.js";
 import type { RequestUser } from "../../../types/index.js";
+import { limitUpload } from "./internal/body-limit.shared.js";
+import replyRoute from "./reply/reply.route.js";
 import { cancelHandler, categoriesHandler, changesHandler, createHandler, detailHandler, editHandler, listHandler } from "./ticket.controller.js";
 import {
-    ParamTicketSchema, QueryTicketChangeSchema, QueryTicketSchema, RequestTicketCancelSchema, RequestTicketCreateSchema,
-    RequestTicketEditSchema,
+    ParamTicketSchema, QueryTicketChangeSchema, QueryTicketSchema, RequestTicketCancelSchema, RequestTicketEditSchema,
 } from "./ticket.schema.js";
 
 const ticketRoute = new Hono<{ Variables: { user: RequestUser } }>();
@@ -27,7 +28,8 @@ const limitBody = bodyLimit({
 });
 
 ticketRoute.get("/", requirePerm(PERMISSIONS.ticketing.roleRequester), requireRole("requester"), validate("query", QueryTicketSchema), listHandler);
-ticketRoute.post("/", requirePerm(PERMISSIONS.ticketing.roleRequester), requireRole("requester"), limitBody, validate("json", RequestTicketCreateSchema), createHandler);
+// The create is multipart since S3 (N2, H06): 16 MiB, and the controller parses the text parts with RequestTicketCreateSchema.
+ticketRoute.post("/", requirePerm(PERMISSIONS.ticketing.roleRequester), requireRole("requester"), limitUpload, createHandler);
 // A static path before `/:number`, so a word never reaches the ticket lookup (api.md).
 ticketRoute.get("/categories", requirePerm(PERMISSIONS.ticketing.roleRequester), requireRole("requester"), categoriesHandler);
 ticketRoute.get("/:number", requirePerm(PERMISSIONS.ticketing.roleRequester), requireRole("requester"), validate("param", ParamTicketSchema), detailHandler);
@@ -57,5 +59,9 @@ ticketRoute.post(
     validate("json", RequestTicketCancelSchema),
     cancelHandler,
 );
+
+// The reply and attachment endpoints of a ticket (S3). Their paths have more than one segment after the number, so they
+// never meet `/:number`. The replyRoute registrations name the Requester gate themselves (BSEC001).
+ticketRoute.route("/", replyRoute);
 
 export default ticketRoute;

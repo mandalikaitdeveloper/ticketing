@@ -84,6 +84,22 @@ export const docxBytes = (): Uint8Array => withHead([0x50, 0x4b, 0x03, 0x04], 64
 
 export const upload = (name: string, bytes: Uint8Array): { name: string; bytes: Uint8Array } => ({ name, bytes });
 
+/**
+ * The `multipart/form-data` body of a create or a reply (S3 N2). Text parts are `fields` (an array repeats the part),
+ * files go under the part `files`. The caller sends it without a Content-Type header, so the boundary is set from the body.
+ */
+export function multipartBody(
+    fields: Record<string, string | number | readonly (string | number)[]>,
+    files: readonly { name: string; bytes: Uint8Array }[] = [],
+): FormData {
+    const form = new FormData();
+    for (const [name, value] of Object.entries(fields)) {
+        for (const item of Array.isArray(value) ? value : [value]) form.append(name, String(item));
+    }
+    for (const file of files) form.append("files", new File([file.bytes as BlobPart], file.name, { type: "application/octet-stream" }));
+    return form;
+}
+
 type AttachmentOverrides = {
     replyId?: string | null;
     position?: number;
