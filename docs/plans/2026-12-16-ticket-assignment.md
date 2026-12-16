@@ -173,3 +173,4 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | review PLAN r1 | – | codex:gpt-6-luna low | dc80376 | codex exec -s read-only | 0 | REVISE, 2 high 5 medium 1 low: F3, F5, F8 accepted, F4 clarified (f893100); F1, F2, F6, F7 rejected with evidence |
 | review PLAN r2 | – | codex:gpt-6-luna low | 6a4b025 | codex exec -s read-only | 0 | REVISE, 2 high accepted as clarifications (run scope and hand-off; S5-only RED after the S3 rebase), fixed in a858d35 |
 | review PLAN r3 | – | codex:gpt-6-luna low | c80ccd4 | codex exec -s read-only | 0 | REVISE, 1 high 1 medium accepted (lock order S2 → S3 → S5 stated; named RED test files), fixed in a4d4483 |
+| review PLAN r4 | – | codex:gpt-6-luna low | 84343ad | codex exec -s read-only | 0 | APPROVED, no finding |
