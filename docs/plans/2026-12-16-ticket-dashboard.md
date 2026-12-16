@@ -117,13 +117,13 @@ Show these items to the user in the start bundle, together with the module docs,
 
 ## Execution Context
 
-- Plan approved: PENDING (start bundle, flow §5)
-- Execution mode: PENDING
+- Plan approved: user, 2026-12-16 (start bundle, flow §5): module docs, ADR 0022-menu-counters-and-resolution-time.md, and this plan, with every ASSUMPTION row (A1–A4) and the start bundle notes
+- Execution mode: 1 (Full execution), user choice at the start bundle. Run scope: the ARC contract tasks T4–T6, then stop at the T6 hand-off
 - Transport: inline
 - Orchestrator: none
 - Doc author: SA = Mikael (claude:claude-opus-5-5, this session), ARC = Mikael (claude:claude-opus-5-5, this session)
 - Doc reviewer: agy:gemini-4-neon-medium, `--mode plan --sandbox`, cap 5 (user choice 2026-12-16 after the Codex usage limit; the task brief named codex:gpt-6-luna, effort medium)
-- Main executor (contract, ARC): PENDING (task brief: this session)
+- Main executor (contract, ARC): Mikael (claude:claude-sonnet-5-5 subagent), user answer at the start bundle 2026-12-16. T5 and T6 run in this session (the ARC holder's session)
 - Parallel executors: be = PENDING (BE holder Mikael); fe = PENDING (FE holder Kujangga)
 - Code reviewer: PENDING
 - Review cap: 5
@@ -134,11 +134,13 @@ Show these items to the user in the start bundle, together with the module docs,
 - Run scope: the start bundle approves the whole plan and the mode. This run executes T4–T6 and stops at the T6 hand-off. BE, FE, ARC records, and QA are separate runs, each blocked until its PENDING executor is answered (flow §5 → Executor rule)
 - QA report: docs/qa/<YYYY-MM-DD>-ticket-dashboard.md — black box AC1 to AC32, white box BR1 to BR19
 - Base commit: PENDING (N1); Contract SHA: PENDING; Fork SHA: PENDING
-- Environment per track: contract = dev DB `ticketing_ticket_dashboard_contract`, test DB `ticketing_ticket_dashboard_contract_test` (createdb after the user's yes); no Redis-flushing test (L105). `be` and `fe`: PENDING; `be` needs a Redis instance before its first test (N8)
+- Environment per track: contract = dev DB `ticketing_ticket_dashboard_contract`, test DB `ticketing_ticket_dashboard_contract_test` (createdb approved by the user at the start bundle); no Redis-flushing test (L105). `be` and `fe`: PENDING; `be` needs a Redis instance before its first test (N8)
 
 ## GitHub
 
-PENDING: `github-tracking` fills it at the approval (milestone #7; issues #33 to #37 reused by title; one docs issue added).
+- Milestone: #7 (https://github.com/mikaeladityan/ticketing/milestone/7)
+- Issues: one per position, titled `ticket-dashboard — <track>`: discovery #33 (T1–T3), contract #34 (T4–T6), be #35 (T7–T13), fe #36 (T14–T21), qa #37 (T24–T27), docs #86 (T22–T23).
+- Branch cleanup: ask after merge (`delete_branch_on_merge` is off, `POLICY.md`)
 
 ## Ledger
 
@@ -157,3 +159,5 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | self-review ARC | T5 | claude:claude-opus-5-5 | d3254bc → c977799 | feature-plan checklist | 0 | pass, 12 of 12 items; every AC of AC1 to AC32 and every BR of BR1 to BR19 maps to a Verification (L007); AB1–AB5, AB7–AB9 to tests, AB6 to QA; the 5 endpoints each have a ui.md consumer; L009, L014, L018, L024, L067, L085, L105, L111, L115, L120, L138, L148, L161 checked; N2 lists no broken caller |
 | review PLAN r1 | – | agy:gemini-4-neon-medium | c977799 | agy --mode plan --sandbox | 0 | REVISE, 3 medium and 3 low; F1–F5 accepted, F6 accepted in part (gh.ts has no merge); fixed in 6a93c04 |
 | review PLAN r2 | – | agy:gemini-4-neon-medium | 6a93c04 | agy --mode plan --sandbox | 0 | APPROVED, no finding (`docs/reviews/2026-12-16-ticket-dashboard-plan-r2.md`) |
+| start bundle | – | user | d14e1b4 | start bundle (AskUserQuestion) | – | Approved: module docs, ADR 0022, plan, A1–A4; mode 1; ARC executor claude:claude-sonnet-5-5 subagent; contract databases approved; be, fe, code reviewer, finish stay PENDING |
+| github-tracking | – | claude:claude-opus-5-5 | d14e1b4 | `gh issue edit` #33–#37 (task checklists; T1–T3 and T5 checked); `gh.ts issue create` (docs #86) | 0 | Milestone #7; issues #33 discovery, #34 contract, #35 be, #36 fe, #37 qa, #86 docs |

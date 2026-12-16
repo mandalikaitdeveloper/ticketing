@@ -1,6 +1,6 @@
 # 0022 Menu counters and the resolution-time read
 
-Status: Proposed (2026-12-16, design of slice S7 `ticket-dashboard`, `docs/modules/ticket/summary/`). Builds on 0012 (role derivation), 0016 (worker key, `close_allowed_at`), and 0020 (dashboard read model).
+Status: Accepted (2026-12-16, start bundle of the plan `docs/plans/2026-12-16-ticket-dashboard.md`; design of slice S7 `ticket-dashboard`, `docs/modules/ticket/summary/`). Builds on 0012 (role derivation), 0016 (worker key, `close_allowed_at`), and 0020 (dashboard read model).
 
 ## Context
 
