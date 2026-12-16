@@ -44,7 +44,7 @@ One pure function in the module turns the facts of one ticket and `now` into a l
 
 1. Convert each time to its calendar day in Asia/Jakarta with the zone constant of `apps/api/src/lib/working-time.ts` (ADR 0015 decision 4). Never use the UTC date.
 2. "Today" is the calendar day of `now` in Asia/Jakarta.
-3. Overdue is the S6 mark at `now` (BR7). When it is true, the end day is today. Otherwise it is the target day.
+3. Overdue is the S6 rule at `now` (BR7): the status is in `TICKET_LATE_STATUSES` and `target_at` is earlier than `now`. A `waiting_requester` ticket is never overdue. When overdue, the end day is today. Otherwise it is the target day. A test proves that this rule and the S6 `targetMark` agree on the fixtures (the S12 pattern, ADR 0020 decision 3).
 4. When the end day is before the start day (a target in the past that S6 does not mark overdue, for example during a wait), the end day is the start day. A bar always covers at least one day.
 5. The bar touches the window when `start_day <= to` and `end_day >= from`. Otherwise the ticket is dropped.
 

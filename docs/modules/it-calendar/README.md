@@ -185,7 +185,7 @@ Fixture tickets (all times Asia/Jakarta, UTC+7). "Today" is Wed 13 Jan 2027 10:0
 | AC8 | BR4, BR7 | Given TKT-11 is `new`, assigned Mon 4 Jan 09:00, target Thu 7 Jan 17:00, and S6 marks it overdue, then on 13 Jan its bar is 4–13 Jan. | Kalender IT | service test |
 | AC9 | BR5 | Given TKT-2, then its bar is 5–13 Jan (overdue, ends today), not 5–8 Jan. | Kalender IT | service test |
 | AC10 | BR5 | Given TKT-3, then its bar is 7–19 Jan. | Kalender IT | service test |
-| AC11 | BR5, BR7 | Given TKT-12 `waiting_requester`, start Mon 4 Jan, stored target Fri 8 Jan 17:00, and S6 does not mark it overdue, then its bar is 4–8 Jan. If S6 marks it overdue, then the bar is 4–13 Jan. | Kalender IT | service test |
+| AC11 | BR5, BR7 | Given TKT-12 `waiting_requester`, start Mon 4 Jan, stored target Fri 8 Jan 17:00, then its bar is 4–8 Jan, because S6 never marks a waiting ticket overdue (S6 flow.md → Lateness mark). | Kalender IT | service test |
 | AC12 | BR6 | Given TKT-4, then its bar is 4–6 Jan. | Kalender IT | service test |
 | AC13 | BR6 | Given TKT-13: start Mon 4 Jan 10:00, resolved Tue 5 Jan, reopened Thu 7 Jan (T13), resolved again Fri 8 Jan 16:00, then its label is Selesai and its bar is 4–8 Jan. | Kalender IT | service test |
 | AC14 | BR7 | Given TKT-14 started Tue 5 Jan 2027 23:30 (16:30 UTC), then its bar starts on 5 Jan. Given TKT-15 started Wed 6 Jan 00:30 (Tue 5 Jan 17:30 UTC), then its bar starts on 6 Jan. | Kalender IT | service test |
@@ -301,9 +301,9 @@ The slice rule of the parallel run forbids edits outside this folder. The `ARC` 
 - Q6 (a waiting ticket whose stored target is past) → A: option 1, the overdue mark of S6, no second rule. (user) Applied to BR7, AC11.
 - Q7 (does another employee see the ticket number) → A: option 1, no. The number goes to the Requester of the ticket and the IT team. (user) Applied to BR9, AC18, AC19, AB4.
 - Q8 (list loading mode, D10; and the ticket volume) → A: one whole window per request, no page; under 300 tickets per month, so the item cap is 2 000. (user) Applied to BR8, BR21, SOP decisions.
-- ASSUMPTION A1: the "Buka tiket" link of an IT Staff follows the ticket detail rule of S6 as it is. S11 reads that rule and has none of its own (BR10).
+- ASSUMPTION A1: the "Buka tiket" link of an IT Staff follows the ticket detail rule of S6 as it is. S11 reads that rule and has none of its own (BR10). Resolved at the rebase: the IT Staff opens the tickets assigned to that person (S6 ADR 0016 decision 7).
 - ASSUMPTION A2: a window with more than 2 000 items is refused, not cut. The server counts candidates (a superset of the items, data.md → Data rules), so a window close to the cap can be refused with slightly fewer items. The screen says "Terlalu banyak pekerjaan pada periode ini. Pilih tampilan minggu atau saring per staf." (BR21). At under 300 tickets per month a 62-day window stays far below it.
-- ASSUMPTION A3: the "Lewat target" mark of a "Selesai" item is the late mark of S6 for a resolve after the target. S11 shows it and computes nothing (BR7, BR9).
+- ASSUMPTION A3: the "Lewat target" mark of a "Selesai" item is the late mark of S6 for a resolve after the target. S11 shows it and computes nothing (BR7, BR9). Resolved at the rebase: `resolved_at` later than `target_at` (S6 flow.md → Lateness mark).
 - ASSUMPTION A4: the IT Staff filter list holds every person with the IT Staff key at the last login, also when the person has no bar in the window (BR11).
 
 ### Session 2026-12-16 (design)

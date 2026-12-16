@@ -28,19 +28,21 @@ erDiagram
 
 The bar rules need these facts (BR3 to BR7, BR10, BR13). Each row names the source on the S5 base `7ef1571` and the source that the S6 and S8 contracts must give. At the lock, `ARC` maps each row to the locked S6 and S8 contracts. A fact that neither source gives is a blocker of the lock (README weak point 1, flow §5).
 
-| Fact | Used by | Source on the S5 base | Expected from S6 or S8 | Status |
+Mapped by `ARC` at the rebase onto `feature/s12-integration` `5d31808` (S6 lock `a215e97`, S8 lock `6986cff`). Every fact has a source, so the lock has no blocker.
+
+| Fact | Used by | Source on the S5 base | Locked source (S6, S8) | Status |
 |---|---|---|---|---|
 | Status | BR3 | `tickets.status` | unchanged | exists |
 | Has an assignee | BR3 | `tickets.assignee_id` not null | unchanged | exists |
-| Latest assignment time | BR4 | `created_at` of the latest `ticket_changes` row of type `assigned` or `reassigned` | the same row, or an `assigned_at` column if S6 or S7 adds one and updates it at T8 | exists (history) |
-| First start of process (T7) | BR5, BR6 | none | S6: a time that T13 does not overwrite (FRM §XIII proposes `started_at`), or the first S6 history row of T7 | waits for S6 |
-| Last resolve (T12) | BR6 | none | S6: the time of the latest resolve (FRM §XIII proposes `resolved_at`) | waits for S6 |
-| Closed after a resolve (T14) or without a response (T15) | BR3 | none | S6 and S10: a close kind, or a resolve time on the closed ticket | waits for S6 |
-| Overdue mark of an open ticket | BR4, BR5, BR7 | none | S6: the "Lewat target" rule, as a pure function or a stored mark, evaluated at "now" | waits for S6 |
-| Late mark of a resolved ticket | BR9, A3 | none | S6: the on-time or late result of a resolve | waits for S6 |
+| Latest assignment time | BR4 | `created_at` of the latest `ticket_changes` row of type `assigned` or `reassigned` | unchanged: no `assigned_at` column exists (S12 ADR 0020 decision 5 reads the same history) | mapped |
+| First start of process (T7) | BR5, BR6 | none | `created_at` of the earliest `ticket_changes` row of type `started`. S6 has no `started_at` column; T13 writes `reopened`, not `started`, so the earliest `started` row is the first start (S6 flow.md → History rows) | mapped |
+| Last resolve (T12) | BR6 | none | `tickets.resolved_at`: set at T12, cleared at T13, kept at T14 (S6 data.md → Data rules) | mapped |
+| Closed after a resolve (T14) or without a response (T15) | BR3 | none | `closed` with `resolved_at` not null is T14; `closed` with `resolved_at` null is T15 (S6 CHECK `tickets_resolved_status`) | mapped |
+| Overdue mark of an open ticket | BR4, BR5, BR7 | none | status in `TICKET_LATE_STATUSES` (`new` with an assignee, `in_progress`) and `target_at` earlier than `now`; `waiting_requester` is never late (S6 flow.md → Lateness mark; S12 ADR 0020 decision 3). The S6 function `targetMark` lives in the ticket module, so S11 uses the shared constant and the same comparison (A02) | mapped |
+| Late mark of a resolved ticket | BR9, A3 | none | `resolved_at` later than `target_at` (S6 flow.md → Lateness mark: `on_time` when `resolved_at <= target_at`) | mapped |
 | Target time | BR4, BR5 | `tickets.target_at` | unchanged (S6 moves it after a wait) | exists |
-| IT Staff detail rule | BR10, A1 | none (S5 AB18: 403 for the IT Staff) | S6: which tickets an IT Staff opens | waits for S6 |
-| Holiday dates and names | BR13 | none | S8: the holiday list, readable for a date range | waits for S8 |
+| IT Staff detail rule | BR10, A1 | none (S5 AB18: 403 for the IT Staff) | the IT Staff opens a ticket whose `assignee_id` is that person (S6 ADR 0016 decision 7). S6 ships no shared predicate, so the S11 lock adds it in `packages/shared/src/ticket/ticket-access.ts` | mapped |
+| Holiday dates and names | BR13 | none | table `holidays` (`date` as `@db.Date`, `name`), and `zCalendarDate` in `packages/shared/src/lib/boundary.ts` (S8 ADR 0017) | mapped |
 | IT Staff list | BR11 | `persons.holds_it_staff_key` (S1 BR7) | unchanged | exists |
 | Current name of the assignee | BR23 | `persons.name` | unchanged | exists |
 
