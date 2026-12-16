@@ -11,6 +11,8 @@ import { createTicketAttachmentCleanupWorker } from './modules/application/ticke
 
 import { bootstrapTargetMissed } from './modules/application/ticket/notification/jobs/target-missed.queue.js';
 import { createTargetMissedWorker } from './modules/application/ticket/notification/jobs/target-missed.worker.js';
+import { bootstrapTicketWaiting } from './modules/application/ticket/work/jobs/ticket-waiting.queue.js';
+import { createTicketWaitingWorker } from './modules/application/ticket/work/jobs/ticket-waiting.worker.js';
 import { bootstrapNotificationRetention } from './modules/application/ticket/notification/jobs/notification-retention.queue.js';
 import { createNotificationRetentionWorker } from './modules/application/ticket/notification/jobs/notification-retention.worker.js';
 
@@ -63,6 +65,13 @@ bootstrapTicketAttachmentCleanup().catch((error: unknown) =>
 attachWorkerLogging(QUEUES.NOTIFICATION_TARGET_MISSED, createTargetMissedWorker());
 bootstrapTargetMissed().catch((error: unknown) =>
   logger.error('Target missed notification bootstrap failed', {
+    error: error instanceof Error ? error.message : String(error),
+  }),
+);
+
+attachWorkerLogging(QUEUES.TICKET_WAITING, createTicketWaitingWorker());
+bootstrapTicketWaiting().catch((error: unknown) =>
+  logger.error('Ticket waiting bootstrap failed', {
     error: error instanceof Error ? error.message : String(error),
   }),
 );

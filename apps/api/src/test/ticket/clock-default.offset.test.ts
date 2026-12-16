@@ -6,6 +6,7 @@ import { postReply } from "../../modules/application/ticket/reply/reply.service.
 import {
     assignTicket, changeTicketPriority, getTicket, reassignTicket, suggestTarget,
 } from "../../modules/application/ticket/ticket.service.js";
+import { runTicketWaiting } from "../../modules/application/ticket/work/jobs/ticket-waiting.service.js";
 import { closeTicket, closeWithoutResponse, requestInfo, resolveTicket, type WorkSession } from "../../modules/application/ticket/work/work.service.js";
 import { cleanupTickets, createPerson, insertTicket, seedCategory, type TestPerson } from "./ticket.fixture.js";
 
@@ -197,6 +198,25 @@ suite("S10 schedule writers read the business clock (T12, BR22)", () => {
         await reassignTicket(a1.sub, ticket.number, { assignee_id: s2.person.id, priority: "medium", version: 4 });
 
         await expectPairFromTestTime(ticket.number);
+    });
+});
+
+suite("the waiting job reads the business clock (T15, BR22)", () => {
+    test("a run without `now` drops a priority whose drop moment lies between the real time and the test time", async () => {
+        const ticket = await insertTicket(rina, category, {
+            number: BASE_NUMBER + 16, status: "waiting_requester", assignee_id: s1.person.id, priority: "high", version: 4, waiting_since: new Date(),
+        });
+        const drop = between();
+        await prisma.ticket.update({
+            where: { number: ticket.number },
+            data: { priority_reminder_at: new Date(drop.getTime() - DAY), next_priority_drop_at: drop, no_response_close_at: drop },
+        });
+
+        // On the real clock the drop moment is still ahead and nothing happens.
+        const result = await runTicketWaiting();
+
+        expect(result.dropped).toBe(1);
+        expect((await stored(ticket.number)).priority).toBe("medium");
     });
 });
 

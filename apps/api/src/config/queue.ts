@@ -23,4 +23,5 @@ export const QUEUES = {
   TICKET_ATTACHMENT_CLEANUP: `${prefix}ticket-attachment-cleanup`,
   NOTIFICATION_TARGET_MISSED: `${prefix}notification-target-missed`,
   NOTIFICATION_RETENTION:    `${prefix}notification-retention`,
+  TICKET_WAITING:            `${prefix}ticket-waiting`,
 } as const;
