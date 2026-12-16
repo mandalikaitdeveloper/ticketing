@@ -14,7 +14,7 @@ Modules: `-`
 
 ## Design
 
-- Base: `refactor/rename-drp-to-ticketing` at `ffe3864`, not `main`. A `main` base keeps the
+- Base: `refactor/rename-drp-to-ticketing` at `ffe3864` (rebased on its QA tip `1a0223d`), not `main`. A `main` base keeps the
   `@drp/*` workspace names in `bun.lock`, so the two branches conflict. Merge order: the rename
   branch, then `docs/team-holders`, then this branch (rebase on `main` first).
 - N1, in range (`bun audit fix`): `cross-spawn` 7.0.6 → 7.1.x (`foreground-child` `^7.0.6`),
@@ -66,6 +66,7 @@ its hand-off.
 | T3 | T3 | claude:claude-opus-5-5 | 6b71b7d | `check:bun`; `turbo run typecheck --force`; api, web, shared gates; api test; web `test:ui`; `test:scripts`; `typecheck:scripts`; web build; `check-parity --strict`; `check:security --base ffe3864`; `bun audit` | 0 ×12; 1 | Typecheck 4/4; API 451, web logic 253 + arch 10, web UI 161, shared 76, scripts 227 pass, 0 fail; parity 0 error; `security-quality: PASS (4 changed files, 0 security scope(s))`; audit: `minimatch@10.2.6` ×2 moderate only (N2a) |
 | self-review BE | – | claude:claude-opus-5-5 | 6b71b7d | plan-mini checklist | 0 | Only `package.json`, `apps/api/package.json`, `bun.lock`, the plan, and L162 change; no source change; Redis indexes 3 and 4 were empty before use (`dbsize` 0 except the worker's own 14 `ticketing:*` keys in index 3) |
 | hand-off | – | claude:claude-opus-5-5 | 6b71b7d | – | – | End stop before push. Merge order: `refactor/rename-drp-to-ticketing`, `docs/team-holders`, then this branch after a rebase on `main` |
+| rebase | – | claude:claude-opus-5-5 | d4dfd06 | `git rebase refactor/rename-drp-to-ticketing` (`ffe3864` → `1a0223d`, the QA tip; then `84e3f11`, docs only); `bun install --frozen-lockfile`; web `test:ui`; `lessons.ts check`; `check:security --base 1a0223d`; `bun audit` | 0; 0; 0; 0; 0; 1 | No conflict. Web UI 167 pass (the 6 QA page tests included); `security-quality: PASS (6 changed files, 0 security scope(s))`; audit: `minimatch` ×2 moderate only (N2a) |
 
 ## Record
 
