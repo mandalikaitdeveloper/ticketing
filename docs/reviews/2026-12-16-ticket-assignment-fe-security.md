@@ -11,6 +11,8 @@ The assignment queue and target defaults require the derived IT Admin role and i
 
 The sidebar and controls use the same permission keys. The admin controls also use the server action list. The S3 reply and attachment requests stay on the Requester path under the S3 contract.
 
+Each queue tab starts with its own column layout. The UI regression test checks that Aksi remains last when switching in either direction.
+
 The services use `apiFetch`. Ticket writes send the captured version and user input. A target change sends an offset and omits the target when the server action list locks it. A request conflict invalidates the ticket queries. Target defaults send only the three hour values.
 
 The detail and history render names, text, and denial reasons through React text nodes. No feature writes auth or form data to browser storage. The queue URL holds search text, filters, IDs, and pagination.

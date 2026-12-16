@@ -98,7 +98,7 @@ export function QueueRows({ data, view, onAction, onPageChange, onPageSizeChange
     return (
         <>
             <div className="hidden lg:block">
-                <DataTable data={data.items} columns={columns} getRowId={(row) => String(row.number)}
+                <DataTable key={view} data={data.items} columns={columns} getRowId={(row) => String(row.number)}
                     page={data.page} pageSize={data.take} total={data.total} pageLength={pageLengths}
                     onPageChange={onPageChange} onPageSizeChange={onPageSizeChange} virtualize={false}
                     enableReorder={false} persistState={false} renderToolbar={() => null} />
