@@ -153,12 +153,14 @@ model Person {
   created_at          DateTime @default(now())
   updated_at          DateTime @updatedAt
 
-  department       Department?            @relation(fields: [department_id], references: [id], onDelete: Restrict)
-  tickets          Ticket[]               @relation("TicketRequester")
-  assigned_tickets Ticket[]               @relation("TicketAssignee")
-  changes          TicketChange[]
-  replies          TicketReply[]
-  attachment_links TicketAttachmentLink[]
+  department             Department?            @relation(fields: [department_id], references: [id], onDelete: Restrict)
+  tickets                Ticket[]               @relation("TicketRequester")
+  assigned_tickets       Ticket[]               @relation("TicketAssignee")
+  changes                TicketChange[]
+  replies                TicketReply[]
+  attachment_links       TicketAttachmentLink[]
+  notifications          Notification[]         @relation("NotificationRecipient")
+  named_in_notifications Notification[]         @relation("NotificationStaff")
 
   @@index([department_id])
   @@map("persons")
@@ -234,6 +236,29 @@ enum StorageCleanupReason {
   deleted_item
 }
 
+enum NotificationType {
+  ticket_created
+  ticket_cancelled
+  ticket_rejected
+  ticket_assigned
+  ticket_reassigned
+  work_started
+  info_requested
+  requester_replied
+  it_replied
+  target_missed
+  ticket_resolved
+  ticket_reopened
+  ticket_closed
+}
+
+enum NotificationAudience {
+  requester
+  assignee
+  previous_assignee
+  it_admin
+}
+
 /// Hand SQL (migration ticket_request): CHECK tickets_title_not_blank,
 /// CHECK tickets_description_not_blank, CHECK tickets_version_positive,
 /// CHECK tickets_request_hash_format.
@@ -257,13 +282,14 @@ model Ticket {
   created_at      DateTime        @default(now())
   updated_at      DateTime        @updatedAt
 
-  requester   Person             @relation("TicketRequester", fields: [requester_id], references: [id], onDelete: Restrict)
-  assignee    Person?            @relation("TicketAssignee", fields: [assignee_id], references: [id], onDelete: Restrict)
-  department  Department?        @relation(fields: [department_id], references: [id], onDelete: Restrict)
-  category    Category           @relation(fields: [category_id], references: [id], onDelete: Restrict)
-  changes     TicketChange[]
-  replies     TicketReply[]
-  attachments TicketAttachment[]
+  requester     Person             @relation("TicketRequester", fields: [requester_id], references: [id], onDelete: Restrict)
+  assignee      Person?            @relation("TicketAssignee", fields: [assignee_id], references: [id], onDelete: Restrict)
+  department    Department?        @relation(fields: [department_id], references: [id], onDelete: Restrict)
+  category      Category           @relation(fields: [category_id], references: [id], onDelete: Restrict)
+  changes       TicketChange[]
+  replies       TicketReply[]
+  attachments   TicketAttachment[]
+  notifications Notification[]
 
   @@unique([requester_id, idempotency_key])
   @@index([requester_id, updated_at, number])
@@ -271,6 +297,7 @@ model Ticket {
   @@index([category_id])
   @@index([assignee_id, status])
   @@index([status, number])
+  @@index([status, target_at])
   @@map("tickets")
 }
 
@@ -291,6 +318,34 @@ model TicketChange {
   @@unique([ticket_number, version])
   @@index([actor_id])
   @@map("ticket_changes")
+}
+
+/// Hand SQL (migration ticket_notification): CHECK notifications_staff_by_type
+/// ((type IN ('ticket_assigned', 'ticket_reassigned')) = (staff_id IS NOT NULL)),
+/// CHECK notifications_read_after_seen (read_at IS NULL OR seen_at IS NOT NULL).
+model Notification {
+  id            Int                  @id @default(autoincrement())
+  recipient_id  String
+  ticket_number Int
+  type          NotificationType
+  audience      NotificationAudience
+  staff_id      String?
+  dedupe_key    String               @db.VarChar(64)
+  created_at    DateTime             @default(now())
+  seen_at       DateTime?
+  read_at       DateTime?
+
+  recipient Person  @relation("NotificationRecipient", fields: [recipient_id], references: [id], onDelete: Restrict)
+  ticket    Ticket  @relation(fields: [ticket_number], references: [number], onDelete: Restrict)
+  staff     Person? @relation("NotificationStaff", fields: [staff_id], references: [id], onDelete: Restrict)
+
+  @@unique([recipient_id, dedupe_key])
+  @@index([recipient_id, id])
+  @@index([recipient_id, seen_at])
+  @@index([ticket_number])
+  @@index([staff_id])
+  @@index([created_at])
+  @@map("notifications")
 }
 
 /// Hand SQL (migration ticket_assignment): CHECK ticket_target_defaults_hours_range
