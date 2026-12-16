@@ -46,6 +46,11 @@ export async function insertCalendarTicket(owner: TestPerson, category: Category
     if (spec.assigned_at) rows.push({ type: "assigned", at: spec.assigned_at });
     if (spec.reassigned_at) rows.push({ type: "reassigned", at: spec.reassigned_at });
     if (spec.started_at) rows.push({ type: "started", at: spec.started_at });
+    // A ticket cannot have a history row before it exists: the candidate query uses `created_at` as a lower bound of the bar start.
+    if (rows.length > 0) {
+        const first = Math.min(...rows.map((row) => row.at.getTime()));
+        await prisma.ticket.update({ where: { number: ticket.number }, data: { created_at: new Date(first - 3_600_000) } });
+    }
     let version = 1;
     for (const row of rows) {
         version += 1;
@@ -71,6 +76,7 @@ export async function insertAssignedTickets(
             return {
                 requester_id: owner.person.id, department_id: owner.person.department_id, category_id: category.id, type, title, description,
                 status: "new" as const, version: 2, assignee_id: staff.person.id, priority: "medium" as const, target_at: targetAt,
+                created_at: new Date(assignedAt.getTime() - 3_600_000),
                 idempotency_key: crypto.randomUUID(), request_hash: createRequestHash({ title, type, category_id: category.id, description }),
             };
         }),

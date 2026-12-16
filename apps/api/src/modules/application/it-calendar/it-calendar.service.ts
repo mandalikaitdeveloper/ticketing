@@ -4,6 +4,7 @@ import { canOpenTicketDetail } from "@ticketing/shared/ticket/ticket-access";
 import prisma from "../../../config/prisma.js";
 import { addCalendarDays, fromCalendarDate, toCalendarDate } from "../../../lib/calendar-date.js";
 import { ForbiddenError, ValidationError } from "../../../lib/errors.js";
+import { logger } from "../../../lib/logger.js";
 import { jakartaDayStart, jakartaToday } from "../../../lib/working-time.js";
 import {
     CALENDAR_ENTRIES_MAX,
@@ -25,8 +26,11 @@ const STATUSES_OF_LABEL: Record<CalendarLabelDTO, readonly CalendarFacts["status
 const OPEN_STATUSES: readonly string[] = ["new", "in_progress", "waiting_requester"];
 const DONE_STATUSES: readonly string[] = ["resolved", "closed"];
 
-/** An options read, not a list: every person with the IT Staff key, at most this many (D10). */
-const IT_STAFF_MAX = 200;
+/**
+ * An options read, not a list: every person with the IT Staff key, with a safety ceiling (D10). The ceiling is far above any IT team.
+ * Reaching it is logged, so a cut is never silent (BR11, A4, CODE review r1 F1). Paging would change the contract, which belongs to `ARC`.
+ */
+const IT_STAFF_MAX = 1000;
 
 /** The person row of the session `sub`. No row: 403, the person logs in again (flow.md → Order of checks, 4). */
 async function requirePerson(sub: string): Promise<{ id: string }> {
@@ -87,7 +91,9 @@ export function candidateQuery(input: CandidateInput): Prisma.Sql {
     const shown: Prisma.Sql[] = [];
     if (open.length > 0) shown.push(Prisma.sql`t.status::text IN (${Prisma.join(open)})`);
     if (done.length > 0) shown.push(Prisma.sql`(t.status::text IN (${Prisma.join(done)}) AND t.resolved_at IS NOT NULL AND t.resolved_at >= ${input.from_start})`);
-    const filters: Prisma.Sql[] = [Prisma.sql`(${Prisma.join(shown, " OR ")})`];
+    // A ticket cannot start before it exists, so `created_at` is a lower bound of the bar start. It limits the history lookups to the
+    // tickets that were alive in the window, whatever the age of the window (API4:2023, CODE review r1 F2).
+    const filters: Prisma.Sql[] = [Prisma.sql`t.created_at < ${input.to_end}`, Prisma.sql`(${Prisma.join(shown, " OR ")})`];
     if (input.staff_id !== undefined) filters.push(Prisma.sql`t.assignee_id = ${input.staff_id}`);
     if (input.type !== undefined) filters.push(Prisma.sql`t.type::text = ${input.type}`);
     if (input.requester_id !== undefined) filters.push(Prisma.sql`t.requester_id = ${input.requester_id}`);
@@ -192,7 +198,8 @@ export async function listItStaff(sub: string): Promise<ResponseCalendarItStaffD
         where: { holds_it_staff_key: true },
         select: { id: true, name: true },
         orderBy: [{ name: "asc" }, { id: "asc" }],
-        take: IT_STAFF_MAX,
+        take: IT_STAFF_MAX + 1,
     });
-    return { items };
+    if (items.length > IT_STAFF_MAX) logger.warn("IT work calendar: the IT Staff list reached its ceiling and is cut", { ceiling: IT_STAFF_MAX });
+    return { items: items.slice(0, IT_STAFF_MAX) };
 }

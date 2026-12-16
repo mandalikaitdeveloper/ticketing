@@ -1,6 +1,7 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import type { Category } from "@prisma/client";
 import prisma from "../../config/prisma.js";
+import { logger } from "../../lib/logger.js";
 import { ResponseCalendarEntriesSchema, ResponseCalendarItStaffSchema, type QueryCalendarEntriesDTO } from "../../modules/application/it-calendar/it-calendar.schema.js";
 import { listEntries, listItStaff } from "../../modules/application/it-calendar/it-calendar.service.js";
 import {
@@ -262,6 +263,56 @@ describe("listEntries: the cap (BR21, AB8)", () => {
         const result = await listEntries(a1.sub, "it_admin", query({ staff_id: s2.person.id }), NOW);
 
         expect(titles(result)).toEqual(["other-staff"]);
+    }, 60_000);
+});
+
+describe("listEntries: the work bound of the candidate query (CODE review r1 F2)", () => {
+    test("a ticket cannot start before it exists, so a ticket created after the window is no candidate", async () => {
+        const ticket = await insertCalendarTicket(rina, category, { title: "late-created", status: "in_progress", assignee: s1, started_at: wib("2027-01-05T09:00:00"), target_at: wib("2027-01-20T17:00:00") });
+
+        await prisma.ticket.update({ where: { number: ticket.number }, data: { created_at: wib("2027-02-10T09:00:00") } });
+        expect(titles(await listEntries(a1.sub, "it_admin", query(), NOW))).toEqual([]);
+
+        await prisma.ticket.update({ where: { number: ticket.number }, data: { created_at: wib("2027-01-01T09:00:00") } });
+        expect(titles(await listEntries(a1.sub, "it_admin", query(), NOW))).toEqual(["late-created"]);
+    });
+
+    test("a ticket created before the window and resolved inside it still shows (the bound does not cut a long bar)", async () => {
+        await insertCalendarTicket(rina, category, { title: "long-bar", status: "resolved", assignee: s1, started_at: wib("2026-11-02T09:00:00"), resolved_at: wib("2027-01-20T09:00:00"), target_at: wib("2027-01-10T17:00:00") });
+
+        expect(titles(await listEntries(a1.sub, "it_admin", query({ from: "2027-01-15", to: "2027-01-25" }), NOW))).toEqual(["long-bar"]);
+    });
+});
+
+describe("listItStaff: the ceiling (CODE review r1 F1, BR11)", () => {
+    const bulkStaff = (count: number) =>
+        prisma.person.createMany({
+            data: Array.from({ length: count }, (_, index) => ({
+                sub: `${PREFIX}bulk-${index}`, email: `${PREFIX}bulk-${index}@test.local`, name: `Bulk ${String(index).padStart(4, "0")}`, is_system: false,
+                holds_requester_key: false, holds_it_staff_key: true, holds_it_admin_key: false, last_login_at: new Date(),
+            })),
+        });
+
+    test("more than 200 IT Staff are all listed (no silent cut at 200)", async () => {
+        await bulkStaff(201);
+
+        const result = await listItStaff(rina.sub);
+
+        expect(result.items.filter((item) => item.name.startsWith("Bulk "))).toHaveLength(201);
+    });
+
+    test("at the ceiling of 1 000 the list is cut and a warning is logged, never a silent cut", async () => {
+        await bulkStaff(1001);
+        const warn = spyOn(logger, "warn").mockImplementation(() => logger);
+
+        try {
+            const result = await listItStaff(rina.sub);
+
+            expect(result.items).toHaveLength(1000);
+            expect(warn).toHaveBeenCalledTimes(1);
+        } finally {
+            warn.mockRestore();
+        }
     }, 60_000);
 });
 
