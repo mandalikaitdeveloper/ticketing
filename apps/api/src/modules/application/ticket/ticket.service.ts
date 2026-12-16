@@ -575,6 +575,7 @@ const fieldRefused = (field: string, message: string) =>
 
 /** What the S5 checks read of a locked ticket. */
 const ADMIN_LOCK_SELECT = {
+    requester_id: true,
     version: true,
     status: true,
     type: true,
@@ -642,6 +643,10 @@ export async function assignTicket(
                 after: { assignee: { id: staff.id, name: staff.name }, priority: body.priority, target_at: body.target_at.toISOString() },
             },
         });
+        await notifyTicketEvent(tx, {
+            type: "ticket_assigned", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: "it_admin",
+            requester_id: current.requester_id, assignee_id: staff.id,
+        });
         return toTicketDetail(updated, "it_admin");
     }, TX_OPTIONS);
 }
@@ -692,6 +697,10 @@ export async function reassignTicket(
         await tx.ticketChange.create({
             data: { ticket_number: number, type: "reassigned", version: updated.version, actor_id: person.id, before, after },
         });
+        await notifyTicketEvent(tx, {
+            type: "ticket_reassigned", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: "it_admin",
+            requester_id: current.requester_id, assignee_id: staff.id, previous_assignee_id: current.assignee?.id ?? null,
+        });
         return toTicketDetail(updated, "it_admin");
     }, TX_OPTIONS);
 }
@@ -718,6 +727,10 @@ export async function rejectTicket(sub: string, number: number, body: ParsedTick
                 ticket_number: number, type: "rejected", version: updated.version, actor_id: person.id,
                 before: { status: current.status }, after: { status, reason: body.reason },
             },
+        });
+        await notifyTicketEvent(tx, {
+            type: "ticket_rejected", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: "it_admin",
+            requester_id: current.requester_id, assignee_id: current.assignee?.id ?? null,
         });
         // Read the ticket after the history row exists: the answer holds `reject_reason` from that row.
         return toTicketDetail(await tx.ticket.findUniqueOrThrow({ where: { number }, select: DETAIL_SELECT }), "it_admin");
