@@ -14,6 +14,7 @@ erDiagram
     INTEGRATION_CLIENT ||--o{ INTEGRATION_API_KEY : holds
     DEPARTMENT ||--o{ PERSON : "groups (department_id, nullable)"
     PERSON ||--o{ TICKET : "requests (requester_id)"
+    PERSON ||--o{ TICKET : "is assigned (assignee_id, nullable, S5)"
     DEPARTMENT ||--o{ TICKET : "copied at creation (department_id, nullable)"
     CATEGORY ||--o{ TICKET : "classifies (category_id)"
     TICKET ||--|{ TICKET_CHANGE : "has history"
@@ -49,7 +50,15 @@ erDiagram
         int version
         uuid idempotency_key "unique with requester_id"
         string request_hash "SHA-256 hex"
+        string assignee_id FK "S5, with priority and target_at: all set or all empty"
+        enum priority "S5"
+        datetime target_at "S5"
         datetime created_at
+        datetime updated_at
+    }
+    TICKET_TARGET_DEFAULT {
+        enum priority PK "high, medium, low"
+        int resolution_hours "1 to 720"
         datetime updated_at
     }
     TICKET_CHANGE {
@@ -119,6 +128,7 @@ erDiagram
 | `Category` (`categories`) | Ticket categories; five seed rows (S1) | `department`, `ticket` |
 | `Ticket` (`tickets`) | One ticket of a Requester with its status, version, and idempotency record (S2). Later slices add columns | `ticket` |
 | `TicketChange` (`ticket_changes`) | Append-only history of a ticket (S2) | `ticket` |
+| `TicketTargetDefault` (`ticket_target_defaults`) | Default resolution hours per priority; three seed rows 8, 24, 48 (S5). Never deleted | `ticket/target-default` |
 
 This map lists the models of S1 and S2. The tables of later slices (replies, attachments, notifications,
 holidays, target defaults, storage cleanup) have no row here yet [Certain: `schema.prisma` holds them].
@@ -134,7 +144,7 @@ holidays, target defaults, storage cleanup) have no row here yet [Certain: `sche
 | `TicketStatus` | `new`, `in_progress`, `waiting_requester`, `resolved`, `closed`, `rejected`, `cancelled` |
 | `TicketType` | `incident`, `service`, `access`, `project` |
 | `TicketPriority` | `high`, `medium`, `low` |
-| `TicketChangeType` | `created`, `edited`, `cancelled`, and the values that later slices add |
+| `TicketChangeType` | `created`, `edited`, `cancelled`, `assigned`, `reassigned`, `rejected`, `reclassified`, `reprioritized`, and the values that other slices add |
 
 `bun scripts/check-parity.ts --strict` fails when a Prisma enum and its `@ticketing/shared` list differ.
 
