@@ -63,6 +63,7 @@ names are provisional until `feature-design` creates the module folder.
 | Settings | V2 (S8). Holidays: list by year, add a range, rename, delete; the target proposal skips holidays | `holiday` | contract-locked | `BE, FE` | S8 `ticket-holiday-category` ([`docs/plans/2026-12-16-ticket-holiday-category.md`](../plans/2026-12-16-ticket-holiday-category.md)) ([`docs/modules/holiday/`](../modules/holiday/README.md)) |
 | Platform | V2 (S9). Bell notifications for the events of FRM-IT-03 §IX (adapted), the target-missed job, 90-day retention | `notification` | contract-locked | `BE, FE` | S9 `ticket-notification` ([`docs/plans/2026-12-16-ticket-notification.md`](../plans/2026-12-16-ticket-notification.md), [`docs/modules/notification/`](../modules/notification/README.md)) |
 | Service desk | V2. IT work calendar for every user | `it-calendar` | idea | `SA` | - |
+| Service desk | V2 (S12). Dasbor IT for the IT Admin: cards Lewat Target, Beban Kerja Staf, Rata-rata Respons Pertama | `ticket` | ready | `SA` | S12 `ticket-dashboard-cards` ([`docs/modules/ticket/dashboard/`](../modules/ticket/dashboard/README.md)) |
 
 Add a row before the design session starts. Rename nothing after a module folder exists: the
 module name is the key.
@@ -88,7 +89,7 @@ regression (FRM-IT-03 §XXV).
 | S9 | `ticket-notification` ([#9](https://github.com/mikaeladityan/ticketing/milestone/9)) | Bell notifications (F-23) | – | V1 release | – |
 | S10 | `ticket-waiting-automation` ([#10](https://github.com/mikaeladityan/ticketing/milestone/10)) | Priority drop every 5 working days, reminder, close without response (F-20, F-21) | T11, T15 | S8, S9 | – |
 | S11 | `it-calendar` ([#11](https://github.com/mikaeladityan/ticketing/milestone/11)) | IT work calendar (F-24) | – | V1 release | – |
-| S12 | `ticket-dashboard-cards` ([#12](https://github.com/mikaeladityan/ticketing/milestone/12)) | Dashboard cards: overdue, staff workload (F-26) | – | V1 release | – |
+| S12 | `ticket-dashboard-cards` ([#12](https://github.com/mikaeladityan/ticketing/milestone/12)) | Dashboard cards: overdue, staff workload (F-26), first response average (FRM-IT-03 §XVII, user Q1 of S12); S12 creates the page Dasbor IT and S7 adds its cards to it (S12 Q2) | – | V1 release; contract lock after the S6 lock (S12 BR9) | – |
 
 Transitions T1 to T16 are those of FRM-IT-03 §VII. Feature IDs F-01 to F-30 and the issue
 numbers come from the SA draft for FRM-IT-03 (draft 2, outside the repo). The discovery of each slice copies its rules into the
