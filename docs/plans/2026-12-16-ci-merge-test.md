@@ -26,11 +26,11 @@ Modules: `-`
 
 ## Execution Context
 
-- Plan approved: PENDING
+- Plan approved: user, 2026-12-16 (Plan stop, flow §5)
 - Execution mode: 1 (after the Plan stop; flow §5)
 - Transport: inline. When the Main executor is not this session, hand the plan mini to that
   executor's session; it runs inline there. A plan mini never goes to the `orchestrator`
-- Main executor: PENDING
+- Main executor: claude:claude-opus-5-5 (this session), user choice at the Plan stop
 - Code reviewer: codex:gpt-6-luna, effort low (user choice 2026-12-16; `scripts/` needs another model family, flow §2.0)
 - Review cap: 5
 - Finish: push + PR + CI check (user instruction 2026-12-16: "lanjut bugfix lalu PR docs")
