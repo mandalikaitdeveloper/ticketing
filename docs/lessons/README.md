@@ -176,3 +176,4 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L161 | 2026-12-16 | process | Put the type check in the Verification of every task that edits a .ts file, docs tracks included. | typecheck, verification, plan, docs-track, tsc | active |
 | L162 | 2026-12-16 | tooling | Before an override crosses a major version, read each dependent's range and run its gate. | overrides, audit, minimatch, archunit, major, bun-audit | active |
 | L163 | 2026-12-16 | tooling | Pass the git identity env to every git spawn in a test; CI runners have no git identity. | git, identity, ci, spawnSync, merge, MERGE_MSG, runner | active |
+| L164 | 2026-12-16 | backend | Before a contract schema types a field that another schema carries, copy that schema's type. | contract, schema, number, type, ticket number, shared, lock, worker | active |
