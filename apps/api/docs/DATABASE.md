@@ -12,6 +12,56 @@ Rules for the schema, the migrations, queries, and transactions: skill `backend-
 erDiagram
     SSO_SESSION ||--o{ REFRESH_TOKEN : rotates
     INTEGRATION_CLIENT ||--o{ INTEGRATION_API_KEY : holds
+    DEPARTMENT ||--o{ PERSON : "groups (department_id, nullable)"
+    PERSON ||--o{ TICKET : "requests (requester_id)"
+    DEPARTMENT ||--o{ TICKET : "copied at creation (department_id, nullable)"
+    CATEGORY ||--o{ TICKET : "classifies (category_id)"
+    TICKET ||--|{ TICKET_CHANGE : "has history"
+    PERSON ||--o{ TICKET_CHANGE : "acts (actor_id)"
+    DEPARTMENT {
+        string id PK
+        string slug UK
+        string display_name
+    }
+    PERSON {
+        string id PK
+        string sub UK
+        string name
+        boolean is_system
+        string department_id FK
+        datetime last_login_at
+    }
+    CATEGORY {
+        string id PK
+        string name "unique without case"
+        int sort_order
+        boolean is_active
+    }
+    TICKET {
+        int number PK "shown as TKT-number"
+        string requester_id FK
+        string department_id FK
+        string category_id FK
+        enum type
+        string title
+        string description
+        enum status
+        int version
+        uuid idempotency_key "unique with requester_id"
+        string request_hash "SHA-256 hex"
+        datetime created_at
+        datetime updated_at
+    }
+    TICKET_CHANGE {
+        int id PK
+        int ticket_number FK
+        enum type
+        int version "unique with ticket_number"
+        string actor_id FK
+        json before
+        json after
+        datetime created_at
+    }
     LOGGING_ACTIVITY {
         int id PK
         string email
@@ -64,6 +114,15 @@ erDiagram
 | `LoggingActivity` (`logging_activities`) | Activity log of the app | `activity-log` |
 | `IntegrationClient` (`integration_clients`) | Server-to-server client | `integration-client` |
 | `IntegrationApiKey` (`integration_api_keys`) | API key of a client; only the SHA-256 hash is stored | `integration-client` |
+| `Department` (`departments`) | Department of the ERP, written at login (S1) | `department` |
+| `Person` (`persons`) | Person directory, written at login; holds the three role-key flags (S1) | `department`, `me` |
+| `Category` (`categories`) | Ticket categories; five seed rows (S1) | `department`, `ticket` |
+| `Ticket` (`tickets`) | One ticket of a Requester with its status, version, and idempotency record (S2). Later slices add columns | `ticket` |
+| `TicketChange` (`ticket_changes`) | Append-only history of a ticket (S2) | `ticket` |
+
+This map lists the models of S1 and S2. The tables of later slices (replies, attachments, notifications,
+holidays, target defaults, storage cleanup) have no row here yet [Certain: `schema.prisma` holds them].
+`docs/modules/ticket/data.md` describes the ticket models.
 
 ## Enums
 
@@ -72,6 +131,10 @@ erDiagram
 | `LogActivities` | `CREATE`, `UPDATE`, `DELETE`, `CLEAN`, `LOGIN`, `LOGOUT` |
 | `IntegrationClientStatus` | `ACTIVE`, `SUSPENDED` |
 | `SsoSessionEndReason` | `LOGOUT`, `BACKCHANNEL`, `REUSE` |
+| `TicketStatus` | `new`, `in_progress`, `waiting_requester`, `resolved`, `closed`, `rejected`, `cancelled` |
+| `TicketType` | `incident`, `service`, `access`, `project` |
+| `TicketPriority` | `high`, `medium`, `low` |
+| `TicketChangeType` | `created`, `edited`, `cancelled`, and the values that later slices add |
 
 `bun scripts/check-parity.ts --strict` fails when a Prisma enum and its `@ticketing/shared` list differ.
 
