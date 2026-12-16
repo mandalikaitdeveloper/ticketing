@@ -4,7 +4,8 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from ".
 import { isPrismaUniqueErrorOn } from "../../../lib/prisma-errors.js";
 import { GetPagination } from "../../../lib/utils/pagination.js";
 import type {
-    QueryTicketChangeDTO, QueryTicketDTO, RequestTicketCreateDTO, ResponseTicketCategoryListDTO, ResponseTicketChangeListDTO,
+    QueryTicketChangeDTO, QueryTicketDTO, RequestTicketCancelDTO, RequestTicketCreateDTO, RequestTicketEditDTO,
+    ResponseTicketCategoryListDTO, ResponseTicketChangeListDTO,
     ResponseTicketCreateDTO, ResponseTicketDTO, ResponseTicketListDTO,
 } from "./ticket.schema.js";
 import { allowedActions, createRequestHash, transition } from "./ticket.utils.js";
@@ -202,6 +203,113 @@ export async function listCategories(): Promise<ResponseTicketCategoryListDTO> {
         take: 100,
     });
     return { items };
+}
+
+const staleVersion = () => new ConflictError("Tiket sudah berubah. Muat ulang data.", "STALE_VERSION");
+
+/**
+ * Lock the own ticket row and read what the checks need (N4, flow.md → Edit and cancel). Runs inside the transaction.
+ * The tagged `FOR UPDATE` selects the number only (D04, D14). No row, or a ticket of another person: 404.
+ * After the wait for a lock, the read below sees the version that the other writer committed.
+ */
+async function lockOwnTicket(tx: Prisma.TransactionClient, number: number, requesterId: string) {
+    const locked = await tx.$queryRaw<{ number: number }[]>`
+        SELECT number FROM tickets WHERE number = ${number} AND requester_id = ${requesterId} FOR UPDATE`;
+    if (locked.length === 0) throw ticketNotFound();
+    return tx.ticket.findUniqueOrThrow({
+        where: { number },
+        select: {
+            version: true, status: true, title: true, description: true, type: true,
+            category: { select: { id: true, name: true } },
+        },
+    });
+}
+
+/**
+ * Edit the four fields of an own `new` ticket (BR28, BR29). One transaction with the row locked.
+ * Order of checks: 404, version (409), validator (409), category (422), then the write. A request that changes
+ * no value answers with the unchanged ticket and writes nothing (A1). `changed` tells the controller to log.
+ */
+export async function editTicket(
+    sub: string,
+    number: number,
+    body: RequestTicketEditDTO,
+): Promise<{ ticket: ResponseTicketDTO; changed: boolean }> {
+    const person = await requirePerson(sub);
+    const next = {
+        title: body.title.trim(),
+        type: body.type,
+        category_id: body.category_id.toLowerCase(),
+        description: body.description.trim(),
+    };
+
+    return prisma.$transaction(async (tx) => {
+        const current = await lockOwnTicket(tx, number, person.id);
+        if (current.version !== body.version) throw staleVersion();
+        transition("edit", current.status);
+
+        // The category may stay as it is, also when it is inactive now (A7). Another category must be active.
+        const categoryChanged = next.category_id !== current.category.id;
+        const category = categoryChanged
+            ? await tx.category.findFirst({ where: { id: next.category_id, is_active: true }, select: { id: true, name: true } })
+            : current.category;
+        if (!category) throw categoryRefused();
+
+        const before: Record<string, Prisma.InputJsonValue> = {};
+        const after: Record<string, Prisma.InputJsonValue> = {};
+        if (next.title !== current.title) { before["title"] = current.title; after["title"] = next.title; }
+        if (next.description !== current.description) { before["description"] = current.description; after["description"] = next.description; }
+        if (next.type !== current.type) { before["type"] = current.type; after["type"] = next.type; }
+        if (categoryChanged) {
+            before["category"] = { id: current.category.id, name: current.category.name };
+            after["category"] = { id: category.id, name: category.name };
+        }
+
+        if (Object.keys(after).length === 0) {
+            const unchanged = await tx.ticket.findUniqueOrThrow({ where: { number }, select: DETAIL_SELECT });
+            return { ticket: toTicketDetail(unchanged), changed: false };
+        }
+
+        const updated = await tx.ticket.update({
+            where: { number },
+            data: {
+                title: next.title,
+                description: next.description,
+                type: next.type,
+                category_id: category.id,
+                version: { increment: 1 },
+            },
+            select: DETAIL_SELECT,
+        });
+        await tx.ticketChange.create({
+            data: { ticket_number: number, type: "edited", version: updated.version, actor_id: person.id, before, after },
+        });
+        return { ticket: toTicketDetail(updated), changed: true };
+    }, TX_OPTIONS);
+}
+
+/** Cancel an own `new` ticket (BR19, BR20). No reason. One transaction with the row locked, one history row. */
+export async function cancelTicket(sub: string, number: number, body: RequestTicketCancelDTO): Promise<ResponseTicketDTO> {
+    const person = await requirePerson(sub);
+
+    return prisma.$transaction(async (tx) => {
+        const current = await lockOwnTicket(tx, number, person.id);
+        if (current.version !== body.version) throw staleVersion();
+        const status = transition("cancel", current.status);
+
+        const updated = await tx.ticket.update({
+            where: { number },
+            data: { status, version: { increment: 1 } },
+            select: DETAIL_SELECT,
+        });
+        await tx.ticketChange.create({
+            data: {
+                ticket_number: number, type: "cancelled", version: updated.version, actor_id: person.id,
+                before: { status: current.status }, after: { status },
+            },
+        });
+        return toTicketDetail(updated);
+    }, TX_OPTIONS);
 }
 
 /**

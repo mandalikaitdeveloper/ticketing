@@ -52,6 +52,9 @@ export async function insertTicket(owner: TestPerson, category: Category, overri
             type, title, description, status: overrides.status ?? "new", version: overrides.version ?? 1,
             idempotency_key: crypto.randomUUID(),
             request_hash: createRequestHash({ title, type, category_id: category.id, description }),
+            // CHECK constraints of later slices: a waiting ticket has a wait time, a resolved ticket a resolve time and a close time.
+            ...(overrides.status === "waiting_requester" ? { waiting_since: new Date() } : {}),
+            ...(overrides.status === "resolved" ? { resolved_at: new Date(), close_allowed_at: new Date(Date.now() + 5 * 86_400_000) } : {}),
             ...(overrides.assignee_id !== undefined ? { assignee_id: overrides.assignee_id } : {}),
             ...(overrides.priority !== undefined ? { priority: overrides.priority } : {}),
             ...(overrides.target_at !== undefined ? { target_at: overrides.target_at } : {}),
