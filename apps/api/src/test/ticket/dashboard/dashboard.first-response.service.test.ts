@@ -94,6 +94,12 @@ describe("readFirstResponse: the average and the count (BR8)", () => {
         expect(await readFirstResponse(NOW)).toMatchObject({ average_minutes: null, ticket_count: 0 });
     });
 
+    test("the read has no status filter (flow.md → First-response read): a rejected ticket that holds a first response in the window counts", async () => {
+        await insertCase(620, { status: "rejected", assignedAt: "2027-02-01T10:00", responseAt: "2027-02-01T12:00" });
+
+        expect(await readFirstResponse(NOW)).toMatchObject({ average_minutes: 120, ticket_count: 1 });
+    });
+
     test("AC26: a response before the first assignment counts 0 minutes: 30 from 2 tickets", async () => {
         await insertCase(610, { assignedAt: "2027-02-01T09:30", responseAt: "2027-02-01T09:00" });
         await insertCase(611, { assignedAt: "2027-02-01T10:00", responseAt: "2027-02-01T11:00" });
