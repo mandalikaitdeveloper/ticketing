@@ -171,7 +171,7 @@ Steps and decisions:
 
 - The keys of an `edited` row are `title`, `description`, `type`, and `category`. Only a changed field appears. A category value is `{ "id", "name" }`.
 - The actor is the person of the session. The read shows the current name of the actor (S1 A6).
-- The detail reads the history through its own paged endpoint, oldest first (api.md, D3).
+- The detail reads the history through its own paged endpoint, oldest first, 20 rows a page (api.md, user D3).
 - Nobody updates or deletes a row (S17). The history shows no password: the text is what the Requester typed, and the form warns against a password (BR30).
 
 ## Web flow: unsaved text on the create page
@@ -180,7 +180,7 @@ Steps and decisions:
 |---|---|
 | Dirty flag | A jotai atom in `apps/web/src/lib/`. The create page sets it when the title or the description has a non-space character, and clears it on unmount. The atom lives outside the feature, so `components/layout/` can read it without a cross-feature import |
 | Logout | `LogoutMenuItem` reads the flag. With text, it opens the logout confirm dialog first. Without text, it acts at once (BR25, LG-09) |
-| Batal and menu links | A router blocker (`useBlocker`) opens the discard dialog when the flag is set. This is the default of D1. DS-O05 asks the user before the first guard |
+| Batal and menu links | A router blocker (`useBlocker`) opens the discard dialog when the flag is set. The user chose this guard (D1, BR32). It covers Batal and menu links, and the logout item covers Keluar. No guard acts on a reload or a tab close |
 | Reload | No prompt. The form is empty after a reload (BR25, AC38) |
 | Another person on the browser | The atom and the form state live in memory only. The logout clears the session, and the next page load starts with an empty atom (AB13) |
 
@@ -192,4 +192,4 @@ S2 has no queue, no job, and no call to another feature's service.
 |---|---|---|---|
 | Person, department, and category reads | table reads inside `ticket.service.ts` | One read of `persons` by `sub` for each request. The ticket reads `departments` and `categories` through relations. No import of another feature (A02). A shared person reader moves to `src/lib/` when a second feature needs it (ADR 0012 → Revisit) | planned |
 | Role guard | middleware | `requireRole` in `src/middleware/permission.ts` (above) | planned |
-| Sidebar entry and home redirect | web | The menu reads the derived role of `GET /api/app/me` (S1). The home redirect for the Requester is D2 | planned |
+| Sidebar entry and home redirect | web | The menu reads the derived role of `GET /api/app/me` (S1). The Requester lands on `/tickets` after the login (user D2) | planned |

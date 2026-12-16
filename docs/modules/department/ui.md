@@ -22,7 +22,7 @@ flowchart LR
   edit -->|"Batal"| list
 ```
 
-Roles: the Requester and the IT Staff use only `home`. The IT Admin (and an `is_system` account, BR14) uses `home` and `list`.
+Roles: the IT Staff uses only `home`. From slice S2 the Requester lands on `/tickets` after the login, not on this home (user decision D2, [ticket ui.md](../ticket/ui.md), and FRM-IT-03 §XVI). The IT Admin (and an `is_system` account, BR14) uses `home` and `list`.
 
 ## Screens
 

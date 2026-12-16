@@ -6,11 +6,11 @@ This file holds the SA requirements for the screens of slice S2: the Screen flow
 
 Slice S2 has three screens and five dialogs. Only the Requester uses them (BR13). The IT Staff, the IT Admin, and an `is_system` account have no entry and get 403 on a typed URL.
 
-Pending design choices carry the mark `(default, Dn pending)`. They are listed in README → Open questions.
+The user answered the design choices D1 to D3 (README → Clarifications).
 
 ## Screen flow
 
-Entry point of the Requester: the menu entry "Tiket Saya", or the home page `/` (D2). No other role has an entry. A typed URL gives the standard 403 page.
+Entry point of the Requester: the menu entry "Tiket Saya", or the home page `/`: after the login the Requester lands on `/tickets` (D2). No other role has an entry. A typed URL gives the standard 403 page.
 
 ```mermaid
 flowchart LR
@@ -19,7 +19,7 @@ flowchart LR
   list -->|"Buat Tiket"| create["/tickets/new Buat Tiket"]
   list -->|"row"| detail["/tickets/$number Detail Tiket"]
   create -->|"Buat Tiket"| detail
-  create -->|"Batal or menu link, form has text (D1)"| discard{{"Buang isian tiket?"}}
+  create -->|"Batal or menu link, form has text (BR32)"| discard{{"Buang isian tiket?"}}
   discard -->|"Buang"| list
   create -->|"user menu Keluar, form has text"| logoutc{{"Keluar dari Ticketing?"}}
   logoutc -->|"Keluar"| out["ERP end session"]
@@ -52,7 +52,7 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 | Entry | Shown to | Permission | AC |
 |---|---|---|---|
 | Tiket Saya | the Requester role only | `ticketing:role:requester` and derived role Requester | AC13, AC23 |
-| Home page `/` | the Requester goes to `/tickets` (default, D2 pending). Other roles keep the S1 home page | session | – |
+| Home page `/` | the Requester goes to `/tickets` (user D2; FRM-IT-03 §XVI). The IT Staff and the IT Admin keep the S1 home page | session | AC13 |
 
 The entry is hidden from the IT Staff and the IT Admin (S1 BR20, AC23, AC29). It is also hidden from an `is_system` account without a role key. A person with Requester and IT Staff keys has the role IT Staff and does not see it. A key check alone would show it to the last two. So the menu reads the derived role from `GET /api/app/me`.
 
@@ -111,7 +111,7 @@ Batal @muted | Buat Tiket @primary
 | Kategori (select, required) | reads the active categories (`id`, `name`); sends `category_id` | options → `GET /api/app/tickets/categories` | Requester | AC11 |
 | Deskripsi (textarea, required) | sends `description` (1 to 4000 characters after trim). Helper text under the field warns against a password (BR30) | – | Requester | AC5 to AC7, AC55 |
 | Buat Tiket (primary, footer) | sends `title`, `type`, `category_id`, `description`, `idempotency_key`. The key is a UUID made once when the page opens (BR26). The button is busy while the request runs | submit → `POST /api/app/tickets` | Requester | AC1, AC17, AC40 to AC43 |
-| Batal (footer) | – | → ticket list. With text in the form it opens the discard dialog first (D1) | Requester | AC38 |
+| Batal (footer) | – | → ticket list. With text in the form it opens the discard dialog first (BR32) | Requester | AC38, AC57 to AC59 |
 
 The form has no field for priority, status, requester, or department (BR5, AC12). The form keeps no draft: a reload empties it (BR25, AC38). "Has text" means that the title or the description holds a character other than a space. Choosing a type or a category is not text.
 
@@ -142,7 +142,7 @@ Riwayat @table
 | Key facts, group "Tiket" | `type`, `category` (`name`), `department` (`display_name`, or `slug` when no name is set, or "Tanpa departemen"), `priority` ("Belum ditetapkan" when empty), `target_at` ("–" when empty) | – | Requester | AC13, AC16, AC17 |
 | Key facts, group "Pencatatan" | `requester` (`name`, the current name), `created_at`, `updated_at` | – | Requester | AC16, AC31 |
 | Deskripsi section | `description` as plain text, line breaks kept | – | Requester | AC19 |
-| Riwayat section (table, paged, D3) | each row: `type` as "Dibuat", "Diubah", or "Dibatalkan"; `actor` (`name`, the current name); `created_at`; for an edit, each changed field with its `before` and `after` value as plain text | load and page → `GET /api/app/tickets/:number/changes?page&take` | Requester | AC29, AC19 |
+| Riwayat section (table, paged, 20 rows) | each row: `type` as "Dibuat", "Diubah", or "Dibatalkan"; `actor` (`name`, the current name); `created_at`; for an edit, each changed field with its `before` and `after` value as plain text | load and page → `GET /api/app/tickets/:number/changes?page&take` | Requester | AC29, AC19 |
 
 When `allowed_actions` is empty (status `cancelled`) the header shows no action at all (AC34). The buttons are a UX control: the backend decides (BR22). The page has no primary action: edit and cancel are secondary decisions on an existing object (DS-B01 allows none).
 
@@ -185,7 +185,7 @@ Kembali @muted | Batalkan Tiket @danger
 
 ### Discard form (dialog)
 
-Shown only when the create form has text and the user presses Batal or follows a menu link (D1, default). `ConfirmDialog` shows it (DS-M03: the action loses unsaved work).
+Shown only when the create form has text and the user presses Batal or follows a menu link (BR32, user D1). `ConfirmDialog` shows it (DS-M03: the action loses unsaved work).
 
 ```wireframe
 Buang isian tiket?
@@ -195,9 +195,9 @@ Batal @muted | Buang @danger
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Question and text | fixed text | – | Requester | AC38 |
-| Buang | – | clears the form and goes to the target (ticket list or the clicked menu link). No request | Requester | AC38 |
-| Batal | – | closes the dialog; the form keeps its text | Requester | – |
+| Question and text | fixed text | – | Requester | AC57 |
+| Buang | – | clears the form and goes to the target (ticket list or the clicked menu link). No request | Requester | AC57 |
+| Batal | – | closes the dialog; the form keeps its text | Requester | AC58 |
 
 ### Logout confirm (dialog)
 
@@ -240,7 +240,7 @@ The IT Admin reads tickets from S5 and the IT Staff from S6 (Q2). The web guard 
 | Screen | Mode | Page size | `maxPages` (modes 2, 3) | `staleTime` | Decided |
 |---|---|---|---|---|---|
 | ticket list | paged (list pages from the server) | 20 | – | 30 s | 2026-12-16, user (Q3) |
-| Riwayat section of the ticket detail | paged (default, D3 pending) | 20 | – | 30 s | pending |
+| Riwayat section of the ticket detail | paged | 20 | – | 30 s | 2026-12-16, user (D3) |
 
 Page size and `staleTime` are the template defaults. `ARC` or the plan can change them.
 

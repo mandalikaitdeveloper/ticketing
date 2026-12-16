@@ -1,6 +1,6 @@
 # Ticket
 
-Status: designed (2026-12-16). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Three design choices (D1 to D3) wait for the user, each with its default. No plan yet. Slice S2, milestone `ticket-request`.
+Status: designed (2026-12-16). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Design choices D1 to D3 are answered (Clarifications). No plan yet. Slice S2, milestone `ticket-request`.
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Base path: `/api/app/tickets` (web routes `/tickets`)
 Plans: none yet
@@ -182,17 +182,18 @@ One rule per row. "A1" to "A6" are ASSUMPTION rows in `Clarifications`.
 | BR22 | One validator allows or refuses each status-bound action. S2 allows T1 (no ticket to `new`, by a Requester), edit (status `new`, by the requester of the ticket), and T4 (`new` to `cancelled`, by the requester of the ticket). Every other pair of status and action gets 409. | FRM-IT-03 NF-01, WB-01 (adapted); rule D12; user Q6 | validator | planned |
 | BR23 | A ticket has a version. It is 1 at creation and rises by 1 at each change (edit or cancel). Each edit and cancel request carries the version that the client read. A different version gives 409 `STALE_VERSION` and changes nothing. A missing version is refused with 422. | FRM-IT-03 NF-06, §XV; rule D12 | shared schema + service | planned |
 | BR24 | Two change requests for the same ticket at the same moment (two cancels, or an edit and a cancel) with the same version: one succeeds, the other gets 409. | FRM-IT-03 NF-06; rules D12, D14 | conditional write | planned |
-| BR25 | The create form keeps no draft. The text is lost when the page reloads or the person logs out. The logout asks for confirmation when the form has text. | user Q4; FRM-IT-03 F-02, NF-10, §XVI, LG-09 | web | planned |
+| BR25 | The create form keeps no draft. The text is lost when the page reloads or the person logs out. The logout asks for confirmation when the form has text. The page does not ask on a reload or a tab close. | user Q4; FRM-IT-03 F-02, NF-10, §XVI, LG-09 | web | planned |
 | BR26 | A create request carries an `idempotency_key` (UUID) made once per form open. A replay with the same key and the same body returns the ticket that the first request made, and creates no second ticket. The key is scoped per person. A missing key is refused with 422. The same key with another body is refused (A2). | user Q7 ("ada aturan idempotency"); rule S11, T08; IETF draft 09 | service + DB constraint | planned |
 | BR27 | The Requester role is checked at each request. A person that lost the Requester key gets 403 on own tickets, and the tickets stay. The department is never a condition. | user Q1 ("selama beliau punya rbac"), Q5; S1 BR1, BR3, BR15 | guard | planned |
 | BR28 | The requester of a ticket edits its title, description, request type, and category while the status is `new`. The limits and the category rule of create apply (BR2, BR4). No other field changes. | user Q6 (deviation from FRM-IT-03 §IV); user Q8 (S5 forward note) | service | planned |
 | BR29 | Each edit that changes a value writes a history row with the old and the new value, in the same transaction as the change, and raises the version by 1. An edit that changes no value writes nothing and keeps the version (A1). | user Q6; FRM-IT-03 NF-05, §XV; A1 | service transaction | planned |
 | BR30 | The create form and the edit form warn the Requester not to write a password in the description. | FRM-IT-03 §XVII | web | planned |
 | BR31 | The ticket routes use the global rate limiter of the API only. S2 sets no quota per person. | user Q9; `apps/api/src/app.ts:78-90` | middleware | planned |
+| BR32 | When the create form has text, a press on Batal and a menu link ask for confirmation before the text is dropped. "Has text" means a character other than a space in the title or the description. With no text, the page leaves at once. Confirm drops the text and leaves. Cancel keeps the page and the text. | user D1; `docs/DESIGN.md` DS-O05; BR25 | web | planned |
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC56, white box BR1 to BR31 (QA report in `docs/qa/`).
+QA scope: black box AC1 to AC59, white box BR1 to BR32 (QA report in `docs/qa/`).
 
 The `Screen` column uses the screen names of `ui.md` → Screens: ticket list, create ticket, ticket detail, edit ticket, cancel ticket, discard form, logout confirm. A `-` means that no screen is involved.
 
@@ -256,6 +257,9 @@ Example persons: Rina and Dani (Requester, department `gudang`, display name "Gu
 | AC54 | BR29 | Given Rina has a `new` ticket with version 1, when she sends an edit with the values that the ticket already has and version 1, then the answer is 200, the version stays 1, and no history row is added (A1). | edit ticket | service test |
 | AC55 | BR30 | Given Rina opens the create form or the edit form, then a warning about passwords in the description shows. | create ticket, edit ticket | visual |
 | AC56 | BR31 | Given production limits, when one identity sends more than 100 requests in 15 seconds to the ticket routes, then the limiter answers 429. S2 adds no other quota. | - | existing limiter tests (`apps/api/src/test/middleware/rate.limit.test.ts`); no new test |
+| AC57 | BR32 | Given Rina typed a title in the create form, when she presses Batal or a menu link, then a dialog asks to discard the text. When she confirms with Buang, then the text is dropped and she lands on the ticket list or the linked page. | create ticket, discard form | QA black box |
+| AC58 | BR32 | Given the discard dialog of AC57 shows, when Rina presses Batal in the dialog, then the dialog closes, she stays on the create page, and the text is still in the form. | create ticket, discard form | QA black box |
+| AC59 | BR32 | Given the create form is empty or holds only spaces, when Rina presses Batal or a menu link, then she leaves at once and no dialog shows. | create ticket | QA black box |
 
 ## Abuse cases
 
@@ -282,8 +286,7 @@ Permissions, scoped data, and a repeatable document create are in scope, so AB2 
 
 ## SOP decisions
 
-Written by `ARC`, 2026-12-16. The open items of discovery are answered here. Pending user choices:
-D1 to D3 (`Open questions`).
+Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 to D3 are answered (`Clarifications`).
 
 | Topic | Decision | Rule ID | Where |
 |---|---|---|---|
@@ -299,7 +302,7 @@ D1 to D3 (`Open questions`).
 | Transaction | Create: ticket and first change in one `$transaction`. Edit and cancel: change and ticket in the locked transaction. The activity log call is outside it | D03, R002, R011 | [flow.md](flow.md) |
 | Ticket number | `Int` identity sequence, first value 1, gaps allowed, shown as `TKT-<number>`, used in every path | D13, L048 | [data.md](data.md) |
 | List pagination | `page`, `take` (max 100, default 20), order `updated_at` descending then `number` descending, `PaginatedResponse`. No `sortBy` | D10, D05, FD04 | [api.md](api.md) |
-| History pagination | A separate paged read, oldest first, so one answer stays bounded. The mode awaits D3 | D10, S22 | [api.md](api.md) |
+| History pagination | A separate paged read, oldest first, so one answer stays bounded. Paged, 20 rows (D3) | D10, S22 | [api.md](api.md) |
 | Category options | `GET /tickets/categories`, hard limit 100 rows, no `page`. A deliberate exception to D10: the table is small and the IT Admin edits it in S8 | D10 (exception), S22 | [api.md](api.md) |
 | Search index | No trigram index. The search runs on the rows of one requester, after the `requester_id` filter. Revisit when S5 adds a search over all tickets | S22, D02 | [data.md](data.md) |
 | Body limit | 32 KiB on `POST /tickets`, `PATCH /tickets/:number`, and `POST /tickets/:number/cancel` | S06, S22 | [api.md](api.md) |
@@ -318,7 +321,7 @@ D1 to D3 (`Open questions`).
 | C1 | Problem and outcome | Clear | `Problem and impact`; `docs/prd/README.md` → S2 |
 | C2 | Actors, permissions, scope | Clear | Requester only in S2: user Q2. Access by role key, not by department: user Q1, Q5. FRM-IT-03 §IV; BR1, BR12, BR13, BR27 |
 | C3 | Scope and non-goals | Clear | `Scope`, `Non-goals`, `Forward notes`; user Q2, Q6, Q8, Q9 |
-| C4 | Rules and examples | Clear | BR1 to BR31 each have an example in AC1 to AC56. The open details are ASSUMPTION rows A1 to A6 |
+| C4 | Rules and examples | Clear | BR1 to BR32 each have an example in AC1 to AC59. The open details are ASSUMPTION rows A1 to A6 |
 | C5 | Data, lifecycle, delete strategy | Clear | Department copy: user Q5. No delete: BR11. Retention: ASSUMPTION A6. Number: BR6, A4 |
 | C6 | States and transitions | Clear | T1, edit, and T4 only (FRM-IT-03 §VII; `docs/product-context.md` → Ticket Statuses; user Q6). All other transitions are out of scope |
 | C7 | UX flow and list mode | Clear | List mode: user Q3 (paged, 20). Draft: user Q4. The screens come in `ui.md` after Ready |
@@ -327,7 +330,7 @@ D1 to D3 (`Open questions`).
 | C10 | Non-functional, privacy, compliance | Clear | Limits, audit, and rate (BR2, BR9, BR14, BR31). Personal data in text: BR30, retention A6 (UU 27/2022, secondary source) |
 | C11 | Impact on modules and the contract | Clear | `Codebase findings` → Affected |
 | C12 | Terminology | Clear | Terms come from `docs/product-context.md`. "Draf" is only the object of the rule "no draft" (BR25). "Tanpa departemen" is UI text. "Sub kanban" is not used in any rule: it stays a forward note for S5 (weak point 14) |
-| C13 | Completion signal | Clear | AC1 to AC56 cover BR1 to BR31 (QA black box or an automated test per row) |
+| C13 | Completion signal | Clear | AC1 to AC59 cover BR1 to BR32 (QA black box or an automated test per row) |
 
 ## Clarifications
 
@@ -344,6 +347,14 @@ Rounds 1 to 3 (user answers, relayed by the coordinator):
 - Q7 (a double submit of create) → A: option 1. User: "1 kan ada aturan idempotency". The server prevents it with an idempotency key per form open (rule S11). A replay with the same key returns the ticket already created. (user) Applied to BR26, AC40 to AC44, AB8, AB15.
 - Q8 (cancel and edit after assignment, S5) → A: option 1. User: "1 nanti melalui sub canban saja". Edit and cancel are allowed only while the ticket is `new` and not yet assigned. After an assignment, a change goes through a "sub kanban", a later slice whose meaning S5 clarifies. In S2 no assignment exists, so the S2 rule is "while `new`". Recorded in `Forward notes`, not as an S2 AC. (user) Applied to BR19, BR28, weak points 4 and 14.
 - Q9 (a limit on tickets per person) → A: the existing API rate limiter only. No business quota. (user) Applied to BR31, AC56, AB12.
+
+### Session 2026-12-16, design choices
+
+User answers D1 to D3, all with the recommended option:
+
+- D1 → A: option 1. Ask before the typed text is dropped on Batal, on a menu link, and on Keluar. No question on a reload or a tab close. (user) Applied to BR25, BR32, AC57 to AC59, `ui.md`, `flow.md`.
+- D2 → A: option 1. The Requester lands on Tiket Saya (`/tickets`) after the login. The IT Staff and the IT Admin keep the S1 home. (user) Applied to `ui.md` and `docs/modules/department/ui.md`.
+- D3 → A: option 1. The history on the detail page is paged from the server, 20 rows. (user) Applied to `ui.md`, `api.md`.
 
 Round-2 candidates that were not asked, and how each closed:
 
@@ -393,9 +404,9 @@ Files: `ui.md` (new) and this README (`Screen` column, status line, this note). 
 
 Self-review of part A, run on the files at this commit:
 
-- [x] Every user answer appears. Q1 and Q5 in the matrix and the department fact. Q2 in "Slice S2 has three screens" and the matrix. Q3 in the list loading mode. Q4 in the create page and the two confirm dialogs. Q6 in the edit dialog. Q7 in the hidden `idempotency_key`. Q8 in "Ubah" and "Batalkan Tiket" (status `new`). Q9 needs no screen. Every Clarifications entry still holds.
+- [x] Every user answer appears. Q1 and Q5 in the matrix and the department fact. Q2 in "Slice S2 has three screens" and the matrix. Q3 in the list loading mode. Q4 in the create page and the two confirm dialogs. Q6 in the edit dialog. Q7 in the hidden `idempotency_key`. Q8 in "Ubah" and "Batalkan Tiket" (status `new`). Q9 needs no screen. D1 in the discard dialog, D2 in the home page, D3 in the Riwayat section. Every Clarifications entry still holds.
 - [x] No business rule or term is invented. New UI text only: the labels and the confirm questions, written with `docs/DESIGN.md` wording. "Tiket Saya" is the menu title of the FRM ("Tiket saya") in title case (DS-W02).
-- [x] Each AC has a screen or `-`. Each AC stays testable. No AC covers the discard dialog (see D1).
+- [x] Each AC has a screen or `-`. Each AC stays testable. AC57 to AC59 cover the discard dialog (D1).
 - [x] Every screen is in the Screen flow. Every `Elements` row names the data it shows or sends. The Permission matrix has no empty cell.
 
 Open questions for `ARC` (design tasks, not user questions):
@@ -411,7 +422,7 @@ Open questions for `ARC` (design tasks, not user questions):
 
 ## Open questions
 
-Three design choices wait for the user. The documents carry the default of each one (`(default, Dn pending)`). The items for `ARC` above are design tasks, not user questions.
+Three design choices wait for the user. All three are answered and closed (2026-12-16, see Clarifications). No question waits for the user. The items for `ARC` above are design tasks.
 
 **D1 — Flow: when does the create page ask before it drops the typed text?**
 Kenapa penting: Pemohon bisa kehilangan tulisan yang panjang. Pilihan ini menentukan kapan aplikasi bertanya dulu.
