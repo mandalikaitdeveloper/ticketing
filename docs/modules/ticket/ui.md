@@ -123,7 +123,7 @@ Floorplan: object page, display mode (DS-F03). Task: the Requester checks the st
 
 ```wireframe
 Sidebar @sidebar | TKT-n Judul tiket @primary | Baru | Ubah | Batalkan Tiket @danger
-Menunggu Admin IT. @muted
+Menunggu ditinjau tim IT. @muted
 Jenis | Kategori | Departemen | Prioritas | Target
 Pemohon | Dibuat | Diperbarui
 Deskripsi
@@ -138,7 +138,7 @@ Riwayat @table
 | Title (`h1`) and status pill | `number` as `TKT-<number>`, `title`, `status` | – | Requester | AC14, AC19, AC32 |
 | Ubah (header) | – | → edit ticket dialog. Shown only when `allowed_actions` holds `edit` | Requester | AC34, AC46 |
 | Batalkan Tiket (header) | – | → cancel ticket dialog. Shown only when `allowed_actions` holds `cancel` | Requester | AC34 |
-| Next-actor message (`Alert`) | derived from `status`: "Menunggu Admin IT." for `new`; "Tiket dibatalkan. Tidak ada tindakan lanjutan." for `cancelled` | – | Requester | AC30 |
+| Next-actor message (`Alert`) | derived from `status`: "Menunggu ditinjau tim IT." for `new` (the IT team acts next); "Tiket dibatalkan. Tidak ada tindakan lanjutan." for `cancelled` | – | Requester | AC30 |
 | Key facts, group "Tiket" | `type`, `category` (`name`), `department` (`display_name`, or `slug` when no name is set, or "Tanpa departemen"), `priority` ("Belum ditetapkan" when empty), `target_at` ("–" when empty) | – | Requester | AC13, AC16, AC17 |
 | Key facts, group "Pencatatan" | `requester` (`name`, the current name), `created_at`, `updated_at` | – | Requester | AC16, AC31 |
 | Deskripsi section | `description` as plain text, line breaks kept | – | Requester | AC19 |

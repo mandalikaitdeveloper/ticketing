@@ -113,7 +113,7 @@ Rows 1 to 4 were decided in S1 (`docs/modules/department/README.md` → Deviatio
 |---|---|---|
 | T1: Access and Project end in "Menunggu persetujuan" | `K` | Every type ends in `new` (BR3). |
 | T4: cancel from "Menunggu persetujuan" and "Baru" | `K` | Cancel only from `new` (BR19). |
-| §XVII create form: "Permintaan ini dikirim ke [nama penyetuju]..." | `K`/`R` | No such text. The detail says who acts next: the IT Admin (BR16). |
+| §XVII create form: "Permintaan ini dikirim ke [nama penyetuju]..." | `K`/`R` | No such text. The detail says who acts next: the IT team (BR16). |
 | T2, T3, T16 and the status `pending_approval` | `K` | Do not exist. |
 | §IV matrix: "Mengubah jenis dan kategori" is for the IT Admin only. §VII and F-03 to F-07 give the Requester no edit action | none (matrix row, no mark) | The Requester edits title, description, request type, and category of an own ticket while it is `new` (BR28). Decided by the user (Q6). The IT Admin keeps the change of type and category in S5. |
 
@@ -230,7 +230,7 @@ Example persons: Rina and Dani (Requester, department `gudang`, display name "Gu
 | AC27 | BR15 | Given Rina has an `access` ticket "Akses folder Gudang" and an `incident` ticket "Printer mati", when she filters by type `access`, then only the first shows. When she searches "printer" (any case), then only the second shows. When she searches the number of the first ticket, then only the first shows. | ticket list | route test (TK-07) |
 | AC28 | BR15 | Given Rina sends `owner=dani`, or a search of 101 characters, then the answer is 422. Given a search "%" or `'; --`, then the answer is 200 and the text is searched as typed. | - | route test (AB11) |
 | AC29 | BR16 | Given Rina created a ticket, edited its title, and cancelled it, when she opens it, then the history shows 3 rows: "created", "edited", and "cancelled", each with Rina as actor and a time, in time order. | ticket detail | QA black box (PR-10 part) |
-| AC30 | BR16 | Given Rina created a ticket, when she opens it, then the detail says that the IT Admin acts next. | ticket detail | QA black box |
+| AC30 | BR16 | Given Rina created a ticket, when she opens it, then the detail says that the IT team acts next, with the text "Menunggu ditinjau tim IT." | ticket detail | QA black box |
 | AC31 | BR17, BR18 | Given Rina creates a ticket at 2026-12-16 03:00 UTC, then the detail shows 16 Des 2026, 10.00 (UTC+7). | ticket detail | visual + service test |
 | AC32 | BR19, BR20 | Given Rina has a `new` ticket with version 1, when she cancels it with only the version, then the status is `cancelled`, the version is 2, the history has a "cancelled" row by Rina, and no reason was needed. | ticket detail, cancel ticket | route test (TK-08) |
 | AC33 | BR19 | Given Dani sends a cancel for the ticket of Rina, then 404. Given a ticket that a test sets to `in_progress`, when Rina cancels it, then 409 and the status stays. | - | route test (TK-09) |
