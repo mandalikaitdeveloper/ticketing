@@ -97,7 +97,7 @@ CodeGraph: this worktree has no `.codegraph/`. The findings come from file reads
 
 ### Weak points of the request
 
-1. **S7 depends on S6, which is not locked.** The counters read `resolved` and `close_allowed_at`; the average reads `resolved_at` and the waiting history. The S7 lock must follow the S6 lock. If S6 changes these facts at its lock, the S7 design changes before the S7 lock. Evidence: Codebase findings → Affected.
+1. **S7 depends on S6.** The counters read `resolved` and `close_allowed_at`; the average reads `resolved_at` and the waiting history. The S7 lock must follow the S6 lock. S6 locked at `a215e97` during the design and holds these facts (`flow.md` → Contract lock check, items 1 and 2). A later change of the S6 contract reopens the S7 design before the S7 lock. Evidence: Codebase findings → Affected.
 2. **The content of "the existing dashboard" is inferred.** The mockup is not available. The four cards come from DB-01 and DB-02 only. If the process owner expects other cards, QA DB-01 and DB-02 still pass, but the owner is not satisfied. Evidence: Codebase findings → Affected.
 3. **The page is shared with S12.** S7 is V1 and S12 is V2. If V1 ships before S12 merges, "Dasbor IT" holds only the S7 cards, and S7 creates the page and the menu entry (S12 plan N11). Evidence: PRD → Delivery slices.
 4. **The "Tiket Saya" counter does not drop after the Requester reads the solution.** A `resolved` ticket counts until IT closes it, at least 5 working days (Q9, S6 BR21). The Requester can learn to ignore the number. The user accepted this (Q9).
@@ -329,7 +329,6 @@ The slice rule of the parallel run forbids edits outside this folder, the plan, 
 | 4 | `docs/modules/navigation.md` | Destinations | Add the counter on "Tiket Saya", "Antrean Saya", "Penugasan Tiket" (BR1, BR5) |
 | 5 | `docs/modules/ticket/dashboard/README.md` (S12) | Non-goals, BR2 | Name the S7 cards above the S12 cards (BR10). Merge the folders `summary/` and `dashboard/` if `ARC` decides so |
 | 6 | `docs/modules/ticket/ui.md`, `assignment/ui.md`, `work/ui.md` | Menu | Each entry names its counter rule (BR2, BR3, BR4) |
-
 | 7 | `docs/architecture/README.md` | ADR index | Add the row "0022 Menu counters and the resolution-time read" (Proposed, then Accepted at the start bundle) |
 | 8 | `docs/modules/ticket/api.md` | Endpoints intro | Add one line: the S7 reads live under `/api/app/tickets/counters` and `/api/app/tickets/dashboard/` ([`summary/api.md`](summary/api.md)) and mount before `/:number` |
 | 9 | `docs/modules/ticket/data.md` | Models, row `Ticket` | Add the index `(resolved_at)` |
@@ -378,4 +377,4 @@ Open items for the plan (not user questions): the checks of [flow.md](flow.md) �
 
 ## Open questions
 
-None for the user. The S6 lock and the S12 build order are sequenced by the coordinator (weak points 1, 3).
+None for the user. S6 is locked (`a215e97`). The coordinator sequences the S7 lock and the S12 build order (weak points 1, 3).

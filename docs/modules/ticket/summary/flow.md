@@ -60,7 +60,7 @@ The four card endpoints run the IT Admin gate (api.md → Gates). The role check
 - The controller takes `now` once per request and passes it to the service. The service uses it for every comparison and returns it as `generated_at`. Tests pass a fixed `now` (ADR 0015 consequence: no clock mock).
 - The database never uses its own `now()` in these reads.
 - Per-ticket resolution seconds `= max(0, (resolved_at - first assignment) - sum of waiting periods)` (BR15).
-- A waiting period is `answered.created_at - info_requested.created_at` for each `info_requested` row and the first `answered` row after it by `version`, both before `resolved_at`.
+- A waiting period is `answered.created_at - info_requested.created_at` for each `info_requested` row and the first `answered` row after it by `version`. Both rows have `created_at <= resolved_at`. A `resolved` or `closed` ticket has no such row after its `resolved_at`, because a resolve needs `in_progress` (S6). The sum of a ticket with no waiting period is 0.
 - `average_minutes = round_half_up(mean(seconds) / 60)`. The worked examples hold with this rule: AC24 (260, 240, 270), AC25 (180), AC26 (120), AC27 (300), AC30 (62).
 - The web formats minutes into "hari", "jam", and "menit". It computes no time (BR16). It computes only the bar ratio `count / total`.
 
@@ -93,7 +93,7 @@ The three reads run apart, one per endpoint (S12 ADR 0020 decision 2). Between t
 |---|---|
 | Tickets | `status IN ('resolved', 'closed')`, `resolved_at >= now - 30 days`, `resolved_at <= now` (the start is included, AC28) |
 | First assignment | the earliest `created_at` of the `assigned` rows of the ticket (S12 ADR 0020 decision 5), through a lateral subquery on `ticket_number`. A ticket with no such row is not in the read |
-| Waiting periods | the `info_requested` and `answered` rows of the ticket before `resolved_at`, paired with `LEAD(...) OVER (PARTITION BY ticket_number ORDER BY version)` on the rows of these two types |
+| Waiting periods | the `info_requested` and `answered` rows of the ticket with `created_at <= resolved_at`. `LEAD(type)` and `LEAD(created_at) OVER (PARTITION BY ticket_number ORDER BY version)` run on the rows of these two types. The sum takes only the rows with `type = 'info_requested'` and a next type `answered`. A ticket with no pair sums to 0 (`COALESCE`) |
 | Per ticket | the seconds of Time above; the `priority` of the ticket now (A3) |
 | Aggregate | `count(*)` and `avg(seconds)` in total and `GROUP BY priority` in one statement (`GROUPING SETS ((), (priority))`). The service fills the three priority rows, with `ticket_count` 0 and `average_minutes` null for a missing one |
 | Index | `tickets (resolved_at)` (data.md) and the unique `ticket_changes (ticket_number, version)` |

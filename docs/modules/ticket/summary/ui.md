@@ -27,7 +27,7 @@ The counter is part of the entry. A click on the entry opens the list as today. 
 | sidebar | every page of `(application)` | Show the count of tickets that wait for the viewer on three entries | the permission of each entry (Menu below) | – | planned |
 | `/ticket/dashboard` | `/ticket/dashboard` (`app/(application)/ticket/dashboard.tsx`, S12) | The IT Admin sees the ticket counts and the average resolution time above the S12 cards | IT Admin key and role IT Admin | Muat Ulang (same, S12). No link from an S7 card | planned |
 
-"IT Admin key and role IT Admin" means `ticketing:role:it-admin` and a derived role of IT Admin (S5, S12). The key alone is not enough (BR9).
+"IT Admin key and role IT Admin" means `ticketing:role:it-admin` and a derived role of IT Admin (S5, S12). The key alone is not enough (BR9). An `is_system` account without a role key has the role IT Admin and passes the same check (S1 BR14, S5 `ui.md` → Menu).
 
 ### Menu (BR1)
 
@@ -58,7 +58,7 @@ Dasbor IT
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Counter load | – | load on a page change, on the window focus, and every 60 seconds while the tab is visible; no load while the tab is hidden → `GET /api/app/tickets/counters` | any role key | AC11, AC12 |
+| Counter load | – | load on a page change, on the window focus, and every 60 seconds while the tab is visible; no load while the tab is hidden → `GET /api/app/tickets/counters` | any role key, or an `is_system` account (every viewer who sees at least one of the three entries) | AC8, AC11, AC12 |
 | Counter on "Tiket Saya" | `my_tickets`. Hidden when 0 or null. "99+" above 99 | – (same request) | Requester key and role Requester | AC1, AC2, AC10 |
 | Counter on "Antrean Saya" | `worklist`. Hidden when 0 or null. "99+" above 99 | – (same request) | real IT Staff key | AC3 to AC5, AC7, AC10 |
 | Counter on "Penugasan Tiket" | `assignment_queue`. Hidden when 0 or null. "99+" above 99 | – (same request) | IT Admin key and role IT Admin | AC6 to AC8, AC10 |
@@ -94,7 +94,7 @@ Data pukul 10.00 @muted
 | Card Jumlah per Kategori: header | label "JUMLAH PER KATEGORI"; "Total <total>" | load → `GET /api/app/tickets/dashboard/category-counts` | IT Admin | AC17 |
 | Card Jumlah per Kategori: row | `items`: `category` (`name`, and the muted `Badge` "Nonaktif" when `is_active` is false); `count`; bar. Order as the answer gives it. Long names truncate with CSS on one line | – (same request) | IT Admin | AC17 |
 | Card Jumlah per Kategori: empty | headline "Belum ada kategori." | – | IT Admin | AC17 |
-| Card Rata-rata Waktu Selesai: value | label "RATA-RATA WAKTU SELESAI"; `overall.average_minutes` as "<j> jam <m> menit" ("<m> menit" under one hour, "<j> jam" when the minutes are 0, "<d> hari <j> jam" from 24 hours), or "Belum ada data" when `overall.ticket_count` is 0; hint "Dari <ticket_count> tiket selesai, 30 hari terakhir. Waktu menunggu pemohon tidak dihitung." | load → `GET /api/app/tickets/dashboard/resolution-time` | IT Admin | AC24 to AC31 |
+| Card Rata-rata Waktu Selesai: value | label "RATA-RATA WAKTU SELESAI"; `overall.average_minutes` as "<j> jam <m> menit" ("<m> menit" under one hour, "<j> jam" when the minutes are 0, "<d> hari <j> jam" from 24 hours, "<d> hari" when the hours are 0), or "Belum ada data" when `overall.ticket_count` is 0; hint "Dari <ticket_count> tiket selesai, 30 hari terakhir. Waktu menunggu pemohon tidak dihitung." | load → `GET /api/app/tickets/dashboard/resolution-time` | IT Admin | AC24 to AC31 |
 | Card Rata-rata Waktu Selesai: row per priority | `by_priority`: Tinggi, Sedang, Rendah; `average_minutes` in the same format, or "Belum ada data"; "(<ticket_count> tiket)" | – (same request) | IT Admin | AC24, AC31, AC32 |
 | Data time (footer of each S7 card) | `generated_at` of the card in Asia/Jakarta, "Data pukul 10.00" | – | IT Admin | AC22 |
 | "Muat Ulang" (S12 header button) | – | reloads the S7 cards too, in parallel with the S12 cards | IT Admin | AC22 |
@@ -116,7 +116,7 @@ The duration format is the one formatter of S12 (`ui.md` → Build notes), exten
 
 ## List loading mode
 
-No list in S7 is paged or infinite. The status card has 7 rows, the priority card 4 rows, and the average card 3 rows. The category card has one row per category that has a ticket or is active; The category list of S8 settings is short [Likely]. `AGENTS.md` → Open decisions is answered for these cards: "not paged, fixed size".
+No list in S7 is paged or infinite. The status card has 7 rows, the priority card 4 rows, and the average card 3 rows. The category card has one row per category that has a ticket or is active. The category list of S8 settings is short [Likely]. `AGENTS.md` → Open decisions is answered for these cards: "not paged, fixed size".
 
 | Screen | Mode | Page size | `maxPages` | `staleTime` | Decided |
 |---|---|---|---|---|---|
