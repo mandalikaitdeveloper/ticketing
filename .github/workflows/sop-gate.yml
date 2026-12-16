@@ -1,7 +1,8 @@
 name: SOP Gate
 
-# Enforces the monorepo gate on every push to main and every ready PR into main (trunk-based,
-# docs/ai-development-flow.md). A draft PR runs no job; marking it ready starts the run.
+# Enforces the monorepo gate on every push to main, every ready PR into main (trunk-based,
+# docs/ai-development-flow.md), and every ready PR into a slice integration branch
+# feature/s<N>-integration (per-position PR flow, docs/testing/ci.md). A draft PR runs no job; marking it ready starts the run.
 # `changes` (scripts/ci-changes.ts) decides which heavy jobs a PR needs; a push to main runs
 # all of them. `ci-ok` is the one check to read before a merge (docs/testing/ci.md, POLICY.md).
 #   changes:             path filter, outputs gate / api / web / migration.
@@ -25,7 +26,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, 'feature/s*-integration']
     types: [opened, synchronize, reopened, ready_for_review, edited]
 
 concurrency:
