@@ -34,9 +34,9 @@ cannot block every bypass. The repo uses no Git hooks or agent hooks
 are explicit `branch-finish` steps.
 
 Server-side branch protection and rulesets are not available: the repository
-(`mandalikaitdeveloper/drp-mwsh`) is private on the GitHub Free plan. The protection API answers
-404 for `main`, and the rulesets API answers 403 ("Upgrade to GitHub Pro or make this repository
-public") (checked 2026-11-18). GitHub does not block a red merge, a direct push to `main`, or a
+(`mikaeladityan/ticketing`) is private on the GitHub Free plan. The protection API for `main` and
+the rulesets API both answer 403 ("Upgrade to GitHub Pro or make this repository public to enable
+this feature.") (checked 2026-12-16). GitHub does not block a red merge, a direct push to `main`, or a
 force push. Until the plan changes, the manual merge rule below is the binding control. GitHub
 does not delete the head branch after a merge (`delete_branch_on_merge` is off). The user decides
 whether to delete it after the merge; when GitHub tracking is on, `github-tracking` → Branch

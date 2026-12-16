@@ -43,9 +43,10 @@ its hand-off.
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| T1 | T1 | claude:claude-opus-5-5 | 23ee991 → T1 | `bun run check:workflow`; `git diff --check`; `git grep -n drp-mwsh -- POLICY.md .agents` | 0; 0; 1 (no match) | workflow-check 0 error; no whitespace error; no `drp-mwsh` left in `POLICY.md` or `.agents/` |
 
 ## Record
 
 QA report: n/a — docs-only change, no endpoint, screen, or form
 
-Lessons: PENDING
+Lessons: none — no incident in this job
