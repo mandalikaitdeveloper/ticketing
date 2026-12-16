@@ -10,6 +10,7 @@ import { z } from "zod";
  *
  * - `zDate`: wire responses/queries carry dates as ISO strings OR native `Date`
  *   (backend mappers/tests); output is always a `Date`.
+ * - `zDateTime`: a request time. Only a full timestamp with an offset or `Z`; output is a `Date`.
  * - `zQueryNumber`: URL query/param and CSV cell values arrive as strings, but
  *   application state and validated DTOs already hold numbers — accept both,
  *   output number, reject non-numeric. JSON request bodies use strict z.number().
@@ -49,6 +50,18 @@ const wireDate = z.string().trim().superRefine((value, ctx) => {
 export const zDate = z
   .union([z.date(), wireDate])
   .refine((d) => Number.isFinite(d.getTime()), { message: "Tanggal tidak valid" });
+
+// A request time: a full timestamp with an offset or Z. A date only or a time without an offset fails,
+// because zDate reads a date only as 00:00 UTC (api.md → Request and answer shapes). A request carries JSON text, so a Date fails.
+export const zDateTime = z.string({ message: "Waktu tidak valid" }).trim().superRefine((value, ctx) => {
+  const timestamp = ISO_TIMESTAMP.exec(value);
+  if (
+    timestamp &&
+    isValidCalendarDate(Number(timestamp[1]), Number(timestamp[2]), Number(timestamp[3])) &&
+    Number.isFinite(new Date(value).getTime())
+  ) return;
+  ctx.addIssue({ code: "custom", message: "Waktu tidak valid" });
+}).transform((value) => new Date(value));
 
 export const zQueryNumber = z
   .union([

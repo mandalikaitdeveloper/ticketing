@@ -49,6 +49,7 @@ describe("ResponsePersonSchema", () => {
     role: "requester",
     department: { slug: "gudang", display_name: null },
     last_login_at: "2026-12-16T01:00:00.000Z",
+    open_tickets: 0,
   };
 
   test("accepts a person with and without a department and a role", () => {
@@ -65,6 +66,13 @@ describe("ResponsePersonSchema", () => {
 
   test("refuses a role outside the three roles", () => {
     expect(ResponsePersonSchema.safeParse({ ...item, role: "admin" }).success).toBe(false);
+  });
+
+  test("holds open_tickets as a whole number of 0 or more (A7)", () => {
+    expect(ResponsePersonSchema.parse({ ...item, open_tickets: 7 }).open_tickets).toBe(7);
+    const { open_tickets: _count, ...withoutCount } = item;
+    expect(ResponsePersonSchema.safeParse(withoutCount).success).toBe(false);
+    for (const bad of [-1, 1.5, "3", null]) expect(ResponsePersonSchema.safeParse({ ...item, open_tickets: bad }).success).toBe(false);
   });
 
   test("the list answer holds the paging fields and the echoed query", () => {
