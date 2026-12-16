@@ -69,7 +69,6 @@ permissions (`docs/architecture/0007-drp-foundation.md`, renamed by `docs/archit
 | Division | The ERP unit of a person (`erp_division`, a slug). Ticketing maps each slug to one department. |
 | Department (Departemen) | One department for each ERP division slug. Ticketing creates it at the first login of a person with that slug. It has a slug and a display name that the IT Admin sets. It has no head and no approver. |
 | Person (Orang) | A local record of an ERP account that holds a Ticketing key. Ticketing keys it on the ERP `sub` and updates it at each login. Tickets and assignments point to it. It is the person directory. |
-| Access ended (Akses berakhir) | The mark on a person after ERP ended the session of that person by back-channel logout. The next login clears it. The IT Staff list hides a marked person. |
 | Jabatan | The position of a person in ERP. Ticketing shows it and does not manage it. A Jabatan with `is_system` passes every permission check. |
 | Activity log | Record of the actions in the app. It does not replace a permission check or a business rule. |
 

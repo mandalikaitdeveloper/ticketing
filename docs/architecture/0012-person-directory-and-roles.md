@@ -1,6 +1,6 @@
 # 0012 Person directory and role derivation
 
-Status: Proposed (2026-12-16, branch `feature/ticket-roles-department`, design stage; becomes Accepted with the start bundle). Builds on
+Status: Proposed (2026-12-16, branch `feature/ticket-roles-department`, design stage; becomes Accepted with the start bundle). Design choices D1 to D5 answered by the user the same day. Builds on
 0007 and 0011 (ERP owns people and keys). Amends the statement of 0007 that Ticketing keeps no
 person data beyond the session snapshot.
 
@@ -28,11 +28,11 @@ belong in one record.
 3. **One department for each ERP division slug.** Ticketing creates it when it writes the first
    person row with that slug. The IT Admin sets the display name. A department has no head and
    no approver.
-4. **Access ended mark.** The ERP back-channel logout sets `persons.access_ended_at` for the
-   newest session of the person. The next login clears it. The mark hides the person from the IT
-   Staff list and deletes nothing.
-5. **Write path.** `apps/api/src/lib/person-directory.ts` holds the two writes (`recordLogin`,
-   `markAccessEnded`). It takes plain values and a `Prisma.TransactionClient`. `auth` calls it. No
+4. **No access-ended mark.** The ERP logout token has only `sid` and `sub`, and ERP sends it also on a
+   normal logout. Ticketing cannot tell a suspend from a logout, so it hides no person. The IT Staff
+   list shows each person that holds the IT Staff key at the last login, with `last_login_at`.
+   The IT Admin judges. A person leaves the list at the next login without the key.
+5. **Write path.** `apps/api/src/lib/person-directory.ts` holds one write (`recordLogin`). It takes plain values and a `Prisma.TransactionClient`. `auth` calls it. No
    module imports another top-level feature (A02, `cross-module.md`).
 6. **No approval.** Access and project tickets go straight to `new`. The role keys are three:
    Requester, IT Staff, IT Admin. No head, approver, or settings key exists.
@@ -42,18 +42,18 @@ belong in one record.
 - Every later slice reads `persons` and `departments` and does not call `auth`. A ticket keeps the
   name of a person with an ended access.
 - A wrong key grant in ERP gives a role in Ticketing, and Ticketing cannot detect it (AB8).
-- A person row is a copy of personal data. A retention job for a marked person with no ticket is
+- A person row is a copy of personal data. A retention job for a person with no ticket and no key is
   open and belongs to the first slice that adds a ticket FK (S2).
 - `src/lib/person-directory.ts` writes a business table from `lib`. This reads A08 at its limit.
   The file keeps no product rule and imports no module. The code review must accept this use of
   the documented cross-feature mechanism.
-- The access-ended mark can hide a person who only logged out of ERP, because the logout token has
-  no reason claim. Revisit with an ERP change if this hurts S5.
+- A person who left the company stays in the IT Staff list until an ERP admin removes the keys and
+  the person logs in again. After a suspend that never happens. Accepted by the user (Q12).
 - `role` joins the `.strict()` `/me` answer. The only client is `apps/web`.
 
 ## Revisit when
 
-- ERP adds a reason claim to the logout token, or a person feed (SCIM).
+- ERP adds a reason claim to the logout token, or a person feed (SCIM). Then add an automatic mark.
 - An organization or tenant boundary is approved (`AGENTS.md` → Open decisions).
 - A person table passes a few thousand rows (add a trigram index and a retention job).
 - A ticket slice needs a person lookup that two features share (move the reader to `src/lib/`).

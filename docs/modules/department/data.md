@@ -31,7 +31,6 @@ erDiagram
         boolean holds_it_staff_key
         boolean holds_it_admin_key
         datetime last_login_at
-        datetime access_ended_at "null = access not ended"
         datetime created_at
         datetime updated_at
     }
@@ -82,7 +81,7 @@ Stored values that look derived, with their reason (`backend-database` → schem
   apart from the role. The three flags are the only keys that a screen or a rule reads. The
   other keys stay in the session. The role is computed from the flags (flow.md → Role derivation).
 - `Person.last_login_at` is the start time of the newest session that wrote the row. It guards
-  against an older login that ends later (AB5) and against a late back-channel mark (flow.md).
+  against an older login that ends later (AB5). The IT Staff list shows it (BR7, Q12).
 - `Person.is_system` is a snapshot of the ID token claim. The role function needs it (BR14).
 - `Person.email`, `name`, `position` are snapshots of the last login. The person directory
   must show the name that tickets used (BR13). ERP can change them between logins.
@@ -101,14 +100,14 @@ Stored values that look derived, with their reason (`backend-database` → schem
 | Model | Strategy | Archive / retention | Reason |
 |---|---|---|---|
 | `Department` | never | Kept for ever | A ticket points to its department in S2. A department stays after its last person moves or ERP hides the division (A3). No route deletes it |
-| `Person` | status: the `access_ended_at` mark. No hard delete in S1 | Kept while a ticket points to the person (BR13). A job that deletes a marked person with no ticket is open: see below | Old tickets keep the name (AC20). A tombstone mark keeps the row without a screen. This is not soft delete: no `deleted_at`, no trash, no restore, so the D11 partial index and archive job do not apply |
+| `Person` | never in S1 (no `deleted_at`, no mark, no status) | Kept while a ticket points to the person (BR13). A job that deletes a person with no ticket is open: see below | Old tickets keep the name (AC20). A person who lost every key stays as a row. No soft delete, so the D11 partial index and archive job do not apply |
 | `Category` | status: `is_active` (a screen in S8) | Kept for ever | A ticket points to its category. S1 has no change path (BR18) |
 
 Open (follow-up, not an S1 task): UU 27/2022 Pasal 16 ayat (2) and Pasal 43 (via a secondary
 source, see README → Codebase findings) ask to delete personal data when the purpose ends. S1
 has no ticket table, so no person can be deleted safely yet. The plan of the first slice that
-adds a ticket FK (S2) must decide the retention period and the delete job for a marked person
-with no ticket. The period is `TBD <!-- verify with the process owner -->`.
+adds a ticket FK (S2) must decide the retention period and the delete job for a person with no
+ticket and no key, or for a person who never logs in again. The period is `TBD <!-- verify with the process owner -->`.
 
 ## Data rules
 
@@ -124,12 +123,9 @@ with no ticket. The period is `TBD <!-- verify with the process owner -->`.
 - `persons.department_id` is null when the ID token has no `erp_division` (BR10). It always points
   to the department of the slug of the last login (BR10). It is set only when the person row is written.
 - `persons` has no row for an account without any catalog key at its first login (BR4, AC32). The
-  decision for `is_system` without a key is in README → SOP decisions (default D2 pending).
+  decision for `is_system` without a key is Q14 (follows Q8): no row.
 - `holds_*` flags come from the catalog keys of the ID token after the registry filter
   (`isValidPermissionKey`). They are never read from a request body or a header (AB1).
-- `access_ended_at` is set only by the back-channel logout, in the transaction that ends the
-  session, and only when `persons.last_login_at <= sso_sessions.started_at` of an ended session. A later
-  login clears it in the same upsert (BR13, AC19, AC21).
 - Email and name are not unique: ERP can reuse an email, and the identity is `sub` (BR5, AC9).
   The columns match the `SsoSession` widths: `email` `VarChar(100)`, `name` `VarChar(200)`, `sub`
   `VarChar(64)`, `position` `VarChar(100)`, `slug` `VarChar(100)`.

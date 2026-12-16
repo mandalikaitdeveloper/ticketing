@@ -34,7 +34,7 @@ Roles: the Requester and the IT Staff use only `home`. The IT Admin (and an `is_
 
 ### No person list screen
 
-BR6, BR7, BR13, and BR16 need the person lists as data, not as a screen. The consumers are the IT Staff picker of the assignment dialog (S5) and the person name on a ticket (S2). Those slices build the screens. S1 tests the lists through the API: AC10, AC11, AC15, AC16, AC19, AC21, and AC25 use "requests the list". The label "akses berakhir" (ASSUMPTION A4) appears when S5 shows the picker. Decision of `SA`: no BR or AC needs a person screen in S1, so none is written. `ARC` can add one if the plan needs it for QA.
+BR6, BR7, BR13, and BR16 need the person lists as data, not as a screen. The consumers are the IT Staff picker of the assignment dialog (S5) and the person name on a ticket (S2). Those slices build the screens. S1 tests the lists through the API: AC10, AC11, AC15, AC16, AC19, AC21, and AC25 use "requests the list". The date of the last login (`last_login_at`) appears when S5 shows the picker (Q12). Decision of `SA`: no BR or AC needs a person screen in S1, so none is written. `ARC` can add one if the plan needs it for QA.
 
 ### Menu (the sidebar, BR19)
 

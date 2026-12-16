@@ -56,7 +56,7 @@ CodeGraph was not used: `/Users/mandalika/Documents/Mandalika/ticketing` has no 
 
 ### Affected
 
-- `auth/sso` (callback and back-channel logout), `me` (identity), `packages/shared/src/rbac/*` (three new keys, levels, prerequisites, manifest, tests), `apps/web` sidebar and home page, and `docs/integration/ticketing-permissions.json`. ERP is not changed (D1).
+- `auth/sso` (the callback; the back-channel logout stays unchanged), `me` (identity), `packages/shared/src/rbac/*` (three new keys, levels, prerequisites, manifest, tests), `apps/web` sidebar and home page, and `docs/integration/ticketing-permissions.json`. ERP is not changed (D1).
 - No other module calls the callback code path. The blast radius is the auth module and its tests. Callers were not listed with CodeGraph. [Likely]
 - Outside this module (not edited here): the removal of approval changes `docs/product-context.md`, `docs/prd/README.md`, and the plan of the other slices. See "For ARC".
 
@@ -89,14 +89,15 @@ Open or new after the round-2 answers:
 2. **The change reaches other slices and files.** S4 disappears, S5 depends on S2, and the status `pending_approval` and the transitions T2, T3, T16 go away. This module does not edit those files. See "For ARC".
 3. **The whole access control now sits in ERP.** A wrong grant of the IT Admin key or the IT Staff key in ERP gives a person that role in Ticketing. Ticketing cannot detect it (AB8).
 4. **The `is_system` bypass.** `requirePerm` lets an `is_system` account pass every key check, including a future create-ticket check (`permission.ts:12`). S2 must add an explicit block (BR14).
-5. **FRM-IT-03 §XII says a session lasts 8 hours (`R`). Ticketing keeps 12 hours** (`docs/modules/auth/README.md` → BR6, plan D3). The conflict has low impact for S1 (ASSUMPTION A2, owner `ARC`).
-6. **The slice carries four small features** (keys and menu, person directory, departments, categories). It fits the Full tier. No split is proposed. `feature-design` should keep them as separate feature folders.
+5. **FRM-IT-03 §XII says a session lasts 8 hours (`R`). Ticketing keeps 12 hours** (`docs/modules/auth/README.md` → BR6, plan D3). The user confirmed the deviation (Q16, `Deviation from FRM-IT-03`). Impact for S1 is low.
+6. **A person who left the company stays in the IT Staff list.** Ticketing hides nobody automatically (Q12). A person leaves the list only when an ERP admin removes the IT Staff key AND the person logs in again. After an ERP suspend the person never logs in again, so the row stays. The IT Admin reads the date of the last login and judges. Source: user choice Q12 ("Tampilkan semua + login terakhir"). Known limit, accepted. Follow-up, later and outside S1: ERP adds a logout reason claim to the logout token (the token has only `sid` and `sub`), so that Ticketing can tell a suspend from a normal logout.
+7. **The slice carries four small features** (keys and menu, person directory, departments, categories). It fits the Full tier. No split is proposed. `feature-design` should keep them as separate feature folders.
 
-Resolved: the stale directory (Q4, BR13), the missing division name (Q1, BR9), the tree of divisions and the dead FRM fallback (Q1, BR8, BR10), the `is_system` role (Q2, BR14), the IT-division gap (Q5, BR15), the head rules of FRM §VII (void by Q11), the approval keys (void by Q11), the person without a division (Q7, BR3, BR10), and the first login without a key (Q8, BR4).
+Resolved: the stale directory (Q12, BR7, BR13), the missing division name (Q1, BR9), the tree of divisions and the dead FRM fallback (Q1, BR8, BR10), the `is_system` role (Q2, BR14), the IT-division gap (Q5, BR15), the head rules of FRM §VII (void by Q11), the approval keys (void by Q11), the person without a division (Q7, BR3, BR10), and the first login without a key (Q8, BR4).
 
 ## Deviation from FRM-IT-03
 
-The user changed the rules below on 2026-12-16 (round 2, Q11). A `K` rule changes. The start bundle must show this row.
+The user changed the rules below on 2026-12-16 (round 2 Q11, and Q16). A `K` rule changes in the first five rows. The start bundle must show these rows.
 
 | FRM-IT-03 text | Mark | Decision of the user |
 |---|---|---|
@@ -105,6 +106,7 @@ The user changed the rules below on 2026-12-16 (round 2, Q11). A `K` rule change
 | Line 526: head and backup approver must have logged in before they can be chosen | none | Void. |
 | Lines 527-528: the requester cannot approve own ticket; a head's ticket goes to the backup approver | `R` | Void. |
 | Lines 529-530: the IT Admin picks another approver when none is set; the IT Admin can still reject an approved request | `R` | The first part is void. The IT Admin still rejects a ticket (T5, `docs/product-context.md`). |
+| §XII: a session lasts 8 hours | `R` | Kept at 12 hours, as for every ERP satellite app (`docs/modules/auth/README.md` → BR6). The user confirmed the deviation on 2026-12-16 (Q16). The limit is the env value `SSO_SESSION_MAX_AGE_SEC`. |
 
 Also affected, outside S1 (flagged in "For ARC"): FRM-IT-03 §IV (the role Penyetuju), §V (approval "Wajib K" for Access and Project), §VI step 2, §VII (status "Menunggu persetujuan", T1 to the status, T2, T3, T4 from it, T16), §XVII (Persetujuan screen), and §XXII (test accounts K1 and K2). The line numbers are those of `/tmp/ticket-roles-department/frm-it-03.txt`, the text of FRM-IT-03 §VII (Aturan persetujuan).
 
@@ -127,7 +129,7 @@ A system position passes every permission check. Do not use it to show a 403 or 
 In scope:
 - Three role keys in the catalog and the ERP manifest: Requester, IT Staff, and IT Admin.
 - The role from the keys; the menu and the home page per role.
-- The local person directory, updated at each login (D1), with the "akses berakhir" mark.
+- The local person directory, updated at each login (D1), with the date of the last login (Q12).
 - Departments created from the ERP division, with a display name that the IT Admin sets.
 - The initial category list, fixed, with no settings screen.
 
@@ -150,13 +152,13 @@ One rule per row. "Pending Qn" means a round-3 question can change the rule.
 | BR4 | Each login that starts a session updates the person: name, email, ERP division, Jabatan, and permission keys. A first login without any Ticketing key creates no person. An existing person is always updated, also when its keys are removed. | D1 (user, 2026-12-16), `docs/prd/README.md:96-98`; user Q8 | service | planned |
 | BR5 | Ticketing identifies a person by the ERP `sub`. The email is not the identity. | FRM-IT-03 §XIII (`erp_user_id` unique); OIDC Core §2 | DB constraint | planned |
 | BR6 | A person shows in the IT Staff list and in the employee list only after the first login. | D1; FRM-IT-03 §III, §XXIII TG-10 | service | planned |
-| BR7 | The IT Staff list shows the persons that hold the IT Staff key at their last login and are not marked "akses berakhir". | FRM-IT-03 §XXII (S3), TG-10; D1; user Q4 | service | planned |
+| BR7 | The IT Staff list shows every person that holds the IT Staff key at their last login, with the date of that login. Ticketing hides no person automatically: the IT Admin judges. | FRM-IT-03 §XXII (S3), TG-10; D1; user Q12 | service | planned |
 | BR8 | Ticketing creates one department for each ERP division slug. It creates the department at the first login of a person with a slug that has no department. | user Q1 (2026-12-16) | service + DB constraint | planned |
 | BR9 | The IT Admin sets the display name of a department. Until a name is set, screens show the slug. The name cannot be empty. | user Q1 | service | planned |
 | BR10 | Each person belongs to the department of the slug of its last login. A person without a division has no department. | user Q1, Q7; FRM-IT-03 §III item 4 | service | planned |
 | BR11 | The catalog and the ERP manifest add three role keys: Requester, IT Staff, and IT Admin. No other key is added. | FRM-IT-03 §XII; user Q11 | shared catalog | planned |
 | BR12 | A department has a slug and a display name only. It has no head, no backup approver, and no approval step. | user Q11 | scope | planned |
-| BR13 | Ticketing keeps the person while a ticket points to it. When ERP ends the session of a person by back-channel logout, Ticketing marks the person "akses berakhir". The mark hides the person from the IT Staff list. The next login clears the mark. Old tickets keep the name. | user Q4; `docs/modules/sso/README.md:234` | service | planned |
+| BR13 | Ticketing keeps the person while a ticket points to it. Old tickets keep the name, also after the person loses every key. The back-channel logout does not change the person. | user Q12; ERP `sso-session.service.ts:374` | service | planned |
 | BR14 | An ERP account with `is_system` and no Ticketing key gets the IT Admin role, menu, and home page. It never acts as a Requester. S2 adds an explicit block on ticket creation, because the `requirePerm` bypass stays. | user Q2 | service + web | planned |
 | BR15 | Ticketing makes no check on the ERP division when it gives a role. The role comes from the keys and the role order only. The ERP admin must not give the Requester key to an IT Jabatan. | user Q5 | operational rule for the ERP admin | planned |
 | BR16 | Only the IT Admin reads the person lists and edits the display name of a department. | FRM-IT-03 §IV (Admin IT only for settings); UU 27/2022 Pasal 16 ayat (2) | requirePerm | planned |
@@ -185,7 +187,7 @@ Example persons: Rina, Dani (Requester, division `gudang`), Tono (Requester, `fi
 | AC8 | BR4 | Given Dewi logged in on 1 Dec with division `gudang` and the Requester key, and ERP moved her to `finance` on 10 Dec, when she logs in on 10 Dec, then one person record exists for her `sub` and its division is `finance`. | - | service test |
 | AC9 | BR5 | Given a person logged in with email `a@x.id`, and ERP changed the email to `b@x.id` for the same `sub`, when the person logs in again, then the same record holds `b@x.id` and the count of records for that `sub` is 1. | - | service test |
 | AC10 | BR6 | Given S3 holds the IT Staff key and never logged in, when A1 requests the IT Staff list, then S3 is not in it; after S3 logs in once, S3 is in it. | - (API only in S1) | QA black box through the API (TG-10) |
-| AC11 | BR7, BR4 | Given S1 is in the IT Staff list, and ERP removed the IT Staff key of S1 but left the Requester key, when S1 logs in again, then the record of S1 is updated and S1 is not in the IT Staff list. | - (API only in S1) | service test |
+| AC11 | BR7, BR4 | Given S1 is in the IT Staff list, and ERP removed the IT Staff key of S1 but left the Requester key, when S1 logs in again, then the record of S1 is updated and S1 is not in the IT Staff list. This is the only way a person leaves the list. | - (API only in S1) | service test |
 | AC12 | BR8 | Given no department exists, when Rina (`gudang`), Dani (`gudang`), and Tono (`finance`) log in one after another, then 2 departments exist, with the slugs `gudang` and `finance`. | Department list | service test |
 | AC13 | BR9 | Given the department `gudang` has no name, when A1 opens Pengaturan → Departemen, then the row shows `gudang`; after A1 sets the name "Gudang" in the Ubah Nama dialog, every screen shows "Gudang" and `finance` still shows `finance`. | Department list, Ubah Nama dialog | route test + QA black box |
 | AC14 | BR9 | Given the department `gudang`, when A1 sends an empty name, then Ticketing answers 422 and the name does not change. | Ubah Nama dialog | route test |
@@ -193,9 +195,9 @@ Example persons: Rina, Dani (Requester, division `gudang`), Tono (Requester, `fi
 | AC16 | BR10 | Given Gita of AC7, when A1 requests the person list, then Gita has no department and no department is created for her. | - (API only in S1) | service test |
 | AC17 | BR11 | Given the catalog holds the 4 foundation keys and the 3 role keys, when the ERP manifest is built, then it lists 7 keys and does not list `sso:ticketing:access`. | - | `sso-manifest.test.ts` |
 | AC18 | BR12 | Given A1 opens Pengaturan → Departemen, then each row shows the slug and the display name only, with no head field and no backup field, and no endpoint sets them. | Department list | QA black box |
-| AC19 | BR13 | Given S1 is in the IT Staff list, when ERP ends the session of S1 by back-channel logout, then S1 is marked "akses berakhir" and is not in the IT Staff list. | - (API only in S1) | service test |
-| AC20 | BR13 | Given S1 is marked "akses berakhir" and a ticket points to S1, when anyone opens the ticket, then the ticket still shows the name of S1. | ticket detail (S2) | service test |
-| AC21 | BR13 | Given S1 is marked "akses berakhir", when S1 logs in again with the IT Staff key, then the mark is cleared and S1 is in the IT Staff list. | - (API only in S1) | service test |
+| AC19 | BR7, BR13 | Given S1 is in the IT Staff list, when ERP ends the session of S1 by back-channel logout (a suspend or a normal ERP logout), then S1 is still in the IT Staff list and the person record does not change. | - (API only in S1) | service test |
+| AC20 | BR13 | Given a ticket points to S1 and S1 lost the IT Staff key (AC11), when anyone opens the ticket, then the ticket still shows the name of S1. | ticket detail (S2) | service test |
+| AC21 | BR7 | Given S1 last logged in on 1 Dec and S3 on 10 Dec, both with the IT Staff key, when A1 requests the IT Staff list, then each row shows its own date of last login. | - (API only in S1) | service test |
 | AC22 | BR14 | Given account Z has `is_system` and no Ticketing key, when Z logs in, then Z has the IT Admin role and sees the IT Admin home page with Pengaturan. | home | service test |
 | AC23 | BR14, BR20 | Given account Z of AC22, then the menu has no "Tiket saya" and no create-ticket entry. | menu | QA black box |
 | AC24 | BR15 | Given Fira holds only the Requester key and her division is `it`, when Fira logs in, then Fira has the Requester role: Ticketing makes no division check. | home | service test |
@@ -220,37 +222,36 @@ Permissions and personal data are in scope, so AB1 and AB3 are mandatory.
 | AB4 | Parallel first login | Two tabs finish the first login of the same `sub` at the same time. | One person record exists. Neither request gets a 500. | BR4, BR5 | service test (parallel) | planned |
 | AB5 | Out-of-order login | Login A (older claims) ends after login B (newer claims) for the same `sub`. | The record keeps the claims of the newer session start, not the older one. | BR4 | service test | planned |
 | AB6 | Parallel department creation | Two first logins of different persons with the same new slug finish at the same time. | One department exists for the slug. Neither request gets a 500. | BR8 | service test (parallel) | planned |
-| AB7 | Stale staff | A suspended IT Staff never logs in again. | The mark removes the person from the IT Staff list. | BR7, BR13 | service test | planned |
+| AB7 | Stale staff | A suspended IT Staff never logs in again, so the row keeps the IT Staff flag. | The person stays in the IT Staff list with the date of the last login (AC21). The IT Admin judges. Known limit, accepted (weak point 7). | BR7 | none (operational; AC21 covers the date) | accepted |
 | AB8 | Wrong grant in ERP | The ERP admin gives the IT Admin key or the IT Staff key to a wrong Jabatan. | Not detected by Ticketing. Residual risk, accepted: access is controlled through ERP keys only (Q11). The ERP activity log shows the grant. | BR1, BR11 | none (operational) | accepted |
 
 ## SOP decisions
 
-Written by `ARC`, 2026-12-16. A row marked `(default, Dn pending)` is a recommended default that
-waits for the user. A different answer is a small edit of the named files.
+Written by `ARC`, 2026-12-16. The user answered D1 to D5 on 2026-12-16 (`Clarifications` Q12 to Q16).
 
 | Topic | Decision | Rule ID | Where |
 |---|---|---|---|
-| Delete strategy | `Department`: never. `Person`: status mark `access_ended_at`, no hard delete in S1. `Category`: status `is_active`, no change path in S1. Retention job for a marked person with no ticket: open, decided in S2 | D11 | [data.md](data.md) |
+| Delete strategy | `Department`: never. `Person`: no hard delete in S1, no mark and no status. `Category`: status `is_active`, no change path in S1. Retention job for a marked person with no ticket: open, decided in S2 | D11 | [data.md](data.md) |
 | Ownership scope | No row-level scope. Role endpoints need the IT Admin key. `/me` reads only the own session. Ticketing has no tenant | S05, S09 | [api.md](api.md) |
-| Permission keys (default, D1 pending) | Three role keys, no settings key (BR11, BR16). Table below | S01, BR11 | `packages/shared/src/rbac/` |
+| Permission keys (Q13) | Three role keys, no settings key (BR11, BR16). Table below | S01, BR11 | `packages/shared/src/rbac/` |
 | Role is not stored | `deriveRole` in `@ticketing/shared`; the person row stores three key flags and `is_system` | A02, D13 | [flow.md](flow.md), ADR 0012 |
 | Directory write path | `src/lib/person-directory.ts` takes plain values and the transaction client; `auth` calls it inside `startSession` and the back-channel transaction | A02, A08, A05, D03 | [flow.md](flow.md) |
-| Races | `ON CONFLICT` on `persons.sub` and `departments.slug`; a `WHERE last_login_at <= new` guard; the mark guard `last_login_at <= started_at`; no check-then-act | D12, D13, D14 | [data.md](data.md) |
-| Raw SQL | Tagged templates only (`$queryRaw`, `Prisma.sql`, `Prisma.join`) for the two upserts and the mark | D04 | [flow.md](flow.md) |
+| Races | `ON CONFLICT` on `persons.sub` and `departments.slug`; a `WHERE last_login_at <= new` guard; no check-then-act | D12, D13, D14 | [data.md](data.md) |
+| Raw SQL | Tagged templates only (`$queryRaw`, `Prisma.sql`, `Prisma.join`) for the two upserts | D04 | [flow.md](flow.md) |
 | List pagination | `page`, `take` (max 100), fixed order with a tie-break, `PaginatedResponse`; no `sortBy` | D10, D05, FD04 | [api.md](api.md) |
 | Free-text search index | No trigram index for `search` on `departments` and `persons`. The row count is bounded (one per ERP division, one per ERP account with a key). This is a deliberate exception to S22. Revisit when a table passes a few thousand rows | S22, D02 | [data.md](data.md) |
 | Contract compatibility | `role` is added to the `.strict()` `/me` schema. The only client is `apps/web`, updated in the same branch; it does not parse at runtime | H06, L034 | [api.md](api.md) |
 | Write endpoint | `PATCH /departments/:slug`; only `display_name`; writes the activity log; 422 on blank text; unknown slug gives 404 | H01, H02, H05, S05 | [api.md](api.md) |
-| Person endpoint without a screen (default, D4 pending) | `GET /persons` ships in S1 as API only. The Consumer rule has no `Elements` row; the consumer is S5. AC10, AC11, AC15, AC16, AC19, AC21 need it | module-documentation rule 2 | [api.md](api.md) |
-| `is_system` without a key (default, D2 pending) | No person row, no department. The session still gives the IT Admin role (BR14) | BR4, BR14 | [flow.md](flow.md) |
+| Person endpoint without a screen (Q15) | `GET /persons` ships in S1 as API only. The Consumer rule has no `Elements` row; the consumer is S5. AC10, AC11, AC15, AC16, AC19, AC21 need it | module-documentation rule 2 | [api.md](api.md) |
+| `is_system` without a key (Q14, follows Q8) | No person row, no department. The session still gives the IT Admin role (BR14) | BR4, BR14 | [flow.md](flow.md) |
 | Department at a first login without a key | No department is created. A department is created only when the person row is written | BR8, BR4 | [flow.md](flow.md) |
-| Access-ended mark source (default, D3 pending) | Every back-channel logout of the newest session marks the person (user decision Q4). ERP logout also sends one. The mark can hide a person who only logged out of ERP | BR13 | [flow.md](flow.md) |
-| Session length (default, D5 pending) | Keep 12 h (`SSO_SESSION_MAX_AGE_SEC`, `docs/modules/auth/README.md` → BR6). FRM-IT-03 §XII says 8 h (`R`). No code change in S1 | A2 | `docs/modules/auth/` |
+| Stale IT Staff rows (Q12) | No mark and no automatic hide. The list returns `last_login_at`; the IT Admin judges. The back-channel logout does not touch `persons` | BR7, BR13 | [flow.md](flow.md) |
+| Session length (Q16) | Keep 12 h (`SSO_SESSION_MAX_AGE_SEC`, `docs/modules/auth/README.md` → BR6). FRM-IT-03 §XII says 8 h (`R`). The user confirmed the deviation. No code change in S1 | Q16 | `docs/modules/auth/` |
 | 403 for a person without a role key | `/me` answers 200 with `role: null` so the shell shows Akses Ditolak. Each role endpoint answers 403 through `requirePerm` | S01, S05 | [api.md](api.md) |
 | Backend layout | Top-level `department/` with a `person/` sub-feature; two routes mounted from the parent route | A01, A02 | [api.md](api.md) |
 | Categories | A table and a migration seed only. No route, no screen, no shared schema in S1 | BR17, BR18 | [data.md](data.md) |
 
-### Permission keys (default, D1 pending)
+### Permission keys (Q13)
 
 The manifest has 7 keys: the 4 foundation keys and these 3 (AC17). The prefix `ticketing:` comes
 from the SSO client code (ADR 0011). Key form: `<app>:<feature>:<action>`. The catalog group label
@@ -277,14 +278,14 @@ is `Peran`. `depends_on` is empty because a role key needs no other key (BR2 ord
 | C2 | Actors, permissions, scope | Clear | FRM-IT-03 §IV, §XII; user Q2, Q5, Q7, Q11 |
 | C3 | Scope and non-goals | Clear | `docs/prd/README.md` → S1 scope; user D1, Q11 |
 | C4 | Rules and examples | Clear | BR1 to BR22 each have an example in AC1 to AC32 |
-| C5 | Data, lifecycle, delete strategy | Clear | Person lifecycle: user Q4, Q8 (BR4, BR13). Department lifecycle: ASSUMPTION A3. The delete strategy is a design choice (D11). |
+| C5 | Data, lifecycle, delete strategy | Clear | Person lifecycle: user Q8, Q12 (BR4, BR7, BR13). Department lifecycle: ASSUMPTION A3. The delete strategy is a design choice (D11). |
 | C6 | States and transitions | N/A | S1 has no status and no transition. The ticket statuses start in S2. |
 | C7 | UX flow and list mode | Clear | Menu: user Q10 (BR19). List mode: user Q9 (paged). Screen flow, Elements, and states: `ui.md`. |
 | C8 | Edge, failure, and abuse cases | Clear | AB1 to AB8. Sources: the rules they test. |
 | C9 | Integrations and background work | Clear | ERP claims and back-channel logout (`docs/modules/sso/README.md:234`, `:289`). No new queue, no Sheets, no S3. |
 | C10 | Non-functional, privacy, compliance | Clear | Personal data of persons without a key is not stored (user Q8, BR4). Source: UU 27/2022 Pasal 16 ayat (2) (secondary source). |
 | C11 | Impact on modules and the contract | Clear | `Codebase findings` → Affected; "For ARC" for the files outside this module. |
-| C12 | Terminology | Clear | "Department" and "person" are in `docs/product-context.md`. The label "akses berakhir" is new (ASSUMPTION A4). |
+| C12 | Terminology | Clear | "Department" and "person" are in `docs/product-context.md`. No new term: the mark "akses berakhir" is removed (Q12). |
 | C13 | Completion signal | Clear | AC1 to AC32 cover BR1 to BR22 (QA black box or an automated test per row). |
 
 ## Clarifications
@@ -296,7 +297,7 @@ Round 1 (user answers, relayed by the coordinator):
 - Q1 (D2, mapping of an ERP division to a department) → A: Option 1. One department per `erp_division` slug, created automatically at the first login of a person with that slug. The IT Admin sets the display name. Until named, screens show the slug. (user) Applied to BR8, BR9, BR10, AC12 to AC16.
 - Q2 (`is_system` account without a Ticketing key) → A: Option 1. The account gets the IT Admin role, menu, and home page. It never acts as a Requester. S2 adds an explicit block on ticket creation, because the `requirePerm` bypass stays. (user) Applied to BR14, AC22, AC23.
 - Q3 (head and backup approver) → A: "use RBAC": two ERP keys (approve and backup-approve), the approver found by the division of the requester and the key, several holders allowed, one level. (user) **Superseded by Q11.** Nothing of Q3 stays in the rules. Its follow-up answers Q3a to Q3f are void with it.
-- Q4 (access ended) → A: Option 1. Keep the person while tickets point to it. Mark the person "akses berakhir" when ERP ends the session by back-channel logout (suspend, Jabatan key change). Hide marked persons from the IT Staff list until the next login clears the mark. Old tickets keep the name. (user) Applied to BR7, BR13, AC19 to AC21, AB7. (The approver lookup part of this answer is void with Q3.)
+- Q4 (access ended) → **superseded by Q12.** Old answer: Option 1. Keep the person while tickets point to it. Mark the person "akses berakhir" when ERP ends the session by back-channel logout (suspend, Jabatan key change). Hide marked persons from the IT Staff list until the next login clears the mark. Old tickets keep the name. (user) Nothing of the mark stays. (The approver lookup part of this answer is void with Q3.)
 - Q5 (IT division creating tickets) → A: Option 1. No division check. The role comes from the keys and the role order only. The ERP admin must not give the Requester key to an IT Jabatan. (user) Applied to BR15, AC24.
 
 Round 2 (user answers, relayed by the coordinator):
@@ -313,12 +314,18 @@ Round 3 and the Ready stop (user, 2026-12-16):
 - Q9 (list loading mode, D10, for the department list and the person list) → A: Option 1. List pages from the server (paged). Source: FRM-IT-03 §XI no. 21 (`R`). (user) Applied to `ui.md` → List loading mode and to C7. The person list has no S1 screen (`ui.md` → No person list screen); its mode applies when S5 shows it.
 - Ready stop: "Ready untuk masuk desain? Ringkasan S1: peran Pemohon, Staf IT, dan Admin IT dari key ERP; daftar orang lokal dari login; departemen otomatis per divisi ERP (nama diatur Admin IT); tanpa persetujuan; 22 aturan (BR), 32 contoh uji (AC), 5 asumsi" → A: "Ya, lanjut ke desain". (user)
 
+Design-choice answers (user, 2026-12-16, relayed by the coordinator; asked by `ARC` in the design):
+
+- Q12 (D3, the mark "akses berakhir") → **Correction:** ERP sends a back-channel logout also on a normal ERP logout, and the logout token carries only `sid` and `sub`, no reason (ERP `apps/api/src/modules/oidc/queue/sso-session.service.ts:374`). So Ticketing cannot tell a suspend from a normal logout, and the mark of Q4 would hide a person who only logged out of ERP. A: "Tampilkan semua + 'login terakhir'" (user). Nothing is hidden automatically. The IT Staff list shows every person that holds the IT Staff key at the last login, with the date of the last login. The IT Admin judges. A person leaves the list only at their next login without the key (BR4). Supersedes Q4 and ASSUMPTION A4. Applied to BR7, BR13, AC19 to AC21, AB7, weak point 6. Removed: the "akses berakhir" mark, the field `access_ended_at`, and the back-channel step. Known limit: a person who left the company stays in the list (weak point 6). Later and outside S1: ERP adds a logout reason claim.
+- Q13 (D1, names of the role keys) → A: Option 1. `ticketing:role:requester`, `ticketing:role:it-staff`, `ticketing:role:it-admin`. (user) Applied in `README.md` → SOP decisions and `api.md`.
+- Q14 (D2, an `is_system` account without a Ticketing key: person row?) → A: Option 1. No person row. This follows the answer of Q8 (no key, no row). The account still gets the IT Admin role (Q2, BR14). (user)
+- Q15 (D4, the person list endpoint without a screen) → A: Option 1. `GET /api/app/persons` ships in S1 as API only. AC10, AC11, AC15, AC16, AC19, and AC21 are tested through it. (user)
+- Q16 (D5, session length) → A: keep 12 hours. This deviates from FRM-IT-03 §XII (`R`, 8 hours). The row is in `Deviation from FRM-IT-03`. It replaces ASSUMPTION A2. (user)
+
 ASSUMPTION rows (the start bundle shows them):
 
 - ASSUMPTION A1: An IT Admin that also holds the IT Staff key appears in the IT Staff list, because BR7 lists by key. S5 can change it. Source: [Guessing]; FRM-IT-03 §XXII does not say.
-- ASSUMPTION A2: The session limit stays 12 hours (`docs/modules/auth/README.md` → BR6). FRM-IT-03 §XII says 8 hours (`R`). Owner: `ARC`.
 - ASSUMPTION A3: A department stays after its last person moves, or after ERP hides the division, because tickets point to it. Source: [Guessing]; the FRM stores the department on each ticket (§XIII).
-- ASSUMPTION A4: The mark label on the screen is "akses berakhir" (user wording, Q4). Source: user.
 - ASSUMPTION A5 (for the start bundle): Access and Project tickets have no approval. The only check is the IT Admin, who can reject a ticket (T5). Source: user Q11 (the `K` rule change in `Deviation from FRM-IT-03`).
 
 ## Ready
@@ -326,6 +333,8 @@ ASSUMPTION rows (the start bundle shows them):
 Ready: 2026-12-16, user (SA Mikael) — the Definition of Ready holds (`feature-discovery` step 7). The user answered "Ya, lanjut ke desain" to the Ready question (see Clarifications).
 
 Counts at Ready: 22 business rules (BR1 to BR22), 32 acceptance criteria (AC1 to AC32), 8 abuse cases (AB1 to AB8), 5 ASSUMPTION rows (A1 to A5). Coverage: C6 is N/A, every other category is Clear.
+
+**Changed after Ready (2026-12-16, design-choice answers Q12 to Q16).** BR7 and BR13 changed, AC19, AC20, AC21, and AB7 changed, and A2 and A4 left the ASSUMPTION list. The counts now: 22 business rules, 32 acceptance criteria, 8 abuse cases, 3 ASSUMPTION rows (A1, A3, A5). The Ready stop must be asked again. Old text and new text: the orchestrator report of this change.
 
 ### SA hand-off (team mode)
 
@@ -335,9 +344,9 @@ Position `SA`, 2026-12-16. Files: this README and `ui.md` (Screen flow, Elements
 
 | Check | Result | Evidence |
 |---|---|---|
-| Every user answer appears in the docs, and every `Clarifications` entry still holds | pass | D1, Q1 to Q11 and the Ready answer are in `Clarifications`. Q3 and Q6 are marked superseded by Q11. Each answer names the BR, AC, or `ui.md` section that applies it (Q9 → `ui.md` → List loading mode; Q10 → BR19, menu table). |
+| Every user answer appears in the docs, and every `Clarifications` entry still holds | pass | D1, Q1 to Q16 and the Ready answer are in `Clarifications`. Q3 and Q6 are marked superseded by Q11, Q4 by Q12. Each answer names the BR, AC, or `ui.md` section that applies it (Q9 → `ui.md` → List loading mode; Q10 → BR19, menu table). |
 | No business rule or term is invented; each assumption is an `ASSUMPTION` row | pass | `ui.md` adds no rule. Terms come from `docs/product-context.md` (Pemohon, Staf IT, Admin IT) and FRM-IT-03 (Departemen). A1 to A5 stay as the only assumptions. `ui.md` makes these SA choices, which are wording or layout and not rules: no person list screen, a direct row button, the pill text "Belum Diberi Nama", and the text of the Akses Ditolak page. |
-| Each acceptance criterion can be tested or checked as a QA black-box case | pass | All 32 rows have a "Covered by" cell. AC31 needs a live ERP session (QA black box). AC10, AC11, AC15, AC16, AC19, and AC21 run through the API because S1 has no person screen (`ui.md` → No person list screen). |
+| Each acceptance criterion can be tested or checked as a QA black-box case | pass | All 32 rows have a "Covered by" cell. AC31 needs a live ERP session (QA black box). AC10, AC11, AC15, AC16, AC19, and AC21 run through the API (D4: Q15) because S1 has no person screen (`ui.md` → No person list screen). |
 | With screens: every screen has its Screen flow entry and `Elements` table, every row names its data, and no permission matrix cell is empty | pass | Three screens and one dialog (Dashboard, Akses Ditolak page, Department list, Ubah Nama dialog) each have a flow node and an `Elements` table. The matrix has 6 actions by 4 roles, 24 cells, all `allow` or `deny`. |
 
 Fixed during the review: the `Screen` column of AC6, AC10 to AC16, AC18, AC19, AC21, and AC27 named screens that S1 does not have ("IT Staff list", "person list", "Pengaturan"). They now name `ui.md` screens or "- (API only in S1)". AC10, AC11, AC15, AC16, AC19, and AC21 say "requests" and not "opens". The README header links `ui.md`. Search in the Elements table now names `search`.
@@ -346,23 +355,21 @@ Fixed during the review: the `Screen` column of AC6, AC10 to AC16, AC18, AC19, A
 
 **Items for ARC**
 
-1. `docs/product-context.md`: drop the term Approver (Penyetuju). Drop the status `pending_approval` (Menunggu persetujuan) and the approval transitions. Drop the sentence that `access` and `project` need approval. Add "akses berakhir" if the vocabulary needs it.
+1. `docs/product-context.md`: drop the term Approver (Penyetuju). Drop the status `pending_approval` (Menunggu persetujuan) and the approval transitions. Drop the sentence that `access` and `project` need approval.
 2. `docs/prd/README.md`: drop S4 (`ticket-approval`) from "Delivery slices" and drop the `approval` feature row. S5 then depends on S2, not S4. `ARC` decides whether to renumber. Close the GitHub milestone of S4. The row of this module gets `Next: ARC`.
 3. FRM-IT-03 features and rules that leave the scope: F-08, F-09; transitions T2, T3, T16, and T4 from "Menunggu persetujuan"; rules BR-01 to BR-03 of the SA draft; QA cases BB-10 to BB-13, BB-15, and WB-03. Also KPI-01 and SA open issue 8 (approval deadline).
 4. Set the names, levels, and prerequisites of the three role keys (`permission-levels.ts`, `permission-dependencies.ts`) and the group labels for the ERP manifest.
 5. Operational rule for the ERP admin, for the ERP hand-off: never give the Requester key to an IT Jabatan (BR15).
 6. S2 adds the explicit block on ticket creation for an `is_system` account (BR14).
-7. Session length: FRM 8 hours versus Ticketing 12 hours (A2).
-8. Derive `api.md` from the endpoint cells of `ui.md`: `GET /api/app/me` (add the role), list departments (`search`, `page`, `take`), update department display name, and the person lists with the "akses berakhir" mark (API only in S1: IT Staff list and person list for the IT Admin). Also the lookup of persons that S5 needs.
+7. Session length: FRM 8 hours versus Ticketing 12 hours (decided: Q16).
+8. Derive `api.md` from the endpoint cells of `ui.md`: `GET /api/app/me` (add the role), list departments (`search`, `page`, `take`), update department display name, and the person lists with the date of the last login (API only in S1: IT Staff list and person list for the IT Admin). Also the lookup of persons that S5 needs.
 9. Add the module to `docs/modules/README.md` (`feature-design` step 5). This file is outside the ownership of the `SA` worker.
 10. `ARC` may add a person list screen if the plan needs it for QA. `SA` found no BR or AC that requires one.
 
 **ASSUMPTION rows (copy)**
 
 - A1: An IT Admin that also holds the IT Staff key appears in the IT Staff list, because BR7 lists by key. S5 can change it. Source: [Guessing].
-- A2: The session limit stays 12 hours (`docs/modules/auth/README.md` → BR6). FRM-IT-03 §XII says 8 hours (`R`). Owner: `ARC`.
 - A3: A department stays after its last person moves, or after ERP hides the division, because tickets point to it. Source: [Guessing]; FRM-IT-03 §XIII.
-- A4: The mark label is "akses berakhir" (user wording, Q4).
 - A5 (for the start bundle): Access and Project tickets have no approval. The IT Admin reject (T5) is the only check. Source: user Q11.
 
 **Files that `ARC` must change outside this module:** `docs/product-context.md`, `docs/prd/README.md` (Delivery slices and the feature rows), `docs/modules/README.md`, and the FRM-IT-03 scope that leaves (items 1 to 3 above).

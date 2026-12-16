@@ -13,14 +13,14 @@ are ISO 8601 UTC (`apps/api/docs/CONVENTIONS.md`).
 
 ## Endpoints
 
-The key names `ticketing:role:*` are a default (D1 pending): a different answer renames them here and in the catalog, and changes nothing else. See README → SOP decisions.
+The key names `ticketing:role:*` are decided (Q13). See README → SOP decisions.
 
 | Method | Path | Purpose | Permission | Success | Errors | ACs | Status |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/app/me` | Session identity. Adds `role` (`requester`, `it_staff`, `it_admin`, or `null` when no role key). Consumer: Dashboard role line, the shell guard (Akses Ditolak), the menu (`ui.md` → Dashboard) | session only (authenticated-only exception of S01; S05 own session) | 200 | 401 | AC1-AC7, AC22, AC24 | planned (changed) |
 | GET | `/api/app/departments` | List departments, paged. Consumer: Department list (`ui.md` → Search, Table toolbar, Pager) | `ticketing:role:it-admin` | 200 | 401, 403, 422 | AC12, AC13, AC18, AC25, AC30 | planned |
 | PATCH | `/api/app/departments/:slug` | Set the display name of one department. Consumer: Ubah Nama dialog (`ui.md` → Simpan). Writes the activity log (`UPDATE`) | `ticketing:role:it-admin` | 200 | 401, 403, 404, 422 | AC13, AC14, AC25, AC30 | planned |
-| GET | `/api/app/persons` | Person directory, paged. Filter `it_staff=true` gives the IT Staff list of BR7. No S1 screen: external consumer is the IT Staff picker of S5 and the S2 and S5 lookups; S1 tests use it as the API-only path (`ui.md` → No person list screen) (default, D4 pending) | `ticketing:role:it-admin` | 200 | 401, 403, 422 | AC10, AC11, AC15, AC16, AC19, AC21, AC25, AB3 | planned |
+| GET | `/api/app/persons` | Person directory, paged. Filter `it_staff=true` gives the IT Staff list of BR7. No S1 screen: external consumer is the IT Staff picker of S5 and the S2 and S5 lookups; S1 tests use it as the API-only path (`ui.md` → No person list screen) (Q15) | `ticketing:role:it-admin` | 200 | 401, 403, 422 | AC10, AC11, AC15, AC16, AC19, AC21, AC25, AB3 | planned |
 
 Not in S1: any endpoint for a category (BR18; AC26 reads the table in a migration test), any
 create or delete of a department (BR8; ERP creates the row indirectly at login), any write of a
@@ -45,7 +45,7 @@ logout change the directory, and their routes keep their contract (`docs/modules
 | `GET /departments` | `page`, `take` | page ≥ 1; take 1-100 (`zQueryNumber`) | 1, 20 |
 | `GET /persons` | `search` | text, max 100; matches `name` and `email` | empty |
 | `GET /persons` | `department` | a department `slug` (max 100) | none |
-| `GET /persons` | `it_staff` | `zQueryBool`. `true`: persons with `holds_it_staff_key` and `access_ended_at` null (BR7, A1) | `false` (all persons) |
+| `GET /persons` | `it_staff` | `zQueryBool`. `true`: persons with `holds_it_staff_key` at the last login (BR7, A1). No other hide rule (Q12) | `false` (all persons) |
 | `GET /persons` | `page`, `take` | page ≥ 1; take 1-100 | 1, 20 |
 
 - A query schema is strict. An unknown parameter gives 422.
@@ -55,7 +55,7 @@ logout change the directory, and their routes keep their contract (`docs/modules
   the URL. The response is `PaginatedResponse<T, Q>` (D10).
 - Each department item names: `id`, `slug`, `display_name` (nullable), `created_at`.
 - Each person item names: `id`, `name`, `email`, `position`, `role` (derived), `department`
-  (`slug` and `display_name`, or `null`), `last_login_at`, `access_ended_at` (nullable). It never
+  (`slug` and `display_name`, or `null`), `last_login_at`. It never
   names `sub`, a permission list, or a token (H04, BSEC004).
 
 ## Error cases
