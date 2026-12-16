@@ -33,6 +33,27 @@
       "depends_on": [
         "ticketing:integration:read"
       ]
+    },
+    {
+      "key": "ticketing:role:requester",
+      "description": "Peran Pemohon: membuat dan memantau tiket sendiri",
+      "group": "Peran",
+      "level": "manage",
+      "depends_on": []
+    },
+    {
+      "key": "ticketing:role:it-staff",
+      "description": "Peran Staf IT: mengerjakan tiket yang ditugaskan",
+      "group": "Peran",
+      "level": "manage",
+      "depends_on": []
+    },
+    {
+      "key": "ticketing:role:it-admin",
+      "description": "Peran Admin IT: menilai, menugaskan, dan memantau semua tiket, serta mengubah pengaturan",
+      "group": "Peran",
+      "level": "full",
+      "depends_on": []
     }
   ]
 }

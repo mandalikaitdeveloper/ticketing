@@ -1,0 +1,181 @@
+# Department — UI
+
+Design rules: `docs/DESIGN.md`. Technical files: [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Feature code: `apps/web/src/features/department/` (provisional). Routes: `apps/web/src/app/(application)/` (provisional). QA report (black box per AC): `docs/qa/2026-12-16-ticket-roles-department.md`.
+
+This file holds the SA requirements for the screens of slice S1: the Screen flow, the Elements, and the Permission matrix. `ARC` derives `api.md` from the endpoint cells and `data.md` from the data names. The README is the source of the rules (`BRn`) and the examples (`ACn`).
+
+Slice S1 has three screens and one dialog. It has no person list screen: see "No person list screen" below.
+
+## Screen flow
+
+Entry point for every role: the home page `/` after the ERP login. The IT Admin reaches the department list from the menu. A person without a role key enters the Akses Ditolak page (BR3).
+
+```mermaid
+flowchart LR
+  login["ERP login (SSO)"] -->|"a role key (BR1, BR2)"| home["/ Dashboard by role"]
+  login -->|"no role key (BR3)"| deny["Akses Ditolak page"]
+  deny -->|"Keluar"| out["/auth/signed-out"]
+  home -->|"user menu: Keluar"| out
+  home -->|"menu: Pengaturan → Departemen (IT Admin)"| list["/settings/departments"]
+  list -->|"Ubah Nama"| edit{{"Ubah Nama Departemen dialog"}}
+  edit -->|"Simpan"| list
+  edit -->|"Batal"| list
+```
+
+Roles: the Requester and the IT Staff use only `home`. The IT Admin (and an `is_system` account, BR14) uses `home` and `list`.
+
+## Screens
+
+| Route | Purpose | Read permission | Actions (permission) | Status |
+|---|---|---|---|---|
+| `/` (`app/(application)/index.tsx`, exists) | Dashboard greeting with the role of the person | session and one role key | – | planned |
+| Akses Ditolak page (the shell shows it; no own route) | Tell a person without a role key to ask the ERP admin | session | Keluar (session) | planned |
+| `/settings/departments` (provisional) | Department list for the IT Admin | IT Admin key | Ubah Nama (IT Admin key) | planned |
+
+### No person list screen
+
+BR6, BR7, BR13, and BR16 need the person lists as data, not as a screen. The consumers are the IT Staff picker of the assignment dialog (S5) and the person name on a ticket (S2). Those slices build the screens. S1 tests the lists through the API: AC10, AC11, AC15, AC16, AC19, AC21, and AC25 use "requests the list". The date of the last login (`last_login_at`) appears when S5 shows the picker (Q12). Decision of `SA`: no BR or AC needs a person screen in S1, so none is written. `ARC` can add one if the plan needs it for QA.
+
+### Menu (the sidebar, BR19)
+
+The S1 menu shows only screens that exist (user, Q10). The foundation entries keep their own keys.
+
+| Entry | Shown to | Permission | AC |
+|---|---|---|---|
+| Dashboard | every person with a role | session and one role key | AC1, AC2, AC3, AC28 |
+| Pengaturan → Departemen | IT Admin, and any `is_system` account: the `requirePerm` bypass passes the IT Admin key check (`apps/api/src/middleware/permission.ts:12`, BR14, Q2) | IT Admin key | AC3, AC22, AC28 |
+| Administrasi → Integrasi API, Log Aktivitas (exist) | persons with their foundation keys | `ticketing:integration:read`, `ticketing:activity-log:read` | – |
+| Tiket saya, Antrean saya, Penugasan tiket, Kalender IT, Dasbor IT | nobody in S1; they come with their slice | – | AC29 |
+
+## Elements
+
+### Dashboard `/` (one page, three role variants)
+
+Floorplan: initial page, as the existing dashboard (`docs/modules/auth/ui.md`). One greeting, no list, no card. Task: every person lands here after the login, many times a day. S1 shows a role greeting and no ticket data.
+
+```wireframe
+Sidebar @sidebar | Dashboard @primary
+Ringkasan @muted
+Selamat datang di Ticketing
+Anda masuk sebagai <peran> @muted
+```
+
+| Element | Data shown (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Title block | `brand.name`, today's date (client clock) | – (no data request) | session | AC1 |
+| Role line | the role of the person: "Pemohon", "Staf IT", or "Admin IT" | `GET /api/app/me` (exists; the answer gains `role`, see `api.md`) | session and one role key | AC1, AC2, AC3, AC4, AC5, AC22 |
+| Menu | per role (see "Menu") | – | per entry | AC28, AC29 |
+
+Rules for the role line: an account with `is_system` and no key shows "Admin IT" (BR14). The page shows no "Tiket saya" entry and no create-ticket control for the IT Staff and the IT Admin (BR20, AC23, AC29).
+
+### Akses Ditolak page
+
+Floorplan: message page (centered card, no sidebar, as `/auth/sso-error`). The shell shows it for a person who has a session but no role key (BR3). The person sees no menu.
+
+```wireframe
+Card: Akses Ditolak
+Akun Anda belum punya peran di Ticketing. Hubungi admin ERP untuk meminta izin. @muted
+Keluar @primary
+```
+
+| Element | Data shown (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Message | fixed text, no API data | – | session | AC6 |
+| Keluar | – | `POST /api/auth/logout` (exists) → browser to `end_session_url` | session | AC6 |
+
+### Department list `/settings/departments`
+
+Floorplan: list report. Task: the IT Admin gives a readable name to each department, a few times in total. The list has no create action: Ticketing creates a department at the first login of a person with a new ERP division slug (BR8). It has no delete action. The page has no primary action (DS-B01).
+
+```wireframe
+Sidebar @sidebar | Departemen @primary
+Ticketing membuat departemen otomatis dari divisi ERP. @muted
+Cari departemen
+Departemen (n) | Muat ulang @muted
+Table @table
+< 1 2 3 > @muted
+```
+
+| Element | Data shown (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Title and description | fixed text | – | IT Admin key | AC18 |
+| Search | `search` (the typed text) | filter → `GET /api/app/departments?search&page&take` | IT Admin key | AC13 |
+| Table toolbar | count of departments (`total`) | reload → `GET /api/app/departments` (same request) | IT Admin key | AC12 |
+| Row: Departemen (first data column, bold) | `display_name`, or the `slug` when no name is set; the `slug` below it when a name is set | – | IT Admin key | AC12, AC13 |
+| Row: Status | pill "Belum Diberi Nama" when `display_name` is empty | – | IT Admin key | AC13 |
+| Row: Ubah Nama (button, last column) | – | → Ubah Nama Departemen dialog | IT Admin key | AC13 |
+| Pager | `page`, `take`, `total` | – | IT Admin key | AC12 |
+
+The department list has no column for head or backup (BR12, AC18). Every row has one action, so the row uses a direct button, not a menu (DS-G04).
+
+### Ubah Nama Departemen (dialog)
+
+Dialog test (`frontend-design`): one field, one group, no line items, the user stays on the list. A dialog fits.
+
+```wireframe
+Ubah Nama Departemen
+Kode: <slug> @muted
+Nama Departemen
+Batal @muted | Simpan @primary
+```
+
+| Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Kode (read only) | `slug` | – | IT Admin key | AC13 |
+| Nama Departemen (input, required) | `display_name` (the current name; empty when none; maximum 100 characters) | – | IT Admin key | AC13, AC14 |
+| Simpan (primary) | `display_name` | `PATCH /api/app/departments/:slug` | IT Admin key | AC13, AC14, AC25, AC30 |
+| Batal | – | closes the dialog; changes nothing | IT Admin key | – |
+
+Focus starts in the Nama Departemen field. Closing the dialog changes nothing. The dialog has one primary action (DS-B01).
+
+## Permission matrix
+
+Roles come from `README.md` → Actors and permissions. The `is_system` column is an account with an `is_system` Jabatan (with or without keys). The `requirePerm` bypass passes every key check, so it reads and updates departments and reads persons exactly like the IT Admin (Q2, BR14). The Akses Ditolak column is a person with a session, no role key, and no `is_system`.
+
+| Action (permission) | Requester | IT Staff | IT Admin | `is_system` | No role key |
+|---|---|---|---|---|---|
+| open Dashboard (session and one role key, or `is_system`) | allow | allow | allow | allow | deny |
+| see the Akses Ditolak page (session, no role key, no `is_system`) | deny | deny | deny | deny | allow |
+| Keluar (session) | allow | allow | allow | allow | allow |
+| open the department list (IT Admin key) | deny | deny | allow | allow | deny |
+| change the display name of a department (IT Admin key) | deny | deny | allow | allow | deny |
+| read the person lists, API only (IT Admin key) | deny | deny | allow | allow | deny |
+| create a ticket (S2 note: no screen or endpoint in S1; the Requester key; S2 adds an explicit block for `is_system`) | allow in S2 | deny | deny | deny | deny |
+
+The web guard is a UX control. The backend `requirePerm` is the authority (BR21, AC30).
+
+## List loading mode (user decision, FD04)
+
+| Screen | Mode | Page size | `maxPages` (modes 2, 3) | `staleTime` | Decided |
+|---|---|---|---|---|---|
+| Department list | paged (list pages from the server) | 20 | – | 30 s | 2026-12-16, user (Q9) |
+
+Page size and `staleTime` are the template defaults. `ARC` or the plan can change them.
+
+## List state in the URL (FD04)
+
+| URL param | Control | Default |
+|---|---|---|
+| `search` | search input | empty |
+| `page` | pager | 1 |
+| `take` | page size | 20 |
+
+## Forms
+
+| Form | Fields (names) | Server errors mapped | Status |
+|---|---|---|---|
+| Ubah Nama Departemen | the display name of the department | 422 → the field, text "Nama Departemen wajib diisi."; 404 → toast "Departemen tidak ditemukan. Muat ulang daftar."; 403 → the standard 403 page | planned |
+
+Success: toast "Nama departemen disimpan". The dialog closes and the row shows the new name at once.
+
+## States
+
+| Screen | Loading | Empty | Error | No permission |
+|---|---|---|---|---|
+| Dashboard | none (the shell loads `/api/app/me`) | – | the shell error of `docs/modules/auth/ui.md` | – |
+| Akses Ditolak page | none | – | – | – |
+| Department list | `TableSkeleton` in the table region only | headline "Belum ada departemen"; text "Ticketing membuat departemen saat orang dari satu divisi ERP masuk untuk pertama kali."; no action | headline "Departemen tidak dapat dimuat"; action "Coba lagi" | the standard 403 page; the menu hides the entry |
+| Department list, search finds nothing | – | headline "Departemen tidak ditemukan"; text "Ubah pencarian." | – | – |
+| Ubah Nama dialog | Simpan shows "Menyimpan..." and is busy | – | field message (see Forms) | – |
+
+The loading and error states use the standard of `docs/DESIGN.md`. This module has no state that differs from it.

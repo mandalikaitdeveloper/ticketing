@@ -29,6 +29,16 @@ describe("ERP permission manifest", () => {
         })));
     });
 
+    test("lists exactly the 4 foundation keys and the 3 role keys, in the group Peran (AC17)", () => {
+        expect(manifest.permissions).toHaveLength(7);
+        const roles = manifest.permissions.filter((p) => p.group === "Peran");
+        expect(roles.map((p) => [p.key, p.level, p.depends_on])).toEqual([
+            ["ticketing:role:requester", "manage", []],
+            ["ticketing:role:it-staff", "manage", []],
+            ["ticketing:role:it-admin", "full", []],
+        ]);
+    });
+
     test("never lists the app access key, which ERP sets itself", () => {
         expect(manifest.permissions.some((p) => p.key.startsWith("sso:"))).toBe(false);
     });
