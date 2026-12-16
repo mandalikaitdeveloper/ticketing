@@ -175,7 +175,7 @@ sequenceDiagram
     else found
         A->>DB: insert the link row (person, file, expiry)
         A->>DB: COMMIT
-        A->>A: presign the GET (forced type, disposition, safe name)
+        A->>A: presign the GET (forced type, disposition, cache control, safe name)
         A-->>U: 201 url and expires_at, no-store
     end
 ```
@@ -185,8 +185,8 @@ Steps and decisions:
 1. The access check comes first. A person without the right, a missing file, and a deleted file give the same 404 and no link and no row (BR18, BR29, AC56, AB24).
 2. The check, the lock, and the link row run in one short transaction (D03, D14). The lock is `FOR SHARE` on the ticket row. A delete holds `FOR UPDATE` on the same row, so the two never run together. A delete that commits first makes the re-check find the file deleted: 404 and no row (AB19). A link transaction that commits first lets the delete wait, then the delete runs.
 3. The link row is written before the link is made (BR30; AWS "Auditing presigned URLs"). If the insert fails, no link leaves. The row holds no URL. The presign runs after the commit.
-4. The presign is local signing with no network call. The lifetime is `S3_PRESIGNED_TTL_SEC` (300 by default). The response type and the disposition come from the stored kind, never from a request value (BR19, AC58).
-5. A delete that commits after the link was issued cannot revoke the URL. The object is erased after that commit, and then S3 answers 404 on the URL (AC59). The residual window is the time between the delete commit and the object erase. If the erase fails, the scheduler retries, and the URL stays usable until it expires (accepted risk, AB19).
+4. The presign is local signing with no network call. The lifetime is `S3_PRESIGNED_TTL_SEC` (300 by default). The response type and the disposition come from the stored kind, never from a request value (BR19, AC58). The presign also sets `response-cache-control` to `private, no-store`, a GetObject response override like the two others (AWS, <https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html>). So the browser does not keep the object after the link expires `[Likely]`: the plan proves it with the test bucket.
+5. A delete reads as deleted at once and issues no new link. It cannot revoke a URL issued before it. The object is erased after that commit, and then S3 answers 404 on the URL (AC59). The residual window is the time between the delete commit and the object erase. If the erase fails, the scheduler retries, and the URL stays usable until it expires (accepted risk, AB19).
 6. The controller writes the activity log line (R002), which holds the ticket number and the file id and no URL. The answer carries `Cache-Control: no-store`. The link is a bearer token (ADR 0014).
 7. The viewer loads the link as an image `src`. This is a cross-origin image load and needs no bucket CORS `[Likely]`. AWS documents CORS for requests from page scripts, and the page does not name image loads. The plan proves it against the test bucket (AC60). The web app sets no CSP today (FS08), so no `img-src` rule blocks the S3 origin.
 

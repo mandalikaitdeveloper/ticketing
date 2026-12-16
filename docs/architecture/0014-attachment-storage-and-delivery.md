@@ -39,7 +39,7 @@ The choices below are the ones that S6 reuses and that a reviewer must not re-de
    `response-content-type` is `application/pdf`, `image/jpeg`, `image/png`, or `text/plain; charset=utf-8`.
    `response-content-disposition` is `inline` for `pdf`, `jpg`, and `png`, and `attachment` for `txt`. The
    header carries a safe file name: `filename*` in RFC 5987 form with an ASCII fallback, with the extension of
-   the kind (BR17, BR19). The answer has `Cache-Control: no-store`.
+   the kind (BR17, BR19). The link forces `response-cache-control` to `private, no-store` (AWS, GetObject, <https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html>), so the browser does not keep the object after the link expires. The answer has `Cache-Control: no-store`.
 6. **Every link is issued under a lock and recorded, and the link is not.** One short transaction locks the ticket row `FOR SHARE`, re-checks that the file is live, and writes the row. The presign runs after the commit. A delete holds `FOR UPDATE`, so the two never overlap. A table `ticket_attachment_links` takes one row for each issued
    link: the person, the file, the time, and the expiry. The row is written before the link is made. It holds
    no URL and no query string (BR30, BR21). The activity log keeps its own line without a URL. The activity log
@@ -66,12 +66,12 @@ Bucket requirements (an ops task, README → Open questions):
 
 - A presigned link is a bearer token. A person who holds it can use it until it expires, and nobody can revoke it.
   The window is `S3_PRESIGNED_TTL_SEC` seconds, and each issue is recorded (AB23).
-- A delete cannot revoke a link that was issued before it. The window runs from the delete commit to the object erase. When the erase fails, the link works until it expires, and the scheduler removes the object later (AB19, accepted).
+- After a delete the item reads as deleted at once and no new link is issued. The object leaves storage in the delete itself or, when that fails, through the cleanup job. A delete cannot revoke a link that was issued before it. The window runs from the delete commit to the object erase. When the erase fails, the link works until it expires, and the scheduler removes the object later (AB19, accepted).
 - The link log rows stay as long as the ticket. Tickets are never deleted (S2 A6), so S3 has no purge job.
 - The environment now needs five storage variables in every environment, also in tests. A test never calls the bucket:
   a service test replaces `s3.ts` with `spyOn` (T01). One QA case uses a real S3-type test bucket (AC55, AC59).
 - A crash between the first object and the commit leaves an object with no row. A daily sweep of the cleanup job lists the prefix and finds keys older than 1 day with no `ticket_attachments` row and no inventory row. It inserts a `storage_cleanup` row for each. A bucket lifecycle rule cannot do this, because live files share the prefix. The sweep pages with a continuation token saved in a Redis key, so the sweep needs a bounded number of runs for one cycle. Every key that exists for a whole cycle is checked in that cycle, and any orphan is checked within two cycles. The ops item is a `ListBucket` right on the prefix.
-- The inventory table `storage_cleanup` holds keys only. It is a work queue, and a row leaves when the object is gone.
+- The inventory table `storage_cleanup` holds keys only, never a link. A key alone grants no access, because the bucket is private and a request needs a signature. It is a work queue, and a row leaves when the object is gone.
 - The create request of S2 becomes multipart. This is a breaking change of the S2 contract (H06). The plan of S3
   updates the S2 callers in the same slice (`docs/modules/ticket/reply/api.md` → Contract changes).
 - S6 reuses the helpers, the table, the link flow, and the cleanup job. S6 adds the sender role and the replies of IT. It
@@ -85,6 +85,6 @@ Bucket requirements (an ops task, README → Open questions):
 - A virus scan becomes a requirement (A2). It adds a scan step between the checks and the objects.
 - A proxy or CDN stands in front of the files. Then TXT and the other kinds can carry `nosniff` and a CSP, and a
   longer lifetime or a cookie-based link can replace the bearer link.
-- `Bun.S3Client.presign()` cannot set `inline` or the forced type. The plan proves both against a real bucket before the build ends.
+- `Bun.S3Client.presign()` cannot set `inline`, the forced type, or `response-cache-control`. The plan proves both against a real bucket before the build ends.
 - A new kind (for example WebP or CSV) is added. HTML, SVG, and any scriptable type stay out, or become `attachment` only.
 - A second bucket or a second prefix is needed. Then the helper takes the prefix as a parameter.

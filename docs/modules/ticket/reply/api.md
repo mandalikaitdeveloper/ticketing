@@ -51,7 +51,7 @@ The link route is a `POST` and not a `GET`, for three reasons. It creates a reco
 - `version` and `idempotency_key` are required where the table names them (BR10, BR11). A delete takes no key: a repeated delete is a no-op (A12).
 - The part `files` holds at most 3 files (BR14). The size limit of one file is 5,242,880 bytes (BR15). Both limits are constants in `@ticketing/shared`, and the web imports them (FT02).
 - Every answer is a DTO mapped from rows (H04). It never names `object_key`, `request_hash`, `idempotency_key`, `sender_id`, or `ticket_number` of a row, and it never names a link record.
-- The link answer carries `Cache-Control: no-store`.
+- The link answer carries `Cache-Control: no-store`. The link itself forces the S3 response headers `response-content-type`, `response-content-disposition`, and `response-cache-control` (`private, no-store`). Source: AWS, GetObject, <https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html>.
 - A file name in an answer is the cleaned name (BR17). The web shows it as text.
 - The shared schemas follow H01. The plan names the files and exports at the contract lock.
 
