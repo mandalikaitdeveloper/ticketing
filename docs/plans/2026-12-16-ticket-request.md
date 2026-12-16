@@ -164,3 +164,4 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | review PLAN r2 | – | codex:gpt-6-luna low | c2c1e37 | codex exec -s read-only | 0 | REVISE, 1 high 1 medium: F1 partly accepted (migration-test task first in be, T7/T8 swapped), F2 rejected (feature-plan SKILL.md:69-71) |
 | review PLAN r3 | – | codex:gpt-6-luna low | 3b3a94a | codex exec -s read-only | 0 | REVISE, 1 high rejected with flow §6.2 step 4 (docs/ai-development-flow.md:328-331) |
 | review PLAN r4 | – | codex:gpt-6-luna low | 173db23 | codex exec -s read-only | 0 | REVISE, 1 medium accepted as a clarification (T4 starts after the start bundle; T5 before it); r3 F1 rejection accepted by the reviewer |
+| review PLAN r5 | – | codex:gpt-6-luna low | f1b0de3 | codex exec -s read-only | 0 | REVISE at cap, 1 medium 1 low: F2 accepted (this row), F1 rejected (feature-plan SKILL.md:69-71); the start bundle re-asks the ARC executor |
