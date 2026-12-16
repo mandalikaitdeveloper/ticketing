@@ -140,8 +140,8 @@ Show these items to the user in the start bundle, together with the module docs,
 - Positions: SA=Mikael; ARC=Mikael; BE=Mikael; FE=Kujangga; QA=Ragel Listiyono
 - Run scope: the start bundle approves the whole plan and the mode. This run executes only the ARC contract tasks T4–T6 and stops at the contract hand-off (user, 2026-12-16: ARC for all slices first, BE and FE later). Each later track stays blocked until its PENDING executor is answered (flow §5 → Executor rule)
 - QA report: docs/qa/<date>-ticket-reply-attachment.md — black box AC1 to AC66, white box BR1 to BR30
-- Base commit: PENDING; Contract SHA: PENDING; Fork SHA: PENDING; Environment per track: PENDING
-
+- Base commit: 241703e; Contract SHA: bead0f3; Fork SHA: PENDING (the `be` and `fe` worktrees fork after the S1 and S2 tracks merge and a rebase, N1)
+- Environment per track: contract = dev DB `ticketing_ticket_reply_attachment_contract`, test DB `ticketing_ticket_reply_attachment_contract_test`; no Redis-flushing test (no empty `REDIS_DB` index, L105). `be` and `fe`: PENDING; `be` needs a Redis instance and a test bucket before its first test (N6, N7)
 ## GitHub
 
 - Milestone: #3 (https://github.com/mikaeladityan/ticketing/milestone/3)
@@ -187,3 +187,9 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | review PLAN r3 | – | codex:gpt-6-luna medium | b2b0a7b | codex exec -s read-only | 0 | APPROVED, no finding |
 | start bundle | – | user | 8fb2bae | start bundle (AskUserQuestion) | – | Approved: module docs, ADR, plan; mode 1; ARC executor claude:claude-sonnet-5-5 subagent; contract databases approved; lock order S2 → S3 → S5; be, fe, code reviewer, finish stay PENDING |
 | github-tracking | – | claude:claude-opus-5-5 | 8fb2bae | `gh.ts issue create` (docs #68); issue bodies edited; `issue tick` | 0 | Checklists in #14, #15, #16, #17, #18, #68; T1–T3 and T5 ticked |
+| readiness O3 | – | claude:claude-opus-5-5 | 241703e | `createdb` ×2; env files; `migrate deploy` dev+test; `prisma generate`; baseline `turbo typecheck` | 0; 1 | Contract DBs created with the user's approval. Baseline typecheck: the 2 S1 errors only |
+| T4 phase A | T4 | claude:claude-sonnet-5-5 | 241703e | `prisma validate`; `prisma format` | 0 | schema.prisma: 4 models, 3 enums, TicketChangeType +3; composite FK accepted; partial index declared (partialIndexes preview); checkpoint |
+| T4 migration | T4 | claude:claude-opus-5-5 | 241703e | `migrate diff --from-config-datasource --to-schema … --script` (L085) | 0 | `20261216151011_ticket_reply_attachment`: 3 enum values added, 4 tables, the partial index; no DROP, no S1/S2 table touched |
+| T4 | T4 | claude:claude-sonnet-5-5 | 241703e → bead0f3 | RED/GREEN shared tests; `migrate deploy` dev+test; `migrate status`; `prisma generate`; `migrate diff --exit-code`; shared gate; `check:parity`; `turbo typecheck`; `test:migration`; `check-commit-msg` | 1 → 0; 0; 0; 0; 0 (no drift); 0; 0; 1 (expected); 1 (expected); 0 | 9 hand CHECKs; shared tests RED (missing exports) → GREEN 47 pass; gate 159 pass; parity 0 error; typecheck: the 2 S1 errors only, web not reached; `test:migration` 3 `drp-baseline` fails (T8). Deviations: `setup.reset.test.ts` not run (no empty Redis index; T8); edits by script, not the Edit tool |
+| T4 check | T4 | claude:claude-opus-5-5 | bead0f3 | `shasum -a 256` vs `_prisma_migrations.checksum` (dev, test); `pg_constraint`; shared gate rerun | 0 | checksum `e31c1f69…` equal in both DBs; 9 CHECKs exist; gate 159 pass |
+| T6 hand-off | T6 | claude:claude-opus-5-5 | bead0f3 | – | – | Contract SHA bead0f3. Red items and first-task owners: S1 type errors `me.service.ts(21,5)`, `me.route.test.ts(26,32)` → S1 T7; `session.fixture.ts` → S1 T16; `drp-baseline.test.ts` 3 assertions → S1 T8, S2 T7, then S3 T8; the S2 create route, service, and tests (JSON → multipart) → S3 T7 and T18; S2 web fixtures typing `ResponseTicketDTO` → S3 T23. Next: BE (Mikael), FE (Kujangga), after the S1 and S2 tracks merge and a rebase (N1). S5 now rebases onto bead0f3 before its lock. ARC stops for S3 until the T22 and T33 hand-offs |
