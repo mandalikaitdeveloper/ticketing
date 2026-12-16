@@ -348,6 +348,25 @@ describe("no delete route and the activity log", () => {
         expect(updates[0]!.description).toContain("Printer baru");
     });
 
+    // S26, L139, E04: a control character in a name is refused with 422, so no log line can be forged and a NUL byte never reaches Postgres (it gave a 500).
+    test.each([["a newline", "Print\ner"], ["a NUL byte", "Prin\u0000ter"], ["a tab", "Print\ter"], ["DEL", "Printer\u007f"]])(
+        "S26: %s in the name gives 422 on name for the add and the update, and writes no row and no log",
+        async (_label, name) => {
+            const jaringan = await byName("Jaringan");
+
+            const add = await call("POST", "", tokens.admin, { name });
+            const update = await call("PATCH", `/${jaringan.id}`, tokens.admin, { name });
+
+            expect(add.status).toBe(422);
+            expect(await failedFieldOf(add)).toEqual(["name"]);
+            expect(update.status).toBe(422);
+            expect(await failedFieldOf(update)).toEqual(["name"]);
+            expect(await prisma.category.count()).toBe(5);
+            expect((await byName("Jaringan")).name).toBe("Jaringan");
+            expect(await prisma.loggingActivity.count({ where: { email: email("admin") } })).toBe(0);
+        },
+    );
+
     test("a refused request writes no log row", async () => {
         await call("POST", "", tokens.admin, { name: "jaringan" });
         await call("PATCH", `/${crypto.randomUUID()}`, tokens.admin, { name: "X" });

@@ -27,6 +27,8 @@ const call = (method: string, path = "", token?: string, body?: unknown) =>
     app.request(`${PATH}${path}`, { method, headers: headers(token), ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
 const dataOf = async (res: Response) => (await res.json()).data;
 const messageOf = async (res: Response) => JSON.stringify(await res.json());
+const failedFieldOf = async (res: Response): Promise<unknown[]> =>
+    ((await res.json()).details as { path: unknown[] }[]).map((issue) => issue.path[0]);
 const stored = async () =>
     (await prisma.holiday.findMany({ orderBy: { date: "asc" } })).map((row) => [row.date.toISOString().slice(0, 10), row.name]);
 const seed = (rows: [string, string][]) =>
@@ -285,6 +287,25 @@ describe("the activity log (AC23)", () => {
         expect(deleted).toHaveLength(1);
         expect(deleted[0]!.description).toContain(second);
     });
+
+    // S26, L139, E04: a control character in a name is refused with 422, so no log line can be forged and a NUL byte never reaches Postgres (it gave a 500).
+    test.each([["a newline", "Natal\n[FAKE] ADMIN"], ["a NUL byte", "Na\u0000tal"], ["a tab", "Hari\tNatal"], ["DEL", "Natal\u007f"]])(
+        "S26: %s in the name gives 422 on name for the add and the rename, and writes no row and no log",
+        async (_label, name) => {
+            const day = date(YEAR, "12", "25");
+            await seed([[date(YEAR, "12", "26"), "Boxing"]]);
+
+            const add = await call("POST", "", tokens.admin, { start_date: day, name });
+            const rename = await call("PATCH", `/${date(YEAR, "12", "26")}`, tokens.admin, { name });
+
+            expect(add.status).toBe(422);
+            expect(await failedFieldOf(add)).toEqual(["name"]);
+            expect(rename.status).toBe(422);
+            expect(await failedFieldOf(rename)).toEqual(["name"]);
+            expect(await stored()).toEqual([[date(YEAR, "12", "26"), "Boxing"]]);
+            expect(await prisma.loggingActivity.count({ where: { email: email("admin") } })).toBe(0);
+        },
+    );
 
     test("a refused request writes no log row", async () => {
         await call("POST", "", tokens.admin, { start_date: "2027-02-30", name: "X" });
