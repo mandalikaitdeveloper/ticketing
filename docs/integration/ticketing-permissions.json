@@ -1,0 +1,38 @@
+{
+  "format": 1,
+  "app": "ticketing",
+  "permissions": [
+    {
+      "key": "ticketing:activity-log:read",
+      "description": "Lihat log aktivitas",
+      "group": "Log Aktivitas",
+      "level": "view",
+      "depends_on": []
+    },
+    {
+      "key": "ticketing:activity-log:clean",
+      "description": "Bersihkan log aktivitas lama",
+      "group": "Log Aktivitas",
+      "level": "full",
+      "depends_on": [
+        "ticketing:activity-log:read"
+      ]
+    },
+    {
+      "key": "ticketing:integration:read",
+      "description": "Lihat client & API key integrasi",
+      "group": "Integrasi",
+      "level": "view",
+      "depends_on": []
+    },
+    {
+      "key": "ticketing:integration:manage",
+      "description": "Kelola client & API key integrasi",
+      "group": "Integrasi",
+      "level": "full",
+      "depends_on": [
+        "ticketing:integration:read"
+      ]
+    }
+  ]
+}

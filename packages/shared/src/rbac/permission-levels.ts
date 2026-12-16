@@ -23,10 +23,6 @@ export const PERMISSION_LEVELS = {
   "ticketing:activity-log:clean": "full",
   "ticketing:integration:read": "view",
   "ticketing:integration:manage": "full",
-  "ticketing:finished-goods:read": "view",
-  "ticketing:warehouse:read": "view",
-  "ticketing:outlet:read": "view",
-  "ticketing:fg-grouping:read": "view",
 } as const satisfies Record<PermissionKey, PermissionLevel>;
 
 export function permissionLevel(key: string): PermissionLevel {

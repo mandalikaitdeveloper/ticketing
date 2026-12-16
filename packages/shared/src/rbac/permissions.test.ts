@@ -2,72 +2,36 @@ import { expect, test } from "bun:test";
 import { PERMISSIONS, getAllPermissionKeys, getAllPermissions, isValidPermissionKey } from "./permissions.ts";
 import { permissionPrerequisites } from "./permission-dependencies.ts";
 
-const DRP_KEYS = [
+const TICKETING_KEYS = [
   "ticketing:activity-log:clean",
   "ticketing:activity-log:read",
-  "ticketing:fg-grouping:read",
-  "ticketing:finished-goods:read",
   "ticketing:integration:manage",
   "ticketing:integration:read",
-  "ticketing:outlet:read",
-  "ticketing:warehouse:read",
 ] as const;
 
-test("the catalog lists exactly the eight drp keys", () => {
-  expect([...getAllPermissionKeys()].sort()).toEqual([...DRP_KEYS]);
-  expect(getAllPermissions()).toContainEqual({
-    key: "ticketing:integration:read",
-    description: "Lihat client & API key integrasi",
-    module: "ticketing",
-  });
-  expect(getAllPermissions()).toContainEqual({
-    key: "ticketing:finished-goods:read",
-    description: "Lihat katalog barang jadi",
-    module: "ticketing",
-  });
+test("the catalog lists exactly the four ticketing keys of the kept foundation modules (ADR 0011 item 2)", () => {
+  expect([...getAllPermissionKeys()].sort()).toEqual([...TICKETING_KEYS]);
 });
 
-test("PERMISSIONS exposes the finished goods read key as a flat string leaf", () => {
-  expect(PERMISSIONS.ticketing.finishedGoodsRead).toBe("ticketing:finished-goods:read");
+test("every key has a group, because the ERP manifest requires one", () => {
+  expect(getAllPermissions()).toEqual([
+    { key: "ticketing:activity-log:read", description: "Lihat log aktivitas", module: "ticketing", group: "Log Aktivitas" },
+    { key: "ticketing:activity-log:clean", description: "Bersihkan log aktivitas lama", module: "ticketing", group: "Log Aktivitas" },
+    { key: "ticketing:integration:read", description: "Lihat client & API key integrasi", module: "ticketing", group: "Integrasi" },
+    { key: "ticketing:integration:manage", description: "Kelola client & API key integrasi", module: "ticketing", group: "Integrasi" },
+  ]);
 });
 
-test("PERMISSIONS exposes the warehouse read key as a flat string leaf", () => {
-  expect(PERMISSIONS.ticketing.warehouseRead).toBe("ticketing:warehouse:read");
-  expect(getAllPermissions()).toContainEqual({
-    key: "ticketing:warehouse:read",
-    description: "Lihat gudang",
-    module: "ticketing",
-  });
-});
-
-test("PERMISSIONS exposes the outlet read key as a flat string leaf", () => {
-  expect(PERMISSIONS.ticketing.outletRead).toBe("ticketing:outlet:read");
-  expect(getAllPermissions()).toContainEqual({
-    key: "ticketing:outlet:read",
-    description: "Lihat outlet",
-    module: "ticketing",
-  });
-});
-
-test("PERMISSIONS exposes the fg grouping read key as a flat string leaf", () => {
-  expect(PERMISSIONS.ticketing.fgGroupingRead).toBe("ticketing:fg-grouping:read");
-  expect(getAllPermissions()).toContainEqual({
-    key: "ticketing:fg-grouping:read",
-    description: "Lihat FG Grouping",
-    module: "ticketing",
-  });
-});
-
-test("PERMISSIONS exposes the four original keys as flat string leaves", () => {
+test("PERMISSIONS exposes the four keys as flat string leaves", () => {
   expect(PERMISSIONS.ticketing.activityLogRead).toBe("ticketing:activity-log:read");
   expect(PERMISSIONS.ticketing.activityLogClean).toBe("ticketing:activity-log:clean");
   expect(PERMISSIONS.ticketing.integrationRead).toBe("ticketing:integration:read");
   expect(PERMISSIONS.ticketing.integrationManage).toBe("ticketing:integration:manage");
 });
 
-test("isValidPermissionKey accepts the drp keys and rejects removed ERP keys", () => {
-  for (const key of DRP_KEYS) expect(isValidPermissionKey(key)).toBe(true);
-  for (const key of ["system:integration:read", "activity_log:read", "sso:drp:access", "user:read"]) {
+test("isValidPermissionKey accepts the ticketing keys and rejects removed and foreign keys", () => {
+  for (const key of TICKETING_KEYS) expect(isValidPermissionKey(key)).toBe(true);
+  for (const key of ["ticketing:warehouse:read", "ticketing:outlet:read", "system:integration:read", "activity_log:read", "sso:ticketing:access", "user:read"]) {
     expect(isValidPermissionKey(key)).toBe(false);
   }
 });

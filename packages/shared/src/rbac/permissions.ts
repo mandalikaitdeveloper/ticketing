@@ -1,15 +1,12 @@
 const CATALOG = {
   ticketing: {
-    activityLogRead: { key: "ticketing:activity-log:read", description: "Lihat log aktivitas" },
-    activityLogClean: { key: "ticketing:activity-log:clean", description: "Bersihkan log aktivitas lama" },
-    integrationRead: { key: "ticketing:integration:read", description: "Lihat client & API key integrasi" },
-    integrationManage: { key: "ticketing:integration:manage", description: "Kelola client & API key integrasi" },
-    finishedGoodsRead: { key: "ticketing:finished-goods:read", description: "Lihat katalog barang jadi" },
-    warehouseRead: { key: "ticketing:warehouse:read", description: "Lihat gudang" },
-    outletRead: { key: "ticketing:outlet:read", description: "Lihat outlet" },
-    fgGroupingRead: { key: "ticketing:fg-grouping:read", description: "Lihat FG Grouping" },
+    activityLogRead: { key: "ticketing:activity-log:read", description: "Lihat log aktivitas", group: "Log Aktivitas" },
+    activityLogClean: { key: "ticketing:activity-log:clean", description: "Bersihkan log aktivitas lama", group: "Log Aktivitas" },
+    integrationRead: { key: "ticketing:integration:read", description: "Lihat client & API key integrasi", group: "Integrasi" },
+    integrationManage: { key: "ticketing:integration:manage", description: "Kelola client & API key integrasi", group: "Integrasi" },
   },
-} as const satisfies Record<string, Record<string, { key: string; description: string; group?: string }>>;
+  // Every leaf has a group: the ERP permission manifest refuses a key without one (ADR 0011 item 2).
+} as const satisfies Record<string, Record<string, { key: string; description: string; group: string }>>;
 
 type Catalog = typeof CATALOG;
 
@@ -35,14 +32,9 @@ export type PermissionKey = {
   }[keyof Catalog[M]];
 }[keyof Catalog];
 
-export function getAllPermissions(): Array<{ key: string; description: string; module: string; group?: string }> {
+export function getAllPermissions(): Array<{ key: string; description: string; module: string; group: string }> {
   return Object.entries(CATALOG).flatMap(([module, leaves]) =>
-    Object.values(leaves).map((v) => ({
-      key: v.key,
-      description: v.description,
-      module,
-      ...("group" in v && v.group !== undefined ? { group: v.group as string } : {}),
-    })),
+    Object.values(leaves).map((v) => ({ key: v.key, description: v.description, module, group: v.group })),
   );
 }
 

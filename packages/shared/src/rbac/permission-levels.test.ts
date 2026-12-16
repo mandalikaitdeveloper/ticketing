@@ -23,14 +23,6 @@ describe("permission levels", () => {
     test("read keys are view; clean and manage keys are full", () => {
         expect(permissionLevel("ticketing:activity-log:read")).toBe("view");
         expect(permissionLevel("ticketing:integration:read")).toBe("view");
-        expect(permissionLevel("ticketing:finished-goods:read")).toBe("view");
-        expect(PERMISSION_LEVELS["ticketing:finished-goods:read" as keyof typeof PERMISSION_LEVELS]).toBe("view");
-        expect(permissionLevel("ticketing:warehouse:read")).toBe("view");
-        expect(PERMISSION_LEVELS["ticketing:warehouse:read" as keyof typeof PERMISSION_LEVELS]).toBe("view");
-        expect(permissionLevel("ticketing:outlet:read")).toBe("view");
-        expect(PERMISSION_LEVELS["ticketing:outlet:read" as keyof typeof PERMISSION_LEVELS]).toBe("view");
-        expect(permissionLevel("ticketing:fg-grouping:read")).toBe("view");
-        expect(PERMISSION_LEVELS["ticketing:fg-grouping:read" as keyof typeof PERMISSION_LEVELS]).toBe("view");
         expect(permissionLevel("ticketing:activity-log:clean")).toBe("full");
         expect(permissionLevel("ticketing:integration:manage")).toBe("full");
     });

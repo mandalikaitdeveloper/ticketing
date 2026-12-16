@@ -23,29 +23,6 @@ describe("permission dependencies", () => {
         expect(permissionPrerequisites("ticketing:integration:read")).toEqual([]);
     });
 
-    test("the finished goods read key has an empty dependency list and no dependents", () => {
-        expect(Object.keys(PERMISSION_PREREQUISITES)).toContain("ticketing:finished-goods:read");
-        expect(permissionPrerequisites("ticketing:finished-goods:read")).toEqual([]);
-        expect(permissionDependents("ticketing:finished-goods:read")).toEqual([]);
-    });
-
-    test("the warehouse read key has an empty dependency list and no dependents", () => {
-        expect(Object.keys(PERMISSION_PREREQUISITES)).toContain("ticketing:warehouse:read");
-        expect(permissionPrerequisites("ticketing:warehouse:read")).toEqual([]);
-        expect(permissionDependents("ticketing:warehouse:read")).toEqual([]);
-    });
-
-    test("the outlet read key has an empty dependency list and no dependents", () => {
-        expect(Object.keys(PERMISSION_PREREQUISITES)).toContain("ticketing:outlet:read");
-        expect(permissionPrerequisites("ticketing:outlet:read")).toEqual([]);
-        expect(permissionDependents("ticketing:outlet:read")).toEqual([]);
-    });
-
-    test("the fg grouping read key has an empty dependency list and no dependents", () => {
-        expect(Object.keys(PERMISSION_PREREQUISITES)).toContain("ticketing:fg-grouping:read");
-        expect(permissionPrerequisites("ticketing:fg-grouping:read")).toEqual([]);
-        expect(permissionDependents("ticketing:fg-grouping:read")).toEqual([]);
-    });
 
     test("dependents are the reverse of prerequisites", () => {
         expect(permissionDependents("ticketing:integration:read")).toEqual(["ticketing:integration:manage"]);
