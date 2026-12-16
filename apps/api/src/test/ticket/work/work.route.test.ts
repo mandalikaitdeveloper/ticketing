@@ -21,8 +21,9 @@ const emails = (who: Who) => `${PREFIX}${who}@test.local`;
 let category: Awaited<ReturnType<typeof seedCategory>>;
 let fake: FakeStorage;
 
-const PAST = new Date(Date.now() - 3 * 86_400_000);
-const FUTURE = new Date(Date.now() + 5 * 86_400_000);
+// Fixed dates (the route has no test clock): the grace period of `PAST` ended long ago, and `FUTURE` ends in 2099.
+const PAST = new Date("2020-01-08T03:00:00.000Z");
+const FUTURE = new Date("2099-01-08T03:00:00.000Z");
 
 const call = (method: string, path: string, token?: string, body?: unknown) =>
     app.request(`${BASE}${path}`, {
@@ -115,7 +116,7 @@ describe("GET /worklist (AC1, AC3, AC5)", () => {
         expect((await call("GET", "/worklist", tokens[who])).status).toBe(200);
     });
 
-    test.each(["?take=101", "?page=0", "?bogus=1", "?tab=nope", "?tab=to_close&status=resolved", "?tab=active&status=closed"])("AC5: %s gives 422", async (query) => {
+    test.each(["?take=10000", "?take=101", "?page=0", "?bogus=1", "?tab=nope", "?tab=to_close&status=resolved", "?tab=active&status=closed"])("AC5: %s gives 422", async (query) => {
         expect((await call("GET", `/worklist${query}`, tokens.s1)).status).toBe(422);
     });
 
@@ -296,6 +297,21 @@ describe("the three text endpoints (AC16, AC17, AC19, AC21, AC22, AC24, AC25)", 
         expect((await stored(ticket.number)).status).toBe("in_progress");
     });
 
+    test("AB8: an authority part on request-info and reopen gives 422, and no reply, no status change, no file", async () => {
+        const live = await assigned("s1");
+        const done = await resolved("s1", FUTURE);
+
+        for (const part of ["status", "sender_role", "kind", "resolved_at", "first_responded_at", "assignee_id", "target_at"]) {
+            const ask = await call("POST", `/${live.number}/request-info`, tokens.s1, form(3, "Teks", [], { [part]: "x" }));
+            const again = await call("POST", `/${done.number}/reopen`, tokens.rina, form(7, "Teks", [], { [part]: "x" }));
+            expect([part, ask.status, again.status]).toEqual([part, 422, 422]);
+        }
+        expect(await stored(live.number)).toMatchObject({ status: "in_progress", version: 3 });
+        expect(await stored(done.number)).toMatchObject({ status: "resolved", version: 7 });
+        expect(await prisma.ticketReply.count({ where: { ticket_number: { in: [live.number, done.number] } } })).toBe(0);
+        expect(fake.puts).toEqual([]);
+    });
+
     test("AC21, AC22: Rina reopens a resolved ticket (200); Dani gets 404; S1 and A1 get 403", async () => {
         const ticket = await resolved("s1", FUTURE);
 
@@ -399,12 +415,31 @@ describe("the reply post per sender (AC26, AC27, AC29, AC30, AC31)", () => {
         expect(after.target_at!.getTime()).toBeGreaterThan(target.getTime());
     });
 
+    test("AC32 to AC35 at the route: a wait of about 24 h from Friday 16.00 WIB gives Monday 16.00 WIB (the weekday of Asia/Jakarta)", async () => {
+        const friday = new Date("2099-01-02T16:00:00+07:00");
+        const waiting = await insertTicket(people.rina, category, {
+            assignee_id: people.s1.person.id, status: "waiting_requester", version: 4, target_at: friday, waiting_since: new Date(Date.now() - 86_400_000),
+        });
+
+        expect((await call("POST", `/${waiting.number}/replies`, tokens.rina, form(4, "Jawaban"))).status).toBe(201);
+
+        // The wait is 24 h plus the few milliseconds between the fixture and the request, so the target lands on Monday 16.00 plus that drift.
+        const monday = new Date("2099-01-05T16:00:00+07:00").getTime();
+        const moved = (await stored(waiting.number)).target_at!.getTime();
+        expect(moved).toBeGreaterThanOrEqual(monday);
+        expect(moved - monday).toBeLessThan(5 * 60_000);
+    });
+
     test("Eka, S2, and Dani get 404 on a reply to the ticket of S1 and Rina", async () => {
         const ticket = await assigned("s1");
 
         expect((await call("POST", `/${ticket.number}/replies`, tokens.s2, form(3))).status).toBe(404);
         expect((await call("POST", `/${ticket.number}/replies`, tokens.dani, form(3))).status).toBe(404);
         expect((await call("POST", `/${ticket.number}/replies`, tokens.eka, form(3))).status).toBe(404);
+        // A refused call leaves no reply, no version change, and no history row.
+        expect(await prisma.ticketReply.count({ where: { ticket_number: ticket.number } })).toBe(0);
+        expect((await stored(ticket.number)).version).toBe(3);
+        expect(await prisma.ticketChange.count({ where: { ticket_number: ticket.number, type: "replied" } })).toBe(0);
     });
 });
 
