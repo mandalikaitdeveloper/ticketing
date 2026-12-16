@@ -49,7 +49,14 @@ its hand-off.
 
 ## Record
 
-Bug only: the `bug-fix` report goes here at the end.
+Bug: CI job `workflow` fails `mergeResolutionFiles (real git)` with `Aborting commit due to empty commit message.` at `scripts/__tests__/check-positions.test.ts:613` (run `49745711820`)
+Root cause: the conflicting merge at `scripts/__tests__/check-positions.test.ts:610` ran without the git identity env; a runner has no identity, so the merge wrote no `MERGE_HEAD` or `MERGE_MSG` — evidence: reproduced with `user.useConfigOnly=true` (ledger T1 RED)
+Fix: one `gitEnv` constant for the `run` helper and the conflicting merge (`b45cbad`)
+Test: `mergeResolutionFiles (real git)` — failed before without an identity, passes after with and without one
+Verification: `test:scripts` 227 pass without and with the identity; `typecheck:scripts` exit 0; `check:security`: `security-quality: PASS (4 changed files, 0 security scope(s))`. The full CI runs on the PR
+Security: none — checked: test-only change, no production source, no secret, no network; the env values are fixed test literals
+Review: PENDING
+Related risks: none found; no other git spawn in `scripts/__tests__` or the skill tests lacks the identity (`git grep`)
 
 QA report: n/a — test-only change, no endpoint, screen, or form
 
