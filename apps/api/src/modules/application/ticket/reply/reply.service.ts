@@ -14,6 +14,7 @@ import {
 } from "../internal/attachment.shared.js";
 import { loadHolidayDates } from "../internal/holiday-window.shared.js";
 import { REPLY_SELECT, applyReplayRule, findReplyByKey, stateOfRow, toReplyItem } from "../internal/reply-record.shared.js";
+import { notifyTicketEvent } from "../notification/notification.service.js";
 import { TX_OPTIONS, readerScope, requirePerson, staleVersion, ticketNotFound } from "../ticket.service.js";
 import { actorKindsOf, replyRequestHash, transition, type SessionActor, type TicketState } from "../ticket.utils.js";
 import type {
@@ -314,6 +315,13 @@ export async function postReply(
                         after: { reply_id: created.id, attachments: uploaded.length },
                     },
             });
+            // S9: the Requester reply notifies the assignee, or every IT Admin when none is set (BR22). The IT reply event is S6 (T11).
+            if (role === "requester") {
+                await notifyTicketEvent(tx, {
+                    type: "requester_replied", ticket_number: number, version: nextVersion, actor_id: person.id, actor_role: "requester",
+                    requester_id: locked.requester_id, assignee_id: locked.assignee_id,
+                });
+            }
             const row = await tx.ticketReply.findUniqueOrThrow({ where: { id: created.id }, select: REPLY_SELECT });
             return { ...toReplyItem(row, person.id, answer ? { ...state, status: "in_progress" } : state, role), replayed: false };
         }, TX_OPTIONS);

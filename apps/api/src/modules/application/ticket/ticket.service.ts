@@ -18,6 +18,7 @@ import type {
 import {
     ATTACHMENT_SELECT, assertFileCount, attachmentRows, checkFiles, discardObjects, fileHashParts, storeFiles, toAttachmentItem, type UploadedFile,
 } from "./internal/attachment.shared.js";
+import { notifyTicketEvent } from "./notification/notification.service.js";
 import { actorKindsOf, allowedActions, createRequestHash, targetMark, transition, type ActorKind, type TicketState } from "./ticket.utils.js";
 
 export const TX_OPTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
@@ -559,6 +560,10 @@ export async function cancelTicket(sub: string, number: number, body: RequestTic
                 before: { status: current.status }, after: { status },
             },
         });
+        await notifyTicketEvent(tx, {
+            type: "ticket_cancelled", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: "requester",
+            requester_id: person.id, assignee_id: current.assignee_id,
+        });
         return toTicketDetail(updated, "requester");
     }, TX_OPTIONS);
 }
@@ -864,6 +869,10 @@ export async function createTicket(sub: string, body: RequestTicketCreateDTO, fi
             });
             await tx.ticketChange.create({
                 data: { ticket_number: ticket.number, type: "created", version: ticket.version, actor_id: person.id, after: { status: ticket.status } },
+            });
+            await notifyTicketEvent(tx, {
+                type: "ticket_created", ticket_number: ticket.number, version: ticket.version, actor_id: person.id, actor_role: "requester",
+                requester_id: person.id, assignee_id: null,
             });
             if (stored.length > 0) await tx.ticketAttachment.createMany({ data: attachmentRows(ticket.number, null, stored) });
             // One read after the writes, so the answer lists the files of this request (D09).

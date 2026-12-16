@@ -42,9 +42,8 @@ export function resolveRecipients(event: TicketEvent, itAdminIds: readonly strin
     if (rule.requester) candidates.push({ recipient_id: event.requester_id, audience: "requester" });
     const assigneeWanted = rule.assignee === "always" || (rule.assignee === "when_it_admin_acts" && event.actor_role === "it_admin");
     if (assigneeWanted && event.assignee_id !== null) candidates.push({ recipient_id: event.assignee_id, audience: "assignee" });
-    if (rule.previous_assignee && event.previous_assignee_id !== null) {
-        candidates.push({ recipient_id: event.previous_assignee_id, audience: "previous_assignee" });
-    }
+    const previous = event.previous_assignee_id ?? null;
+    if (rule.previous_assignee && previous !== null) candidates.push({ recipient_id: previous, audience: "previous_assignee" });
     if (needsItAdminSet(event)) for (const id of itAdminIds) candidates.push({ recipient_id: id, audience: "it_admin" });
 
     const seen = new Set<string>([event.actor_id]);

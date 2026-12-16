@@ -23,8 +23,8 @@ export type TicketEvent = {
     requester_id: string;
     /** The assignee after the change. */
     assignee_id: string | null;
-    /** The assignee before the change: reassign only. */
-    previous_assignee_id: string | null;
+    /** The assignee before the change: reassign only. Omitted for every other event. */
+    previous_assignee_id?: string | null;
 };
 
 export type ResolvedRecipient = { recipient_id: string; audience: NotificationAudienceDTO };
