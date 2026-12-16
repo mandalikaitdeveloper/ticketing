@@ -153,3 +153,5 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | review DESIGN r1 | – | codex:gpt-6-luna medium | 2959cae | codex exec -s read-only | 1 | no verdict: usage limit until 7 Jan 2027; not a round |
 | review DESIGN r1 | – | agy:gemini-4-neon-medium | 2959cae | agy --mode plan --sandbox | 0 | REVISE, 1 medium and 4 low, all accepted; fixed in d29a86b |
 | review DESIGN r2 | – | agy:gemini-4-neon-medium | d29a86b | agy --mode plan --sandbox | 0 | APPROVED, no finding (`docs/reviews/2026-12-16-ticket-dashboard-design-r2.md`) |
+| plan | – | claude:claude-opus-5-5 | d3254bc → c977799 | check:workflow; git diff --check | 0 | 27 tasks (T1–T27), notes N1–N13 |
+| self-review ARC | T5 | claude:claude-opus-5-5 | d3254bc → c977799 | feature-plan checklist | 0 | pass, 12 of 12 items; every AC of AC1 to AC32 and every BR of BR1 to BR19 maps to a Verification (L007); AB1–AB5, AB7–AB9 to tests, AB6 to QA; the 5 endpoints each have a ui.md consumer; L009, L014, L018, L024, L067, L085, L105, L111, L115, L120, L138, L148, L161 checked; N2 lists no broken caller |
