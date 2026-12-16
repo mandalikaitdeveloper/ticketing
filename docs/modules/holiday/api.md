@@ -77,5 +77,5 @@ No holiday route skips the global limiter (S15). An add writes at most 14 rows (
 
 | Date | Change | Breaking (H06) | Plan |
 |---|---|---|---|
-| 2026-12-16 | Add 4 endpoints under `/api/app/holidays`, their request and answer schemas in `packages/shared/src/holiday/`, the error codes `HOLIDAY_NOT_FOUND` and `HOLIDAY_DATE_TAKEN`, and the boundary helper `zCalendarDate` | no (additive) | planned (no plan yet) |
-| 2026-12-16 | `GET /tickets/:number/target-suggestion` (S5) skips holidays. Path, gate, and shape stay. `suggested_at` may now be null for a non-project ticket when no working day exists in the guard | no: the S5 answer already allows null, and the dialog treats null as "no proposal" | planned (no plan yet) |
+| 2026-12-16 | Add 4 endpoints under `/api/app/holidays`, their request and answer schemas in `packages/shared/src/holiday/`, the error codes `HOLIDAY_NOT_FOUND` and `HOLIDAY_DATE_TAKEN`, and the boundary helper `zCalendarDate` | no (additive) | planned (`docs/plans/2026-12-16-ticket-holiday-category.md`) |
+| 2026-12-16 | `GET /tickets/:number/target-suggestion` (S5) skips holidays. Path, gate, and shape stay. `suggested_at` may now be null for a non-project ticket when no working day exists in the guard | no: the S5 answer already allows null, and the dialog treats null as "no proposal" | planned (`docs/plans/2026-12-16-ticket-holiday-category.md`) |

@@ -1,9 +1,9 @@
 # Category
 
-Status: designed (slice S8, branch `feature/ticket-holiday-category`)
+Status: planned ([`docs/plans/2026-12-16-ticket-holiday-category.md`](../../plans/2026-12-16-ticket-holiday-category.md), approved 2026-12-16; slice S8)
 Owner modules: backend `apps/api/src/modules/application/category/`, contract `packages/shared/src/category/`, frontend `apps/web/src/features/category/` 
 Base path: `/api/app/categories` (web route `/category`). Design: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md)
-Plans: none yet
+Plans: [`2026-12-16-ticket-holiday-category`](../../plans/2026-12-16-ticket-holiday-category.md)
 Slice: S8 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-holiday-category`](https://github.com/mikaeladityan/ticketing/milestone/8)). The holidays of the same slice are in [`../holiday/README.md`](../holiday/README.md). The Ready stop covers both folders
 
 Rule IDs in this file (BR, AC, AB, A, Q) belong to this folder. "holiday Q8" names a question of the holiday folder. "S1 BR17" names a rule of `docs/modules/department/README.md`; "S2 A7" one of `docs/modules/ticket/README.md`; "S5 BR14" one of `docs/modules/ticket/assignment/README.md`.

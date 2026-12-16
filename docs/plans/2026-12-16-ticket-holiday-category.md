@@ -88,7 +88,7 @@ Notes (only decisions a skill template cannot show):
 
 | Track | Owner | Worktree / branch | May write | Must not write |
 |---|---|---|---|---|
-| contract | Mikael (`ARC`; executor PENDING) | `feature/ticket-holiday-category-arc` | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/`, `packages/shared/src/holiday/`, `packages/shared/src/category/`, `packages/shared/src/lib/boundary.ts` and `boundary.test.ts`, `apps/api/src/test/setup.ts`. No route (flow §6.2). `ARC` keeps these after the lock | `apps/web/`, the rest of `apps/api/src/` |
+| contract | Mikael (`ARC`; claude:claude-sonnet-5-5 subagent for T4, start bundle answer) | `feature/ticket-holiday-category-arc` | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/`, `packages/shared/src/holiday/`, `packages/shared/src/category/`, `packages/shared/src/lib/boundary.ts` and `boundary.test.ts`, `apps/api/src/test/setup.ts`. No route (flow §6.2). `ARC` keeps these after the lock | `apps/web/`, the rest of `apps/api/src/` |
 | be | Mikael (`BE`; executor PENDING) | `feature/ticket-holiday-category-be` | `apps/api/src/modules/application/holiday/`, `apps/api/src/modules/application/category/`, `apps/api/src/modules/application/ticket/ticket.service.ts` (suggestion only), `apps/api/src/test/holiday/`, `apps/api/src/test/category/`, `apps/api/src/test/ticket/ticket.suggestion.service.test.ts`, `apps/api/src/test/lib/working-time.test.ts`, `apps/api/src/test/lib/calendar-date.test.ts`, `apps/api/src/test/migration/`, `apps/api/src/test/setup.reset.test.ts`, `apps/api/docs/DATABASE.md`, `docs/reviews/2026-12-16-ticket-holiday-category-be-security.md`; backend wiring (§6.3): `apps/api/src/modules/application/app.routes.ts`, `apps/api/src/lib/working-time.ts`, `apps/api/src/lib/calendar-date.ts` | `apps/web/`, `packages/`, `apps/api/prisma/`, `apps/api/src/test/setup.ts` |
 | fe | Kujangga (`FE`; executor PENDING) | `feature/ticket-holiday-category-fe` | `apps/web/src/features/holiday/`, `apps/web/src/features/category/`, `apps/web/src/app/(application)/holiday/`, `apps/web/src/app/(application)/category/`, `apps/web/src/test/holiday/`, `apps/web/src/test/category/`, `apps/web/src/test/layout/`, `docs/reviews/2026-12-16-ticket-holiday-category-fe-security.md`; frontend wiring (§6.3): `apps/web/src/components/layout/sidebar.config.ts`, `apps/web/src/routeTree.gen.ts` | `apps/api/`, `packages/` |
 | docs | plan owner (`ARC`, Mikael) | `feature/s8-integration` (records branch from it), after the tracks merge | `docs/modules/holiday/`, `docs/modules/category/`, the module-level files of the Delta tables, `docs/product-context.md`, `docs/architecture/README.md`, `docs/prd/README.md`, `apps/api/docs/postman/ticketing.postman_collection.json`, the plan's ledger | `apps/*/src/`, `packages/` |
@@ -110,13 +110,13 @@ Show these items to the user in the start bundle, together with the module docs,
 
 ## Execution Context
 
-- Plan approved: PENDING
-- Execution mode: PENDING
+- Plan approved: user, 2026-12-16 (start bundle, flow §5): module docs `docs/modules/holiday/` and `docs/modules/category/`, ADR 0017, and this plan, with every ASSUMPTION row and the start bundle notes
+- Execution mode: 1 (Full execution), user choice at the start bundle. Run scope: the ARC contract tasks T4–T6, then stop at the T6 hand-off
 - Transport: inline
 - Orchestrator: none (this session runs the ARC work; the coordinator session only sequences the contract locks)
 - Doc author: SA = Mikael (claude:claude-opus-5-5, this session), ARC = Mikael (claude:claude-opus-5-5, this session)
 - Doc reviewer: codex:gpt-6-luna, effort medium, cap 5 (roster of the task brief; `.agents/prompt-review.md` rule 7 proposes high)
-- Main executor (contract, ARC): PENDING (asked at the start bundle)
+- Main executor (contract, ARC): Mikael (claude:claude-sonnet-5-5 subagent for T4), user answer at the start bundle 2026-12-16; T5 and T6 run in this session
 - Parallel executors: be = PENDING (BE holder Mikael); fe = PENDING (FE holder Kujangga)
 - Code reviewer: PENDING
 - Review cap: 5
@@ -126,12 +126,12 @@ Show these items to the user in the start bundle, together with the module docs,
 - Positions: SA=Mikael; ARC=Mikael; BE=Mikael; FE=Kujangga; QA=Ragel Listiyono
 - QA report: docs/qa/<YYYY-MM-DD>-ticket-holiday-category.md — black box holiday AC1 to AC23 and category AC1 to AC21, white box holiday BR1 to BR14 and category BR1 to BR11
 - Base commit: PENDING (the rebase of N1); Contract SHA: PENDING; Fork SHA: PENDING
-- Environment per track: contract = dev DB `ticketing_ticket_holiday_category_contract`, test DB `ticketing_ticket_holiday_category_contract_test` (PENDING the user's yes); no Redis-flushing test (L105). `be` and `fe`: PENDING; `be` needs a Redis instance before T7 (N11)
+- Environment per track: contract = dev DB `ticketing_ticket_holiday_category_contract`, test DB `ticketing_ticket_holiday_category_contract_test` (createdb approved by the user at the start bundle); no Redis-flushing test (L105). `be` and `fe`: PENDING; `be` needs a Redis instance before T7 (N11)
 
 ## GitHub
 
 - Milestone: #8 (https://github.com/mikaeladityan/ticketing/milestone/8)
-- Issues: #38 to #42, one per position (reused by title at plan approval); docs: PENDING (created at plan approval, T23–T24)
+- Issues: one per track, titled `ticket-holiday-category — <track>`: discovery #38 (T1–T3), contract #39 (T4–T6), be #40 (T7–T15), fe #41 (T16–T22), qa #42 (T25–T28), docs #79 (T23–T24). Bodies rewritten from the task table at plan approval
 - Branch cleanup: ask after merge (`delete_branch_on_merge` is off, `POLICY.md`)
 
 ## Ledger
@@ -150,3 +150,5 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | plan | – | claude:claude-opus-5-5 | 8be023d → (this commit) | design-board render ×2 | 0 | 28 tasks (T1–T28), notes N1–N14; boards `.design-board/ticket-holiday-category-holiday.html`, `-category.html` |
 | self-review ARC | T5 | claude:claude-opus-5-5 | 8be023d → (this commit) | feature-plan checklist | – | pass, 12 of 12 items; every AC of holiday AC1–AC23 and category AC1–AC21 maps to a Verification (L007); every endpoint has a consumer; L024, L055, L062, L085, L102, L105, L111, L115, L120, L121, L137, L148 checked; the red item of the lock in N2 |
 | review PLAN r1 | – | codex:gpt-6-luna medium | 527b456 | codex exec -s read-only | 0 | APPROVED, no finding |
+| start bundle | – | user | db88ed3 | start bundle (AskUserQuestion) | – | Approved: module docs, ADR 0017, plan; mode 1; ARC executor claude:claude-sonnet-5-5 subagent; contract databases approved; be, fe, code reviewer, finish stay PENDING |
+| github-tracking | – | claude:claude-opus-5-5 | db88ed3 | `gh.ts labels ensure`; `gh.ts issue create` (docs #79); issue bodies #38–#42 rewritten; `issue tick` | 0 | T1–T3 ticked in #38; T5 ticked in #39 |

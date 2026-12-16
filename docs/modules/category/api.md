@@ -62,5 +62,5 @@ No category route skips the global limiter (S15). The settings read costs at mos
 
 | Date | Change | Breaking (H06) | Plan |
 |---|---|---|---|
-| 2026-12-16 | Add 5 endpoints under `/api/app/categories`, their schemas in `packages/shared/src/category/`, and the four error codes | no (additive) | planned (no plan yet) |
-| 2026-12-16 | The S2 options read keeps its path, gate, and shape. Its rows now change at run time (active flag, order, name) | no | planned (no plan yet) |
+| 2026-12-16 | Add 5 endpoints under `/api/app/categories`, their schemas in `packages/shared/src/category/`, and the four error codes | no (additive) | planned (`docs/plans/2026-12-16-ticket-holiday-category.md`) |
+| 2026-12-16 | The S2 options read keeps its path, gate, and shape. Its rows now change at run time (active flag, order, name) | no | planned (`docs/plans/2026-12-16-ticket-holiday-category.md`) |
