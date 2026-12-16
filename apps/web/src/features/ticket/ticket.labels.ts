@@ -27,6 +27,22 @@ export const TICKET_CHANGE_LABELS: Record<TicketChangeTypeDTO, string> = {
     created: "Dibuat",
     edited: "Diubah",
     cancelled: "Dibatalkan",
+    replied: "Dibalas",
+    reply_deleted: "Balasan dihapus",
+    attachment_deleted: "Lampiran dihapus",
+    assigned: "Ditugaskan",
+    reassigned: "Ditugaskan ulang",
+    rejected: "Ditolak",
+    reclassified: "Jenis atau kategori diubah",
+    reprioritized: "Prioritas atau target diubah",
+    started: "Mulai diproses",
+    info_requested: "Informasi diminta",
+    answered: "Informasi diterima",
+    resolved: "Selesai",
+    reopened: "Dibuka kembali",
+    closed: "Ditutup",
+    priority_dropped: "Prioritas turun otomatis",
+    closed_no_response: "Ditutup tanpa tanggapan",
 };
 
 export const ticketNumber = (number: number) => `TKT-${number}`;

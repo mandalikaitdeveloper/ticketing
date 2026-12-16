@@ -62,7 +62,7 @@ export function TicketHistory({ number, page, onPageChange }: { number: number; 
                         <TableBody>{data.items.map((change) => (
                             <TableRow key={change.version}>
                                 <TableCell className="whitespace-normal"><span className="font-medium">{TICKET_CHANGE_LABELS[change.type]}</span><ChangedFields change={change} /></TableCell>
-                                <TableCell className="whitespace-normal">{change.actor.name}</TableCell>
+                                <TableCell className="whitespace-normal">{change.actor?.name ?? "Sistem"}</TableCell>
                                 <TableCell className="whitespace-normal">{ParseDate(change.created_at)}</TableCell>
                             </TableRow>
                         ))}</TableBody>

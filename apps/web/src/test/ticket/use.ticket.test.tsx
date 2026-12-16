@@ -8,16 +8,12 @@ import type { ResponseTicketDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { TICKET_KEY, ticketQueries } from "@/features/ticket/ticket.queries";
 import * as service from "@/features/ticket/ticket.service";
 import { useActionTicketCancel, useFormTicketCreate, useFormTicketEdit, useTicketCreateKey } from "@/features/ticket/use.ticket";
+import { makeTicket } from "./ticket.fixture";
 
 vi.mock("@/features/ticket/ticket.service", () => ({ create: vi.fn(), edit: vi.fn(), cancel: vi.fn() }));
 afterEach(() => vi.resetAllMocks());
 
-const queryTicket: ResponseTicketDTO = {
-    number: 12, title: "VPN", description: "Terputus", type: "incident", status: "new",
-    category: { id: "7fe500f9-e9fa-4e1a-8fa7-985bb6428df1", name: "Jaringan", is_active: true },
-    department: null, requester: { id: "person-1", name: "Rina" }, priority: null, target_at: null,
-    version: 1, allowed_actions: ["edit", "cancel"], created_at: new Date(), updated_at: new Date(),
-};
+const queryTicket = makeTicket({ number: 12, title: "VPN", description: "Terputus" });
 const body = { title: queryTicket.title, description: queryTicket.description, type: queryTicket.type, category_id: queryTicket.category.id };
 
 describe("ticket mutations and creation key", () => {

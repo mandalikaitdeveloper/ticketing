@@ -60,6 +60,18 @@ describe("ticket detail", () => {
         expect(screen.getByRole("link", { name: "Tiket Saya" }).getAttribute("href")).toBe("/ticket");
     });
 
+    it("shows an automatic history entry as Sistem", async () => {
+        vi.mocked(service.detail).mockResolvedValue(makeTicket());
+        vi.mocked(service.changes).mockResolvedValueOnce({
+            items: [{ type: "priority_dropped", version: 2, created_at: createdAt, before: { priority: "high" },
+                after: { priority: "medium" }, actor: null }],
+            total: 1, page: 1, take: 20, query: { page: 1, take: 20 },
+        });
+        setup();
+        expect(await screen.findByText("Sistem")).toBeTruthy();
+        expect(screen.getByText("Prioritas turun otomatis")).toBeTruthy();
+    });
+
     it("keeps an inactive current category and refreshes the detail after a stale edit", async () => {
         vi.mocked(service.detail).mockResolvedValueOnce(makeTicket({
             category: { ...category, is_active: false },
