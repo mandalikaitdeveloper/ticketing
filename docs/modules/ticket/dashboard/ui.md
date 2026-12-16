@@ -2,7 +2,7 @@
 
 Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Feature code: `apps/web/src/features/ticket/dashboard/` (provisional). Route: `apps/web/src/app/(application)/ticket/dashboard.tsx` (provisional). QA report (black box per AC): `docs/qa/2026-12-16-ticket-dashboard-cards.md` (provisional).
 
-This file holds the SA requirements for the screen of slice S12: the Screen flow, the Elements, and the Permission matrix. `ARC` fills the endpoint cells and derives [api.md](api.md) from them. Data names are the names of the wire fields. `@ticketing/shared` is their source after the contract lock.
+This file holds the SA requirements for the screen of slice S12: the Screen flow, the Elements, and the Permission matrix. `ARC` filled the endpoint cells and derived [api.md](api.md) from them (2026-12-16). Data names are the names of the wire fields. `@ticketing/shared` is their source after the contract lock.
 
 Slice S12 has one new screen, "Dasbor IT", and no dialog. It changes no screen of S2, S3, or S5. The user chose the layout (D2) and the count rule of an early response (Q9) (README → Clarifications).
 
@@ -54,15 +54,15 @@ Data pukul 10.00 @muted
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Title block | fixed text "Dasbor IT" (`h1`) and "Keterlambatan dan beban kerja tim IT." | – | IT Admin | AC1 |
-| Muat Ulang (header, secondary) | – | reload all three cards → ARC | IT Admin | AC19 |
-| Tile Lewat Target (KPI) | label "LEWAT TARGET"; value: the count of late tickets (`count` of the late card); hint "Tiket Baru atau Diproses yang melewati target." | – (same request as the late list) | IT Admin | AC5, AC7, AC18 |
-| Tile Beban Kerja Staf (KPI) | label "BEBAN KERJA STAF"; value: "<n> tiket terbuka", the sum of `open_count` over all workload rows; hint "<m> Staf IT", the number of rows with `is_it_staff` true | – (same request as the workload list) | IT Admin | AC10 |
-| Tile Rata-rata Respons Pertama (KPI) | label "RATA-RATA RESPONS PERTAMA"; value: `average_minutes` as "<j> jam <m> menit" ("<m> menit" under one hour, "<j> jam" when the minutes are 0), or "Belum ada data" when `ticket_count` is 0; hint "Dari <ticket_count> tiket, 30 hari terakhir. Dihitung sejak penugasan pertama." | load → ARC | IT Admin | AC13 to AC17, AC26 |
-| List Lewat Target: title row | "Lewat Target" and "5 terlama" in muted text | load → ARC | IT Admin | AC7 |
+| Muat Ulang (header, secondary) | – | reload all three cards → `GET /api/app/tickets/dashboard/late`, `GET /api/app/tickets/dashboard/workload`, `GET /api/app/tickets/dashboard/first-response` (in parallel) | IT Admin | AC19 |
+| Tile Lewat Target (KPI) | label "LEWAT TARGET"; value: the count of late tickets (`count` of the late card); hint "Tiket Baru atau Diproses yang melewati target." | load → `GET /api/app/tickets/dashboard/late` | IT Admin | AC5, AC7, AC18 |
+| Tile Beban Kerja Staf (KPI) | label "BEBAN KERJA STAF"; value: "<n> tiket terbuka", the sum of `open_count` over all workload rows; hint "<m> Staf IT", the number of rows with `is_it_staff` true | load → `GET /api/app/tickets/dashboard/workload` | IT Admin | AC10 |
+| Tile Rata-rata Respons Pertama (KPI) | label "RATA-RATA RESPONS PERTAMA"; value: `average_minutes` as "<j> jam <m> menit" ("<m> menit" under one hour, "<j> jam" when the minutes are 0), or "Belum ada data" when `ticket_count` is 0; hint "Dari <ticket_count> tiket, 30 hari terakhir. Dihitung sejak penugasan pertama." | load → `GET /api/app/tickets/dashboard/first-response` | IT Admin | AC13 to AC17, AC26 |
+| List Lewat Target: title row | "Lewat Target" and "5 terlama" in muted text | – (same request as the tile Lewat Target) | IT Admin | AC7 |
 | List Lewat Target: row | `number` as `TKT-<number>` in bold with `title` below it (one line, truncated with CSS); `assignee` (`name`); `target_at` in Asia/Jakarta, for example "15 Jan 2027, 10.00"; `late_minutes` as "<d> hari <j> jam", "<j> jam", or "<m> menit" (BR5) | row click → `/ticket/$number` | IT Admin | AC7, AC9, AC22 |
 | List Lewat Target: empty | headline "Tidak ada tiket lewat target." and the text "Semua tiket Baru dan Diproses masih dalam target." | – | IT Admin | AC8 |
 | List Lewat Target: footer link "Lihat antrean" | – | → `/ticket/assignment?view=assigned` | IT Admin | – |
-| List Beban Kerja Staf: header | columns "Staf IT", "Terbuka", "Lewat Target" | load → ARC | IT Admin | AC10 |
+| List Beban Kerja Staf: header | columns "Staf IT", "Terbuka", "Lewat Target" | – (same request as the tile Beban Kerja Staf) | IT Admin | AC10 |
 | List Beban Kerja Staf: row | `person` (`name`); the mark "Bukan Staf IT lagi" (a muted `Badge`) when `is_it_staff` is false; `open_count`; `late_count` (shown in the destructive text color when above 0, with the number as text) | name click → `/ticket/assignment?view=assigned&assignee_id=<person.id>` | IT Admin | AC10, AC11, AC12 |
 | List Beban Kerja Staf: empty | headline "Belum ada Staf IT." and the text "Staf IT tampil setelah masuk ke Ticketing dengan izin Staf IT." | – | IT Admin | AC10 |
 | Data time (footer of each list and of the average tile) | `generated_at` of the card in Asia/Jakarta, "Data pukul 10.00" | – | IT Admin | AC19 |

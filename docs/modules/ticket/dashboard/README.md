@@ -1,9 +1,9 @@
 # Ticket dashboard cards
 
-Status: ready (2026-12-16); `ui.md` written by `SA`
-Owner modules: decided by `feature-design` (`ARC`). The contract lives in `packages/shared/src/ticket/`, as for S2, S3, and S5.
-Base path: decided by `feature-design`. Web path `/ticket/dashboard` (singular web paths, plural API paths)
-Decision record: ADR 0020 (planned by `feature-design`)
+Status: designed (2026-12-16)
+Owner modules: backend `apps/api/src/modules/application/ticket/dashboard/`, contract `packages/shared/src/ticket/dashboard/`, frontend `apps/web/src/features/ticket/dashboard/`
+Base path: `/api/app/tickets/dashboard` (web route `/ticket/dashboard`)
+Decision record: [ADR 0020](../../../architecture/0020-dashboard-read-model-and-late-predicate.md)
 Plans: none yet
 Slice: S12 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-dashboard-cards`](https://github.com/mikaeladityan/ticketing/milestone/12), issues #58 to #62)
 
@@ -200,6 +200,34 @@ Permissions and data about persons are in scope. Each row becomes one test.
 | AB7 | Gamed first response | An IT Staff sends a short first reply only to lower the average | The reply counts as S6 defines it. The history and the reply show it. S12 shows no per-staff average (A8) | BR8, BR9 | QA black box | assumption (A8) |
 | AB8 | Stored script | A ticket title or a person name holds HTML or script | The card shows it as text | BR4, BR6; S2 BR10 | UI test | planned |
 
+## SOP decisions
+
+Written by `ARC`, 2026-12-16. Each row names the rule ID of the choice.
+
+| Topic | Decision | Rule ID | Where |
+|---|---|---|---|
+| Delete strategy | None: S12 adds no data. The read models keep theirs (S2, S5) | D11 | [data.md](data.md) → Delete strategy |
+| Ownership scope | The IT Admin reads all tickets and persons. No department, requester, or tenant condition | S05, S09 | [flow.md](flow.md) → Access |
+| Route gate | The S5 IT Admin gate on the three reads; no `bodyLimit` (GET) | S01, OWASP API5 | [api.md](api.md) → Gate |
+| Permission keys | None added | S01, S1 BR11 | [api.md](api.md) → Gate |
+| One endpoint per card | Three GET routes instead of the FRM `GET /api/dashboard`. A later card (S7) is a new route; no strict answer grows | H06, L034 | ADR 0020 decision 2 |
+| Computed at the read | No counter, snapshot, or job | D08, D13 | ADR 0020 decision 1 |
+| Late predicate | `TICKET_LATE_STATUSES` in `@ticketing/shared` and `isTicketLate` in the ticket module; S6 reuses both | A02, AGENTS.md → Coding guidelines 3 | ADR 0020 decision 3 |
+| Clock | One `now` per request from the controller; `generated_at` in each answer; the web formats only | S10, FA01 | [flow.md](flow.md) → Time |
+| First assignment time | The earliest `assigned` history row; no `assigned_at` column | D13 | ADR 0020 decision 5 |
+| First response | The S6 column `first_responded_at`; S12 locks after S6 and checks it | H07 | [flow.md](flow.md) → Contract lock check |
+| Raw SQL | Tagged templates with `Prisma.join` for the status lists; one statement per read | D09, S22 | [flow.md](flow.md) → Reads |
+| Indexes | `tickets (status, target_at)`; `tickets (first_responded_at)` unless S6 has it; one `EXPLAIN` per read in the plan | D02 | [data.md](data.md) → Models |
+| Row bounds | Late: 5 rows and a count. Workload: one row per IT Staff and other assignee of an open ticket. First response: one row | D10, S22 | [api.md](api.md) → Order of rows |
+| Query input | A strict empty query schema; any parameter gives 422 | H02, AB2 | [api.md](api.md) → Request and answer shapes |
+| Answer minimization | Only the fields that the cards show; no email, `sub`, requester, description, or priority | H04, OWASP API3 | [api.md](api.md) → Request and answer shapes |
+| Activity log | None: the reads write nothing | R002 | [api.md](api.md) → Endpoints |
+| Rate limit | The global limiter only | S15 | [api.md](api.md) → Rate limit |
+| List mode | Fixed-size lists, no paging, recorded in `ui.md` | FD04 | [ui.md](ui.md) → List loading mode |
+| Contract compatibility | Additive: 3 endpoints, 4 schemas, 1 constant, 1 index migration | H06 | [api.md](api.md) → Contract changes |
+| Contract lock order | After the S6 lock (user Q1); the coordinator names the branch | H07 | [flow.md](flow.md) → Contract lock check |
+| Decision record | ADR 0020 | – | ADR 0020 |
+
 ## Delta to module-level docs
 
 The slice rule of the parallel run forbids edits outside this folder. The `ARC` records step applies each change below after S12 merges. Other slices may change the same sections: merge the deltas by hand.
@@ -210,8 +238,11 @@ The slice rule of the parallel run forbids edits outside this folder. The `ARC` 
 | 2 | `docs/modules/README.md` | Table row `ticket` | Add "dashboard cards for the IT Admin (S12)" and the link `ticket/dashboard/` |
 | 3 | `docs/modules/department/ui.md` | Menu (line 48) | "Dasbor IT" comes with S12 and holds the S12 cards. S7 adds its cards to the same page |
 | 4 | `docs/modules/navigation.md` | Sidebar table | Add the row "Dasbor IT", path `/ticket/dashboard`, gate IT Admin |
-| 5 | `docs/modules/ticket/assignment/data.md` | Reference check, row `tickets.assigned_at` and the index row | Record how S12 reads the first assignment and which index S12 adds (filled by `feature-design`) |
-| 6 | `docs/architecture/README.md` | ADR index | Add the row for ADR 0020 |
+| 5 | `docs/modules/ticket/assignment/data.md` | Reference check, row `tickets.assigned_at` and the index row | `assigned_at`: add "S12 reads the first assignment from the `assigned` history row (ADR 0020 decision 5)". Index row: add "S12 adds `(status, target_at)` (`dashboard/data.md`)" |
+| 7 | `docs/modules/ticket/data.md` | Models, row `Ticket` | Add the index `(status, target_at)`, and `(first_responded_at)` when S12 adds it |
+| 8 | `docs/modules/ticket/api.md` | Endpoints intro | Add one line: the dashboard reads of S12 live under `/api/app/tickets/dashboard` ([`dashboard/api.md`](dashboard/api.md)) and mount before `/:number` |
+| 9 | `apps/api/docs/DATABASE.md` | `tickets` indexes | Add the S12 indexes (the plan task of the records step) |
+| 6 | `docs/architecture/README.md` | ADR index | Add the row "0020 Dashboard read model and the late predicate" (Proposed, then Accepted at the start bundle) |
 
 The PRD row of S12 is in the write set of this branch: its scope gains "first response average (FRM-IT-03 §XVII, user Q1)" and its dependency gains "S6 contract lock".
 
@@ -299,6 +330,23 @@ Questions for `ARC` (design tasks, not user questions):
 3. Decide the late predicate so that S6 (the flag on the detail) and S12 use one definition.
 4. Decide the indexes for the late read and the 30-day read (S5 left `(status, target_at)` to the query that needs it).
 5. Record the dependency on the S6 first-response fact (BR9, A5) as a check at the contract lock.
+
+### ARC design note (2026-12-16, `ARC` Mikael, `feature-design` step 6 part B)
+
+Files: `api.md`, `data.md`, `flow.md`, `SOP decisions`, the `Delta to module-level docs` rows 5 to 9, this note, the endpoint cells of `ui.md`, and ADR 0020. The DESIGN review (step 7) and the plan are next.
+
+Approach: three small reads, one per card, computed at the request from the current rows with one server `now`. One late predicate that S6 shares. The first assignment comes from the S5 history, and the first response from the S6 column. One index migration.
+
+Self-review of part B, run on the files at this commit:
+
+- [x] Permission keys (none), delete strategy (none), and contract compatibility (additive) are decided (`SOP decisions`).
+- [x] The Consumer rule holds. Each of the three endpoints names its `ui.md` consumer. Every `ui.md` data name (`count`, `items`, `number`, `title`, `target_at`, `late_minutes`, `assignee`, `person`, `is_it_staff`, `open_count`, `late_count`, `average_minutes`, `ticket_count`, `generated_at`) has its source in [api.md](api.md).
+- [x] `SOP decisions` lists every choice with its rule ID.
+- [x] The design part of the `module-documentation` checklist: every file the change needs exists; each item has a status; no Zod fields or column types are copied; the Permission matrix has no empty cell; `data.md` has the `Normalization` table and the `Reference check`; the `Abuse cases` table exists.
+- [x] L137: no invariant is added, so no fixture or script can break.
+- [x] L062: the module docs name rules and contracts. The lock steps and the test list belong to the plan.
+
+Open items for the plan (not user questions): the S6 checks of [flow.md](flow.md) → Contract lock check at T4; one `EXPLAIN` per read; the agreement test of `isTicketLate` and the late SQL; the agreement test of `is_it_staff` and the S5 picker; the update of `apps/api/docs/DATABASE.md` and the Postman collection.
 
 ## Open questions
 
