@@ -9,7 +9,9 @@ import type {
     ResponseTicketCategoryListDTO, ResponseTicketChangeListDTO,
     ResponseTicketCreateDTO, ResponseTicketDTO, ResponseTicketListDTO,
 } from "./ticket.schema.js";
-import { assertFileCount, attachmentRows, checkFiles, discardObjects, fileHashParts, storeFiles, type UploadedFile } from "./internal/attachment.shared.js";
+import {
+    ATTACHMENT_SELECT, assertFileCount, attachmentRows, checkFiles, discardObjects, fileHashParts, storeFiles, toAttachmentItem, type UploadedFile,
+} from "./internal/attachment.shared.js";
 import { allowedActions, createRequestHash, transition } from "./ticket.utils.js";
 
 export const TX_OPTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
@@ -39,7 +41,7 @@ const DETAIL_SELECT = {
     // The files of the create request: no reply, at most 3 rows, in the order of the post (D09, D10). Never `object_key` (H04).
     attachments: {
         where: { reply_id: null },
-        select: { id: true, kind: true, original_name: true, size_bytes: true, created_at: true, deleted_at: true },
+        select: ATTACHMENT_SELECT,
         orderBy: { position: "asc" },
     },
     created_at: true,
@@ -81,8 +83,9 @@ export function toTicketDetail(row: TicketDetailRow): ResponseTicketDTO {
         version: row.version,
         // S2 actions only (edit, cancel). Later slices add the actions of their endpoints.
         allowed_actions: allowedActions(row.status),
-        // T15 sets `removable` from the status, the item state, and the owner.
-        attachments: row.attachments.map((item) => ({ ...item, removable: false })),
+        // The detail is read by the requester of the ticket, the uploader of the create files (data.md → Data rules).
+        // A live file is removable while the validator allows `remove` for the status (BR25, BR27).
+        attachments: row.attachments.map((item) => toAttachmentItem(item, item.deleted_at === null && allowedActions(row.status).includes("remove"))),
         created_at: row.created_at,
         updated_at: row.updated_at,
     };

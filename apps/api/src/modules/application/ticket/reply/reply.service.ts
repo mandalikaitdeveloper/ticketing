@@ -4,13 +4,16 @@ import prisma from "../../../../config/prisma.js";
 import { ConflictError } from "../../../../lib/errors.js";
 import { decideReplay } from "../../../../lib/idempotency.js";
 import { isPrismaUniqueErrorOn } from "../../../../lib/prisma-errors.js";
+import { GetPagination } from "../../../../lib/utils/pagination.js";
 import {
     ATTACHMENT_SELECT, assertFileCount, attachmentRows, checkFiles, discardObjects, fileHashParts, storeFiles, toAttachmentItem,
     type UploadedFile,
 } from "../internal/attachment.shared.js";
 import { TX_OPTIONS, requirePerson, staleVersion, ticketNotFound } from "../ticket.service.js";
 import { allowedActions, replyRequestHash, transition } from "../ticket.utils.js";
-import type { RequestTicketReplyDTO, ResponseTicketReplyCreateDTO, ResponseTicketReplyDTO } from "./reply.schema.js";
+import type {
+    QueryTicketReplyDTO, RequestTicketReplyDTO, ResponseTicketReplyCreateDTO, ResponseTicketReplyDTO, ResponseTicketReplyListDTO,
+} from "./reply.schema.js";
 
 /**
  * The reply and its files (S3, flow.md). Every write is one `$transaction` of the S2 shape (ADR 0013 decision 2, N10):
@@ -78,6 +81,23 @@ async function lockOwnTicket(tx: Prisma.TransactionClient, number: number, reque
         SELECT version, status::text AS status FROM tickets WHERE number = ${number} AND requester_id = ${requesterId} FOR UPDATE`;
     if (!locked) throw ticketNotFound();
     return locked;
+}
+
+/**
+ * The thread of one own ticket, oldest first by the version of the post, 20 a page by default (flow.md, api.md → Query).
+ * The files of the page come with the replies in one more query (D09). A ticket of another person and a missing ticket
+ * give the same 404.
+ */
+export async function listReplies(sub: string, number: number, query: QueryTicketReplyDTO): Promise<ResponseTicketReplyListDTO> {
+    const person = await requirePerson(sub);
+    const ticket = await prisma.ticket.findFirst({ where: { number, requester_id: person.id }, select: { status: true } });
+    if (!ticket) throw ticketNotFound();
+    const { skip, take } = GetPagination(query.page, query.take);
+    const [rows, total] = await Promise.all([
+        prisma.ticketReply.findMany({ where: { ticket_number: number }, select: REPLY_SELECT, orderBy: { version: "asc" }, skip, take }),
+        prisma.ticketReply.count({ where: { ticket_number: number } }),
+    ]);
+    return { items: rows.map((row) => toReplyItem(row, person.id, ticket.status)), total, page: query.page, take, query };
 }
 
 /**

@@ -190,6 +190,31 @@ describe("getTicket", () => {
         expect(item?.deleted_at).toBeInstanceOf(Date);
     });
 
+    test.each([
+        ["new", ["edit", "cancel", "reply", "remove"]],
+        ["in_progress", ["remove"]],
+        ["waiting_requester", ["remove"]],
+        ["resolved", []], ["closed", []], ["rejected", []], ["cancelled", []],
+    ] as const)("allowed_actions of a %s ticket follows the validator (T11)", async (status, expected) => {
+        const ticket = await insertTicket(rina, category, { status, version: 2 });
+
+        expect((await getTicket(rina.sub, ticket.number)).allowed_actions).toEqual([...expected]);
+    });
+
+    test.each([
+        ["new", true], ["in_progress", true], ["waiting_requester", true],
+        ["resolved", false], ["closed", false], ["rejected", false], ["cancelled", false],
+    ] as const)("removable of a live create file in %s is %s; a deleted create file is never removable", async (status, expected) => {
+        const ticket = await insertTicket(rina, category, { status, version: 2 });
+        await insertAttachment(ticket, { position: 1 });
+        await insertAttachment(ticket, { position: 2, deleted: true });
+
+        const [live, gone] = (await getTicket(rina.sub, ticket.number)).attachments;
+
+        expect(live?.removable).toBe(expected);
+        expect(gone?.removable).toBe(false);
+    });
+
     test("a ticket with no file gives an empty list", async () => {
         const ticket = await insertTicket(rina, category);
 
