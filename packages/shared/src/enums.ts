@@ -13,6 +13,8 @@ export const TICKET_PRIORITY = ["high", "medium", "low"] as const;
 export const TICKET_CHANGE_TYPE = ["created", "edited", "cancelled", "replied", "reply_deleted", "attachment_deleted", "assigned", "reassigned", "rejected", "reclassified", "reprioritized"] as const;
 export const TICKET_ATTACHMENT_KIND = ["pdf", "jpg", "png", "txt"] as const;
 export const TICKET_SENDER_ROLE = ["requester", "it_staff", "it_admin"] as const;
+export const NOTIFICATION_TYPE = ["ticket_created", "ticket_cancelled", "ticket_rejected", "ticket_assigned", "ticket_reassigned", "work_started", "info_requested", "requester_replied", "it_replied", "target_missed", "ticket_resolved", "ticket_reopened", "ticket_closed"] as const;
+export const NOTIFICATION_AUDIENCE = ["requester", "assignee", "previous_assignee", "it_admin"] as const;
 
 export const IntegrationClientStatusEnumSchema = z.enum(INTEGRATION_CLIENT_STATUS);
 export const SsoSessionEndReasonEnumSchema = z.enum(SSO_SESSION_END_REASON);
@@ -23,6 +25,8 @@ export const TicketPriorityEnumSchema = z.enum(TICKET_PRIORITY);
 export const TicketChangeTypeEnumSchema = z.enum(TICKET_CHANGE_TYPE);
 export const TicketAttachmentKindEnumSchema = z.enum(TICKET_ATTACHMENT_KIND);
 export const TicketSenderRoleEnumSchema = z.enum(TICKET_SENDER_ROLE);
+export const NotificationTypeEnumSchema = z.enum(NOTIFICATION_TYPE);
+export const NotificationAudienceEnumSchema = z.enum(NOTIFICATION_AUDIENCE);
 
 export type IntegrationClientStatusDTO = z.infer<typeof IntegrationClientStatusEnumSchema>;
 export type SsoSessionEndReasonDTO = z.infer<typeof SsoSessionEndReasonEnumSchema>;
@@ -33,3 +37,5 @@ export type TicketPriorityDTO = z.infer<typeof TicketPriorityEnumSchema>;
 export type TicketChangeTypeDTO = z.infer<typeof TicketChangeTypeEnumSchema>;
 export type TicketAttachmentKindDTO = z.infer<typeof TicketAttachmentKindEnumSchema>;
 export type TicketSenderRoleDTO = z.infer<typeof TicketSenderRoleEnumSchema>;
+export type NotificationTypeDTO = z.infer<typeof NotificationTypeEnumSchema>;
+export type NotificationAudienceDTO = z.infer<typeof NotificationAudienceEnumSchema>;
