@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
-import { WORKING_TIME_ZONE, isWeekday, jakartaToday, proposeTarget, workingDayPredicate, type CalendarDay } from "../../lib/working-time.js";
+import {
+    WORKING_TIME_ZONE, addWorkingDays, isWeekday, jakartaToday, proposeTarget, shiftTarget, workingDayPredicate, type CalendarDay,
+} from "../../lib/working-time.js";
 
 // Every case passes a fixed `from`: no clock mock (ADR 0015). Asia/Jakarta is UTC+7 all year, so 10.00 WIB is 03.00Z.
 const wib = (iso: string): Date => new Date(`${iso}+07:00`);
@@ -181,5 +183,87 @@ describe("proposeTarget: input guard", () => {
 
     test("keeps the zone in one constant", () => {
         expect(WORKING_TIME_ZONE).toBe("Asia/Jakarta");
+    });
+});
+
+const holidays = (...dates: string[]) => workingDayPredicate(new Set(dates));
+
+describe("addWorkingDays (S6 T9, BR22)", () => {
+    test("AC51: Monday 11 Jan 2027 10.00 plus 5 working days gives Monday 18 Jan 10.00", () => {
+        expect(at(addWorkingDays(wib("2027-01-11T10:00:00"), 5))).toBe(at(wib("2027-01-18T10:00:00")));
+    });
+
+    test("AC52: Friday 15 Jan and Saturday 16 Jan 2027 both give Friday 22 Jan 10.00", () => {
+        expect(at(addWorkingDays(wib("2027-01-15T10:00:00"), 5))).toBe(at(wib("2027-01-22T10:00:00")));
+        expect(at(addWorkingDays(wib("2027-01-16T10:00:00"), 5))).toBe(at(wib("2027-01-22T10:00:00")));
+    });
+
+    test("AC54: Wednesday 13 Jan 10.00 gives Wednesday 20 Jan 10.00", () => {
+        expect(at(addWorkingDays(wib("2027-01-13T10:00:00"), 5))).toBe(at(wib("2027-01-20T10:00:00")));
+    });
+
+    test("AC53: with the holidays 24 and 25 Dec 2026, Wed 23 Dec 10.00 gives Fri 1 Jan 2027 10.00; with 1 Jan too, Mon 4 Jan 10.00", () => {
+        const from = wib("2026-12-23T10:00:00");
+
+        expect(at(addWorkingDays(from, 5, holidays("2026-12-24", "2026-12-25")))).toBe(at(wib("2027-01-01T10:00:00")));
+        expect(at(addWorkingDays(from, 5, holidays("2026-12-24", "2026-12-25", "2027-01-01")))).toBe(at(wib("2027-01-04T10:00:00")));
+    });
+
+    test("HK-05 shape: Monday 21 Dec 2026 with the holidays 24 and 25 Dec gives Wednesday 30 Dec 2026", () => {
+        expect(at(addWorkingDays(wib("2026-12-21T10:00:00"), 5, holidays("2026-12-24", "2026-12-25")))).toBe(at(wib("2026-12-30T10:00:00")));
+    });
+
+    test("the day of `from` in Asia/Jakarta decides: 15 Jan 2027 17.30 UTC is Saturday, so the count gives Friday 22 Jan 00.30 WIB", () => {
+        expect(at(addWorkingDays(new Date("2027-01-15T17:30:00Z"), 5))).toBe(at(wib("2027-01-22T00:30:00")));
+    });
+
+    test("a predicate that is never true throws after 366 steps", () => {
+        expect(() => addWorkingDays(wib("2027-01-11T10:00:00"), 5, () => false)).toThrow(Error);
+    });
+
+    test.each([0, -1, 1.5, Number.NaN])("throws RangeError for %p days", (days) => {
+        expect(() => addWorkingDays(wib("2027-01-11T10:00:00"), days)).toThrow(RangeError);
+    });
+
+    test("throws RangeError for an invalid date", () => {
+        expect(() => addWorkingDays(new Date("not a date"), 5)).toThrow(RangeError);
+    });
+});
+
+describe("shiftTarget (S6 T9, BR13)", () => {
+    const HOUR = 3_600_000;
+
+    test("AC32: Tuesday 12 Jan 18.00 plus 48 hours gives Thursday 14 Jan 18.00", () => {
+        expect(at(shiftTarget(wib("2027-01-12T18:00:00"), 48 * HOUR))).toBe(at(wib("2027-01-14T18:00:00")));
+    });
+
+    test("AC33: Friday 15 Jan 16.00 plus 24 hours gives Monday 18 Jan 16.00; with the holiday Monday 18 Jan it gives Tuesday 19 Jan 16.00", () => {
+        const target = wib("2027-01-15T16:00:00");
+
+        expect(at(shiftTarget(target, 24 * HOUR))).toBe(at(wib("2027-01-18T16:00:00")));
+        expect(at(shiftTarget(target, 24 * HOUR, holidays("2027-01-18")))).toBe(at(wib("2027-01-19T16:00:00")));
+    });
+
+    test("AC34: two shifts in a row: Thursday 21 Jan 10.00 plus 24 hours, then plus 72 hours, gives Monday 25 Jan 10.00", () => {
+        const first = shiftTarget(wib("2027-01-20T10:00:00"), 24 * HOUR);
+        expect(at(first)).toBe(at(wib("2027-01-21T10:00:00")));
+        expect(at(shiftTarget(first, 72 * HOUR))).toBe(at(wib("2027-01-25T10:00:00")));
+    });
+
+    test("AC35, AB18: Friday 15 Jan 00.30 WIB plus 24 hours gives Monday 18 Jan 00.30 (the weekday of Asia/Jakarta, not of UTC)", () => {
+        expect(at(shiftTarget(wib("2027-01-15T00:30:00"), 24 * HOUR))).toBe(at(wib("2027-01-18T00:30:00")));
+    });
+
+    test("a wait of zero keeps a target on a working day", () => {
+        expect(at(shiftTarget(wib("2027-01-12T18:00:00"), 0))).toBe(at(wib("2027-01-12T18:00:00")));
+    });
+
+    test.each([-1, Number.NaN, Number.POSITIVE_INFINITY])("throws RangeError for a wait of %p", (wait) => {
+        expect(() => shiftTarget(wib("2027-01-12T18:00:00"), wait)).toThrow(RangeError);
+    });
+
+    test("throws RangeError for an invalid target date, and Error for a predicate that is never true", () => {
+        expect(() => shiftTarget(new Date("not a date"), HOUR)).toThrow(RangeError);
+        expect(() => shiftTarget(wib("2027-01-12T18:00:00"), HOUR, () => false)).toThrow(Error);
     });
 });
