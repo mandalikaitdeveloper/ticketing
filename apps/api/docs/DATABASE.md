@@ -183,7 +183,9 @@ erDiagram
 `Category` (S1, changed by S8): `sort_order` defaults to 1 and has the CHECK `categories_sort_order_range`
 (`sort_order BETWEEN 1 AND 999`). The IT Admin adds, renames, orders, and deactivates categories (S8, `category`).
 
-This map lists the models of S1, S2, S3, S5, and S8. The tables of later slices (notifications)
+| `Notification` (`notifications`) | One bell notification for each recipient of each ticket event (S9). PK `id` is an `Int` identity and the order key. Unique `(recipient_id, dedupe_key)`. Three FKs (`recipient_id`, `staff_id` to `persons`, `ticket_number` to `tickets`), all `RESTRICT`. CHECKs `notifications_staff_by_type` and `notifications_read_after_seen`. S9 also adds the index `tickets (status, target_at)` | `ticket/notification` |
+
+This map lists the models of S1, S2, S3, S5, S8, and S9. The tables of later slices
 have no row here yet [Certain: `schema.prisma` holds them].
 `docs/modules/ticket/data.md` describes the ticket models.
 
@@ -198,6 +200,8 @@ have no row here yet [Certain: `schema.prisma` holds them].
 | `TicketType` | `incident`, `service`, `access`, `project` |
 | `TicketPriority` | `high`, `medium`, `low` |
 | `TicketChangeType` | `created`, `edited`, `cancelled`, `replied`, `reply_deleted`, `attachment_deleted`, `assigned`, `reassigned`, `rejected`, `reclassified`, `reprioritized`, `started`, `info_requested`, `answered`, `resolved`, `reopened`, `closed` (S6), and the values that later slices add |
+| `NotificationType` | `ticket_created`, `ticket_cancelled`, `ticket_rejected`, `ticket_assigned`, `ticket_reassigned`, `work_started`, `info_requested`, `requester_replied`, `it_replied`, `target_missed`, `ticket_resolved`, `ticket_reopened`, `ticket_closed` (S9), and the values that later slices add |
+| `NotificationAudience` | `requester`, `assignee`, `previous_assignee`, `it_admin` |
 | `TicketReplyKind` | `reply`, `question`, `solution`, `explanation` (S6) |
 | `TicketAttachmentKind` | `pdf`, `jpg`, `png`, `txt` |
 | `TicketSenderRole` | `requester`, `it_staff`, `it_admin` |

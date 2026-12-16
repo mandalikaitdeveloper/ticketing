@@ -34,6 +34,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
     await cleanupTickets(PREFIX);
+    await prisma.notification.deleteMany({ where: { ticket_number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
     await prisma.ticket.deleteMany({ where: { number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
 });
 
