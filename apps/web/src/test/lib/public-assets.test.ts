@@ -17,4 +17,11 @@ describe("public assets", () => {
 
         expect(host).toContain('new BroadcastChannel("ticketing-print:" + jobId)');
     });
+
+    it("tells the user to return to the Ticketing tab when the print job expires", () => {
+        const host = readFileSync(join(publicDir, "print-host.html"), "utf8");
+
+        expect(host).toContain("Tab Ticketing tidak merespons. Tutup tab ini, kembali ke Ticketing, lalu klik tombol cetak lagi.");
+        expect(host).not.toContain("ERP");
+    });
 });
