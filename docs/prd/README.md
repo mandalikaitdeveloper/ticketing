@@ -53,9 +53,8 @@ names are provisional until `feature-design` creates the module folder.
 | Platform | Integration clients and API keys; integration API auth (no resource route) | `integration-client` | qa | `QA` | DRP foundation copy (no module docs) |
 | Platform | Dashboard: greeting screen (V1 keeps the existing dashboard; V2 adds the Lewat target and Beban kerja staf cards) | `dashboard` | qa | `QA` | DRP foundation copy (no module docs) |
 | Service desk | V1. Tickets: create with type, category, and attachments; list and detail with history; replies with attachments; cancel; start, request info, resolve, reopen ("Masih bermasalah"), close; overdue mark | `ticket` | idea | `SA` | - |
-| Service desk | V1. Approval of access and project requests by the department head or the backup approver; IT Admin picks another approver | `approval` | idea | `SA` | - |
 | Service desk | V1. Assignment by the IT Admin: IT Staff, priority, and target time in one dialog; reassign; reject; change type and category | `ticket` | idea | `SA` | - |
-| Settings | V1. Departments: map the ERP division, set the head and the backup approver | `department` | idea | `SA` | - |
+| Settings | V1. Roles (Requester, IT Staff, IT Admin) from ERP keys; local person directory from login; departments, one per ERP division slug, display name set by IT Admin | `department` | ready | `ARC` | - ([`docs/modules/department/`](../modules/department/README.md)) |
 | Settings | V1. Default target hours per priority | `target-default` | idea | `SA` | - |
 | Settings | V1 list for the form; V2 add and deactivate. Categories | `category` | idea | `SA` | - |
 | Service desk | V2. Priority drop after 5 working days without an answer, reminder one working day before, close without answer | `ticket` | idea | `SA` | - |
@@ -76,11 +75,11 @@ regression (FRM-IT-03 §XXV).
 
 | Slice | Plan topic (milestone) | Scope (FRM-IT-03 features) | Transitions | Depends | Open decisions |
 |---|---|---|---|---|---|
-| S1 | `ticket-roles-department` ([#1](https://github.com/mikaeladityan/ticketing/milestone/1)) | Requester, IT Staff, and IT Admin keys and the manifest; user directory; departments from `erp_division` with head and backup approver (F-01, F-27); initial categories | – | – | D2 division to department |
-| S2 | `ticket-request` ([#2](https://github.com/mikaeladityan/ticketing/milestone/2)) | Create, list, detail with history, and cancel for Incident and Service tickets; status validator; optimistic version (F-02, F-03 without attachments, F-04, F-05, F-07) | T1, T4 | S1 | D10 list mode |
+| S1 | `ticket-roles-department` ([#1](https://github.com/mikaeladityan/ticketing/milestone/1)) | Requester, IT Staff, and IT Admin keys and the manifest; user directory; departments from `erp_division`, display name by IT Admin (F-01, F-27 without head and backup); initial categories | – | – | D2 division to department |
+| S2 | `ticket-request` ([#2](https://github.com/mikaeladityan/ticketing/milestone/2)) | Create, list, detail with history, and cancel for tickets of all four request types; status validator; optimistic version (F-02, F-03 without attachments, F-04, F-05, F-07) | T1 (all types → `new`), T4 | S1 | D10 list mode |
 | S3 | `ticket-reply-attachment` ([#3](https://github.com/mikaeladityan/ticketing/milestone/3)) | Replies with sender identity; attachments on create and reply (F-06, NF-04) | – | S2 | D8 storage location |
-| S4 | `ticket-approval` ([#4](https://github.com/mikaeladityan/ticketing/milestone/4)) | Access and Project requests; approval list; approve, reject with reason; IT Admin picks another approver (F-08, F-09) | T1, T2, T3, T4 | S1, S2 | Issue 8 approval deadline (may wait) |
-| S5 | `ticket-assignment` ([#5](https://github.com/mikaeladityan/ticketing/milestone/5)) | IT Admin queue; assign with staff, priority, and target; reassign; reject; change type, category, priority, target; default targets (F-10 to F-14, F-28) | T5, T6, T8, T16 | S4 | Issue 4 work hours, issue 9 Saturday, issue 7 type back to Incident |
+| S4 | `ticket-approval` ([#4](https://github.com/mikaeladityan/ticketing/milestone/4), closed) | Removed 2026-12-16: no approval step (user decision, `docs/modules/department/README.md` → Clarifications Q11). Access and Project tickets go straight to `new` | – | – | – |
+| S5 | `ticket-assignment` ([#5](https://github.com/mikaeladityan/ticketing/milestone/5)) | IT Admin queue; assign with staff, priority, and target; reassign; reject; change type, category, priority, target; default targets (F-10 to F-14, F-28) | T5, T6, T8 | S2 | Issue 4 work hours, issue 9 Saturday |
 | S6 | `ticket-work-close` ([#6](https://github.com/mikaeladityan/ticketing/milestone/6)) | IT Staff queue; start, ask info, requester reply, resolve, still broken, close; overdue and on-time flags; first response (F-15 to F-19) | T7, T9, T10, T12, T13, T14 | S3, S5 | Issue 3 grace period |
 | S7 | `ticket-dashboard` ([#7](https://github.com/mikaeladityan/ticketing/milestone/7)) | Follow-up counters in the menu; IT Admin dashboard numbers (F-22, F-25) | – | S6 | – |
 | S8 | `ticket-holiday-category` ([#8](https://github.com/mikaeladityan/ticketing/milestone/8)) | Holidays and the working-day calculator with holidays; category settings (F-29, F-30) | – | V1 release | – |
@@ -96,7 +95,7 @@ module README as BR and AC rows. Decisions (decided and open):
 - D1 (decided 2026-12-16, user): Ticketing keeps a local person table that each login updates.
   It holds name, email, ERP division, Jabatan, and permission keys. A person shows in the IT
   Staff list and the employee list only after the first login. No ERP change.
-- D2: the mapping of an ERP division to a department.
+- D2 (decided 2026-12-16, user): one department per ERP division slug, created at the first login; IT Admin sets the display name.
 - D8: the storage bucket for attachments.
 - D10: the list loading mode per screen (`AGENTS.md` → Open decisions).
 
