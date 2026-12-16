@@ -1,8 +1,8 @@
 # CI Workflow
 
 `.github/workflows/sop-gate.yml` (workflow name `SOP Gate`) is the only CI workflow. It runs on
-every push to `main`, on every ready pull request into `main`, and on every ready pull request
-into a slice integration branch `feature/s<N>-integration` (§Integration branches). A path filter decides which
+every push to `main` and on every ready pull request into `main`. It also runs on every ready
+pull request into a slice integration branch `feature/s<N>-integration` (§Integration branches). A path filter decides which
 heavy jobs a pull request needs. One aggregate job, `ci-ok`, is the check to read before a
 merge. This file describes the workflow as it is; change the workflow first, then this file.
 
@@ -40,6 +40,9 @@ decision 2026-12-16).
   red items until the first BE and FE tasks fix them (`docs/ai-development-flow.md` §6.2 step 4).
 - A later slice's integration branch starts from the earlier one. It keeps the earlier red items
   until the earlier slice's fixes are merged forward into it.
+- GitHub reads the workflow of a pull request from its merge commit, so an integration branch
+  needs this trigger in its own `sop-gate.yml`. After the trigger reaches `main`, merge `main`
+  into each existing integration branch once. A new integration branch starts from one that has it.
 - `POLICY.md` → Manual merge rule governs `main`. The final pull request of a slice needs a green
   `ci-ok`.
 
