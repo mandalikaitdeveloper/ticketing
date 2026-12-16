@@ -40,6 +40,7 @@ Worked examples (Asia/Jakarta, no holiday unless named):
 - On the test server the history and the bell show the database time, which differs from the test time. QA reads the moments in the detail.
 - A long outage of the worker drops a priority twice in two runs, without the skipped reminders (A1).
 - DevOps sets `DEPLOYMENT_STAGE` on every server before the release. A server in the production mode without it does not start.
+- Residual risk: the stage is the only signal of a test server (user D1). A production server that DevOps sets to the stage `test` and gives a test time starts with a shifted clock. Two wrong values are needed, and the start writes a warning line with the offset. A guard on `NODE_ENV=production` alone would also refuse the test server, which may run in the production mode.
 - The history answer allows `actor` null. A future reader of the history must handle it.
 
 ## Rejected options
