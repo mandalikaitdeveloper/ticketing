@@ -84,7 +84,7 @@ Replay comes before every status rule. A request whose key and hash match a stor
 
 Every S6 write is one transaction of the shape in ADR 0013 decision 2: lock the ticket row with `SELECT ... FOR UPDATE` (D14), run the checks, write the ticket with `version + 1` (D08), insert the entry and its file rows (text actions), insert one history row, commit. The activity log call comes after the commit (R002, R011). The text actions follow the S3 post sequence for the storage: the objects are put after the checks and before the transaction, and a failed transaction queues the objects for the S3 cleanup (ADR 0014).
 
-`first_responded_at` is set with a conditional write in the same statement (`COALESCE(first_responded_at, now)`), so a race cannot set it twice. `close_allowed_at` comes from `addWorkingDays(now, 5)` of `src/lib/working-time.ts` (ADR 0016).
+`first_responded_at` is set with a conditional write in the same statement (`COALESCE(first_responded_at, now)`), so a race cannot set it twice. `close_allowed_at` comes from `addWorkingDays(now, 5, workingDayPredicate(holidays))` of `src/lib/working-time.ts` (ADR 0016, ADR 0017). The service reads the holiday dates of a bounded window from the date of `now` (400 days, the window of ADR 0017) in one query before the lock, and builds the set.
 
 ```mermaid
 sequenceDiagram
@@ -111,7 +111,7 @@ sequenceDiagram
 The S3 reply post gets one branch. It runs only for a first post: a replay returned at step 3 before it. After the checks, when the sender is the Requester and the locked status is `waiting_requester`:
 
 1. `wait = now - waiting_since` (exact time).
-2. `target_at = shiftTarget(target_at, wait)` of `src/lib/working-time.ts`: add `wait`, then move a result on a non-working day of Asia/Jakarta to the next working day at the same time of day (BR13). The default predicate is Monday to Friday; S8 passes the holidays.
+2. `target_at = shiftTarget(target_at, wait)` of `src/lib/working-time.ts`: add `wait`, then move a result on a non-working day of Asia/Jakarta to the next working day at the same time of day (BR13). The predicate is `workingDayPredicate(holidays)` of ADR 0017, with the holiday dates of a 400-day window from the date of the raw result, read in one query before the lock (user Q8).
 3. The update sets the status `in_progress`, the new `target_at`, `waiting_since` null, and `version + 1`.
 4. The change row is `answered` with `before` `{ status, target_at }` and `after` `{ status, target_at, reply_id, attachments }`.
 
@@ -172,7 +172,9 @@ S6 has no queue and no job.
 
 | Name | Kind | Detail | Status |
 |---|---|---|---|
-| Working time | `src/lib/working-time.ts` | Adds `addWorkingDays(from, days, isWorkingDay?)` and `shiftTarget(target, waitMs, isWorkingDay?)` beside `proposeTarget`. The step "move to the next working day at the same time" is shared by `proposeTarget` and `shiftTarget` (ADR 0016) | planned |
+| Working time | `src/lib/working-time.ts` | Adds `addWorkingDays(from, days, isWorkingDay?)` and `shiftTarget(target, waitMs, isWorkingDay?)` beside `proposeTarget` and the S8 `workingDayPredicate`. The step "move to the next working day at the same time" is shared by `proposeTarget` and `shiftTarget` (ADR 0016). The resolve and the answer pass `workingDayPredicate(holidays)` (ADR 0017, user Q8) | planned |
+| Holiday read | table read inside the ticket services | One bounded read of `holidays` dates (400 days) per resolve and per answer, as the S5 proposal does (ADR 0017 decision 3). No import of the holiday service (A02) | planned |
+| Notifications | S9 (ADR 0018) | S9 T11 adds `notifyTicketEvent(tx, event)` to each S6 action after the S6 merge. S6 adds no call | planned (S9) |
 | Real-key check | middleware helper | `holdsItStaffKey(session)` | planned |
 | Storage | S3 module | The text actions reuse the S3 put, the cleanup queue, and the link flow (ADR 0014) | planned |
 | Sidebar and home redirect | web | "Antrean Saya" for a session with the IT Staff key; the IT Staff home redirect to `/ticket/worklist` | planned |
