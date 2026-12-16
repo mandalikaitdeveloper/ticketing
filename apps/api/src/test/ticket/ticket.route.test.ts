@@ -1,0 +1,421 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import app from "../../app.js";
+import prisma from "../../config/prisma.js";
+import { PERMISSIONS } from "../../lib/permissions.js";
+import {
+    ResponseTicketCategoryListSchema, ResponseTicketChangeListSchema, ResponseTicketCreateSchema, ResponseTicketListSchema,
+    ResponseTicketSchema,
+} from "../../modules/application/ticket/ticket.schema.js";
+import { createSessionToken } from "../helpers/session.js";
+import { cleanupTickets, createBody, createPerson, insertTicket, seedCategory, type TestPerson } from "./ticket.fixture.js";
+
+// Fixture prefix `trt-` (subs and emails): cleanup deletes only these rows.
+const PREFIX = "trt-";
+const BASE = "/api/app/tickets";
+
+type Who = "rina" | "dani" | "admin" | "staff" | "eka" | "z" | "norole" | "lost" | "ghost";
+const tokens = {} as Record<Who, string>;
+const emails = (who: Who) => `${PREFIX}${who}@test.local`;
+
+let rina: TestPerson;
+let dani: TestPerson;
+let category: Awaited<ReturnType<typeof seedCategory>>;
+
+const headers = (token?: string) => ({ ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json" });
+const call = (method: string, path: string, token?: string, body?: unknown) =>
+    app.request(`${BASE}${path}`, { method, headers: headers(token), ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+const dataOf = async (res: Response) => (await res.json()).data;
+const errorOf = async (res: Response) => res.json() as Promise<{ code: string; details?: { path: unknown[] }[] }>;
+
+beforeAll(async () => {
+    const make = async (who: Who, sub: string, options: Omit<NonNullable<Parameters<typeof createSessionToken>[0]>, "sub" | "email">) => {
+        tokens[who] = (await createSessionToken({ sub, email: emails(who), ...options })).accessToken;
+    };
+    // Requester accounts need a person row (the service reads it by sub). The others fail at the gate.
+    rina = await createPerson(PREFIX, "rina", { name: "Rina", departmentSlug: `${PREFIX}gudang` });
+    dani = await createPerson(PREFIX, "dani", { name: "Dani", departmentSlug: `${PREFIX}gudang` });
+    const lost = await createPerson(PREFIX, "lost", { name: "Lost" });
+    await make("rina", rina.sub, { permissions: [PERMISSIONS.ticketing.roleRequester] });
+    await make("dani", dani.sub, { permissions: [PERMISSIONS.ticketing.roleRequester] });
+    await make("admin", `${PREFIX}admin-sub`, { permissions: [PERMISSIONS.ticketing.roleItAdmin] });
+    await make("staff", `${PREFIX}staff-sub`, { permissions: [PERMISSIONS.ticketing.roleItStaff] });
+    await make("eka", `${PREFIX}eka-sub`, { permissions: [PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff] });
+    await make("z", `${PREFIX}z-sub`, { is_system: true, permissions: [] });
+    await make("norole", `${PREFIX}norole-sub`, { permissions: [PERMISSIONS.ticketing.activityLogRead] });
+    // A person that lost the Requester key in ERP: the person row and the tickets stay, the new session has no key (BR27).
+    await make("lost", lost.sub, { permissions: [] });
+    // A Requester key with no person row (a session from before the directory existed).
+    await make("ghost", `${PREFIX}ghost-sub`, { permissions: [PERMISSIONS.ticketing.roleRequester] });
+});
+
+beforeEach(async () => {
+    category = await seedCategory();
+});
+afterEach(async () => {
+    await prisma.ticketChange.deleteMany({ where: { ticket: { requester: { sub: { startsWith: PREFIX } } } } });
+    await prisma.ticket.deleteMany({ where: { requester: { sub: { startsWith: PREFIX } } } });
+    await prisma.loggingActivity.deleteMany({ where: { email: { startsWith: PREFIX } } });
+});
+afterAll(async () => {
+    await cleanupTickets(PREFIX);
+    await prisma.ssoSession.deleteMany({ where: { sub: { startsWith: PREFIX } } });
+});
+
+const REQUESTS = (number: number): [string, string, string, unknown?][] => [
+    ["list", "GET", ""],
+    ["create", "POST", "", createBody(category.id)],
+    ["categories", "GET", "/categories"],
+    ["detail", "GET", `/${number}`],
+    ["changes", "GET", `/${number}/changes`],
+    ["edit", "PATCH", `/${number}`, { title: "T", type: "incident", category_id: category.id, description: "D", version: 1 }],
+    ["cancel", "POST", `/${number}/cancel`, { version: 1 }],
+];
+
+describe("the gate of the 7 endpoints", () => {
+    test("AC4: 401 without a token on each endpoint", async () => {
+        const ticket = await insertTicket(rina, category);
+        for (const [, method, path, body] of REQUESTS(ticket.number)) {
+            expect((await call(method, path, undefined, body)).status).toBe(401);
+        }
+    });
+
+    test.each([
+        ["an IT Admin", "admin"], ["an IT Staff", "staff"], ["Eka (Requester and IT Staff keys)", "eka"],
+        ["Z (is_system, no key)", "z"], ["a person with no role key", "norole"], ["a person that lost the Requester key", "lost"],
+    ] as const)("AC2, AC3, AC23, AC49, AB4, AB16: 403 for %s on each endpoint, and no change", async (_label, who) => {
+        const ticket = await insertTicket(rina, category);
+        for (const [name, method, path, body] of REQUESTS(ticket.number)) {
+            const res = await call(method, path, tokens[who], body);
+            expect({ name, status: res.status }).toEqual({ name, status: 403 });
+        }
+        expect(await prisma.ticket.count({ where: { requester: { sub: { startsWith: PREFIX } } } })).toBe(1);
+        expect(await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).toMatchObject({ status: "new", version: 1 });
+    });
+
+    test("AC45: a Requester key with no person row gives 403 on each endpoint", async () => {
+        const ticket = await insertTicket(rina, category);
+        for (const [name, method, path, body] of REQUESTS(ticket.number)) {
+            const res = await call(method, path, tokens.ghost, body);
+            expect({ name, status: res.status }).toEqual({ name, status: 403 });
+        }
+    });
+
+    test("AB16: the tickets of a person that lost the key stay and do not change", async () => {
+        const ticket = await insertTicket(rina, category);
+        await prisma.person.update({ where: { id: rina.person.id }, data: { holds_requester_key: false } });
+        const staleRina = (await createSessionToken({ sub: rina.sub, email: emails("rina"), permissions: [] })).accessToken;
+
+        expect((await call("GET", `/${ticket.number}`, staleRina)).status).toBe(403);
+        expect((await call("POST", `/${ticket.number}/cancel`, staleRina, { version: 1 })).status).toBe(403);
+        expect(await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).toMatchObject({ status: "new", version: 1 });
+    });
+
+    test("AC20: a delete request gets 404 from the router", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        expect((await call("DELETE", `/${ticket.number}`, tokens.rina)).status).toBe(404);
+        expect(await prisma.ticket.count({ where: { number: ticket.number } })).toBe(1);
+    });
+});
+
+describe("POST /api/app/tickets", () => {
+    test("AC1: 201 on a first create, in the shared schema, with replayed false", async () => {
+        const res = await call("POST", "", tokens.rina, createBody(category.id));
+
+        expect(res.status).toBe(201);
+        const data = ResponseTicketCreateSchema.parse(await dataOf(res));
+        expect(data).toMatchObject({ status: "new", version: 1, priority: null, replayed: false, requester: { name: "Rina" } });
+    });
+
+    test("AC40: 200 with replayed true on a replay, with the same number", async () => {
+        const body = createBody(category.id);
+        const first = await dataOf(await call("POST", "", tokens.rina, body));
+
+        const res = await call("POST", "", tokens.rina, body);
+
+        expect(res.status).toBe(200);
+        expect(await dataOf(res)).toMatchObject({ replayed: true, number: first.number });
+    });
+
+    test("AC42: 409 IDEMPOTENCY_CONFLICT for the same key with another body", async () => {
+        const body = createBody(category.id);
+        await call("POST", "", tokens.rina, body);
+
+        const res = await call("POST", "", tokens.rina, { ...body, title: "Another" });
+
+        expect(res.status).toBe(409);
+        expect((await errorOf(res)).code).toBe("IDEMPOTENCY_CONFLICT");
+    });
+
+    test("BR10, AB9: a script title returns as typed", async () => {
+        const title = "<script>alert(1)</script>";
+
+        const res = await call("POST", "", tokens.rina, createBody(category.id, { title, description: "<b>bold</b>" }));
+
+        expect(await dataOf(res)).toMatchObject({ title, description: "<b>bold</b>" });
+    });
+
+    test.each([
+        ["AC6: a blank title", { title: "   " }],
+        ["AC6: a title of 121 characters (AB11)", { title: "a".repeat(121) }],
+        ["AC7: a blank description", { description: " \n " }],
+        ["AC7: a description of 4001 characters (AB11)", { description: "b".repeat(4001) }],
+        ["AC10: a type that is not in the list", { type: "other" }],
+        ["AC43: a key that is not a UUID", { idempotency_key: "not-a-uuid" }],
+        ["AC11: a category id that is not a UUID", { category_id: "abc" }],
+        ["AC12, AB1: an extra field status", { status: "closed" }],
+        ["AC12, AB1: an extra field requester_id", { requester_id: "x" }],
+        ["AC12, AB1: extra fields priority, number, department_id, version", { priority: "high", number: 1, department_id: "x", version: 1 }],
+    ])("422: %s", async (_label, change) => {
+        const res = await call("POST", "", tokens.rina, { ...createBody(category.id), ...change });
+
+        expect(res.status).toBe(422);
+        expect(await prisma.ticket.count({ where: { requester_id: rina.person.id } })).toBe(0);
+    });
+
+    test("AC43: 422 when the key is missing", async () => {
+        const { idempotency_key: _omitted, ...withoutKey } = createBody(category.id);
+
+        expect((await call("POST", "", tokens.rina, withoutKey)).status).toBe(422);
+    });
+
+    test("AC11, AB14: 422 on category_id for an unknown category", async () => {
+        const res = await call("POST", "", tokens.rina, createBody(crypto.randomUUID()));
+
+        expect(res.status).toBe(422);
+        expect((await errorOf(res)).details?.[0]?.path).toEqual(["category_id"]);
+    });
+
+    test("AB11: 413 above 32 KiB, before the body is parsed", async () => {
+        const res = await call("POST", "", tokens.rina, createBody(category.id, { description: "x".repeat(40_000) }));
+
+        expect(res.status).toBe(413);
+        expect((await errorOf(res)).code).toBe("PAYLOAD_TOO_LARGE");
+    });
+
+    test("S02: writes one CREATE activity row on a first create and none on a replay", async () => {
+        const body = createBody(category.id);
+        await call("POST", "", tokens.rina, body);
+        await call("POST", "", tokens.rina, body);
+
+        const rows = await prisma.loggingActivity.findMany({ where: { email: emails("rina"), activity: "CREATE" } });
+        expect(rows).toHaveLength(1);
+    });
+});
+
+describe("GET /api/app/tickets", () => {
+    test("AC21, AC27: own rows only, in the shared list schema, with filters and search", async () => {
+        await insertTicket(rina, category, { title: "Printer rusak", type: "incident" });
+        await insertTicket(rina, category, { title: "Minta akses VPN", type: "access" });
+        await insertTicket(dani, category, { title: "Dani private", type: "incident" });
+
+        const all = ResponseTicketListSchema.parse(await dataOf(await call("GET", "", tokens.rina)));
+        const byType = ResponseTicketListSchema.parse(await dataOf(await call("GET", "?type=access", tokens.rina)));
+        const bySearch = ResponseTicketListSchema.parse(await dataOf(await call("GET", "?search=PRINTER", tokens.rina)));
+
+        expect(all.items.map((item) => item.title).sort()).toEqual(["Minta akses VPN", "Printer rusak"]);
+        expect(byType.items.map((item) => item.title)).toEqual(["Minta akses VPN"]);
+        expect(bySearch.items.map((item) => item.title)).toEqual(["Printer rusak"]);
+    });
+
+    test("AC24: page and take cut the list", async () => {
+        for (let index = 0; index < 5; index += 1) await insertTicket(rina, category, { title: `Row ${index}` });
+
+        const data = await dataOf(await call("GET", "?take=2&page=3", tokens.rina));
+
+        expect(data).toMatchObject({ total: 5, page: 3, take: 2 });
+        expect(data.items).toHaveLength(1);
+    });
+
+    test.each([
+        "?unknown=1", "?page=0", "?take=0", "?take=101", "?take=10000", "?take=abc", "?status=bogus", "?type=other", `?search=${"x".repeat(101)}`,
+    ])("AC25, AC28, AB11: 422 for the query %s", async (qs) => {
+        expect((await call("GET", qs, tokens.rina)).status).toBe(422);
+    });
+
+    test("AC28: SQL text and wildcards in the search are plain text", async () => {
+        await insertTicket(rina, category, { title: "plain" });
+
+        for (const search of ["%", "_", "'; DROP TABLE tickets; --"]) {
+            const res = await call("GET", `?search=${encodeURIComponent(search)}`, tokens.rina);
+            expect(res.status).toBe(200);
+            expect((await dataOf(res)).items).toEqual([]);
+        }
+        expect(await prisma.ticket.count({ where: { requester_id: rina.person.id } })).toBe(1);
+    });
+});
+
+describe("GET /api/app/tickets/categories", () => {
+    test("200 in the shared schema, and /categories is not read as a :number", async () => {
+        const res = await call("GET", "/categories", tokens.rina);
+
+        expect(res.status).toBe(200);
+        expect(ResponseTicketCategoryListSchema.parse(await dataOf(res)).items.length).toBeGreaterThanOrEqual(5);
+    });
+});
+
+describe("GET /api/app/tickets/:number and /changes", () => {
+    test("AC13, AC30: the detail parses with the shared schema; the history parses too", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const detail = await call("GET", `/${ticket.number}`, tokens.rina);
+        const changes = await call("GET", `/${ticket.number}/changes`, tokens.rina);
+
+        expect(detail.status).toBe(200);
+        expect(ResponseTicketSchema.parse(await dataOf(detail))).toMatchObject({ number: ticket.number, allowed_actions: ["edit", "cancel"] });
+        expect(ResponseTicketChangeListSchema.parse(await dataOf(changes)).items).toHaveLength(1);
+    });
+
+    test("AC22, AB2, AB10: another person's ticket and a missing number give the same 404 on detail and changes", async () => {
+        const theirs = await insertTicket(dani, category);
+
+        for (const path of [`/${theirs.number}`, `/${theirs.number}/changes`, "/999999999", "/999999999/changes"]) {
+            const res = await call("GET", path, tokens.rina);
+            expect({ path, status: res.status, code: (await errorOf(res)).code }).toEqual({ path, status: 404, code: "TICKET_NOT_FOUND" });
+        }
+    });
+
+    test.each(["abc", "0", "-1", "1.5"])("422 for the number %s", async (value) => {
+        expect((await call("GET", `/${value}`, tokens.rina)).status).toBe(422);
+    });
+
+    test("AC29: the history query is strict and bounded", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        expect((await call("GET", `/${ticket.number}/changes?take=101`, tokens.rina)).status).toBe(422);
+        expect((await call("GET", `/${ticket.number}/changes?sort=asc`, tokens.rina)).status).toBe(422);
+    });
+});
+
+describe("PATCH /api/app/tickets/:number", () => {
+    const edit = (version = 1) => ({ title: "Printer lt 2 rusak", type: "incident", category_id: category.id, description: "Fixture description", version });
+
+    test("AC46: 200, version 2, in the shared schema; one UPDATE activity row", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("PATCH", `/${ticket.number}`, tokens.rina, edit());
+
+        expect(res.status).toBe(200);
+        expect(ResponseTicketSchema.parse(await dataOf(res))).toMatchObject({ title: "Printer lt 2 rusak", version: 2 });
+        expect(await prisma.loggingActivity.count({ where: { email: emails("rina"), activity: "UPDATE" } })).toBe(1);
+    });
+
+    test("AC54, S02: an edit with no change gives 200, keeps the version, and writes no activity row", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("PATCH", `/${ticket.number}`, tokens.rina, { ...edit(), title: "Fixture ticket" });
+
+        expect(res.status).toBe(200);
+        expect(await dataOf(res)).toMatchObject({ version: 1 });
+        expect(await prisma.loggingActivity.count({ where: { email: emails("rina") } })).toBe(0);
+    });
+
+    test("AC51: 409 STALE_VERSION; AC50: 409 INVALID_STATUS_TRANSITION on a cancelled ticket", async () => {
+        const ticket = await insertTicket(rina, category, { version: 2 });
+        const cancelled = await insertTicket(rina, category, { status: "cancelled", version: 2 });
+
+        const stale = await call("PATCH", `/${ticket.number}`, tokens.rina, edit(1));
+        const wrong = await call("PATCH", `/${cancelled.number}`, tokens.rina, edit(2));
+
+        expect([stale.status, (await errorOf(stale)).code]).toEqual([409, "STALE_VERSION"]);
+        expect([wrong.status, (await errorOf(wrong)).code]).toEqual([409, "INVALID_STATUS_TRANSITION"]);
+    });
+
+    test("AC22, AC49, AB3: 404 for another person's ticket and the ticket does not change", async () => {
+        const theirs = await insertTicket(dani, category);
+
+        const res = await call("PATCH", `/${theirs.number}`, tokens.rina, edit());
+
+        expect(res.status).toBe(404);
+        expect((await prisma.ticket.findUniqueOrThrow({ where: { number: theirs.number } })).title).toBe("Fixture ticket");
+    });
+
+    test.each([
+        ["AC48: a title of 121 characters", { title: "a".repeat(121) }],
+        ["AC48: a description of 4001 characters", { description: "b".repeat(4001) }],
+        ["AC48: a type that is not in the list", { type: "other" }],
+        ["AC52, AB1: an extra field status", { status: "closed" }],
+        ["AC52, AB1: an extra field priority", { priority: "high" }],
+        ["AC52, AB1: an extra field requester_id", { requester_id: "x" }],
+        ["AC52, AB1: an extra field department_id", { department_id: "x" }],
+        ["AC36: version 0", { version: 0 }],
+    ])("422: %s", async (_label, change) => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("PATCH", `/${ticket.number}`, tokens.rina, { ...edit(), ...change });
+
+        expect(res.status).toBe(422);
+        expect(await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).toMatchObject({ title: "Fixture ticket", version: 1 });
+    });
+
+    test("AC36: 422 when the version is missing", async () => {
+        const ticket = await insertTicket(rina, category);
+        const { version: _omitted, ...withoutVersion } = edit();
+
+        expect((await call("PATCH", `/${ticket.number}`, tokens.rina, withoutVersion)).status).toBe(422);
+    });
+
+    test("AC48, AB14: 422 on category_id for an unknown category", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("PATCH", `/${ticket.number}`, tokens.rina, { ...edit(), category_id: crypto.randomUUID() });
+
+        expect(res.status).toBe(422);
+        expect((await errorOf(res)).details?.[0]?.path).toEqual(["category_id"]);
+    });
+
+    test("AB11: 413 above 32 KiB", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        expect((await call("PATCH", `/${ticket.number}`, tokens.rina, { ...edit(), description: "x".repeat(40_000) })).status).toBe(413);
+    });
+});
+
+describe("POST /api/app/tickets/:number/cancel", () => {
+    test("AC32: 200 with status cancelled and version 2; one UPDATE activity row", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("POST", `/${ticket.number}/cancel`, tokens.rina, { version: 1 });
+
+        expect(res.status).toBe(200);
+        expect(ResponseTicketSchema.parse(await dataOf(res))).toMatchObject({ status: "cancelled", version: 2, allowed_actions: [] });
+        expect(await prisma.loggingActivity.count({ where: { email: emails("rina"), activity: "UPDATE" } })).toBe(1);
+    });
+
+    test("AC33: 404 for another person's ticket; 409 for an in_progress ticket", async () => {
+        const theirs = await insertTicket(dani, category);
+        const working = await insertTicket(rina, category, { status: "in_progress" });
+
+        expect((await call("POST", `/${theirs.number}/cancel`, tokens.rina, { version: 1 })).status).toBe(404);
+        const res = await call("POST", `/${working.number}/cancel`, tokens.rina, { version: 1 });
+        expect([res.status, (await errorOf(res)).code]).toEqual([409, "INVALID_STATUS_TRANSITION"]);
+        expect(await prisma.loggingActivity.count({ where: { email: emails("rina") } })).toBe(0);
+    });
+
+    test("AC34: a second cancel gives 409 and writes no second activity row", async () => {
+        const ticket = await insertTicket(rina, category);
+        await call("POST", `/${ticket.number}/cancel`, tokens.rina, { version: 1 });
+
+        const res = await call("POST", `/${ticket.number}/cancel`, tokens.rina, { version: 2 });
+
+        expect(res.status).toBe(409);
+        expect(await prisma.loggingActivity.count({ where: { email: emails("rina"), activity: "UPDATE" } })).toBe(1);
+    });
+
+    test.each([
+        ["AC36: a missing version", {}],
+        ["BR20: a reason is not part of the body", { version: 1, reason: "x" }],
+        ["a version of 0", { version: 0 }],
+    ])("422: %s", async (_label, body) => {
+        const ticket = await insertTicket(rina, category);
+
+        expect((await call("POST", `/${ticket.number}/cancel`, tokens.rina, body)).status).toBe(422);
+        expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).status).toBe("new");
+    });
+
+    test("AB11: 413 above 32 KiB", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        expect((await call("POST", `/${ticket.number}/cancel`, tokens.rina, { version: 1, pad: "x".repeat(40_000) })).status).toBe(413);
+    });
+});

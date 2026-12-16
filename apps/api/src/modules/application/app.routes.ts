@@ -4,6 +4,7 @@ import activityLogRoute from "./activity-log/activity-log.route.js";
 import departmentRoute from "./department/department.route.js";
 import personRoute from "./department/person/person.route.js";
 import integrationClientRoute from "./integration-client/integration-client.route.js";
+import ticketRoute from "./ticket/ticket.route.js";
 import { authenticate } from "../../middleware/auth.js";
 
 const appRoutes = new Hono().use(authenticate);
@@ -13,4 +14,5 @@ appRoutes.route("/activity-logs", activityLogRoute);
 appRoutes.route("/integration-clients", integrationClientRoute);
 appRoutes.route("/departments", departmentRoute);
 appRoutes.route("/persons", personRoute);
+appRoutes.route("/tickets", ticketRoute);
 export default appRoutes;

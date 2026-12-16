@@ -43,4 +43,49 @@ describe("resetDatabase", () => {
         expect(await prisma.department.count()).toBe(0);
         expect(await prisma.category.count()).toBe(5);
     });
+
+    test("removes tickets and their history before the persons they restrict, and restarts the number at 1 (N8, AC14)", async () => {
+        const person = await prisma.person.create({
+            data: {
+                sub: "reset-requester", email: "requester@test.local", name: "Reset Requester", is_system: false,
+                holds_requester_key: true, holds_it_staff_key: false, holds_it_admin_key: false, last_login_at: new Date(),
+            },
+        });
+        const category = await prisma.category.findFirstOrThrow({ orderBy: { sort_order: "asc" } });
+        const ticket = await prisma.ticket.create({
+            data: {
+                requester_id: person.id, category_id: category.id, type: "incident", title: "Reset ticket", description: "Reset text",
+                idempotency_key: crypto.randomUUID(), request_hash: "b".repeat(64),
+            },
+        });
+        await prisma.ticketChange.create({
+            data: { ticket_number: ticket.number, type: "created", version: 1, actor_id: person.id, after: { status: "new" } },
+        });
+
+        await resetDatabase();
+
+        expect(await prisma.ticketChange.count()).toBe(0);
+        expect(await prisma.ticket.count()).toBe(0);
+        expect(await prisma.person.count()).toBe(0);
+
+        const next = await seedTicketAfterReset();
+        expect(next.number).toBe(1);
+    });
 });
+
+/** Create one person and one ticket after a reset, and return the ticket. The next reset cleans them. */
+async function seedTicketAfterReset() {
+    const person = await prisma.person.create({
+        data: {
+            sub: "reset-requester-2", email: "requester2@test.local", name: "Reset Requester 2", is_system: false,
+            holds_requester_key: true, holds_it_staff_key: false, holds_it_admin_key: false, last_login_at: new Date(),
+        },
+    });
+    const category = await prisma.category.findFirstOrThrow({ orderBy: { sort_order: "asc" } });
+    return prisma.ticket.create({
+        data: {
+            requester_id: person.id, category_id: category.id, type: "service", title: "Second", description: "Second text",
+            idempotency_key: crypto.randomUUID(), request_hash: "c".repeat(64),
+        },
+    });
+}

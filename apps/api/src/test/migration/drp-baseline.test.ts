@@ -21,7 +21,18 @@ afterAll(async () => {
 // tables of the baseline and of ticket_roles_department, so another slice edits its own group and never this one.
 const BASELINE_TABLES = ["integration_api_keys", "integration_clients", "logging_activities", "refresh_tokens", "sso_sessions"];
 const DIRECTORY_TABLES = ["categories", "departments", "persons"];
+// S2 group (ticket_request). The foreign keys of these tables are listed by constraint name below,
+// because later slices add keys to `tickets` (for example the assignee).
+const TICKET_TABLES = ["ticket_changes", "tickets"];
+const TICKET_FOREIGN_KEYS = [
+    "ticket_changes_actor_id_fkey",
+    "ticket_changes_ticket_number_fkey",
+    "tickets_category_id_fkey",
+    "tickets_department_id_fkey",
+    "tickets_requester_id_fkey",
+];
 const OWN_TABLES = [...BASELINE_TABLES, ...DIRECTORY_TABLES].sort();
+const OWN_AND_TICKET_TABLES = [...OWN_TABLES, ...TICKET_TABLES].sort();
 
 describe("drp baseline migration", () => {
     it("is the first migration folder and the directory migration follows it", () => {
@@ -47,14 +58,24 @@ describe("drp baseline migration", () => {
         expect({ code, output: code === 0 ? "" : stdout + stderr }).toEqual({ code: 0, output: "" });
     }, 60_000);
 
-    it("creates the five baseline tables and the three directory tables", async () => {
+    it("creates the five baseline tables, the three directory tables, and the two ticket tables", async () => {
         const { rows } = await client.query<{ table_name: string }>(
             `SELECT table_name FROM information_schema.tables
              WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name = ANY($1)
              ORDER BY table_name`,
-            [OWN_TABLES],
+            [OWN_AND_TICKET_TABLES],
         );
-        expect(rows.map((row) => row.table_name)).toEqual(OWN_TABLES);
+        expect(rows.map((row) => row.table_name)).toEqual(OWN_AND_TICKET_TABLES);
+    });
+
+    it("restricts the five foreign keys of the ticket tables", async () => {
+        const { rows } = await client.query<{ constraint_name: string; delete_rule: string }>(
+            `SELECT constraint_name, delete_rule FROM information_schema.referential_constraints
+             WHERE constraint_schema = 'public' AND constraint_name = ANY($1)
+             ORDER BY constraint_name`,
+            [TICKET_FOREIGN_KEYS],
+        );
+        expect(rows).toEqual(TICKET_FOREIGN_KEYS.map((constraint_name) => ({ constraint_name, delete_rule: "RESTRICT" })));
     });
 
     it("cascades refresh tokens with their session, and restricts API keys with their client and persons with their department", async () => {
