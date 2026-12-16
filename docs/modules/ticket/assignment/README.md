@@ -2,7 +2,7 @@
 
 Status: designed (2026-12-16). `SA` wrote [ui.md](ui.md) and `ARC` wrote [api.md](api.md), [data.md](data.md), [flow.md](flow.md), and ADR 0015. The DESIGN review is open. Design choices D1 to D4 are answered (Clarifications). Feature folder of the module `ticket` (`docs/modules/ticket/`). Slice S5, milestone `ticket-assignment`.
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
-Base path: `/api/app/tickets` and `/api/app/target-defaults` (web routes `/ticket/assignment`, `/ticket/$number`, `/settings/target-default`)
+Base path: `/api/app/tickets` and `/api/app/target-defaults` (web routes `/ticket/assignment`, `/ticket/$number`, `/ticket/target-default`)
 Decision record: [ADR 0015](../../../architecture/0015-working-time-and-assignment-validator.md)
 Plans: none yet
 Slice: S5 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-assignment`](https://github.com/mikaeladityan/ticketing/milestone/5), issue #24)

@@ -1,6 +1,6 @@
 # Ticket assignment — UI
 
-Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Base screens of the Requester: [`../ui.md`](../ui.md) (slice S2). Feature code: `apps/web/src/features/ticket/` (provisional). Routes: `apps/web/src/app/(application)/ticket/` and `apps/web/src/app/(application)/settings/` (provisional). QA report (black box per AC): `docs/qa/2026-12-16-ticket-assignment.md` (provisional).
+Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Base screens of the Requester: [`../ui.md`](../ui.md) (slice S2). Feature code: `apps/web/src/features/ticket/` (provisional). Routes: `apps/web/src/app/(application)/ticket/` (provisional). QA report (black box per AC): `docs/qa/2026-12-16-ticket-assignment.md` (provisional).
 
 This file holds the SA requirements for the screens of slice S5: the Screen flow, the Elements, and the Permission matrix. `ARC` filled the endpoint cells and derived [api.md](api.md) from them (2026-12-16). Data names are the names of the wire fields. `@ticketing/shared` is their source after the contract lock.
 
@@ -25,7 +25,7 @@ flowchart LR
   detail -->|"Tolak Tiket"| reject
   detail -->|"Ubah Jenis dan Kategori"| classify{{"Ubah Jenis dan Kategori"}}
   detail -->|"Ubah Prioritas dan Target"| prioritize{{"Ubah Prioritas dan Target"}}
-  settingsmenu["menu: Pengaturan → Target Bawaan"] --> settings["/settings/target-default Target Bawaan"]
+  settingsmenu["menu: Pengaturan → Target Bawaan"] --> settings["/ticket/target-default Target Bawaan"]
 ```
 
 Each dialog returns to the place that opened it after "Tugaskan", "Alihkan", "Tolak Tiket", or "Simpan". "Batal" closes a dialog and changes nothing. The queue removes a row that no longer matches its tab after an action (the list reloads). The Requester reaches the detail from "Tiket Saya" as in S2.
@@ -44,7 +44,7 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 | reject dialog | on the queue and on `/ticket/$number` | Reject a `new` ticket with a reason | IT Admin key and role IT Admin | Tolak Tiket (same) | planned |
 | edit priority dialog | on `/ticket/$number` | Change the priority and the target of an assigned ticket | IT Admin key and role IT Admin | Simpan (same) | planned |
 | change type dialog | on `/ticket/$number` | Change the request type and the category of a `new` ticket with no assignee | IT Admin key and role IT Admin | Simpan (same) | planned |
-| settings | `/settings/target-default` (`app/(application)/settings/target-default.tsx`) | Set the default target hours per priority | IT Admin key and role IT Admin | Simpan (same) | planned |
+| settings | `/ticket/target-default` (`app/(application)/ticket/target-default.tsx`) | Set the default target hours per priority | IT Admin key and role IT Admin | Simpan (same) | planned |
 
 "IT Admin key and role IT Admin" means `ticketing:role:it-admin` and a derived role of IT Admin. An `is_system` account passes the key check and has the role IT Admin when it holds no role key (S1 BR14). The key alone is not enough (BR1).
 
@@ -228,7 +228,7 @@ Batal @muted | Simpan @primary
 | Simpan (primary, footer) | sends `type`, `category_id`, and `version`. Busy text "Menyimpan..." | submit → `POST /api/app/tickets/:number/change-type` | IT Admin | AC44, AC45, AC46 |
 | Batal | – | closes the dialog; changes nothing | IT Admin | – |
 
-### Settings `/settings/target-default`
+### Settings `/ticket/target-default`
 
 Floorplan: object page, edit mode (DS-F03). The object is the one record of default hours. Task: the IT Admin sets the hours once, and rarely changes them. Dialog test: the form has 3 fields and one group, but the screen holds nothing else, so a page is the better place.
 
