@@ -54,7 +54,7 @@ An entry has no field for the description, a reply, an attachment, the type, the
 | 403 | `FORBIDDEN` | No role key and no `is_system`; or no person row for the session | planned |
 | 403 | `CALENDAR_FILTER_FORBIDDEN` | A filter that the role does not have: `type` from a Requester, `mine=true` from the IT Staff or the IT Admin (AC26, AC27, AB2) | planned |
 | 422 | `VALIDATION_ERROR` | A query value or key that the strict schema refuses; a window over 62 days or with `to` before `from` (AC16, AB3, AB6) | planned |
-| 422 | `CALENDAR_TOO_MANY_ENTRIES` | The window holds more than 2 000 entries after the filters (BR21, AC41, AB8) | planned |
+| 422 | `CALENDAR_TOO_MANY_ENTRIES` | The candidate query of the window reaches 2 001 rows after the filters (BR21, AC41, AB8; data.md → Data rules) | planned |
 
 The 403 of a filter comes after the query validation and before any ticket read. So the answer never tells a Requester whether an access request exists (AB2).
 

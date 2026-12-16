@@ -95,8 +95,8 @@ sequenceDiagram
 | 3 | Strict query, real dates, `to` not before `from`, at most 62 days | 422 `VALIDATION_ERROR` |
 | 4 | The person row of the session `sub` | 403 `FORBIDDEN` |
 | 5 | The filter belongs to the role (`type`: IT Staff or IT Admin; `mine=true`: Requester) | 403 `CALENDAR_FILTER_FORBIDDEN` |
-| 6 | Read the candidates and the holidays, compute the bars | – |
-| 7 | More than 2 000 entries after the filters | 422 `CALENDAR_TOO_MANY_ENTRIES` |
+| 6 | Read at most 2 001 candidates; 2 001 rows read | 422 `CALENDAR_TOO_MANY_ENTRIES` |
+| 7 | Read the holidays, compute the bars | – |
 | 8 | Answer | 200 |
 
 The read writes no activity log: it is a GET, and S02 applies to mutating handlers only.

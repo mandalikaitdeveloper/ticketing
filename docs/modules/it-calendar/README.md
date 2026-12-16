@@ -216,7 +216,7 @@ Fixture tickets (all times Asia/Jakarta, UTC+7). "Today" is Wed 13 Jan 2027 10:0
 | AC39 | BR19 | Given Rina opens "Buat Tiket", then the text "Judul dapat dilihat semua karyawan di kalender IT. Jangan menulis data rahasia." shows under "Judul". | Buat Tiket | visual |
 | AC40 | BR20 | Given Rina, S1, A1, and Z, then each menu has "Kalender IT". Noa sees the Akses Ditolak page. | menu | UI test |
 | AC41 | BR21 | Given 2 001 items in a window, when A1 reads it, then the read is refused and the screen asks for the week view or a filter. | Kalender IT | service test |
-| AC42 | BR21 | Given 2 000 items in a window, then the answer is 200 with 2 000 items. | - | service test |
+| AC42 | BR21 | Given 2 000 items in a window and no other candidate (each candidate touches the window), then the answer is 200 with 2 000 items. | - | service test |
 | AC43 | BR22 | Given a title `<img src=x onerror=alert(1)>`, then the bar and the summary show the text as typed and run no script. | Kalender IT | UI test (BB-38) |
 | AC44 | BR23 | Given ERP changes the name of S1 to "Rani P." and S1 logs in again, then the bar of TKT-1 shows "Rani P.". | Kalender IT | service test |
 | AC45 | BR24 | Given the four labels, then each bar and pill has its text and its status color. | Kalender IT | visual |
@@ -251,6 +251,8 @@ Only rules where discovery made a choice. The design adds its own rows.
 | S05, S09 | The scope is the role. One answer shape; `detail` and `can_open` filled per viewer on the server | ADR 0019 decision 2; [flow.md](flow.md) → Viewer filter |
 | D11 | N/A: no model | [data.md](data.md) → Delete strategy |
 | D09 | One candidate query and one holiday query per read | [data.md](data.md) → Data rules |
+| D02 | No new index at design time; the plan decides after `EXPLAIN (ANALYZE)` of the candidate query and the latest assignment row on 10 000 seeded tickets | [data.md](data.md) → Data rules |
+| S22 (API4:2023) | The candidate query reads at most 2 001 rows; reaching it refuses the read before any bar is computed | [data.md](data.md) → Data rules |
 | H06 | Additive contract only: a new module folder, `CALENDAR_LABEL`, `zCalendarDate`, and the shared ticket detail predicate (no wire change) | [api.md](api.md) → Contract changes |
 | DRY (AGENTS.md coding guideline 3) | The ticket detail predicate moves to `packages/shared/src/ticket/` at its second use | ADR 0019 decision 4 |
 
@@ -300,7 +302,7 @@ The slice rule of the parallel run forbids edits outside this folder. The `ARC` 
 - Q7 (does another employee see the ticket number) → A: option 1, no. The number goes to the Requester of the ticket and the IT team. (user) Applied to BR9, AC18, AC19, AB4.
 - Q8 (list loading mode, D10; and the ticket volume) → A: one whole window per request, no page; under 300 tickets per month, so the item cap is 2 000. (user) Applied to BR8, BR21, SOP decisions.
 - ASSUMPTION A1: the "Buka tiket" link of an IT Staff follows the ticket detail rule of S6 as it is. S11 reads that rule and has none of its own (BR10).
-- ASSUMPTION A2: a window with more than 2 000 items is refused, not cut. The screen says "Terlalu banyak pekerjaan pada periode ini. Pilih tampilan minggu atau saring per staf." (BR21). At under 300 tickets per month a 62-day window stays far below it.
+- ASSUMPTION A2: a window with more than 2 000 items is refused, not cut. The server counts candidates (a superset of the items, data.md → Data rules), so a window close to the cap can be refused with slightly fewer items. The screen says "Terlalu banyak pekerjaan pada periode ini. Pilih tampilan minggu atau saring per staf." (BR21). At under 300 tickets per month a 62-day window stays far below it.
 - ASSUMPTION A3: the "Lewat target" mark of a "Selesai" item is the late mark of S6 for a resolve after the target. S11 shows it and computes nothing (BR7, BR9).
 - ASSUMPTION A4: the IT Staff filter list holds every person with the IT Staff key at the last login, also when the person has no bar in the window (BR11).
 

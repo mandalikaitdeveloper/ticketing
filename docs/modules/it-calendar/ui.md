@@ -144,7 +144,7 @@ An `is_system` account without a role key has the IT Admin column (S1 BR14).
 |---|---|---|---|---|---|
 | Kalender IT | one window per request, no page (BR8, BR21) | – (at most 2 000 entries) | – | 60 s | 2026-12-16, user Q8 |
 
-The web computes the window from `view` and `date`. Month: from the Monday on or before the first day of the month, to the Sunday on or after the last day (35 or 42 days). Week and phone: Monday to Sunday of the week of `date` (7 days). The IT Staff options have their own query with a `staleTime` of 5 minutes.
+The web computes the window from `view` and `date`. Month: from the Monday on or before the first day of the month, to the Sunday on or after the last day (35 or 42 days). Week and phone: Monday to Sunday of the week of `date` (7 days). The IT Staff options have their own query with a `staleTime` of 5 minutes. The calendar does not poll: it reads again on window focus, on reconnect, and on navigation, after the data is stale (TanStack Query defaults).
 
 ## List state in the URL (FD04)
 
