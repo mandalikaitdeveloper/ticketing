@@ -177,3 +177,9 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L162 | 2026-12-16 | tooling | Before an override crosses a major version, read each dependent's range and run its gate. | overrides, audit, minimatch, archunit, major, bun-audit | active |
 | L163 | 2026-12-16 | tooling | Pass the git identity env to every git spawn in a test; CI runners have no git identity. | git, identity, ci, spawnSync, merge, MERGE_MSG, runner | active |
 | L164 | 2026-12-16 | backend | Before a contract schema types a field that another schema carries, copy that schema's type. | contract, schema, number, type, ticket number, shared, lock, worker | active |
+| L165 | 2026-12-16 | tooling | Pull CI service images from public.ecr.aws/docker/library, not Docker Hub, which refuses runner pulls. | docker, ci, postgres, redis, toomanyrequests, service, image, ecr | active |
+| L166 | 2026-12-16 | backend | Assert an absent name with a value that cannot occur in a random hex key. | flake, toContain, uuid, key, random, test, attachment | active |
+| L167 | 2026-12-16 | shell | Under set -o pipefail, store the output in a variable, then grep the variable. | pipefail, grep, sigpipe, 141, bash, script, gh | active |
+| L168 | 2026-12-16 | shell | Run loops that split a string into words in a bash script, never in a zsh command. | zsh, word | active |
+| L169 | 2026-12-16 | process | Run git in an agent's worktree only when the agent state is not working. | orca, worktree, git, index, merge, agent, unable | active |
+| L170 | 2026-12-16 | tooling | Mark the PR ready with gh pr ready before you wait for ci-ok; drafts run no job. | draft, ci-ok, pr, ready, gh, sop-gate | active |

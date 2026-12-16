@@ -87,3 +87,19 @@ Bucket requirements (an ops task, README → Open questions):
 - `Bun.S3Client.presign()` cannot set `inline`, the forced type, or `response-cache-control`. The plan proves both against a real bucket before the build ends.
 - A new kind (for example WebP or CSV) is added. HTML, SVG, and any scriptable type stay out, or become `attachment` only.
 - A second bucket or a second prefix is needed. Then the helper takes the prefix as a parameter.
+
+## Amendment 2026-12-17: the presigned link comes from the AWS SDK
+
+The "Revisit when" condition on `Bun.S3Client.presign()` happened. During the S3 `be` track (T9), `presign()`
+could not set `response-cache-control`, which decision 5 requires. The track first wrote its own SigV4 signer.
+The user chose the AWS SDK presigner instead (orchestrator session, 2026-12-17).
+
+- Decision 1 changes in one point: `presignGetUrl` in `apps/api/src/lib/s3.ts` uses `getSignedUrl` of
+  `@aws-sdk/s3-request-presigner` with a `GetObjectCommand` of `@aws-sdk/client-s3` (path style). The command
+  sets `ResponseCacheControl`, `ResponseContentDisposition`, and `ResponseContentType`. `Bun.S3Client` still
+  does `putObject`, `deleteObject`, and `listObjects`.
+- Decision 5 is unchanged: the link forces the type, the disposition, and `private, no-store`.
+- Proof: `apps/api/scripts/verify-presign.ts` passed its 7 checks against a local MinIO with a `-test` bucket
+  (inline PNG with `private, no-store`, TXT as attachment, PDF inline, 404 after delete, unsigned address refused,
+  ListBucket, expiry at 60 seconds). Commits `c1a7455` and `f0707cc`, PR #110.
+- New dependencies: `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner` 3.1191.0 in `apps/api`.
