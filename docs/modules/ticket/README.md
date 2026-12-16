@@ -1,0 +1,448 @@
+# Ticket
+
+Status: contract-locked (2026-12-16, contract `dc727c2`, [plan](../../plans/2026-12-16-ticket-request.md)). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Design choices D1 to D3 are answered (Clarifications). Slice S2, milestone `ticket-request`.
+Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
+Base path: `/api/app/tickets` (web routes `/ticket`)
+Plans: none yet
+Slice: S2 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-request`](https://github.com/mikaeladityan/ticketing/milestone/2), issue #9)
+
+## Purpose
+
+An employee of another department asks the IT team for help. Today the request goes by chat or
+speech, and nobody can see it later. Slice S2 gives the Requester a ticket: create it, list it,
+read it with its history, edit it, and cancel it before work starts. Later slices add assignment and work.
+
+## Problem and impact
+
+- **Problem.** Requests to IT have no record. A Requester cannot show what was asked, when, or
+  what happened to it. IT cannot count or order the requests (FRM-IT-03 §XI no. 22; SA draft §1).
+- **Who has it.** The Requester (employee outside IT) has no place to send a request and no status to
+  read. The IT Admin has nothing to assess. Every later slice (S3 to S7) needs the ticket record.
+- **Outcome.**
+  1. A Requester creates a ticket of any of the four request types. It starts as `new`.
+  2. A Requester sees own tickets in a list and opens one with its history.
+  3. A Requester edits or cancels an own ticket while it is `new`.
+  4. One validator allows or refuses each status change. A version number stops two changes from overwriting each other. A key per form open stops a double submit.
+- **Success signal.** QA cases TK-01 (without "masuk daftar Admin IT"), TK-02, TK-03, TK-07 to TK-10, KM-01, KM-04, KM-05, and LG-09 of FRM-IT-03 §XXIII pass for the S2 part. TK-04 and TK-05 need attachments (S3). The "masuk daftar Admin IT" part of TK-01 is tested in S5 (Q2).
+- **Non-goals.** Attachments and replies (S3). Approval: removed from the product (`docs/modules/department/README.md` → Q11). Assignment, priority, target time, reassign, reject, change of type or category by the IT Admin (S5). Work, resolve, still broken, close (S6). Counters and dashboard (S7). Bell notifications (S9). Priority drop and automation (S10). Calendar and its title notice (S11). Any read of a ticket by the IT Admin (from S5) or the IT Staff (from S6). A business quota on tickets (Q9). Organization isolation between deployments (open decision S09).
+- **Affected modules and data.** New ticket data and history data. Reads `Person`, `Department`, and `Category` of S1. The web logout flow (a confirmation when the create form has text). `me` and the sidebar (a "Tiket saya" entry). The `@ticketing/shared` contract (new schemas, new enums). `docs/product-context.md` already lists the statuses and the vocabulary.
+
+## Codebase findings
+
+CodeGraph: the index of the main checkout is at `main` 5de74ce. It has no S1 files and no ticket code. `codegraph explore` was not usable in this session (the shell has no `timeout` command and the MCP tools were deferred), so the findings come from file reads of this worktree. [Certain]
+
+### Exists
+
+- S1 data: `Department` (slug, display name), `Person` (`sub`, three key flags, `is_system`, `department_id`, `last_login_at`), `Category` (name, `is_active`, five seeded rows) (`apps/api/prisma/schema.prisma:126-173`). Person rows exist only for people with a role key (`docs/modules/department/README.md` → BR4).
+- `deriveRole` gives `it_admin`, `it_staff`, `requester`, or `null`. The order is IT Admin, IT Staff, Requester. `is_system` without a key gives `it_admin` (`packages/shared/src/rbac/roles.ts:19-37`).
+- Role keys exist in the catalog: `ticketing:role:requester`, `:it-staff`, `:it-admin` (`packages/shared/src/rbac/permissions.ts:7-9`). The ERP manifest has no other ticket key (BR11 of the department module).
+- `requirePerm(key)` lets an `is_system` account pass every check (`apps/api/src/middleware/permission.ts:12-15`). It checks one key only, so a person with the Requester key and the IT Staff key passes `requirePerm(requester)` although the role is IT Staff.
+- Errors: `NotFoundError` 404, `ForbiddenError` 403, `ValidationError` 422, `ConflictError` 409 with a `code` (`apps/api/src/lib/errors.ts:13-52`). `STALE_VERSION` and `IDEMPOTENCY_CONFLICT` exist only as text in rules D12 and S11; no code uses them.
+- Lists use `GetPagination(page, take)` and a `{ items, total, page, take, query }` answer (`apps/api/src/lib/utils/pagination.ts:1-8`, `activity-log.service.ts:11-40`). The department list of S1 limits `take` to 1..100 and `page` to 1 or more, and rejects unknown keys (`packages/shared/src/department/department.schema.ts:24-31`).
+- A global rate limiter covers every route: 100 requests per 15 seconds per identity in production, then a block of 300 seconds (`apps/api/src/app.ts:78-90`; `enableBlocking` is on in production only). The limiter code is `apps/api/src/middleware/rate.limit.ts:102`.
+- The activity log has the actions CREATE, UPDATE, DELETE, CLEAN, LOGIN, LOGOUT, and a text of 255 characters (`apps/api/prisma/schema.prisma:11-30`). It is an audit trail of the app, not a ticket history (`docs/product-context.md` → Domain Vocabulary).
+- The sidebar is a static tree with a `perm` per item. It has no ticket entry (`apps/web/src/components/layout/sidebar.config.ts:46-71`).
+- The web app has a logout flow in `apps/web/src/features/auth/` (`auth.service.ts`, `use.auth.ts`) and a logout menu item (`apps/web/src/test/layout/logout-menu-item.test.tsx`). The confirmation of BR25 hooks into it.
+
+### Reuse
+
+- `AppError` classes, `sendSuccess`, `GetPagination`, `logActivity` (every mutating handler, R002), the strict list-query helpers `rejectUnknownKey` and `zQueryNumber` (`packages/shared/src/lib/`), `requirePerm`, `<Can>`, `apiFetch`, and the global rate limiter.
+- The `Category` and `Person` rows of S1. The ticket points to them and shows the CURRENT name of a person (A6 of the department module).
+
+### Affected
+
+- New: ticket data, history data, the validator, the idempotency record, the contract, the routes, and the screens.
+- Changed: the sidebar, the Requester home page (S1 BR19 says "Tiket saya" comes with its slice), and the web logout flow. The department module is read only.
+- The blast radius is small: no code calls ticket code yet. [Certain]
+
+### Not found
+
+- Any ticket table, route, schema, screen, or status enum. Any ticket number rule. Any version column.
+- Any idempotency code: no `idempotency_key` in `apps/api/src` or `packages/shared/src`. This slice builds the first use (BR26, rule S11 at `.agents/skills/backend-dev-flow/references/rules.md:147`).
+- A shared validator of status transitions.
+
+### Practice
+
+- Practice: ITIL 4 separates an incident ("unexpected, breaks or slows down an IT service") from a service request ("a formal request from a user for something new or for access to a standard service"). FRM-IT-03 §V keeps both as request types, plus Access and Project. Source: itil.org.uk, "Incident vs service request", <https://www.itil.org.uk/blog/incident-vs-service-request> (read 2026-12-16). The page says nothing about cancelled requests. [Certain]
+- Practice: optimistic concurrency. The client sends the version it read. The server applies the change only if the stored version still matches, and answers a conflict otherwise. HTTP does this with `If-Match` and answers 412; this app uses a body field and answers 409 (rule D12, FRM-IT-03 §XV). Source: MDN, "If-Match", <https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/If-Match> (read 2026-12-16). The text of RFC 9110 §13.1.1 was not read. [Likely]
+- Practice: with Prisma, `updateMany` with the expected `version` in `where` returns a count. A count of 0 means a conflict. Source: rule D12; a secondary guide, <https://dev.to/zenstack/how-to-build-a-high-concurrency-ticket-booking-system-with-prisma-184n> (search result only, page not opened). The official Prisma page that was fetched (<https://www.prisma.io/docs/orm/prisma-client/queries/transactions>) had no section on this pattern. [Likely]
+- Practice: a sequence number is not gapless. "`nextval` calls are never rolled back", so a failed create can leave a hole. Source: PostgreSQL docs, CREATE SEQUENCE, <https://www.postgresql.org/docs/current/sql-createsequence.html> (read 2026-12-16). So the ticket number must be unique and increasing, and must not promise "no gaps". [Certain]
+- Practice: object-level authorization. Check on every request that the caller may act on that object; sequential ids are easy to guess. OWASP API Security Top 10 2023, API1 Broken Object Level Authorization, <https://api-security.owasp.org/editions/2023/en/0xa1-broken-object-level-authorization> (read 2026-12-16). A visible number `TKT-<n>` is guessable, so the 404 check carries all the protection. [Certain]
+- Practice: show user text as text, not as HTML. OWASP Cross Site Scripting Prevention Cheat Sheet, <https://cheatsheetseries.owasp.org/cheatsheets/Cross_Site_Scripting_Prevention_Cheat_Sheet.html> (read 2026-12-16). [Certain]
+- Practice: a repeated create request needs a key to stay safe. The IETF draft `Idempotency-Key` header: same key and other payload gives 422; same key while the first request runs gives 409. Source: <https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/> (draft 09, not an RFC; read 2026-12-16). The repo rule S11 answers 409 `IDEMPOTENCY_CONFLICT` for another payload. The two differ (ASSUMPTION A2). [Certain]
+- Practice: pagination fits a user who looks for something specific or compares items; infinite scroll fits a stream of similar items. Source: Nielsen Norman Group, "Infinite Scrolling Tips", <https://www.nngroup.com/articles/infinite-scrolling-tips/> (read 2026-12-16). The page lists the infinite-scroll cases; the pagination cases are our inference. [Likely]
+- Practice: collect and keep personal data only as far as the purpose needs. UU 27/2022 Pasal 16 ayat (2) and Pasal 43, <https://peraturan.bpk.go.id/Details/229798/uu-no-27-tahun-2022> (article numbers from a secondary summary, as in the department module). A ticket text can hold personal data. [Likely]
+- Practice: FRM-IT-03 §III, §IV, §V, §VII, §XI, §XIII, §XV, §XVI, §XVII, §XXIII, and the SA draft hold the company rules for this slice. The marks `K` and `R` are those of the FRM.
+
+### Recommendation (after rounds 1 to 3)
+
+1. Build T1, edit, and T4 (the S2 changes) behind one validator that refuses every other pair with 409.
+2. Show a Requester only own tickets, and require the Requester role at each request. Return 404 for another person's ticket, identical to a missing one. Return 403 for any other role.
+3. Keep the ticket text as plain text with the FRM limits (title 120, description 4000).
+4. Copy the department of the Requester onto the ticket at creation. Allow an empty department.
+5. Require an `idempotency_key` on create (rule S11) and the `version` on edit and cancel (rule D12).
+
+### Weak points of the request
+
+Resolved by the answers:
+
+1. **No IT-side screen in S2 (half of TK-01).** Resolved by Q2: S2 is Requester only. The "masuk daftar Admin IT" part of TK-01 moves to S5. The gap stays real for QA: until S5 nobody in IT can read a ticket.
+2. **A Requester without a department.** Resolved by Q1 and Q5: the ticket is created with no department (BR8, BR27).
+3. **No edit action.** Resolved by Q6, as a deviation from the FRM (see the table below).
+4. **Cancel after assignment.** Resolved by Q8 as a forward note for S5 (see "Forward notes").
+5. **First use of idempotency.** Resolved by Q7 (BR26). The contract lock grows by one field on create.
+6. **Unlimited creation.** Resolved by Q9: the global rate limiter only (BR31).
+7. **A draft after logout.** Resolved by Q4: no draft is kept (BR25).
+
+Still open or new:
+
+8. **`requirePerm` is not enough for "only a Requester".** It passes `is_system` (`permission.ts:12-15`) and passes a person with the Requester key and the IT Staff key, whose role is IT Staff. FRM-IT-03 §IV (`K`) says the IT team does not create tickets. S2 needs an explicit role check on every ticket endpoint, not only a key check. The department module says this for `is_system` (BR14).
+9. **The version check has a small effect in S2.** One actor writes a ticket: the Requester. A conflict needs two tabs of the same person, for example an edit in one tab and a cancel in the other (AC36). A second actor arrives in S5. A test must raise the version in the database for some cases.
+10. **Edit changes what the IT Admin may already have read (from S5).** The history keeps the old and the new value of each edit (BR29). Q8 limits edit to a `new` ticket that has no assignee, so the later cost is small. [Likely]
+11. **The visible number is guessable.** `TKT-<n>` grows by one (FRM-IT-03 §XIII, `docs/product-context.md`). Only the 404 rule protects the data (OWASP API1). The answer must not tell "exists but not yours" from "missing" (AB10).
+12. **Losing the Requester key hides the person's own tickets.** By Q1 and Q5 access follows the key ("selama dia punya RBAC"). A person who loses the key gets 403 on own tickets, and the tickets stay (BR11, BR27). Nobody can read them until S5 and S6 add the IT views.
+13. **Two refusal codes for one repeated key.** The IETF draft says 422 for the same key with another body. The repo rule S11 says 409 `IDEMPOTENCY_CONFLICT`. The repo rule is binding here (A2). The web client must not depend on the draft.
+14. **"Sub kanban" is an undefined term.** The user named it for the change path after assignment (Q8). It is not in `docs/product-context.md`. S5 must define it before it is used as a term (C12).
+15. **The FRM text still says "approval" in the create flow.** FRM-IT-03 §XVII says "Permintaan ini dikirim ke [nama penyetuju]..." and T1 ends in "Menunggu persetujuan" for Access and Project. Those parts are void (`docs/product-context.md` → Ticket Statuses). The design must not copy them.
+
+## Deviation from FRM-IT-03
+
+Rows 1 to 4 were decided in S1 (`docs/modules/department/README.md` → Deviation from FRM-IT-03, Q11). Row 5 is new in S2 (Q6). The start bundle must show them.
+
+| FRM-IT-03 text | Mark | S2 rule |
+|---|---|---|
+| T1: Access and Project end in "Menunggu persetujuan" | `K` | Every type ends in `new` (BR3). |
+| T4: cancel from "Menunggu persetujuan" and "Baru" | `K` | Cancel only from `new` (BR19). |
+| §XVII create form: "Permintaan ini dikirim ke [nama penyetuju]..." | `K`/`R` | No such text. The detail says who acts next: the IT team (BR16). |
+| T2, T3, T16 and the status `pending_approval` | `K` | Do not exist. |
+| §IV matrix: "Mengubah jenis dan kategori" is for the IT Admin only. §VII and F-03 to F-07 give the Requester no edit action | none (matrix row, no mark) | The Requester edits title, description, request type, and category of an own ticket while it is `new` (BR28). Decided by the user (Q6). The IT Admin keeps the change of type and category in S5. |
+
+## Forward notes (not S2 rules)
+
+- S5 (Q8). Edit and cancel by the Requester are allowed only while the ticket is `new` AND not yet assigned. After an assignment, a change goes through a "sub kanban" ("1 nanti melalui sub canban saja"). S5 clarifies the meaning. In S2 no assignment exists, so the S2 rule is "while `new`" (BR19, BR28).
+- S5 and S6. The IT Admin reads tickets from S5 and the IT Staff from S6 (Q2).
+- S11. The note on the title field about the IT calendar belongs to the calendar slice.
+
+## Actors and permissions
+
+Key names come from S1. S2 adds no key (BR11 of the department module). Scope follows S05.
+
+| Actor | Can | Permission key | Scope (S05) | Status |
+|---|---|---|---|---|
+| Requester | Create a ticket, list own tickets, open own ticket, edit and cancel own `new` ticket | `ticketing:role:requester` and the derived role is Requester | own tickets | planned |
+| IT Staff | Nothing in S2. Every S2 ticket endpoint answers 403. Reads from S6 | `ticketing:role:it-staff` | none | planned |
+| IT Admin | Nothing in S2. Every S2 ticket endpoint answers 403. Reads from S5 | `ticketing:role:it-admin` | none in S2 | planned |
+| `is_system` account without a role key | Nothing in S2 (role IT Admin, S1 BR14). 403 on every S2 ticket endpoint | none (bypass of `requirePerm`) | none | planned |
+| Person with the Requester key and the IT Staff key | Role is IT Staff (S1 BR2), so 403 | both keys | none | planned |
+| Person that lost the Requester key | 403 on own tickets (BR27). The tickets stay | none | none | planned |
+
+A system position passes every permission check. Do not use it to show a 403 or a hidden control.
+
+## Scope
+
+In scope:
+- Create a ticket of type `incident`, `service`, `access`, or `project` (F-03, T1), with an idempotency key.
+- List own tickets with paging, filter, and search (F-04).
+- Ticket detail with the history of all actions (F-05).
+- Edit title, description, request type, and category while `new` (Q6).
+- Cancel an own `new` ticket (F-07, T4).
+- No ticket draft: the form content is lost on reload or logout, and the logout asks for confirmation (F-02, Q4).
+- The status validator and the version of the ticket.
+
+Out of scope: see Non-goals. Other transitions are listed only to mark them as later:
+T5, T6, T8 (S5); T7, T9, T10, T12, T13, T14 (S6); T11, T15 (S10).
+
+## Business rules
+
+One rule per row. "A1" to "A6" are ASSUMPTION rows in `Clarifications`.
+
+| ID | Rule | Source | Enforced in | Status |
+|---|---|---|---|---|
+| BR1 | Only a person whose derived role is Requester creates a ticket. IT Staff, IT Admin, and an `is_system` account without a key never create. | FRM-IT-03 §IV (`K`); `docs/modules/department/README.md` BR2, BR14, BR20 | service + guard | planned |
+| BR2 | A new ticket needs a title, a request type, a category, and a description. Title: 1 to 120 characters after trim. Description: 1 to 4000 characters after trim. The count is that of the shared schema (A5). | FRM-IT-03 §XVII, F-03; A5 | shared schema | planned |
+| BR3 | The request type is `incident`, `service`, `access`, or `project`. Every type starts as `new`. No type needs approval. | FRM-IT-03 §V; `docs/product-context.md`; S1 Q11 | shared schema + service | planned |
+| BR4 | The category must exist and be active when the ticket is created. An edit may keep the current category of the ticket, also when it is inactive (A7). An edit that picks another category needs an active one. | FRM-IT-03 §V, §XIII (`categories.is_active`) | service | planned |
+| BR5 | A create request carries the four fields of BR2 and the idempotency key (BR26). The server sets the number, the requester, the department, the status, the version, and the times. A request with any other field is refused. Priority is empty. | FRM-IT-03 §VIII (`K`); rule S10 | shared schema (strict) | planned |
+| BR6 | The server gives each ticket a number, shown as `TKT-<number>` without padding. Numbers are unique and increase. A gap is allowed. The first number is 1 (A4). | FRM-IT-03 §XIII ("Ditampilkan sebagai TKT-1048"); PostgreSQL CREATE SEQUENCE; A4 | DB constraint | planned |
+| BR7 | The requester of a ticket is the logged-in person. It never comes from input. | rule S10; OWASP API1 | service | planned |
+| BR8 | The ticket stores the department of the requester at the time of creation. A later move of the person in ERP does not change it. The screens show the display name of that department (the slug when no name is set, S1 BR9). A requester without a department gives a ticket without a department, shown as "Tanpa departemen". Access never depends on the department. The name of a person stays the current name (S1 A6). | user Q1, Q5; FRM-IT-03 §XIII; S1 BR9, BR10 | service | planned |
+| BR9 | Create writes the ticket and its first history row in one transaction. If one write fails, neither stays. | FRM-IT-03 §XV; NF-05 | service transaction | planned |
+| BR10 | Title and description are plain text. A script or HTML tag shows as text and never runs. | FRM-IT-03 NF-03; OWASP XSS Cheat Sheet | web + shared schema | planned |
+| BR11 | No role deletes a ticket. A cancelled ticket stays in the list and is read only. Tickets are kept (A6). | FRM-IT-03 §VII (list of valid transitions); rule D11; A6 | scope | planned |
+| BR12 | A Requester lists and opens only own tickets. A ticket of another person gives 404, the same answer as a missing ticket. | FRM-IT-03 NF-02, KM-01; rule S05; OWASP API1; user Q5 ("biarkan user bisa lihat datanya sendiri") | service | planned |
+| BR13 | In S2 only the Requester role uses the ticket screens and endpoints (create, list, open, edit, cancel). The IT Staff, the IT Admin, and an `is_system` account get 403 on each of them. The IT Admin reads tickets from S5 and the IT Staff from S6. | user Q2 ("Hanya Pemohon"); FRM-IT-03 NF-02; `docs/prd/README.md` S5, S6 | guard + service | planned |
+| BR14 | The list is paged from the server: `page` from 1, `take` from 1 to 100 (default 20). The order is the latest change first, with the id as tie-break. | user Q3; FRM-IT-03 §XI no. 21, NF-08; rule D10 | shared schema + service | planned |
+| BR15 | The list filters by status and by request type, and searches text of at most 100 characters. A search matches the title and the number (A3). Another parameter is refused. | FRM-IT-03 F-04, §XIV; rule S22; A3 | shared schema + service | planned |
+| BR16 | The detail shows the fields of the ticket and the history of all actions (created, edited, cancelled). Each history row has the actor, the time, and the change. The actor shows the current name (S1 A6). The detail says who acts next. | FRM-IT-03 F-05, NF-05, §XI no. 18, §XVII | service | planned |
+| BR17 | Until S5, the priority reads "Belum ditetapkan" and the target time is empty, in the list and in the detail. | FRM-IT-03 §VIII (`K`), §XVII, TK-10 | web | planned |
+| BR18 | Times are stored in UTC and shown in Asia/Jakarta. | FRM-IT-03 §XIII | web + DB | planned |
+| BR19 | Only the requester of a ticket cancels it, and only when the status is `new`. The status becomes `cancelled`. | FRM-IT-03 §VII T4 (changed by S1 Q11), §IV; TK-08, TK-09; user Q8 (forward note for S5) | validator + service | planned |
+| BR20 | A cancel needs no reason. The history keeps who cancelled and when. | FRM-IT-03 §VII (T3, T5, and T15 name a reason; T4 does not) | schema | planned |
+| BR21 | `cancelled` is final. No action leaves it, and the ticket is read only. | FRM-IT-03 §VII; `docs/product-context.md` | validator | planned |
+| BR22 | One validator allows or refuses each status-bound action. S2 allows T1 (no ticket to `new`, by a Requester), edit (status `new`, by the requester of the ticket), and T4 (`new` to `cancelled`, by the requester of the ticket). Every other pair of status and action gets 409. | FRM-IT-03 NF-01, WB-01 (adapted); rule D12; user Q6 | validator | planned |
+| BR23 | A ticket has a version. It is 1 at creation and rises by 1 at each change (edit or cancel). Each edit and cancel request carries the version that the client read. A different version gives 409 `STALE_VERSION` and changes nothing. A missing version is refused with 422. | FRM-IT-03 NF-06, §XV; rule D12 | shared schema + service | planned |
+| BR24 | Two change requests for the same ticket at the same moment (two cancels, or an edit and a cancel) with the same version: one succeeds, the other gets 409. | FRM-IT-03 NF-06; rules D12, D14 | conditional write | planned |
+| BR25 | The create form keeps no draft. The text is lost when the page reloads or the person logs out. The logout asks for confirmation when the form has text. The page does not ask on a reload or a tab close. | user Q4; FRM-IT-03 F-02, NF-10, §XVI, LG-09 | web | planned |
+| BR26 | A create request carries an `idempotency_key` (UUID) made once per form open. A replay with the same key and the same body returns the ticket that the first request made, and creates no second ticket. The key is scoped per person. A missing key is refused with 422. The same key with another body is refused (A2). | user Q7 ("ada aturan idempotency"); rule S11, T08; IETF draft 09 | service + DB constraint | planned |
+| BR27 | The Requester role is checked at each request. A person that lost the Requester key gets 403 on own tickets, and the tickets stay. The department is never a condition. | user Q1 ("selama beliau punya rbac"), Q5; S1 BR1, BR3, BR15 | guard | planned |
+| BR28 | The requester of a ticket edits its title, description, request type, and category while the status is `new`. The limits and the category rule of create apply (BR2, BR4). No other field changes. | user Q6 (deviation from FRM-IT-03 §IV); user Q8 (S5 forward note) | service | planned |
+| BR29 | Each edit that changes a value writes a history row with the old and the new value, in the same transaction as the change, and raises the version by 1. An edit that changes no value writes nothing and keeps the version (A1). | user Q6; FRM-IT-03 NF-05, §XV; A1 | service transaction | planned |
+| BR30 | The create form and the edit form warn the Requester not to write a password in the description. | FRM-IT-03 §XVII | web | planned |
+| BR31 | The ticket routes use the global rate limiter of the API only. S2 sets no quota per person. | user Q9; `apps/api/src/app.ts:78-90` | middleware | planned |
+| BR32 | When the create form has text, a press on Batal and a menu link ask for confirmation before the text is dropped. "Has text" means a character other than a space in the title or the description. With no text, the page leaves at once. Confirm drops the text and leaves. Cancel keeps the page and the text. | user D1; `docs/DESIGN.md` DS-O05; BR25 | web | planned |
+
+## Acceptance criteria
+
+QA scope: black box AC1 to AC63, white box BR1 to BR32 (QA report in `docs/qa/`).
+
+The `Screen` column uses the screen names of `ui.md` → Screens: ticket list, create ticket, ticket detail, edit ticket, cancel ticket, discard form, logout confirm. A `-` means that no screen is involved.
+
+Example persons: Rina and Dani (Requester, department `gudang`, display name "Gudang"), Gita (Requester, no department), S1 (IT Staff), A1 (IT Admin), Z (`is_system`, no role key), Eka (keys Requester and IT Staff).
+
+| ID | Rule | Given / when / then | Screen | Covered by |
+|---|---|---|---|---|
+| AC1 | BR1, BR2, BR3, BR7 | Given Rina is a Requester, when she creates a ticket with a new key, title "Printer lantai 2 mati", type `incident`, category "Perangkat kerja", and description "Printer tidak mencetak sejak pagi", then the answer is 201, the status is `new`, the requester is Rina, the version is 1, and the priority is empty. | create ticket | route test + QA black box (TK-01) |
+| AC2 | BR1 | Given A1 (IT Admin), S1 (IT Staff), or Eka (Requester and IT Staff keys) is logged in, when the person sends the request of AC1, then the answer is 403 and no ticket exists. | - | route test |
+| AC3 | BR1 | Given Z is `is_system` without a role key, when Z sends the request of AC1, then the answer is 403 and no ticket exists. | - | route test |
+| AC4 | BR1 | Given no session, when a request creates a ticket, then the answer is 401. | - | route test (KM-05) |
+| AC5 | BR2 | Given Rina fills a title of 120 "a" and a description of 4000 "b", when she sends the form, then the ticket is created. | create ticket | service test (TK-03) |
+| AC6 | BR2 | Given Rina sends a title of 121 "a", then the answer is 422 with a message on the title. With a description of 4001 "b", then 422 with a message on the description. No ticket is created. | create ticket | route test (TK-03) |
+| AC7 | BR2 | Given Rina sends an empty form, or a title of only spaces, then the answer is 422 with a message on each missing field, and no ticket is created. | create ticket | route test (TK-02) |
+| AC8 | BR2 | Given Rina sends a title of 120 "a" followed by 2 spaces (122 characters), then the ticket is created: the length counts after trim (120). | create ticket | service test |
+| AC9 | BR3 | Given Rina creates one ticket of each type `incident`, `service`, `access`, and `project`, then all 4 tickets have the status `new`. | create ticket | service test + QA black box |
+| AC10 | BR3 | Given Rina sends the type "other", then the answer is 422 and no ticket is created. | - | route test |
+| AC11 | BR4 | Given the category "Jaringan" is active, when Rina uses it, then the ticket is created. Given a category that a test sets to inactive, or an id that does not exist, then the answer is 422 and no ticket is created. | create ticket | service test |
+| AC12 | BR5 | Given Rina adds `priority: "high"`, `status: "closed"`, `requester_id`, or `department_id` to the create request, then the answer is 422 and no ticket is created. | - | route test (AB1) |
+| AC13 | BR5, BR17 | Given Rina creates a ticket, when she opens it and the list, then the priority shows "Belum ditetapkan" and the target is empty. | ticket detail, ticket list | QA black box (TK-10) |
+| AC14 | BR6 | Given Rina creates two tickets one after the other, then the second number is larger than the first and both show as `TKT-<number>` with no leading zero. | ticket detail | service test |
+| AC15 | BR6 | Given Rina and Dani send a create request at the same moment, then both succeed and the two numbers differ. | - | service test (parallel) |
+| AC16 | BR8 | Given the department `gudang` has the display name "Gudang", and Rina (`gudang`) creates a ticket, and ERP then moves her to `finance`, when she opens the ticket, then it still shows the department "Gudang". After ERP renames Rina and she logs in, the ticket shows her new name. | ticket detail | service test |
+| AC17 | BR8, BR27 | Given Gita has the Requester key and no department, when she creates a ticket and opens her list, then the ticket is created (201), its department is empty and shows "Tanpa departemen", and the list answers 200 with the ticket. | create ticket, ticket list | service test |
+| AC18 | BR9 | Given the write of the history row fails, when Rina creates a ticket, then the answer is an error and no ticket row exists. | - | service test (forced failure) |
+| AC19 | BR10 | Given Rina creates a ticket with the title `<script>alert(1)</script>`, when she opens the list and the detail, then the text shows as typed and no script runs. | ticket list, ticket detail | QA black box (KM-04) |
+| AC20 | BR11 | Given Rina has a cancelled ticket, when a client sends a delete request for it, then no route exists and the answer is 404. The ticket stays in her list with the status "Dibatalkan". | ticket list | route test |
+| AC21 | BR12 | Given Rina has 2 tickets and Dani has 3, when Rina opens the list, then 2 rows show. | ticket list | route test |
+| AC22 | BR12 | Given Dani opens the ticket of Rina by its id, then the answer is 404. The answer for an id that does not exist is the same. | - | route test (KM-01) |
+| AC23 | BR13 | Given Rina has a ticket, when A1, S1, or Z sends a list, an open, an edit, or a cancel request for it, then each answer is 403 and the ticket does not change. | - | route test |
+| AC24 | BR14 | Given Rina has 25 tickets, when she opens page 1 with the default `take`, then 20 rows show and the total is 25. Page 2 shows 5 rows. | ticket list | route test (TK-07) |
+| AC25 | BR14 | Given Rina sends `take=101` or `page=0`, then the answer is 422. | - | route test |
+| AC26 | BR14 | Given Rina changed ticket A on Monday and ticket B on Tuesday, then the list shows B above A. | ticket list | route test |
+| AC27 | BR15 | Given Rina has an `access` ticket "Akses folder Gudang" and an `incident` ticket "Printer mati", when she filters by type `access`, then only the first shows. When she searches "printer" (any case), then only the second shows. When she searches the number of the first ticket, then only the first shows. | ticket list | route test (TK-07) |
+| AC28 | BR15 | Given Rina sends `owner=dani`, or a search of 101 characters, then the answer is 422. Given a search "%" or `'; --`, then the answer is 200 and the text is searched as typed. | - | route test (AB11) |
+| AC29 | BR16 | Given Rina created a ticket, edited its title, and cancelled it, when she opens it, then the history shows 3 rows: "created", "edited", and "cancelled", each with Rina as actor and a time, in time order. | ticket detail | QA black box (PR-10 part) |
+| AC30 | BR16 | Given Rina created a ticket, when she opens it, then the detail says that the IT team acts next, with the text "Menunggu ditinjau tim IT." | ticket detail | QA black box |
+| AC31 | BR17, BR18 | Given Rina creates a ticket at 2026-12-16 03:00 UTC, then the detail shows 16 Des 2026, 10.00 (UTC+7). | ticket detail | visual + service test |
+| AC32 | BR19, BR20 | Given Rina has a `new` ticket with version 1, when she cancels it with only the version, then the status is `cancelled`, the version is 2, the history has a "cancelled" row by Rina, and no reason was needed. | ticket detail, cancel ticket | route test (TK-08) |
+| AC33 | BR19 | Given Dani sends a cancel for the ticket of Rina, then 404. Given a ticket that a test sets to `in_progress`, when Rina cancels it, then 409 and the status stays. | - | route test (TK-09) |
+| AC34 | BR21, BR22 | Given Rina cancelled her ticket, when she sends a second cancel, then 409 and nothing changes. The detail shows no cancel button and no edit button. | ticket detail | route test + QA black box |
+| AC35 | BR22 | Given one ticket in each of the 7 statuses (set by test fixtures), when the requester sends an edit, then only the ticket in `new` changes and the 6 others give 409. The same holds for a cancel: 1 of 7 succeeds and 6 give 409. | - | service test (WB-01) |
+| AC36 | BR23, BR24 | Given a new ticket has version 1, when Rina edits it with version 1, then the version is 2. When she then cancels with version 1, then 409 `STALE_VERSION` and the status stays `new`. When she cancels with version 2, then the status is `cancelled` and the version is 3. Given no version in the request, then 422. | - | service test (WB-11) |
+| AC37 | BR24 | Given Rina sends two cancel requests with version 1 at the same moment, then one gives 200 and the other 409, and the history has exactly 1 "cancelled" row. Given an edit and a cancel with version 1 at the same moment, then one gives 200 and the other 409. | - | service test (parallel) |
+| AC38 | BR25 | Given Rina typed a title and did not send it, when she reloads the page, then the form is empty. | create ticket | QA black box |
+| AC39 | BR25 | Given the form of Rina has text, when she chooses Keluar, then a confirmation shows. After she confirms, and Dani logs in on the same browser, the form is empty. Given the form has no text, then the logout shows no confirmation. | create ticket, logout confirm | QA black box (LG-09) |
+| AC40 | BR26 | Given Rina sent a create request with key K1 and got ticket number N, when she sends the same request with key K1 again, then the answer holds the same ticket (same id and number) and the table has 1 ticket row for K1. | create ticket | service test (T08) |
+| AC41 | BR26 | Given Rina sends two identical create requests with key K1 at the same moment, then 1 ticket exists and both answers hold it. | - | service test (parallel, T08) |
+| AC42 | BR26 | Given Rina made a ticket with key K1, when she sends key K1 with another title, then the answer is 409 `IDEMPOTENCY_CONFLICT` and no second ticket exists (A2). | - | service test (T08) |
+| AC43 | BR26 | Given Rina sends a create request with no key, or a key that is not a UUID, then the answer is 422 and no ticket exists. | - | route test |
+| AC44 | BR26 | Given Rina used key K1, when Dani sends the same key K1 with his own request, then Dani gets his own new ticket: the key is scoped per person. | - | service test (T08) |
+| AC45 | BR27 | Given Rina has 2 tickets, and ERP removed the Requester key from her Jabatan, when she logs in again and requests her list, then the answer is 403 and the 2 ticket rows still exist. | - | service test |
+| AC46 | BR28, BR29 | Given Rina has a `new` ticket with version 1, when she edits the title to "Printer lt 2 rusak" with version 1, then the answer is 200, the title changed, the version is 2, and the list order uses the new change time. | ticket detail, edit ticket | route test |
+| AC47 | BR28, BR29 | Given Rina has a `new` ticket of type `incident`, when she edits its type to `access`, its category to "Akun dan akses", and its description, then the ticket has the new values and its status is still `new`. The history row holds the old and the new value of each changed field. | edit ticket | service test |
+| AC48 | BR28, BR2, BR4 | Given Rina edits her `new` ticket with a title of 121 characters, a description of 4001 characters, the type "other", or an inactive category, then each answer is 422 and the ticket does not change. | edit ticket | route test |
+| AC49 | BR28, BR13 | Given Dani edits the `new` ticket of Rina, then 404. Given A1, S1, or Z edits it, then 403. The ticket does not change. | - | route test |
+| AC50 | BR28, BR22 | Given a ticket that a test sets to `in_progress`, or a `cancelled` ticket, when Rina edits it, then 409 and the ticket does not change. | - | route test |
+| AC51 | BR28, BR23 | Given a ticket has version 2, when Rina edits it with version 1, then 409 `STALE_VERSION` and the ticket does not change. | - | service test |
+| AC52 | BR28, BR5 | Given Rina adds `status`, `priority`, `requester_id`, or `department_id` to the edit request, then 422 and the ticket does not change. | - | route test (AB1) |
+| AC53 | BR29 | Given the write of the history row fails, when Rina edits her ticket, then the answer is an error, the ticket keeps its old values, and the version does not change. | - | service test (forced failure) |
+| AC54 | BR29 | Given Rina has a `new` ticket with version 1, when she sends an edit with the values that the ticket already has and version 1, then the answer is 200, the version stays 1, and no history row is added (A1). | edit ticket | service test |
+| AC55 | BR30 | Given Rina opens the create form or the edit form, then a warning about passwords in the description shows. | create ticket, edit ticket | visual |
+| AC56 | BR31 | Given production limits, when one identity sends more than 100 requests in 15 seconds to the ticket routes, then the limiter answers 429. S2 adds no other quota. | - | existing limiter tests (`apps/api/src/test/middleware/rate.limit.test.ts`); no new test |
+| AC57 | BR32 | Given Rina typed a title in the create form, when she presses Batal or a menu link, then a dialog asks to discard the text. When she confirms with Buang, then the text is dropped and she lands on the ticket list or the linked page. | create ticket, discard form | QA black box |
+| AC58 | BR32 | Given the discard dialog of AC57 shows, when Rina presses Batal in the dialog, then the dialog closes, she stays on the create page, and the text is still in the form. | create ticket, discard form | QA black box |
+| AC59 | BR32 | Given the create form is empty or holds only spaces, when Rina presses Batal or a menu link, then she leaves at once and no dialog shows. | create ticket | QA black box |
+| AC60 | BR26 | Given Rina created a ticket with key K1 and title "Printer lantai 2 mati", and then edited the title to "Printer lt 2 rusak", when she sends the create request again with key K1 and the first body, then the answer is 200 with `replayed: true`, no second ticket exists, and the ticket holds the edited title. | - | service test (T08) |
+| AC61 | BR26 | Given Rina created a ticket with key K1, when she sends the same create request twice at the same moment and an edit of the title lands between the first insert and the replay, then both answers hold the same number, the replay answer has `replayed: true`, and it holds the current title. One ticket exists. | - | service test (parallel, forced order, T08) |
+| AC62 | BR4, BR28 | Given the category of Rina's `new` ticket is inactive (set by a test), when she edits the title and keeps that category, then the answer is 200. When she edits it to another inactive category, then the answer is 422 on the category and the ticket does not change. | edit ticket | service test |
+| AC63 | BR26, BR4 | Given Rina created a ticket with key K1 and category C, and C then became inactive (set by a test, S8), when she sends the same create request with key K1 again, then the answer is 200 with `replayed: true` and the same number, and no error shows. | - | service test (T08) |
+
+## Abuse cases
+
+Permissions, scoped data, and a repeatable document create are in scope, so AB2 is mandatory (AB4 of the template).
+
+| ID | Case | Attack | Expected result | Rule | Test | Status |
+|---|---|---|---|---|---|---|
+| AB1 | Tampered authority fields | A create or edit request carries `requester_id`, `status`, `priority`, `number`, `department_id`, or `version` where it does not belong | 422. The server sets all of them | BR5, BR7, BR28 | route test | planned |
+| AB2 | Cross-owner read | Dani opens or lists the ticket of Rina by id or by number | 404, same body as a missing ticket. Not in his list | BR12 | route test | planned |
+| AB3 | Cross-owner change | Dani edits or cancels the ticket of Rina | 404. The ticket does not change | BR12, BR19, BR28 | route test | planned |
+| AB4 | Wrong role | IT Admin, IT Staff, Eka, or Z creates, lists, opens, edits, or cancels | 403. No change | BR1, BR13 | route test | planned |
+| AB5 | Wrong state | Edit or cancel of a `cancelled` ticket, or of a ticket set to `in_progress` | 409. No change | BR22 | service test | planned |
+| AB6 | Stale version | Edit or cancel with an old version | 409 `STALE_VERSION`. No change | BR23 | service test | planned |
+| AB7 | Parallel change | Two cancels, or an edit and a cancel, with the same version at the same moment | One 200, one 409. One history row per success | BR24 | service test (parallel) | planned |
+| AB8 | Double submit | The same create request (same key) sent twice or in parallel | One ticket. Both answers hold it | BR26 | service test (parallel) | planned |
+| AB9 | Stored script | HTML or script in the title or the description, at create or edit | Shown as text in the list, the detail, and the history | BR10 | UI test + QA black box | planned |
+| AB10 | Number enumeration | A person tries `TKT-1`, `TKT-2`, and so on | 404 for every number that is not an own ticket. No difference between "missing" and "not yours" | BR12 | route test | planned |
+| AB11 | Oversized input | `take=10000`, a search of 101 characters, a title of 121, a description of 4001, or a body of 1 MB | 422 (or 413 for the body) before the data is read or stored. SQL wildcards and quotes are plain text | BR2, BR14, BR15 | route test | planned |
+| AB12 | Mass creation | One Requester sends a burst of create requests | The global limiter answers 429 above its limit. No business quota | BR31 | existing limiter tests | planned |
+| AB13 | Draft leak | Rina types in the form, logs out, Dani logs in on the same browser | The form of Dani is empty. The app keeps no draft | BR25 | QA black box (LG-09) | planned |
+| AB14 | Bad category | A create request uses an inactive category, an edit picks another inactive category, or a request uses an id of another table | 422. No change | BR4 | service test | planned |
+| AB15 | Key misuse | The same key with another body, a key of another person, or a missing key | 409 `IDEMPOTENCY_CONFLICT` (A2), an own new ticket, or 422. No ticket of another person is returned | BR26 | service test | planned |
+| AB16 | Access after key loss | A person that lost the Requester key calls its old tickets | 403. The tickets stay and do not change | BR27 | service test | planned |
+
+## SOP decisions
+
+Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 to D3 are answered (`Clarifications`).
+
+| Topic | Decision | Rule ID | Where |
+|---|---|---|---|
+| Delete strategy | `Ticket`: never. `TicketChange`: never, no update path. A retention job for persons is not built in S2 (A6) | D11, S17 | [data.md](data.md) |
+| Ownership scope | A Requester reads and writes own tickets only. Another person's ticket and a missing ticket both give 404 `TICKET_NOT_FOUND`. Ticketing has no tenant | S05, S09 | [flow.md](flow.md) |
+| Route gate (item 6) | `requirePerm(ticketing:role:requester)`, then the new `requireRole("requester")`, then `validate`. The role check refuses `is_system` without a key and a person with several role keys whose role is higher. No new permission key | S01, S20, BR1, BR13 | [flow.md](flow.md) → Access gate |
+| Status enum and validator (item 1) | The enum holds all 7 statuses (AC35 fixtures, fixed vocabulary). The validator holds the three S2 rows: create, edit, cancel. Later slices add rows with their endpoints and tests | D12, D06, H06, T07 | [data.md](data.md), [flow.md](flow.md) → Validator |
+| Edit request shape (item 2) | `PATCH /tickets/:number` with all four fields and `version`. One field set serves create and edit | H01, H02 | [api.md](api.md) |
+| Locking and version | One transaction with `SELECT ... FOR UPDATE` on the ticket row, then the checks, then the write and the change row. Two writers for one version cannot both commit | D12, D13, D14, T07 | [flow.md](flow.md) → Edit and cancel |
+| Which 409 wins (item 3) | `STALE_VERSION` before `INVALID_STATUS_TRANSITION` | D12 | [flow.md](flow.md) → Order of checks |
+| Replay result (S11 "first result") | Both replay paths (the read before the insert, and the P2002 catch path) answer 200 with `replayed: true` and the ticket as it is now: the same number and the current values, also when an edit landed in between. The first result of a create is the ticket resource with its number. A ticket is mutable (BR28), so the replay returns that same resource in its current state and never a second effect. A stored response snapshot is not needed | S11, T08, D13 | [flow.md](flow.md) → Idempotency |
+| Idempotency (item 4) | The ticket row is the record: `idempotency_key` and `request_hash`, unique with `requester_id`. Replay: 200 and `replayed: true`. First create: 201. Other body: 409 `IDEMPOTENCY_CONFLICT`. No retention job, because the record lives with the ticket. A read before the insert is a fast path; the unique index decides | S11, T08, D13, E03 | [flow.md](flow.md) → Idempotency |
+| History table (item 5) | `ticket_changes` with `type`, `version`, `actor_id`, `before`, `after`. Unique `(ticket_number, version)`. Written in the transaction of the change. The repo name `*_changes` replaces `ticket_events` | S02, S17, D03 | [flow.md](flow.md) → History rows |
+| Transaction | Create: ticket and first change in one `$transaction`. Edit and cancel: change and ticket in the locked transaction. The activity log call is outside it | D03, R002, R011 | [flow.md](flow.md) |
+| Ticket number | `Int` identity sequence, first value 1, gaps allowed, shown as `TKT-<number>`, used in every path | D13, L048 | [data.md](data.md) |
+| List pagination | `page`, `take` (max 100, default 20), order `updated_at` descending then `number` descending, `PaginatedResponse`. No `sortBy` | D10, D05, FD04 | [api.md](api.md) |
+| History pagination | A separate paged read, oldest first, so one answer stays bounded. Paged, 20 rows (D3) | D10, S22 | [api.md](api.md) |
+| Category options | `GET /tickets/categories`, hard limit 100 rows, no `page`. A deliberate exception to D10: the table is small and the IT Admin edits it in S8 | D10 (exception), S22 | [api.md](api.md) |
+| Search index | No trigram index. The search runs on the rows of one requester, after the `requester_id` filter. Revisit when S5 adds a search over all tickets | S22, D02 | [data.md](data.md) |
+| Body limit | 32 KiB on `POST /tickets`, `PATCH /tickets/:number`, and `POST /tickets/:number/cancel` | S06, S22 | [api.md](api.md) |
+| Rate limit (item 7) | No new rule. No ticket route skips the global limiter | S15, BR31 | [api.md](api.md) → Rate limit |
+| Plain text (BR10) | The API stores and returns text as typed. The web renders it as text. No sanitizer rewrites the value | BR10 | [ui.md](ui.md) |
+| Authority fields | Number, requester, department, status, version, times, and priority are server values | S10 | [api.md](api.md) |
+| Contract compatibility | Only new endpoints, enums, and schemas. No existing schema changes | H06 | [api.md](api.md) |
+| Priority and target columns | Nullable columns and the `TicketPriority` enum exist now, always null in S2. S5 writes them without a contract change | H06, D06 | [data.md](data.md) |
+| Shared code | The validator and the idempotency helper stay in the ticket module until a second feature needs them. `requireRole` is a middleware | A08, AGENTS.md → Coding guidelines 3 | [flow.md](flow.md) |
+| Decision record | `docs/architecture/0013-ticket-change-contract.md` holds the pattern that S3, S5, S6, and S10 reuse | – | ADR 0013 |
+
+## Coverage
+
+| # | Category | Status | Source |
+|---|---|---|---|
+| C1 | Problem and outcome | Clear | `Problem and impact`; `docs/prd/README.md` → S2 |
+| C2 | Actors, permissions, scope | Clear | Requester only in S2: user Q2. Access by role key, not by department: user Q1, Q5. FRM-IT-03 §IV; BR1, BR12, BR13, BR27 |
+| C3 | Scope and non-goals | Clear | `Scope`, `Non-goals`, `Forward notes`; user Q2, Q6, Q8, Q9 |
+| C4 | Rules and examples | Clear | BR1 to BR32 each have an example in AC1 to AC63. The open details are ASSUMPTION rows A1 to A6 |
+| C5 | Data, lifecycle, delete strategy | Clear | Department copy: user Q5. No delete: BR11. Retention: ASSUMPTION A6. Number: BR6, A4 |
+| C6 | States and transitions | Clear | T1, edit, and T4 only (FRM-IT-03 §VII; `docs/product-context.md` → Ticket Statuses; user Q6). All other transitions are out of scope |
+| C7 | UX flow and list mode | Clear | List mode: user Q3 (paged, 20). Draft: user Q4. The screens come in `ui.md` after Ready |
+| C8 | Edge, failure, and abuse cases | Clear | AB1 to AB16. Idempotency: user Q7. Limiter: user Q9 |
+| C9 | Integrations and background work | N/A | S2 has no queue, no storage, no Sheets, and no notification (attachments S3, bell S9, automation S10) |
+| C10 | Non-functional, privacy, compliance | Clear | Limits, audit, and rate (BR2, BR9, BR14, BR31). Personal data in text: BR30, retention A6 (UU 27/2022, secondary source) |
+| C11 | Impact on modules and the contract | Clear | `Codebase findings` → Affected |
+| C12 | Terminology | Clear | Terms come from `docs/product-context.md`. "Draf" is only the object of the rule "no draft" (BR25). "Tanpa departemen" is UI text. "Sub kanban" is not used in any rule: it stays a forward note for S5 (weak point 14) |
+| C13 | Completion signal | Clear | AC1 to AC63 cover BR1 to BR32 (QA black box or an automated test per row) |
+
+## Clarifications
+
+### Session 2026-12-16
+
+Rounds 1 to 3 (user answers, relayed by the coordinator):
+
+- Q1 (a Requester without an ERP division, for example Gita, wants to create a ticket) → A: option 1, "Boleh, departemen kosong". User: "1 selama beliau punya rbac". The ticket has no department and shows "Tanpa departemen". Access depends only on the role key. (user) Applied to BR8, BR27, AC17, AB16, weak point 2.
+- Q2 (what do the IT Admin and the IT Staff see after S2) → A: "Hanya Pemohon". S2 has Requester screens and API only. The IT Admin reads tickets from S5 and the IT Staff from S6. TK-01 "masuk daftar Admin IT" is tested in S5. (user) Applied to BR13, AC23, `Actors and permissions`, `Scope`, weak point 1.
+- Q3 (D10, how the "Tiket saya" list loads) → A: option 1. List pages from the server, 20 rows, as in S1. (user) Applied to BR14, AC24 to AC26, C7.
+- Q4 (does the create form keep a draft) → A: no draft is kept. The form content is lost on reload or logout. The logout asks for confirmation when the form has text (LG-09). (user) Applied to BR25, AC38, AC39, AB13.
+- Q5 (department on the ticket). First answer, user: "selama dia punya RBAC dan dia memang pemohon ya berarti bisa, jangan base on department jadi biarkan user bisa lihat data nya sendiri". Access never depends on the department, and a Requester sees own tickets. Re-asked as a label question → A: "Gudang, saat tiket dibuat". The ticket stores the department at creation (FRM-IT-03 §XIII). The person name stays current (S1 A6). (user) Applied to BR8, BR12, BR27, AC16, AC21, AC22.
+- Q6 (new: may the Requester edit a ticket) → A: yes. The Requester edits title, description, request type, and category while the ticket is `new`. Each edit writes a history row and uses the version check. This deviates from FRM-IT-03 (see the deviation table). (user) Applied to BR22, BR28, BR29, AC46 to AC54, AB1, AB3, AB5 to AB7.
+- Q7 (a double submit of create) → A: option 1. User: "1 kan ada aturan idempotency". The server prevents it with an idempotency key per form open (rule S11). A replay with the same key returns the ticket already created. (user) Applied to BR26, AC40 to AC44, AB8, AB15.
+- Q8 (cancel and edit after assignment, S5) → A: option 1. User: "1 nanti melalui sub canban saja". Edit and cancel are allowed only while the ticket is `new` and not yet assigned. After an assignment, a change goes through a "sub kanban", a later slice whose meaning S5 clarifies. In S2 no assignment exists, so the S2 rule is "while `new`". Recorded in `Forward notes`, not as an S2 AC. (user) Applied to BR19, BR28, weak points 4 and 14.
+- Q9 (a limit on tickets per person) → A: the existing API rate limiter only. No business quota. (user) Applied to BR31, AC56, AB12.
+
+### Session 2026-12-16, design choices
+
+User answers D1 to D3, all with the recommended option:
+
+- D1 → A: option 1. Ask before the typed text is dropped on Batal, on a menu link, and on Keluar. No question on a reload or a tab close. (user) Applied to BR25, BR32, AC57 to AC59, `ui.md`, `flow.md`.
+- D2 → A: option 1. The Requester lands on Tiket Saya (`/ticket`) after the login. The IT Staff and the IT Admin keep the S1 home. (user) Applied to `ui.md` and `docs/modules/department/ui.md`.
+- D3 → A: option 1. The history on the detail page is paged from the server, 20 rows. (user) Applied to `ui.md`, `api.md`.
+
+Round-2 candidates that were not asked, and how each closed:
+
+| Candidate | Closed as |
+|---|---|
+| Double submit | Q7 (BR26) |
+| Mass creation | Q9 (BR31) |
+| Search matches title only or title and number | ASSUMPTION A3 |
+| Role change after create | Clear: a person without the Requester role gets 403 on own tickets (BR27), from Q1 and Q5 ("selama dia punya RBAC") |
+| Number format | Clear: `TKT-<n>` without padding (FRM-IT-03 §XIII "Ditampilkan sebagai TKT-1048"). The first number: ASSUMPTION A4 |
+| Character count of title and description | ASSUMPTION A5 |
+| Retention of tickets and personal data | ASSUMPTION A6 |
+| Calendar notice on the title field | Clear: out of S2, scope of S11 (FRM-IT-03 §X) |
+| Empty priority and target columns | Clear: BR17 (FRM-IT-03 §VIII, §XVII, TK-10) |
+| Edit before work starts | Q6 (BR28) |
+| Cancel after assignment | Q8 (forward note for S5) |
+| Size of the validator table and the status enum | Open item for `ARC` (below), not a user question |
+
+ASSUMPTION rows (the start bundle shows them):
+
+- ASSUMPTION A1 (no-op edit): an edit that carries the stored values and the right version answers 200, changes nothing, keeps the version, and writes no history row. The version is still checked first, so a stale version gives 409. Reason: the Requester gets what the form meant, and the history holds real changes only (NF-05 lists actions that change data). Source: [Guessing]. The other option is a 422 "tidak ada perubahan".
+- ASSUMPTION A2 (same idempotency key, another body): 409 `IDEMPOTENCY_CONFLICT`, no second ticket. Reason: rule S11 and T08 of this repo say 409. The IETF draft 09 (<https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/>) says 422 for this case; the repo rule wins. Source: `.agents/skills/backend-dev-flow/references/rules.md:147`, `:192`.
+- ASSUMPTION A3 (search): the search matches the title and the ticket number (with or without `TKT-`). Source: [Guessing]; FRM-IT-03 F-04 says only "pencarian".
+- ASSUMPTION A4 (first number): the first ticket number is 1. The FRM example `TKT-1048` is an example, not a start. Source: [Guessing].
+- ASSUMPTION A5 (character count): the limit of 120 and 4000 counts as the shared Zod schema counts after trim (UTF-16 units). The column counts code points, which never exceed that count, so the database never overflows. Source: [Likely]; JavaScript string length.
+- ASSUMPTION A7 (category kept on edit): an edit may keep the current category of the ticket even when that category is inactive. Choosing a different inactive category is refused with 422. Reason: the edit sends all four fields, so a strict BR4 would block every edit of a ticket whose category an IT Admin switched off (S8). In S2 all five seeded categories are active, so the rule applies from S8. Source: [Guessing]; ARC decision of DESIGN review r2.
+- ASSUMPTION A6 (retention): Ticketing keeps every ticket and deletes none (BR11). A retention rule for old tickets and for personal data in their text comes with a later slice. Source: [Guessing]; UU 27/2022 Pasal 43 (secondary source) asks for deletion when the purpose ends, so the later rule is a real need.
+
+## Open items for ARC (design, not user questions)
+
+All seven items are answered by `ARC` in the design (2026-12-16). The answer of each item is in `SOP decisions` above.
+
+1. The validator and the status enum: the enum holds all 7 statuses, the validator holds the 3 S2 rows. Answered in [flow.md](flow.md) → Validator and [data.md](data.md) → Enums.
+2. The edit request shape: all four fields and `version`. Answered in [api.md](api.md).
+3. Which 409 wins: `STALE_VERSION`. Answered in [flow.md](flow.md) → Order of checks.
+4. Idempotency: columns on the ticket row, replay 200 with `replayed: true`, no retention job. Answered in [flow.md](flow.md) → Idempotency.
+5. The history row format: `ticket_changes` with `before` and `after`. Answered in [flow.md](flow.md) → History rows.
+6. The route gate: the key check plus `requireRole("requester")`. Answered in [flow.md](flow.md) → Access gate.
+7. The rate limiter: no ticket route skips it. Answered in [api.md](api.md) → Rate limit.
+
+## Ready
+
+Ready: 2026-12-16, user (Mikael, SA). The user approved the summary with the six ASSUMPTION rows A1 to A6.
+
+### SA hand-off (2026-12-16, `SA` Mikael, `feature-design` step 6 part A)
+
+Files: `ui.md` (new) and this README (`Screen` column, status line, this note). Next: `ARC` writes `api.md`, `data.md`, `flow.md`, and `SOP decisions`, and fills the `ARC` cells of `ui.md`.
+
+Self-review of part A, run on the files at this commit:
+
+- [x] Every user answer appears. Q1 and Q5 in the matrix and the department fact. Q2 in "Slice S2 has three screens" and the matrix. Q3 in the list loading mode. Q4 in the create page and the two confirm dialogs. Q6 in the edit dialog. Q7 in the hidden `idempotency_key`. Q8 in "Ubah" and "Batalkan Tiket" (status `new`). Q9 needs no screen. D1 in the discard dialog, D2 in the home page, D3 in the Riwayat section. Every Clarifications entry still holds.
+- [x] No business rule or term is invented. New UI text only: the labels and the confirm questions, written with `docs/DESIGN.md` wording. "Tiket Saya" is the menu title of the FRM ("Tiket saya") in title case (DS-W02).
+- [x] Each AC has a screen or `-`. Each AC stays testable. AC57 to AC59 cover the discard dialog (D1).
+- [x] Every screen is in the Screen flow. Every `Elements` row names the data it shows or sends. The Permission matrix has no empty cell.
+
+Open questions for `ARC` (design tasks, not user questions):
+
+1. The Riwayat section needs a paged read of the history (D3). The create page and the edit dialog need a read of the active categories. S1 has no category endpoint (S1 BR18). Decide the endpoints.
+2. The detail hides "Ubah" and "Batalkan Tiket" from the status. The screen must not copy the rule (frontend rule FA01). Decide how the web learns which actions are allowed.
+3. The menu entry needs the derived role, not only the key. `GET /api/app/me` gives `role` (S1). Check that the S1 menu code can gate an entry by role.
+4. The "form has text" flag crosses the `ticket` feature and the logout item. Decide the owner of the flag (`ui.md` → Build notes).
+5. A Requester whose session started before S1 has no person row. Decide the answer.
+6. The edit dialog sends all four fields and `version` (`ui.md`). Confirm the request shape (open item 2 above).
+
+`ARC` reply (2026-12-16, same day): 1. Two reads: a paged history read and a category options read ([api.md](api.md)). 2. The detail answer carries `allowed_actions` ([flow.md](flow.md) → Validator). 3. The menu gates the entry by role. If the S1 menu code has no role field, the plan adds one. 4. A jotai atom in `apps/web/src/lib/` ([flow.md](flow.md) → Web flow). 5. 403, and the person logs in again ([flow.md](flow.md) → Access gate). 6. Confirmed.
+
+## Open questions
+
+Three design choices wait for the user. All three are answered and closed (2026-12-16, see Clarifications). No question waits for the user. The items for `ARC` above are design tasks.
+
+**D1 — Flow: when does the create page ask before it drops the typed text?**
+Kenapa penting: Pemohon bisa kehilangan tulisan yang panjang. Pilihan ini menentukan kapan aplikasi bertanya dulu.
+1. Tanya saat menekan Batal, saat pindah lewat menu, dan saat Keluar (rekomendasi) — aturan DS-O05 mewajibkan peringatan untuk form halaman, dan BR25 sudah meminta untuk Keluar [`docs/DESIGN.md` DS-O05; BR25]
+2. Tanya hanya saat Keluar — sesuai kalimat BR25, tetapi tulisan hilang tanpa tanya saat pindah halaman [BR25]
+3. Tanya juga saat halaman dimuat ulang atau tab ditutup — paling aman, tetapi AC38 menulis bahwa form kosong setelah reload, dan browser menampilkan kotak tanya bawaan [AC38]
+
+**D2 — Flow: halaman awal Pemohon setelah masuk**
+Kenapa penting: Pemohon melihat halaman ini setiap kali masuk. Pilihan ini mengubah layar Dasbor dari S1.
+1. Langsung ke Tiket Saya (rekomendasi) — FRM-IT-03 §XVI menulis halaman awal Pemohon adalah "Tiket saya", dan S1 BR19 menunda entri itu sampai slice tiket [FRM-IT-03 §XVI; `docs/modules/department/README.md` BR19]
+2. Tetap Dasbor sapaan dari S1, dengan menu Tiket Saya — tidak ada perubahan di S1, tetapi Pemohon harus klik satu kali lagi [`docs/modules/department/ui.md`]
+
+**D3 — List loading mode: Riwayat di halaman Detail Tiket**
+Kenapa penting: Satu tiket bisa punya banyak perubahan. Pilihan ini menentukan cara riwayat dimuat dan batas ukuran jawaban.
+1. Paginasi dari server, 20 baris (rekomendasi) — sama dengan daftar Tiket Saya (Q3) dan batas 20 baris dari pola object page [Q3; `.agents/skills/frontend-design/references/floorplans.md` → Object page]
+2. Infinite scroll dengan tombol "Muat lagi" — cocok untuk aliran baris sejenis, tetapi riwayat dibaca dari awal ke akhir dan jarang panjang [`https://www.nngroup.com/articles/infinite-scrolling-tips/`]
+3. Semua baris sekaligus — paling sederhana, tetapi ukuran jawaban tumbuh tanpa batas saat Pemohon mengubah tiket berulang kali [rule S22]

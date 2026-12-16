@@ -131,6 +131,7 @@ model Department {
   updated_at   DateTime @updatedAt
 
   persons Person[]
+  tickets Ticket[]
 
   @@map("departments")
 }
@@ -152,7 +153,9 @@ model Person {
   created_at          DateTime @default(now())
   updated_at          DateTime @updatedAt
 
-  department Department? @relation(fields: [department_id], references: [id], onDelete: Restrict)
+  department Department?    @relation(fields: [department_id], references: [id], onDelete: Restrict)
+  tickets    Ticket[]
+  changes    TicketChange[]
 
   @@index([department_id])
   @@map("persons")
@@ -168,5 +171,87 @@ model Category {
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
 
+  tickets Ticket[]
+
   @@map("categories")
+}
+
+enum TicketStatus {
+  new
+  in_progress
+  waiting_requester
+  resolved
+  closed
+  rejected
+  cancelled
+}
+
+enum TicketType {
+  incident
+  service
+  access
+  project
+}
+
+enum TicketPriority {
+  high
+  medium
+  low
+}
+
+enum TicketChangeType {
+  created
+  edited
+  cancelled
+}
+
+/// Hand SQL (migration ticket_request): CHECK tickets_title_not_blank,
+/// CHECK tickets_description_not_blank, CHECK tickets_version_positive,
+/// CHECK tickets_request_hash_format.
+model Ticket {
+  number          Int             @id @default(autoincrement())
+  requester_id    String
+  department_id   String?
+  category_id     String
+  type            TicketType
+  title           String          @db.VarChar(120)
+  description     String          @db.VarChar(4000)
+  status          TicketStatus    @default(new)
+  priority        TicketPriority?
+  target_at       DateTime?
+  version         Int             @default(1)
+  idempotency_key String          @db.Uuid
+  request_hash    String          @db.VarChar(64)
+  created_at      DateTime        @default(now())
+  updated_at      DateTime        @updatedAt
+
+  requester  Person         @relation(fields: [requester_id], references: [id], onDelete: Restrict)
+  department Department?    @relation(fields: [department_id], references: [id], onDelete: Restrict)
+  category   Category       @relation(fields: [category_id], references: [id], onDelete: Restrict)
+  changes    TicketChange[]
+
+  @@unique([requester_id, idempotency_key])
+  @@index([requester_id, updated_at, number])
+  @@index([department_id])
+  @@index([category_id])
+  @@map("tickets")
+}
+
+/// Hand SQL (migration ticket_request): CHECK ticket_changes_version_positive.
+model TicketChange {
+  id            Int              @id @default(autoincrement())
+  ticket_number Int
+  type          TicketChangeType
+  version       Int
+  actor_id      String
+  before        Json?
+  after         Json
+  created_at    DateTime         @default(now())
+
+  ticket Ticket @relation(fields: [ticket_number], references: [number], onDelete: Restrict)
+  actor  Person @relation(fields: [actor_id], references: [id], onDelete: Restrict)
+
+  @@unique([ticket_number, version])
+  @@index([actor_id])
+  @@map("ticket_changes")
 }
