@@ -132,18 +132,18 @@ For Explain or Question to me, docs, specs, plans, skills, code comments, API de
 └─ .agents/skills/            # canonical skills (.claude/skills is a symlink)
 ```
 
-## Stack (checked 2026-11-18)
+## Stack (checked 2026-12-16)
 
 | Part                     | Choice                                                                                                                                                         |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Runtime and tooling      | Bun 1.3.14 (pinned), Turborepo 2.x, TypeScript 7                                                                                                               |
+| Runtime and tooling      | Bun 1.4.5 (pinned), Turborepo 2.x, TypeScript 7                                                                                                                |
 | HTTP                     | Hono 4 on Bun (CORS, secure headers, compression, and timeout middleware from `hono/*`); `src/lib/validator.ts` → `validate("json"\|"query"\|"param", schema)` |
 | DB                       | PostgreSQL + Prisma 7 (`@prisma/adapter-pg`), migrations in `apps/api/prisma/migrations/`                                                                      |
 | Contract                 | `@ticketing/shared` Zod 4 schemas and DTOs; Hono RPC types through `@ticketing/api/client` (`src/rpc.ts`)                                                                  |
 | Auth                     | OIDC client of ERP-FLAMBOYAN (`openid-client`, authorization code + PKCE); no local login. PASETO v3.local access token and refresh cookie (`src/lib/paseto.ts`) per 12 h session; permission keys come from the ERP ID token |
 | Errors                   | `AppError` subclasses (`src/lib/errors.ts`), `errorHandler`, `sendSuccess` envelope (`src/lib/api.response.ts`)                                                |
 | Config                   | `envalid` in `src/config/env.ts`                                                                                                                               |
-| Background jobs          | Redis (ioredis) + BullMQ 6 workers in `src/worker.ts`; Job Schedulers for cron work; key prefix `ticketing` (ADR 0009)                                               |
+| Background jobs          | Redis (ioredis) + BullMQ 6 workers in `src/worker.ts`; Job Schedulers for cron work; key prefix `ticketing` (ADR 0009, 0011)                                              |
 | Logging                  | winston (`src/lib/logger.ts`)                                                                                                                                  |
 | Frontend                 | TanStack Start 1.169 + React 19, TanStack Router 1.170, Vite 8, Nitro (nightly)                                                                                |
 | FE data                  | TanStack Query 5.105 (`@tanstack/react-router-ssr-query`); `apiFetch` with refresh-on-401                                                                      |
@@ -355,7 +355,7 @@ setup for local work.
 
 | Service  | Local value                                                                                                                                      |
 | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Postgres | Development database `ticketing` in `apps/api/.env` → `DATABASE_URL`. Test database `ticketing_test` in `apps/api/.env.test` (the name must contain `_test`) |
+| Postgres | Development database `ticketing` in `apps/api/.env` → `DATABASE_URL`. Test database `ticketing_test` in `apps/api/.env.test` (the name must match `ticketing…_test`; `REDIS_DB` is required) |
 | Redis    | `REDIS_HOST`, `REDIS_PORT`, `REDIS_DB` in `apps/api/.env`. `.env.test` uses a different `REDIS_DB` (for example 2)                               |
 
 ```bash

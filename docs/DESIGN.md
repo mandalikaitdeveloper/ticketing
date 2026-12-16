@@ -864,7 +864,7 @@ Untuk setiap perubahan UI di `apps/web`:
 ## Known Deviations
 
 Inventaris kode DRP foundation `refactor/drp-foundation` (dicek ulang 2026-11-17 setelah
-pemotongan Ticketing; sebelumnya `main` @ `1b4bbcff`, 2026-10-14). Ini utang lama:
+pemotongan DRP foundation; sebelumnya `main` @ `1b4bbcff`, 2026-10-14). Ini utang lama:
 jangan ditiru, perbaiki saat file tersebut disentuh, dan jangan menambah yang baru.
 
 | Aturan | Lokasi |

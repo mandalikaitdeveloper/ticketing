@@ -26,7 +26,7 @@ body and `Cache-Control: no-store` (Back-Channel Logout 1.0 §2.8).
 | Cookie | Set by | Attributes | Life |
 |---|---|---|---|
 | `TICKETING-REFRESH-TOKEN` (default of `REFRESH_COOKIE_NAME`; the env var can change it) | callback, refresh (the token is only in this cookie: no response body carries it and no request body is read for it) | `HttpOnly`, `SameSite=Strict`, `Path=/api/auth`, `Secure` in production, `Domain` = `COOKIE_DOMAIN` in production when set (unchanged, `auth.controller.ts:14-21`) | refresh TTL, never past the session `expires_at` |
-| `SSO-LOGIN` | login start | `HttpOnly`, `SameSite=Lax` (sent on the top-level GET callback from ERP), `Path=/api/auth/sso`, `Secure` in production; value: random login id (32 bytes) | 600 s; every callback response clears it (`Max-Age=0`, same `Path`, `SameSite`, `Secure`), on success and on every error path, also when the cookie was missing |
+| `TICKETING-SSO-LOGIN` | login start | `HttpOnly`, `SameSite=Lax` (sent on the top-level GET callback from ERP), `Path=/api/auth/sso`, `Secure` in production; value: random login id (32 bytes) | 600 s; every callback response clears it (`Max-Age=0`, same `Path`, `SameSite`, `Secure`), on success and on every error path, also when the cookie was missing |
 
 In production the browser reaches the API through the web origin (`WEB_APP_URL`, the reverse
 proxy), so both cookies belong to the web origin, and the `Set-Cookie` header passes the proxy

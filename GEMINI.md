@@ -1,7 +1,7 @@
 # Antigravity and Gemini Agent Guidelines (GEMINI.md)
 
 Entry point for Google Antigravity (`agy`), the Antigravity IDE, and Gemini agents in
-**Ticketing** (`drp-mwsh`). Read it with the other files in the `guidelines` list of
+**Ticketing** (`ticketing`). Read it with the other files in the `guidelines` list of
 `.gemini/settings.json`. This file holds only what is specific to Gemini and Antigravity. Do
 not restate policy from `AGENTS.md` or `CLAUDE.md` here; point to it instead.
 

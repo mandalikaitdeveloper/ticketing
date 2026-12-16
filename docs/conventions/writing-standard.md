@@ -92,7 +92,7 @@ Before:
 
 After:
 
-1. Copy the API key immediately. The Ticketing shows the key one time only.
+1. Copy the API key immediately. Ticketing shows the key one time only.
 2. Store the key in the secret manager of your backend server.
 
 UI text, same rules:

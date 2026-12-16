@@ -71,7 +71,7 @@ indexed column.
 
 | Key | Value | TTL | Use |
 |---|---|---|---|
-| `sso:login:<login id>` | `state`, PKCE verifier, `nonce`, `return_to` | 600 s | the login id comes from the `SSO-LOGIN` cookie; the callback reads and deletes it in one step (`GETDEL`) and compares `state` in constant time; a second use fails |
+| `sso:login:<login id>` | `state`, PKCE verifier, `nonce`, `return_to` | 600 s | the login id comes from the `TICKETING-SSO-LOGIN` cookie; the callback reads and deletes it in one step (`GETDEL`) and compares `state` in constant time; a second use fails |
 | `sso:logout-jti:<jti>` | `1` | until the logout token `exp` | `SET NX`; a replayed logout token fails |
 
 ## Delete strategy (D11)

@@ -6,7 +6,7 @@ back-channel logout, session cleanup), `apps/api/src/modules/application/me/` (`
 contract `packages/shared/src/auth/`, `packages/shared/src/me/`; frontend
 `apps/web/src/features/auth/`, `apps/web/src/features/me/`
 Base path: `/api/auth`, `/api/app/me`
-Decision record: [`0007-drp-foundation`](../../architecture/0007-drp-foundation.md)
+Decision records: [`0007-drp-foundation`](../../architecture/0007-drp-foundation.md), renamed by [`0011-ticketing-foundation`](../../architecture/0011-ticketing-foundation.md)
 Design: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md)
 Plans: `2026-11-17-drp-foundation` (plan in `drp-mwsh`)
 Provider side: the SSO module docs of ERP-FLAMBOYAN (BR1–BR20), in the ERP repo
@@ -31,8 +31,9 @@ second account list, and an account that ERP suspends must lose Ticketing access
 | ERP account with an `is_system` Jabatan | Everything in Ticketing (`is_system` from the ID token, plan Q11) | none (bypass, as `requirePerm`) | own session | implemented |
 | ERP (provider) | End Ticketing sessions | signed logout token | sessions of the token's `sid` or `sub` | implemented |
 
-The Ticketing keys (`ticketing:activity-log:*`, `ticketing:integration:*`) live in the ERP registry (ERP BR18). The
-Ticketing copy in `packages/shared/src/rbac/permissions.ts` must list the same keys (plan Weak point 2).
+Ticketing defines its keys (`ticketing:activity-log:*`, `ticketing:integration:*`) in
+`packages/shared/src/rbac/permissions.ts`. `bun run --cwd packages/shared manifest` writes them to
+`docs/integration/ticketing-permissions.json`; the ERP admin uploads that file (ADR 0011 item 2).
 
 ## Scope
 
@@ -71,7 +72,7 @@ The plan ACs are the source. Screen per AC:
 | plan AC24, AC25 | BR5 | Keluar → Ticketing session ends, browser to ERP end-session, then signed-out page | user menu, `/auth/signed-out` | route test + QA black box |
 | plan AC26 | BR6 | refresh after 12 h 1 min → 401, new SSO login | – | service test |
 | AC1 | BR7 | Given `return_to` is `//evil.example`, `/\evil.example`, `/%5Cevil.example`, `/%2F%2Fevil.example`, or `https://evil.example`, when the callback succeeds, then the browser goes to `/` | – | route test |
-| AC5 | BR1 | Given a callback that ends with `access_denied`, a `state` mismatch, a missing login record, or a provider error, when Ticketing answers, then the response clears `SSO-LOGIN` (`Max-Age=0`, `Path=/api/auth/sso`) and its Redis record is gone | – | route test |
+| AC5 | BR1 | Given a callback that ends with `access_denied`, a `state` mismatch, a missing login record, or a provider error, when Ticketing answers, then the response clears `TICKETING-SSO-LOGIN` (`Max-Age=0`, `Path=/api/auth/sso`) and its Redis record is gone | – | route test |
 | AC4 | BR7 | Given `return_to=/integration-client?status=ACTIVE`, when the callback succeeds, then the browser goes to that path | – | route test |
 | AC2 | BR8 | Given a successful callback for `dev@erp`, when the session starts, then one `LoggingActivity` row `LOGIN` for `dev@erp` exists | – | route test |
 | AC3 | BR9 | Given a session ended 31 days ago and one ended 29 days ago, when the cleanup job runs, then only the first is deleted | – | job test |

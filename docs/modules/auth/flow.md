@@ -37,11 +37,11 @@ sequenceDiagram
     A-->>W: 401
     W->>A: browser to GET /api/auth/sso/login?return_to=/path
     A->>R: SET sso:login:<login id> {state, verifier, nonce, return_to} EX 600
-    A-->>U: 302 ERP authorize (code_challenge S256, state, nonce), Set-Cookie SSO-LOGIN=<login id> (Lax)
+    A-->>U: 302 ERP authorize (code_challenge S256, state, nonce), Set-Cookie TICKETING-SSO-LOGIN=<login id> (Lax)
     U->>E: login or reuse the ERP session; ERP checks sso:ticketing:access
-    E-->>U: 302 /api/auth/sso/callback?code&state (via the :4001 proxy)
-    U->>A: GET /api/auth/sso/callback (Cookie SSO-LOGIN)
-    A->>R: GETDEL sso:login:<login id>; compare state (every response clears SSO-LOGIN)
+    E-->>U: 302 /api/auth/sso/callback?code&state (the API origin, :4000 in development)
+    U->>A: GET /api/auth/sso/callback (Cookie TICKETING-SSO-LOGIN)
+    A->>R: GETDEL sso:login:<login id>; compare state (every response clears TICKETING-SSO-LOGIN)
     A->>E: POST token endpoint (client_secret_basic, code, verifier)
     E-->>A: id_token
     A->>A: verify signature (JWKS), iss, aud, exp, nonce; read claims
@@ -113,5 +113,5 @@ another satellite app on the same host never collides with a Ticketing session.
 
 | Name | Queue (`src/config/queue.ts`) | Trigger | Lock / idempotency key | Retry | Status |
 |---|---|---|---|---|---|
-| session cleanup | `SESSION_CLEANUP` (renamed from `REFRESH_TOKEN_CLEANUP`) | Job Scheduler, fixed scheduler id `session-cleanup`, prefix `ticketing` (ADR 0009), `tz` `Asia/Jakarta`, daily 02:00 (J09) | idempotent delete by date (J03); Redis `SET NX` lock, released in `finally` | BullMQ default | implemented |
+| session cleanup | `SESSION_CLEANUP` (renamed from `REFRESH_TOKEN_CLEANUP`) | Job Scheduler, fixed scheduler id `session-cleanup`, prefix `ticketing` (ADR 0009, ADR 0011), `tz` `Asia/Jakarta`, daily 02:00 (J09) | idempotent delete by date (J03); Redis `SET NX` lock, released in `finally` | BullMQ default | implemented |
 | activity log write | existing `logActivity` | LOGIN, LOGOUT | – | – | kept |
