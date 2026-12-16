@@ -14,6 +14,9 @@ export async function resetDatabase(): Promise<void> {
   await prisma.loggingActivity.deleteMany();
   await prisma.refreshToken.deleteMany();
   await prisma.ssoSession.deleteMany();
+  // persons restrict their department, so persons go first. categories stay: the migration seeds them (BR17).
+  await prisma.person.deleteMany();
+  await prisma.department.deleteMany();
 }
 
 export async function flushRedis(): Promise<void> {

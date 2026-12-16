@@ -27,6 +27,13 @@ describe("permission levels", () => {
         expect(permissionLevel("ticketing:integration:manage")).toBe("full");
     });
 
+    test("the daily work roles are manage by override, the IT Admin role keeps full (N2)", () => {
+        expect(permissionLevel("ticketing:role:requester")).toBe("manage");
+        expect(permissionLevel("ticketing:role:it-staff")).toBe("manage");
+        expect(permissionLevel("ticketing:role:it-admin")).toBe("full");
+        expect(Object.keys(PERMISSION_LEVEL_OVERRIDES).sort()).toEqual(["ticketing:role:it-staff", "ticketing:role:requester"]);
+    });
+
     test("the default maps read keys to view, daily writes to manage, and the rest to full", () => {
         expect(defaultPermissionLevel("ticketing:integration:read")).toBe("view");
         expect(defaultPermissionLevel("ticketing:thing:create")).toBe("manage");

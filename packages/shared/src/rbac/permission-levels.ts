@@ -16,13 +16,19 @@ export function defaultPermissionLevel(key: string): PermissionLevel {
 }
 
 /** Keys whose level differs from the default, each with its reason. */
-export const PERMISSION_LEVEL_OVERRIDES: Partial<Record<PermissionKey, { level: PermissionLevel; reason: string }>> = {};
+export const PERMISSION_LEVEL_OVERRIDES: Partial<Record<PermissionKey, { level: PermissionLevel; reason: string }>> = {
+  "ticketing:role:requester": { level: "manage", reason: "A daily work role, not an administrator." },
+  "ticketing:role:it-staff": { level: "manage", reason: "A daily work role, not an administrator." },
+};
 
 export const PERMISSION_LEVELS = {
   "ticketing:activity-log:read": "view",
   "ticketing:activity-log:clean": "full",
   "ticketing:integration:read": "view",
   "ticketing:integration:manage": "full",
+  "ticketing:role:requester": "manage",
+  "ticketing:role:it-staff": "manage",
+  "ticketing:role:it-admin": "full",
 } as const satisfies Record<PermissionKey, PermissionLevel>;
 
 export function permissionLevel(key: string): PermissionLevel {
