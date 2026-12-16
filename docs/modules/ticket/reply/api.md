@@ -49,7 +49,7 @@ The link route is a `POST` and not a `GET`, for three reasons. It creates a reco
 - An attachment item names `id`, `kind`, `original_name` (null when deleted), `size_bytes`, `created_at`, `deleted_at` (null while live), and `removable`.
 - Every request schema is strict. A text part that the schema does not name gives 422 (BR6, AB9). A text part that repeats gives 422. `version` arrives as a string in multipart and passes `zQueryNumber` (the `file-upload` skill §2). The delete routes take JSON.
 - `version` and `idempotency_key` are required where the table names them (BR10, BR11). A delete takes no key: a repeated delete is a no-op (A12).
-- The part `files` holds at most 3 files (BR14). The size limit of one file is 5,242,880 bytes (BR15). Both limits are constants in `@ticketing/shared`, and the web imports them (FT02).
+- The part `files` holds at most 3 files (BR14). The size limit of one file is 5,242,880 bytes (BR15). The service checks it after the parse (flow.md → Post step 4). Both limits are constants in `@ticketing/shared`, and the web imports them (FT02).
 - Every answer is a DTO mapped from rows (H04). It never names `object_key`, `request_hash`, `idempotency_key`, `sender_id`, or `ticket_number` of a row, and it never names a link record.
 - The link answer carries `Cache-Control: no-store`. The link itself forces the S3 response headers `response-content-type`, `response-content-disposition`, and `response-cache-control` (`private, no-store`). Source: AWS, GetObject, <https://docs.aws.amazon.com/AmazonS3/latest/API/API_GetObject.html>.
 - A file name in an answer is the cleaned name (BR17). The web shows it as text.
@@ -75,7 +75,7 @@ New or reused codes for S3. The envelope is `ApiResponse` (`apps/api/src/types/i
 | 404 | `REPLY_NOT_FOUND` | on a route that names a reply: the ticket is missing or not the caller's, or the reply is missing or of another ticket. One body for every cause (flow.md → Access) | planned |
 | 404 | `ATTACHMENT_NOT_FOUND` | the same, for a route that names a file. Also a deleted file on the link route (BR29) | planned |
 | 409 | `STALE_VERSION`, `INVALID_STATUS_TRANSITION`, `IDEMPOTENCY_CONFLICT` | as in S2. They apply to the reply, the two deletes, and the create | planned |
-| 413 | `PAYLOAD_TOO_LARGE` | a body over the route limit, or one file over 5,242,880 bytes (BR15) | planned |
+| 413 | `PAYLOAD_TOO_LARGE` | a body over the route limit (refused while it streams), or one file over 5,242,880 bytes (BR15; read inside the 16 MiB bound, refused after the parse and before any storage put) | planned |
 | 422 | `VALIDATION_ERROR` | a text part fails the schema, an unknown or repeated part, a missing `version` or key, more than 3 files, an empty file, or a file of a kind that is not allowed. A file issue names `files` and its index in `details` | planned |
 | 502 | `STORAGE_ERROR` | the storage refuses a put. No row exists (BR12). The code exists in `src/lib/errors.ts` | planned |
 
