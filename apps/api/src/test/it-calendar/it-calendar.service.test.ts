@@ -299,6 +299,10 @@ describe("listItStaff: the ceiling (CODE review r1 F1, BR11)", () => {
         expect(result.items.filter((item) => item.name.startsWith("Bulk "))).toHaveLength(201);
     });
 
+    // Count only the ceiling warning: other tests of the same process also log warnings through the shared logger.
+    const ceilingWarnings = (warn: { mock: { calls: unknown[][] } }): number =>
+        warn.mock.calls.filter((call) => String(call[0]).includes("reached its ceiling")).length;
+
     test("exactly 1 000 IT Staff are all listed and no warning is logged", async () => {
         // The persons of `beforeEach` (S1, S2) already hold the key, so the bulk fills the table up to exactly 1 000 holders.
         await bulkStaff(1000 - (await prisma.person.count({ where: { holds_it_staff_key: true } })));
@@ -309,7 +313,7 @@ describe("listItStaff: the ceiling (CODE review r1 F1, BR11)", () => {
             const result = await listItStaff(rina.sub);
 
             expect(result.items).toHaveLength(1000);
-            expect(warn).not.toHaveBeenCalled();
+            expect(ceilingWarnings(warn)).toBe(0);
         } finally {
             warn.mockRestore();
         }
@@ -323,7 +327,7 @@ describe("listItStaff: the ceiling (CODE review r1 F1, BR11)", () => {
             const result = await listItStaff(rina.sub);
 
             expect(result.items).toHaveLength(1000);
-            expect(warn).toHaveBeenCalledTimes(1);
+            expect(ceilingWarnings(warn)).toBe(1);
         } finally {
             warn.mockRestore();
         }
