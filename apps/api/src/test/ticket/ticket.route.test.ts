@@ -7,7 +7,10 @@ import {
     ResponseTicketSchema,
 } from "../../modules/application/ticket/ticket.schema.js";
 import { createSessionToken } from "../helpers/session.js";
-import { cleanupTickets, createBody, createPerson, insertTicket, seedCategory, type TestPerson } from "./ticket.fixture.js";
+import { installFakeStorage, type FakeStorage } from "../helpers/fake-storage.js";
+import {
+    cleanupTickets, createBody, createPerson, exeBytes, insertTicket, multipartBody, pdfBytes, pngBytes, seedCategory, type TestPerson,
+} from "./ticket.fixture.js";
 
 // Fixture prefix `trt-` (subs and emails): cleanup deletes only these rows.
 const PREFIX = "trt-";
@@ -22,8 +25,17 @@ let dani: TestPerson;
 let category: Awaited<ReturnType<typeof seedCategory>>;
 
 const headers = (token?: string) => ({ ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json" });
+// A FormData body goes as it is, with no Content-Type header, so the boundary comes from the body.
 const call = (method: string, path: string, token?: string, body?: unknown) =>
-    app.request(`${BASE}${path}`, { method, headers: headers(token), ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+    app.request(`${BASE}${path}`, {
+        method,
+        headers: body instanceof FormData ? { ...(token ? { Authorization: `Bearer ${token}` } : {}) } : headers(token),
+        ...(body === undefined ? {} : { body: body instanceof FormData ? body : JSON.stringify(body) }),
+    });
+/** The create is `multipart/form-data` since S3 (N2, H06). No Content-Type header: the boundary comes from the body. */
+const createAs = (token: string | undefined) =>
+    (fields: Record<string, string | number | readonly (string | number)[]>, files: Parameters<typeof multipartBody>[1] = []) =>
+        app.request(BASE, { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: multipartBody(fields, files) });
 const dataOf = async (res: Response) => (await res.json()).data;
 const errorOf = async (res: Response) => res.json() as Promise<{ code: string; details?: { path: unknown[] }[] }>;
 
@@ -48,10 +60,17 @@ beforeAll(async () => {
     await make("ghost", `${PREFIX}ghost-sub`, { permissions: [PERMISSIONS.ticketing.roleRequester] });
 });
 
+let fake: FakeStorage;
+
 beforeEach(async () => {
+    fake = installFakeStorage();
     category = await seedCategory();
 });
 afterEach(async () => {
+    fake.restore();
+    await prisma.storageCleanup.deleteMany();
+    await prisma.ticketAttachment.deleteMany({ where: { ticket: { requester: { sub: { startsWith: PREFIX } } } } });
+    await prisma.ticketReply.deleteMany({ where: { ticket: { requester: { sub: { startsWith: PREFIX } } } } });
     await prisma.ticketChange.deleteMany({ where: { ticket: { requester: { sub: { startsWith: PREFIX } } } } });
     await prisma.ticket.deleteMany({ where: { requester: { sub: { startsWith: PREFIX } } } });
     await prisma.loggingActivity.deleteMany({ where: { email: { startsWith: PREFIX } } });
@@ -63,7 +82,7 @@ afterAll(async () => {
 
 const REQUESTS = (number: number): [string, string, string, unknown?][] => [
     ["list", "GET", ""],
-    ["create", "POST", "", createBody(category.id)],
+    ["create", "POST", "", multipartBody(createBody(category.id))],
     ["categories", "GET", "/categories"],
     ["detail", "GET", `/${number}`],
     ["changes", "GET", `/${number}/changes`],
@@ -120,7 +139,7 @@ describe("the gate of the 7 endpoints", () => {
 
 describe("POST /api/app/tickets", () => {
     test("AC1: 201 on a first create, in the shared schema, with replayed false", async () => {
-        const res = await call("POST", "", tokens.rina, createBody(category.id));
+        const res = await createAs(tokens.rina)(createBody(category.id));
 
         expect(res.status).toBe(201);
         const data = ResponseTicketCreateSchema.parse(await dataOf(res));
@@ -129,9 +148,9 @@ describe("POST /api/app/tickets", () => {
 
     test("AC40: 200 with replayed true on a replay, with the same number", async () => {
         const body = createBody(category.id);
-        const first = await dataOf(await call("POST", "", tokens.rina, body));
+        const first = await dataOf(await createAs(tokens.rina)(body));
 
-        const res = await call("POST", "", tokens.rina, body);
+        const res = await createAs(tokens.rina)(body);
 
         expect(res.status).toBe(200);
         expect(await dataOf(res)).toMatchObject({ replayed: true, number: first.number });
@@ -139,9 +158,9 @@ describe("POST /api/app/tickets", () => {
 
     test("AC42: 409 IDEMPOTENCY_CONFLICT for the same key with another body", async () => {
         const body = createBody(category.id);
-        await call("POST", "", tokens.rina, body);
+        await createAs(tokens.rina)(body);
 
-        const res = await call("POST", "", tokens.rina, { ...body, title: "Another" });
+        const res = await createAs(tokens.rina)({ ...body, title: "Another" });
 
         expect(res.status).toBe(409);
         expect((await errorOf(res)).code).toBe("IDEMPOTENCY_CONFLICT");
@@ -150,7 +169,7 @@ describe("POST /api/app/tickets", () => {
     test("BR10, AB9: a script title returns as typed", async () => {
         const title = "<script>alert(1)</script>";
 
-        const res = await call("POST", "", tokens.rina, createBody(category.id, { title, description: "<b>bold</b>" }));
+        const res = await createAs(tokens.rina)(createBody(category.id, { title, description: "<b>bold</b>" }));
 
         expect(await dataOf(res)).toMatchObject({ title, description: "<b>bold</b>" });
     });
@@ -167,7 +186,7 @@ describe("POST /api/app/tickets", () => {
         ["AC12, AB1: an extra field requester_id", { requester_id: "x" }],
         ["AC12, AB1: extra fields priority, number, department_id, version", { priority: "high", number: 1, department_id: "x", version: 1 }],
     ])("422: %s", async (_label, change) => {
-        const res = await call("POST", "", tokens.rina, { ...createBody(category.id), ...change });
+        const res = await createAs(tokens.rina)({ ...createBody(category.id), ...change });
 
         expect(res.status).toBe(422);
         expect(await prisma.ticket.count({ where: { requester_id: rina.person.id } })).toBe(0);
@@ -176,27 +195,118 @@ describe("POST /api/app/tickets", () => {
     test("AC43: 422 when the key is missing", async () => {
         const { idempotency_key: _omitted, ...withoutKey } = createBody(category.id);
 
-        expect((await call("POST", "", tokens.rina, withoutKey)).status).toBe(422);
+        expect((await createAs(tokens.rina)(withoutKey)).status).toBe(422);
     });
 
     test("AC11, AB14: 422 on category_id for an unknown category", async () => {
-        const res = await call("POST", "", tokens.rina, createBody(crypto.randomUUID()));
+        const res = await createAs(tokens.rina)(createBody(crypto.randomUUID()));
 
         expect(res.status).toBe(422);
         expect((await errorOf(res)).details?.[0]?.path).toEqual(["category_id"]);
     });
 
-    test("AB11: 413 above 32 KiB, before the body is parsed", async () => {
-        const res = await call("POST", "", tokens.rina, createBody(category.id, { description: "x".repeat(40_000) }));
+    test("S3 N2, H06: a JSON body gives 422 and creates nothing", async () => {
+        const res = await call("POST", "", tokens.rina, createBody(category.id));
+
+        expect(res.status).toBe(422);
+        expect(await prisma.ticket.count({ where: { requester_id: rina.person.id } })).toBe(0);
+    });
+
+    test("AB4: 413 above 16 MiB, while the body streams, and nothing is stored", async () => {
+        const res = await createAs(tokens.rina)(createBody(category.id), [{ name: "besar.pdf", bytes: pdfBytes(17 * 1024 * 1024) }]);
 
         expect(res.status).toBe(413);
         expect((await errorOf(res)).code).toBe("PAYLOAD_TOO_LARGE");
+        expect(fake.puts).toEqual([]);
+        expect(await prisma.ticket.count({ where: { requester_id: rina.person.id } })).toBe(0);
+    });
+
+    test("AB4: 413 for one file of 5,242,881 bytes inside the 16 MiB bound, nothing stored", async () => {
+        const res = await createAs(tokens.rina)(createBody(category.id), [{ name: "terlalu.pdf", bytes: pdfBytes(5_242_881) }]);
+
+        expect(res.status).toBe(413);
+        expect(fake.puts).toEqual([]);
+        expect(await prisma.ticket.count({ where: { requester_id: rina.person.id } })).toBe(0);
+    });
+
+    test("AC28, AC29: a create with 2 files lists them in the answer; a create with none works as before", async () => {
+        const withFiles = await createAs(tokens.rina)(createBody(category.id), [{ name: "a.png", bytes: pngBytes() }, { name: "b.pdf", bytes: pdfBytes() }]);
+        const without = await createAs(tokens.rina)(createBody(category.id));
+
+        expect(withFiles.status).toBe(201);
+        const data = ResponseTicketCreateSchema.parse(await dataOf(withFiles));
+        expect(data.attachments.map((item) => [item.kind, item.original_name])).toEqual([["png", "a.png"], ["pdf", "b.pdf"]]);
+        expect(ResponseTicketCreateSchema.parse(await dataOf(without)).attachments).toEqual([]);
+    });
+
+    test("AC25: 4 files give 422 with `files` in details and nothing stored", async () => {
+        const four = [1, 2, 3, 4].map((index) => ({ name: `f${index}.png`, bytes: pngBytes() }));
+
+        const res = await createAs(tokens.rina)(createBody(category.id), four);
+
+        expect(res.status).toBe(422);
+        expect((await errorOf(res)).details?.[0]?.path).toEqual(["files"]);
+        expect(fake.puts).toEqual([]);
+        expect(await prisma.ticket.count({ where: { requester_id: rina.person.id } })).toBe(0);
+    });
+
+    test("AC31: a refused file gives 422 with the index in details, and a new key after the fix creates the ticket", async () => {
+        const res = await createAs(tokens.rina)(createBody(category.id), [{ name: "a.png", bytes: pngBytes() }, { name: "virus.pdf", bytes: exeBytes() }]);
+
+        expect(res.status).toBe(422);
+        expect((await errorOf(res)).details?.[0]?.path).toEqual(["files", 1]);
+        expect(fake.puts).toEqual([]);
+        expect((await createAs(tokens.rina)(createBody(category.id), [{ name: "a.png", bytes: pngBytes() }])).status).toBe(201);
+    });
+
+    test("AB9: a repeated text part, a file under another part name, and a text value under files give 422", async () => {
+        const body = createBody(category.id);
+        const repeated = multipartBody({ ...body, title: [body.title, "Dua"] });
+        const other = multipartBody(body);
+        other.append("lampiran", new File([pngBytes() as BlobPart], "a.png"));
+        const text = multipartBody(body);
+        text.append("files", "bukan file");
+
+        for (const form of [repeated, other, text]) {
+            const res = await app.request(BASE, { method: "POST", headers: { Authorization: `Bearer ${tokens.rina}` }, body: form });
+            expect(res.status).toBe(422);
+        }
+        expect(await prisma.ticket.count({ where: { requester_id: rina.person.id } })).toBe(0);
+    });
+
+    test("502 STORAGE_ERROR when the storage refuses the put, and no ticket exists", async () => {
+        fake.failPut = true;
+
+        const res = await createAs(tokens.rina)(createBody(category.id), [{ name: "a.png", bytes: pngBytes() }]);
+
+        expect(res.status).toBe(502);
+        expect((await errorOf(res)).code).toBe("STORAGE_ERROR");
+        expect(await prisma.ticket.count({ where: { requester_id: rina.person.id } })).toBe(0);
+    });
+
+    test("S02, BR21: the CREATE activity row names the ticket and holds no file name and no link", async () => {
+        await createAs(tokens.rina)(createBody(category.id), [{ name: "RAHASIA-NAMA.png", bytes: pngBytes() }]);
+
+        const rows = await prisma.loggingActivity.findMany({ where: { email: emails("rina"), activity: "CREATE" } });
+        expect(rows).toHaveLength(1);
+        expect(JSON.stringify(rows)).not.toContain("RAHASIA");
+        expect(JSON.stringify(rows)).not.toContain("ticket-attachments");
+    });
+
+    test("AC30: a multipart PATCH of the ticket gives 422 and the ticket does not change", async () => {
+        const ticket = await insertTicket(rina, category);
+        const form = multipartBody({ title: "Baru", type: "incident", category_id: category.id, description: "Baru", version: 1 });
+
+        const res = await app.request(`${BASE}/${ticket.number}`, { method: "PATCH", headers: { Authorization: `Bearer ${tokens.rina}` }, body: form });
+
+        expect(res.status).toBe(422);
+        expect(await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).toMatchObject({ title: "Fixture ticket", version: 1 });
     });
 
     test("S02: writes one CREATE activity row on a first create and none on a replay", async () => {
         const body = createBody(category.id);
-        await call("POST", "", tokens.rina, body);
-        await call("POST", "", tokens.rina, body);
+        await createAs(tokens.rina)(body);
+        await createAs(tokens.rina)(body);
 
         const rows = await prisma.loggingActivity.findMany({ where: { email: emails("rina"), activity: "CREATE" } });
         expect(rows).toHaveLength(1);
@@ -262,7 +372,7 @@ describe("GET /api/app/tickets/:number and /changes", () => {
         const changes = await call("GET", `/${ticket.number}/changes`, tokens.rina);
 
         expect(detail.status).toBe(200);
-        expect(ResponseTicketSchema.parse(await dataOf(detail))).toMatchObject({ number: ticket.number, allowed_actions: ["edit", "cancel"] });
+        expect(ResponseTicketSchema.parse(await dataOf(detail))).toMatchObject({ number: ticket.number, allowed_actions: ["edit", "cancel", "reply", "remove"] });
         expect(ResponseTicketChangeListSchema.parse(await dataOf(changes)).items).toHaveLength(1);
     });
 

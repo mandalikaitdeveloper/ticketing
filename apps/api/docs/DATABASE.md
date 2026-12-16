@@ -18,6 +18,51 @@ erDiagram
     CATEGORY ||--o{ TICKET : "classifies (category_id)"
     TICKET ||--|{ TICKET_CHANGE : "has history"
     PERSON ||--o{ TICKET_CHANGE : "acts (actor_id)"
+    TICKET ||--o{ TICKET_REPLY : "has replies (ticket_number)"
+    PERSON ||--o{ TICKET_REPLY : "sends (sender_id)"
+    TICKET ||--o{ TICKET_ATTACHMENT : "holds files (ticket_number)"
+    TICKET_REPLY |o--o{ TICKET_ATTACHMENT : "carries (reply_id, ticket_number; null on create)"
+    TICKET_ATTACHMENT ||--o{ TICKET_ATTACHMENT_LINK : "issued links (attachment_id)"
+    PERSON ||--o{ TICKET_ATTACHMENT_LINK : "gets (person_id)"
+    TICKET_REPLY {
+        uuid id PK
+        int ticket_number FK
+        string sender_id FK
+        enum sender_role
+        string body "null after delete"
+        int version "unique with ticket_number"
+        uuid idempotency_key "unique with sender_id"
+        string request_hash "SHA-256 hex"
+        datetime created_at
+        datetime deleted_at
+    }
+    TICKET_ATTACHMENT {
+        uuid id PK
+        int ticket_number FK
+        uuid reply_id FK "null for a create file"
+        int position "1 to 3"
+        string object_key UK
+        enum kind
+        string original_name "null after delete"
+        int size_bytes
+        datetime created_at
+        datetime deleted_at
+    }
+    TICKET_ATTACHMENT_LINK {
+        uuid id PK
+        uuid attachment_id FK
+        string person_id FK
+        datetime expires_at
+        datetime created_at
+    }
+    STORAGE_CLEANUP {
+        uuid id PK
+        string object_key UK "no FK"
+        enum reason
+        int attempts
+        string last_error
+        datetime created_at
+    }
     DEPARTMENT {
         string id PK
         string slug UK
@@ -119,9 +164,13 @@ erDiagram
 | `Category` (`categories`) | Ticket categories; five seed rows (S1) | `department`, `ticket` |
 | `Ticket` (`tickets`) | One ticket of a Requester with its status, version, and idempotency record (S2). Later slices add columns | `ticket` |
 | `TicketChange` (`ticket_changes`) | Append-only history of a ticket (S2) | `ticket` |
+| `TicketReply` (`ticket_replies`) | One reply of a ticket; the text is erased on delete and the row stays as a mark (S3) | `ticket/reply` |
+| `TicketAttachment` (`ticket_attachments`) | One file of a ticket: the storage key, the detected kind, the cleaned name, the size (S3) | `ticket/reply` |
+| `TicketAttachmentLink` (`ticket_attachment_links`) | One row for each presigned link that the API issued; append only (S3) | `ticket/reply` |
+| `StorageCleanup` (`storage_cleanup`) | Work queue of storage objects that must still be deleted; a key only, no FK (S3) | `ticket/attachment-cleanup` |
 
-This map lists the models of S1 and S2. The tables of later slices (replies, attachments, notifications,
-holidays, target defaults, storage cleanup) have no row here yet [Certain: `schema.prisma` holds them].
+This map lists the models of S1, S2, and S3. The tables of later slices (notifications, holidays,
+target defaults) have no row here yet [Certain: `schema.prisma` holds them].
 `docs/modules/ticket/data.md` describes the ticket models.
 
 ## Enums
@@ -134,7 +183,10 @@ holidays, target defaults, storage cleanup) have no row here yet [Certain: `sche
 | `TicketStatus` | `new`, `in_progress`, `waiting_requester`, `resolved`, `closed`, `rejected`, `cancelled` |
 | `TicketType` | `incident`, `service`, `access`, `project` |
 | `TicketPriority` | `high`, `medium`, `low` |
-| `TicketChangeType` | `created`, `edited`, `cancelled`, and the values that later slices add |
+| `TicketChangeType` | `created`, `edited`, `cancelled`, `replied`, `reply_deleted`, `attachment_deleted`, and the values that later slices add |
+| `TicketAttachmentKind` | `pdf`, `jpg`, `png`, `txt` |
+| `TicketSenderRole` | `requester`, `it_staff`, `it_admin` |
+| `StorageCleanupReason` | `orphan_upload`, `deleted_item` (internal, not on the wire) |
 
 `bun scripts/check-parity.ts --strict` fails when a Prisma enum and its `@ticketing/shared` list differ.
 

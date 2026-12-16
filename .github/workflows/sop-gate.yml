@@ -212,6 +212,12 @@ jobs:
       REDIS_PORT: 6379
       REDIS_DB: 1
       PASETO_LOCAL_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      # Dummy storage values (S3 T9): every test uses the fake storage and no job runs against a bucket.
+      S3_ENDPOINT: http://127.0.0.1:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: ticketing-attachments-test
+      S3_ACCESS_KEY_ID: dummy-access-key
+      S3_SECRET_ACCESS_KEY: dummy-secret-key
     services:
       # ECR Public mirror of the Docker official image: Docker Hub refused the runner pulls (toomanyrequests, 2026-12-17).
       postgres:
@@ -296,6 +302,12 @@ jobs:
       DATABASE_URL: postgresql://ticketing@127.0.0.1:55439/ticketing_test
       REDIS_DB: 1
       PASETO_LOCAL_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      # Dummy storage values (S3 T9): env.ts requires them, the migration tests use no bucket.
+      S3_ENDPOINT: http://127.0.0.1:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: ticketing-attachments-test
+      S3_ACCESS_KEY_ID: dummy-access-key
+      S3_SECRET_ACCESS_KEY: dummy-secret-key
     services:
       # ECR Public mirror of the Docker official image: Docker Hub refused the runner pulls (toomanyrequests, 2026-12-17).
       postgres:

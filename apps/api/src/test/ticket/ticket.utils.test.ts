@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
+import { createHash } from "node:crypto";
 import { TICKET_STATUS } from "@ticketing/shared/enums";
-import { allowedActions, createRequestHash, transition } from "../../modules/application/ticket/ticket.utils.js";
+import { fileHashPart } from "../../lib/idempotency.js";
+import { allowedActions, createRequestHash, replyRequestHash, transition } from "../../modules/application/ticket/ticket.utils.js";
 
 const OTHER_STATUSES = TICKET_STATUS.filter((status) => status !== "new");
 
@@ -30,12 +32,66 @@ describe("transition (the S2 rows of the validator)", () => {
     });
 });
 
-describe("allowedActions", () => {
-    test("is edit and cancel for new (AC34)", () => {
-        expect(allowedActions("new")).toEqual(["edit", "cancel"]);
+describe("replyRequestHash (AC16, AC66)", () => {
+    const file = (name: string, content: string) => fileHashPart(name, new TextEncoder().encode(content));
+
+    test("is 64 hex characters, the same for the same input, and the same after trim of the text", () => {
+        expect(replyRequestHash(7, "Halo", [])).toMatch(/^[0-9a-f]{64}$/);
+        expect(replyRequestHash(7, "Halo", [])).toBe(replyRequestHash(7, "Halo", []));
+        expect(replyRequestHash(7, "  Halo\n", [])).toBe(replyRequestHash(7, "Halo", []));
     });
 
-    test.each(OTHER_STATUSES)("is empty for %s in S2 (AC34)", (status) => {
+    test("differs for another ticket number, another text, and another file set", () => {
+        const base = replyRequestHash(7, "Halo", [file("a.txt", "x")]);
+
+        expect(replyRequestHash(10, "Halo", [file("a.txt", "x")])).not.toBe(base);
+        expect(replyRequestHash(7, "Halo!", [file("a.txt", "x")])).not.toBe(base);
+        expect(replyRequestHash(7, "Halo", [file("a.txt", "y")])).not.toBe(base);
+        expect(replyRequestHash(7, "Halo", [])).not.toBe(base);
+    });
+});
+
+describe("transition (the S3 rows: reply and remove)", () => {
+    test("reply from new ends in new (AC7)", () => {
+        expect(transition("reply", "new")).toBe("new");
+    });
+
+    test.each(OTHER_STATUSES)("reply from %s gives 409 INVALID_STATUS_TRANSITION (AC7, AC8, AB11)", (status) => {
+        expect(() => transition("reply", status)).toThrow(expect.objectContaining({ statusCode: 409, code: "INVALID_STATUS_TRANSITION" }));
+    });
+
+    test.each(["new", "in_progress", "waiting_requester"] as const)("remove from %s returns the same status (AC48, AC49)", (status) => {
+        expect(transition("remove", status)).toBe(status);
+    });
+
+    test.each(["resolved", "closed", "rejected", "cancelled"] as const)("remove from %s gives 409 INVALID_STATUS_TRANSITION (AC48, AB11)", (status) => {
+        expect(() => transition("remove", status)).toThrow(expect.objectContaining({ statusCode: 409, code: "INVALID_STATUS_TRANSITION" }));
+    });
+
+    test("remove and reply have no start status", () => {
+        expect(() => transition("remove", null)).toThrow(expect.objectContaining({ statusCode: 409 }));
+        expect(() => transition("reply", null)).toThrow(expect.objectContaining({ statusCode: 409 }));
+    });
+
+    test("the S2 create, edit, and cancel pairs give the same answers as before", () => {
+        expect(transition("create", null)).toBe("new");
+        expect(transition("edit", "new")).toBe("new");
+        expect(transition("cancel", "new")).toBe("cancelled");
+        expect(() => transition("edit", "in_progress")).toThrow(expect.objectContaining({ code: "INVALID_STATUS_TRANSITION" }));
+        expect(() => transition("cancel", "waiting_requester")).toThrow(expect.objectContaining({ code: "INVALID_STATUS_TRANSITION" }));
+    });
+});
+
+describe("allowedActions", () => {
+    test("is edit, cancel, reply, and remove for new (AC34, S3)", () => {
+        expect(allowedActions("new")).toEqual(["edit", "cancel", "reply", "remove"]);
+    });
+
+    test.each(["in_progress", "waiting_requester"] as const)("is remove only for %s (AC49)", (status) => {
+        expect(allowedActions(status)).toEqual(["remove"]);
+    });
+
+    test.each(["resolved", "closed", "rejected", "cancelled"] as const)("is empty for the final status %s (AC34, AC48)", (status) => {
         expect(allowedActions(status)).toEqual([]);
     });
 
@@ -80,5 +136,30 @@ describe("createRequestHash (BR26, A2)", () => {
         const a = createRequestHash({ ...fields, title: "ab", description: "c" });
         const b = createRequestHash({ ...fields, title: "a", description: "bc" });
         expect(a).not.toBe(b);
+    });
+
+    describe("with files (S3 N2: the create is multipart)", () => {
+        const file = (name: string, content: string) => fileHashPart(name, new TextEncoder().encode(content));
+
+        test("a create with no file keeps the S2 digest", () => {
+            const s2Digest = createHash("sha256")
+                .update(JSON.stringify([fields.title, fields.type, fields.category_id, fields.description]))
+                .digest("hex");
+
+            expect(createRequestHash(fields)).toBe(s2Digest);
+            expect(createRequestHash(fields, [])).toBe(s2Digest);
+        });
+
+        test("differs from the hash with no file, and for one changed name, size, content, or order", () => {
+            const files = [file("a.txt", "hello"), file("b.txt", "world")];
+            const hash = createRequestHash(fields, files);
+
+            expect(hash).not.toBe(createRequestHash(fields));
+            expect(createRequestHash(fields, [...files].reverse())).not.toBe(hash);
+            expect(createRequestHash(fields, [file("c.txt", "hello"), files[1]!])).not.toBe(hash);
+            expect(createRequestHash(fields, [file("a.txt", "hellO"), files[1]!])).not.toBe(hash);
+            expect(createRequestHash(fields, [files[0]!])).not.toBe(hash);
+            expect(createRequestHash(fields, files)).toBe(hash);
+        });
     });
 });

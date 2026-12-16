@@ -1,6 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "../../../config/prisma.js";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../../lib/errors.js";
+import { decideReplay } from "../../../lib/idempotency.js";
 import { isPrismaUniqueErrorOn } from "../../../lib/prisma-errors.js";
 import { GetPagination } from "../../../lib/utils/pagination.js";
 import type {
@@ -8,9 +9,12 @@ import type {
     ResponseTicketCategoryListDTO, ResponseTicketChangeListDTO,
     ResponseTicketCreateDTO, ResponseTicketDTO, ResponseTicketListDTO,
 } from "./ticket.schema.js";
+import {
+    ATTACHMENT_SELECT, assertFileCount, attachmentRows, checkFiles, discardObjects, fileHashParts, storeFiles, toAttachmentItem, type UploadedFile,
+} from "./internal/attachment.shared.js";
 import { allowedActions, createRequestHash, transition } from "./ticket.utils.js";
 
-const TX_OPTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
+export const TX_OPTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
 
 /**
  * One select for the detail answer: every field is a plain read of a column or a relation, in one query (D09).
@@ -34,6 +38,12 @@ const DETAIL_SELECT = {
     next_priority_drop_at: true,
     no_response_close_at: true,
     version: true,
+    // The files of the create request: no reply, at most 3 rows, in the order of the post (D09, D10). Never `object_key` (H04).
+    attachments: {
+        where: { reply_id: null },
+        select: ATTACHMENT_SELECT,
+        orderBy: { position: "asc" },
+    },
     created_at: true,
     updated_at: true,
 } satisfies Prisma.TicketSelect;
@@ -73,8 +83,9 @@ export function toTicketDetail(row: TicketDetailRow): ResponseTicketDTO {
         version: row.version,
         // S2 actions only (edit, cancel). Later slices add the actions of their endpoints.
         allowed_actions: allowedActions(row.status),
-        // S3 reads the files of the create request.
-        attachments: [],
+        // The detail is read by the requester of the ticket, the uploader of the create files (data.md → Data rules).
+        // A live file is removable while the validator allows `remove` for the status (BR25, BR27).
+        attachments: row.attachments.map((item) => toAttachmentItem(item, item.deleted_at === null && allowedActions(row.status).includes("remove"))),
         created_at: row.created_at,
         updated_at: row.updated_at,
     };
@@ -84,7 +95,7 @@ const categoryRefused = () =>
     new ValidationError("Validasi gagal", [{ code: "custom", path: ["category_id"], message: "Kategori tidak valid" }]);
 
 /** The person row of the session `sub` (flow.md → Access gate, step 6). No row: 403, the person logs in again. */
-async function requirePerson(sub: string) {
+export async function requirePerson(sub: string) {
     const person = await prisma.person.findUnique({ where: { sub }, select: { id: true, department_id: true } });
     if (!person) throw new ForbiddenError("Profil pengguna belum tersedia. Masuk ulang untuk melanjutkan.");
     return person;
@@ -99,14 +110,15 @@ async function findReplay(requesterId: string, key: string, hash: string): Promi
         where: { requester_id_idempotency_key: { requester_id: requesterId, idempotency_key: key } },
         select: { ...DETAIL_SELECT, request_hash: true },
     });
-    if (!found) return null;
-    if (found.request_hash !== hash) {
+    const decision = decideReplay(found, hash);
+    if (!found || decision === "none") return null;
+    if (decision === "conflict") {
         throw new ConflictError("Kunci idempotensi sudah dipakai untuk permintaan lain", "IDEMPOTENCY_CONFLICT");
     }
     return { ...toTicketDetail(found), replayed: true };
 }
 
-const ticketNotFound = () => new NotFoundError("Tiket tidak ditemukan", "TICKET_NOT_FOUND");
+export const ticketNotFound = () => new NotFoundError("Tiket tidak ditemukan", "TICKET_NOT_FOUND");
 
 /** Largest value of the Postgres `integer` column `tickets.number`. A longer number cannot match a row. */
 const MAX_TICKET_NUMBER = 2_147_483_647;
@@ -206,7 +218,7 @@ export async function listCategories(sub: string): Promise<ResponseTicketCategor
     return { items };
 }
 
-const staleVersion = () => new ConflictError("Tiket sudah berubah. Muat ulang data.", "STALE_VERSION");
+export const staleVersion = () => new ConflictError("Tiket sudah berubah. Muat ulang data.", "STALE_VERSION");
 
 /**
  * Lock the own ticket row and read what the checks need (N4, flow.md → Edit and cancel). Runs inside the transaction.
@@ -316,9 +328,12 @@ export async function cancelTicket(sub: string, number: number, body: RequestTic
 /**
  * Create a ticket for the person of the session (N3, flow.md → Create). The server sets the number, the requester,
  * the department, the status, the version, and the times (S10). The ticket row is the idempotency record (S11).
+ * Up to 3 files (S3, flow.md → Post): the replay and the category come first, then the file checks, then the puts,
+ * then one transaction. A refused file puts no object (AC31). Any failure after the first put deletes the objects (AB12).
  */
-export async function createTicket(sub: string, body: RequestTicketCreateDTO): Promise<ResponseTicketCreateDTO> {
+export async function createTicket(sub: string, body: RequestTicketCreateDTO, files: readonly UploadedFile[] = []): Promise<ResponseTicketCreateDTO> {
     const person = await requirePerson(sub);
+    assertFileCount(files);
     const fields = {
         title: body.title.trim(),
         type: body.type,
@@ -326,7 +341,7 @@ export async function createTicket(sub: string, body: RequestTicketCreateDTO): P
         description: body.description.trim(),
     };
     const key = body.idempotency_key.toLowerCase();
-    const hash = createRequestHash(fields);
+    const hash = createRequestHash(fields, fileHashParts(files));
 
     // The read is the fast path of a replay. The unique index is the guard (D13).
     const replay = await findReplay(person.id, key, hash);
@@ -334,6 +349,9 @@ export async function createTicket(sub: string, body: RequestTicketCreateDTO): P
 
     const category = await prisma.category.findFirst({ where: { id: fields.category_id, is_active: true }, select: { id: true } });
     if (!category) throw categoryRefused();
+
+    const checked = checkFiles(files);
+    const stored = await storeFiles(checked);
 
     try {
         const created = await prisma.$transaction(async (tx) => {
@@ -349,15 +367,19 @@ export async function createTicket(sub: string, body: RequestTicketCreateDTO): P
                     idempotency_key: key,
                     request_hash: hash,
                 },
-                select: DETAIL_SELECT,
+                select: { number: true, version: true, status: true },
             });
             await tx.ticketChange.create({
                 data: { ticket_number: ticket.number, type: "created", version: ticket.version, actor_id: person.id, after: { status: ticket.status } },
             });
-            return ticket;
+            if (stored.length > 0) await tx.ticketAttachment.createMany({ data: attachmentRows(ticket.number, null, stored) });
+            // One read after the writes, so the answer lists the files of this request (D09).
+            return tx.ticket.findUniqueOrThrow({ where: { number: ticket.number }, select: DETAIL_SELECT });
         }, TX_OPTIONS);
         return { ...toTicketDetail(created), replayed: false };
     } catch (error) {
+        // The write did not commit: the objects of this request must go, whatever the cause (AB12, AB5).
+        await discardObjects(stored.map((file) => file.object_key));
         // A parallel request with the same key won. Postgres cannot continue a transaction after P2002, so the
         // catch runs outside it. Read the winner, compare the hash, and answer 200 or 409 as in the fast path.
         if (!isPrismaUniqueErrorOn(error, "idempotency_key")) throw error;

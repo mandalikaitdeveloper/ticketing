@@ -31,6 +31,16 @@ const TICKET_FOREIGN_KEYS = [
     "tickets_department_id_fkey",
     "tickets_requester_id_fkey",
 ];
+// S3 group (ticket_reply_attachment): four tables, six keys.
+const REPLY_TABLES = ["storage_cleanup", "ticket_attachment_links", "ticket_attachments", "ticket_replies"];
+const REPLY_FOREIGN_KEYS = [
+    "ticket_attachment_links_attachment_id_fkey",
+    "ticket_attachment_links_person_id_fkey",
+    "ticket_attachments_reply_id_ticket_number_fkey",
+    "ticket_attachments_ticket_number_fkey",
+    "ticket_replies_sender_id_fkey",
+    "ticket_replies_ticket_number_fkey",
+];
 const OWN_TABLES = [...BASELINE_TABLES, ...DIRECTORY_TABLES].sort();
 const OWN_AND_TICKET_TABLES = [...OWN_TABLES, ...TICKET_TABLES].sort();
 
@@ -76,6 +86,26 @@ describe("drp baseline migration", () => {
             [TICKET_FOREIGN_KEYS],
         );
         expect(rows).toEqual(TICKET_FOREIGN_KEYS.map((constraint_name) => ({ constraint_name, delete_rule: "RESTRICT" })));
+    });
+
+    it("creates the four reply and attachment tables (S3)", async () => {
+        const { rows } = await client.query<{ table_name: string }>(
+            `SELECT table_name FROM information_schema.tables
+             WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name = ANY($1)
+             ORDER BY table_name`,
+            [REPLY_TABLES],
+        );
+        expect(rows.map((row) => row.table_name)).toEqual(REPLY_TABLES);
+    });
+
+    it("restricts the six foreign keys of the reply and attachment tables (S3)", async () => {
+        const { rows } = await client.query<{ constraint_name: string; delete_rule: string }>(
+            `SELECT constraint_name, delete_rule FROM information_schema.referential_constraints
+             WHERE constraint_schema = 'public' AND constraint_name = ANY($1)
+             ORDER BY constraint_name`,
+            [REPLY_FOREIGN_KEYS],
+        );
+        expect(rows).toEqual(REPLY_FOREIGN_KEYS.map((constraint_name) => ({ constraint_name, delete_rule: "RESTRICT" })));
     });
 
     it("cascades refresh tokens with their session, and restricts API keys with their client and persons with their department", async () => {
