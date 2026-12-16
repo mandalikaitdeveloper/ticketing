@@ -623,7 +623,7 @@ describe("GET /api/app/tickets/assignments", () => {
         const data = await dataOf(res);
         expect(ResponseTicketAssignmentListSchema.safeParse(data).success).toBe(true);
         expect(data.items.map((item: { number: number }) => item.number)).toEqual([open.number]);
-        expect(data.items[0]).toMatchObject({ requester: { name: "Rina" }, allowed_actions: ["assign", "reject", "change_type"] });
+        expect(data.items[0]).toMatchObject({ requester: { name: "Rina" }, allowed_actions: ["reply", "assign", "reject", "change_type"] });
     });
 
     test("AC6: the view assigned holds the assigned ticket with its staff", async () => {
@@ -1064,7 +1064,7 @@ describe("the reader gate scope and the missing routes", () => {
     test("the detail shows the IT Admin its own actions and the Requester none after the assignment", async () => {
         const ticket = await assignedTicket();
 
-        expect((await dataOf(await call("GET", `/${ticket.number}`, tokens.admin))).allowed_actions).toEqual(["reject", "reassign", "change_priority", "change_target"]);
+        expect((await dataOf(await call("GET", `/${ticket.number}`, tokens.admin))).allowed_actions).toEqual(["reply", "reject", "reassign", "change_priority", "change_target"]);
     });
 
     test.each([

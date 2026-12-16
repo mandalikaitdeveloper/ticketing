@@ -114,8 +114,9 @@ describe("postReply: access and status (AC4, AC7, AC8, AB11)", () => {
         await expect(postReply(`${PREFIX}nobody`, ticket.number, input(1), [])).rejects.toMatchObject({ statusCode: 403 });
     });
 
-    test.each(["in_progress", "waiting_requester", "resolved", "closed", "rejected", "cancelled"] as const)(
-        "AC7, AC8, AB11: a ticket in %s gives 409 INVALID_STATUS_TRANSITION, no reply, no object put",
+    // S6 opens the reply in `in_progress` and `waiting_requester` (AC29, N2). T16 adds those cases to this file with the answer.
+    test.each(["resolved", "closed", "rejected", "cancelled"] as const)(
+        "AC7, AC8, AB11, AC28: a ticket in %s gives 409 INVALID_STATUS_TRANSITION, no reply, no object put",
         async (status) => {
             const ticket = await insertTicket(rina, category, { status, version: 3 });
 

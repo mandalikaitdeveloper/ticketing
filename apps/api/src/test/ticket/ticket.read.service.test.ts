@@ -195,8 +195,8 @@ describe("getTicket", () => {
 
     test.each([
         ["new", ["edit", "cancel", "reply", "remove"]],
-        ["in_progress", ["remove"]],
-        ["waiting_requester", ["remove"]],
+        ["in_progress", ["reply", "remove"]],
+        ["waiting_requester", ["reply", "remove"]],
         ["resolved", []], ["closed", []], ["rejected", []], ["cancelled", []],
     ] as const)("allowed_actions of a %s ticket follows the validator (T11)", async (status, expected) => {
         const ticket = await insertTicket(rina, category, { status, version: 2 });
@@ -391,7 +391,7 @@ describe("reader scope by role (S5 T13, BR2, AB18)", () => {
         const detail = await getTicket(admin.sub, ticket.number, "it_admin");
 
         expect(ResponseTicketSchema.safeParse(detail).success).toBe(true);
-        expect(detail).toMatchObject({ title: "Dani ticket", requester: { name: "Dani" }, allowed_actions: ["assign", "reject", "change_type"] });
+        expect(detail).toMatchObject({ title: "Dani ticket", requester: { name: "Dani" }, allowed_actions: ["reply", "assign", "reject", "change_type"] });
     });
 
     test("AC64: a missing number gives 404 for the IT Admin", async () => {
@@ -418,7 +418,7 @@ describe("reader scope by role (S5 T13, BR2, AB18)", () => {
         // BR17 ends edit and cancel with the assignment. The S3 rows reply and remove stay for the Requester.
         expect((await getTicket(rina.sub, ticket.number, "requester")).allowed_actions).toEqual(["reply", "remove"]);
         expect((await getTicket(admin.sub, ticket.number, "it_admin")).allowed_actions)
-            .toEqual(["reject", "reassign", "change_priority", "change_target"]);
+            .toEqual(["reply", "reject", "reassign", "change_priority", "change_target"]);
     });
 
     test("the role defaults to the Requester scope, the least privilege", async () => {

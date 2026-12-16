@@ -149,11 +149,11 @@ describe("listAssignmentQueue: the row", () => {
 
         expect(unassigned).toMatchObject({
             number: BASE_NUMBER + 1, status: "new", requester: { name: "Rina" }, assignee: null, priority: null, target_at: null,
-            version: 1, allowed_actions: ["assign", "reject", "change_type"],
+            version: 1, allowed_actions: ["reply", "assign", "reject", "change_type"],
         });
         expect(assigned).toMatchObject({
             requester: { name: "Rina" }, assignee: { id: staffA.person.id, name: "Staff A" }, priority: "medium", version: 3,
-            allowed_actions: ["reject", "reassign", "change_priority", "change_target"],
+            allowed_actions: ["reply", "reject", "reassign", "change_priority", "change_target"],
         });
     });
 

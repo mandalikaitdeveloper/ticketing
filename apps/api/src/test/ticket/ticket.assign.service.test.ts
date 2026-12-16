@@ -48,7 +48,7 @@ describe("assignTicket: the write", () => {
         expect(ResponseTicketSchema.safeParse(result).success).toBe(true);
         expect(result).toMatchObject({
             status: "new", version: 2, priority: "high", assignee: { id: s1.person.id, name: "Staff One" },
-            allowed_actions: ["reject", "reassign", "change_priority", "change_target"],
+            allowed_actions: ["reply", "reject", "reassign", "change_priority", "change_target"],
         });
         expect(result.target_at).toEqual(TARGET);
         const rows = await history(ticket.number);
