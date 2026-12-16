@@ -13,7 +13,7 @@ import { loadHolidayDates } from "../internal/holiday-window.shared.js";
 import { decideStored, findReplyByKey } from "../internal/reply-record.shared.js";
 import type { RequestTicketReplyDTO } from "../reply/reply.schema.js";
 import { DETAIL_SELECT, TX_OPTIONS, readerScope, requirePerson, searchFilter, staleVersion, ticketNotFound, toTicketDetail } from "../ticket.service.js";
-import { actorKindsOf, allowedActions, replyRequestHash, targetMark, transition, type ActorKind, type WorkAction } from "../ticket.utils.js";
+import { actorKindsOf, allowedActions, replyRequestHash, targetMark, transition, type ActorKind, type SessionActor, type WorkAction } from "../ticket.utils.js";
 import type { ResponseTicketDTO } from "../ticket.schema.js";
 import type {
     QueryTicketWorklistDTO, RequestTicketCloseDTO, RequestTicketStartDTO, ResponseTicketWorklistDTO, ResponseTicketWorkResultDTO,
@@ -25,7 +25,7 @@ import type {
  */
 
 /** What the service reads of the session beyond the person: the derived role and the real IT Staff key (`holdsItStaffKey`). */
-export type WorkSession = { role: TicketingRole | null; holdsItStaffKey: boolean };
+export type WorkSession = SessionActor;
 
 /** The tab statuses (BR1). `status` of the query narrows the tab, and the schema already refused a status outside it (D3). */
 const TAB_STATUSES: Record<QueryTicketWorklistDTO["tab"], readonly TicketStatusDTO[]> = {

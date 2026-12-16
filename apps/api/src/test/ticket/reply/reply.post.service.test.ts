@@ -4,12 +4,13 @@ import { env } from "../../../config/env.js";
 import prisma from "../../../config/prisma.js";
 import { fileHashPart } from "../../../lib/idempotency.js";
 import { logger } from "../../../lib/logger.js";
-import { postReply } from "../../../modules/application/ticket/reply/reply.service.js";
+import { postReply, type ReplySession } from "../../../modules/application/ticket/reply/reply.service.js";
+import { reassignTicket } from "../../../modules/application/ticket/ticket.service.js";
 import { ResponseTicketReplyCreateSchema } from "../../../modules/application/ticket/reply/reply.schema.js";
 import { replyRequestHash } from "../../../modules/application/ticket/ticket.utils.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
 import {
-    cleanupTickets, docxBytes, exeBytes, gifBytes, idleTransactions, insertTicket, jpgBytes, lockWaiters, pdfBytes, pngBytes, seedCategory,
+    cleanupTickets, docxBytes, exeBytes, gifBytes, idleTransactions, insertTicket, jpgBytes, lockWaiters, pdfBytes, pngBytes, raceOnHeldLock, seedCategory,
     txtBytes, upload, waitUntil, withFailingChangeInsert, createPerson, type TestPerson,
 } from "../ticket.fixture.js";
 
@@ -477,5 +478,209 @@ describe("postReply: failure paths (AB12, AB13)", () => {
         expect((await prisma.ticketReply.count())).toBe(0);
         expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).version).toBe(1);
         await noReplyAnywhere();
+    });
+});
+
+describe("postReply: the IT senders and the answer (S6 T16)", () => {
+    const REQUESTER: ReplySession = { role: "requester", holdsItStaffKey: false };
+    const STAFF: ReplySession = { role: "it_staff", holdsItStaffKey: true };
+    const ADMIN: ReplySession = { role: "it_admin", holdsItStaffKey: false };
+    const at = (iso: string) => new Date(`${iso}+07:00`);
+    let s1: TestPerson;
+    let s2: TestPerson;
+    let a1: TestPerson;
+
+    beforeEach(async () => {
+        s1 = await createPerson(PREFIX, "s1", { name: "S1", keys: { it_staff: true } });
+        s2 = await createPerson(PREFIX, "s2", { name: "S2", keys: { it_staff: true } });
+        a1 = await createPerson(PREFIX, "a1", { name: "A1", keys: { it_admin: true } });
+    });
+
+    const state = (number: number) => prisma.ticket.findUniqueOrThrow({ where: { number } });
+    const changeTypes = async (number: number) => (await prisma.ticketChange.findMany({ where: { ticket_number: number }, orderBy: { version: "asc" } })).map((row) => row.type);
+    /** A waiting ticket: target, wait start, and the assignee are explicit so each case states its own time line. */
+    const waiting = (target: string, since: string, overrides: Parameters<typeof insertTicket>[2] = {}) =>
+        insertTicket(rina, category, {
+            status: "waiting_requester", assignee_id: s1.person.id, version: 4, target_at: at(target), waiting_since: at(since), ...overrides,
+        });
+
+    test("AC26: S1 replies on an assigned in_progress ticket with a PDF: sender_role it_staff, the file is stored, the status stays, the first response is set", async () => {
+        const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: s1.person.id, version: 3 });
+        const now = at("2027-01-11T10:00:00");
+
+        const result = await postReply(s1.sub, ticket.number, input(3, { body: "Sedang dicek" }), [upload("a.pdf", pdfBytes())], STAFF, now);
+
+        expect(result).toMatchObject({ body: "Sedang dicek", sender: { name: "S1" }, sender_role: "it_staff", kind: "reply", replayed: false, removable: false });
+        expect(result.attachments).toHaveLength(1);
+        expect(await state(ticket.number)).toMatchObject({ status: "in_progress", version: 4, first_responded_at: now });
+        expect(await changeTypes(ticket.number)).toEqual(["created", "replied"]);
+    });
+
+    test("AC27: A1 replies on an unassigned new ticket as it_admin; S1 gets 404 on it", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        expect(await refused(postReply(s1.sub, ticket.number, input(1), [], STAFF))).toMatchObject({ statusCode: 404 });
+        const result = await postReply(a1.sub, ticket.number, input(1), [], ADMIN);
+
+        expect(result.sender_role).toBe("it_admin");
+    });
+
+    test("another IT Staff gets 404, Rina of another Requester gets 404, and a session with no role gets 403", async () => {
+        const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: s1.person.id, version: 3 });
+
+        expect(await refused(postReply(s2.sub, ticket.number, input(3), [], STAFF))).toMatchObject({ statusCode: 404 });
+        expect(await refused(postReply(dani.sub, ticket.number, input(3), [], REQUESTER))).toMatchObject({ statusCode: 404 });
+        expect(await refused(postReply(rina.sub, ticket.number, input(3), [], { role: null, holdsItStaffKey: false }))).toMatchObject({ statusCode: 403 });
+        expect(await prisma.ticketReply.count()).toBe(0);
+    });
+
+    test.each(["resolved", "closed", "rejected", "cancelled"] as const)("AC28: S1 and A1 get 409 on a %s ticket and no reply exists", async (status) => {
+        const extra = status === "resolved" || status === "closed" ? { resolved_at: at("2027-01-11T10:00:00"), close_allowed_at: at("2027-01-18T10:00:00") } : {};
+        const ticket = await insertTicket(rina, category, { status, assignee_id: s1.person.id, version: 3, ...extra });
+
+        expect(await refused(postReply(s1.sub, ticket.number, input(3), [], STAFF))).toMatchObject({ statusCode: 409, code: "INVALID_STATUS_TRANSITION" });
+        expect(await refused(postReply(a1.sub, ticket.number, input(3), [], ADMIN))).toMatchObject({ statusCode: 409, code: "INVALID_STATUS_TRANSITION" });
+        expect(await prisma.ticketReply.count()).toBe(0);
+    });
+
+    test("AC29: Rina replies in in_progress: 200, the status stays; in resolved: 409", async () => {
+        const live = await insertTicket(rina, category, { status: "in_progress", assignee_id: s1.person.id, version: 3 });
+        const resolved = await insertTicket(rina, category, { status: "resolved", assignee_id: s1.person.id, version: 3 });
+
+        const result = await postReply(rina.sub, live.number, input(3), [], REQUESTER);
+
+        expect(result.sender_role).toBe("requester");
+        expect(await state(live.number)).toMatchObject({ status: "in_progress", version: 4 });
+        expect(await changeTypes(live.number)).toEqual(["created", "replied"]);
+        expect(await refused(postReply(rina.sub, resolved.number, input(3), [], REQUESTER))).toMatchObject({ statusCode: 409 });
+    });
+
+    test("AC30, AC32: Rina answers on waiting_requester: in_progress, waiting_since null, one `answered` row, the target moves by the wait (48 h)", async () => {
+        const ticket = await waiting("2027-01-12T18:00:00", "2027-01-11T10:00:00");
+
+        const result = await postReply(rina.sub, ticket.number, input(4, { body: "Ini fotonya" }), [], REQUESTER, at("2027-01-13T10:00:00"));
+
+        expect(result).toMatchObject({ body: "Ini fotonya", sender_role: "requester", replayed: false });
+        expect(await state(ticket.number)).toMatchObject({ status: "in_progress", version: 5, waiting_since: null, target_at: at("2027-01-14T18:00:00") });
+        expect(await changeTypes(ticket.number)).toEqual(["created", "answered"]);
+        const row = await prisma.ticketChange.findFirstOrThrow({ where: { ticket_number: ticket.number, type: "answered" } });
+        expect(row).toMatchObject({
+            actor_id: rina.person.id, version: 5, before: { status: "waiting_requester", target_at: at("2027-01-12T18:00:00").toISOString() },
+            after: { status: "in_progress", target_at: at("2027-01-14T18:00:00").toISOString(), attachments: 0 },
+        });
+        expect(await prisma.ticketReply.count({ where: { ticket_number: ticket.number, kind: "reply" } })).toBe(1);
+    });
+
+    test("AC31: S1 and A1 reply on waiting_requester: the status and the waiting time do not change, `replied` rows", async () => {
+        const ticket = await waiting("2027-01-12T18:00:00", "2027-01-11T10:00:00");
+
+        await postReply(s1.sub, ticket.number, input(4), [], STAFF, at("2027-01-11T12:00:00"));
+        await postReply(a1.sub, ticket.number, input(5), [], ADMIN, at("2027-01-11T13:00:00"));
+
+        expect(await state(ticket.number)).toMatchObject({ status: "waiting_requester", version: 6, waiting_since: at("2027-01-11T10:00:00"), target_at: at("2027-01-12T18:00:00") });
+        expect(await changeTypes(ticket.number)).toEqual(["created", "replied", "replied"]);
+    });
+
+    test("AC33: a wait of 24 h from Fri 15 Jan 16.00 moves to Mon 18 Jan 16.00, and to Tue 19 Jan 16.00 with the holiday Mon 18 Jan", async () => {
+        const plain = await waiting("2027-01-15T16:00:00", "2027-01-14T10:00:00");
+        await postReply(rina.sub, plain.number, input(4), [], REQUESTER, at("2027-01-15T10:00:00"));
+        expect((await state(plain.number)).target_at).toEqual(at("2027-01-18T16:00:00"));
+
+        await prisma.holiday.create({ data: { date: new Date("2027-01-18"), name: `${PREFIX}holiday` } });
+        try {
+            const withHoliday = await waiting("2027-01-15T16:00:00", "2027-01-14T10:00:00");
+            await postReply(rina.sub, withHoliday.number, input(4), [], REQUESTER, at("2027-01-15T10:00:00"));
+            expect((await state(withHoliday.number)).target_at).toEqual(at("2027-01-19T16:00:00"));
+        } finally {
+            await prisma.holiday.deleteMany({ where: { name: { startsWith: PREFIX } } });
+        }
+    });
+
+    test("AC34: two waits in a row: Thu 21 Jan 10.00 after the first answer and Mon 25 Jan 10.00 after the second", async () => {
+        const ticket = await waiting("2027-01-20T10:00:00", "2027-01-11T10:00:00");
+        await postReply(rina.sub, ticket.number, input(4), [], REQUESTER, at("2027-01-12T10:00:00"));
+        expect((await state(ticket.number)).target_at).toEqual(at("2027-01-21T10:00:00"));
+        await prisma.ticket.update({ where: { number: ticket.number }, data: { status: "waiting_requester", waiting_since: at("2027-01-13T10:00:00"), version: { increment: 1 } } });
+
+        await postReply(rina.sub, ticket.number, input(6), [], REQUESTER, at("2027-01-16T10:00:00"));
+
+        expect((await state(ticket.number)).target_at).toEqual(at("2027-01-25T10:00:00"));
+    });
+
+    test("AC35, AB18: the weekday is that of Asia/Jakarta: a Friday 00.30 WIB target and a 24 h wait give Monday 18 Jan 00.30 WIB", async () => {
+        const ticket = await insertTicket(rina, category, {
+            status: "waiting_requester", assignee_id: s1.person.id, version: 4,
+            target_at: new Date("2027-01-14T17:30:00Z"), waiting_since: new Date("2027-01-14T17:30:00Z"),
+        });
+
+        await postReply(rina.sub, ticket.number, input(4), [], REQUESTER, new Date("2027-01-15T17:30:00Z"));
+
+        expect((await state(ticket.number)).target_at).toEqual(new Date("2027-01-17T17:30:00Z"));
+    });
+
+    test("AC36: a reassign during the wait keeps `waiting_since`, so the answer moves the target by the whole wait", async () => {
+        const ticket = await waiting("2027-01-12T18:00:00", "2027-01-11T10:00:00");
+        await reassignTicket(a1.sub, ticket.number, { assignee_id: s2.person.id, version: 4 }, at("2027-01-12T09:00:00"));
+        expect((await state(ticket.number)).waiting_since).toEqual(at("2027-01-11T10:00:00"));
+
+        await postReply(rina.sub, ticket.number, input(5), [], REQUESTER, at("2027-01-13T10:00:00"));
+
+        expect((await state(ticket.number)).target_at).toEqual(at("2027-01-14T18:00:00"));
+    });
+
+    test("AC42: the first IT reply sets `first_responded_at`; a Requester reply never does", async () => {
+        const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: s1.person.id, version: 3 });
+
+        await postReply(rina.sub, ticket.number, input(3), [], REQUESTER, at("2027-01-11T09:00:00"));
+        expect((await state(ticket.number)).first_responded_at).toBeNull();
+        await postReply(s1.sub, ticket.number, input(4), [], STAFF, at("2027-01-11T10:00:00"));
+        await postReply(a1.sub, ticket.number, input(5), [], ADMIN, at("2027-01-11T11:00:00"));
+
+        expect((await state(ticket.number)).first_responded_at).toEqual(at("2027-01-11T10:00:00"));
+    });
+
+    test("AC63: an answer and a reassign on one version at the same moment give one 200 and one 409", async () => {
+        const ticket = await waiting("2027-01-12T18:00:00", "2027-01-11T10:00:00");
+
+        const results = await raceOnHeldLock(ticket.number, 2, () => [
+            postReply(rina.sub, ticket.number, input(4), [], REQUESTER, at("2027-01-13T10:00:00")),
+            reassignTicket(a1.sub, ticket.number, { assignee_id: s2.person.id, version: 4 }, at("2027-01-13T10:00:00")),
+        ]);
+
+        expect(results.filter((item) => item.status === "fulfilled")).toHaveLength(1);
+        expect(results.filter((item) => item.status === "rejected")).toMatchObject([{ reason: { statusCode: 409, code: "STALE_VERSION" } }]);
+    });
+
+    test("AC64: a forced failure of the answer leaves the status, the wait, and the target, and no reply", async () => {
+        const ticket = await waiting("2027-01-12T18:00:00", "2027-01-11T10:00:00");
+
+        await refused(withFailingChangeInsert(() => postReply(rina.sub, ticket.number, input(4), [], REQUESTER, at("2027-01-13T10:00:00"))));
+
+        expect(await state(ticket.number)).toMatchObject({ status: "waiting_requester", version: 4, waiting_since: at("2027-01-11T10:00:00"), target_at: at("2027-01-12T18:00:00") });
+        expect(await prisma.ticketReply.count({ where: { ticket_number: ticket.number } })).toBe(0);
+    });
+
+    test("AC67: the S3 replay holds for an IT sender: the same key and body give 200 `replayed: true` and no second reply", async () => {
+        const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: s1.person.id, version: 3 });
+        const body = input(3, { body: "Sedang dicek" });
+
+        const first = await postReply(s1.sub, ticket.number, body, [], STAFF);
+        const second = await postReply(s1.sub, ticket.number, body, [], STAFF);
+
+        expect([first.replayed, second.replayed]).toEqual([false, true]);
+        expect(second.id).toBe(first.id);
+        expect(await prisma.ticketReply.count({ where: { ticket_number: ticket.number } })).toBe(1);
+    });
+
+    test("the replay of an answer that moved the ticket never gives 409", async () => {
+        const ticket = await waiting("2027-01-12T18:00:00", "2027-01-11T10:00:00");
+        const body = input(4);
+        const first = await postReply(rina.sub, ticket.number, body, [], REQUESTER, at("2027-01-13T10:00:00"));
+
+        const retry = await postReply(rina.sub, ticket.number, body, [], REQUESTER, at("2027-01-13T10:05:00"));
+
+        expect([first.replayed, retry.replayed]).toEqual([false, true]);
+        expect((await state(ticket.number)).target_at).toEqual(at("2027-01-14T18:00:00"));
+        expect(await changeTypes(ticket.number)).toEqual(["created", "answered"]);
     });
 });

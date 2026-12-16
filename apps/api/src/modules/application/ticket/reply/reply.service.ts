@@ -4,16 +4,18 @@ import { TICKET_ATTACHMENT_KIND_MAP, type ResponseTicketAttachmentDTO } from "@t
 import { env } from "../../../../config/env.js";
 import prisma from "../../../../config/prisma.js";
 import * as s3 from "../../../../lib/s3.js";
-import { NotFoundError } from "../../../../lib/errors.js";
+import { ConflictError, ForbiddenError, NotFoundError } from "../../../../lib/errors.js";
 import { isPrismaUniqueErrorOn } from "../../../../lib/prisma-errors.js";
 import { GetPagination } from "../../../../lib/utils/pagination.js";
+import { shiftTarget, workingDayPredicate } from "../../../../lib/working-time.js";
 import {
     ATTACHMENT_SELECT, assertFileCount, attachmentRows, checkFiles, discardObjects, fileHashParts, storeFiles, toAttachmentItem,
     type UploadedFile,
 } from "../internal/attachment.shared.js";
+import { loadHolidayDates } from "../internal/holiday-window.shared.js";
 import { REPLY_SELECT, applyReplayRule, findReplyByKey, stateOfRow, toReplyItem } from "../internal/reply-record.shared.js";
 import { TX_OPTIONS, readerScope, requirePerson, staleVersion, ticketNotFound } from "../ticket.service.js";
-import { replyRequestHash, transition, type TicketState } from "../ticket.utils.js";
+import { actorKindsOf, replyRequestHash, transition, type SessionActor, type TicketState } from "../ticket.utils.js";
 import type {
     QueryTicketReplyDTO, RequestTicketAttachmentDeleteDTO, RequestTicketReplyDeleteDTO, RequestTicketReplyDTO,
     ResponseTicketAttachmentLinkDTO, ResponseTicketReplyCreateDTO, ResponseTicketReplyDTO, ResponseTicketReplyListDTO,
@@ -39,6 +41,31 @@ async function lockOwnTicket(
     return locked;
 }
 
+/** The session that a reply post reads (N5). The S3 callers pass none: the Requester. */
+export type ReplySession = SessionActor;
+const REQUESTER_SESSION: ReplySession = { role: "requester", holdsItStaffKey: false };
+
+/** The exact time that the ticket waited for the Requester, never negative (a clock step back counts as no wait). */
+const waitOf = (waitingSince: Date, now: Date): number => Math.max(0, now.getTime() - waitingSince.getTime());
+
+/**
+ * Lock the ticket row of the caller for a reply post and read what the checks need (D04, D14). The scope is the reader scope
+ * of the role (S6 BR2 to BR4). No row, or a ticket out of scope: 404 `TICKET_NOT_FOUND`.
+ */
+async function lockForReply(tx: Prisma.TransactionClient, number: number, personId: string, role: TicketingRole) {
+    const scope = role === "it_admin" ? Prisma.empty
+        : role === "it_staff" ? Prisma.sql`AND assignee_id = ${personId}`
+        : Prisma.sql`AND requester_id = ${personId}`;
+    const [locked] = await tx.$queryRaw<{
+        version: number; status: TicketState["status"]; assignee_id: string | null; requester_id: string;
+        target_at: Date | null; waiting_since: Date | null; first_responded_at: Date | null;
+    }[]>`
+        SELECT version, status::text AS status, assignee_id, requester_id, target_at, waiting_since, first_responded_at
+        FROM tickets WHERE number = ${number} ${scope} FOR UPDATE`;
+    if (!locked) throw ticketNotFound();
+    return locked;
+}
+
 const replyNotFound = () => new NotFoundError("Balasan tidak ditemukan", "REPLY_NOT_FOUND");
 const attachmentNotFound = () => new NotFoundError("Lampiran tidak ditemukan", "ATTACHMENT_NOT_FOUND");
 
@@ -56,10 +83,12 @@ export async function deleteReply(
     const person = await requirePerson(sub);
     const outcome = await prisma.$transaction(async (tx): Promise<DeleteOutcome<ResponseTicketReplyDTO>> => {
         const locked = await lockOwnTicket(tx, number, person.id, replyNotFound);
-        const reply = await tx.ticketReply.findFirst({ where: { id: replyId, ticket_number: number, sender_id: person.id }, select: { id: true, deleted_at: true } });
+        const reply = await tx.ticketReply.findFirst({ where: { id: replyId, ticket_number: number, sender_id: person.id }, select: { id: true, kind: true, deleted_at: true } });
         if (!reply) throw replyNotFound();
         if (locked.version !== body.version) throw staleVersion();
         transition("remove", locked);
+        // S6 BR17: only a plain reply can be deleted. An own explanation is kept (the CHECK `ticket_replies_delete_scope` holds it too).
+        if (reply.kind !== "reply") throw new ConflictError("Aksi tidak dapat dilakukan pada status tiket ini", "INVALID_STATUS_TRANSITION");
 
         const keys: string[] = [];
         if (reply.deleted_at === null) {
@@ -188,21 +217,43 @@ export async function listReplies(
  * (422 or 413), the puts, then the transaction that repeats scope, replay, version, and validator under the lock.
  * Any end without a new row deletes the objects of this request, with the `storage_cleanup` fallback (AB12, AB5).
  */
-export async function postReply(sub: string, number: number, body: RequestTicketReplyDTO, files: readonly UploadedFile[]): Promise<ResponseTicketReplyCreateDTO> {
+export async function postReply(
+    sub: string,
+    number: number,
+    body: RequestTicketReplyDTO,
+    files: readonly UploadedFile[],
+    session: ReplySession = REQUESTER_SESSION,
+    now: Date = new Date(),
+): Promise<ResponseTicketReplyCreateDTO> {
+    const role = session.role;
+    if (role === null) throw new ForbiddenError("Peran tidak dikenali");
     const person = await requirePerson(sub);
     assertFileCount(files);
     const text = body.body.trim();
     const version = Number(body.version);
     const key = body.idempotency_key.toLowerCase();
     const hash = replyRequestHash(number, text, fileHashParts(files));
+    const kindsOf = (row: { requester_id: string; assignee_id: string | null }) =>
+        actorKindsOf({ role, personId: person.id, requesterId: row.requester_id, assigneeId: row.assignee_id, holdsItStaffKey: session.holdsItStaffKey });
 
     // Fast path: no write and no lock. The transaction below decides.
-    const ticket = await prisma.ticket.findFirst({ where: { number, requester_id: person.id }, select: { version: true, status: true, assignee_id: true } });
+    const ticket = await prisma.ticket.findFirst({
+        where: { number, ...readerScope(role, person.id) },
+        select: { version: true, status: true, assignee_id: true, requester_id: true, target_at: true, waiting_since: true },
+    });
     if (!ticket) throw ticketNotFound();
-    const early = applyReplayRule(await findReplyByKey(prisma, person.id, key), hash, number, person.id, stateOfRow(ticket));
+    const fastKinds = kindsOf(ticket);
+    if (fastKinds.length === 0) throw new ForbiddenError("Peran tidak dapat membalas tiket ini");
+    const early = applyReplayRule(await findReplyByKey(prisma, person.id, key), hash, number, person.id, stateOfRow(ticket), role);
     if (early) return early.replay;
     if (ticket.version !== version) throw staleVersion();
-    transition("reply", stateOfRow(ticket));
+    transition("reply", stateOfRow(ticket), fastKinds);
+
+    // The answer moves the target by the wait (BR13). The holiday dates of a 400-day window from the raw result are read once, before the lock.
+    const answering = role === "requester" && ticket.status === "waiting_requester" && ticket.waiting_since !== null && ticket.target_at !== null;
+    const isWorkingDay = answering
+        ? workingDayPredicate(await loadHolidayDates(new Date(ticket.target_at!.getTime() + waitOf(ticket.waiting_since!, now))))
+        : null;
 
     const uploaded = await storeFiles(checkFiles(files));
     const objectKeys = uploaded.map((file) => file.object_key);
@@ -210,18 +261,21 @@ export async function postReply(sub: string, number: number, body: RequestTicket
     let outcome: ResponseTicketReplyCreateDTO;
     try {
         outcome = await prisma.$transaction(async (tx) => {
-            const locked = await lockOwnTicket(tx, number, person.id);
-            const inLock = applyReplayRule(await findReplyByKey(tx, person.id, key), hash, number, person.id, locked);
+            const locked = await lockForReply(tx, number, person.id, role);
+            const state = stateOfRow(locked);
+            const kinds = kindsOf(locked);
+            if (kinds.length === 0) throw new ForbiddenError("Peran tidak dapat membalas tiket ini");
+            const inLock = applyReplayRule(await findReplyByKey(tx, person.id, key), hash, number, person.id, state, role);
             if (inLock) return inLock.replay;
             if (locked.version !== version) throw staleVersion();
-            transition("reply", locked);
+            transition("reply", state, kinds);
 
             const nextVersion = locked.version + 1;
             const created = await tx.ticketReply.create({
                 data: {
                     ticket_number: number,
                     sender_id: person.id,
-                    sender_role: "requester",
+                    sender_role: role,
                     body: text,
                     version: nextVersion,
                     idempotency_key: key,
@@ -230,24 +284,47 @@ export async function postReply(sub: string, number: number, body: RequestTicket
                 select: { id: true },
             });
             if (uploaded.length > 0) await tx.ticketAttachment.createMany({ data: attachmentRows(number, created.id, uploaded) });
-            await tx.ticket.update({ where: { number }, data: { version: { increment: 1 } }, select: { number: true } });
-            await tx.ticketChange.create({
+
+            const answer = role === "requester" && locked.status === "waiting_requester";
+            // The status is `waiting_requester`, so the CHECKs give a wait start and a target. Null is a data fault.
+            if (answer && (locked.waiting_since === null || locked.target_at === null || isWorkingDay === null)) {
+                throw new Error(`ticket ${number} waits without a wait start, a target, or a holiday window`);
+            }
+            const target = answer ? shiftTarget(locked.target_at!, waitOf(locked.waiting_since!, now), isWorkingDay!) : null;
+            // An IT reply is the first response when none exists (BR18). The row is locked, so a read and a write cannot race.
+            const itSender = role !== "requester";
+            await tx.ticket.update({
+                where: { number },
                 data: {
-                    ticket_number: number, type: "replied", version: nextVersion, actor_id: person.id,
-                    after: { reply_id: created.id, attachments: uploaded.length },
+                    version: { increment: 1 },
+                    ...(answer ? { status: "in_progress", target_at: target, waiting_since: null } : {}),
+                    ...(itSender && locked.first_responded_at === null ? { first_responded_at: now } : {}),
                 },
+                select: { number: true },
+            });
+            await tx.ticketChange.create({
+                data: answer
+                    ? {
+                        ticket_number: number, type: "answered", version: nextVersion, actor_id: person.id,
+                        before: { status: locked.status, target_at: locked.target_at!.toISOString() },
+                        after: { status: "in_progress", target_at: target!.toISOString(), reply_id: created.id, attachments: uploaded.length },
+                    }
+                    : {
+                        ticket_number: number, type: "replied", version: nextVersion, actor_id: person.id,
+                        after: { reply_id: created.id, attachments: uploaded.length },
+                    },
             });
             const row = await tx.ticketReply.findUniqueOrThrow({ where: { id: created.id }, select: REPLY_SELECT });
-            return { ...toReplyItem(row, person.id, locked), replayed: false };
+            return { ...toReplyItem(row, person.id, answer ? { ...state, status: "in_progress" } : state, role), replayed: false };
         }, TX_OPTIONS);
     } catch (error) {
         await discardObjects(objectKeys);
         // A parallel request with the same key won. Postgres cannot continue a transaction after P2002, so the
         // catch runs outside it: read the winner and apply the same replay rule (E03).
         if (!isPrismaUniqueErrorOn(error, "idempotency_key")) throw error;
-        const current = await prisma.ticket.findFirst({ where: { number, requester_id: person.id }, select: { status: true, assignee_id: true } });
+        const current = await prisma.ticket.findFirst({ where: { number, ...readerScope(role, person.id) }, select: { status: true, assignee_id: true } });
         if (!current) throw ticketNotFound();
-        const late = applyReplayRule(await findReplyByKey(prisma, person.id, key), hash, number, person.id, stateOfRow(current));
+        const late = applyReplayRule(await findReplyByKey(prisma, person.id, key), hash, number, person.id, stateOfRow(current), role);
         if (!late) throw error;
         return late.replay;
     }

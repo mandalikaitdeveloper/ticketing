@@ -91,6 +91,9 @@ export function transition(action: TransitionAction, state: TicketState | null, 
     return row.to ?? state!.status;
 }
 
+/** What a write service reads of the session beyond the person: the derived role and the real IT Staff key (N5). */
+export type SessionActor = { role: TicketingRole | null; holdsItStaffKey: boolean };
+
 /** What `actorKindsOf` reads of the caller and of the ticket. */
 export type ActorKindInput = {
     role: TicketingRole | null;

@@ -254,3 +254,49 @@ describe("deleteReply: the storage after the commit (AC64, AB21, D03, C05)", () 
         expect(await prisma.storageCleanup.count()).toBe(0);
     });
 });
+
+describe("deleteReply: the thread kinds of S6 (AC40, AC41, BR17)", () => {
+    /** An in_progress ticket at version 6 with one entry of each kind, written straight through Prisma. */
+    async function thread() {
+        const staff = await createPerson(PREFIX, "s1", { name: "S1", keys: { it_staff: true } });
+        const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: staff.person.id, version: 6 });
+        const itReply = await insertReply(ticket, staff, { body: "IT", version: 2, senderRole: "it_staff" });
+        const question = await insertReply(ticket, staff, { body: "Q", version: 3, senderRole: "it_staff", kind: "question" });
+        const solution = await insertReply(ticket, staff, { body: "S", version: 4, senderRole: "it_staff", kind: "solution" });
+        const plain = await insertReply(ticket, rina, { body: "Plain", version: 5 });
+        const explanation = await insertReply(ticket, rina, { body: "Explain", version: 6, senderRole: "requester", kind: "explanation" });
+        return { ticket, itReply, question, solution, plain, explanation };
+    }
+
+    test("AC40: Rina deletes an IT reply, a question, or a solution: 404 REPLY_NOT_FOUND, as for an item of another sender, and nothing changes", async () => {
+        const { ticket, itReply, question, solution } = await thread();
+
+        for (const item of [itReply, question, solution]) {
+            expect(await refused(deleteReply(rina.sub, ticket.number, item.id, { version: 6 }))).toMatchObject({ statusCode: 404, code: "REPLY_NOT_FOUND" });
+        }
+        expect(await versionOf(ticket.number)).toBe(6);
+        expect(await prisma.ticketReply.count({ where: { ticket_number: ticket.number, deleted_at: { not: null } } })).toBe(0);
+    });
+
+    test("AC41: Rina deletes her plain reply (200) and her explanation gives 409 INVALID_STATUS_TRANSITION with nothing changed", async () => {
+        const { ticket, plain, explanation } = await thread();
+
+        expect(await refused(deleteReply(rina.sub, ticket.number, explanation.id, { version: 6 }))).toMatchObject({ statusCode: 409, code: "INVALID_STATUS_TRANSITION" });
+        expect(await versionOf(ticket.number)).toBe(6);
+        expect((await prisma.ticketReply.findUniqueOrThrow({ where: { id: explanation.id } })).deleted_at).toBeNull();
+
+        const result = await deleteReply(rina.sub, ticket.number, plain.id, { version: 6 });
+
+        expect(result.changed).toBe(true);
+        expect(await versionOf(ticket.number)).toBe(7);
+    });
+
+    test("an explanation is never reported as removable in the thread", async () => {
+        const { ticket, explanation } = await thread();
+        const row = await prisma.ticketReply.findUniqueOrThrow({ where: { id: explanation.id }, select: { kind: true } });
+
+        expect(row.kind).toBe("explanation");
+        const stored = await refused(deleteReply(rina.sub, ticket.number, explanation.id, { version: 6 }));
+        expect(stored).toMatchObject({ statusCode: 409 });
+    });
+});

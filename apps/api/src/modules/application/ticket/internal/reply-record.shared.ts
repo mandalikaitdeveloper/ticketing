@@ -70,9 +70,11 @@ export function decideStored(stored: StoredReply | null, hash: string, number: n
 export type Replayed = { replay: ResponseTicketReplyCreateDTO } | null;
 
 /** Apply the replay rule to a stored reply. A replay gives the answer, a conflict throws 409, no reply gives `null`. */
-export function applyReplayRule(stored: StoredReply | null, hash: string, number: number, personId: string, state: TicketState): Replayed {
+export function applyReplayRule(
+    stored: StoredReply | null, hash: string, number: number, personId: string, state: TicketState, role: TicketingRole = "requester",
+): Replayed {
     const found = decideStored(stored, hash, number);
-    return found === null ? null : { replay: { ...toReplyItem(found, personId, state), replayed: true } };
+    return found === null ? null : { replay: { ...toReplyItem(found, personId, state, role), replayed: true } };
 }
 
 /** The state that the validator reads, from a ticket row: the status and whether an assignee exists (S5, ADR 0015). */
