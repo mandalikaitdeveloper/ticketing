@@ -36,7 +36,8 @@ the plans already written.
   the same email on each row.
 - In `team` mode, write the person's name in `Holder`. Write the email of
   `git config user.email` in `Git email`. Write the GitHub account in `GitHub login`.
-- Separate two values of one person with a comma. `-` means "not set".
+- One position can have several holders. Separate the names, the emails, and the logins in
+  each cell with commas. `-` means "not set".
 - `Git email` identifies the local session (the agent, `team:whoami`). `GitHub login` is the
   authority in CI (§Position guard). A name in a chat message is not an identity.
 - A position that a job does not need is `n/a` in the plan, for example `FE=n/a` for a

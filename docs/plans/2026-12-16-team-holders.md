@@ -21,22 +21,26 @@ Modules: `-`
   `ragellistiyono`. Mikael: `mikaeladityan.99@gmail.com`, login `mikaeladityan`.
 - Change only `docs/team.md`: the `Mode:` line, the five Positions rows, and the holder notes under
   the table. No other file names a holder (`git grep -E "mikaeladityan|kujang|ragel"`).
-- `team:whoami` reads `origin/main`, so the change takes effect only after the user merges and
-  pushes `main` to `origin` (the local bare repo).
+- `team:whoami` reads `origin/main`, so the change takes effect only after the merge. The merge
+  needs a reviewed PR and `ci-ok` (`POLICY.md`), so it waits for a GitHub remote.
+- Order (user decision 2026-12-16): this branch merges after `refactor/rename-drp-to-ticketing`.
+- N1: The identity check runs `bun -e` with `parseTeam` and `positionsOf` / `positionsOfLogin`
+  from `scripts/team-config.ts` on the working tree file. The base guard
+  (`check-positions --base`) cannot prove it: a `solo` base skips the position check.
 
 ## Tasks
 
 | # | Track | Owner | Layer | Files | REQUIRED SKILL | Verification | Depends |
 |---|---|---|---|---|---|---|---|
-| T1 | docs | ARC | docs | `docs/team.md` | `module-documentation` | `bun scripts/check-positions.ts --base main --head HEAD` exits 0 (the `docs/team.md` guard, policy from `main`); `bun run test:scripts` | – |
-| T2 | docs | ARC | hand-off | – | none (hand-off) | DESIGN review (workflow docs) by codex `APPROVED`; end stop: the user merges `docs/team-holders` into `main` and pushes; then `bun run team:whoami` prints `ARC, BE, SA` for Mikael's email | T1 |
+| T1 | docs | ARC | docs | `docs/team.md` | none (`docs/team.md` → Positions holder rules; docs-only checks of `docs/conventions/testing-policy.md`) | `bun run check:workflow`; `git diff --check main..HEAD`; links resolve; identity check (N1): `parseTeam` on the branch `docs/team.md` gives `team` mode, `SA, ARC, BE` for `mikaeladityan.99@gmail.com`, `SA, FE` for both Kujangga emails, `QA` for Ragel's email, and the same positions for the logins `mikaeladityan`, `kujangga`, `ragellistiyono` | – |
+| T2 | docs | ARC | hand-off | – | none (hand-off) | DESIGN review (workflow docs) by codex `APPROVED`. End stop before any push: the merge waits for a reviewed PR and `ci-ok` (`POLICY.md` → Manual merge rule), so it needs a GitHub remote. After the merge, `bun run team:whoami` prints `SA, ARC, BE` for Mikael's email | T1 |
 
 ## Execution Context
 
-- Plan approved: PENDING
+- Plan approved: user, 2026-12-16 (Plan stop, flow §5)
 - Execution mode: 1 (after the Plan stop; flow §5)
 - Transport: inline
-- Main executor: PENDING
+- Main executor: claude:claude-opus-5-5 (this session), user choice at the Plan stop
 - Code reviewer: codex:gpt-6.2-astra (codex default), effort high (workflow-docs DESIGN review, flow §2.0)
 - Review cap: 2
 - Finish: stop before push
