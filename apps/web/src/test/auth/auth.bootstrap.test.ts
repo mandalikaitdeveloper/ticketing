@@ -6,7 +6,7 @@ import { makeSession } from "./session.fixture";
 
 const LOGIN = "http://localhost:4000/api/auth/sso/login";
 const ERROR_PAGE = "/auth/sso-error?reason=provider_error";
-const ATTEMPTS = "drp.sso.attempts";
+const ATTEMPTS = "ticketing.sso.attempts";
 const TOKENS = {
   accessToken: "access-1",
   accessTokenExpiresIn: 60,

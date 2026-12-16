@@ -11,8 +11,8 @@
 <body>
     <p id="status">Menyiapkan laporan…</p>
     <script>
-        // Print host: the DRP tab opens this page with noopener, so a print dialog here does not pause the
-        // DRP tab. One BroadcastChannel per print job; protocol in .agents/skills/print-report/references/frontend.md.
+        // Print host: the Ticketing tab opens this page with noopener, so a print dialog here does not pause the
+        // Ticketing tab. One BroadcastChannel per print job; protocol in .agents/skills/print-report/references/frontend.md.
         (function () {
             var ACK_TIMEOUT_MS = 15000;
             var REPORT_TIMEOUT_MS = 90000;
@@ -31,7 +31,7 @@
                 finish("failed", "Laporan tidak dapat dimuat. Tutup tab ini lalu coba lagi.");
                 return;
             }
-            channel = new BroadcastChannel("drp-print:" + jobId);
+            channel = new BroadcastChannel("ticketing-print:" + jobId);
             channel.onmessage = function (event) {
                 var message = event.data;
                 if (!message || typeof message !== "object") return;

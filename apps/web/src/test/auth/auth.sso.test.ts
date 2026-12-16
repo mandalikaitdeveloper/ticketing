@@ -74,13 +74,13 @@ describe("goToEndSession", () => {
   it("posts a hidden form to the end-session URL without a query string (F1)", () => {
     const { assign, submit, inputs, form, append } = stubBrowser();
 
-    goToEndSession(`${END_SESSION}?id_token_hint=abc&post_logout_redirect_uri=https%3A%2F%2Fdrp.example%2Fauth%2Fsigned-out&state=xyz`);
+    goToEndSession(`${END_SESSION}?id_token_hint=abc&post_logout_redirect_uri=https%3A%2F%2Fticketing.example%2Fauth%2Fsigned-out&state=xyz`);
 
     expect(form.method).toBe("post");
     expect(form.action).toBe(END_SESSION);
     expect(inputs).toEqual([
       { type: "hidden", name: "id_token_hint", value: "abc" },
-      { type: "hidden", name: "post_logout_redirect_uri", value: "https://drp.example/auth/signed-out" },
+      { type: "hidden", name: "post_logout_redirect_uri", value: "https://ticketing.example/auth/signed-out" },
       { type: "hidden", name: "state", value: "xyz" },
     ]);
     expect(append.mock.calls).toEqual([[form]]);

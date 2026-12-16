@@ -21,7 +21,7 @@ export function registerAuthBridge(): void {
         const tokens = await dedupRefresh(() => authService.refresh());
         jotaiStore.set(setTokensAtom, tokens);
       } catch (err) {
-        // 401: the DRP session ended or passed its 12 h limit (AC26). A 429 is not a logout.
+        // 401: the Ticketing session ended or passed its 12 h limit (AC26). A 429 is not a logout.
         if (err instanceof ApiClientError && err.status === 401) {
           jotaiStore.set(clearSessionAtom);
           autoSsoLogin(currentReturnTo());

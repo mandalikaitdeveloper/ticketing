@@ -1,8 +1,8 @@
-// Brand of this deployment. DRP has no built-in organization brand (`docs/product-context.md`),
+// Brand of this deployment. Ticketing has no built-in organization brand (`docs/product-context.md`),
 // so the name comes from build-time env and falls back to the product name.
 // Decision: `docs/architecture/0004-brand-per-deployment.md`.
 
-export const DEFAULT_BRAND_NAME = "DRP";
+export const DEFAULT_BRAND_NAME = "Ticketing";
 
 export type Brand = Readonly<{
     name: string;

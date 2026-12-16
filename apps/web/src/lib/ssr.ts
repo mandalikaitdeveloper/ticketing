@@ -5,7 +5,7 @@
  * 1. Base URL — the Vite dev proxy only rewrites browser requests, so a server
  *    fetch with an empty `VITE_API_URL` would resolve to a relative URL with no
  *    origin. On the server we need an absolute backend URL.
- * 2. Cookies — `credentials: "include"` attaches the httpOnly DRP-REFRESH-TOKEN in
+ * 2. Cookies — `credentials: "include"` attaches the httpOnly TICKETING-REFRESH-TOKEN in
  *    the browser, but the server has no cookie jar. We forward the incoming
  *    request's `Cookie` header instead (per-request safe via AsyncLocalStorage).
  */

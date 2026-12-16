@@ -8,9 +8,9 @@ const SIGNED_OUT_PATH = "/auth/signed-out";
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 
 // Loop breaker: the SSO login runs without a user click when the session is missing. If the
-// refresh cookie never sticks, the page would bounce between DRP and ERP forever. Only time
+// refresh cookie never sticks, the page would bounce between Ticketing and ERP forever. Only time
 // stamps are stored: no token, no session data, no path (FS02).
-const ATTEMPTS_KEY = "drp.sso.attempts";
+const ATTEMPTS_KEY = "ticketing.sso.attempts";
 const ATTEMPT_WINDOW_MS = 30_000;
 const MAX_ATTEMPTS = 2;
 
@@ -117,7 +117,7 @@ export function redirectToSsoLogin(returnTo?: string | null): Promise<never> {
  * Follow the `end_session_url` of the logout response with a hidden POST form, so that the
  * `id_token_hint` never sits in a URL (browser history, proxy logs; FS02). The ERP end-session
  * endpoint accepts POST. Only an http(s) URL is used. Any other value shows the signed-out
- * page: the DRP session has already ended.
+ * page: the Ticketing session has already ended.
  */
 export function goToEndSession(endSessionUrl: string): void {
   if (!isHttpUrl(endSessionUrl)) {

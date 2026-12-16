@@ -11,9 +11,9 @@ describe("resolveBrand", () => {
     });
 
     it("falls back to a neutral brand when the env is empty or blank", () => {
-        expect(DEFAULT_BRAND_NAME).toBe("DRP");
-        expect(resolveBrand({})).toEqual({ name: "DRP" });
-        expect(resolveBrand({ VITE_BRAND_NAME: "   " })).toEqual({ name: "DRP" });
+        expect(DEFAULT_BRAND_NAME).toBe("Ticketing");
+        expect(resolveBrand({})).toEqual({ name: "Ticketing" });
+        expect(resolveBrand({ VITE_BRAND_NAME: "   " })).toEqual({ name: "Ticketing" });
     });
 
     it("returns a frozen object", () => {

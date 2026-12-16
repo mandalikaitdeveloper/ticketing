@@ -8,7 +8,7 @@ import {
 } from "@ticketing/shared/integration/client/client.schema";
 
 // Form menyimpan teks kosong; wire memakai null (konversi di boundary form, bukan coerce).
-// DRP has no integration scope yet, so the form holds no scope control and sends an empty list.
+// Ticketing has no integration scope yet, so the form holds no scope control and sends an empty list.
 export const IntegrationClientFormSchema = RequestIntegrationClientSchema.extend({
     domain: z.string().trim().max(255, "Domain maksimal 255 karakter"),
     description: z.string().trim().max(500, "Deskripsi maksimal 500 karakter"),

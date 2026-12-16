@@ -1,6 +1,6 @@
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 
-/** Shell avatar (topbar + sidebar): the initials of the ERP name. DRP stores no photo. */
+/** Shell avatar (topbar + sidebar): the initials of the ERP name. Ticketing stores no photo. */
 export function UserAvatar({ initials, className, fallbackClassName }: {
     initials: string;
     className?: string;

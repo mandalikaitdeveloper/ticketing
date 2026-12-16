@@ -44,7 +44,7 @@ describe("topbar navigation", () => {
         const view = render(<Shell />);
         fireEvent.keyDown(window, { key: "b", ctrlKey: true });
         expect(screen.getByRole("button", { name: "Perluas sidebar" })).toBeTruthy();
-        expect(localStorage.getItem("drp.sidebar.collapsed")).toBe("1");
+        expect(localStorage.getItem("ticketing.sidebar.collapsed")).toBe("1");
         fireEvent.keyDown(screen.getByRole("textbox", { name: "Page field" }), { key: "b", ctrlKey: true });
         expect(screen.getByRole("button", { name: "Perluas sidebar" })).toBeTruthy();
         fireEvent.keyDown(window, { key: "B", metaKey: true });
@@ -52,7 +52,7 @@ describe("topbar navigation", () => {
         fireEvent.keyDown(window, { key: "k", ctrlKey: true });
         const input = screen.getByRole("combobox", { name: "Cari menu" });
         fireEvent.keyDown(input, { key: "b", ctrlKey: true });
-        expect(localStorage.getItem("drp.sidebar.collapsed")).toBe("0");
+        expect(localStorage.getItem("ticketing.sidebar.collapsed")).toBe("0");
         expect(screen.getAllByRole("dialog")).toHaveLength(1);
         view.unmount();
         expect(fireEvent.keyDown(window, { key: "b", ctrlKey: true })).toBe(true);

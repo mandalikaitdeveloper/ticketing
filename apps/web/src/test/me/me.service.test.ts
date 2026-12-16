@@ -11,7 +11,7 @@ beforeEach(() => {
 });
 
 describe("me.service", () => {
-  it("exports only the session read: DRP has no profile edit, password, or photo call", () => {
+  it("exports only the session read: Ticketing has no profile edit, password, or photo call", () => {
     expect(Object.keys(meService)).toEqual(["getSession"]);
   });
 

@@ -2,7 +2,7 @@ import { SsoErrorReasonSchema } from "@ticketing/shared/auth/auth.schema";
 import type { SsoErrorReasonDTO } from "./auth.schema";
 
 export const SSO_ERROR_MESSAGES: Record<SsoErrorReasonDTO, string> = {
-  access_denied: "Akun Anda tidak punya akses ke DRP. Hubungi admin ERP.",
+  access_denied: "Akun Anda tidak punya akses ke Ticketing. Hubungi admin ERP.",
   invalid_request: "Permintaan masuk tidak valid atau sudah kedaluwarsa. Coba lagi.",
   provider_error: "ERP tidak bisa dihubungi. Coba lagi beberapa saat lagi.",
 };

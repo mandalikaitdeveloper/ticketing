@@ -4,7 +4,7 @@ export function SignedOutPage() {
   return (
     <AuthMessageCard
       title="Anda sudah keluar"
-      message="Sesi DRP dan ERP Anda sudah berakhir."
+      message="Sesi Ticketing dan ERP Anda sudah berakhir."
       actionLabel="Masuk lagi"
     />
   );

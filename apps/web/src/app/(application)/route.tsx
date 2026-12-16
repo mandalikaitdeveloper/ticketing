@@ -8,11 +8,11 @@ import { bootstrapSession } from "@/features/auth/auth.guard";
 import { cn } from "@/lib/utils";
 import { isEditableTarget } from "@/lib/keyboard";
 
-const SIDEBAR_COLLAPSED_KEY = "drp.sidebar.collapsed";
+const SIDEBAR_COLLAPSED_KEY = "ticketing.sidebar.collapsed";
 
 export const Route = createFileRoute("/(application)")({
   // Shell terproteksi: gate + bootstrap token (refresh dari cookie) jalan di CLIENT saat hydration.
-  // SSR di-skip karena cookie DRP-REFRESH-TOKEN (path /api/auth) tak ikut di request halaman → refresh server pasti gagal.
+  // SSR di-skip karena cookie TICKETING-REFRESH-TOKEN (path /api/auth) tak ikut di request halaman → refresh server pasti gagal.
   // Tanpa sesi (refresh 401) → browser pindah ke SSO login ERP; lihat `bootstrapSession`.
   ssr: false,
   beforeLoad: ({ context, location }) =>

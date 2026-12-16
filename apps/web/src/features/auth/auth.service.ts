@@ -45,7 +45,7 @@ async function authFetch<T>(path: string, options: RequestOptions = {}): Promise
 }
 
 /**
- * Web SPA: the server reads the DRP-REFRESH-TOKEN cookie. Only the access token fields leave this
+ * Web SPA: the server reads the TICKETING-REFRESH-TOKEN cookie. Only the access token fields leave this
  * function, so a refresh token in a response body would never reach the store (FS02).
  */
 export const refresh = async (): Promise<ResponseRefreshDTO> => {
@@ -56,6 +56,6 @@ export const refresh = async (): Promise<ResponseRefreshDTO> => {
   return { accessToken, accessTokenExpiresIn };
 };
 
-/** Ends the DRP session. The response holds the ERP end-session URL the browser must follow. */
+/** Ends the Ticketing session. The response holds the ERP end-session URL the browser must follow. */
 export const logout = (): Promise<ResponseLogoutDTO> =>
   authFetch<ResponseLogoutDTO>("/logout", { method: "POST", json: {} });

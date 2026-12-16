@@ -38,7 +38,7 @@ export const useActionAuth = () => {
     },
   });
 
-  // Ends the DRP session, then sends the browser to the ERP end-session URL (AC24).
+  // Ends the Ticketing session, then sends the browser to the ERP end-session URL (AC24).
   // The session is already gone when the response arrives, so it is cleared first. A failed
   // request keeps the session and shows the error so the user can try again.
   const logout = useMutation<ResponseLogoutDTO, ApiClientError, void>({

@@ -11,7 +11,7 @@ import { useMe } from "../use.me";
 
 const EMPTY_VALUE = "-";
 
-/** Object page, display only (BR16): the data comes from ERP, so DRP has no edit control. */
+/** Object page, display only (BR16): the data comes from ERP, so Ticketing has no edit control. */
 export function MeProfilePage() {
     usePageTitle("Profil");
     const { data: me, isLoading, isError } = useMe();

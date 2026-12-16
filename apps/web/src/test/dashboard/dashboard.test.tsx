@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/api", () => ({ apiFetch: mocks.apiFetch }));
-vi.mock("@/lib/brand", () => ({ brand: { name: "DRP" } }));
+vi.mock("@/lib/brand", () => ({ brand: { name: "Ticketing" } }));
 vi.mock("@/features/auth/use.permissions", () => ({ usePermissions: mocks.usePermissions }));
 
 function renderDashboard() {
@@ -41,7 +41,7 @@ describe("dashboard greeting (plan AC10)", () => {
 
         expect(screen.getByText("Ringkasan")).toBeTruthy();
         expect(screen.getByRole("heading", { level: 1, name: "Dashboard" })).toBeTruthy();
-        expect(screen.getByText("Selamat datang di DRP · per 17 November 2026")).toBeTruthy();
+        expect(screen.getByText("Selamat datang di Ticketing · per 17 November 2026")).toBeTruthy();
     });
 
     it("sends no data request and reads no permission", () => {

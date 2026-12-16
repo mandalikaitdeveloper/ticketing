@@ -13,13 +13,13 @@ afterEach(() => {
 
 describe("SsoErrorPage", () => {
   it.each([
-    ["access_denied", "Akun Anda tidak punya akses ke DRP. Hubungi admin ERP."],
+    ["access_denied", "Akun Anda tidak punya akses ke Ticketing. Hubungi admin ERP."],
     ["invalid_request", "Permintaan masuk tidak valid atau sudah kedaluwarsa. Coba lagi."],
     ["provider_error", "ERP tidak bisa dihubungi. Coba lagi beberapa saat lagi."],
   ])("shows the text of reason %s (AC12, AC18)", (reason, text) => {
     render(<SsoErrorPage reason={reason} />);
 
-    expect(screen.getByRole("heading", { level: 1, name: "Tidak bisa masuk ke DRP" })).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 1, name: "Tidak bisa masuk ke Ticketing" })).toBeTruthy();
     expect(screen.getByText(text)).toBeTruthy();
   });
 
@@ -54,7 +54,7 @@ describe("SignedOutPage", () => {
     render(<SignedOutPage />);
 
     expect(screen.getByRole("heading", { level: 1, name: "Anda sudah keluar" })).toBeTruthy();
-    expect(screen.getByText("Sesi DRP dan ERP Anda sudah berakhir.")).toBeTruthy();
+    expect(screen.getByText("Sesi Ticketing dan ERP Anda sudah berakhir.")).toBeTruthy();
   });
 
   it("sends the browser to the SSO login when the user clicks 'Masuk lagi' (AC25)", () => {

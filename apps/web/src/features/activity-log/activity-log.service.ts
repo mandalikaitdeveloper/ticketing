@@ -31,17 +31,17 @@ const toQS = (q: QueryActivityLogDTO): string => {
     return params.toString();
 };
 
-// GET /activity-logs — list + filter (perm drp:activity-log:read)
+// GET /activity-logs — list + filter (perm ticketing:activity-log:read)
 export const list = (q: QueryActivityLogDTO = {}): Promise<ResponseActivityLogListDTO> => {
     const qs = toQS(q);
     return apiFetch<ResponseActivityLogListDTO>(`${BASE}${qs ? `?${qs}` : ""}`);
 };
 
-// POST /activity-logs/clean — enqueue async cleanup (perm drp:activity-log:clean).
+// POST /activity-logs/clean — enqueue async cleanup (perm ticketing:activity-log:clean).
 // 202 -> { jobId }; 409 if another clean is already running.
 export const clean = (body: RequestActivityLogDTO): Promise<CleanEnqueueResult> =>
     apiFetch<CleanEnqueueResult>(`${BASE}/clean`, { method: "POST", json: body });
 
-// GET /activity-logs/clean/:jobId — poll job status (perm drp:activity-log:clean).
+// GET /activity-logs/clean/:jobId — poll job status (perm ticketing:activity-log:clean).
 export const getCleanStatus = (jobId: string): Promise<CleanStatusResult> =>
     apiFetch<CleanStatusResult>(`${BASE}/clean/${jobId}`);
