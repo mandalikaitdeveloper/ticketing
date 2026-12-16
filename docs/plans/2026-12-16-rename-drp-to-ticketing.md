@@ -179,7 +179,7 @@ ledger rows; T0 writes `Environment per track`.
 - Team mode: `solo`
 - Positions: `SA=n/a (discovery in this plan, user instruction); ARC=Mikael; BE=Mikael; FE=Mikael; QA=Mikael`
 - QA report: `docs/qa/2026-12-16-rename-drp-to-ticketing.md`
-- Contract SHA: `PENDING` (T2, then the final SHA of T12)
+- Contract SHA: `51a033c` (T2; T12 replaces it with the final SHA)
 - Team mode change: `docs/team-holders` (team mode) merges after this branch (user decision 2026-12-16)
 - Fork SHA: `n/a` (inline, one branch)
 - Base commit: `e0478a1`
@@ -201,3 +201,5 @@ ledger rows; T0 writes `Environment per track`.
 | review PLAN r5 | – | agy:gemini-4-neon-high high | f997e84 | `agy --mode plan --sandbox` | 0 | APPROVED, no findings: `docs/reviews/2026-12-16-rename-drp-to-ticketing-plan-r5.md` |
 | approval | – | user | cd2ea18 | start bundle | – | Plan and ADR 0011 approved; Execution mode 1; Code reviewer agy:gemini-4-neon-high high |
 | T0 | T0 | claude:claude-opus-5-5 | 377851d → 377851d (no tracked file) | `createdb` x2 (user approved); Redis `6390`; `bun install`; `prisma generate`; `migrate deploy` and `migrate status` per URL; API `NODE_ENV=test bun test --serial --timeout 60000 --path-ignore-patterns '**/migration/**'`; web `test:logic`, `test:ui`; shared `gate` | 0 (install: prepare `check:bun` 1) | Baseline: API 1330 pass 0 fail; web logic 610 pass; web UI 392 pass; shared gate 195 pass. Deviation: the API `test` script and `bun install` prepare run `check:bun`, which fails on the old pin 1.3.14 until T2; the test command ran directly. Incident: port 6380 had an older Redis on `*:6380`; the own instance moved to 6390. 6379 key counts unchanged. Lesson: L159 candidate (check a port with `lsof` before starting a service) |
+| T2 | T2 | claude:claude-opus-5-5 | 6e24191 → 51a033c | `bun test scripts/__tests__/ticketing-scope.test.ts` (RED: 2 fail on `@drp/` and `"drp:`; GREEN 3 pass); `bun install`; `bun install --frozen-lockfile`; `bun run check:bun`; `bun run --cwd packages/shared gate`; `bun run typecheck`; API `src/test/activity-log` + `paseto.test.ts`; `bun run check:parity`; `bun run test:scripts` | 0 | Scripted rename of 151 files (`@drp/` 132, `PERMISSIONS.drp` 147, `"drp:` 120 all permission keys, `module: "drp"` 5). Shared 195 pass; typecheck 4/4; API 43 pass; parity 0 error; scripts 227 pass. Lesson L159 (T0 incident) in this commit. `lessons check` warns L124 missing from the index (entry removed in the reset, 2026-12-16) |
+| hand-off contract | T3 | claude:claude-opus-5-5 | 51a033c | – | – | Contract SHA `51a033c`; next BE and FE (Mikael, solo) |
