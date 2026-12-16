@@ -183,6 +183,7 @@ Steps and decisions:
 3. The presign is local work with no network call. The lifetime is `S3_PRESIGNED_TTL_SEC` (300 by default). The response type and the disposition come from the stored kind, never from a request value (BR19, AC58).
 4. A single write needs no transaction. The controller writes the activity log line (R002), which holds the ticket number and the file id and no URL.
 5. The answer carries `Cache-Control: no-store`. The link is a bearer token (ADR 0014).
+6. The viewer loads the link as an image `src`. This is a cross-origin image load and needs no bucket CORS `[Likely]`. AWS documents CORS for requests from page scripts, and the page does not name image loads. The plan proves it against the test bucket (AC60). The web app sets no CSP today (FS08), so no `img-src` rule blocks the S3 origin.
 
 ## History rows (delta)
 
@@ -201,7 +202,7 @@ Steps and decisions:
 
 | Item | Decision |
 |---|---|
-| Purpose | Delete the object of a file whose delete call failed after the commit (A14). The retry by a scheduler (default, D2 pending) |
+| Purpose | Delete the object of a file whose delete call failed after the commit (A14). The retry by a scheduler |
 | Queue | `QUEUES.ticketAttachmentCleanup`, name `ticket-attachment-cleanup` (J07). The queue file and the worker file live in the ticket feature, and `src/worker.ts` registers the worker (J01) |
 | Schedule | A Job Scheduler with a fixed scheduler id, every 15 minutes, `tz: "Asia/Jakarta"` (J09). The bootstrap follows `bootstrapSessionCleanup` in `apps/api/src/modules/auth/cleanup/cleanup.queue.ts` |
 | Payload | None. The processor takes no input from the job (J04, J06) |
@@ -220,7 +221,8 @@ Steps and decisions:
 | Key | One `idempotency_key` for each page open on the create page, and one for the composer that resets after each success (FS10). A cut line, a 502, or a 413 keeps the key and the form content. A 409 `IDEMPOTENCY_CONFLICT` makes a new key |
 | After a reply | The composer clears and the thread query reloads and goes to the last page. The ticket detail reloads to read the new `version` |
 | After a delete | The detail and the thread reload |
-| Open a file | The tab-first recipe of the `file-upload` skill for PNG, JPG, and PDF. A TXT file navigates the current tab to the link. The screen never keeps the link |
+| Open a file | A PNG or JPG file opens a viewer dialog and the image `src` is the link. A PDF file uses the tab-first recipe of the `file-upload` skill. A TXT file navigates the current tab to the link. The screen keeps the link only in the open viewer, and drops it on close |
+| Link expired in the viewer | The image fails to load. The viewer shows its error state. "Coba lagi" asks for a new link, which the server logs again (BR30). The viewer never refreshes a link by itself |
 | Both 409 codes and a 404 on an item | The same toast and a reload of the detail and the thread ([ui.md](ui.md) → Forms) |
 
 ## Jobs and cross-module calls

@@ -4,7 +4,7 @@ Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). S2 scre
 
 This file holds the SA requirements for the screens of slice S3: the Screen flow, the Elements, and the Permission matrix. `ARC` filled the endpoint cells and derived [api.md](api.md) from them. Data names are the names of the wire fields. `@ticketing/shared` is their source after the contract lock.
 
-Slice S3 adds no route and no menu entry. It changes two S2 screens: create ticket and ticket detail. It adds two confirm dialogs. Only the Requester uses them (BR1). The IT Staff, the IT Admin, and an `is_system` account have no entry and get 403.
+Slice S3 adds no route and no menu entry. It changes two S2 screens: create ticket and ticket detail. It adds two confirm dialogs and one photo viewer. Only the Requester uses them (BR1). The IT Staff, the IT Admin, and an `is_system` account have no entry and get 403.
 
 An `Elements` row below is marked `added` or `changed`. The S2 rows that S3 does not name stay as they are in [../ui.md](../ui.md). The S2 files are not edited here: README → Delta to module-level docs lists each change that they need.
 
@@ -18,14 +18,15 @@ flowchart LR
   list -->|"row"| detail["/ticket/$number Detail Tiket (changed)"]
   create -->|"Buat Tiket, with or without files"| detail
   detail -->|"Balas"| detail
-  detail -->|"Buka or Unduh"| file["Browser tab: the file"]
+  detail -->|"Buka (PNG, JPG)"| viewer{{"Photo viewer"}}
+  detail -->|"Buka (PDF) or Unduh (TXT)"| file["Browser tab or download"]
   detail -->|"Hapus Balasan"| delr{{"Hapus balasan?"}}
   detail -->|"Hapus Lampiran"| dela{{"Hapus lampiran?"}}
   delr -->|"Hapus"| detail
   dela -->|"Hapus"| detail
 ```
 
-"Batal" in a dialog closes it and keeps the page. "Balas" posts the reply and keeps the user on the page. The file opens in a tab outside the app (default, D1 pending).
+"Batal" in a dialog closes it and keeps the page. "Balas" posts the reply and keeps the user on the page. A PNG or JPG file opens in a viewer dialog. A PDF opens in a new browser tab. A TXT file downloads.
 
 ## Screens
 
@@ -35,6 +36,7 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 |---|---|---|---|---|---|
 | create ticket (changed) | `/ticket/new` | Create one ticket, with up to 3 files | Requester key and role Requester | Buat Tiket, Batal (same) | planned |
 | ticket detail (changed) | `/ticket/$number` | Read the files and the replies of an own ticket, and reply | Requester key and role Requester | Balas (same, status `new`), Buka, Unduh, Hapus (same, by status) | planned |
+| photo viewer (dialog) | on `/ticket/$number` | Show a PNG or JPG file of an own ticket | Requester key and role Requester | Tutup, Coba lagi (same) | planned |
 | delete reply (dialog) | on `/ticket/$number` | Confirm the delete of an own reply | Requester key and role Requester | Hapus (same, status `new`, `in_progress`, or `waiting_requester`) | planned |
 | delete attachment (dialog) | on `/ticket/$number` | Confirm the delete of an own file | Requester key and role Requester | Hapus (same, same statuses) | planned |
 
@@ -94,7 +96,7 @@ Riwayat @table
 | Section navigation (added) | fixed anchors "Deskripsi", "Balasan", "Riwayat" | scrolls to the section | Requester | – |
 | Page data (changed) | the S2 fields, plus `attachments` (the files of the create request) and `allowed_actions` with the values `reply` and `remove` | load → `GET /api/app/tickets/:number` | Requester | AC28, AC43 to AC45, AC49 |
 | Lampiran (added; subsection of Deskripsi; hidden when the ticket has no file from create) | each file: `original_name` as plain text, `kind`, `size_bytes`. A deleted file shows "Lampiran dihapus" and `deleted_at`, with no name | – | Requester | AC28, AC32, AC40, AC45 |
-| Buka (added; per file of kind PNG, JPG, or PDF) | – | gets the file link, then opens the file in a new tab (default, D1 pending) → `POST /api/app/tickets/:number/attachments/:attachment_id/links` | Requester | AC33, AC37, AC56 |
+| Buka (added; per file of kind PNG, JPG, or PDF) | – | gets the file link. A PNG or JPG file opens in the photo viewer. A PDF file opens in a new tab → `POST /api/app/tickets/:number/attachments/:attachment_id/links` | Requester | AC33, AC37, AC56, AC60 |
 | Unduh (added; per file of kind TXT) | – | gets the file link, then the browser saves the file → `POST /api/app/tickets/:number/attachments/:attachment_id/links` (same request) | Requester | AC54 |
 | Hapus (added; per file, shown only when `removable`) | – | → delete attachment dialog | Requester | AC44, AC45 |
 | Balasan header (added) | fixed text "Balasan" and the count `total` | – | Requester | AC14 |
@@ -145,14 +147,33 @@ Batal @muted | Hapus @danger
 | Hapus (destructive) | sends `version` only | submit → `DELETE /api/app/tickets/:number/attachments/:attachment_id` | Requester | AC44, AC45, AC53 |
 | Batal | – | closes the dialog; changes nothing | Requester | – |
 
+### Photo viewer (dialog)
+
+A modal dialog that shows one PNG or JPG file (DS-M02: the dialog shows content, not a success message). It has one action, "Tutup".
+
+```wireframe
+foto.png
+Image @table
+Tutup @muted
+```
+
+| Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Title | `original_name` as plain text | – | Requester | AC40, AC60 |
+| Image | the file, loaded from the link that "Buka" got. The image has alt text with the name | – | Requester | AC37, AC60 |
+| Coba lagi (error state only) | – | gets a new link and loads the image again → `POST /api/app/tickets/:number/attachments/:attachment_id/links` | Requester | AC62 |
+| Tutup | – | closes the dialog; changes nothing | Requester | AC61 |
+
+States: while the image loads, the dialog shows a skeleton in the image area. When the image fails (the link expired, or the object is gone), the dialog shows the message "Foto tidak dapat dimuat. Tautan mungkin sudah habis." and "Coba lagi". A 404 from the new link closes the dialog, shows the toast "File tidak ditemukan. Data dimuat ulang.", and reloads the ticket. Each new link is logged (BR30).
+
 ## Open a file (flow note)
 
 The screen shows no address of a file. A click on "Buka" or "Unduh" asks the server for a link, and the server checks the right to read first (BR18, BR19).
 
-1. For a PNG, JPG, or PDF file, the click opens a blank tab at once, so the browser does not block it. A TXT file opens no tab.
+1. For a PDF file, the click opens a blank tab at once, so the browser does not block it. A PNG or JPG file opens the viewer, and a TXT file opens no tab.
 2. The screen asks the server for the link.
-3. On success a PNG, JPG, or PDF file shows in the tab (default, D1 pending). A TXT file downloads in the current tab, and the page stays.
-4. On a refusal the screen closes the tab and shows a toast. A 404 reloads the ticket and the thread.
+3. On success a PNG or JPG file shows in the viewer, as the `src` of an image. A PDF file shows in the tab. A TXT file downloads in the current tab, and the page stays.
+4. On a refusal the screen closes the tab or the viewer and shows a toast. A 404 reloads the ticket and the thread.
 
 The link lives about 5 minutes (BR19). The screen never stores it, never shows it, and never writes it in the URL of the app.
 
@@ -198,7 +219,7 @@ The S2 param `page` stays with the Riwayat section. Page 1 holds the oldest repl
 | reply | `body`, `files`, and the hidden `version` and `idempotency_key` | 422 → the fields, for example "Balasan wajib diisi."; the same file messages as create; 409 (stale) or 409 (wrong status) → toast "Tiket sudah berubah. Data dimuat ulang." and a reload, and the form keeps its text and files; 409 (same key, other content) → `Alert` "Balasan dari isian ini sudah dikirim dengan isi lain. Periksa daftar balasan sebelum mengirim lagi." and a new key; 413, 502, and a cut line → the same `Alert` texts as create; 404 → the not-found state; 403 → the standard 403 page | planned |
 | delete reply | the hidden `version` | 409 (stale) or 409 (wrong status) → toast "Tiket sudah berubah. Data dimuat ulang." and a reload; 404 → toast "Balasan tidak ditemukan. Data dimuat ulang." and a reload | planned |
 | delete attachment | the hidden `version` | 409 → toast "Tiket sudah berubah. Data dimuat ulang." and a reload; 404 → toast "Lampiran tidak ditemukan. Data dimuat ulang." and a reload | planned |
-| open a file | none | 404 → toast "File tidak ditemukan. Data dimuat ulang." and a reload; a blocked tab → toast "Browser memblokir jendela baru. Izinkan pop-up untuk membuka file."; another error → toast "File tidak dapat dibuka. Coba lagi." | planned |
+| open a file | none (the viewer has its own error state) | 404 → toast "File tidak ditemukan. Data dimuat ulang." and a reload; a blocked tab → toast "Browser memblokir jendela baru. Izinkan pop-up untuk membuka file."; another error → toast "File tidak dapat dibuka. Coba lagi." | planned |
 
 Success toasts: "Balasan dikirim", "Balasan dihapus", "Lampiran dihapus". The create toast is that of S2. The screen shows the new state at once.
 
@@ -211,6 +232,7 @@ The local check of a chosen file says what happened and what to do (DS-W03): "fo
 | Balasan section | skeleton in the section only | headline "Belum ada balasan"; text "Balasan Anda tampil di sini." No extra action: the composer is below | headline "Balasan tidak dapat dimuat"; action "Coba lagi" | the standard 403 page |
 | Lampiran subsection | none (it loads with the page data) | hidden when the ticket has no file | the page error of S2 | the standard 403 page |
 | composer | "Balas" shows "Mengirim..." and stays busy; the dropzone is disabled while it runs | – | field message, `Alert`, or toast (see Forms) | hidden when `allowed_actions` has no `reply` |
+| photo viewer | skeleton in the image area | – | message and "Coba lagi" (see the viewer) | – |
 | Buka, Unduh | the button shows "Membuka..." | – | toast (see Forms) | – |
 | delete reply, delete attachment | "Hapus" shows "Menghapus..." and stays busy | – | toast (see Forms) | – |
 
@@ -222,4 +244,5 @@ A reply or a file of another person is the same state as a missing one (BR2, BR1
 - The file helper (accept list, local check, size text) is a pure file in the feature, tested first (`file-upload` skill §4). The limits come from `@ticketing/shared`.
 - The labels of the reply and change kinds go in `ticket.labels.ts`, as the S2 labels do.
 - A deleted-state row and a live row are two small components. The thread row stays under 400 lines (FA08).
-- The link flow uses the tab-first recipe of the `file-upload` skill §4. A TXT file uses a same-tab navigation, so the browser saves it and no blank tab stays open.
+- The viewer is one dialog component with an image, a skeleton, and an error state. A cross-origin `<img>` needs no bucket CORS `[Likely]`: AWS describes CORS for script requests, not for plain image loads (ADR 0014).
+- The link flow uses the tab-first recipe for a PDF of the `file-upload` skill §4. A TXT file uses a same-tab navigation, so the browser saves it and no blank tab stays open.

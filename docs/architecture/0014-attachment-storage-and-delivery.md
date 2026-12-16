@@ -46,8 +46,7 @@ The choices below are the ones that S6 reuses and that a reviewer must not re-de
    can be pruned (S17), so it cannot be the only record.
 7. **Delete keeps a mark.** A delete sets `deleted_at` and clears the text and the file name in one transaction.
    After the commit the service deletes the objects. A failed object delete leaves a row with `deleted_at`
-   set and `storage_deleted_at` empty. A BullMQ Job Scheduler retries those rows (J02, J09). This is the default of README choice D2
-   (default, D2 pending).
+   set and `storage_deleted_at` empty. A BullMQ Job Scheduler retries those rows (J02, J09). User choice D2 (2026-12-16).
 8. **No scan, no proxy.** S3 runs no virus scan (README A2). No proxy or CDN stands in front of the bucket, so
    the link cannot carry `X-Content-Type-Options` or a CSP. For this reason TXT is `attachment` only. The
    remaining risks are the accepted rows AB15, AB23, and AB25.
@@ -58,8 +57,8 @@ Bucket requirements (an ops task, README → Open questions):
 |---|---|
 | Public access | Blocked at bucket level. No bucket policy gives public read |
 | Encryption at rest | The S3 default (SSE-S3). A KMS key is an ops choice |
-| Versioning | Off, so a delete removes the content (default, D3 pending) |
-| CORS | None. A link opens by navigation, and no script fetches a file (D1) |
+| Versioning | Off, so a delete removes the content (user choice D3, 2026-12-16) |
+| CORS | None. A PDF and a TXT link open by navigation. A photo loads as an image `src` in the viewer (user choice D1). No script fetches a file `[Likely]`: a plain image load needs no CORS |
 | Incomplete multipart uploads | A lifecycle rule aborts them after 1 day |
 | Access logs | Restricted. A log line holds the signed query of a link (AWS "Auditing presigned URLs") |
 | Credentials | One key pair with `PutObject`, `GetObject`, and `DeleteObject` on the prefix `ticket-attachments/` only |

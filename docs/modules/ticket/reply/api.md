@@ -89,7 +89,7 @@ When two 409 causes hold at once, `STALE_VERSION` wins (flow.md → Order of che
 | the two `DELETE` routes | 32 KiB | `version` only |
 | the link route | 1 KiB | no body |
 
-The request timeout of the API is 60 seconds (`apps/api/src/app.ts:75`). A post of 15,728,640 bytes needs at least 262,144 bytes a second, about 2.1 Mbit/s, to finish in time. A slower line fails with the cut-line message of [ui.md](ui.md) and the form keeps its content (BR12, AB13). The user can choose a longer limit for these two routes. The 60 seconds stay (default, D4 pending).
+The request timeout of the API is 60 seconds (`apps/api/src/app.ts:75`). A post of 15,728,640 bytes needs at least 262,144 bytes a second, about 2.1 Mbit/s, to finish in time. A slower line fails with the cut-line message of [ui.md](ui.md) and the form keeps its content (BR12, AB13). The user chose to keep 60 seconds for every route (D4).
 
 ## Rate limit
 

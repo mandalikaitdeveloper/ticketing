@@ -1,6 +1,6 @@
 # Ticket reply and attachment
 
-Status: designed (2026-12-16). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Design choices D1 to D4 are pending (their defaults apply). Slice S3 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-reply-attachment`](https://github.com/mikaeladityan/ticketing/milestone/3), issue #14)
+Status: designed (2026-12-16). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Design choices D1 to D4 are answered (Clarifications). Slice S3 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-reply-attachment`](https://github.com/mikaeladityan/ticketing/milestone/3), issue #14)
 Feature folder of the module `ticket`. This feature: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Module docs of S2: [README](../README.md), [ui.md](../ui.md), [api.md](../api.md), [data.md](../data.md), [flow.md](../flow.md). Decision records: `docs/architecture/0013-ticket-change-contract.md` and `docs/architecture/0014-attachment-storage-and-delivery.md`.
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Plans: none yet
@@ -201,9 +201,9 @@ One rule per row. "A1" to "A15" are ASSUMPTION rows in `Clarifications`. No rule
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC59, white box BR1 to BR30 (QA report in `docs/qa/`).
+QA scope: black box AC1 to AC62, white box BR1 to BR30 (QA report in `docs/qa/`).
 
-The `Screen` column uses the screen names of [ui.md](ui.md) → Screens: create ticket, ticket detail, delete reply (dialog), and delete attachment (dialog). A `-` means that no screen is involved. The reply form is a part of ticket detail.
+The `Screen` column uses the screen names of [ui.md](ui.md) → Screens: create ticket, ticket detail, photo viewer (dialog), delete reply (dialog), and delete attachment (dialog). A `-` means that no screen is involved. The reply form is a part of ticket detail.
 
 Example persons as in S2: Rina and Dani (Requester), Gita (Requester, no department), S1 (IT Staff), A1 (IT Admin), Z (`is_system`, no role key), Eka (keys Requester and IT Staff). Ticket 7 is a `new` ticket of Rina at version 1. Ticket 8 is a `cancelled` ticket of Rina. Ticket 9 is a `new` ticket of Dani. Test files: `foto.png` (a valid PNG of 200,000 bytes), `scan.pdf` (a valid PDF), `foto.jpg` (a valid JPEG), `log.txt` (valid UTF-8 text), `virus.pdf` (the bytes of an `.exe` file renamed to `.pdf`).
 
@@ -245,7 +245,7 @@ Example persons as in S2: Rina and Dani (Requester), Gita (Requester, no departm
 | AC34 | BR18 | Given Dani is a Requester, when he views or downloads the attachment of Rina, by address or by the API, then the answer is 404 with the body of a missing attachment (KM-01). | - | route test |
 | AC35 | BR18 | Given Dani asks for ticket 9 (his own) with the attachment id of Rina's file, then the answer is 404. | - | route test |
 | AC36 | BR18 | Given A1, S1, or Z asks for any attachment in S3, then the answer is 403. | - | route test |
-| AC37 | BR19 | Given Rina owns `foto.png` and `scan.pdf` on ticket 7, when she opens each from the ticket detail, then the API returns a link whose `response-content-disposition` is `inline` and whose `response-content-type` is `image/png` and `application/pdf`, and each file shows in the browser. She can save each file as well. | ticket detail | service test (spy on the presign helper) + QA black box |
+| AC37 | BR19 | Given Rina owns `foto.png` and `scan.pdf` on ticket 7, when she opens each from the ticket detail, then the API returns a link whose `response-content-disposition` is `inline` and whose `response-content-type` is `image/png` and `application/pdf`, and each file shows in the browser. She can save each file as well. | ticket detail, photo viewer (dialog) | service test (spy on the presign helper) + QA black box |
 | AC38 | BR20 | Given a stored file, when a person opens the storage address of the file without a valid link or the application, then the access is refused. | - | white box |
 | AC39 | BR21 | Given Rina posts a reply with `foto.png` and then views it, when QA reads the application log, then the log has no file content, no reply text, and no link that gives access to the file. | - | white box |
 | AC40 | BR22 | Given Rina sends the text `<script>alert(1)</script>` as a reply and a file named `<img src=x onerror=alert(1)>.png`, then the ticket detail shows both as plain text and nothing runs (KM-04). | ticket detail | UI test + QA black box (KM-04) |
@@ -268,6 +268,9 @@ Example persons as in S2: Rina and Dani (Requester), Gita (Requester, no departm
 | AC57 | BR30 | Given Rina opens `scan.pdf`, when QA reads the log, then it holds one row with Rina, the file, the time, and the expiry, and no link and no signed query string (no `X-Amz-Signature`). | - | service test + white box |
 | AC58 | BR19, BR13 | Given a stored file has the content type PNG, when the link is made, then the forced response type is `image/png` whatever the original name or the declared type was. A TXT file that holds HTML markup is sent as `text/plain` with `attachment`. | - | service test |
 | AC59 | BR19, BR29 | Given Rina deleted `foto.png` after she got a link, when the link is used before 5 minutes pass, then S3 answers that the object does not exist, because the object was deleted (BR26). A new link request gives 404. | - | service test + white box |
+| AC60 | BR19 | Given Rina owns `foto.png` on ticket 7, when she presses "Buka", then a viewer dialog opens with the name `foto.png` and the image, loaded from the link. The viewer has no address of the file in the page text. | photo viewer (dialog) | UI test + QA black box (real S3-type test bucket) |
+| AC61 | BR19 | Given the viewer shows `foto.png`, when Rina presses "Tutup", then the dialog closes, the ticket detail stays as it was, and no request is sent. | photo viewer (dialog) | UI test |
+| AC62 | BR18, BR19, BR30 | Given the viewer is open and its link has expired (more than 300 seconds), when the image fails and Rina presses "Coba lagi", then the screen asks for a new link, the image loads, and the log holds a second link row for the file. If the file was deleted meanwhile, the answer is 404 and the viewer closes with a toast. | photo viewer (dialog) | UI test + service test |
 
 ## Abuse cases
 
@@ -303,7 +306,7 @@ Uploads, scoped data, deletes, and a repeatable document post are in scope. AB4 
 
 ## SOP decisions
 
-Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 to D4 are pending choices for the user (`Open questions`); each default applies until the user answers.
+Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 to D4 are answered (`Clarifications`).
 
 | Topic | Decision | Rule ID | Where |
 |---|---|---|---|
@@ -313,10 +316,10 @@ Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 
 | File type check | The kind comes from the content: signature for PDF, JPEG, PNG; UTF-8 without a NUL byte for TXT. The stored enum `TicketAttachmentKind` drives the response. WebP is not a kind | S19 | ADR 0014, [data.md](data.md) |
 | Upload order | Checks, then objects, then one transaction, then cleanup. No storage call inside a transaction. A failure deletes the objects of the request | D03, S19 | [flow.md](flow.md) → Post |
 | Multipart contract | Create and reply are `multipart/form-data`. The controller parses the text parts with the strict shared schema. Create changes from JSON: a breaking change that the S3 plan applies to its S2 callers. Edit stays JSON | H02, H06, H07 | [api.md](api.md) → Contract changes |
-| Body limit and timeout | 16 MiB on the two upload routes, 32 KiB on the deletes, 1 KiB on the link. The timeout stays at 60 seconds (default, D4 pending) | S06, S22 | [api.md](api.md) → Limits |
+| Body limit and timeout | 16 MiB on the two upload routes, 32 KiB on the deletes, 1 KiB on the link. The timeout stays at 60 seconds | S06, S22 | [api.md](api.md) → Limits |
 | Delete strategy (Q5) | Never delete a row. A delete erases the content and keeps a mark (a tombstone). It is not a D11 soft delete: no trash, no restore, no archive. `ticket_attachment_links` is append only | D11, S17 | [data.md](data.md) → Delete strategy |
-| Object removal and cleanup (A14) | The object is deleted after the commit. A failed delete is retried by a Job Scheduler that reads rows with `deleted_at` set and `storage_deleted_at` null (default, D2 pending) | J02, J03, J09, C05 | [flow.md](flow.md) → Cleanup job |
-| Bucket versioning | Off, so a delete removes the content (default, D3 pending) | S19 | ADR 0014 |
+| Object removal and cleanup (A14) | The object is deleted after the commit. A failed delete is retried by a Job Scheduler that reads rows with `deleted_at` set and `storage_deleted_at` null | J02, J03, J09, C05 | [flow.md](flow.md) → Cleanup job |
+| Bucket versioning | Off, so a delete removes the content | S19 | ADR 0014 |
 | Write shape | The S2 shape: one transaction, the ticket row locked, then the checks in the fixed order, then the write with `version + 1` and one history row | D12, D14, D03 | [flow.md](flow.md) → Order of checks |
 | Which 409 wins | `STALE_VERSION` before `INVALID_STATUS_TRANSITION`, as in S2. A refused file (422) comes after both | D12 | [flow.md](flow.md) |
 | Repeated delete (A12) | After the version and the validator pass, an item that is already deleted answers 200 with no write | D12 | [flow.md](flow.md) → Delete |
@@ -355,6 +358,7 @@ Slices S3 and S5 run at the same time. This feature writes only inside `docs/mod
 | `docs/modules/README.md` | Table, row `ticket` | Add "replies and attachments (slice S3)" to the purpose |
 | `docs/product-context.md` | Domain Vocabulary | Add "Reply (Balasan)": a text that the Requester adds to a ticket, with the sender and the time. Add "Attachment (Lampiran)": a PDF, JPG, PNG, or TXT file of at most 5 MB on a ticket or a reply. Add the marks "Balasan dihapus" and "Lampiran dihapus". A delete is not a status (A15) |
 | `docs/product-context.md` | Implementation Status | Add "replies and attachments" to the Version 1 target domains, until the code lands |
+| `docs/prd/README.md` and the S5 plan | Contract lock order | Contract lock order: S3 locks first. S5 rebases on the S3 contract before its own lock, because both change `TICKET_ACTIONS`, `TICKET_CHANGE_TYPE`, and `ticket.schema.ts` (orchestrator decision 2026-12-16) |
 | `docs/prd/README.md` | Delivery slices, decisions list | Mark D8 decided: private S3-type storage (Q1, ADR 0014) |
 | `docs/architecture/README.md` | Index | Add the row for ADR 0014, `0014-attachment-storage-and-delivery.md`, status Proposed |
 | `apps/api/docs/DATABASE.md` | ERD | Add the three tables when the migration lands (the records step of the S3 plan) |
@@ -394,6 +398,13 @@ Round 1 (user answers, relayed by the coordinator):
 - Q5 (edit or delete of a reply or an attachment) → A: the Requester may delete own replies and own attachments while the ticket is not `resolved`, `closed`, `rejected`, or `cancelled`. Everyone on the ticket sees the mark "Balasan dihapus" (the file equivalent: "Lampiran dihapus") with its time. The content is removed from storage (option 1 of the follow-up). (user) Applied to BR7, BR25 to BR29, AC43 to AC53, AB18 to AB22, `Deviations`, weak points 14 and 15.
 
 Answers of S5 (relayed by the orchestrator, 2026-12-16): an `is_system` account gets a person row at its login. S1 Q14 is superseded for `is_system`, and the orchestrator amends S1. This does not change S3: only the Requester replies in S3, and an `is_system` account without a role key still gets 403 (BR1).
+
+Design choices (user answers, relayed by the coordinator, 2026-12-16):
+
+- D1 (how a file opens on the ticket detail) → A: option 2, not the default. A PNG or JPG file opens in a viewer dialog inside the app. A PDF file opens in a new browser tab. A TXT file downloads. Applied to `ui.md` (the photo viewer), `flow.md` (Link, Web flow), ADR 0014 (CORS row), AC37, AC60 to AC62.
+- D2 (a failed object delete) → A: default. A Job Scheduler retries every 15 minutes. Applied to `flow.md` → Cleanup job, ADR 0014 decision 7.
+- D3 (bucket versioning) → A: default. Versioning is off, so a deleted file is gone. Applied to ADR 0014 (bucket requirements).
+- D4 (upload timeout) → A: default. The 60 second timeout stays on every route. Applied to `api.md` → Limits.
 
 ASSUMPTION rows (the start bundle shows them). A1 to A15 close the round-2 candidates of the first draft. A16 comes from Q4b:
 
@@ -440,13 +451,13 @@ Open questions for `ARC` (design tasks, not user questions):
 5. "Buka" and "Unduh" need a link endpoint. Decide the verb and the log (BR30).
 6. The delete dialogs send the `version`. Decide the routes and the answer.
 
-Design choice for the user: D1 (`Open questions`). The `ui.md` default is marked `(default, D1 pending)`.
+Design choice D1 is answered (Clarifications).
 
 `ARC` reply (2026-12-16, same day): 1. `GET /tickets/:number/replies`, paged, with `total` ([api.md](api.md)). 2. The detail answer adds `attachments`, at most 3 items. 3. `allowed_actions` gains `reply` and `remove`, and each item carries `removable` ([flow.md](flow.md) → Validator). 4. Create and reply are multipart with the part `files`, body limit 16 MiB, refusals 422, 413, and 502 ([api.md](api.md)). 5. `POST .../links` and the table `ticket_attachment_links` ([flow.md](flow.md) → Link). 6. `DELETE` routes with a JSON `version`, answer 200 with the item.
 
 ### ARC design note (2026-12-16, `ARC` Mikael, `feature-design` step 6 part B)
 
-Files: `api.md`, `data.md`, `flow.md`, `docs/architecture/0014-attachment-storage-and-delivery.md` (all new), this README (`SOP decisions`, `Delta to module-level docs`, `Open questions`, status), and `ui.md` (the endpoint cells). Next: the DESIGN review by a reviewer of another model family, then `feature-plan`. Design choices D1 to D4 wait for the user. Their defaults apply.
+Files: `api.md`, `data.md`, `flow.md`, `docs/architecture/0014-attachment-storage-and-delivery.md` (all new), this README (`SOP decisions`, `Delta to module-level docs`, `Open questions`, status), and `ui.md` (the endpoint cells). Next: the DESIGN review by a reviewer of another model family, then `feature-plan`. Design choices D1 to D4 are answered and applied.
 
 Self-review of part B, run on the files at this commit:
 
@@ -464,29 +475,8 @@ None open. The business questions are closed. The design choices for the user ar
 - Ready stop — closed 2026-12-16 (user).
 - Storage config — the design is in ADR 0014 (variables, helper, test double). The bucket, the key pair, and the endpoint are an ops task. Owner: ops. Blocks: the build of the storage steps.
 - Reverse proxy body limit for 16 MiB on the two upload routes — owner: ops. `TBD <!-- verify with ops -->`. Blocks: production use of uploads.
-- Bucket versioning and backup policy for deleted files (weak point 15) — owner: user (choice D3) and ops. Blocks: the promise of BR26 in production.
-- `Bun.S3Client.presign()` with `inline` and a forced response type — owner: `BE`, proof against a real bucket in the plan (AC37, AC54, AC58).
+- Bucket versioning is off (user choice D3). Ops sets it when the bucket is made, and no backup of the prefix may keep deleted files (weak point 15). Blocks: the promise of BR26 in production.
+- `Bun.S3Client.presign()` with `inline` and a forced response type — owner: `BE`, proof against a real bucket in the plan (AC37, AC54, AC58, AC60: also the image load without CORS).
 - A real S3-type test bucket for AC55 and AC59 — owner: ops and QA.
 
-Design choices for the user. Defaults apply until the user answers.
-
-**D1 — UI: cara membuka file di layar Detail Tiket**
-Kenapa penting: Pemohon membuka foto atau PDF dari tiket. Pilihan ini menentukan apakah file muncul di tab baru atau di jendela kecil di dalam aplikasi.
-1. Tab baru browser (rekomendasi) — paling sederhana, PDF tampil dengan penampil bawaan browser, dan file TXT tetap diunduh [BR19; `.agents/skills/file-upload/SKILL.md` §4]
-2. Foto (PNG, JPG) tampil di jendela kecil dalam aplikasi, PDF tetap di tab baru — Pemohon tidak pindah tab untuk foto, tetapi ada satu tampilan lagi untuk dibangun dan diuji [`docs/DESIGN.md` DS-M02]
-
-**D2 — Alur: file yang gagal dihapus dari penyimpanan**
-Kenapa penting: Saat Pemohon menghapus lampiran, tanda "dihapus" langsung muncul, lalu file dihapus dari penyimpanan. Penyimpanan kadang gagal. Pilihan ini menentukan siapa yang menghapus file yang tertinggal.
-1. Penjadwal otomatis mencoba lagi setiap 15 menit (rekomendasi) — file tidak tertinggal lama dan tidak butuh tindakan manual [rule J02, J09]
-2. Hanya dicatat di log, tim IT atau ops menghapus manual — tanpa tugas terjadwal baru, tetapi file bisa tertinggal berminggu-minggu bila tidak ada yang membaca log [rule J02]
-3. Tabel outbox di database dengan penyampai — paling aman dari kehilangan, tetapi paling berat dibangun dan belum ada pola outbox di proyek [rule J02]
-
-**D3 — Data: apakah penyimpanan boleh menyimpan versi lama file**
-Kenapa penting: Janji BR26 adalah file yang dihapus benar-benar hilang. Fitur versi lama di bucket bisa mengembalikan file, tetapi file itu tetap ada selama versi lama disimpan.
-1. Versi lama dimatikan, file hilang saat dihapus (rekomendasi) — sesuai janji BR26 dan UU 27/2022 tentang data pribadi; risikonya tidak ada cara memulihkan file yang terhapus karena salah [BR26; README Codebase findings → Practice]
-2. Versi lama disimpan 30 hari lalu dibuang otomatis — ada waktu memulihkan kesalahan, tetapi file "dihapus" masih ada di penyimpanan sampai 30 hari [BR26]
-
-**D4 — Alur: batas waktu unggah**
-Kenapa penting: Unggahan 3 file besar butuh koneksi sekitar 2 Mbit per detik agar selesai dalam 60 detik. Pada koneksi lebih lambat unggahan terputus, dan Pemohon harus mengirim ulang.
-1. Tetap 60 detik untuk semua rute (rekomendasi) — tanpa perubahan pada `app.ts`, dan isian Pemohon tetap tersimpan saat terputus (TK-06) [`apps/api/src/app.ts:75`; README weak point 8]
-2. 180 detik khusus dua rute unggah — koneksi lambat tetap berhasil, tetapi `app.ts` berubah dan satu unggahan macet menahan koneksi lebih lama [rule S22]
+Design choices D1 to D4: answered and closed 2026-12-16 (Clarifications).
