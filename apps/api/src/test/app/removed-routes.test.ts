@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, test } from "bun:test";
 const app = (await import("../../app.js")).default;
 const { createSessionToken } = await import("../helpers/session.js");
 
-// The four DRP catalog modules are gone in Ticketing (ADR 0011 item 5, plan AC5).
+// The four catalog modules of the DRP foundation are gone in Ticketing (ADR 0011 item 5, plan AC5).
 const REMOVED_PATHS = ["/api/app/finished-goods", "/api/app/warehouses", "/api/app/outlets", "/api/app/fg-grouping"];
 
 let readerToken: string;
@@ -22,7 +22,7 @@ beforeAll(async () => {
     })).accessToken;
 });
 
-describe("removed DRP catalog routes", () => {
+describe("removed catalog routes of the DRP foundation", () => {
     for (const path of REMOVED_PATHS) {
         test(`answers 404 on ${path} with a session that holds its old read key`, async () => {
             const res = await app.request(path, { headers: { Authorization: `Bearer ${readerToken}` } });
