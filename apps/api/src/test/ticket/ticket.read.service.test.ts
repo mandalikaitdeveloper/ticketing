@@ -753,3 +753,45 @@ describe("S6 T12: the answer fields (AC39, AC59, S6 BR16, BR23)", () => {
         expect((await getTicket(a1.sub, ticket.number, "it_admin")).allowed_actions).toEqual(["close"]);
     });
 });
+
+describe("S10 T7: the stored wait moments and the system actor", () => {
+    test("the detail names the stored drop and close moments; the flags and the reason stay neutral until T11", async () => {
+        const staff = await createPerson(PREFIX, "staf10", { keys: { it_staff: true } });
+        const drop = new Date("2027-01-18T03:00:00Z");
+        const reminder = new Date("2027-01-15T03:00:00Z");
+        const close = new Date("2027-01-18T03:00:00Z");
+        const ticket = await insertTicket(rina, category, { status: "waiting_requester", assignee_id: staff.person.id });
+        await prisma.ticket.update({
+            where: { number: ticket.number },
+            data: { priority_reminder_at: reminder, next_priority_drop_at: drop, no_response_close_at: close },
+        });
+
+        const result = await getTicket(rina.sub, ticket.number);
+
+        expect(ResponseTicketSchema.safeParse(result).success).toBe(true);
+        expect(result.priority_drop_at).toEqual(drop);
+        expect(result.no_response_close_at).toEqual(close);
+        expect(result.no_response_close_open).toBe(false);
+        expect(result.close_open).toBe(false);
+        expect(result.close_reason).toBeNull();
+    });
+
+    test("the history shows a row without an actor as `actor: null` and keeps the row in the list", async () => {
+        const staff = await createPerson(PREFIX, "staf11", { keys: { it_staff: true } });
+        const ticket = await insertTicket(rina, category, { status: "waiting_requester", assignee_id: staff.person.id });
+        await prisma.ticketChange.create({
+            data: {
+                ticket_number: ticket.number, type: "priority_dropped", version: 2, actor_id: null,
+                before: { priority: "high" }, after: { priority: "medium", next_priority_drop_at: null },
+            },
+        });
+
+        const result = await listTicketChanges(rina.sub, ticket.number, changeQuery());
+
+        expect(ResponseTicketChangeListSchema.safeParse(result).success).toBe(true);
+        expect(result.total).toBe(2);
+        expect(result.items.map((item) => item.type)).toEqual(["created", "priority_dropped"]);
+        expect(result.items[1]!.actor).toBeNull();
+        expect(result.items[0]!.actor).toEqual({ name: "Rina" });
+    });
+});
