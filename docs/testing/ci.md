@@ -1,7 +1,8 @@
 # CI Workflow
 
 `.github/workflows/sop-gate.yml` (workflow name `SOP Gate`) is the only CI workflow. It runs on
-every push to `main` and on every ready pull request into `main`. A path filter decides which
+every push to `main` and on every ready pull request into `main`. It also runs on every ready
+pull request into a slice integration branch `feature/s<N>-integration` (§Integration branches). A path filter decides which
 heavy jobs a pull request needs. One aggregate job, `ci-ok`, is the check to read before a
 merge. This file describes the workflow as it is; change the workflow first, then this file.
 
@@ -27,6 +28,24 @@ services. The GitHub runner uses service containers, because it has no host serv
 - The repo uses no Git hooks (`docs/ai-development-flow.md` §8.2). CI and `branch-finish` run
   the checks that hooks used to run.
 
+## Integration branches
+
+Each delivery slice has an integration branch `feature/s<N>-integration`. The ARC, BE, FE, and QA
+pull requests of the slice merge into it; only the final pull request goes to `main` (user
+decision 2026-12-16).
+
+- A ready pull request into an integration branch runs the same jobs as one into `main`. A push to
+  an integration branch runs nothing: it comes only from a merged pull request that CI checked.
+- `ci-ok` on an integration pull request shows the real state. A contract lock leaves its known
+  red items until the first BE and FE tasks fix them (`docs/ai-development-flow.md` §6.2 step 4).
+- A later slice's integration branch starts from the earlier one. It keeps the earlier red items
+  until the earlier slice's fixes are merged forward into it.
+- GitHub reads the workflow of a pull request from its merge commit, so an integration branch
+  needs this trigger in its own `sop-gate.yml`. After the trigger reaches `main`, merge `main`
+  into each existing integration branch once. A new integration branch starts from one that has it.
+- `POLICY.md` → Manual merge rule governs `main`. The final pull request of a slice needs a green
+  `ci-ok`.
+
 ## Path filter
 
 `scripts/ci-changes.ts` owns the rules; `scripts/__tests__/ci-changes.test.ts` tests them. Every
@@ -49,7 +68,7 @@ rename counts both the old and the new path. A path with special characters stay
 Every `apps/api/**` change runs `backend-migration`: the migration tests also read and import
 service source, for example a query-plan test of a service.
 
-The workflow listens to `edited`, so a retarget from a feature branch to `main` starts a run.
+The workflow listens to `edited`, so a retarget from a feature branch to `main` or to an integration branch starts a run.
 An `edited` run is a full run: no job reads the event action, and `ci-ok` checks the real
 results. A title or body edit therefore runs the gate again. That costs minutes but skips no
 check. Never add an `if:` that skips jobs or `ci-ok` on `edited`: a skipped `ci-ok` can read as
