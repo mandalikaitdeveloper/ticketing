@@ -1,7 +1,7 @@
 # Ticket reply and attachment
 
-Status: discovery, round 1 and Q4b answered (2026-12-16, `SA` Mikael). Not ready: the orchestrator asks the user for the Ready stop. Slice S3 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-reply-attachment`](https://github.com/mikaeladityan/ticketing/milestone/3), issue #14)
-Feature folder of the module `ticket`. Module docs of S2: [README](../README.md), [ui.md](../ui.md), [api.md](../api.md), [data.md](../data.md), [flow.md](../flow.md). Decision record: `docs/architecture/0013-ticket-change-contract.md`.
+Status: ready (2026-12-16). Part A of the design is written: [ui.md](ui.md). Next: `ARC` writes `api.md`, `data.md`, `flow.md`, and `SOP decisions`. Slice S3 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-reply-attachment`](https://github.com/mikaeladityan/ticketing/milestone/3), issue #14)
+Feature folder of the module `ticket`. This feature: [ui.md](ui.md). Module docs of S2: [README](../README.md), [ui.md](../ui.md), [api.md](../api.md), [data.md](../data.md), [flow.md](../flow.md). Decision record: `docs/architecture/0013-ticket-change-contract.md`.
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Plans: none yet
 
@@ -203,7 +203,7 @@ One rule per row. "A1" to "A15" are ASSUMPTION rows in `Clarifications`. No rule
 
 QA scope: black box AC1 to AC59, white box BR1 to BR30 (QA report in `docs/qa/`).
 
-The `Screen` column uses the screen names of S2 `ui.md` → Screens: ticket detail, create ticket. A `-` means that no screen is involved. The reply form is a part of ticket detail. Its layout comes with `ui.md`.
+The `Screen` column uses the screen names of [ui.md](ui.md) → Screens: create ticket, ticket detail, delete reply (dialog), and delete attachment (dialog). A `-` means that no screen is involved. The reply form is a part of ticket detail.
 
 Example persons as in S2: Rina and Dani (Requester), Gita (Requester, no department), S1 (IT Staff), A1 (IT Admin), Z (`is_system`, no role key), Eka (keys Requester and IT Staff). Ticket 7 is a `new` ticket of Rina at version 1. Ticket 8 is a `cancelled` ticket of Rina. Ticket 9 is a `new` ticket of Dani. Test files: `foto.png` (a valid PNG of 200,000 bytes), `scan.pdf` (a valid PDF), `foto.jpg` (a valid JPEG), `log.txt` (valid UTF-8 text), `virus.pdf` (the bytes of an `.exe` file renamed to `.pdf`).
 
@@ -237,7 +237,7 @@ Example persons as in S2: Rina and Dani (Requester), Gita (Requester, no departm
 | AC26 | BR15 | Given Rina posts a file of 5,242,880 bytes, then it is accepted. Given she posts a file of 5,242,881 bytes, then the answer is 413 and nothing is stored. | ticket detail | service test (WB-10) |
 | AC27 | BR15 | Given Rina posts a file of 0 bytes, then the answer is a refusal with a reason on the file, and nothing is stored. | ticket detail | service test (TK-05) |
 | AC28 | BR16 | Given Rina creates a new ticket with the four fields and `foto.png` and `log.txt`, then the answer is 201, and the ticket detail shows two attachments. | create ticket | route test + QA black box (TK-04) |
-| AC29 | BR16 | Given Rina creates a ticket without a file, then the ticket is created as in S2. Given she posts a reply with `foto.png` and no text, then the answer is 422 and nothing is stored. | create ticket | route test |
+| AC29 | BR16 | Given Rina creates a ticket without a file, then the ticket is created as in S2. Given she posts a reply with `foto.png` and no text, then the answer is 422 and nothing is stored. | create ticket, ticket detail | route test |
 | AC30 | BR16 | Given Rina edits ticket 7 (S2 edit) and the request carries a file, then the answer is 422 and the ticket does not change. | - | route test |
 | AC31 | BR12 | Given Rina creates a ticket with `foto.png` and `virus.pdf`, then the answer is a refusal, no ticket exists, and no file is stored. She fixes the form and sends again with a new key: the ticket is created. | create ticket | service test + QA black box |
 | AC32 | BR17 | Given Rina posts a valid PNG named `../../etc/passwd.png`, then the file is stored under a random name that has nothing of the original name, and the screen shows the safe name. | ticket detail | service test |
@@ -251,17 +251,17 @@ Example persons as in S2: Rina and Dani (Requester), Gita (Requester, no departm
 | AC40 | BR22 | Given Rina sends the text `<script>alert(1)</script>` as a reply and a file named `<img src=x onerror=alert(1)>.png`, then the ticket detail shows both as plain text and nothing runs (KM-04). | ticket detail | UI test + QA black box (KM-04) |
 | AC41 | BR23 | Given Rina sends more than 100 reply posts in 15 seconds in production, then the global limiter answers 429 from the 101st request. | - | existing limiter tests |
 | AC42 | BR24 | Given Rina posts a reply at 2026-12-16 03:00 UTC, then the thread shows 10.00 (Asia/Jakarta, UTC+7). | ticket detail | UI test |
-| AC43 | BR25, BR26 | Given ticket 7 is `new` at version 3 and holds a reply of Rina, when Rina deletes the reply with version 3, then the answer is 200, the thread shows "Balasan dihapus" with the time, the text shows nowhere, and the ticket is at version 4. | ticket detail | service test + QA black box |
-| AC44 | BR25, BR26 | Given a reply of Rina has text and `foto.png`, when Rina deletes only the attachment, then the thread shows "Lampiran dihapus" with the time, the text stays, and the file is deleted from the storage once. | ticket detail | service test (spy on the storage helper) |
-| AC45 | BR25 | Given Rina created ticket 7 with `foto.png`, when she deletes that attachment while the ticket is `new`, then the answer is 200 and the detail shows "Lampiran dihapus". | ticket detail | service test |
+| AC43 | BR25, BR26 | Given ticket 7 is `new` at version 3 and holds a reply of Rina, when Rina deletes the reply with version 3, then the answer is 200, the thread shows "Balasan dihapus" with the time, the text shows nowhere, and the ticket is at version 4. | delete reply (dialog) | service test + QA black box |
+| AC44 | BR25, BR26 | Given a reply of Rina has text and `foto.png`, when Rina deletes only the attachment, then the thread shows "Lampiran dihapus" with the time, the text stays, and the file is deleted from the storage once. | delete attachment (dialog) | service test (spy on the storage helper) |
+| AC45 | BR25 | Given Rina created ticket 7 with `foto.png`, when she deletes that attachment while the ticket is `new`, then the answer is 200 and the detail shows "Lampiran dihapus". | delete attachment (dialog) | service test |
 | AC46 | BR26 | Given Rina deleted a reply, when she opens the history of ticket 7, then it shows one entry "deleted" with Rina and the time, and no text. QA reads the log and finds no text of the reply. | ticket detail | service test + white box |
 | AC47 | BR27 | Given Dani is a Requester, when he deletes the reply of Rina on ticket 7, then the answer is 404 with the body of a missing item, and the reply stays. | - | route test |
 | AC48 | BR25, BR27 | Given a fixture ticket of Rina in each status `resolved`, `closed`, `rejected`, and `cancelled` (ticket 8), each with a reply, when Rina deletes the reply, then each answer is 409 `INVALID_STATUS_TRANSITION` and the reply stays. | - | service test |
 | AC49 | BR25 | Given a fixture ticket of Rina in `in_progress` and one in `waiting_requester`, each with a reply, when Rina deletes the reply with the current version, then each answer is 200 and the mark shows. | - | service test |
-| AC50 | BR27 | Given Rina deleted a reply and the ticket is at version 4, when she sends the delete again with version 4, then the answer is 200, nothing changes, the version stays 4, and no history row is added (A12). With version 3 the answer is 409 `STALE_VERSION`. | ticket detail | service test |
-| AC51 | BR28 | Given a reply of Rina holds 2 attachments, when she deletes the reply, then the thread shows "Balasan dihapus", both files are deleted from the storage (two delete calls), and both show as deleted. | ticket detail | service test |
+| AC50 | BR27 | Given Rina deleted a reply and the ticket is at version 4, when she sends the delete again with version 4, then the answer is 200, nothing changes, the version stays 4, and no history row is added (A12). With version 3 the answer is 409 `STALE_VERSION`. | - | service test |
+| AC51 | BR28 | Given a reply of Rina holds 2 attachments, when she deletes the reply, then the thread shows "Balasan dihapus", both files are deleted from the storage (two delete calls), and both show as deleted. | delete reply (dialog) | service test |
 | AC52 | BR29 | Given Rina deleted `foto.png`, when she or anyone asks to view or download it, then the answer is 404. | - | route test |
-| AC53 | BR11, BR27 | Given ticket 7 is at version 3, when Rina deletes a reply with version 2, then the answer is 409 `STALE_VERSION`, and the reply stays. | ticket detail | service test |
+| AC53 | BR11, BR27 | Given ticket 7 is at version 3, when Rina deletes a reply with version 2, then the answer is 409 `STALE_VERSION`, and the reply stays. | delete reply (dialog) | service test |
 | AC54 | BR19 | Given Rina owns `foto.jpg` and `log.txt`, when she opens each, then the link for `foto.jpg` is `inline` with `image/jpeg`, and the link for `log.txt` is `attachment` with `text/plain` and the safe file name. The browser saves `log.txt` and does not show it. | ticket detail | service test + QA black box |
 | AC55 | BR19 | Given Rina opens a file and gets a link made at 10:00:00, when the link is used at 10:04:59, then S3 serves the file. When it is used at 10:05:01 (301 seconds after the issue), then S3 refuses it. A download that started before 10:05:00 continues. | ticket detail | QA black box with a real S3-type test bucket (white box) |
 | AC56 | BR18, BR19 | Given Dani is a Requester, when he asks for a link for the attachment of Rina, by the API or by address, then the answer is 404 with the body of a missing attachment, and no link is made: the presign helper is not called and no log row of BR30 is written. | - | route test (spy on the presign helper) |
@@ -304,6 +304,20 @@ Uploads, scoped data, deletes, and a repeatable document post are in scope. AB4 
 ## SOP decisions
 
 Not written yet. `ARC` writes this section at the design step.
+
+## Delta to module-level docs
+
+Slices S3 and S5 run at the same time. This feature writes only inside `docs/modules/ticket/reply/` and `docs/architecture/0014-*`. The `ARC` records step applies each change below after both slices merge. Each row names the file, the section, and the exact change.
+
+| File | Section | Change |
+|---|---|---|
+| `docs/prd/README.md` | Delivery slices, row S3 | Set the status to `designed` and `Next: ARC` when the DESIGN review closes (`feature-design` step 7) |
+| `docs/modules/ticket/ui.md` | Screens | In the rows "create ticket" and "ticket detail", add the actions of [reply/ui.md](ui.md) → Screens. Add the rows "delete reply (dialog)" and "delete attachment (dialog)" |
+| `docs/modules/ticket/ui.md` | Elements → Create ticket | Add the rows Lampiran, Pilih File, Keluarkan, and File message. Replace the row Buat Tiket by the changed row of [reply/ui.md](ui.md). Say that the request is multipart |
+| `docs/modules/ticket/ui.md` | Elements → Ticket detail | Add the section navigation, the Lampiran subsection, the Balasan section, and the composer. Change the wireframe. Change the sentence "The page has no primary action": the page has one, "Balas" |
+| `docs/modules/ticket/ui.md` | Permission matrix | Add the rows of [reply/ui.md](ui.md) → Permission matrix |
+| `docs/modules/ticket/ui.md` | List loading mode, List state in the URL, Forms, States | Add the rows of [reply/ui.md](ui.md) for the Balasan section (`reply_page`, the reply, delete, and open forms, the states) |
+| `docs/modules/ticket/ui.md` | Forms → create ticket | Add `files` to the fields. Add the file error messages |
 
 ## Coverage
 
@@ -364,15 +378,43 @@ Closed without an assumption: a reply with files and no text. The text is requir
 
 Ready: 2026-12-16, user (Mikael, SA). The user approved the summary with every ASSUMPTION row.
 
-SA hand-off: none yet. The slice has screens, so `SA` writes the `ui.md` requirements next (`feature-design` step 6 part A).
+### SA hand-off (2026-12-16, `SA` Mikael, `feature-design` step 6 part A)
+
+Files: `ui.md` (new) and this README (`Screen` column, status line, `Delta to module-level docs`, this note). Next: `ARC` writes `api.md`, `data.md`, `flow.md`, and `SOP decisions`, and fills the `ARC` cells of `ui.md`. The PRD row of S3 needs `Next: ARC`: the orchestrator writes it (see Delta).
+
+Self-review of part A, run on the files at this commit:
+
+- [x] Every user answer appears. Q1 has no screen. Q2 is in the Permission matrix (IT roles get 403). Q3 is in the create page (one dropzone, a refused file refuses the ticket). Q4 and Q4b are in "Buka", "Unduh", and the flow note "Open a file". Q5 is in "Hapus", the two delete dialogs, and the marks. A6 and A7 are in the composer and the list mode. Every Clarifications entry still holds.
+- [x] No business rule or term is invented. New UI text only: the labels, the dialog questions, and the messages, written with `docs/DESIGN.md` wording. "Balas" is the FRM label (FRM-IT-03 §XVII, status table). "Hapus" follows DS-W01.
+- [x] Each AC has a screen or `-`. Each AC stays testable. AC29, AC43 to AC45, AC50, AC51, and AC53 changed their `Screen` value.
+- [x] Every screen is in the Screen flow. Every `Elements` row names the data it shows or sends. The Permission matrix has no empty cell.
+
+Open questions for `ARC` (design tasks, not user questions):
+
+1. The Balasan section needs a paged read of the thread. Decide the endpoint and the answer shape, with `total` for the jump to the last page.
+2. The Lampiran subsection shows the files of the create request. Decide where the data comes from: the detail answer, or its own read.
+3. The `Hapus` controls need a server hint (`removable`), and the composer needs `allowed_actions` to hold `reply`. Decide the shapes.
+4. The create request and the reply request are multipart. Decide the part names, the body limit, and the answer codes for a refused file.
+5. "Buka" and "Unduh" need a link endpoint. Decide the verb and the log (BR30).
+6. The delete dialogs send the `version`. Decide the routes and the answer.
+
+Design choice for the user: D1 (`Open questions`). The `ui.md` default is marked `(default, D1 pending)`.
 
 ## Questions (round 2)
 
-None open. Q4b was answered (see Clarifications). No question waits for the user in this feature. The Ready stop waits for the orchestrator, which asks the user.
+None open. The business questions are closed. The design choices for the user are in `Open questions`.
 
 ## Open questions
 
-- Ready stop — owner: orchestrator and user. Status: not ready until the user says `ya`.
+- Ready stop — closed 2026-12-16 (user).
 - Storage config (bucket, keys, endpoint, link lifetime variable, test double) — owner: `ARC` and ops, blocks: build, not Ready.
 - Bucket versioning and backup policy for deleted files (weak point 15) — owner: `ARC` and ops, blocks: the promise of BR26 in production.
 - A real S3-type test bucket for AC55 and AC59 — owner: `ARC` and QA.
+
+Design choices for the user. Defaults apply until the user answers.
+
+**D1 — UI: cara membuka file di layar Detail Tiket**
+Kenapa penting: Pemohon membuka foto atau PDF dari tiket. Pilihan ini menentukan apakah file muncul di tab baru atau di jendela kecil di dalam aplikasi.
+1. Tab baru browser (rekomendasi) — paling sederhana, PDF tampil dengan penampil bawaan browser, dan file TXT tetap diunduh [BR19; `.agents/skills/file-upload/SKILL.md` §4]
+2. Foto (PNG, JPG) tampil di jendela kecil dalam aplikasi, PDF tetap di tab baru — Pemohon tidak pindah tab untuk foto, tetapi ada satu tampilan lagi untuk dibangun dan diuji [`docs/DESIGN.md` DS-M02]
+
