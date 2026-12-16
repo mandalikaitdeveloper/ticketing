@@ -2,7 +2,7 @@
 
 Source of truth after migration: `apps/api/prisma/schema.prisma` and `apps/api/prisma/migrations/`. This file shows the model and the decisions, not every column type. Global ERD: `apps/api/docs/DATABASE.md`. Rules: [README](README.md). Flows: [flow.md](flow.md). Endpoints: [api.md](api.md). S2 data: [../data.md](../data.md). Decision records: `docs/architecture/0013-ticket-change-contract.md` and `docs/architecture/0014-attachment-storage-and-delivery.md`.
 
-Three models are new: `TicketReply`, `TicketAttachment`, and `TicketAttachmentLink`. S3 adds no column to `Ticket`, `TicketChange`, or any S1 model. It adds three values to the enum `TicketChangeType` and two new enums.
+Four models are new: `TicketReply`, `TicketAttachment`, `TicketAttachmentLink`, and `StorageCleanup`. S3 adds no column to `Ticket`, `TicketChange`, or any S1 model. It adds three values to the enum `TicketChangeType` and two new enums.
 
 ## Model
 
@@ -37,7 +37,6 @@ erDiagram
         int size_bytes "1 to 5242880"
         datetime created_at
         datetime deleted_at "null while live"
-        datetime storage_deleted_at "null until the object is gone"
     }
     TICKET_ATTACHMENT_LINK {
         uuid id PK
@@ -53,12 +52,15 @@ erDiagram
 | Prisma model (table) | Purpose | Key constraints | Indexes | Status |
 |---|---|---|---|---|
 | `TicketReply` (`ticket_replies`) | One reply of a ticket (BR3, BR6). It holds the text, the sender, the role label at that time, the ticket version of the post, and the idempotency record | PK `id`; `@@unique([ticket_number, version])`; `@@unique([sender_id, idempotency_key])`; `@@unique([id, ticket_number])` (target of the composite FK of `TicketAttachment`); FK `ticket_number` → `tickets.number` and `sender_id` → `persons.id`, both `onDelete: Restrict`; CHECK `version >= 2`; CHECK `body` is not blank when set; CHECK `(deleted_at IS NULL) = (body IS NOT NULL)`; CHECK `request_hash` is 64 hex characters | The two unique indexes lead with `ticket_number` and `sender_id`, so they serve the thread read and the FK check. No other index | planned |
-| `TicketAttachment` (`ticket_attachments`) | One file of a ticket (BR13 to BR17). It holds the storage key, the detected kind, the safe name, and the size. `reply_id` is null for a file of the create request | PK `id`; `object_key` unique; FK `ticket_number` → `tickets.number` and `reply_id` → `ticket_replies.id`, both `onDelete: Restrict`; `@@unique([reply_id, position])`; partial unique `(ticket_number, position) WHERE reply_id IS NULL`; CHECK `position BETWEEN 1 AND 3`; CHECK `size_bytes BETWEEN 1 AND 5242880`; CHECK `(deleted_at IS NULL) = (original_name IS NOT NULL)`; CHECK `original_name` is not blank when set; CHECK `storage_deleted_at IS NULL OR deleted_at IS NOT NULL` | `@@index([ticket_number])`; the two unique indexes serve the thread read and the create read; a partial index on `(deleted_at) WHERE deleted_at IS NOT NULL AND storage_deleted_at IS NULL` serves the cleanup job | planned |
+| `TicketAttachment` (`ticket_attachments`) | One file of a ticket (BR13 to BR17). It holds the storage key, the detected kind, the safe name, and the size. `reply_id` is null for a file of the create request | PK `id`; `object_key` unique; FK `ticket_number` → `tickets.number` and `reply_id` → `ticket_replies.id`, both `onDelete: Restrict`; `@@unique([reply_id, position])`; partial unique `(ticket_number, position) WHERE reply_id IS NULL`; CHECK `position BETWEEN 1 AND 3`; CHECK `size_bytes BETWEEN 1 AND 5242880`; CHECK `(deleted_at IS NULL) = (original_name IS NOT NULL)`; CHECK `original_name` is not blank when set | `@@index([ticket_number])`; the two unique indexes serve the thread read and the create read | planned |
+| `StorageCleanup` (`storage_cleanup`) | The inventory of objects that must still leave the storage: an object whose delete failed after a lost or failed write (`orphan_upload`), or after an item delete (`deleted_item`). It holds a key only, no name, no text, and no link | PK `id`; `object_key` unique; CHECK `attempts >= 0`; no FK, because an orphan has no other row | `@@index([attempts, created_at])` serves the cleanup job | planned |
 | `TicketAttachmentLink` (`ticket_attachment_links`) | One row for each link that the API issued (BR30). Append only (S17) | PK `id`; FK `attachment_id` → `ticket_attachments.id` and `person_id` → `persons.id`, both `onDelete: Restrict` | `@@index([attachment_id, created_at])`; `@@index([person_id])` | planned |
 
 The composite FK `(reply_id, ticket_number)` → `ticket_replies (id, ticket_number)` makes the database refuse a file that names a reply of another ticket (D13). A null `reply_id` skips the check, so a file of the create request passes. `[Guessing]` Prisma 7 accepts a composite relation with one optional field. The contract-lock task runs `prisma validate`. If it refuses, the fallback is a single-column FK on `reply_id` and a same-ticket check in the posting transaction (D14).
 
-The migration is one logical change (D01). It is a `--create-only` migration because it holds hand SQL: the named CHECKs. It adds the values `replied`, `reply_deleted`, and `attachment_deleted` to `TicketChangeType`, and creates two enums and three tables. The new enum values are not used in the same migration (H06). It inserts no row.
+`StorageCleanup` is a work queue in a table. A row is deleted when the storage confirms the object is gone, so it is not a record of history and S17 does not apply. The sweep of the cleanup job (flow.md) may insert a row for an object that has no row anywhere else.
+
+The migration is one logical change (D01). It is a `--create-only` migration because it holds hand SQL: the named CHECKs. It adds the values `replied`, `reply_deleted`, and `attachment_deleted` to `TicketChangeType`, and creates three enums and four tables. The new enum values are not used in the same migration (H06). It inserts no row.
 
 ## Enums
 
@@ -67,6 +69,7 @@ The migration is one logical change (D01). It is a `--create-only` migration bec
 | `TicketChangeType` (S2, three values added) | `TICKET_CHANGE_TYPE` in `packages/shared/src/enums.ts` | `created`, `edited`, `cancelled`, and the new `replied`, `reply_deleted`, `attachment_deleted` | planned |
 | `TicketAttachmentKind` (new) | `TICKET_ATTACHMENT_KIND` | `pdf`, `jpg`, `png`, `txt` | planned |
 | `TicketSenderRole` (new) | `TICKET_SENDER_ROLE` | `requester`, `it_staff`, `it_admin` | planned |
+| `StorageCleanupReason` (new) | none (internal, not on the wire) | `orphan_upload`, `deleted_item` | planned |
 
 `bun run check:parity` fails when a pair differs (D06).
 
@@ -100,14 +103,14 @@ Stored values that look derived, with their reason (`backend-database` → schem
 | `LoggingActivity` (`apps/api/prisma/schema.prisma:20-31`) | not taken as the link record | It is operational and can be pruned (S17). It still gets one row for each write (R002). It never holds text of a reply or a link |
 | The `file-upload` skill columns: `slug`, `title`, `uploaded_by`, `delete_reason`, `deleted_by`, `delete_idempotency_key`, `expected_version` | not taken | The Requester gives no title or reason (README weak point 6). The actor of a delete is in the history row. A repeated delete is a no-op (A12), so it needs no key. The ticket version is the version check |
 
-L137 check: `scripts/`, the seed scripts, and the test fixtures hold no `ticket_replies`, `ticket_attachments`, or `ticket_attachment_links` column. One writer must change: `resetDatabase()` in `apps/api/src/test/setup.ts` runs `TRUNCATE ticket_changes, tickets RESTART IDENTITY` (line 18). The three new tables restrict the ticket and the person. The statement must name `ticket_attachment_links`, `ticket_attachments`, and `ticket_replies` first, in that order, in the same `TRUNCATE`.
+L137 check: `scripts/`, the seed scripts, and the test fixtures hold no `ticket_replies`, `ticket_attachments`, or `ticket_attachment_links` column. One writer must change: `resetDatabase()` in `apps/api/src/test/setup.ts` runs `TRUNCATE ticket_changes, tickets RESTART IDENTITY` (line 18). The three new tables restrict the ticket and the person. The statement must name `ticket_attachment_links`, `ticket_attachments`, and `ticket_replies` first, in that order, in the same `TRUNCATE`. It must also name `storage_cleanup` (no FK, any position). A test that checks the inventory needs it empty at the start.
 
 ## Delete strategy (D11)
 
 | Model | Strategy | Archive / retention | Reason |
 |---|---|---|---|
 | `TicketReply` | never delete the row; the content is erased (a tombstone) | The row stays as the mark with the ticket (A5). No job deletes it | BR26. A delete sets `deleted_at` and sets `body` to null. The row is the visible mark "Balasan dihapus". It is not trash: no restore and no trash view exist, and a normal read shows the row. So rules 2 to 7 of D11 for a soft-delete table do not apply |
-| `TicketAttachment` | never delete the row; the content is erased (a tombstone) | The row stays as the mark with the ticket (A5) | BR26. A delete sets `deleted_at` and sets `original_name` to null. The object leaves the storage after the commit, and `storage_deleted_at` records it (flow.md → Delete) |
+| `TicketAttachment` | never delete the row; the content is erased (a tombstone) | The row stays as the mark with the ticket (A5) | BR26. A delete sets `deleted_at` and sets `original_name` to null. The object leaves the storage after the commit, and a failed object delete leaves a `storage_cleanup` row (flow.md → Delete) |
 | `TicketAttachmentLink` | never, and no update path (S17) | Rows stay as long as the ticket. Tickets are never deleted (S2 A6), so S3 builds no purge job. A future retention rule purges the rows together with the ticket (A5) | The record that a link was issued must outlast the link |
 
 The FK `Restrict` blocks the deletion of a person or a ticket that a row references. The retention job of S1 stays unbuilt (S2 data.md → Delete strategy).
@@ -121,7 +124,7 @@ The FK `Restrict` blocks the deletion of a person or a ticket that a row referen
 - `position` is the order of the files in one post, from 1 to 3. The unique indexes give the number of files per post an upper bound of 3 in the database (BR14).
 - A reply raises the ticket `version` by 1 and takes that value in `TicketReply.version`. A delete raises the version too, but it writes no new reply. So the reply versions of one ticket are unique and rise, with gaps.
 - The thread reads replies by `(ticket_number)` ordered by `version` ascending, 20 rows a page, and reads the files of the page in one more query (D09, D10). The create files are read by `ticket_number` with `reply_id IS NULL`, at most 3 rows.
-- `storage_deleted_at` is set only after the storage confirms the delete. The cleanup job reads rows with `deleted_at` set and `storage_deleted_at` null (flow.md → Cleanup job).
+- A failed object delete inserts one `storage_cleanup` row with the key, in its own short write. The cleanup job deletes the object and then the row (flow.md → Cleanup job). A row exists only while the object may still exist.
 - Uploader: no column stores it. The uploader of a file is the sender of its reply, or the requester of the ticket when `reply_id` is null. One source, so no copy can drift from the reply. Reason: in S3 both are the Requester, and S6 adds IT senders without a new column. A delete of a reply needs `sender_id` equal to the caller. A delete of a file needs its derived uploader equal to the caller. Another person's item gives 404 (flow.md → Order of checks).
 - A row is never read without the ticket scope of the caller (S05, flow.md → Access).
 - Row bounds: one reply for each post, at most 3 files for each post, and one link row for each issue. The thread read is paged, so an answer stays bounded (S22).

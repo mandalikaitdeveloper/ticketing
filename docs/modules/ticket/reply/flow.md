@@ -103,7 +103,8 @@ Steps and decisions:
 5. The objects go to the storage before the transaction, one after another or at most 3 at a time (C05). No storage call runs inside the transaction (D03). A storage failure deletes the objects already stored and answers 502 `STORAGE_ERROR`. No row exists (BR12).
 6. The transaction locks the ticket row (`SELECT ... FOR UPDATE` scoped by the requester, D14), repeats the replay read, the version check, and the validator, then writes. The reply takes `version = ticket.version + 1`. The ticket update raises the version and `updated_at`, so the ticket moves to the top of the list (BR11).
 7. A replay found inside the transaction ends it with no write. The service then deletes the objects of this request and answers as a replay. A parallel replay that reaches the insert raises P2002 on `(sender_id, idempotency_key)`. The service catches it outside the transaction, deletes its objects, and answers as a replay: read, compare the hash, answer 200 or 409 (E03).
-8. Any error after the first `putObject` deletes the objects of this request. A failed delete is logged with the key and never with a name or a text (BR21). The error is thrown again.
+8. Any error after the first `putObject`, and every lost replay of steps 6 and 7, deletes the objects of this request. When an object delete fails, the service inserts one `storage_cleanup` row (reason `orphan_upload`) for its key, in its own short write, and logs the key and never a name or a text (BR21). The cleanup job removes the object later. The error is thrown again.
+   A crash between `putObject` and the transaction leaves an object with no row and no inventory row. The daily sweep of the cleanup job finds it (Cleanup job).
 9. The activity log line is written after the commit, on a first post only. It holds the ticket number and the count of files, never the text, a name, or a link (BR21).
 10. The answer is the reply with its files, plus `replayed`.
 
@@ -146,7 +147,7 @@ sequenceDiagram
     A->>DB: COMMIT
     A->>A: logActivity DELETE when a row was written
     A->>S: delete each object of the marked files
-    A->>DB: set storage_deleted_at on each object that the storage deleted
+    A->>DB: for each failed object delete, insert a storage_cleanup row (deleted_item)
 ```
 
 Steps and decisions:
@@ -154,7 +155,7 @@ Steps and decisions:
 1. The order of checks is the fixed order above. Ownership of the item is part of check 3: a reply of another sender on an own ticket gives the same 404 as a missing reply (S05, BR27). S6 adds IT replies, and a Requester must never delete one. An item that is already deleted gets 200 with no write only after the version and the validator pass (A12, AC50). The version stays and no change row is written.
 2. The mark is one guarded `UPDATE ... WHERE id AND deleted_at IS NULL`, in the transaction. The text or the name becomes null in the same statement (BR26). A reply delete marks the live files of that reply in the same transaction (BR28). A file delete leaves the reply text (BR28).
 3. The change row holds ids and a count, never a text or a name (BR26, BR21). The shapes are in History rows below.
-4. The storage calls run after the commit, at most 3 at a time (C05, D03). The answer does not wait for a failed delete: the delete stays at `storage_deleted_at` null, the failure is logged with the key, and the answer is 200 (A14, AB21).
+4. The storage calls run after the commit, at most 3 at a time (C05, D03). The answer does not wait for a failed delete: the service inserts one `storage_cleanup` row for the key in its own short write, logs the failure with the key, and answers 200 (A14, AB21). A failed insert is logged with the key too.
 5. After the commit the item gives 404 on a link request (BR29), whatever the state of the object.
 6. A delete after a re-post touches only the item that its id names (AB22).
 
@@ -204,18 +205,21 @@ Steps and decisions:
 
 ## Cleanup job
 
+Two Job Schedulers share one queue and one worker file.
+
 | Item | Decision |
 |---|---|
-| Purpose | Delete the object of a file whose delete call failed after the commit (A14). The retry by a scheduler |
+| Purpose | Remove every object that must leave the storage and still exists: after a failed delete of an item (A14, `deleted_item`), after a lost or failed post (`orphan_upload`), and after a crash (the sweep). The retry by a scheduler (user choice D2) |
 | Queue | `QUEUES.ticketAttachmentCleanup`, name `ticket-attachment-cleanup` (J07). The queue file and the worker file live in the ticket feature, and `src/worker.ts` registers the worker (J01) |
-| Schedule | A Job Scheduler with a fixed scheduler id, every 15 minutes, `tz: "Asia/Jakarta"` (J09). The bootstrap follows `bootstrapSessionCleanup` in `apps/api/src/modules/auth/cleanup/cleanup.queue.ts` |
+| Retry run | A Job Scheduler with a fixed scheduler id, every 15 minutes, `tz: "Asia/Jakarta"` (J09). The bootstrap follows `bootstrapSessionCleanup` in `apps/api/src/modules/auth/cleanup/cleanup.queue.ts` |
 | Payload | None. The processor takes no input from the job (J04, J06) |
-| Work | Read up to 100 rows with `deleted_at` older than 1 minute and `storage_deleted_at` null, oldest first. Delete each object, at most 5 at a time (C05). Set `storage_deleted_at` for each success. A failure stays for the next run and is logged with the key |
-| Idempotent | The delete of a missing object is a success in S3 `[Likely]`. A second run gives the same result (J03) |
+| Retry work | Read up to 100 `storage_cleanup` rows with `attempts` below 10, oldest first. Delete each object, at most 5 at a time (C05). On success delete the row. On a failure add 1 to `attempts` and set `last_error` to the error message (no link, no name). When a row reaches 10 attempts the run logs an error with the key and keeps the row. Ops reads it (J10) |
+| Sweep run | A second Job Scheduler, once a day at 02:00 `Asia/Jakarta`. It lists at most 1000 objects under the prefix `ticket-attachments/` that are older than 1 day. For each key with no `ticket_attachments.object_key` and no `storage_cleanup` row it inserts a `storage_cleanup` row (`orphan_upload`). The next retry run deletes the object. An object under 1 day old is never touched, so an upload in flight is safe |
+| Why a sweep and not a lifecycle rule | A lifecycle rule knows only the prefix and the age. Live files share the prefix, so it would delete them. The sweep compares with the database |
+| Idempotent | The delete of a missing object is a success in S3 `[Likely]`. The row insert is unique on the key. A second run gives the same result (J03) |
 | Lock | None. The work is idempotent and bounded, and two runs cannot harm each other |
-| Retry | The next scheduled run. BullMQ attempts stay at the default of the scheduler (J05) |
-| Visible state | The row is the state. A row with `storage_deleted_at` null and an old `deleted_at` means a stuck delete. Ops reads the log line for the key (J10) |
-| Not covered | An object with no row (a crash between the object and the commit). Ops compares the bucket list with `ticket_attachments.object_key` (ADR 0014 Consequences) |
+| Visible state | The row is the state. A row with many attempts means a stuck delete |
+| Ops items | The storage key pair also needs `ListBucket` on the prefix for the sweep. The sweep reads up to 1000 keys a day. A larger bucket needs a continuation token in a later change |
 
 ## Web flow (delta)
 

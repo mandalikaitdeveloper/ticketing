@@ -19,7 +19,7 @@ The choices below are the ones that S6 reuses and that a reviewer must not re-de
 
 1. **One private bucket, one helper.** The files live in one S3-type bucket with no public address.
    One helper file `apps/api/src/lib/s3.ts` (business-agnostic, A08) wraps `Bun.S3Client` and exports
-   `putObject`, `deleteObject`, and `presignGetUrl`. Only a service calls it. The object key is
+   `putObject`, `deleteObject`, `listObjects` (for the sweep), and `presignGetUrl`. Only a service calls it. The object key is
    `ticket-attachments/<random UUID>.<kind extension>`. The original name never enters a key (S19).
 2. **Configuration from the environment.** `src/config/env.ts` reads `S3_ENDPOINT`, `S3_REGION`,
    `S3_BUCKET`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, and `S3_PRESIGNED_TTL_SEC` (envalid, S04).
@@ -45,8 +45,7 @@ The choices below are the ones that S6 reuses and that a reviewer must not re-de
    no URL and no query string (BR30, BR21). The activity log keeps its own line without a URL. The activity log
    can be pruned (S17), so it cannot be the only record.
 7. **Delete keeps a mark.** A delete sets `deleted_at` and clears the text and the file name in one transaction.
-   After the commit the service deletes the objects. A failed object delete leaves a row with `deleted_at`
-   set and `storage_deleted_at` empty. A BullMQ Job Scheduler retries those rows (J02, J09). User choice D2 (2026-12-16).
+   After the commit the service deletes the objects. A failed object delete, here or after a lost or failed upload, inserts one row in `storage_cleanup`. A BullMQ Job Scheduler retries those rows every 15 minutes and keeps a row after 10 failed attempts (J02, J09). User choice D2 (2026-12-16).
 8. **No scan, no proxy.** S3 runs no virus scan (README A2). No proxy or CDN stands in front of the bucket, so
    the link cannot carry `X-Content-Type-Options` or a CSP. For this reason TXT is `attachment` only. The
    remaining risks are the accepted rows AB15, AB23, and AB25.
@@ -61,7 +60,7 @@ Bucket requirements (an ops task, README → Open questions):
 | CORS | None. A PDF and a TXT link open by navigation. A photo loads as an image `src` in the viewer (user choice D1). No script fetches a file `[Likely]`: a plain image load needs no CORS |
 | Incomplete multipart uploads | A lifecycle rule aborts them after 1 day |
 | Access logs | Restricted. A log line holds the signed query of a link (AWS "Auditing presigned URLs") |
-| Credentials | One key pair with `PutObject`, `GetObject`, and `DeleteObject` on the prefix `ticket-attachments/` only |
+| Credentials | One key pair with `PutObject`, `GetObject`, `DeleteObject`, and `ListBucket` on the prefix `ticket-attachments/` only |
 
 ## Consequences
 
@@ -71,9 +70,8 @@ Bucket requirements (an ops task, README → Open questions):
 - The link log rows stay as long as the ticket. Tickets are never deleted (S2 A6), so S3 has no purge job.
 - The environment now needs five storage variables in every environment, also in tests. A test never calls the bucket:
   a service test replaces `s3.ts` with `spyOn` (T01). One QA case uses a real S3-type test bucket (AC55, AC59).
-- A crash between the first object and the commit leaves an object with no row. Nothing finds it later. The key
-  is logged only when the cleanup call itself fails. Ops can compare the bucket list with `ticket_attachments.object_key`.
-  This gap is small and accepted.
+- A crash between the first object and the commit leaves an object with no row. A daily sweep of the cleanup job lists the prefix and finds keys older than 1 day with no `ticket_attachments` row and no inventory row. It inserts a `storage_cleanup` row for each. A bucket lifecycle rule cannot do this, because live files share the prefix. The ops item is a `ListBucket` right on the prefix.
+- The inventory table `storage_cleanup` holds keys only. It is a work queue, and a row leaves when the object is gone.
 - The create request of S2 becomes multipart. This is a breaking change of the S2 contract (H06). The plan of S3
   updates the S2 callers in the same slice (`docs/modules/ticket/reply/api.md` → Contract changes).
 - S6 reuses the helpers, the table, the link flow, and the cleanup job. S6 adds the sender role and the replies of IT. It

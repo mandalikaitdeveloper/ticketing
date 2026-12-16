@@ -201,7 +201,7 @@ One rule per row. "A1" to "A15" are ASSUMPTION rows in `Clarifications`. No rule
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC63, white box BR1 to BR30 (QA report in `docs/qa/`).
+QA scope: black box AC1 to AC64, white box BR1 to BR30 (QA report in `docs/qa/`).
 
 The `Screen` column uses the screen names of [ui.md](ui.md) → Screens: create ticket, ticket detail, photo viewer (dialog), delete reply (dialog), and delete attachment (dialog). A `-` means that no screen is involved. The reply form is a part of ticket detail.
 
@@ -272,6 +272,7 @@ Example persons as in S2: Rina and Dani (Requester), Gita (Requester, no departm
 | AC61 | BR19 | Given the viewer shows `foto.png`, when Rina presses "Tutup", then the dialog closes, the ticket detail stays as it was, and no request is sent. | photo viewer (dialog) | UI test |
 | AC62 | BR18, BR19, BR30 | Given the viewer is open and its link has expired (more than 300 seconds), when the image fails and Rina presses "Coba lagi", then the screen asks for a new link, the image loads, and the log holds a second link row for the file. If the file was deleted meanwhile, the answer is 404 and the viewer closes with a toast. | photo viewer (dialog) | UI test + service test |
 | AC63 | BR1, BR27 | Given ticket 7 of Rina holds a reply whose sender is another person (a fixture; S6 adds such replies) with a file, and Rina's own file on the create request, when Rina deletes that reply or that reply's file with the current version, then each answer is 404 with the body of a missing item, nothing changes, the version stays, and no history row is added. Her own items delete as in AC43 and AC45. | - | service test |
+| AC64 | BR12, BR26 | Given the storage fails to delete an object (after a lost parallel replay, or after a delete of `foto.png`), when the request ends, then one `storage_cleanup` row holds the key, with no name and no link. When the cleanup run starts with a working storage, then it deletes the object and the row. With a still failing storage the row stays, `attempts` rises, and after 10 attempts the run logs an error and keeps the row. | - | service test (failing then working double) |
 
 ## Abuse cases
 
@@ -290,7 +291,7 @@ Uploads, scoped data, deletes, and a repeatable document post are in scope. AB4 
 | AB9 | Tampered authority fields | A reply or delete request carries `sender_id`, `status`, `created_at`, or a ticket number in the body | 422. The server sets them | BR6 | route test | planned |
 | AB10 | Wrong role | IT Admin, IT Staff, Eka, or Z posts a reply, deletes, or views a file | 403. No change | BR1, BR18 | route test | planned |
 | AB11 | Wrong state | A reply on `cancelled` or on any status but `new`. A delete in a final status | 409. No change | BR4, BR25 | service test | planned |
-| AB12 | Partial failure | The storage fails after one file, or the database fails after the files reach the storage | No reply row, no ticket row, and no stored file (the orphan file is deleted or logged) | BR12 | service test with a failing double | planned |
+| AB12 | Partial failure | The storage fails after one file, or the database fails after the files reach the storage | No reply row, no ticket row, and no stored file. The orphan object is deleted at once. If that delete fails, one `storage_cleanup` row holds its key, and the scheduler removes it. A crash before the transaction leaves an object that the daily sweep finds | BR12 | service test with a failing double | planned |
 | AB13 | Upload cut | The network drops or the 60-second timeout ends the upload | No reply and no stored file. The form keeps its content (TK-06) | BR12 | QA black box + service test | planned |
 | AB14 | Upload flood | One Requester sends 100 posts of 3 files of 5,242,880 bytes in 15 seconds (1,572,864,000 bytes) | The global limiter answers 429 above 100 requests. The byte cost has no other limit (A3, accepted risk) | BR23 | existing limiter tests | accepted (A3) |
 | AB15 | Malicious file | A PDF with active content, or a file with malware, opened in the browser viewer | No scan in S3 (A2, accepted risk). The type check, the right to read, the forced response type, and the S3 origin of the file limit the harm | BR13, BR19 | not tested | accepted (A2) |
@@ -320,7 +321,7 @@ Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 
 | Multipart contract | Create and reply are `multipart/form-data`. The controller parses the text parts with the strict shared schema. Create changes from JSON: a breaking change that the S3 plan applies to its S2 callers. Edit stays JSON | H02, H06, H07 | [api.md](api.md) → Contract changes |
 | Body limit and timeout | 16 MiB on the two upload routes, 32 KiB on the deletes, 1 KiB on the link. The timeout stays at 60 seconds | S06, S22 | [api.md](api.md) → Limits |
 | Delete strategy (Q5) | Never delete a row. A delete erases the content and keeps a mark (a tombstone). It is not a D11 soft delete: no trash, no restore, no archive. `ticket_attachment_links` is append only | D11, S17 | [data.md](data.md) → Delete strategy |
-| Object removal and cleanup (A14) | The object is deleted after the commit. A failed delete is retried by a Job Scheduler that reads rows with `deleted_at` set and `storage_deleted_at` null | J02, J03, J09, C05 | [flow.md](flow.md) → Cleanup job |
+| Object removal and cleanup (A14) | The object is deleted after the commit. A failed delete, and an orphan upload, add a `storage_cleanup` row. A Job Scheduler retries those rows every 15 minutes. A daily sweep finds objects with no row | J02, J03, J09, C05 | [flow.md](flow.md) → Cleanup job |
 | Bucket versioning | Off, so a delete removes the content | S19 | ADR 0014 |
 | Write shape | The S2 shape: one transaction, the ticket row locked, then the checks in the fixed order, then the write with `version + 1` and one history row | D12, D14, D03 | [flow.md](flow.md) → Order of checks |
 | Which 409 wins | `STALE_VERSION` before `INVALID_STATUS_TRANSITION`, as in S2. A refused file (422) comes after both | D12 | [flow.md](flow.md) |
@@ -423,7 +424,7 @@ ASSUMPTION rows (the start bundle shows them). A1 to A15 close the round-2 candi
 - ASSUMPTION A11 (no edit): a reply is not edited. A wrong reply is deleted and posted again. Source: user Q5 (the answer names delete, not edit). The other option is an edit with a mark "diedit".
 - ASSUMPTION A12 (repeated delete): a delete of an item that is already deleted, with the current version, answers 200 and changes nothing. The version stays and no history row is written. A stale version still gives 409. Source: S2 A1 (a no-op edit answers 200); [Guessing]. The other option is 404 or 409.
 - ASSUMPTION A13 (delete of a reply): a delete of a reply deletes its attachments too. A delete of one attachment leaves the text. Source: [Guessing]; the user named replies and attachments as separate items.
-- ASSUMPTION A14 (storage delete fails): the mark is written first. If the storage delete fails, the answer is still 200, the item gives 404 on view, and the failure is logged with the key. A cleanup later removes the object. The cleanup mechanism is a design item for `ARC` (rules J03 and J05). Source: `file-upload` SKILL.md §7 (orphan logged); [Guessing].
+- ASSUMPTION A14 (storage delete fails): the mark is written first. If the storage delete fails, the answer is still 200, the item gives 404 on view, and the failure is logged with the key. A cleanup later removes the object. The mechanism is the `storage_cleanup` inventory and the scheduler (flow.md → Cleanup job). Source: `file-upload` SKILL.md §7 (orphan logged); [Guessing].
 - ASSUMPTION A15 (terms): `ARC` adds "Reply (Balasan)", "Attachment (Lampiran)", and the two marks to the vocabulary of `docs/product-context.md` at the design step. Source: [Guessing]. A deletion is not a new status.
 - ASSUMPTION A16 (link lifetime): the user chose about 5 minutes (Q4b). The value is 300 seconds, set in the storage config and never left to the Bun default of 24 hours. Source: user Q4b; Bun docs (default 24 hours); AWS Prescriptive Guidance (short lifetimes).
 
