@@ -2,119 +2,147 @@
 
 Date: 2026-12-16 · Branch: `refactor/rename-drp-to-ticketing` (flow §2.0) · Tier: Full
 Modules: none (platform change). Input: [ADR 0011](../architecture/0011-ticketing-foundation.md)
-and `## Discovery` below. Module docs are skipped on the user's explicit instruction
-(2026-12-16): the change designs no module behavior.
+and `## Discovery` below. Module docs and the discovery Ready stop are skipped on the user's
+explicit instruction (2026-12-16): the change designs no module behavior.
 
 ## Change brief
 
 Ticketing starts from a copy of the DRP foundation (baseline commit `e0478a1`). This change
 gives the code base its own names and removes the DRP business code, as ADR 0011 decides:
 
-- Rename the package scope `@drp/*` → `@ticketing/*`, the permission prefix `drp:` →
-  `ticketing:` (`PERMISSIONS.DRP` → `PERMISSIONS.TICKETING`), and the runtime names (client id,
-  refresh cookie, BullMQ prefix, `APP_NAME`, brand fallback, sidebar storage key, databases).
+- Rename the package scope `@drp/*` → `@ticketing/*`, the permission catalog group and keys
+  (`PERMISSIONS.drp` → `PERMISSIONS.ticketing`, `drp:` → `ticketing:`), and the runtime names:
+  client id, refresh and SSO login cookies, BullMQ prefix, `APP_NAME`, brand, web app manifest,
+  browser storage keys, print channel, databases.
 - Remove the modules `fg-grouping`, `finished-goods`, `outlet`, `warehouse` (shared, api, web),
   and the ERP Integration API client with its `ERP_INTEGRATION_*` variables.
-- Pin Bun 1.4.5 (ERP-FLAMBOYAN).
-- Rename living docs, skills, and agent docs. Historical records (ADRs 0001–0010, the lessons
-  index) keep their wording (`docs/conventions/writing-standard.md`).
+- Isolate Ticketing from DRP on one host: own Redis database index, own PASETO key, own cookie
+  names, a test guard that accepts only `ticketing…_test` databases.
+- Produce the ERP permission manifest file of Ticketing.
+- Pin Bun 1.4.5 (ERP-FLAMBOYAN). Fix the default SSO redirect URI to the API origin.
+- Rename living docs, skills, and agent docs. Historical records keep their wording (N5).
 
-Same behavior for the kept foundation modules: `auth`, `me`, `activity-log`,
-`integration-client`, `dashboard`. Their existing tests pass before and after.
+The kept foundation modules (`auth`, `me`, `activity-log`, `integration-client`, `dashboard`)
+keep their behavior. Their tests pass at the baseline (T0) and after the change.
 
-Non-goals: any Ticketing feature, any Prisma model change, data migration, registering the
-`ticketing` SSO client in ERP (an ERP admin task, ADR 0011 → Consequences), a GitHub remote.
+Non-goals: any Ticketing feature, any Prisma model change, data migration, the ERP client
+registration itself (an ERP admin task), a GitHub remote.
 
 ## Discovery
 
-Codebase findings (2026-12-16, `git grep`; no CodeGraph index in this new repo):
+Codebase findings at baseline `e0478a1` (`git grep -l` per row; no CodeGraph index in this repo):
 
-| Finding | Evidence | Plan |
+| Finding | Evidence (command → count) | Task |
 |---|---|---|
-| 1,497 hits of `drp` in 384 tracked files | `.agents` 134 files (661 hits), `apps/web` 123, `apps/api` 72, `docs` 31, `packages/shared` 15, root and `scripts` 8 | T2 (code names), T5, T9, T13, T14 |
-| Package scope in 3 `package.json` files, `turbo.json`, every import | `@drp/shared` 19 files, `@drp/api` 3; `turbo.json:9,16` | T2 |
-| Permission keys `drp:*` and `PERMISSIONS.DRP.*` | `packages/shared/src/rbac/permissions.ts`, `permission-dependencies.ts`, `permission-levels.ts` and their tests (76 hits) | T2 rename, T12 delete the removed modules' keys |
-| Runtime names | `apps/api/src/config/env.ts:18,44,50`, `config/queue.ts:16`, `apps/web/src/lib/brand.ts:5`, `drp.sidebar.collapsed` (3 hits) | T5, T9 |
-| Test database guard accepts only `drp…_test` | `apps/api/src/test/test-environment.ts:37-59`, `apps/api/package.json:20`, `.github/workflows/sop-gate.yml:209-305` | T5 |
-| Scope guard test | `scripts/__tests__/drp-scope.test.ts` checks the `@erp/` scope and the `DRP` brand | T2 extends it to `@drp/` and `drp:` (fails first), T9 changes the brand assertion |
-| DRP modules outside their folders | api: `app.routes.ts`, `config/env.ts`, `lib/erp-integration-client.ts`, `test/integration/integration-auth.test.ts`, `test/lib/logger.test.ts`, `.env.example`, `README.md`, Postman; web: `sidebar.config.ts`, `lib/detail-page.ts`, `lib/list-page.ts`, `routeTree.gen.ts`, `shared/period-month-options.ts`, 6 tests under `test/layout`, `test/components/table`, `test/integration-client`, `.env.example` | T4, T8 |
-| `ERP_INTEGRATION_*` used only by the removed modules | `git grep ERP_INTEGRATION` → `env.ts`, `erp-integration-client.ts`, the removed module tests | T4 |
-| Shared helpers | `lib/list-query.ts` loses its only callers (kept: ADR 0011 item 6). `unit-price`, `decimal`, `ambiguous-number`, `sanitize-number` have no caller before this change (dead code; mentioned, not removed) | N3 |
-| Skills name no removed module | `git grep -E "fg-grouping|finished-goods|outlet|warehouse" -- .agents` → 0 | T14 is a name change only |
+| `@drp/` in TypeScript source | `git grep -l -F '@drp/' e0478a1 -- 'apps/*.ts' 'apps/*.tsx' 'packages/*.ts' 'scripts/*.ts'` → 106 files (imports, fixtures, convention matchers such as `apps/web/scripts/conventions/f005-no-schema-mirror.ts:11`) | T2 |
+| `@drp/` in manifests | `package.json` files and `turbo.json:9,16` → 4 files | T2 |
+| Permission catalog | `packages/shared/src/rbac/permissions.ts:2` group `drp`; `PERMISSIONS.drp` access → 44 files; `"drp:` key strings → 21 files; `module: "drp"` in `permissions.test.ts:21` | T2 rename, T12 delete removed keys |
+| No permission manifest | `git ls-files` has no manifest; ERP requires `format: 1` JSON per app (`ERP-FLAMBOYAN/docs/integration/sso.md`, ERP ADR 0006 items 10–13) | T12 |
+| Runtime names | `apps/api/src/config/env.ts:18,44,50,53,54`, `config/queue.ts:16`, `modules/auth/sso/sso.controller.ts:13` (`SSO-LOGIN`), `apps/web/src/lib/brand.ts:5`, `apps/web/public/manifest.json:2`, `app/(application)/route.tsx:11`, `features/auth/auth.sso.ts:13`, `public/print-host.html:34` | T5, T9 |
+| Default redirect URI points at the web port | `apps/api/src/config/env.ts:53` (`:4001`) while `apps/api/.env.example:43` and `AGENTS.md` use the API origin `:4000` | T5 |
+| Redis keys without the BullMQ prefix | `apps/api/src/lib/session-cache.ts:26` (`session:active:<id>`), `lib/integration-auth-registry.ts:31` | T0, T5 (own `REDIS_DB`) |
+| Test guard | `apps/api/src/test/test-environment.ts:15` accepts any `_test` name; `preload.ts:14` and `setup.ts:10` reset tables and `flushdb()` after it; the `drp` pattern (`:37-59`) guards only the migration helper | T5 |
+| Test database fallback and CI | `apps/api/package.json:20` (`drp_test` fallback), `.github/workflows/sop-gate.yml:209-305` (user `drp`, `drp_test`, port `55439`) | T2 (`package.json`), T5 (CI) |
+| Web type check reads the API build | `apps/web/src/lib/api-client.ts:2` imports `@drp/api/client` → `apps/api/dist/rpc.d.ts` (`apps/api/package.json:5`); `turbo.json:4` runs `^build` first | Verification uses `bun run typecheck` (Turbo) |
+| DRP modules outside their folders | api: `app.routes.ts`, `config/env.ts`, `lib/erp-integration-client.ts`, `test/integration/integration-auth.test.ts`, `test/lib/logger.test.ts`, `.env.example`, `README.md`; web: `components/layout/sidebar.config.ts`, `routeTree.gen.ts`, `test/layout/*`, `test/components/table/data-table-grid.test.tsx`, `test/integration-client/*`, `.env.example` | T4, T8 |
+| Helpers that lose their callers | `packages/shared/src/lib/list-query.ts`, `apps/web/src/lib/list-page.ts`, `lib/detail-page.ts`: kept (ADR 0011 item 6). Already without a caller at baseline: `apps/web/src/shared/period-month-options.ts`, shared `lib/{unit-price,decimal,ambiguous-number,sanitize-number}.ts` (N3) | T8 |
+| Postman | `apps/api/scripts/sync-postman.ts:8` opens `drp.postman_collection.json`; `:10` holds the DRP collection UID as the push default | T13 |
+| Docs and skills | `git grep -l -i drp e0478a1 -- .agents` → 134 files; `-- docs '*.md' ':!.agents'` → 40 files; no skill names a removed module | T13, T14 |
+| Historical identity | migration `20261117090000_drp_baseline`, `apps/api/src/test/migration/drp-baseline.test.ts:24` | N5 (never renamed) |
 
-QA scope: the removed endpoints and screens, and the kept foundation screens (`QA report` below).
+## Acceptance criteria
+
+| AC | Criterion | Negative or boundary case | Task |
+|---|---|---|---|
+| AC1 | No `drp` name remains outside the historical records of N5 | `git grep -n -i drp` lists only N5 paths | T15 |
+| AC2 | Every workspace import uses `@ticketing/*` | A source file with `@drp/` fails `ticketing-scope.test.ts` | T2 |
+| AC3 | The catalog holds only `ticketing:` keys of the kept modules; the manifest file equals the catalog | A token with `drp:activity-log:read` gets 403 on the activity log list; the manifest never lists `sso:ticketing:access` | T2, T5, T12 |
+| AC4 | Ticketing never shares a cookie name, a Redis database index, a PASETO key, or a test database with DRP | The test guard refuses `drp_test` and `other_test`; `.env.example` has its own `REDIS_DB` values | T0, T5 |
+| AC5 | The removed API routes do not exist | With a valid session: 404 on `/api/app/warehouse` and the other three; anonymous: 401 | T4 |
+| AC6 | The removed screens do not exist | The route tree and the sidebar have no removed module | T8 |
+| AC7 | The kept modules keep their behavior | Their existing tests pass at T0 and at the end | T0, T4, T5, T8 |
+| AC8 | The web app shows Ticketing | Brand fallback, web app manifest, storage keys, and print channel use the new names | T9 |
+| AC9 | Bun 1.4.5 is the pin | `bun run check:bun` fails on another runtime | T2 |
+| AC10 | Postman cannot write to the DRP collection | `postman:push` without `POSTMAN_COLLECTION_UID` stops before any network call | T13 |
+| AC11 | SSO login asks ERP for client `ticketing` with the API callback | The authorize redirect has `client_id=ticketing` and `redirect_uri=http://localhost:4000/api/auth/sso/callback` by default; an ID token for audience `drp` is refused | T5 |
 
 ## Per position
 
 Hand-off order: ARC → BE / FE → ARC (records) → QA. Solo mode: one holder in every position.
-SA is `n/a`: discovery is the `## Discovery` section, on the user's instruction.
+SA is `n/a`: discovery is the `## Discovery` and `## Acceptance criteria` sections.
 
 | Position | Holder | Tasks | Done when | Hand-off to |
 |---|---|---|---|---|
-| ARC | Mikael | T1–T3, T13–T15 | Start bundle approved, `self-review ARC` row, contract SHA (T2). Records: living docs, skills, ADR 0011 `Accepted`, Postman | BE, FE (Mikael); after T15: QA (Mikael) |
-| BE | Mikael | T4–T7, T12 | `be` tasks in the ledger, affected tests and API type check green, security evidence | ARC (Mikael) |
-| FE | Mikael | T8–T11 | `fe` tasks in the ledger, affected tests, web type check, and web build green, security evidence | ARC (Mikael) |
-| QA | Mikael | T16–T19 | CODE review `APPROVED`, QA report PASS or `PENDING (user black box sign-off)`, no open high or medium finding | User (end stop) |
+| ARC | Mikael | T1–T3, T13–T15 | Start bundle approved, `self-review ARC` row, contract SHA (T2, then T12). Records: living docs, skills, ADR 0011 `Accepted`, Postman, branch CODE review `APPROVED` | BE, FE (Mikael); after T15: QA (Mikael) |
+| BE | Mikael | T0, T4, T5, T12, T6, T7 | `be` tasks in the ledger, affected tests and type check green, BE security evidence, BE CODE review `APPROVED` | ARC (Mikael) |
+| FE | Mikael | T8–T11 | `fe` tasks in the ledger, affected tests, type check, and web build green, FE security evidence, FE CODE review `APPROVED` | ARC (Mikael) |
+| QA | Mikael | T16–T19 | QA report PASS (every runnable row PASS; ERP rows `BLOCKED` with reason), no open high or medium finding, sign-off | User (end stop) |
 
 The full gate (`backend-verify`, `frontend-verify`) runs once on the final commit in
-`branch-finish` §2. It is not a task.
+`branch-finish` §2. It is not a task. T14 edits the skills, so T16–T19 and `branch-finish` run in
+a new session that loads the renamed skills (`AGENTS.md` → Skills, L013).
 
 ## Tasks
 
 | # | Track | Owner | Layer | Files | REQUIRED SKILL | Rules | Verification | Depends |
 |---|---|---|---|---|---|---|---|---|
-| T1 | contract | ARC | self-review | – | `feature-plan` | – | Ledger row `self-review ARC` before the start bundle: plan checklist, every hit group of `## Discovery` has a task | – |
-| T2 | contract | ARC | shared contract | `package.json`, `bun.lock`, `turbo.json`, `apps/api/package.json`, `apps/web/package.json`, `packages/shared/package.json`, `packages/shared/src/rbac/` (rename only), every file under `apps/`, `packages/`, `scripts/` that imports `@drp/*` or names `PERMISSIONS.DRP` or a `drp:` key, `scripts/__tests__/drp-scope.test.ts` → `ticketing-scope.test.ts` | `backend-auth`, `frontend-auth`, `backend-dev-flow` | H07, G12, G13, FD01, S08 | `bun test scripts/__tests__/ticketing-scope.test.ts` fails first on the new `@drp/` and `drp:` assertions, then passes; `bun run check:bun`; `bun install` (lockfile updated); `bun run --cwd packages/shared gate`; `bun run --cwd apps/api typecheck`; `bun run --cwd apps/web typecheck`; `bun run check:parity`. See N1 | T1 |
-| T3 | contract | ARC | hand-off | – | none (hand-off) | – | Contract SHA recorded in `Execution Context`; next BE and FE (Mikael) | T2 |
-| T4 | be | BE | module scaffold | delete `apps/api/src/modules/application/{fg-grouping,finished-goods,outlet,warehouse}/`, `apps/api/src/test/{fg-grouping,finished-goods,outlet,warehouse}/`, `apps/api/src/lib/erp-integration-client.ts`; edit `apps/api/src/modules/application/app.routes.ts`, `apps/api/src/config/env.ts` (`ERP_INTEGRATION_*`), `apps/api/.env.example`, `apps/api/src/test/integration/integration-auth.test.ts`, `apps/api/src/test/lib/logger.test.ts` | `backend-module`, `backend-testing` | A01, A08, S24, G13 | `bun run --cwd apps/api typecheck`; `NODE_ENV=test bun test --serial --timeout 60000 src/test/integration src/test/lib src/test/arch` from `apps/api`; `bun run --cwd apps/api check:conventions` | T3 |
-| T5 | be | BE | auth, jobs | `apps/api/src/config/env.ts` (`APP_NAME`, `REFRESH_COOKIE_NAME`, `ERP_OIDC_CLIENT_ID` defaults), `apps/api/src/config/queue.ts` (`BULL_PREFIX`), `apps/api/src/test/queues/job-schedule.test.ts`, `apps/api/src/test/test-environment.ts`, `apps/api/scripts/prisma-test-target.sh`, `apps/api/package.json` (`test:setup`), `apps/api/.env.example`, `.github/workflows/sop-gate.yml`, the API tests that assert these names | `backend-auth`, `backend-jobs`, `backend-testing` | S04, S20, G13 | The tests that assert the cookie name, the queue prefix, and the test-database guard fail first with the new names, then pass: `NODE_ENV=test bun test --serial --timeout 60000 src/test/queues src/test/auth src/test/test-environment*` from `apps/api` (needs `ticketing_test`, N2) | T4 |
-| T12 | be | BE | shared contract | delete `packages/shared/src/{fg-grouping,finished-goods,outlet,warehouse}/`; edit `packages/shared/src/rbac/permissions.ts`, `permission-dependencies.ts`, `permission-levels.ts` and their tests (remove the keys of the removed modules), `packages/shared/src/index.ts`, `packages/shared/src/enums.ts` when it holds their enums | `backend-auth`, `backend-module` | H06, H07, D06, S01 | `bun run --cwd packages/shared gate` (the permission tests list the kept keys only); `bun run --cwd apps/api typecheck`; `bun run --cwd apps/web typecheck`; `bun scripts/check-parity.ts --strict`. See N4 | T4, T11 |
-| T6 | be | BE | self-review | – | `backend-security-review` | – | `bun run --cwd apps/api typecheck` green; evidence `docs/reviews/2026-12-16-rename-drp-to-ticketing-be-security.md`; ledger row `self-review BE` | T5, T12 |
-| T7 | be | BE | hand-off | – | none (hand-off) | – | Commits on `<branch>` (inline, no track branch); next ARC (Mikael) for records | T6 |
-| T8 | fe | FE | route, ui | delete `apps/web/src/features/{fg-grouping,finished-goods,outlet,warehouse}/`, `apps/web/src/app/(application)/{fg-grouping,finished-goods,outlet,warehouse}/`, `apps/web/src/test/{fg-grouping,finished-goods,outlet,warehouse}/`; edit `apps/web/src/components/layout/sidebar.config.ts`, `apps/web/src/lib/detail-page.ts`, `apps/web/src/lib/list-page.ts`, `apps/web/src/shared/period-month-options.ts` (delete if no caller is left), `apps/web/src/routeTree.gen.ts` (generated), `apps/web/.env.example` (`VITE_GOOGLE_*_SHEET_URL`), `apps/web/src/test/layout/*`, `apps/web/src/test/components/table/data-table-grid.test.tsx`, `apps/web/src/test/integration-client/*` | `frontend-route`, `frontend-ui`, `frontend-testing` | FA01, FT02, FD01 | `bun run --cwd apps/web typecheck`; `bun run --cwd apps/web test:logic`; `bun run --cwd apps/web test:ui`; `bun run --cwd apps/web build` (routes changed) | T3 |
-| T9 | fe | FE | ui | `apps/web/src/lib/brand.ts` (`DEFAULT_BRAND_NAME = "Ticketing"`), the sidebar storage key, `apps/web/src/lib/ssr.ts` comment, other `DRP` UI strings and comments in `apps/web/src/`, `scripts/__tests__/ticketing-scope.test.ts` (brand assertion), the web tests that assert these names | `frontend-ui`, `frontend-testing` | FU01, FT03 | The brand assertion in `ticketing-scope.test.ts` and the sidebar storage test fail first, then pass; `bun run --cwd apps/web test:logic`; `bun run --cwd apps/web typecheck` | T8 |
-| T10 | fe | FE | self-review | – | `frontend-security-review` | – | `bun run --cwd apps/web typecheck` green; evidence `docs/reviews/2026-12-16-rename-drp-to-ticketing-fe-security.md`; ledger row `self-review FE` | T9 |
-| T11 | fe | FE | hand-off | – | none (hand-off) | – | Commits on `<branch>`; next BE (Mikael) for T12 | T10 |
-| T13 | docs | ARC | docs | `AGENTS.md`, `GEMINI.md`, `POLICY.md`, `docs/ai-development-flow.md`, `docs/conventions/`, `docs/testing/`, `docs/DESIGN.md`, `docs/team.md`, `docs/modules/README.md`, `docs/modules/navigation.md`, `docs/modules/auth/`, `docs/product-context.md` (Implementation Status), `docs/architecture/0011-ticketing-foundation.md` (`Accepted`), `docs/architecture/README.md`, `apps/api/README.md`, `apps/api/docs/`, `apps/web/README.md`, `apps/api/docs/postman/drp.postman_collection.json` → `ticketing.postman_collection.json` (removed module requests deleted) | `module-documentation` | – | `git grep -n -i drp -- <these paths>` lists only historical references named in N5; links resolve; `bun run --cwd apps/api postman:validate` | T7, T12 |
-| T14 | docs | ARC | docs | `.agents/` (134 files), `.claude/CLAUDE.md`, `.gemini/` | `lessons-learned`, `module-documentation` | – | `git grep -n -F "@drp/" -- .agents .claude .gemini`, the same with `drp:` and with `PERMISSIONS.DRP` → no hit; `bun run test:scripts`; the remaining `DRP` words are history only (N5) | T13 |
-| T15 | docs | ARC | hand-off | – | none (hand-off) | – | Records commit SHA; next QA (Mikael) | T14 |
-| T16 | qa | QA | black box | `docs/qa/2026-12-16-rename-drp-to-ticketing.md` → Black box | `frontend-testing`, `backend-testing` | – | BB rows: the removed API routes answer 404; the removed screens are not in the sidebar or the route tree; the kept screens open; login redirects to ERP with client id `ticketing`. A row that needs an ERP session is `PENDING (user black box sign-off)` until the ERP client exists (N6) | T15 |
-| T17 | qa | QA | white box | `docs/qa/2026-12-16-rename-drp-to-ticketing.md` → White box, Security review | `backend-security-review`, `frontend-security-review`, `backend-code-review`, `frontend-code-review` | – | WB rows for each ADR 0011 decision with `path:line` and its test; both security evidence files PASS; CODE review by codex `APPROVED` | T15 |
+| T1 | contract | ARC | self-review | – | `feature-plan` | – | Ledger row `self-review ARC` before the start bundle | – |
+| T0 | be | BE | tests | no tracked file: `apps/api/.env`, `apps/api/.env.test` (gitignored), databases `ticketing` and `ticketing_test`, own `REDIS_DB` for development and test, own `PASETO_LOCAL_KEY` | `backend-testing`, `backend-database` | S04 | Ask the user before `createdb` (N2). From `apps/api`: `bunx prisma migrate deploy` and `migrate status` on both databases; `bun run test` (baseline: kept-module suites green, result recorded); `bun run --cwd apps/web test:logic`; `bun run --cwd apps/web test:ui`; `bun run --cwd packages/shared gate`. Values recorded in `Environment per track` | T1 |
+| T2 | contract | ARC | shared contract | `package.json` (`name`, `packageManager` → `bun@1.4.5`), `bun.lock`, `turbo.json`, `apps/api/package.json` (`name`, deps, `test:setup` fallback `ticketing_test`), `apps/web/package.json`, `packages/shared/package.json`, `packages/shared/src/rbac/` (group `drp` → `ticketing`, keys `drp:` → `ticketing:`, tests), every `.ts`/`.tsx` file in `apps/`, `packages/`, `scripts/` with `@drp/`, `PERMISSIONS.drp`, or a `"drp:` key, `scripts/__tests__/drp-scope.test.ts` → `ticketing-scope.test.ts` (brand assertion removed, N1) | `backend-auth`, `frontend-auth`, `backend-dev-flow` | H07, G12, G13, FD01, S08 | `bun test scripts/__tests__/ticketing-scope.test.ts` fails first (new `@drp/` and `"drp:` assertions), then passes; `bun run check:bun`; `bun install`, then `bun install --frozen-lockfile`; `bun run --cwd packages/shared gate`; `bun run typecheck` (Turbo, API build first); `bun run check:parity`; `bun run test:scripts` | T0 |
+| T3 | contract | ARC | hand-off | – | none (hand-off) | – | Contract SHA of T2 in `Execution Context`; next BE and FE (Mikael) | T2 |
+| T4 | be | BE | module scaffold | delete `apps/api/src/modules/application/{fg-grouping,finished-goods,outlet,warehouse}/`, `apps/api/src/test/{fg-grouping,finished-goods,outlet,warehouse}/`, `apps/api/src/lib/erp-integration-client.ts`; edit `apps/api/src/modules/application/app.routes.ts`, `apps/api/src/config/env.ts` (`ERP_INTEGRATION_*` only), `apps/api/.env.example` (`ERP_INTEGRATION_*` only), `apps/api/src/test/integration/integration-auth.test.ts`, `apps/api/src/test/lib/logger.test.ts`; new `apps/api/src/test/app/removed-routes.test.ts` | `backend-module`, `backend-testing` | A01, A08, S24, G13 | `removed-routes.test.ts` fails first (the routes answer 200 with a valid token), then passes: 404 with a valid session, 401 anonymous (AC5). `bun run typecheck`; from `apps/api`: `NODE_ENV=test bun test --serial --timeout 60000 src/test/app src/test/integration src/test/lib src/test/arch`; `bun run --cwd apps/api check:conventions` | T3 |
+| T5 | be | BE | auth, jobs | `apps/api/src/config/env.ts` (defaults: `APP_NAME`, `REFRESH_COOKIE_NAME`, `ERP_OIDC_CLIENT_ID`, `ERP_OIDC_REDIRECT_URI` → `:4000`), `apps/api/src/modules/auth/sso/sso.controller.ts` (`TICKETING-SSO-LOGIN`), `apps/api/src/config/queue.ts` (`BULL_PREFIX`), `apps/api/src/test/test-environment.ts` and `test-environment.test.ts` (guard accepts only `ticketing…_test`), `apps/api/scripts/prisma-test-target.sh`, `apps/api/.env.example` (own `REDIS_DB` values, `PASETO_LOCAL_KEY` note), `.github/workflows/sop-gate.yml` (user and databases `ticketing`), `apps/api/src/test/lib/env.defaults.test.ts`, `apps/api/src/test/queues/job-schedule.test.ts`, `apps/api/src/test/auth/**`, `apps/api/src/test/middleware/**` assertions of these names, a 403 test for a `drp:` key | `backend-auth`, `backend-jobs`, `backend-testing` | S04, S15, S20, J01, G13 | Literal default tests fail first, then pass: cookie names, `APP_NAME`, client id, redirect URI; guard refuses `drp_test` and `other_test`; a token with `drp:activity-log:read` gets 403; authorize redirect has `client_id=ticketing`; ID token audience `drp` refused (AC3, AC4, AC11). From `apps/api`: `NODE_ENV=test bun test --serial --timeout 60000 src/test/auth src/test/middleware src/test/queues src/test/lib src/test/test-environment.test.ts`; `bun run test:setup`; `bun run test:migration`; `bun run check:workflow` | T4 |
+| T12 | be | BE | shared contract | delete `packages/shared/src/{fg-grouping,finished-goods,outlet,warehouse}/`; edit `packages/shared/src/rbac/{permissions,permission-dependencies,permission-levels}.ts` and their tests (keys of the removed modules out), `packages/shared/src/index.ts`, `packages/shared/src/enums.ts` when it holds their enums; new manifest builder `packages/shared/src/rbac/sso-manifest.ts` with `sso-manifest.test.ts`, a `manifest` script in `packages/shared/package.json`, generated `docs/integration/ticketing-permissions.json` | `backend-auth`, `backend-module` | H06, H07, D06, S01 | `sso-manifest.test.ts` fails first: the builder output equals the catalog, levels, and dependencies; `app` is `ticketing`; no `sso:` key; ERP limits hold (AC3). `bun run --cwd packages/shared manifest` and `git diff --exit-code docs/integration/` after a second run; `bun run --cwd packages/shared gate`; `bun run typecheck`; `bun scripts/check-parity.ts --strict`. This commit is the final contract SHA (N4) | T4, T8 |
+| T6 | be | BE | self-review | – | `backend-security-review` | – | `bun run typecheck` green; evidence `docs/reviews/2026-12-16-rename-drp-to-ticketing-be-security.md`; ledger row `self-review BE` | T5, T12 |
+| T7 | be | BE | hand-off | – | none (hand-off) | – | CODE review of the `be` commits by codex `APPROVED` (`docs/reviews/2026-12-16-rename-drp-to-ticketing-code-be-r<n>.md`); next ARC (Mikael) | T6 |
+| T8 | fe | FE | route, ui | delete `apps/web/src/features/{fg-grouping,finished-goods,outlet,warehouse}/`, `apps/web/src/app/(application)/{fg-grouping,finished-goods,outlet,warehouse}/`, `apps/web/src/test/{fg-grouping,finished-goods,outlet,warehouse}/`; edit `apps/web/src/components/layout/sidebar.config.ts`, `apps/web/src/routeTree.gen.ts` (generated), `apps/web/.env.example` (`VITE_GOOGLE_*_SHEET_URL`), `apps/web/src/test/layout/*`, `apps/web/src/test/components/table/data-table-grid.test.tsx`, `apps/web/src/test/integration-client/*` | `frontend-route`, `frontend-ui`, `frontend-testing` | FA01, FT02, FD01 | The sidebar and route tests that list the removed modules change first and fail, then pass (AC6). `bun run typecheck`; `bun run --cwd apps/web test:logic`; `bun run --cwd apps/web test:ui`; `bun run --cwd apps/web build` | T3 |
+| T9 | fe | FE | ui | `apps/web/src/lib/brand.ts`, new `apps/web/src/test/lib/brand.test.ts`, `apps/web/public/manifest.json`, `apps/web/public/print-host.html` (`ticketing-print:`), `apps/web/src/app/(application)/route.tsx` (sidebar key), `apps/web/src/features/auth/auth.sso.ts` (`ticketing.sso.attempts`), `apps/web/src/lib/ssr.ts` comment, other `DRP` UI strings and comments in `apps/web/src/`, `apps/web/src/test/layout/topbar.test.tsx`, `apps/web/src/test/auth/auth.bootstrap.test.ts` | `frontend-ui`, `frontend-testing` | FU01, FT03 | `brand.test.ts`, `auth.bootstrap.test.ts`, and `topbar.test.tsx` fail first with the new names, then pass (AC8): `bun run --cwd apps/web test:logic`; `bun run --cwd apps/web test:ui`; `bun run typecheck` | T8 |
+| T10 | fe | FE | self-review | – | `frontend-security-review` | – | `bun run typecheck` green; evidence `docs/reviews/2026-12-16-rename-drp-to-ticketing-fe-security.md`; ledger row `self-review FE` | T9, T12 |
+| T11 | fe | FE | hand-off | – | none (hand-off) | – | CODE review of the `fe` commits by codex `APPROVED` (`docs/reviews/2026-12-16-rename-drp-to-ticketing-code-fe-r<n>.md`); next ARC (Mikael) | T10 |
+| T13 | docs | ARC | docs | `AGENTS.md`, `GEMINI.md`, `POLICY.md`, `docs/ai-development-flow.md`, `docs/conventions/`, `docs/testing/`, `docs/DESIGN.md`, `docs/team.md`, `docs/modules/README.md`, `docs/modules/navigation.md`, `docs/modules/auth/` (`flow.md` → Configuration lists the ERP client values, AC11), `docs/product-context.md`, `docs/architecture/0011-ticketing-foundation.md` (`Accepted`), `docs/architecture/README.md`, `apps/api/README.md`, `apps/api/docs/`, `apps/web/README.md`, `apps/api/docs/postman/drp.postman_collection.json` → `ticketing.postman_collection.json` (removed requests out), `apps/api/scripts/sync-postman.ts` (file name; no default UID; push requires `POSTMAN_COLLECTION_UID`) | `module-documentation` | – | `bun run --cwd apps/api postman:validate`; `env -u POSTMAN_COLLECTION_UID bun run --cwd apps/api postman:push` exits non-zero before a network call (AC10); `git grep -n -i drp` on these paths lists only N5 history; links resolve | T7, T11 |
+| T14 | docs | ARC | docs | `.agents/` (134 files), `.claude/CLAUDE.md`, `.gemini/` | `module-documentation`, `lessons-learned` | – | `git grep -n -F '@drp/' -- .agents .claude .gemini`, the same with `drp:`, `PERMISSIONS.drp`, and `drp-print` → no hit; `bun run test:scripts` | T13 |
+| T15 | docs | ARC | hand-off | – | none (hand-off) | – | AC1: `git grep -n -i drp` lists only N5 paths. Branch CODE review by codex `APPROVED` (`docs/reviews/2026-12-16-rename-drp-to-ticketing-code-branch-r<n>.md`). Next QA (Mikael) in a new session | T14 |
+| T16 | qa | QA | black box | `docs/qa/2026-12-16-rename-drp-to-ticketing.md` → Black box | `frontend-testing`, `backend-testing` | – | One BB row per AC. AC5 with a valid session and anonymous. Rows that need an ERP login are `BLOCKED (ERP client ticketing not registered)` with the reason (N6) | T15 |
+| T17 | qa | QA | white box | `docs/qa/2026-12-16-rename-drp-to-ticketing.md` → White box, Security review | `backend-security-review`, `frontend-security-review`, `backend-code-review`, `frontend-code-review` | – | One WB row per ADR 0011 decision with `path:line` and its test; both security evidence files PASS; the three CODE reviews `APPROVED` | T15 |
 | T18 | qa | QA | self-review | – | none (QA checklist: docs/qa/README.md) | – | Ledger row `self-review QA` | T16, T17 |
-| T19 | qa | QA | hand-off | `docs/qa/2026-12-16-rename-drp-to-ticketing.md` → Sign-off | none (hand-off) | – | QA sign-off, then `branch-finish`, end stop (stop before push) | T18 |
+| T19 | qa | QA | hand-off | `docs/qa/2026-12-16-rename-drp-to-ticketing.md` → Sign-off | none (hand-off) | – | Sign-off only when every runnable row is PASS; then `branch-finish`, end stop (stop before push) | T18 |
 
 Notes:
-- N1: T2 is a pure rename. It changes names only, never behavior, so every caller fix in
-  `apps/api` and `apps/web` belongs to T2 (solo mode, `feature-plan` → Ownership rules). It uses
-  one scripted replacement of the exact tokens `@drp/`, `PERMISSIONS.DRP`, `drp:`, and the root
-  package name, then `bun install`. No hand edits beyond what the type check flags.
-- N2: The API tests need PostgreSQL databases `ticketing` and `ticketing_test` and a Redis
-  `REDIS_DB` for tests. T5 asks the user before it creates them (`createdb` asks). Until they
-  exist, a test step reports `BLOCKED (no test database)`, never PASS.
-- N3: `unit-price`, `decimal`, `ambiguous-number`, and `sanitize-number` in
-  `packages/shared/src/lib/` had no caller before this change. AGENTS.md guideline 6: mention,
-  do not delete. `list-query.ts` stays for the ticket list (ADR 0011 item 6).
+- N1: T2 changes names only. Its scripted replacement covers these exact tokens: `@drp/`,
+  the catalog group `drp:` inside `CATALOG`, `PERMISSIONS.drp`, the `"drp:` key strings,
+  `module: "drp"` in the catalog tests, the root package name, and `packageManager`. It runs
+  `bun install` after the replacement. T2 changes no runtime value (cookies, prefix, brand). The
+  scope test checks only `.ts`, `.tsx`, and `package.json` files for `@drp/` and `"drp:`; it
+  keeps the `@erp/` check and its self-match guard.
+- N2: T0 asks the user before it runs `createdb` and before it writes `.env` and `.env.test`. It
+  picks Redis database indexes that DRP does not use and generates a new `PASETO_LOCAL_KEY`.
+  Without these, every API test step reports `BLOCKED (no test database)`, never PASS.
+- N3: These files had no caller before this change; AGENTS.md guideline 6 says mention, not
+  delete: `apps/web/src/shared/period-month-options.ts`, and
+  `packages/shared/src/lib/{unit-price,decimal,ambiguous-number,sanitize-number}.ts`.
 - N4: Deletion order is consumers first: `be` (T4) and `fe` (T8) remove the callers, then T12
-  removes the shared schemas and keys. This reverses "contract first", which is for additions;
-  it keeps every commit type-clean.
-- N5: Historical records keep `DRP`: ADRs 0001–0010, the lessons index rows, and the words
-  "DRP foundation" or "copied from DRP" where they describe the origin. Every other hit is a
-  name to change.
+  removes the shared schemas and keys. "Contract first" is for additions. T12 is a contract
+  re-lock: its commit replaces the T2 SHA as the final `Contract SHA`.
+- N5: Historical records keep `DRP`: ADRs 0001–0010, the lessons index rows, the review records,
+  the migration folder `20261117090000_drp_baseline` and `drp-baseline.test.ts`, and the words
+  "DRP foundation" or "copied from DRP" where they describe the origin.
 - N6: Login needs the ERP `IntegrationClient` `ticketing` and its secret. Until the ERP admin
-  registers it, QA checks the redirect URL only, not a full session.
+  registers it, QA checks the authorize redirect, not a full session.
 
 ## Ownership
 
 | Track | Owner | Worktree / branch | May write | Must not write |
 |---|---|---|---|---|
-| contract | Claude (this session) | `refactor/rename-drp-to-ticketing` | T2 files: package manifests, `bun.lock`, `turbo.json`, `packages/shared/src/rbac/`, import specifiers and permission names in `apps/`, `packages/`, `scripts/` (rename only) | deletions; runtime name values |
-| be | Claude (this session) | same branch, after T3 | `apps/api/` (T4, T5), `.github/workflows/sop-gate.yml`, `packages/shared/src/` (T12, after T11) | `apps/web/`, `docs/`, `.agents/` |
-| fe | Claude (this session) | same branch, after T3 | `apps/web/` (T8, T9), `apps/web/src/routeTree.gen.ts`, `scripts/__tests__/ticketing-scope.test.ts` brand assertion (T9) | `apps/api/`, `packages/`, `docs/`, `.agents/` |
-| docs | plan owner (ARC) | same branch, after T7 and T12 | T13 and T14 paths, the plan's ledger | `apps/*/src/`, `packages/` |
-| qa | QA (Mikael) | same branch, after T15 | `docs/qa/2026-12-16-rename-drp-to-ticketing.md`, its review records, the plan's ledger | `apps/`, `packages/`, `docs/modules/` |
+| contract | Claude (this session) | `refactor/rename-drp-to-ticketing` | T2 files (names only) | deletions, runtime values, `docs/` |
+| be | Claude (this session) | same branch | T0 (untracked env only), T4, T5, T12 files; `.github/workflows/sop-gate.yml`; `docs/integration/ticketing-permissions.json`; its own evidence and CODE review files in `docs/reviews/` | `apps/web/`, other `docs/`, `.agents/` |
+| fe | Claude (this session) | same branch | T8, T9 files; `apps/web/src/routeTree.gen.ts`; its own evidence and CODE review files in `docs/reviews/` | `apps/api/`, `packages/`, other `docs/`, `.agents/`, `scripts/` |
+| docs | plan owner (ARC) | same branch, after T7 and T11 | T13 and T14 files, `apps/api/scripts/sync-postman.ts`, the plan and its ledger, the branch review files | `apps/*/src/`, `packages/` |
+| qa | QA (Mikael), new session | same branch, after T15 | `docs/qa/2026-12-16-rename-drp-to-ticketing.md`, its review records, the plan's ledger | `apps/`, `packages/`, `docs/modules/` |
 
-The tracks run one after another in one session (inline), so no two tracks edit a file at the
-same time. T9 edits the scope test that T2 renamed; T2 is committed before T9 starts.
+One session runs the tracks one after another, so no two tracks edit a file at the same time.
+Each shared file still has one writing task: `scripts/__tests__/ticketing-scope.test.ts` (T2),
+`apps/api/package.json` (T2), `apps/api/src/config/env.ts` (T4 removes `ERP_INTEGRATION_*`, then
+T5 changes defaults: both `be`, in order).
 
 ## Execution Context
 
@@ -122,23 +150,25 @@ same time. T9 edits the scope test that T2 renamed; T2 is committed before T9 st
 - Transport: `inline`
 - Orchestrator: `none`
 - Doc author: `claude:claude-opus-5-5`
-- Doc reviewer: `codex:default, effort high` (one combined DESIGN+PLAN review, user instruction 2026-12-16)
+- Doc reviewer: `codex:gpt-6.2-astra (codex default), effort high` (one combined DESIGN+PLAN review, user instruction 2026-12-16)
 - Main executor (contract, or the only track; solo: may also run `be`): `claude:claude-opus-5-5 (this session)` (user choice 2026-12-16)
 - Parallel executors: `be = claude:claude-opus-5-5 (this session); fe = claude:claude-opus-5-5 (this session)` (user choice: inline, this session runs every track)
-- Code reviewer: `codex:default, effort high`
+- Code reviewer: `codex:gpt-6.2-astra (codex default), effort high`
 - Review cap: `5`
 - Finish: `stop before push`
 - GitHub tracking: `no` (no GitHub remote; `origin` is the local bare repo `../.remotes/ticketing.git`)
 - Team mode: `solo`
 - Positions: `SA=n/a (discovery in this plan, user instruction); ARC=Mikael; BE=Mikael; FE=Mikael; QA=Mikael`
 - QA report: `docs/qa/2026-12-16-rename-drp-to-ticketing.md`
-- Contract SHA: `PENDING`
+- Contract SHA: `PENDING` (T2, then the final SHA of T12)
 - Fork SHA: `n/a` (inline, one branch)
 - Base commit: `e0478a1`
-- Environment per track: `PENDING` (N2)
+- Environment per track: `PENDING` (T0 fills it, N2)
 
 ## Ledger
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
-| self-review ARC | – | claude:claude-opus-5-5 | e0478a1 → (this commit) | plan checklist (`feature-plan` → Checklist) | 0 | Every task has Owner, REQUIRED SKILL, Rules or `–`, Verification. Groups in hand-off order; each ends with self-review and hand-off. SA `n/a` by user instruction. QA report path set. Every Discovery row maps to a task. One writer per path (inline, sequential). No pasted code |
+| self-review ARC | – | claude:claude-opus-5-5 | e0478a1 → 131af90 | plan checklist (`feature-plan` → Checklist) | 0 | First version checked; superseded by the r1 revision row below |
+| review PLAN r1 | – | codex:gpt-6.2-astra high | a78fe35 | `codex exec -s read-only` | 0 | REVISE, 23 findings (6 high); all accepted: `docs/reviews/2026-12-16-rename-drp-to-ticketing-plan-r1.md` |
+| self-review ARC | – | claude:claude-opus-5-5 | a78fe35 → (this commit) | plan checklist after r1 | 0 | Every task has Owner, REQUIRED SKILL, Rules or `–`, Verification; groups in hand-off order with self-review and hand-off rows; every AC maps to a task; one writing task per shared file; QA in a new session after the skill edit |

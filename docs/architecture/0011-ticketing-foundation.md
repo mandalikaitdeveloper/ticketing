@@ -1,8 +1,9 @@
 # 0011 Ticketing foundation (rename from the DRP foundation)
 
 Status: Proposed (2026-12-16, branch `refactor/rename-drp-to-ticketing`). Supersedes the naming
-parts of 0007 (package scope, permission prefix, cookie name, client id). The ERP SSO model of
-0007 stays.
+parts of 0007 (package scope, permission prefix, cookie names, client id) and its statement that a
+new permission key needs an ERP release: ERP now takes the keys from a manifest file (ERP ADR 0006,
+items 10–13). The ERP SSO login model of 0007 stays.
 
 ## Context
 
@@ -19,22 +20,35 @@ and 10). The client code of Ticketing is `ticketing`.
 
 1. Package scope: `@drp/shared`, `@drp/api`, `@drp/web` → `@ticketing/shared`,
    `@ticketing/api`, `@ticketing/web`. Root package `drp` → `ticketing`.
-2. Permission keys: prefix `drp:` → `ticketing:`, registry namespace `PERMISSIONS.DRP` →
-   `PERMISSIONS.TICKETING`. The keys of the four removed modules are deleted.
-3. Runtime names: SSO client id `ticketing`, refresh cookie `TICKETING-REFRESH-TOKEN`, BullMQ
-   key prefix `ticketing` (amends 0009), `APP_NAME` default `Ticketing`, brand fallback
-   `Ticketing` (amends 0004), sidebar storage key `ticketing.sidebar.collapsed`.
+2. Permission keys: prefix `drp:` → `ticketing:`; catalog group and property access
+   `PERMISSIONS.drp` → `PERMISSIONS.ticketing`. The keys of the four removed modules are deleted.
+   Ticketing produces the ERP permission manifest (`format: 1`, `app: "ticketing"`) from the
+   catalog, the levels, and the dependencies in `packages/shared/src/rbac/`, as the file
+   `docs/integration/ticketing-permissions.json`. The file never lists `sso:ticketing:access`;
+   ERP sets that key itself.
+3. Runtime names: SSO client id `ticketing`, refresh cookie `TICKETING-REFRESH-TOKEN`, SSO login
+   cookie `TICKETING-SSO-LOGIN`, BullMQ key prefix `ticketing` (amends 0009), `APP_NAME` default
+   `Ticketing`, brand fallback and web app manifest name `Ticketing` (amends 0004), browser storage
+   keys `ticketing.sidebar.collapsed` and `ticketing.sso.attempts`, print channel `ticketing-print:`.
+   The default `ERP_OIDC_REDIRECT_URI` is the API origin (`http://localhost:4000/api/auth/sso/callback`).
 4. Databases: `ticketing` (development), `ticketing_test` (test), `ticketing_shadow`; CI user
-   `ticketing`. The test-environment guard accepts only `ticketing…_test` names.
+   `ticketing`. The test-environment guard (`assertTestEnvironment`, which the test preload calls
+   before it resets tables and Redis) accepts only `ticketing…_test` names. The migration
+   `20261117090000_drp_baseline` keeps its name: it is the applied identity of the baseline.
 5. Removed: the four DRP business modules in `packages/shared`, `apps/api`, and `apps/web`;
    `apps/api/src/lib/erp-integration-client.ts` and the `ERP_INTEGRATION_*` environment
    variables, which only those modules used.
 6. Kept: the foundation modules `auth` (SSO), `me`, `activity-log`, `integration-client`, and
-   `dashboard`; the integration API auth; `packages/shared/src/lib/list-query.ts`, because the
-   ticket list needs a paged list query.
+   `dashboard`; the integration API auth; the list and detail primitives that lose their callers
+   (`packages/shared/src/lib/list-query.ts`, `apps/web/src/lib/list-page.ts`,
+   `apps/web/src/lib/detail-page.ts`), because the ticket screens need them.
 7. Bun pin: `bun@1.4.5`, the version of ERP-FLAMBOYAN.
-8. Historical records (ADRs 0001–0010, the lessons index) keep their DRP wording. Living docs,
-   skills, and agent docs use the new names.
+8. Historical records (ADRs 0001–0010, the lessons index, review records, the baseline
+   migration name) keep their DRP wording. Living docs, skills, and agent docs use the new names.
+9. Isolation from DRP on one host: Ticketing uses its own Redis database index (development and
+   test) and its own `PASETO_LOCAL_KEY`. Keys without the BullMQ prefix
+   (`session:active:<id>`, `integration:auth-registry:<gen>`) are isolated by the index, because
+   BullMQ refuses an ioredis `keyPrefix`.
 
 ```mermaid
 flowchart LR
@@ -66,9 +80,12 @@ Removed in this change (no edge remains): `fg-grouping`, `finished-goods`, `outl
 
 ## Consequences
 
-- A Ticketing session needs an ERP `IntegrationClient` with the code `ticketing`, its redirect
-  URI, and a permission manifest with the `ticketing:` keys. The ERP admin does this; no ERP
-  code changes.
+- A Ticketing session needs an ERP `IntegrationClient` with the code `ticketing` and its
+  redirect, post-logout, launch, and back-channel URLs (`docs/modules/auth/flow.md` →
+  Configuration). The ERP admin creates it and uploads the Ticketing manifest file. No ERP code
+  changes.
+- Two satellite apps on one host never share a cookie name, a Redis database index, or a PASETO
+  key.
 - A DRP session cookie, a DRP Redis key, or a DRP database never works with Ticketing. No data
   moves: Ticketing starts with empty databases.
 - Skills and docs that named `@drp/*` now name `@ticketing/*`. ADRs 0001–0010 still say DRP;
