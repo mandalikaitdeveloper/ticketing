@@ -166,5 +166,6 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | review DESIGN r1 | – | codex:gpt-6-luna low | d154e02 | codex exec -s read-only | 0 | REVISE, 3 high 2 medium 1 low: 5 accepted, F3 rejected; fixed in c5eaf17 |
 | review DESIGN r2 | – | codex:gpt-6-luna low | 8b45f58 | codex exec -s read-only | 0 | REVISE, F3 repeated; rejected with a writers table in a353c54 |
 | review DESIGN r3 | – | codex:gpt-6-luna low | a849194 | codex exec -s read-only | 0 | APPROVED, no finding |
-| plan | – | claude:claude-sonnet-5-5 | b5943c3 → plan commit | check:workflow; design-board render | 0 | 41 tasks (T1–T41), notes N1–N14; board `.design-board/assignment.html` |
-| self-review ARC | – | claude:claude-sonnet-5-5 | b5943c3 → plan commit | feature-plan checklist | 0 | pass, 12 of 12 items; every AC of AC1 to AC71 maps to a Verification (L007); L024, L055, L062, L085, L091, L103, L105, L111, L115, L120, L121, L137, L148, L161 checked; broken callers listed in N2 |
+| plan | – | claude:claude-sonnet-5-5 | b5943c3 → 6354451 | check:workflow; design-board render | 0 | 41 tasks (T1–T41), notes N1–N14; board `.design-board/assignment.html` |
+| self-review ARC | – | claude:claude-sonnet-5-5 | b5943c3 → 6354451 | feature-plan checklist | 0 | pass, 12 of 12 items; every AC of AC1 to AC71 maps to a Verification (L007); L024, L055, L062, L085, L091, L103, L105, L111, L115, L120, L121, L137, L148, L161 checked; broken callers listed in N2 |
+| settings path | – | claude:claude-sonnet-5-5 | 6354451 → 2392b80 | check:workflow | 0 | ui.md and README: settings screen at `/ticket/target-default` (plan N10, parity) |
