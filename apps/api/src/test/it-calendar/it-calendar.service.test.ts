@@ -266,15 +266,13 @@ describe("listEntries: the cap (BR21, AB8)", () => {
     }, 60_000);
 });
 
-describe("listEntries: the work bound of the candidate query (CODE review r1 F2)", () => {
-    test("a ticket cannot start before it exists, so a ticket created after the window is no candidate", async () => {
-        const ticket = await insertCalendarTicket(rina, category, { title: "late-created", status: "in_progress", assignee: s1, started_at: wib("2027-01-05T09:00:00"), target_at: wib("2027-01-20T17:00:00") });
+describe("listEntries: no assumption about created_at (CODE review r2 F1)", () => {
+    test("a ticket whose history precedes its created_at (a backfill) still shows: no constraint orders the two", async () => {
+        const ticket = await insertCalendarTicket(rina, category, { title: "backfilled", status: "in_progress", assignee: s1, started_at: wib("2027-01-05T09:00:00"), target_at: wib("2027-01-20T17:00:00") });
 
         await prisma.ticket.update({ where: { number: ticket.number }, data: { created_at: wib("2027-02-10T09:00:00") } });
-        expect(titles(await listEntries(a1.sub, "it_admin", query(), NOW))).toEqual([]);
 
-        await prisma.ticket.update({ where: { number: ticket.number }, data: { created_at: wib("2027-01-01T09:00:00") } });
-        expect(titles(await listEntries(a1.sub, "it_admin", query(), NOW))).toEqual(["late-created"]);
+        expect(titles(await listEntries(a1.sub, "it_admin", query(), NOW))).toEqual(["backfilled"]);
     });
 
     test("a ticket created before the window and resolved inside it still shows (the bound does not cut a long bar)", async () => {
@@ -300,6 +298,22 @@ describe("listItStaff: the ceiling (CODE review r1 F1, BR11)", () => {
 
         expect(result.items.filter((item) => item.name.startsWith("Bulk "))).toHaveLength(201);
     });
+
+    test("exactly 1 000 IT Staff are all listed and no warning is logged", async () => {
+        // The persons of `beforeEach` (S1, S2) already hold the key, so the bulk fills the table up to exactly 1 000 holders.
+        await bulkStaff(1000 - (await prisma.person.count({ where: { holds_it_staff_key: true } })));
+        expect(await prisma.person.count({ where: { holds_it_staff_key: true } })).toBe(1000);
+        const warn = spyOn(logger, "warn").mockImplementation(() => logger);
+
+        try {
+            const result = await listItStaff(rina.sub);
+
+            expect(result.items).toHaveLength(1000);
+            expect(warn).not.toHaveBeenCalled();
+        } finally {
+            warn.mockRestore();
+        }
+    }, 60_000);
 
     test("at the ceiling of 1 000 the list is cut and a warning is logged, never a silent cut", async () => {
         await bulkStaff(1001);

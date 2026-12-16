@@ -91,9 +91,10 @@ export function candidateQuery(input: CandidateInput): Prisma.Sql {
     const shown: Prisma.Sql[] = [];
     if (open.length > 0) shown.push(Prisma.sql`t.status::text IN (${Prisma.join(open)})`);
     if (done.length > 0) shown.push(Prisma.sql`(t.status::text IN (${Prisma.join(done)}) AND t.resolved_at IS NOT NULL AND t.resolved_at >= ${input.from_start})`);
-    // A ticket cannot start before it exists, so `created_at` is a lower bound of the bar start. It limits the history lookups to the
-    // tickets that were alive in the window, whatever the age of the window (API4:2023, CODE review r1 F2).
-    const filters: Prisma.Sql[] = [Prisma.sql`t.created_at < ${input.to_end}`, Prisma.sql`(${Prisma.join(shown, " OR ")})`];
+    // No bound on `created_at`: no constraint orders it before the history rows, so a bound could hide a backfilled ticket (CODE review r2 F1).
+    // The work follows the tickets resolved since `from` plus the open ones: about 24 ms at 10 000 tickets (N7), and a new index is a
+    // migration through `ARC` when the plan passes the threshold (data.md → Data rules).
+    const filters: Prisma.Sql[] = [Prisma.sql`(${Prisma.join(shown, " OR ")})`];
     if (input.staff_id !== undefined) filters.push(Prisma.sql`t.assignee_id = ${input.staff_id}`);
     if (input.type !== undefined) filters.push(Prisma.sql`t.type::text = ${input.type}`);
     if (input.requester_id !== undefined) filters.push(Prisma.sql`t.requester_id = ${input.requester_id}`);
