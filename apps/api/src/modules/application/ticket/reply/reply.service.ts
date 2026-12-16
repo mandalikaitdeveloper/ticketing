@@ -1,7 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import type { TicketStatusDTO } from "@ticketing/shared/enums";
+import type { ResponseTicketAttachmentDTO } from "@ticketing/shared/ticket/ticket.schema";
 import prisma from "../../../../config/prisma.js";
-import { ConflictError } from "../../../../lib/errors.js";
+import { ConflictError, NotFoundError } from "../../../../lib/errors.js";
 import { decideReplay } from "../../../../lib/idempotency.js";
 import { isPrismaUniqueErrorOn } from "../../../../lib/prisma-errors.js";
 import { GetPagination } from "../../../../lib/utils/pagination.js";
@@ -12,7 +13,8 @@ import {
 import { TX_OPTIONS, requirePerson, staleVersion, ticketNotFound } from "../ticket.service.js";
 import { allowedActions, replyRequestHash, transition } from "../ticket.utils.js";
 import type {
-    QueryTicketReplyDTO, RequestTicketReplyDTO, ResponseTicketReplyCreateDTO, ResponseTicketReplyDTO, ResponseTicketReplyListDTO,
+    QueryTicketReplyDTO, RequestTicketAttachmentDeleteDTO, RequestTicketReplyDeleteDTO, RequestTicketReplyDTO,
+    ResponseTicketReplyCreateDTO, ResponseTicketReplyDTO, ResponseTicketReplyListDTO,
 } from "./reply.schema.js";
 
 /**
@@ -75,12 +77,104 @@ function applyReplayRule(stored: StoredReply | null, hash: string, number: numbe
     return { replay: { ...toReplyItem(stored, personId, status), replayed: true } };
 }
 
-/** The ticket row of the caller, locked for the write. No row, or a ticket of another person: 404 (D04, D14). */
-async function lockOwnTicket(tx: Prisma.TransactionClient, number: number, requesterId: string): Promise<{ version: number; status: TicketStatusDTO }> {
+/**
+ * The ticket row of the caller, locked for the write. No row, or a ticket of another person: 404 (D04, D14).
+ * A route that names an item gives the 404 code of the item, so the body never says which cause holds (flow.md → Access).
+ */
+async function lockOwnTicket(
+    tx: Prisma.TransactionClient, number: number, requesterId: string, notFound: () => NotFoundError = ticketNotFound,
+): Promise<{ version: number; status: TicketStatusDTO }> {
     const [locked] = await tx.$queryRaw<{ version: number; status: TicketStatusDTO }[]>`
         SELECT version, status::text AS status FROM tickets WHERE number = ${number} AND requester_id = ${requesterId} FOR UPDATE`;
-    if (!locked) throw ticketNotFound();
+    if (!locked) throw notFound();
     return locked;
+}
+
+const replyNotFound = () => new NotFoundError("Balasan tidak ditemukan", "REPLY_NOT_FOUND");
+const attachmentNotFound = () => new NotFoundError("Lampiran tidak ditemukan", "ATTACHMENT_NOT_FOUND");
+
+type DeleteOutcome<T> = { item: T; keys: string[]; changed: boolean };
+
+/**
+ * Delete an own reply and its live files (flow.md → Delete, BR26, BR28). One transaction with the ticket row locked.
+ * Order: scope and ownership (404 `REPLY_NOT_FOUND` for every cause), the version, the validator, then the write.
+ * A reply that is already deleted gives 200 and no write (A12). The mark is one guarded update (`deleted_at IS NULL`).
+ * The objects go after the commit. `changed` tells the controller to write the activity log.
+ */
+export async function deleteReply(
+    sub: string, number: number, replyId: string, body: RequestTicketReplyDeleteDTO,
+): Promise<{ reply: ResponseTicketReplyDTO; changed: boolean }> {
+    const person = await requirePerson(sub);
+    const outcome = await prisma.$transaction(async (tx): Promise<DeleteOutcome<ResponseTicketReplyDTO>> => {
+        const locked = await lockOwnTicket(tx, number, person.id, replyNotFound);
+        const reply = await tx.ticketReply.findFirst({ where: { id: replyId, ticket_number: number, sender_id: person.id }, select: { id: true, deleted_at: true } });
+        if (!reply) throw replyNotFound();
+        if (locked.version !== body.version) throw staleVersion();
+        transition("remove", locked.status);
+
+        const keys: string[] = [];
+        if (reply.deleted_at === null) {
+            const now = new Date();
+            const files = await tx.ticketAttachment.findMany({ where: { reply_id: reply.id, deleted_at: null }, select: { id: true, object_key: true } });
+            await tx.ticketReply.updateMany({ where: { id: reply.id, deleted_at: null }, data: { body: null, deleted_at: now } });
+            if (files.length > 0) {
+                await tx.ticketAttachment.updateMany({ where: { id: { in: files.map((file) => file.id) }, deleted_at: null }, data: { original_name: null, deleted_at: now } });
+            }
+            keys.push(...files.map((file) => file.object_key));
+            await bumpVersionWithChange(tx, {
+                number, version: locked.version + 1, actorId: person.id, type: "reply_deleted", after: { reply_id: reply.id, attachments: files.length },
+            });
+        }
+        const row = await tx.ticketReply.findUniqueOrThrow({ where: { id: reply.id }, select: REPLY_SELECT });
+        return { item: toReplyItem(row, person.id, locked.status), keys, changed: reply.deleted_at === null };
+    }, TX_OPTIONS);
+
+    // After the commit (D03). A failed delete leaves a cleanup row with the key only, and the answer stays 200 (AB21).
+    await discardObjects(outcome.keys, "deleted_item");
+    return { reply: outcome.item, changed: outcome.changed };
+}
+
+/** Delete one own file, of a reply or of the create request (BR26, BR28). Same shape as `deleteReply`; the 404 code is `ATTACHMENT_NOT_FOUND`. */
+export async function deleteAttachment(
+    sub: string, number: number, attachmentId: string, body: RequestTicketAttachmentDeleteDTO,
+): Promise<{ attachment: ResponseTicketAttachmentDTO; changed: boolean }> {
+    const person = await requirePerson(sub);
+    const outcome = await prisma.$transaction(async (tx): Promise<DeleteOutcome<ResponseTicketAttachmentDTO>> => {
+        const locked = await lockOwnTicket(tx, number, person.id, attachmentNotFound);
+        // The uploader is the sender of the reply, or the requester of the ticket for a create file. The ticket is the caller's already.
+        const file = await tx.ticketAttachment.findFirst({
+            where: { id: attachmentId, ticket_number: number, OR: [{ reply_id: null }, { reply: { sender_id: person.id } }] },
+            select: { id: true, object_key: true, reply_id: true, deleted_at: true },
+        });
+        if (!file) throw attachmentNotFound();
+        if (locked.version !== body.version) throw staleVersion();
+        transition("remove", locked.status);
+
+        const keys: string[] = [];
+        if (file.deleted_at === null) {
+            await tx.ticketAttachment.updateMany({ where: { id: file.id, deleted_at: null }, data: { original_name: null, deleted_at: new Date() } });
+            keys.push(file.object_key);
+            await bumpVersionWithChange(tx, {
+                number, version: locked.version + 1, actorId: person.id, type: "attachment_deleted", after: { attachment_id: file.id, reply_id: file.reply_id },
+            });
+        }
+        const row = await tx.ticketAttachment.findUniqueOrThrow({ where: { id: file.id }, select: ATTACHMENT_SELECT });
+        return { item: toAttachmentItem(row, false), keys, changed: file.deleted_at === null };
+    }, TX_OPTIONS);
+
+    await discardObjects(outcome.keys, "deleted_item");
+    return { attachment: outcome.item, changed: outcome.changed };
+}
+
+/** Raise the ticket version by 1 and write the history row of a delete, inside the open transaction (D08). */
+async function bumpVersionWithChange(
+    tx: Prisma.TransactionClient,
+    input: { number: number; version: number; actorId: string; type: "reply_deleted" | "attachment_deleted"; after: Prisma.InputJsonObject },
+): Promise<void> {
+    await tx.ticket.update({ where: { number: input.number }, data: { version: { increment: 1 } }, select: { number: true } });
+    await tx.ticketChange.create({
+        data: { ticket_number: input.number, type: input.type, version: input.version, actor_id: input.actorId, after: input.after },
+    });
 }
 
 /**
