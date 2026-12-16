@@ -15,6 +15,15 @@ export const limitUpload = bodyLimit({
     },
 });
 
+/** A delete body holds the version only: 32 KiB, as the S2 JSON routes. */
+export const MAX_DELETE_BODY_BYTES = 32 * 1024;
+export const limitDeleteBody = bodyLimit({
+    maxSize: MAX_DELETE_BODY_BYTES,
+    onError: () => {
+        throw new PayloadTooLargeError("Request body exceeds 32 KiB");
+    },
+});
+
 /** The link route has no body: 1 KiB. */
 export const MAX_LINK_BODY_BYTES = 1024;
 export const limitLinkBody = bodyLimit({

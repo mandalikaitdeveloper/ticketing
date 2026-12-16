@@ -3,10 +3,13 @@ import { PERMISSIONS } from "../../../../lib/permissions.js";
 import { validate } from "../../../../lib/validator.js";
 import { requirePerm, requireRole } from "../../../../middleware/permission.js";
 import type { RequestUser } from "../../../../types/index.js";
-import { limitUpload } from "../internal/body-limit.shared.js";
+import { limitDeleteBody, limitLinkBody, limitUpload } from "../internal/body-limit.shared.js";
 import { ParamTicketSchema } from "../ticket.schema.js";
-import { listRepliesHandler, postReplyHandler } from "./reply.controller.js";
-import { QueryTicketReplySchema } from "./reply.schema.js";
+import { deleteAttachmentHandler, deleteReplyHandler, linkHandler, listRepliesHandler, postReplyHandler } from "./reply.controller.js";
+import {
+    ParamTicketAttachmentSchema, ParamTicketReplySchema, QueryTicketReplySchema, RequestTicketAttachmentDeleteSchema,
+    RequestTicketReplyDeleteSchema,
+} from "./reply.schema.js";
 
 /**
  * The reply endpoints of a ticket (api.md → Endpoints), mounted by the ticket route. Every registration names the Requester
@@ -30,6 +33,34 @@ replyRoute.post(
     limitUpload,
     validate("param", ParamTicketSchema),
     postReplyHandler,
+);
+
+replyRoute.delete(
+    "/:number/replies/:reply_id",
+    requirePerm(PERMISSIONS.ticketing.roleRequester),
+    requireRole("requester"),
+    limitDeleteBody,
+    validate("param", ParamTicketReplySchema),
+    validate("json", RequestTicketReplyDeleteSchema),
+    deleteReplyHandler,
+);
+replyRoute.delete(
+    "/:number/attachments/:attachment_id",
+    requirePerm(PERMISSIONS.ticketing.roleRequester),
+    requireRole("requester"),
+    limitDeleteBody,
+    validate("param", ParamTicketAttachmentSchema),
+    validate("json", RequestTicketAttachmentDeleteSchema),
+    deleteAttachmentHandler,
+);
+// A POST, not a GET: it writes the link row, its answer is a bearer token, and a prefetch must never issue a link (api.md).
+replyRoute.post(
+    "/:number/attachments/:attachment_id/links",
+    requirePerm(PERMISSIONS.ticketing.roleRequester),
+    requireRole("requester"),
+    limitLinkBody,
+    validate("param", ParamTicketAttachmentSchema),
+    linkHandler,
 );
 
 export default replyRoute;
