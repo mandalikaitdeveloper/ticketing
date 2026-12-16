@@ -169,3 +169,5 @@ Format and writer: `docs/ai-development-flow.md` §7. Each position adds its own
 | plan | – | claude:claude-sonnet-5-5 | b5943c3 → 6354451 | check:workflow; design-board render | 0 | 41 tasks (T1–T41), notes N1–N14; board `.design-board/assignment.html` |
 | self-review ARC | – | claude:claude-sonnet-5-5 | b5943c3 → 6354451 | feature-plan checklist | 0 | pass, 12 of 12 items; every AC of AC1 to AC71 maps to a Verification (L007); L024, L055, L062, L085, L091, L103, L105, L111, L115, L120, L121, L137, L148, L161 checked; broken callers listed in N2 |
 | settings path | – | claude:claude-sonnet-5-5 | 6354451 → 2392b80 | check:workflow | 0 | ui.md and README: settings screen at `/ticket/target-default` (plan N10, parity) |
+| ledger ids | – | claude:claude-opus-5-5 | 2392b80 → dc80376 | check:workflow | 0 | plan rows point at 6354451; settings path row |
+| review PLAN r1 | – | codex:gpt-6-luna low | dc80376 | codex exec -s read-only | 0 | REVISE, 2 high 5 medium 1 low: F3, F5, F8 accepted, F4 clarified (f893100); F1, F2, F6, F7 rejected with evidence |
