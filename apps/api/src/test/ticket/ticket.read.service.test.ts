@@ -28,6 +28,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
     await cleanupTickets(PREFIX);
+    await prisma.notification.deleteMany({ where: { ticket_number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
     await prisma.ticket.deleteMany({ where: { number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
 });
 
@@ -425,6 +426,51 @@ describe("reader scope by role (S5 T13, BR2, AB18)", () => {
         const theirs = await insertTicket(dani, category);
 
         await expect(getTicket(rina.sub, theirs.number)).rejects.toMatchObject({ statusCode: 404 });
+    });
+});
+
+// S11 T8 (ADR 0019 decision 4): the detail and history scope follow the shared predicate `canOpenTicketDetail`. One case per role.
+describe("detail and history scope: the shared predicate (S11 T8)", () => {
+    test("a Requester reads the own ticket (200) and the own history", async () => {
+        const own = await insertTicket(rina, category, { title: "Own" });
+
+        expect((await getTicket(rina.sub, own.number, "requester")).title).toBe("Own");
+        expect((await listTicketChanges(rina.sub, own.number, changeQuery(), "requester")).total).toBe(1);
+    });
+
+    test("a Requester gets 404 on the detail and on the history of another person's ticket", async () => {
+        const theirs = await insertTicket(dani, category);
+
+        await expect(getTicket(rina.sub, theirs.number, "requester")).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+        await expect(listTicketChanges(rina.sub, theirs.number, changeQuery(), "requester")).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+    });
+
+    test("the IT Admin reads any ticket and history (200)", async () => {
+        const admin = await createPerson(PREFIX, "admin", { name: "Admin" });
+        const theirs = await insertTicket(dani, category);
+
+        expect((await getTicket(admin.sub, theirs.number, "it_admin")).number).toBe(theirs.number);
+        expect((await listTicketChanges(admin.sub, theirs.number, changeQuery(), "it_admin")).total).toBe(1);
+    });
+
+    test("the IT Staff reads a ticket assigned to that person (200)", async () => {
+        const staff = await createPerson(PREFIX, "staff", { name: "Staff" });
+        const assigned = await insertTicket(dani, category, { assignee_id: staff.person.id, version: 2 });
+
+        expect((await getTicket(staff.sub, assigned.number, "it_staff")).number).toBe(assigned.number);
+        expect((await listTicketChanges(staff.sub, assigned.number, changeQuery(), "it_staff")).total).toBe(1);
+    });
+
+    test("the IT Staff gets 404 on a ticket that is unassigned or assigned to another person", async () => {
+        const staff = await createPerson(PREFIX, "staff", { name: "Staff" });
+        const other = await createPerson(PREFIX, "other", { name: "Other" });
+        const unassigned = await insertTicket(dani, category);
+        const foreign = await insertTicket(dani, category, { assignee_id: other.person.id, version: 2 });
+
+        for (const ticket of [unassigned, foreign]) {
+            await expect(getTicket(staff.sub, ticket.number, "it_staff")).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+            await expect(listTicketChanges(staff.sub, ticket.number, changeQuery(), "it_staff")).rejects.toMatchObject({ statusCode: 404 });
+        }
     });
 });
 

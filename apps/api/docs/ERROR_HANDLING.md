@@ -50,6 +50,12 @@ Semua memakai `ConflictError` dengan `code` stabil. Urutan yang menang: `STALE_V
 | `IDEMPOTENCY_CONFLICT` | `idempotency_key` yang sama dipakai untuk isi, berkas, tiket, atau jenis entri lain | – |
 | `GRACE_PERIOD_ACTIVE` | `POST /api/app/tickets/:number/close` sebelum `close_allowed_at` (S6) | `{ close_allowed_at }` ISO 8601 UTC |
 
+### Kode `404` domain notifikasi
+
+| Code | Trigger | `details` |
+|---|---|---|
+| `NOTIFICATION_NOT_FOUND` | `POST /api/app/notifications/:id/read` untuk id yang tidak ada atau milik orang lain (S9). Isi respons sama untuk kedua kasus | – |
+
 ---
 
 ## Error Classes (`src/lib/errors.ts`)

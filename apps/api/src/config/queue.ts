@@ -21,4 +21,6 @@ export const QUEUES = {
   ACTIVITY_LOG:              `${prefix}activity-log-cleanup`,
   SESSION_CLEANUP:           `${prefix}session-cleanup`,
   TICKET_ATTACHMENT_CLEANUP: `${prefix}ticket-attachment-cleanup`,
+  NOTIFICATION_TARGET_MISSED: `${prefix}notification-target-missed`,
+  NOTIFICATION_RETENTION:    `${prefix}notification-retention`,
 } as const;
