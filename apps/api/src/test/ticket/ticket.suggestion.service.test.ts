@@ -109,13 +109,16 @@ describe("suggestTarget: defaults, ticket, and session", () => {
         expect(result.suggested_at).toEqual(wib("2027-01-11T18:00:00"));
     });
 
-    test("a missing default row gives a server error and no invented value", async () => {
+    test("a missing default row gives an unhandled error (a data fault, logged, rendered as a plain 500) and no invented value", async () => {
         const ticket = await insertTicket(rina, category);
         await prisma.ticketTargetDefault.delete({ where: { priority: "low" } });
 
         try {
-            await expect(suggestTarget(admin.sub, ticket.number, { priority: "low" }, wib("2027-01-11T10:00:00")))
-                .rejects.toMatchObject({ statusCode: 500, code: "TARGET_DEFAULT_MISSING" });
+            const error = await suggestTarget(admin.sub, ticket.number, { priority: "low" }, wib("2027-01-11T10:00:00")).then(() => null, (caught: unknown) => caught);
+
+            expect(error).toBeInstanceOf(Error);
+            expect((error as Error).message).toContain("ticket_target_defaults row is missing");
+            expect(error).not.toHaveProperty("statusCode");
         } finally {
             await prisma.ticketTargetDefault.create({ data: { priority: "low", resolution_hours: 48 } });
         }

@@ -1,6 +1,5 @@
 import type { TicketPriority } from "@prisma/client";
 import prisma from "../../../../config/prisma.js";
-import { AppError } from "../../../../lib/errors.js";
 import type { RequestTargetDefaultDTO, ResponseTargetDefaultDTO } from "./target-default.schema.js";
 
 const TX_OPTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
@@ -15,7 +14,8 @@ const PRIORITY_FIELDS = [
     ["low", "low_hours"],
 ] as const satisfies readonly (readonly [TicketPriority, keyof RequestTargetDefaultDTO])[];
 
-const defaultMissing = () => new AppError("Target bawaan belum tersedia", 500, "TARGET_DEFAULT_MISSING");
+// A data fault, not a client error: a plain Error reaches the unhandled path of errorHandler, which logs it and answers a generic 500 (E04).
+const defaultMissing = () => new Error("ticket_target_defaults row is missing");
 
 /** The default hours of every priority (BR10, AC27). No cache: a change shows at once. A missing row is an error, never an invented value. */
 export async function getTargetDefaults(): Promise<ResponseTargetDefaultDTO> {

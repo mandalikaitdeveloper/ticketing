@@ -34,10 +34,14 @@ describe("getTargetDefaults", () => {
         expect(result).toEqual(DEFAULTS);
     });
 
-    test("a missing row gives a server error and no invented value", async () => {
+    test("a missing row gives an unhandled error (a data fault, logged, rendered as a plain 500) and no invented value", async () => {
         await prisma.ticketTargetDefault.delete({ where: { priority: "low" } });
 
-        await expect(getTargetDefaults()).rejects.toMatchObject({ statusCode: 500, code: "TARGET_DEFAULT_MISSING" });
+        const error = await getTargetDefaults().then(() => null, (caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(Error);
+        expect((error as Error).message).toContain("ticket_target_defaults row is missing");
+        expect(error).not.toHaveProperty("statusCode");
     });
 });
 
@@ -94,8 +98,11 @@ describe("saveTargetDefaults", () => {
     test("a missing row gives a server error and writes nothing", async () => {
         await prisma.ticketTargetDefault.delete({ where: { priority: "low" } });
 
-        await expect(saveTargetDefaults({ high_hours: 1, medium_hours: 2, low_hours: 3 })).rejects.toMatchObject({ statusCode: 500, code: "TARGET_DEFAULT_MISSING" });
+        const error = await saveTargetDefaults({ high_hours: 1, medium_hours: 2, low_hours: 3 }).then(() => null, (caught: unknown) => caught);
 
+        expect(error).toBeInstanceOf(Error);
+        expect((error as Error).message).toContain("ticket_target_defaults row is missing");
+        expect(error).not.toHaveProperty("statusCode");
         expect(await rows()).toEqual({ high: 8, medium: 24 });
     });
 });

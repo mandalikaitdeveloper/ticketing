@@ -1,7 +1,7 @@
 import type { Prisma } from "@prisma/client";
 import type { TicketingRole } from "@ticketing/shared/rbac/roles";
 import prisma from "../../../config/prisma.js";
-import { AppError, ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../../lib/errors.js";
+import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../../lib/errors.js";
 import { isPrismaUniqueErrorOn } from "../../../lib/prisma-errors.js";
 import { GetPagination } from "../../../lib/utils/pagination.js";
 import { proposeTarget } from "../../../lib/working-time.js";
@@ -273,7 +273,8 @@ export async function suggestTarget(
         prisma.ticketTargetDefault.findUnique({ where: { priority: query.priority }, select: { resolution_hours: true } }),
     ]);
     if (!ticket) throw ticketNotFound();
-    if (!defaults) throw new AppError("Target bawaan belum tersedia", 500, "TARGET_DEFAULT_MISSING");
+    // A data fault, not a client error: a plain Error reaches the unhandled path of errorHandler, which logs it and answers a generic 500 (E04).
+    if (!defaults) throw new Error(`ticket_target_defaults row is missing for priority ${query.priority}`);
     const hours = defaults.resolution_hours;
     return { priority: query.priority, hours, suggested_at: ticket.type === "project" ? null : proposeTarget(now, hours) };
 }
