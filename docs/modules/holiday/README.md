@@ -206,7 +206,26 @@ The slice rule of the parallel run forbids edits outside this folder, the catego
 
 ## Ready
 
-Ready: 2026-12-16, user (Mikael, SA). The user approved the summary of slice S8 with every ASSUMPTION row. The Ready stop covers this folder and [`../category/README.md`](../category/README.md). Next: `SA` writes `ui.md` (`feature-design` step 6 part A).
+Ready: 2026-12-16, user (Mikael, SA). The user approved the summary of slice S8 with every ASSUMPTION row. The Ready stop covers this folder and [`../category/README.md`](../category/README.md). SA wrote `ui.md` (hand-off below).
+
+
+### SA hand-off (2026-12-16, `SA` Mikael, `feature-design` step 6 part A)
+
+Files: `ui.md` (new) and this README. Next: `ARC` writes `api.md`, `data.md`, `flow.md`, `SOP decisions`, ADR 0017, and fills the endpoint cells of `ui.md`.
+
+Self-review of part A, run on the files at this commit:
+
+- [x] Every user answer appears. Q1 in the screen text and the S5 dialog row (proposal only). Q2 in the add dialog (range, 14 dates, 409 names the dates). Q3 in the row actions (rename, delete, no date change). Q4 in the warning `Alert`. Q8 in the list mode (one read per year).
+- [x] No business rule or term is invented. New UI text only: labels, helper text, toasts, and empty states, written with `docs/DESIGN.md` wording. Assumptions stay ASSUMPTION rows.
+- [x] Each AC names its screen or `-` and stays testable. Every AC with a screen appears in an `Elements` row of `ui.md`.
+- [x] Every screen is in the Screen flow. Every `Elements` row names the data it shows or sends. The Permission matrix has no empty cell.
+
+Questions for `ARC` (design tasks, not user questions):
+
+1. Keep the holiday date a calendar date on every layer: the column type, the wire format, and the mapping (weak point 2, AB6). `zDate` turns a date-only string into a `Date`.
+2. Decide the predicate that `proposeTarget` gets, how the proposal service loads the holiday dates, and what the proposal answers when no working day exists inside the guard of ADR 0015.
+3. Decide where the warning years and the Year options come from, so the web copies no date rule (FA01).
+4. Guard the add of a range against a parallel add of the same date (AC8, D13, D14).
 
 ## Open questions
 

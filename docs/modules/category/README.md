@@ -184,7 +184,25 @@ The `ARC` records step applies each change after the slice merges. `feature-desi
 
 ## Ready
 
-Ready: 2026-12-16, user (Mikael, SA). The user approved the summary of slice S8 with every ASSUMPTION row. The Ready stop covers this folder and [`../holiday/README.md`](../holiday/README.md). Next: `SA` writes `ui.md` (`feature-design` step 6 part A).
+Ready: 2026-12-16, user (Mikael, SA). The user approved the summary of slice S8 with every ASSUMPTION row. The Ready stop covers this folder and [`../holiday/README.md`](../holiday/README.md). SA wrote `ui.md` (hand-off below).
+
+
+### SA hand-off (2026-12-16, `SA` Mikael, `feature-design` step 6 part A)
+
+Files: `ui.md` (new) and this README. Next: `ARC` writes `api.md`, `data.md`, `flow.md`, and `SOP decisions`, and fills the endpoint cells of `ui.md`.
+
+Self-review of part A, run on the files at this commit:
+
+- [x] Every user answer appears. Q5 in the edit dialog helper ("Nama baru juga tampil di tiket lama."). Q6 in the row buttons and the 409 toast. Q7 in the Urutan field of both dialogs. Q8 in the list mode and the hidden add button at 100.
+- [x] No business rule or term is invented. New UI text only: labels, helper text, toasts, and empty states, written with `docs/DESIGN.md` wording. Assumptions stay ASSUMPTION rows.
+- [x] Each AC names its screen or `-` and stays testable. Every AC with a screen appears in an `Elements` row of `ui.md`.
+- [x] Every screen is in the Screen flow. Every `Elements` row names the data it shows or sends. The Permission matrix has no empty cell.
+
+Questions for `ARC` (design tasks, not user questions):
+
+1. Guard "at least one active category" and "at most 100 categories" under parallel writes (AC14, AC17, D14). Neither fits a row CHECK.
+2. Decide whether the order range 1 to 999 gets a database CHECK (D13), and what the S1 default `sort_order` 0 becomes.
+3. Decide the endpoints for deactivate and reactivate, and the no-op answer (A2).
 
 ## Open questions
 
