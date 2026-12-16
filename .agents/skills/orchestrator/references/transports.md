@@ -13,8 +13,8 @@ The orchestrator creates the track worktrees with git, so both transports use th
 # from the plan worktree, after the contract commit when there is one
 # <branch> = the plan's branch, for example feature/distribution-plan
 # <fork-sha> = the contract SHA, or the plan branch HEAD when no contract lock ran
-git worktree add "../drp-mwsh-<name>-be" -b "<branch>-be" "<fork-sha>"
-git worktree add "../drp-mwsh-<name>-fe" -b "<branch>-fe" "<fork-sha>"
+git worktree add "../ticketing-<name>-be" -b "<branch>-be" "<fork-sha>"
+git worktree add "../ticketing-<name>-fe" -b "<branch>-fe" "<fork-sha>"
 ```
 
 Orca also keeps worktrees of this repo under `~/orca/workspaces/<repo>/`, where `<repo>` is the
