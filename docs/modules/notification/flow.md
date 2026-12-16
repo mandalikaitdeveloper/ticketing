@@ -82,7 +82,7 @@ sequenceDiagram
 
 ### Writers (call sites)
 
-S9 is built after the V1 release (PRD), so every call site exists. Each call is one line in the transaction of the action.
+S9 builds in wave W5, after S2, S3, S5, and S6 (PRD → Build order, D11), so every call site exists. Each call is one line in the transaction of the action.
 
 | Slice | Action | Event `type` | Note |
 |---|---|---|---|
