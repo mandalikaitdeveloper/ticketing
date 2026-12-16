@@ -153,9 +153,14 @@ model Person {
   created_at          DateTime @default(now())
   updated_at          DateTime @updatedAt
 
-  department Department?    @relation(fields: [department_id], references: [id], onDelete: Restrict)
-  tickets    Ticket[]
-  changes    TicketChange[]
+  department             Department?            @relation(fields: [department_id], references: [id], onDelete: Restrict)
+  tickets                Ticket[]               @relation("TicketRequester")
+  assigned_tickets       Ticket[]               @relation("TicketAssignee")
+  changes                TicketChange[]
+  replies                TicketReply[]
+  attachment_links       TicketAttachmentLink[]
+  notifications          Notification[]         @relation("NotificationRecipient")
+  named_in_notifications Notification[]         @relation("NotificationStaff")
 
   @@index([department_id])
   @@map("persons")
@@ -163,10 +168,11 @@ model Person {
 
 /// Hand SQL (migration ticket_roles_department): CHECK categories_name_not_blank,
 /// UNIQUE INDEX categories_name_lower_key ON (lower(name)), seed of the five BR17 rows.
+/// Hand SQL (migration ticket_holiday_category): CHECK categories_sort_order_range (sort_order BETWEEN 1 AND 999).
 model Category {
   id         String   @id @default(uuid())
   name       String   @db.VarChar(100)
-  sort_order Int      @default(0)
+  sort_order Int      @default(1)
   is_active  Boolean  @default(true)
   created_at DateTime @default(now())
   updated_at DateTime @updatedAt
@@ -203,55 +209,275 @@ enum TicketChangeType {
   created
   edited
   cancelled
+  replied
+  reply_deleted
+  attachment_deleted
+  assigned
+  reassigned
+  rejected
+  reclassified
+  reprioritized
+  started
+  info_requested
+  answered
+  resolved
+  reopened
+  closed
+  priority_dropped
+  closed_no_response
+}
+
+enum TicketAttachmentKind {
+  pdf
+  jpg
+  png
+  txt
+}
+
+enum TicketSenderRole {
+  requester
+  it_staff
+  it_admin
+}
+
+enum TicketReplyKind {
+  reply
+  question
+  solution
+  explanation
+}
+
+enum StorageCleanupReason {
+  orphan_upload
+  deleted_item
+}
+
+enum NotificationType {
+  ticket_created
+  ticket_cancelled
+  ticket_rejected
+  ticket_assigned
+  ticket_reassigned
+  work_started
+  info_requested
+  requester_replied
+  it_replied
+  target_missed
+  ticket_resolved
+  ticket_reopened
+  ticket_closed
+  priority_reminder
+  priority_dropped
+  ticket_closed_no_response
+}
+
+enum NotificationAudience {
+  requester
+  assignee
+  previous_assignee
+  it_admin
 }
 
 /// Hand SQL (migration ticket_request): CHECK tickets_title_not_blank,
 /// CHECK tickets_description_not_blank, CHECK tickets_version_positive,
 /// CHECK tickets_request_hash_format.
+/// Hand SQL (migration ticket_assignment): CHECK tickets_assignment_complete
+/// (num_nulls(assignee_id, priority, target_at) IN (0, 3)).
+/// Hand SQL (migration ticket_work_close): CHECK tickets_waiting_since_status, tickets_resolved_pair, tickets_resolved_status, tickets_close_after_resolve.
+/// Hand SQL (migration ticket_waiting_automation): CHECK tickets_wait_schedule_status, tickets_drop_pair, tickets_reminder_before_drop, tickets_drop_priority.
 model Ticket {
-  number          Int             @id @default(autoincrement())
-  requester_id    String
-  department_id   String?
-  category_id     String
-  type            TicketType
-  title           String          @db.VarChar(120)
-  description     String          @db.VarChar(4000)
-  status          TicketStatus    @default(new)
-  priority        TicketPriority?
-  target_at       DateTime?
-  version         Int             @default(1)
-  idempotency_key String          @db.Uuid
-  request_hash    String          @db.VarChar(64)
-  created_at      DateTime        @default(now())
-  updated_at      DateTime        @updatedAt
+  number                Int             @id @default(autoincrement())
+  requester_id          String
+  department_id         String?
+  category_id           String
+  assignee_id           String?
+  type                  TicketType
+  title                 String          @db.VarChar(120)
+  description           String          @db.VarChar(4000)
+  status                TicketStatus    @default(new)
+  priority              TicketPriority?
+  target_at             DateTime?
+  waiting_since         DateTime?
+  resolved_at           DateTime?
+  close_allowed_at      DateTime?
+  first_responded_at    DateTime?
+  priority_reminder_at  DateTime?
+  next_priority_drop_at DateTime?
+  no_response_close_at  DateTime?
+  wait_priority_dropped Boolean         @default(false)
+  version               Int             @default(1)
+  idempotency_key       String          @db.Uuid
+  request_hash          String          @db.VarChar(64)
+  created_at            DateTime        @default(now())
+  updated_at            DateTime        @updatedAt
 
-  requester  Person         @relation(fields: [requester_id], references: [id], onDelete: Restrict)
-  department Department?    @relation(fields: [department_id], references: [id], onDelete: Restrict)
-  category   Category       @relation(fields: [category_id], references: [id], onDelete: Restrict)
-  changes    TicketChange[]
+  requester     Person             @relation("TicketRequester", fields: [requester_id], references: [id], onDelete: Restrict)
+  assignee      Person?            @relation("TicketAssignee", fields: [assignee_id], references: [id], onDelete: Restrict)
+  department    Department?        @relation(fields: [department_id], references: [id], onDelete: Restrict)
+  category      Category           @relation(fields: [category_id], references: [id], onDelete: Restrict)
+  changes       TicketChange[]
+  replies       TicketReply[]
+  attachments   TicketAttachment[]
+  notifications Notification[]
 
   @@unique([requester_id, idempotency_key])
   @@index([requester_id, updated_at, number])
   @@index([department_id])
   @@index([category_id])
+  @@index([assignee_id, status])
+  @@index([status, number])
+  @@index([status, target_at])
+  @@index([status, next_priority_drop_at])
+  @@index([status, priority_reminder_at])
+  @@index([first_responded_at])
+  @@index([resolved_at])
   @@map("tickets")
 }
 
 /// Hand SQL (migration ticket_request): CHECK ticket_changes_version_positive.
+/// Hand SQL (migration ticket_waiting_automation): CHECK ticket_changes_system_actor ((actor_id IS NULL) = (type::text = 'priority_dropped')).
 model TicketChange {
   id            Int              @id @default(autoincrement())
   ticket_number Int
   type          TicketChangeType
   version       Int
-  actor_id      String
+  actor_id      String?
   before        Json?
   after         Json
   created_at    DateTime         @default(now())
 
-  ticket Ticket @relation(fields: [ticket_number], references: [number], onDelete: Restrict)
-  actor  Person @relation(fields: [actor_id], references: [id], onDelete: Restrict)
+  ticket Ticket  @relation(fields: [ticket_number], references: [number], onDelete: Restrict)
+  actor  Person? @relation(fields: [actor_id], references: [id], onDelete: Restrict)
 
   @@unique([ticket_number, version])
   @@index([actor_id])
   @@map("ticket_changes")
+}
+
+/// Hand SQL (migration ticket_notification): CHECK notifications_staff_by_type
+/// ((type IN ('ticket_assigned', 'ticket_reassigned')) = (staff_id IS NOT NULL)),
+/// CHECK notifications_read_after_seen (read_at IS NULL OR seen_at IS NOT NULL).
+model Notification {
+  id            Int                  @id @default(autoincrement())
+  recipient_id  String
+  ticket_number Int
+  type          NotificationType
+  audience      NotificationAudience
+  staff_id      String?
+  dedupe_key    String               @db.VarChar(64)
+  created_at    DateTime             @default(now())
+  seen_at       DateTime?
+  read_at       DateTime?
+
+  recipient Person  @relation("NotificationRecipient", fields: [recipient_id], references: [id], onDelete: Restrict)
+  ticket    Ticket  @relation(fields: [ticket_number], references: [number], onDelete: Restrict)
+  staff     Person? @relation("NotificationStaff", fields: [staff_id], references: [id], onDelete: Restrict)
+
+  @@unique([recipient_id, dedupe_key])
+  @@index([recipient_id, id])
+  @@index([recipient_id, seen_at])
+  @@index([ticket_number])
+  @@index([staff_id])
+  @@index([created_at])
+  @@map("notifications")
+}
+
+/// Hand SQL (migration ticket_assignment): CHECK ticket_target_defaults_hours_range
+/// (resolution_hours BETWEEN 1 AND 720), seed rows high 8, medium 24, low 48.
+model TicketTargetDefault {
+  priority         TicketPriority @id
+  resolution_hours Int
+  updated_at       DateTime       @updatedAt
+
+  @@map("ticket_target_defaults")
+}
+
+/// Hand SQL (migration ticket_holiday_category): CHECK holidays_name_not_blank.
+model Holiday {
+  date       DateTime @id @db.Date
+  name       String   @db.VarChar(100)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@map("holidays")
+}
+
+/// Hand SQL (migration ticket_reply_attachment): CHECK ticket_replies_version_min,
+/// CHECK ticket_replies_body_not_blank, CHECK ticket_replies_body_deleted_pair,
+/// CHECK ticket_replies_request_hash_format.
+/// Hand SQL (migration ticket_work_close): CHECK ticket_replies_kind_sender, ticket_replies_delete_scope.
+model TicketReply {
+  id              String           @id @default(uuid())
+  ticket_number   Int
+  sender_id       String
+  sender_role     TicketSenderRole
+  kind            TicketReplyKind  @default(reply)
+  body            String?          @db.VarChar(2000)
+  version         Int
+  idempotency_key String           @db.Uuid
+  request_hash    String           @db.VarChar(64)
+  created_at      DateTime         @default(now())
+  deleted_at      DateTime?
+
+  ticket      Ticket             @relation(fields: [ticket_number], references: [number], onDelete: Restrict)
+  sender      Person             @relation(fields: [sender_id], references: [id], onDelete: Restrict)
+  attachments TicketAttachment[]
+
+  @@unique([ticket_number, version])
+  @@unique([sender_id, idempotency_key])
+  @@unique([id, ticket_number])
+  @@map("ticket_replies")
+}
+
+/// Hand SQL (migration ticket_reply_attachment): CHECK ticket_attachments_position_range,
+/// CHECK ticket_attachments_size_range, CHECK ticket_attachments_name_deleted_pair,
+/// CHECK ticket_attachments_name_not_blank.
+model TicketAttachment {
+  id            String               @id @default(uuid())
+  ticket_number Int
+  reply_id      String?
+  position      Int
+  object_key    String               @unique @db.VarChar(100)
+  kind          TicketAttachmentKind
+  original_name String?              @db.VarChar(255)
+  size_bytes    Int
+  created_at    DateTime             @default(now())
+  deleted_at    DateTime?
+
+  ticket Ticket                 @relation(fields: [ticket_number], references: [number], onDelete: Restrict)
+  reply  TicketReply?           @relation(fields: [reply_id, ticket_number], references: [id, ticket_number], onDelete: Restrict)
+  links  TicketAttachmentLink[]
+
+  @@unique([reply_id, position])
+  @@unique([ticket_number, position], where: raw("reply_id IS NULL"), map: "ticket_attachments_create_position_key")
+  @@index([ticket_number])
+  @@map("ticket_attachments")
+}
+
+model TicketAttachmentLink {
+  id            String   @id @default(uuid())
+  attachment_id String
+  person_id     String
+  expires_at    DateTime
+  created_at    DateTime @default(now())
+
+  attachment TicketAttachment @relation(fields: [attachment_id], references: [id], onDelete: Restrict)
+  person     Person           @relation(fields: [person_id], references: [id], onDelete: Restrict)
+
+  @@index([attachment_id, created_at])
+  @@index([person_id])
+  @@map("ticket_attachment_links")
+}
+
+/// Hand SQL (migration ticket_reply_attachment): CHECK storage_cleanup_attempts_nonneg.
+model StorageCleanup {
+  id         String               @id @default(uuid())
+  object_key String               @unique @db.VarChar(100)
+  reason     StorageCleanupReason
+  attempts   Int                  @default(0)
+  last_error String?              @db.VarChar(500)
+  created_at DateTime             @default(now())
+
+  @@index([attempts, created_at])
+  @@map("storage_cleanup")
 }
