@@ -1,11 +1,11 @@
 # IT work calendar
 
-Status: ready (2026-12-16). No plan yet.
+Status: designed (2026-12-16, DESIGN review approved at `d65f9ea`). Plan: [2026-12-16-it-calendar](../../plans/2026-12-16-it-calendar.md) (pending approval).
 Owner modules: backend `apps/api/src/modules/application/it-calendar/`, contract `packages/shared/src/it-calendar/`, frontend `apps/web/src/features/it-calendar/`
 Base path: `/api/app/it-calendar` (web route `/it-calendar`)
 Decision record: [ADR 0019](../../architecture/0019-it-work-calendar-read.md)
 Design files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md)
-Plans: none yet
+Plans: [2026-12-16-it-calendar](../../plans/2026-12-16-it-calendar.md)
 Slice: S11 of `docs/prd/README.md` → Delivery slices (milestone [`it-calendar`](https://github.com/mikaeladityan/ticketing/milestone/11), issues #53 to #57)
 
 Rule IDs in this file (BR, AC, AB, A, Q) belong to this feature folder. A reference to another slice says "S2 BR27", "S5 BR4", and so on. The IT Staff accounts of the FRM test data are named S1 and S2. The text says "IT Staff S1" to tell them from the slices.
