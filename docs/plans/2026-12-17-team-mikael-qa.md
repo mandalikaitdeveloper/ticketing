@@ -33,6 +33,9 @@ Modules: `-`
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| T1 | T1 | claude:claude-opus-5-5 | caf786f → b3cb483 | `bun run check:workflow`; `bun run check:positions`; `git diff --check`; `parseTeam` of `scripts/team-config.ts` | 0; 0; 0; 0 | QA row: Ragel Listiyono, Mikael (2 emails, 2 logins); holder note with the Review rules item 4 limit |
+| review-DESIGN r1 | T1 | codex:gpt-6-luna medium | b3cb483 | `codex exec -s read-only` | 0 | APPROVED, 0 findings; `docs/reviews/2026-12-17-team-mikael-qa-design-r1.md` |
+| self-review ARC | T1 | claude:claude-opus-5-5 | b3cb483 → this commit | re-read the diff against the FE precedent (`2026-12-17-team-mikael-fe.md`) | 0 | Same row format as SA and FE; Ragel keeps QA |
 
 ## Record
 
