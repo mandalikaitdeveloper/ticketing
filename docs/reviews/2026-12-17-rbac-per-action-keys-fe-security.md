@@ -34,4 +34,5 @@ Client gating is a UX hint only. Three layers exist and only the third is the bo
 ## Re-review log
 
 Command: `bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD`
-Output: see the track report (run after this file is committed).
+Output: `security-quality: PASS (38 changed files, 1 security scope(s))`, exit 0, base 5b46f76.
+Gate: `bun run --cwd apps/web gate` exit 0. `test:ui` exit 0. `check:parity` 0 error, 0 warn.
