@@ -17,7 +17,7 @@ Before you fix a file that another position owns, list that position's open PRs 
 
 ## Guard
 
-`.agents/skills/bug-fix/SKILL.md` → §4 "Trace the cause", the paragraph after the lessons search: list the open PRs of the owning position, then diff the file per branch.
+`.agents/skills/bug-fix/SKILL.md` → §4 "Trace the cause", the list after the lessons search: fetch, list the unmerged branches, and diff the file per branch with `git` only.
 
 ## Evidence
 

@@ -75,10 +75,15 @@ Run backend tests through the package script: `bun run --cwd apps/api test <path
 Before the first hypothesis, run `bun .agents/skills/lessons-learned/scripts/lessons.ts find <error words>`. A hit is the first
 hypothesis.
 
-When the failing file belongs to another position (`docs/team.md` → Path ownership), check that
-position's open PRs first (L174). List them with `gh pr list --state open --json number,headRefName,author`.
-Then run `git diff origin/main...origin/<branch> -- <file>` per branch. A PR that already fixes
-the file is the fix to reuse: hand off to its holder instead of writing a second fix.
+When the failing file belongs to another position (`docs/team.md` → Path ownership), check the
+unmerged branches first (L174). These steps use only `git`, which the agent settings allow:
+
+1. Run `git fetch origin --prune`.
+2. List the unmerged branches with `git branch -r --no-merged origin/main`.
+3. For each branch, run `git diff --quiet origin/main...<branch> -- <file>`. Exit 1 means the branch changes the file.
+4. Read the diff of each hit. If a branch already fixes the file, hand off to its holder. Do not write a second fix.
+
+`gh pr list --state open` shows which hit has an open PR. `gh` asks for permission; it is optional.
 
 1. Follow the code path from the entry (route, controller, service, worker, query hook) to the
    failing point. Use CodeGraph first (`docs/conventions/discovery.md` §1): `codegraph_explore`
