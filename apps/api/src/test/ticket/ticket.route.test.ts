@@ -27,6 +27,7 @@ let dani: TestPerson;
 let admin: TestPerson;
 let zPerson: TestPerson;
 let assignable: TestPerson;
+let ekaPerson: TestPerson;
 let category: Awaited<ReturnType<typeof seedCategory>>;
 
 const headers = (token?: string) => ({ ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json" });
@@ -59,8 +60,11 @@ beforeAll(async () => {
     zPerson = await createPerson(PREFIX, "z", { name: "Z", isSystem: true, keys: {} });
     assignable = await createPerson(PREFIX, "assignable", { name: "Staff One", keys: staffKeys });
     await make("admin", admin.sub, { permissions: [...PRESET_IT_ADMIN] });
-    await make("staff", `${PREFIX}staff-sub`, { permissions: [...PRESET_IT_STAFF] });
-    await make("eka", `${PREFIX}eka-sub`, { permissions: [...new Set([...PRESET_REQUESTER, ...PRESET_IT_STAFF])] });
+    // The IT Staff and Eka have a person row too: a real session has one after the login (the categories read needs it).
+    const staffPerson = await createPerson(PREFIX, "staff", { name: "Staff", keys: staffKeys });
+    ekaPerson = await createPerson(PREFIX, "eka", { name: "Eka", keys: staffKeys });
+    await make("staff", staffPerson.sub, { permissions: [...PRESET_IT_STAFF] });
+    await make("eka", ekaPerson.sub, { permissions: [...new Set([...PRESET_REQUESTER, ...PRESET_IT_STAFF])] });
     await make("z", zPerson.sub, { is_system: true, permissions: [] });
     await make("norole", `${PREFIX}norole-sub`, { permissions: [PERMISSIONS.ticketing.activityLogRead] });
     // A person that lost the Requester key in ERP: the person row and the tickets stay, the new session has no key (BR27).
@@ -131,7 +135,7 @@ describe("the gate of the ticket endpoints", () => {
     });
 
     test.each([
-        ["an IT Admin", "admin"], ["an IT Staff", "staff"], ["Eka (Requester and IT Staff keys)", "eka"],
+        ["an IT Admin", "admin"], ["an IT Staff", "staff"],
         ["Z (is_system, no key)", "z"], ["a person with no role key", "norole"], ["a person that lost the Requester key", "lost"],
     ] as const)("AC2, AC3, AC68, AB16: 403 for %s on each Requester endpoint, and no change", async (_label, who) => {
         const ticket = await insertTicket(rina, category);
@@ -141,6 +145,40 @@ describe("the gate of the ticket endpoints", () => {
         }
         expect(await prisma.ticket.count({ where: { requester: { sub: { startsWith: PREFIX } } } })).toBe(1);
         expect(await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).toMatchObject({ status: "new", version: 1 });
+    });
+
+    // rbac BR7: the registry has no conflict rule. Eka holds the Requester keys and the IT Staff keys, so the Requester endpoints admit Eka.
+    test("AC9: Eka (Requester and IT Staff keys) lists own tickets and creates a ticket: 200 and 201", async () => {
+        const own = await insertTicket(ekaPerson, category, { title: "Own of Eka" });
+        await insertTicket(rina, category, { title: "Of Rina" });
+        const list = await call("GET", "", tokens.eka);
+        expect(list.status).toBe(200);
+        expect((await dataOf(list)).items.map((item: { number: number }) => item.number)).toEqual([own.number]);
+        const res = await createAs(tokens.eka)(createBody(category.id));
+        expect(res.status).toBe(201);
+    });
+
+    // rbac AC11: an is_system account that holds the actor key acts through it.
+    test("AC11: Y (is_system, holds ticket:create) creates a ticket: 201", async () => {
+        const y = await createPerson(PREFIX, "y", { name: "Y", isSystem: true });
+        const token = (await createSessionToken({
+            sub: y.sub, email: emails("rina"), is_system: true, permissions: [PERMISSIONS.ticketing.ticketCreate],
+        })).accessToken;
+
+        const res = await createAs(token)(createBody(category.id));
+
+        expect(res.status).toBe(201);
+    });
+
+    // department AC24, BR15: Ticketing makes no division check; the Requester key alone passes the guard, whatever the division.
+    test("department AC24: Fira holds only the Requester key and her division is `it`: she lists and creates (200 and 201)", async () => {
+        const fira = await createPerson(PREFIX, "fira", { name: "Fira" });
+        const token = (await createSessionToken({
+            sub: fira.sub, email: emails("rina"), division: "it", position: "staff", permissions: [...PRESET_REQUESTER],
+        })).accessToken;
+
+        expect((await call("GET", "", token)).status).toBe(200);
+        expect((await createAs(token)(createBody(category.id))).status).toBe(201);
     });
 
     // S6 widens the reader gate to the IT Staff (N2 item 6): their 200 and 404 by scope are in work.route.test.ts.
@@ -154,12 +192,26 @@ describe("the gate of the ticket endpoints", () => {
         }
     });
 
+    // rbac BR13: all three presets hold `ticketing:category:read`, so the options read is open to the IT Staff (AC18).
     test.each([["an IT Staff", "staff"], ["Eka (Requester and IT Staff keys)", "eka"]] as const)(
-        "S6: %s keeps the S5 gate on the categories read: 403",
+        "AC18: %s reads the categories: 200",
         async (_label, who) => {
-            expect((await call("GET", "/categories", tokens[who])).status).toBe(403);
+            const res = await call("GET", "/categories", tokens[who]);
+            expect(res.status).toBe(200);
+            expect(ResponseTicketCategoryListSchema.safeParse(await dataOf(res)).success).toBe(true);
         },
     );
+
+    // The person has a row, so only the key guard can refuse (L203).
+    test("AC18: a person with a person row and no category key gets 403 naming the key on the categories read", async () => {
+        const noa = await createPerson(PREFIX, "noa", { name: "Noa" });
+        const token = (await createSessionToken({ sub: noa.sub, email: emails("rina"), permissions: [PERMISSIONS.ticketing.ticketReadOwn] })).accessToken;
+
+        const res = await call("GET", "/categories", token);
+
+        expect(res.status).toBe(403);
+        expect(JSON.stringify(await res.json())).toContain("ticketing:category:read");
+    });
 
     test.each([["the IT Admin", "admin"], ["Z (is_system, no key)", "z"]] as const)(
         "AC64: %s reads the categories, the detail, and the history of any ticket (reader gate)",
@@ -768,6 +820,22 @@ describe("POST /api/app/tickets/:number/assign", () => {
         expect(res.status).toBe(422);
         expect(await stored(ticket.number)).toMatchObject({ assignee_id: null, version: 1 });
         expect(await adminRows()).toHaveLength(0);
+    });
+
+    test.each([
+        ["assign", (): Record<string, unknown> => ({ assignee_id: assignable.person.id, priority: "high", target_at: FUTURE })],
+        ["reassign", () => ({ assignee_id: assignable.person.id })],
+        ["reject", () => ({ reason: "Alasan" })],
+        ["change-type", () => ({ type: "service", category_id: category.id })],
+        ["change-priority", () => ({ priority: "low" })],
+    ])("AC49: a request to %s without a version gives 422 on version, and the ticket does not change", async (action, body) => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("POST", `/${ticket.number}/${action}`, tokens.admin, body());
+
+        expect(res.status).toBe(422);
+        expect(await pathsOf(res)).toContain("version");
+        expect(await stored(ticket.number)).toMatchObject({ assignee_id: null, status: "new", version: 1 });
     });
 
     test("AC19: a target with an offset or Z is accepted", async () => {

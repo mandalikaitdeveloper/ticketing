@@ -79,6 +79,7 @@ describe("ticket_assigned and ticket_reassigned (AC5, AC6, AC20, AC23)", () => {
         const stored = await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } });
         expect(stored).toMatchObject({ assignee_id: null, version: ticket.version });
         expect(await prisma.ticketChange.count({ where: { ticket_number: ticket.number, type: "assigned" } })).toBe(0);
+        expect(await prisma.notification.count({ where: { ticket_number: ticket.number } })).toBe(0);
     });
 
     test("a 409 STALE_VERSION on assign writes no notification", async () => {
