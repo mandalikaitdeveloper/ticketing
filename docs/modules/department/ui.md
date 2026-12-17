@@ -42,7 +42,7 @@ The S1 menu shows only screens that exist (user, Q10). The foundation entries ke
 
 | Entry | Shown to | Permission | AC |
 |---|---|---|---|
-| Dashboard | planned (decision D4, user, 2026-12-17; rbac BR12; today `sidebar.config.ts` shows the entry to every person): a person whose home page is the greeting page: a Ticketing key and no ticket read key, or `is_system` without a ticket key. The three presets do not see it | session and one `ticketing:` key, or `is_system` ([rbac/ui.md](../rbac/ui.md) → Menu) | AC1, AC2, AC3, AC28, rbac AC24 |
+| Dashboard | planned (decision D4, user, 2026-12-17; rbac BR12; today `sidebar.config.ts` shows the entry to every person): a person whose home page is the greeting page: a Ticketing key and no ticket read key, or `is_system` without a ticket key. The three presets do not see it | no key of its own: shows when rows 1 to 3 of Home page by keys do not match ([rbac/ui.md](../rbac/ui.md) → Menu) | AC1, AC2, AC3, AC28, rbac AC24 |
 | Pengaturan → Departemen | a holder of `ticketing:department:read` (the IT Admin preset), and any `is_system` account: the `requirePerm` bypass passes this non-actor key (`apps/api/src/middleware/permission.ts:12`, BR14, Q2) | `ticketing:department:read` | AC3, AC22, AC28 |
 | Administrasi → Integrasi API, Log Aktivitas (exist) | persons with their foundation keys | `ticketing:integration:read`, `ticketing:activity-log:read` | – |
 | Tiket Saya (S2) | Requester | [ticket/ui.md](../ticket/ui.md) → Menu and home | AC29 |
