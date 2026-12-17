@@ -109,6 +109,10 @@ Mount a new route in its parent: a sub-feature in the feature's `<feature>.route
 `src/modules/application/app.routes.ts`. `app.routes.ts` applies `authenticate` to everything
 under `/api/app`. Never mount application routes in `src/app.ts`.
 
+**Exception EX-A06:** `app.routes.ts` also mounts `/persons`, `/tickets/dashboard`,
+`/target-defaults`, and `/notifications`. Their URLs stay. `/tickets/dashboard` must mount before
+`/tickets/:number`. A new sub-feature mounts in its parent route.
+
 ## A07 — No single-implementation abstractions
 
 An interface plus one class for every service adds indirection and buys nothing: there is one
@@ -156,7 +160,9 @@ stock-position update, a distribution-center code builder) are allowed in `src/l
 | `ServiceUnavailableError` | 503 (+ `Retry-After`) | `SERVICE_UNAVAILABLE` |
 
 Pass a specific `code` for every business case the frontend must tell apart:
-`new ConflictError("Versi dokumen sudah berubah, muat ulang data", "STALE_VERSION")`. The
+`new ConflictError("Versi dokumen sudah berubah, muat ulang data", "STALE_VERSION")`.
+**Exception EX-E01:** the back-channel logout handler uses the OIDC protocol code
+`invalid_request` (lower case). No other error does. The
 message is Indonesian and safe to show. Keep repeated errors in a module-private factory
 (`const staleVersion = () => new ConflictError(…, "STALE_VERSION")`).
 

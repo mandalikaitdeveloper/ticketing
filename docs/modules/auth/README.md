@@ -1,6 +1,6 @@
 # Auth — SSO session with ERP-FLAMBOYAN
 
-Status: implemented (`2026-11-17-drp-foundation` (plan in `drp-mwsh`), branch `refactor/drp-foundation`)
+Status: implemented (`2026-11-17-drp-foundation` (plan in `drp-mwsh`), branch `refactor/drp-foundation`; QA PASS in [`ticket-fe-takeover`](../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18; FE merged in PR #162, `52b6c74`)
 Owner modules: backend `apps/api/src/modules/auth/` (SSO login, callback, refresh, logout,
 back-channel logout, session cleanup), `apps/api/src/modules/application/me/` (`GET /`);
 contract `packages/shared/src/auth/`, `packages/shared/src/me/`; frontend

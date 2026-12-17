@@ -59,6 +59,7 @@ export const authenticateIntegration: MiddlewareHandler<{ Variables: { integrati
     } catch {
         ip = null;
     }
+    // Fire and forget: the usage stamp must not delay the response. The catch below logs a failure.
     void touchIntegrationKeyUsage(entry.keyId, ip).catch((error: unknown) => {
         logger.error("Integration key usage update failed", { error, keyId: entry.keyId });
     });

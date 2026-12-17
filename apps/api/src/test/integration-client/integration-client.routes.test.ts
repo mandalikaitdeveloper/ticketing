@@ -117,6 +117,41 @@ describe("integration-client routes", () => {
         expect((await call()).status).toBe(401);
     });
 
+    // A04: every route answers 401 without a token and 403 without its permission, and changes no row.
+    const GUARDED_ROUTES: Array<{ name: string; method: string; path: (prefix: string) => string; body?: object; perm: "read" | "manage" }> = [
+        { name: "GET /:code", method: "GET", path: () => "/it_guard", perm: "read" },
+        { name: "PUT /:code", method: "PUT", path: () => "/it_guard", body: { name: "Changed name" }, perm: "manage" },
+        { name: "POST /:code/suspend", method: "POST", path: () => "/it_guard/suspend", perm: "manage" },
+        { name: "POST /:code/activate", method: "POST", path: () => "/it_guard/activate", perm: "manage" },
+        { name: "POST /:code/keys", method: "POST", path: () => "/it_guard/keys", body: { label: "guard" }, perm: "manage" },
+        { name: "POST /:code/keys/:prefix/revoke", method: "POST", path: (prefix) => `/it_guard/keys/${prefix}/revoke`, perm: "manage" },
+    ];
+
+    test.each(GUARDED_ROUTES)("$name: 401 without a token, 403 without permission, rows unchanged", async ({ method, path, body, perm }) => {
+        await post("", superToken, { code: "it_guard", name: "Guard client", scopes: [] });
+        const keyRes = await post("/it_guard/keys", superToken, { label: "seed" });
+        const { data: key } = (await keyRes.json()) as { data: { key_prefix: string } };
+        const before = {
+            client: await prisma.integrationClient.findUniqueOrThrow({ where: { code: "it_guard" } }),
+            key: await prisma.integrationApiKey.findUniqueOrThrow({ where: { key_prefix: key.key_prefix } }),
+            keyCount: await prisma.integrationApiKey.count(),
+        };
+        const call = (headers: Record<string, string>) =>
+            app.request(`${BASE}${path(key.key_prefix)}`, { method, headers, ...(body ? { body: JSON.stringify(body) } : {}) });
+
+        expect((await call({ "Content-Type": "application/json" })).status).toBe(401);
+        expect((await call(auth(noneToken))).status).toBe(403);
+        // A holder of read only is refused on a manage route.
+        if (perm === "manage") expect((await call(auth(readToken))).status).toBe(403);
+
+        const after = {
+            client: await prisma.integrationClient.findUniqueOrThrow({ where: { code: "it_guard" } }),
+            key: await prisma.integrationApiKey.findUniqueOrThrow({ where: { key_prefix: key.key_prefix } }),
+            keyCount: await prisma.integrationApiKey.count(),
+        };
+        expect(after).toEqual(before);
+    });
+
     test("a scope is refused: the registry is empty", async () => {
         expect((await post("", superToken, { code: "it_scoped", name: "Scoped", scopes: ["integration:catalog:read"] })).status).toBe(422);
     });

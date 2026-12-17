@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
+import { Client as PgClient } from "pg";
 import prisma from "../../../config/prisma.js";
 import { ATTACHMENT_KEY_PREFIX } from "../../../lib/document-file.js";
 import { logger } from "../../../lib/logger.js";
@@ -101,6 +102,50 @@ describe("runCleanupRetry (AC64)", () => {
         expect(result.processed).toBe(100);
         const left = await prisma.storageCleanup.findMany({ where: { object_key: { startsWith: KEY_PREFIX } }, select: { object_key: true } });
         expect(left.map((row) => row.object_key).sort()).toEqual(names.slice(100).map(key));
+    });
+
+    // D09 (A18): the row writes are one statement for all rows, not one for each row. Count the statements that reach Postgres.
+    const statementsOnCleanup = async (run: () => Promise<unknown>): Promise<string[]> => {
+        const statements: string[] = [];
+        const original = PgClient.prototype.query;
+        const spy = spyOn(PgClient.prototype, "query").mockImplementation(function (this: unknown, ...args: unknown[]) {
+            const first = args[0];
+            statements.push(typeof first === "string" ? first : String((first as { text?: string }).text));
+            return (original as (...inner: unknown[]) => unknown).apply(this, args);
+        } as typeof original);
+        try {
+            await run();
+        } finally {
+            spy.mockRestore();
+        }
+        return statements.filter((text) => text.includes("storage_cleanup"));
+    };
+
+    test("D09: 12 deleted objects take one read and one delete statement on `storage_cleanup`", async () => {
+        for (let index = 0; index < 12; index += 1) {
+            put(`bulk-${index}`);
+            await addRow(`bulk-${index}`);
+        }
+
+        const statements = await statementsOnCleanup(() => runCleanupRetry());
+
+        expect(statements).toHaveLength(2);
+        expect(await prisma.storageCleanup.count({ where: { object_key: { startsWith: KEY_PREFIX } } })).toBe(0);
+    });
+
+    test("D09: 12 failed objects take one read and one update statement; each row counts 1 attempt with its error", async () => {
+        for (let index = 0; index < 12; index += 1) {
+            put(`bulk-${index}`);
+            await addRow(`bulk-${index}`);
+        }
+        fake.failDelete = true;
+
+        const statements = await statementsOnCleanup(() => runCleanupRetry());
+
+        expect(statements).toHaveLength(2);
+        const rows = await prisma.storageCleanup.findMany({ where: { object_key: { startsWith: KEY_PREFIX } } });
+        expect(rows).toHaveLength(12);
+        expect(rows.every((row) => row.attempts === 1 && typeof row.last_error === "string")).toBe(true);
     });
 
     test("deletes at most 5 objects at a time (C05)", async () => {

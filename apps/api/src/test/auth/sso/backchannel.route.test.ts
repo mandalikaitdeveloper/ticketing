@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import app from "../../../app.js";
 import prisma from "../../../config/prisma.js";
+import { fileStart } from "../../helpers/scope.js";
+const FILE_START = fileStart();
 import { env } from "../../../config/env.js";
 import { redisClient } from "../../../config/redis.js";
 import { PERMISSIONS } from "../../../lib/permissions.js";
@@ -13,8 +15,8 @@ const EVENT = "http://schemas.openid.net/event/backchannel-logout";
 let provider: FakeProvider;
 
 beforeEach(async () => {
-    await prisma.ssoSession.deleteMany();
-    await prisma.loggingActivity.deleteMany();
+    await prisma.ssoSession.deleteMany({ where: { started_at: { gte: FILE_START } } });
+    await prisma.loggingActivity.deleteMany({ where: { created_at: { gte: FILE_START } } });
     await redisClient.flushdb();
     provider = await useFakeProvider();
 });
@@ -134,7 +136,7 @@ describe("POST /api/auth/sso/backchannel-logout", () => {
                 expect(res.status).toBe(400);
                 expect(res.headers.get("cache-control")).toContain("no-store");
                 expect((await active(live.session.id)).ended_at).toBeNull();
-                expect(await prisma.loggingActivity.count({ where: { activity: "LOGOUT" } })).toBe(0);
+                expect(await prisma.loggingActivity.count({ where: { activity: "LOGOUT", created_at: { gte: FILE_START } } })).toBe(0);
             });
         }
 

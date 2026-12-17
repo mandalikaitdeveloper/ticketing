@@ -1,6 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import app from "../../../app.js";
 import prisma from "../../../config/prisma.js";
+import { fileStart } from "../../helpers/scope.js";
+const FILE_START = fileStart();
 import { PERMISSIONS } from "../../../lib/permissions.js";
 import { ResponseTicketListSchema, ResponseTicketSchema } from "../../../modules/application/ticket/ticket.schema.js";
 import { ResponseTicketReplyCreateSchema } from "../../../modules/application/ticket/reply/reply.schema.js";
@@ -63,7 +65,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
     fake.restore();
-    await prisma.storageCleanup.deleteMany();
+    await prisma.storageCleanup.deleteMany({ where: { created_at: { gte: FILE_START } } });
     await prisma.ticketAttachmentLink.deleteMany({ where: { attachment: { ticket: { requester: { sub: { startsWith: PREFIX } } } } } });
     await prisma.ticketAttachment.deleteMany({ where: { ticket: { requester: { sub: { startsWith: PREFIX } } } } });
     await prisma.ticketReply.deleteMany({ where: { ticket: { requester: { sub: { startsWith: PREFIX } } } } });

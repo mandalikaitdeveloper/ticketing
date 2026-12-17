@@ -7,6 +7,7 @@ import { personIdsHolding } from "../../../../../lib/persons-holding.js";
 import { workingDayPredicate, type WorkingDayPredicate } from "../../../../../lib/working-time.js";
 import { loadHolidayDates } from "../../internal/holiday-window.shared.js";
 import { resolveRecipients } from "../../notification/notification.service.js";
+import { TX_OPTIONS } from "../../ticket.service.js";
 import { dropPairFrom, waitScheduleFrom } from "../../ticket.utils.js";
 
 /** At most this many tickets per step and run (S22, flow.md → Waiting job). The rest waits for the next run. */
@@ -86,7 +87,7 @@ async function drop(rows: readonly DropRow[], now: Date, isWorkingDay: WorkingDa
             skipDuplicates: true,
         });
         return updated.length;
-    });
+    }, TX_OPTIONS);
 }
 
 /**

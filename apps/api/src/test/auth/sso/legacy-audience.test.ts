@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import app from "../../../app.js";
 import prisma from "../../../config/prisma.js";
+import { fileStart } from "../../helpers/scope.js";
+const FILE_START = fileStart();
 import { redisClient } from "../../../config/redis.js";
 import { callback, cookieValue, errorUrl, LOGIN_COOKIE, setCookieLine, startLogin, useFakeProvider } from "./helpers.js";
 import type { FakeProvider } from "./fake-provider.js";
@@ -9,8 +11,8 @@ import type { FakeProvider } from "./fake-provider.js";
 let provider: FakeProvider;
 
 beforeEach(async () => {
-    await prisma.ssoSession.deleteMany();
-    await prisma.loggingActivity.deleteMany();
+    await prisma.ssoSession.deleteMany({ where: { started_at: { gte: FILE_START } } });
+    await prisma.loggingActivity.deleteMany({ where: { created_at: { gte: FILE_START } } });
     await redisClient.flushdb();
     provider = await useFakeProvider();
 });
@@ -29,7 +31,7 @@ describe("SSO isolation from DRP", () => {
         const res = await callback({ code, state: login.state }, login.loginId);
 
         expect(res.headers.get("location")).toBe(errorUrl("invalid_request"));
-        expect(await prisma.ssoSession.count()).toBe(0);
+        expect(await prisma.ssoSession.count({ where: { started_at: { gte: FILE_START } } })).toBe(0);
     });
 
     test("with a DRP login cookie on the same host, reads and clears only the Ticketing login cookie", async () => {
@@ -42,7 +44,7 @@ describe("SSO isolation from DRP", () => {
         });
 
         expect(login.loginId).toBeDefined();
-        expect(await prisma.ssoSession.count()).toBe(1);
+        expect(await prisma.ssoSession.count({ where: { started_at: { gte: FILE_START } } })).toBe(1);
         expect(setCookieLine(res, LOGIN_COOKIE)).toContain("Max-Age=0");
         expect(cookieValue(res, "SSO-LOGIN")).toBeUndefined();
     });

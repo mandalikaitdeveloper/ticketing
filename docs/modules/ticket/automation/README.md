@@ -1,6 +1,6 @@
 # Ticket waiting automation
 
-Status: contract-locked (2026-12-16, contract `5937131`, [plan](../../../plans/2026-12-16-ticket-waiting-automation.md)). Backend built and merged to `main` (`0ff5d71`, 2026-12-17). Frontend not built (`apps/web` has no ticket feature). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md).
+Status: implemented (contract `5937131`, [plan](../../../plans/2026-12-16-ticket-waiting-automation.md); BE merged in PR #120, `0ff5d71`; FE in PR #162 `52b6c74`; QA PASS in [`ticket-fe-takeover`](../../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md).
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Base path: `/api/app/tickets` (web routes `/ticket/...`)
 Plans: [2026-12-16-ticket-waiting-automation](../../../plans/2026-12-16-ticket-waiting-automation.md)

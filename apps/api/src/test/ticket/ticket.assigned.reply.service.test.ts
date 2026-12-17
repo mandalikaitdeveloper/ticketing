@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import prisma from "../../config/prisma.js";
+import { fileStart } from "../helpers/scope.js";
+const FILE_START = fileStart();
 import { deleteAttachment, deleteReply, listReplies, postReply } from "../../modules/application/ticket/reply/reply.service.js";
 import { assignTicket, getTicket } from "../../modules/application/ticket/ticket.service.js";
 import { installFakeStorage, type FakeStorage } from "../helpers/fake-storage.js";
@@ -37,7 +39,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
     fake.restore();
-    await prisma.storageCleanup.deleteMany();
+    await prisma.storageCleanup.deleteMany({ where: { created_at: { gte: FILE_START } } });
     await cleanupTickets(PREFIX);
     await prisma.notification.deleteMany({ where: { ticket_number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
     await prisma.ticket.deleteMany({ where: { number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });

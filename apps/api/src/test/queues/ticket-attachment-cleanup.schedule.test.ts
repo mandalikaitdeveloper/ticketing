@@ -33,6 +33,17 @@ describe("ticket attachment cleanup schedule (J09)", () => {
         expect(byKey["ticket-attachment-cleanup-sweep"]).toMatchObject({ name: "sweep", pattern: "0 2 * * *", tz: "Asia/Jakarta" });
     });
 
+    test("J05: both schedulers retry 3 times with exponential backoff (A06)", async () => {
+        await bootstrapTicketAttachmentCleanup();
+
+        const schedulers = await getTicketAttachmentCleanupQueue().getJobSchedulers();
+
+        expect(schedulers).toHaveLength(2);
+        for (const scheduler of schedulers) {
+            expect(scheduler.template?.opts).toMatchObject({ attempts: 3, backoff: { type: "exponential", delay: 60_000 } });
+        }
+    });
+
     test("the keys live under the ticketing prefix, and none under bull:", async () => {
         await bootstrapTicketAttachmentCleanup();
         const keysOf = async (pattern: string): Promise<string[]> => {

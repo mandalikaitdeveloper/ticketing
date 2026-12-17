@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { Client as PgClient } from "pg";
 import prisma from "../../../config/prisma.js";
+import { fileStart } from "../../helpers/scope.js";
+const FILE_START = fileStart();
 import { postReply } from "../../../modules/application/ticket/reply/reply.service.js";
 import { changeTicketPriority, reassignTicket } from "../../../modules/application/ticket/ticket.service.js";
 import { requestInfo, type WorkSession } from "../../../modules/application/ticket/work/work.service.js";
@@ -8,7 +10,7 @@ import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage
 import { ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, cleanupTickets, createPerson, insertTicket, seedCategory, type TestPerson } from "../ticket.fixture.js";
 
 // S10 T12: the writers of the wait schedule (AC1 to AC6, AC11, AC16 to AC18, BR2, BR3, BR9 to BR11, BR13). Prefix `tsc-`.
-// Every case passes `now`; the cases without `now` run in `clock-default.offset.test.ts` (N6).
+// Every case passes `now`; the cases without `now` run in `clock-default.offset.suite.ts` (N6).
 const PREFIX = "tsc-";
 const BASE_NUMBER = 856_000;
 const wib = (iso: string) => new Date(`${iso}+07:00`);
@@ -33,7 +35,7 @@ beforeEach(async () => {
 afterEach(async () => {
     fake.restore();
     await prisma.holiday.deleteMany({ where: { name: { startsWith: PREFIX } } });
-    await prisma.storageCleanup.deleteMany();
+    await prisma.storageCleanup.deleteMany({ where: { created_at: { gte: FILE_START } } });
     await cleanupTickets(PREFIX);
     await prisma.notification.deleteMany({ where: { ticket_number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
     await prisma.ticket.deleteMany({ where: { number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });

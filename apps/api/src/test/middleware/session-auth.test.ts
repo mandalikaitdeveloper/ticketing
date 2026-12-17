@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, setSystemTime, spyOn, test } from "bun:test";
 import app from "../../app.js";
 import prisma from "../../config/prisma.js";
+import { fileStart } from "../helpers/scope.js";
+const FILE_START = fileStart();
 import { env } from "../../config/env.js";
 import { redisClient } from "../../config/redis.js";
 import { encryptAccess } from "../../lib/paseto.js";
@@ -23,7 +25,7 @@ const refreshCookie = (token: string) => `${env.REFRESH_COOKIE_NAME}=${token}`;
 let provider: FakeProvider;
 
 beforeEach(async () => {
-    await prisma.ssoSession.deleteMany();
+    await prisma.ssoSession.deleteMany({ where: { started_at: { gte: FILE_START } } });
     await redisClient.flushdb();
     provider = await useFakeProvider();
 });

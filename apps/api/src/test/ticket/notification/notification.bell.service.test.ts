@@ -123,6 +123,10 @@ describe("listNotifications", () => {
 });
 
 describe("markNotificationsSeen", () => {
+    test("A11: a session with no person row gives 403", async () => {
+        await expect(markNotificationsSeen(`${PREFIX}nobody`, { up_to_id: 1 })).rejects.toMatchObject({ statusCode: 403 });
+    });
+
     test("AC29: seen up to the largest id sets the count to 0 and leaves `read_at` null", async () => {
         const row = await give(world.rina);
         const answer = await markNotificationsSeen(world.rina.sub, { up_to_id: row.id });

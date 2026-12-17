@@ -18,6 +18,7 @@ const detailPaths = (error: unknown): unknown[] =>
     ((error as ValidationError).details as { path: unknown[] }[]).map((issue) => issue.path[0]);
 
 beforeEach(async () => {
+    // Unfiltered on purpose (T06): the cases assert on the whole table (list, `missing_years`, `count()`), and the `_test` database is private and serial.
     await prisma.holiday.deleteMany();
 });
 
@@ -103,6 +104,23 @@ describe("addHolidays", () => {
     test("AC10: an end date outside the window gives 422 on end_date and saves nothing", async () => {
         const error = await failure(() => addHolidays({ start_date: "2028-12-30", end_date: "2029-01-01", name: "Jauh" }, NOW));
 
+        expect(detailPaths(error)).toEqual(["end_date"]);
+        expect(await prisma.holiday.count()).toBe(0);
+    });
+
+    // A11 (T01): the shared schema refuses both cases first (AC5, AC6), so only a direct service call reaches the service guards.
+    test("guard: an end date before the start date gives 422 on end_date and saves nothing", async () => {
+        const error = await failure(() => addHolidays({ start_date: "2026-12-25", end_date: "2026-12-24", name: "Terbalik" }, NOW));
+
+        expect(error).toBeInstanceOf(ValidationError);
+        expect(detailPaths(error)).toEqual(["end_date"]);
+        expect(await prisma.holiday.count()).toBe(0);
+    });
+
+    test("guard: a range of 15 dates gives 422 on end_date and saves nothing", async () => {
+        const error = await failure(() => addHolidays({ start_date: "2026-12-01", end_date: "2026-12-15", name: "Panjang" }, NOW));
+
+        expect(error).toBeInstanceOf(ValidationError);
         expect(detailPaths(error)).toEqual(["end_date"]);
         expect(await prisma.holiday.count()).toBe(0);
     });

@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import prisma from "../../config/prisma.js";
+import { fileStart } from "../helpers/scope.js";
+const FILE_START = fileStart();
 import { env } from "../../config/env.js";
 import { redisClient } from "../../config/redis.js";
 import {
@@ -14,7 +16,7 @@ import { createSessionToken } from "../helpers/session.js";
 
 // Review r2 F2 (S25): the end marker must outlive every access token of the ended session.
 beforeEach(async () => {
-    await prisma.ssoSession.deleteMany();
+    await prisma.ssoSession.deleteMany({ where: { started_at: { gte: FILE_START } } });
     await redisClient.flushdb();
 });
 

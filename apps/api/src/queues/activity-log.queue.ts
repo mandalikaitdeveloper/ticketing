@@ -33,6 +33,11 @@ export function getCleanupQueue(): Queue<CleanJobData> {
   return _queue;
 }
 
+/** True when the job that just failed has no retry left (`attempts` defaults to 1 in BullMQ). */
+export function isFinalAttempt(job: { attemptsMade: number; opts: { attempts?: number } }): boolean {
+  return job.attemptsMade >= (job.opts.attempts ?? 1);
+}
+
 export async function acquireCleanLock(token: string): Promise<boolean> {
   const result = await redisClient.set(
     CLEAN_LOCK_KEY,

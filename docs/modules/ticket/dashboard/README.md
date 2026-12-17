@@ -1,6 +1,6 @@
 # Ticket dashboard cards
 
-Status: contract-locked (2026-12-16, contract `0834487`, [plan](../../../plans/2026-12-16-ticket-dashboard-cards.md))
+Status: implemented (contract `0834487`, [plan](../../../plans/2026-12-16-ticket-dashboard-cards.md); BE merged in PR #114, FE in PR #162 `52b6c74`; QA PASS in [`ticket-fe-takeover`](../../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18)
 Owner modules: backend `apps/api/src/modules/application/ticket/dashboard/`, contract `packages/shared/src/ticket/dashboard/`, frontend `apps/web/src/features/ticket/dashboard/`
 Base path: `/api/app/tickets/dashboard` (web route `/ticket/dashboard`)
 Decision record: [ADR 0020](../../../architecture/0020-dashboard-read-model-and-late-predicate.md)

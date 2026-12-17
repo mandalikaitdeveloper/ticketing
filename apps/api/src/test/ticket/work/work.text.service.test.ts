@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import prisma from "../../../config/prisma.js";
+import { fileStart } from "../../helpers/scope.js";
+const FILE_START = fileStart();
 import { addWorkingDays } from "../../../lib/working-time.js";
 import { changeTicketPriority, getTicket } from "../../../modules/application/ticket/ticket.service.js";
 import { ResponseTicketWorkResultSchema } from "../../../modules/application/ticket/work/work.schema.js";
@@ -44,7 +46,7 @@ beforeEach(async () => {
 afterEach(async () => {
     fake.restore();
     await prisma.holiday.deleteMany({ where: { name: { startsWith: PREFIX } } });
-    await prisma.storageCleanup.deleteMany();
+    await prisma.storageCleanup.deleteMany({ where: { created_at: { gte: FILE_START } } });
     await cleanupTickets(PREFIX);
     await prisma.notification.deleteMany({ where: { ticket_number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
     await prisma.ticket.deleteMany({ where: { number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
@@ -424,6 +426,34 @@ describe("the three text actions: replay, version, atomicity, races (AC62, AC64,
         expect(results.filter((item) => item.status === "fulfilled")).toHaveLength(1);
         expect(results.filter((item) => item.status === "rejected")).toMatchObject([{ reason: { statusCode: 409, code: "STALE_VERSION" } }]);
         expect((await entries(ticket.number)).filter((row) => row.kind === "solution")).toHaveLength(1);
+        expect((await stored(ticket.number)).version).toBe(4);
+    });
+
+    test("T07: two identical request-info calls on one version give one 200, one STALE_VERSION, and one question entry", async () => {
+        const ticket = await inProgress(80);
+
+        const results = await raceOnHeldLock(ticket.number, 2, () => [
+            requestInfo(s1.sub, ticket.number, input(3), [], STAFF, MON),
+            requestInfo(s1.sub, ticket.number, input(3), [], STAFF, MON),
+        ]);
+
+        expect(results.filter((item) => item.status === "fulfilled")).toHaveLength(1);
+        expect(results.filter((item) => item.status === "rejected")).toMatchObject([{ reason: { statusCode: 409, code: "STALE_VERSION" } }]);
+        expect((await entries(ticket.number)).filter((row) => row.kind === "question")).toHaveLength(1);
+        expect(await stored(ticket.number)).toMatchObject({ status: "waiting_requester", version: 4 });
+    });
+
+    test("T07: request info and resolve on one version at the same moment give one 200, one 409, and one new history row", async () => {
+        const ticket = await inProgress(81);
+
+        const results = await raceOnHeldLock(ticket.number, 2, () => [
+            requestInfo(s1.sub, ticket.number, input(3), [], STAFF, MON),
+            resolveTicket(s1.sub, ticket.number, input(3), [], STAFF, MON),
+        ]);
+
+        expect(results.filter((item) => item.status === "fulfilled")).toHaveLength(1);
+        expect(results.filter((item) => item.status === "rejected")).toMatchObject([{ reason: { statusCode: 409 } }]);
+        expect((await changes(ticket.number)).filter((row) => row.type === "info_requested" || row.type === "resolved")).toHaveLength(1);
         expect((await stored(ticket.number)).version).toBe(4);
     });
 

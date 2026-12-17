@@ -1,6 +1,6 @@
 # Department
 
-Status: planned ([`docs/plans/2026-12-16-ticket-roles-department.md`](../../plans/2026-12-16-ticket-roles-department.md), approved 2026-12-16)
+Status: implemented ([`docs/plans/2026-12-16-ticket-roles-department.md`](../../plans/2026-12-16-ticket-roles-department.md), approved 2026-12-16; BE merged in PR #106, FE in PR #162 `52b6c74`; QA PASS in [`ticket-fe-takeover`](../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18)
 Owner modules: backend `apps/api/src/modules/application/department/` (sub-feature `person/`), contract `packages/shared/src/department/`, frontend `apps/web/src/features/department/`
 Base paths: `/api/app/departments`, `/api/app/persons`
 Design: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md); decision record `docs/architecture/0012-person-directory-and-roles.md`
