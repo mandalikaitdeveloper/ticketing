@@ -86,6 +86,7 @@ export type SweepResult = { next_cursor: string | null; keys: number; inserted: 
 export async function sweepStorage(cursor: string | undefined, options: SweepOptions = {}): Promise<SweepResult> {
     const pageSize = options.pageSize ?? SWEEP_PAGE_SIZE;
     const pagesPerJob = options.pagesPerJob ?? SWEEP_PAGES_PER_JOB;
+    // Real clock on purpose (ADR 0021, Amendment 2026-12-17, exceptions): the object age comes from the S3 listing, which is real time.
     const cutoff = new Date((options.now ?? new Date()).getTime() - MIN_AGE_MS);
     const result: SweepResult = { next_cursor: null, keys: 0, inserted: 0, pages: 0 };
 
