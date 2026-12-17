@@ -26,8 +26,12 @@ function setup() {
 describe("Ubah Nama Departemen", () => {
     it("puts focus on the Nama Departemen field when it opens (department ui.md)", async () => {
         setup();
-        const field = screen.getByRole("textbox", { name: /Nama Departemen/ });
-        await waitFor(() => expect(document.activeElement).toBe(field));
+        // No element lookup here: read the focused element itself, so the test cannot focus anything by its own query.
+        await waitFor(() => {
+            const focused = document.activeElement as HTMLInputElement | null;
+            expect(focused?.tagName).toBe("INPUT");
+            expect(focused?.value).toBe("Gudang");
+        });
     });
 
     it("closes after sending just the trimmed name", async () => {

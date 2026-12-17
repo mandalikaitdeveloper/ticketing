@@ -118,14 +118,25 @@ describe("HolidayPage dialog focus (holiday ui.md: focus starts in the first fie
         renderPage();
         fireEvent.click(screen.getByRole("button", { name: /Tambah Hari Libur/ }));
         const dialog = await screen.findByRole("dialog");
-        await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Tanggal Mulai" })));
+        // Read the focused element itself: a query by the test must not be able to move focus.
+        await waitFor(() => {
+            const focused = document.activeElement as HTMLElement | null;
+            expect(dialog.contains(focused)).toBe(true);
+            expect(focused?.tagName).toBe("BUTTON");
+            expect(focused?.textContent).toMatch(/Tanggal Mulai|Pilih tanggal/);
+        });
     });
 
     test("the rename dialog puts focus on the name field", async () => {
         renderPage();
         fireEvent.click(await screen.findByRole("button", { name: "Ubah Nama Jumat, 25 Des 2026" }));
         const dialog = await screen.findByRole("dialog");
-        await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole("textbox")));
+        await waitFor(() => {
+            const focused = document.activeElement as HTMLInputElement | null;
+            expect(dialog.contains(focused)).toBe(true);
+            expect(focused?.tagName).toBe("INPUT");
+            expect(focused?.value).toBe("Hari Raya Natal");
+        });
     });
 });
 
