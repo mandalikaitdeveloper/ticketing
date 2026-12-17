@@ -3,7 +3,7 @@
 Date: 2026-12-17 · Branch: `feature/target-default-order` · Plan: [2026-12-17-target-default-order](../plans/2026-12-17-target-default-order.md)
 Modules: [ticket/assignment](../modules/ticket/assignment/README.md)
 Head commit: code `1bdb462`, review fix `5561fcd`; the QA report commit is the branch head · Team mode: team · QA holder: Mikael
-Result: PENDING (the user signs) · Sign-off: pending
+Result: PASS · Sign-off: Mikael Aditya N, 2026-12-17
 
 ## Environment
 
@@ -58,4 +58,4 @@ CODE review (another model family): `codex:gpt-6-luna` effort medium, see the re
 - [x] No high or medium finding is open.
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
-QA sign-off: pending (the user signs).
+QA sign-off: Mikael Aditya N, 2026-12-17 (given in the orchestrator session).
