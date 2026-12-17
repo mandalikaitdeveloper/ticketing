@@ -5,6 +5,7 @@ import { addCalendarDays } from "../../lib/calendar-date.js";
 import { PERMISSIONS } from "../../lib/permissions.js";
 import { jakartaToday } from "../../lib/working-time.js";
 import { addHolidays } from "../../modules/application/holiday/holiday.service.js";
+import { deleteExpiredNotifications } from "../../modules/application/ticket/notification/jobs/notification-retention.service.js";
 import { notifyTargetMissed } from "../../modules/application/ticket/notification/jobs/target-missed.service.js";
 import { postReply } from "../../modules/application/ticket/reply/reply.service.js";
 import {
@@ -247,6 +248,25 @@ suite("S8 and S9 read the business clock", () => {
     });
 });
 
+// Q5 (ADR 0021 exceptions): the retention job compares `created_at`, which is real time, so its default `now` stays the real clock.
+// With the business clock as default, the cutoff (test time minus 90 days) would pass every row created now and purge the bell.
+suite("the notification retention keeps the real clock (Q5)", () => {
+    test("a notification created now survives the job when it runs with no `now`", async () => {
+        const ticket = await insertTicket(rina, category, { number: BASE_NUMBER + 30 });
+        const fresh = await prisma.notification.create({
+            data: {
+                recipient_id: rina.person.id, ticket_number: ticket.number, type: "work_started", audience: "requester",
+                dedupe_key: `work_started:${ticket.number}:v2`,
+            },
+        });
+
+        const result = await deleteExpiredNotifications();
+
+        expect(result.deleted).toBe(0);
+        expect(await prisma.notification.findUnique({ where: { id: fresh.id } })).not.toBeNull();
+    });
+});
+
 // C1 (AC36): the routes of S7, S11, and S12 read the business clock too. Each case goes through `app.request` with an access token.
 suite("the summary, dashboard, and calendar routes read the business clock (C1, AC36)", () => {
     const P = PERMISSIONS.ticketing;
@@ -300,6 +320,54 @@ suite("the summary, dashboard, and calendar routes read the business clock (C1, 
 
         const numbers = (data["items"] as Array<{ number: number }>).map((item) => item.number);
         expect(numbers).toContain(ticket.number);
+        expect(Math.abs(Date.parse(data["generated_at"] as string) - testTime())).toBeLessThan(120_000);
+    });
+
+    // Q4 (AC36): the four handlers below pass `businessNow()` to their service. A return to `new Date()` stamps the real time,
+    // which is 400 days before the test time, so each case fails on `generated_at` (the data cases fail on the data too).
+    // The two count cards below read no time in their query. Their cases check only the stamp of the handler, not a count.
+    for (const card of ["priority-counts", "category-counts"]) {
+        test(`the ${card} card handler stamps the test time`, async () => {
+            const data = await get(`/api/app/tickets/dashboard/${card}`, a1, [P.roleItAdmin]);
+
+            expect(Math.abs(Date.parse(data["generated_at"] as string) - testTime())).toBeLessThan(120_000);
+        });
+    }
+
+    test("the workload card counts a ticket whose target lies between the two times as late", async () => {
+        type Workload = { items: Array<{ person: { id: string }; open_count: number; late_count: number }>; generated_at: string };
+        const counts = async () => {
+            const data = (await get("/api/app/tickets/dashboard/workload", a1, [P.roleItAdmin])) as unknown as Workload;
+            const row = data.items.find((item) => item.person.id === s1.person.id);
+            return { open: row?.open_count ?? 0, late: row?.late_count ?? 0, generated_at: data.generated_at };
+        };
+        // S1 may hold other open tickets, so the case compares the counts before and after one insert.
+        const before = await counts();
+        await insertTicket(rina, category, { number: BASE_NUMBER + 24, status: "in_progress", assignee_id: s1.person.id, target_at: between() });
+
+        const after = await counts();
+
+        // On the real clock the target is still in the future and `late` does not grow.
+        expect(after.open - before.open).toBe(1);
+        expect(after.late - before.late).toBe(1);
+        expect(Math.abs(Date.parse(after.generated_at) - testTime())).toBeLessThan(120_000);
+    });
+
+    test("the first-response card counts a ticket first answered inside the window of the test time", async () => {
+        // Answered 1 day before the test time: inside the window of the test time, 399 days after the real time, so the real clock counts nothing.
+        const respondedAt = new Date(testTime() - DAY);
+        const ticket = await insertTicket(rina, category, {
+            number: BASE_NUMBER + 25, status: "in_progress", assignee_id: s1.person.id, first_responded_at: respondedAt,
+        });
+        await prisma.ticketChange.create({
+            data: { ticket_number: ticket.number, type: "assigned", version: 2, actor_id: a1.person.id, after: {}, created_at: new Date(respondedAt.getTime() - 3 * 3_600_000) },
+        });
+
+        const data = await get("/api/app/tickets/dashboard/first-response", a1, [P.roleItAdmin]);
+
+        expect(data["ticket_count"]).toBe(1);
+        expect(data["average_minutes"]).toBe(180);
+        expect(Math.abs(Date.parse(data["period_start"] as string) - (testTime() - 30 * DAY))).toBeLessThan(120_000);
         expect(Math.abs(Date.parse(data["generated_at"] as string) - testTime())).toBeLessThan(120_000);
     });
 

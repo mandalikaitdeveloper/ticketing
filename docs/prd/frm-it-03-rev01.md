@@ -93,14 +93,14 @@ A case can have two values, for example `changed, test clock`. Status `FE` alone
 
 ### 3.4 Known gaps
 
-The audit found ten code gaps. `bugfix/frm-audit-gaps` fixes C1 to C3. `bugfix/sso-error-429-erp-label` fixes C8. The other gaps (C4 to C7, C9, C10) stay open for a later `bugfix/` branch. The case table names the gaps that touch a case.
+The audit found ten code gaps. `bugfix/frm-audit-gaps` fixes C1 to C3. `bugfix/sso-error-429-erp-label` fixes C8. C4 is fixed on `bugfix/ticket-history-clock-uploader`. The other gaps (C5 to C7, C9, C10) stay open for a later `bugfix/` branch. The case table names the gaps that touch a case.
 
 | Gap | Level | Description |
 |---|---|---|
 | C1 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the S7 summary, the S12 dashboard, and the S11 calendar read the test clock (automation AC36). The history part is fixed on `bugfix/rev01-followups`: new `ticket_changes` rows take the business clock (automation BR25, ADR 0021 amendment 2026-12-17). Rows written before keep the real clock. |
 | C2 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the extension must be `.pdf`, `.jpg`, `.jpeg`, `.png`, or `.txt` and must match the content (reply BR13, AC67; user decision 2026-12-17). |
 | C3 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the request log shows `code`, `state`, and `session_state` of a query as `[REDACTED]` (auth BR10, AC6). |
-| C4 | Rendah | After resolve, reopen, request info, and close without response, the ticket shows a stale solution. |
+| C4 | Rendah | Fixed on `bugfix/ticket-history-clock-uploader`: after resolve, reopen, request info, and close without response, `solution` is null. The service shows a solution only while the ticket holds a time of resolve (work BR16, AC39). |
 | C5 | Rendah | `GET /api/app/me` returns the division slug, not the department display name. |
 | C6 | Rendah | The department and person routes use `requirePerm` without `requireRole`. An `is_system` account with the Requester key passes. |
 | C7 | Rendah | The priority-drop notification has no new-level field. The item cannot say "turun menjadi Sedang". |
@@ -318,5 +318,5 @@ Arithmetic check:
    - `feature/` (Full, before the FE): RBAC through per-action keys in the ERP manifest (item 6). It replaces ADR 0012 decision 6.
    - ERP-FLAMBOYAN: report the same `NODE_ENV` default (item 7). Propose the envelope change jointly (item 5).
 3. QA uses section 3 as the case map for its reports in `docs/qa/`.
-4. The code gaps C4 to C10 (section 3.4) go to a later `bugfix/` branch. C1 to C3 are fixed on `bugfix/frm-audit-gaps`.
+4. The code gaps C5 to C10 (section 3.4) go to a later `bugfix/` branch. C1 to C3 are fixed on `bugfix/frm-audit-gaps`. C4 is fixed on `bugfix/ticket-history-clock-uploader`.
 5. A later ARC records job updates the module status lines and the PRD rows (outside this record).

@@ -59,7 +59,7 @@ Not in S6: a close without a response (T15), a priority drop (T11), an assignmen
 - Every request schema is strict. A part or a key that the schema does not name gives 422 (AB8). `version` is required on each write. The three text transitions carry `idempotency_key`, as the S3 reply does, because they post files to the storage (S11, ADR 0014). Start and close carry no key: the version is the guard (S5 rule).
 - `body` is 1 to 2000 characters after trim (BR6 to BR8). `files` follow S3: at most 3, 1 byte to 5,242,880 bytes, the kind from the bytes (BR9). The shared schema of the three text transitions is the S3 reply schema under one more name each, so the limits live in one place.
 - `target_mark` is computed at the read (flow.md → Lateness mark). It is never a request field.
-- `solution` is the latest entry of kind `solution` of the ticket. It is null unless the status is `resolved` or `closed` (BR16, A4).
+- `solution` is the latest entry of kind `solution` of the ticket. It is null unless the status is `resolved` or `closed` and the ticket holds a time of resolve. A ticket closed without a response has none (BR16, A4, C4).
 - `close_allowed_at` is null unless the ticket has a time of resolve. The web disables "Tutup Tiket" before it. The server decides (BR21).
 - Every answer is a DTO mapped from rows (H04). It never names `waiting_since`, `sender_id`, `request_hash`, or `idempotency_key`. `waiting_since` is internal: the detail text for `waiting_requester` needs no time in V1 (A6).
 - The authority fields are server values: status, version, actor, sender role, kind, the four times, and the mark (S10, AB8).
