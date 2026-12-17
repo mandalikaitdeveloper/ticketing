@@ -53,7 +53,9 @@ let answers: Record<
 beforeAll(async () => {
     // cwd is `apps/api` (L177): a stray `.env` of another folder never applies. `env` is clean, so no inherited variable hides a value.
     const proc = Bun.spawn([process.execPath, "-e", SCRIPT], { cwd: apiRoot, env: PRODUCTION_ENV, stdout: "pipe", stderr: "pipe" });
-    const [out, err] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]);
+    // A stuck child must not outlive the test and keep a Redis connection: kill it after 45 s.
+    const timer = setTimeout(() => proc.kill(), 45_000);
+    const [out, err] = await Promise.all([new Response(proc.stdout).text(), new Response(proc.stderr).text()]).finally(() => clearTimeout(timer));
     const code = await proc.exited;
     if (code !== 0) throw new Error(`child failed (${code}): ${err}`);
     answers = JSON.parse(out.trim().split("\n").pop() ?? "");
