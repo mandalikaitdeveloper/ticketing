@@ -325,8 +325,9 @@ suite("the summary, dashboard, and calendar routes read the business clock (C1, 
 
     // Q4 (AC36): the four handlers below pass `businessNow()` to their service. A return to `new Date()` stamps the real time,
     // which is 400 days before the test time, so each case fails on `generated_at` (the data cases fail on the data too).
+    // The two count cards below read no time in their query. Their cases check only the stamp of the handler, not a count.
     for (const card of ["priority-counts", "category-counts"]) {
-        test(`the ${card} card is stamped with the test time`, async () => {
+        test(`the ${card} card handler stamps the test time`, async () => {
             const data = await get(`/api/app/tickets/dashboard/${card}`, a1, [P.roleItAdmin]);
 
             expect(Math.abs(Date.parse(data["generated_at"] as string) - testTime())).toBeLessThan(120_000);
@@ -334,14 +335,22 @@ suite("the summary, dashboard, and calendar routes read the business clock (C1, 
     }
 
     test("the workload card counts a ticket whose target lies between the two times as late", async () => {
+        type Workload = { items: Array<{ person: { id: string }; open_count: number; late_count: number }>; generated_at: string };
+        const counts = async () => {
+            const data = (await get("/api/app/tickets/dashboard/workload", a1, [P.roleItAdmin])) as unknown as Workload;
+            const row = data.items.find((item) => item.person.id === s1.person.id);
+            return { open: row?.open_count ?? 0, late: row?.late_count ?? 0, generated_at: data.generated_at };
+        };
+        // S1 may hold other open tickets, so the case compares the counts before and after one insert.
+        const before = await counts();
         await insertTicket(rina, category, { number: BASE_NUMBER + 24, status: "in_progress", assignee_id: s1.person.id, target_at: between() });
 
-        const data = await get("/api/app/tickets/dashboard/workload", a1, [P.roleItAdmin]);
+        const after = await counts();
 
-        const items = data["items"] as Array<{ person: { id: string }; open_count: number; late_count: number }>;
-        // On the real clock the target is still in the future and `late_count` is 0.
-        expect(items.find((item) => item.person.id === s1.person.id)).toMatchObject({ open_count: 1, late_count: 1 });
-        expect(Math.abs(Date.parse(data["generated_at"] as string) - testTime())).toBeLessThan(120_000);
+        // On the real clock the target is still in the future and `late` does not grow.
+        expect(after.open - before.open).toBe(1);
+        expect(after.late - before.late).toBe(1);
+        expect(Math.abs(Date.parse(after.generated_at) - testTime())).toBeLessThan(120_000);
     });
 
     test("the first-response card counts a ticket first answered inside the window of the test time", async () => {

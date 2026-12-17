@@ -2,7 +2,8 @@ import { env } from "../config/env.js";
 import { logger } from "./logger.js";
 
 /**
- * The business clock (ADR 0021 decision 4, BR22). A ticket service or a ticket job reads "now" here, never `new Date()`.
+ * The business clock (ADR 0021 decision 4, BR22). A ticket service or a ticket job reads "now" here by default, for every
+ * time that decides a ticket rule. Six sites keep `new Date()` on purpose; ADR 0021 → Exceptions names each one with its reason.
  * The offset between the test time and the real time is fixed when the clock is created, so the test time keeps running.
  * Sessions, tokens, rate limits, links, and the `created_at` defaults of the database keep the real clock.
  */
