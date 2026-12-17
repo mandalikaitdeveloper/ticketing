@@ -25,14 +25,18 @@ type Answer = { status: number; body: string; allowOrigin: string | null; allowC
 
 const SCRIPT = `
 const { default: app } = await import(${JSON.stringify(appModule)});
-const ask = async (init) => {
-    const res = await app.request("/api/auth/logout", init);
+const ask = async (init, path = "/api/auth/logout") => {
+    const res = await app.request(path, init);
     const text = await res.text();
     return { status: res.status, body: text, allowOrigin: res.headers.get("Access-Control-Allow-Origin"), allowCredentials: res.headers.get("Access-Control-Allow-Credentials") };
 };
 const post = (origin) => ask({ method: "POST", headers: { "Content-Type": "application/json", ...(origin ? { Origin: origin } : {}) }, body: "{}" });
 const preflight = (origin) => ask({ method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "POST" } });
+const refresh = (origin) => ask({ method: "POST", headers: { "Content-Type": "application/json", ...(origin ? { Origin: origin } : {}) }, body: "{}" }, "/api/auth/refresh");
 console.log(JSON.stringify({
+    refreshUnknown: await refresh(${JSON.stringify(UNKNOWN)}),
+    refreshNoOrigin: await refresh(null),
+    refreshAllowed: await refresh(${JSON.stringify(ALLOWED)}),
     noOrigin: await post(null),
     unknown: await post(${JSON.stringify(UNKNOWN)}),
     allowed: await post(${JSON.stringify(ALLOWED)}),
@@ -42,7 +46,9 @@ console.log(JSON.stringify({
 process.exit(0);
 `;
 
-let answers: Record<"noOrigin" | "unknown" | "allowed" | "preflightAllowed" | "preflightUnknown", Answer>;
+let answers: Record<
+    "noOrigin" | "unknown" | "allowed" | "preflightAllowed" | "preflightUnknown" | "refreshUnknown" | "refreshNoOrigin" | "refreshAllowed", Answer
+>;
 
 beforeAll(async () => {
     // cwd is `apps/api` (L177): a stray `.env` of another folder never applies. `env` is clean, so no inherited variable hides a value.
@@ -70,6 +76,17 @@ describe("originGuard and CORS with NODE_ENV=production (auth BR11, AC7)", () =>
         expect(answers.allowed.status).not.toBe(403);
         expect(answers.allowed.allowOrigin).toBe(ALLOWED);
         expect(answers.allowed.allowCredentials).toBe("true");
+    });
+
+    test("AC7: a refresh with a foreign Origin gets 403 and no CORS allow header; with no Origin it gets 403; a listed Origin passes the guard", () => {
+        expect(answers.refreshUnknown.status).toBe(403);
+        expect(answers.refreshUnknown.body).toContain("Origin not allowed");
+        expect(answers.refreshUnknown.allowOrigin).toBeNull();
+        expect(answers.refreshNoOrigin.status).toBe(403);
+        expect(answers.refreshNoOrigin.body).toContain("Origin header required");
+        // The guard answer is the only 403 here: with no refresh cookie the handler answers its own 401.
+        expect(answers.refreshAllowed.status).not.toBe(403);
+        expect(answers.refreshAllowed.allowOrigin).toBe(ALLOWED);
     });
 
     test("the CORS preflight of a listed Origin is allowed and of an unknown Origin is not", () => {

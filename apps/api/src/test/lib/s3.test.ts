@@ -144,6 +144,23 @@ describe("putObject (AC32, BR17)", () => {
         expect(requests[0]?.headers.get("authorization")).toStartWith("AWS4-HMAC-SHA256");
     });
 
+    // reply AC38, BR20: the object stays private. The put sends no public ACL, and the only read address is the signed, short link.
+    test("AC38: the put asks for no public ACL, and the object has no address without a signature", async () => {
+        const storage = createStorage(config());
+        await storage.putObject("ticket-attachments/abc.png", new Uint8Array([1]), "image/png");
+
+        const sent = [...(requests[0]?.headers.keys() ?? [])];
+        expect(sent.filter((name) => name.toLowerCase().startsWith("x-amz-acl"))).toEqual([]);
+        expect(sent.filter((name) => name.toLowerCase().startsWith("x-amz-grant"))).toEqual([]);
+
+        const { url } = await storage.presignGetUrl({ key: "ticket-attachments/abc.png", contentType: "image/png", disposition: "inline", filename: "a.png" });
+        const link = parse(url);
+        // Without X-Amz-Signature and X-Amz-Expires the same path is not a link: the storage refuses an unsigned read.
+        expect(link.searchParams.get("X-Amz-Signature")).toMatch(/^[0-9a-f]{64}$/);
+        expect(Number(link.searchParams.get("X-Amz-Expires"))).toBeLessThanOrEqual(300);
+        expect(url).not.toBe(`${link.origin}${link.pathname}`);
+    });
+
     test("a refused put gives a StorageError with no provider text", async () => {
         respond = () => new Response("<Error><Code>AccessDenied</Code><Message>secret detail</Message></Error>", { status: 403 });
 
