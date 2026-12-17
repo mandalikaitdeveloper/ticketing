@@ -17,7 +17,7 @@ Result: PENDING (the user signs; the black box runs through the tests of the job
 
 | ID | AC | Type | Steps | Expected | Actual | Result | Evidence |
 |---|---|---|---|---|---|---|---|
-| BB1 | AC15 | main | `in_progress` ticket, assignee S1, target in the past; run the job | S1, A1, A2 get one row each, and A3 too (4 rows, see the fixture note) | 4 rows, audiences `assignee` and `it_admin` | PASS | `T` → "AC15: an `in_progress` ticket with a past target gives the assignee and every IT Admin one row each" |
+| BB1 | AC15 | main | `in_progress` ticket, assignee S1, target in the past; run the job | S1, A1, and A2 get one row each | 4 rows: S1, A1, A2, and A3 (A3 is an extra IT Admin of the fixture, see the fixture note); audiences `assignee` and `it_admin` | PASS | `T` → "AC15: an `in_progress` ticket with a past target gives the assignee and every IT Admin one row each" |
 | BB2 | AC42 | main | After AC15, reassign to S2 with the same target; run | S2 gets one row; S1, A1, A2, A3 get none new (1 written) | 1 row for S2 with audience `assignee`; total 5 | PASS | `T` → "AC42: a reassign with the same target gives the new assignee one row; nobody else gets a new one; a reassign back writes nothing (BR5, BR8)" |
 | BB3 | AC42 | boundary | Reassign back to S1; run | Nothing written | 0 written, total 5 | PASS | `T` → the same AC42 test (last step) |
 | BB4 | AC43 | main | After AC15, create a person with the IT Admin keys; run | The person gets no row; 0 written | 0 written, 0 rows for the person | PASS | `T` → "AC43: a person who becomes an IT Admin after the first run gets no row for that target, but gets one for a new target (BR5, BR8)" |
@@ -57,8 +57,8 @@ CODE review (another model family): `codex:gpt-6-luna`, round 1, verdict CHANGES
 
 ## Sign-off
 
-- [x] Every BB and WB row is PASS.
-- [x] No high or medium finding is open.
-- [x] No password, token, cookie, or reset link appears in the evidence.
+- [ ] Every BB and WB row is PASS. (Self-check: all rows PASS; the box stays open until the user signs.)
+- [ ] No high or medium finding is open. (Self-check: none open.)
+- [ ] No password, token, cookie, or reset link appears in the evidence. (Self-check: none.)
 
 QA sign-off: pending (the user signs).
