@@ -6,7 +6,7 @@ import { InputForm } from "@/components/ui/form/input";
 import { RadioGroupForm } from "@/components/ui/form/radio-group";
 import { SelectForm } from "@/components/ui/form/select";
 import { TextareaForm } from "@/components/ui/form/text.area";
-import { TICKET_TYPE_LABELS } from "../ticket.labels";
+import { TICKET_TYPE_LABELS, TYPE_CATEGORY_LOCKED_TEXT } from "../ticket.labels";
 import type { TicketFieldsValues } from "../ticket-form.schema";
 import { useTicketCategories } from "../use.ticket";
 
@@ -49,19 +49,23 @@ export function TicketCategoryField({ control, error, categories, current, busy 
     );
 }
 
-export function TicketFields({ form, categories, current, busy }: {
+export function TicketFields({ form, categories, current, busy, typeCategoryLocked = false }: {
     form: UseFormReturn<TicketFieldsValues>;
     categories: ReturnType<typeof useTicketCategories>;
     current?: ResponseTicketDTO["category"];
     busy: boolean;
+    /** After an IT Admin reclassified the ticket, type and category show their stored values and stay disabled (BR33). */
+    typeCategoryLocked?: boolean;
 }) {
     const { control, formState: { errors } } = form;
+    const fixed = busy || typeCategoryLocked;
     return (
         <>
             <InputForm name="title" control={control} label="Judul" maxLength={120} required readOnly={busy}
                 error={errors.title} aria-invalid={Boolean(errors.title)} />
-            <RadioGroupForm name="type" control={control} label="Jenis Permintaan" options={ticketTypeOptions} disabled={busy} />
-            <TicketCategoryField control={control} error={errors.category_id} categories={categories} current={current} busy={busy} />
+            <RadioGroupForm name="type" control={control} label="Jenis Permintaan" options={ticketTypeOptions} disabled={fixed} />
+            <TicketCategoryField control={control} error={errors.category_id} categories={categories} current={current} busy={fixed} />
+            {typeCategoryLocked && <p className="text-xs text-muted-foreground">{TYPE_CATEGORY_LOCKED_TEXT}</p>}
             <div className="space-y-1">
                 <TextareaForm name="description" control={control} label="Deskripsi" maxLength={4000} required
                     readOnly={busy} aria-invalid={Boolean(errors.description)} aria-describedby="ticket-password-hint" error={errors.description} />

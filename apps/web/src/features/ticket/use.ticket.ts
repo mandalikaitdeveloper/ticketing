@@ -9,11 +9,11 @@ import {
     type QueryTicketAssignmentDTO, type QueryTicketTargetSuggestionDTO, type RequestTicketAssignDTO, type RequestTicketReassignDTO,
     type RequestTicketRejectDTO, type RequestTicketChangeTypeDTO, type RequestTicketChangePriorityDTO,
 } from "@ticketing/shared/ticket/ticket.schema";
-import { ApiClientError } from "@/lib/api";
+import { apiErrorCode, ApiClientError } from "@/lib/api";
 import { normalizeSearchInput } from "@/lib/list-page";
 import { useDebouncedUrlInput } from "@/shared/hooks";
 import { errorAtom, notificationAtom } from "@/shared/store";
-import { ticketNumber } from "./ticket.labels";
+import { ticketNumber, TYPE_CATEGORY_LOCKED_CODE } from "./ticket.labels";
 import { TICKET_KEY, ticketQueries } from "./ticket.queries";
 import * as service from "./ticket.service";
 
@@ -92,7 +92,8 @@ export function useFormTicketEdit(number: number) {
         mutationFn: (body) => service.edit(number, body),
         throwOnError: forbidden,
         onSuccess: (ticket) => saved(ticket, "Perubahan disimpan"),
-        onError: recover,
+        // The dialog explains a locked type and category and reloads the detail itself (ticket ui.md → type_category_locked).
+        onError: (error) => { if (apiErrorCode(error) !== TYPE_CATEGORY_LOCKED_CODE) recover(error); },
     });
 }
 

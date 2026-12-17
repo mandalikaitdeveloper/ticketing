@@ -46,3 +46,7 @@ export const TICKET_CHANGE_LABELS: Record<TicketChangeTypeDTO, string> = {
 };
 
 export const ticketNumber = (number: number) => `TKT-${number}`;
+
+/** `code` of the 409 that refuses a type or category change after an IT Admin reclassified the ticket (BR33). */
+export const TYPE_CATEGORY_LOCKED_CODE = "TYPE_CATEGORY_LOCKED";
+export const TYPE_CATEGORY_LOCKED_TEXT = "Jenis dan kategori sudah ditetapkan oleh Admin IT dan tidak dapat diubah.";

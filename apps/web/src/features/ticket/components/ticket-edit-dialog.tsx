@@ -5,12 +5,12 @@ import type { ResponseTicketDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Form } from "@/components/ui/form/main";
-import { ApiClientError } from "@/lib/api";
+import { apiErrorCode, ApiClientError } from "@/lib/api";
 import { isAuthError } from "@/lib/list-page";
 import { handleApiFormError } from "@/lib/utils/error";
 import { TicketFieldsSchema, type TicketFieldsValues } from "../ticket-form.schema";
-import { ticketNumber } from "../ticket.labels";
-import { useFormTicketEdit, useTicketCategories } from "../use.ticket";
+import { ticketNumber, TYPE_CATEGORY_LOCKED_CODE, TYPE_CATEGORY_LOCKED_TEXT } from "../ticket.labels";
+import { useFormTicketEdit, useTicket, useTicketCategories } from "../use.ticket";
 import { TicketFields } from "./ticket-fields";
 
 export function TicketEditDialog({ ticket, onClose, onCloseAutoFocus }: {
@@ -20,6 +20,10 @@ export function TicketEditDialog({ ticket, onClose, onCloseAutoFocus }: {
 }) {
     const edit = useFormTicketEdit(ticket.number);
     const categories = useTicketCategories();
+    // The page passes a snapshot. The cached detail holds the lock state after a reload.
+    const detail = useTicket(ticket.number);
+    const latest = detail.data ?? ticket;
+    const locked = latest.type_category_locked;
     const submitting = useRef(false);
     const form = useForm<TicketFieldsValues>({
         resolver: zodResolver(TicketFieldsSchema),
@@ -34,9 +38,19 @@ export function TicketEditDialog({ ticket, onClose, onCloseAutoFocus }: {
         submitting.current = true;
         form.clearErrors("root");
         try {
-            await edit.mutateAsync({ ...values, version: ticket.version });
+            await edit.mutateAsync({ ...values, version: latest.version });
             onClose();
         } catch (error) {
+            if (apiErrorCode(error) === TYPE_CATEGORY_LOCKED_CODE) {
+                // Keep the typed title and description; show the stored type and category from a fresh detail.
+                form.setError("root", { message: TYPE_CATEGORY_LOCKED_TEXT });
+                const { data: fresh } = await detail.refetch();
+                if (fresh) {
+                    form.setValue("type", fresh.type);
+                    form.setValue("category_id", fresh.category.id);
+                }
+                return;
+            }
             if (error instanceof ApiClientError && [403, 404, 409].includes(error.status)) {
                 onClose();
                 return;
@@ -57,7 +71,7 @@ export function TicketEditDialog({ ticket, onClose, onCloseAutoFocus }: {
                     <DialogDescription>{ticketNumber(ticket.number)}</DialogDescription>
                 </DialogHeader>
                 <Form methods={form} noValidate onSubmit={form.handleSubmit(submit)} className="grid gap-4">
-                    <TicketFields form={form} categories={categories} current={ticket.category} busy={busy} />
+                    <TicketFields form={form} categories={categories} current={ticket.category} busy={busy} typeCategoryLocked={locked} />
                     {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
                     <DialogFooter>
                         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Batal</Button>

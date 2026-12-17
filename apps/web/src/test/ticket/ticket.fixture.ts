@@ -35,6 +35,7 @@ export function makeTicket(overrides: Partial<ResponseTicketDTO> = {}): Response
         solution: null,
         version: 1,
         allowed_actions: ["edit", "cancel"],
+        type_category_locked: false,
         attachments: [],
         created_at: createdAt,
         updated_at: createdAt,
