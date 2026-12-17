@@ -93,6 +93,18 @@ describe("CategoryPage list", () => {
         expect(screen.getByText("Kategori yang dinonaktifkan muncul di sini.")).toBeTruthy();
     });
 
+    test.each([
+        ["all", "Belum ada kategori"],
+        ["active", "Tidak ada kategori aktif"],
+    ])("an empty %s tab never shows the text of the Nonaktif tab (DS-G06)", (status, headline) => {
+        mocks.status.current = status;
+        mocks.useCategories.mockReturnValue(listOf([]));
+        renderPage();
+        expect(screen.getByText(headline)).toBeTruthy();
+        expect(screen.queryByText("Tidak ada kategori nonaktif")).toBeNull();
+        expect(screen.queryByText("Kategori yang dinonaktifkan muncul di sini.")).toBeNull();
+    });
+
     test("AB5: a name with markup renders as text", async () => {
         const evil = "<img src=x onerror=alert(1)>";
         mocks.useCategories.mockReturnValue(listOf([{ id: "z", name: evil, sort_order: 1, is_active: true }]));

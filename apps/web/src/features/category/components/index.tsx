@@ -10,7 +10,7 @@ import { TableSkeleton } from "@/components/ui/usage/table.skeleton";
 import { PERMISSIONS } from "@/shared/permissions";
 import type { ResponseCategoryItemDTO } from "@ticketing/shared/category/category.schema";
 import {
-    CATEGORY_STATUS_LABELS, CATEGORY_STATUS_TABS, categoryStatusCounts, filterCategoriesByStatus, type CategoryStatusTab,
+    CATEGORY_EMPTY_TEXT, CATEGORY_STATUS_LABELS, CATEGORY_STATUS_TABS, categoryStatusCounts, filterCategoriesByStatus, type CategoryStatusTab,
 } from "../category.labels";
 import { useActionCategory, useCategories, useCategoryTableState } from "../use.category";
 import { CategoryColumns } from "./table/columns";
@@ -89,8 +89,8 @@ export function CategoryPage() {
                     ) : rows.length === 0 ? (
                         <div className="flex flex-col items-center gap-2 py-10 text-center">
                             <Tags aria-hidden="true" className="size-8 text-muted-foreground" />
-                            <p className="text-sm font-semibold text-foreground">Tidak ada kategori nonaktif</p>
-                            <p className="text-xs text-muted-foreground">Kategori yang dinonaktifkan muncul di sini.</p>
+                            <p className="text-sm font-semibold text-foreground">{CATEGORY_EMPTY_TEXT[table.status].headline}</p>
+                            <p className="text-xs text-muted-foreground">{CATEGORY_EMPTY_TEXT[table.status].text}</p>
                         </div>
                     ) : (
                         <DataTable
