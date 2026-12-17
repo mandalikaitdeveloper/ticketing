@@ -88,6 +88,8 @@ Notes:
 | docs | plan owner (`ARC`) | `<branch>`, after the tracks merge | `docs/modules/`, `docs/architecture/`, `docs/prd/`, `docs/product-context.md`, `docs/integration/ticketing-rbac-erp-change.md`, Postman, the plan's ledger | `apps/*/src/`, `packages/` |
 | qa | `QA` holder (Ragel) | `<branch>`, after the records commit | `docs/qa/<YYYY-MM-DD>-rbac-per-action-keys.md`, its review records in `docs/reviews/`, the plan's ledger | `apps/`, `packages/`, `docs/modules/` |
 
+Dispatch 1 of the fe track also owned `apps/web/src/app/(application)/route.tsx` (the shell gate "Akses Ditolak", AC17; orchestrator decision, ledger row "fe T15b").
+
 T7 and T11 touch the old migration tests under `apps/api/src/test/migration/`; only T7 writes that folder. T11 writes none of it.
 
 ## Execution Context

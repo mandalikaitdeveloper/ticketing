@@ -36,7 +36,7 @@ ERP-FLAMBOYAN is the source of truth for people, divisions, Jabatan, and the Tic
 permissions (`docs/architecture/0007-drp-foundation.md`, renamed by `docs/architecture/0011-ticketing-foundation.md`).
 
 - Ticketing has no password login, no local account, and no stored role. The person directory is a
-  copy of ERP data for the people that hold a Ticketing key. It is not an account. The role comes
+  copy of ERP data for the people that hold a Ticketing key. It is not an account. The rights come
   from the permission keys at each request.
 - A user starts a Ticketing session through the SSO of ERP-FLAMBOYAN (OpenID Connect,
   authorization code with PKCE). Ticketing is its own SSO client in ERP.
@@ -100,11 +100,12 @@ change.
 
 ## Authorization And Audit Boundary
 
-The permission keys come from the ERP ID token. Three role keys give the roles Requester, IT Staff,
-and IT Admin (`docs/modules/department/`, `docs/architecture/0012-person-directory-and-roles.md`).
-When an account holds several role keys, the order is IT Admin, IT Staff, then Requester. An
-account with `is_system` and no role key gets the IT Admin role and never acts as a Requester.
-No key means no role: Ticketing answers 403. The ERP division is not a condition for a role.
+The permission keys come from the ERP ID token. One key exists for each action and each data scope
+(`docs/modules/rbac/`, `docs/architecture/0023-per-action-permission-keys.md`). Three ERP Jabatan
+presets (Pemohon, Staf IT, Admin IT) equal FRM-IT-03 §IV. Ticketing derives no role. A person who
+holds several presets gets the union of the rights. An `is_system` account passes every key except
+an actor key, so it never acts as a Requester or an assignee. No key means no access: Ticketing
+answers 403. The ERP division is not a condition for a key.
 
 The frontend guard is a UX control. The backend stays the authority for authentication,
 authorization, ticket ownership, and every mutation. The IT team does not create tickets.
