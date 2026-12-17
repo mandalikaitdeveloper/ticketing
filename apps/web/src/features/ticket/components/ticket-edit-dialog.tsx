@@ -54,7 +54,14 @@ export function TicketEditDialog({ ticket, onClose, onCloseAutoFocus }: {
                 }
                 return;
             }
-            if (error instanceof ApiClientError && [403, 404, 409].includes(error.status)) {
+            if (error instanceof ApiClientError && error.status === 409) {
+                // The hook already showed the toast and reloads the detail. A stale version keeps the typed text and the
+                // next save sends the new version. A ticket that no longer allows an edit closes the dialog (F9).
+                const { data: fresh } = await detail.refetch();
+                if (!fresh?.allowed_actions.includes("edit")) onClose();
+                return;
+            }
+            if (error instanceof ApiClientError && [403, 404].includes(error.status)) {
                 onClose();
                 return;
             }

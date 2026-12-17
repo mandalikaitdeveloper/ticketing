@@ -102,9 +102,32 @@ describe("requester edit after an IT Admin reclassified the ticket", () => {
         expect(vi.mocked(service.detail).mock.calls.length).toBeGreaterThanOrEqual(2);
     });
 
-    it("still closes the dialog on another 409", async () => {
-        vi.mocked(service.detail).mockResolvedValue(makeTicket());
+    it("on a stale 409 keeps the dialog and the typed text, reloads the detail, and sends the new version next (F9)", async () => {
+        vi.mocked(service.detail).mockResolvedValueOnce(makeTicket({ version: 1 }))
+            .mockResolvedValue(makeTicket({ version: 2 }));
         vi.mocked(service.edit).mockRejectedValueOnce(new ApiClientError(409, "Stale", { code: "STALE_VERSION" }));
+        setup();
+        const modal = await openEdit();
+        fireEvent.change(modal.getByRole("textbox", { name: /Judul/ }), { target: { value: "Judul baru" } });
+        const submit = modal.getByRole("button", { name: "Simpan" });
+        await waitFor(() => expect(submit).toHaveProperty("disabled", false));
+        fireEvent.click(submit);
+
+        await waitFor(() => expect(vi.mocked(service.detail).mock.calls.length).toBeGreaterThanOrEqual(2));
+        await waitFor(() => expect(submit).toHaveProperty("disabled", false));
+        expect(screen.getByRole("dialog", { name: "Ubah Tiket" })).toBeTruthy();
+        expect(modal.getByRole("textbox", { name: /Judul/ })).toHaveProperty("value", "Judul baru");
+
+        vi.mocked(service.edit).mockResolvedValueOnce(makeTicket({ version: 3 }));
+        fireEvent.click(submit);
+        await waitFor(() => expect(service.edit).toHaveBeenCalledTimes(2));
+        expect(vi.mocked(service.edit).mock.calls[1]?.[1]).toMatchObject({ title: "Judul baru", version: 2 });
+    });
+
+    it("on a 409 after which the reloaded ticket no longer allows an edit, closes the dialog (F9)", async () => {
+        vi.mocked(service.detail).mockResolvedValueOnce(makeTicket())
+            .mockResolvedValue(makeTicket({ status: "in_progress", allowed_actions: [] }));
+        vi.mocked(service.edit).mockRejectedValueOnce(new ApiClientError(409, "Status", { code: "TICKET_STATUS_CONFLICT" }));
         setup();
         const modal = await openEdit();
         const submit = modal.getByRole("button", { name: "Simpan" });
