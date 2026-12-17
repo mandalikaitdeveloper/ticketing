@@ -62,10 +62,10 @@ describe("saveTargetDefaults", () => {
     });
 
     test("AC29 (data side): 1 and 720 are stored", async () => {
-        const saved = await saveTargetDefaults({ high_hours: 1, medium_hours: 720, low_hours: 48 });
+        const saved = await saveTargetDefaults({ high_hours: 1, medium_hours: 720, low_hours: 720 });
 
-        expect(saved).toEqual({ high_hours: 1, medium_hours: 720, low_hours: 48 });
-        expect(await rows()).toEqual({ high: 1, medium: 720, low: 48 });
+        expect(saved).toEqual({ high_hours: 1, medium_hours: 720, low_hours: 720 });
+        expect(await rows()).toEqual({ high: 1, medium: 720, low: 720 });
     });
 
     test("the save updates the three rows in one transaction: a forced failure on the second row leaves all three as they were (D03)", async () => {
