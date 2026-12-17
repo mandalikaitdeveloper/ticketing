@@ -37,6 +37,29 @@ describe("ticket reply thread", () => {
         expect(screen.queryByRole("button", { name: "Hapus Balasan" })).toBeNull();
     });
 
+    // work AC38 (BR15): ERP renamed S1 and S1 logged in. The API gives the current name, and the entry of S1 shows it.
+    it("work AC38: shows the current name that the API gives for an entry of IT Staff", async () => {
+        const entry: ResponseTicketReplyDTO = { ...reply, id: "r2", sender: { name: "Rani P." }, sender_role: "it_staff", body: "Kami cek." };
+        vi.mocked(service.list).mockResolvedValue({ items: [entry], total: 1, page: 1, take: 20, query: { page: 1, take: 20 } });
+        setup([]);
+
+        const name = await screen.findByText(/Rani P\./);
+
+        expect(name.textContent).toContain("Staf IT");
+        expect(screen.queryByText(/Rani Pratama/)).toBeNull();
+    });
+
+    // reply AC32 (BR17): the API stores a PNG named `../../etc/passwd.png` as `passwd.png`. The screen shows that safe name only.
+    it("reply AC32: shows the safe file name of the API and no path of the original name", async () => {
+        const file = { id: "f1", kind: "png" as const, original_name: "passwd.png", size_bytes: 2048, created_at: createdAt, deleted_at: null, removable: false };
+        vi.mocked(service.list).mockResolvedValue({ items: [{ ...reply, attachments: [file] }], total: 1, page: 1, take: 20, query: { page: 1, take: 20 } });
+        setup([]);
+
+        expect(await screen.findByText("passwd.png")).toBeTruthy();
+        expect(document.body.textContent).not.toContain("etc/passwd");
+        expect(document.body.textContent).not.toContain("..");
+    });
+
     // AC19, AB9: React escapes text. This guards against raw HTML rendering of a reply body.
     it("renders a reply body with markup as literal text", async () => {
         const body = "<script>alert(1)</script><img src=x onerror=alert(2)>";
