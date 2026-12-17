@@ -35,16 +35,16 @@ function labelsOf(groups: SidebarGroupConfig[]): Array<string | undefined> {
     return groups.map((group) => group.label);
 }
 
-const ALL_TITLES = ["Dashboard", "Integrasi API", "Log Aktivitas"];
-const ALL_URLS = ["/", "/integration-client", "/activity-log"];
+const ALL_TITLES = ["Dashboard", "Integrasi API", "Log Aktivitas", "Hari Libur", "Kategori"];
+const ALL_URLS = ["/", "/integration-client", "/activity-log", "/holiday", "/category"];
 
 describe("sidebar tree", () => {
-    it("holds Dashboard, Integrasi API, and Log Aktivitas (ADR 0011 item 5)", () => {
+    it("holds Dashboard, Integrasi API, Log Aktivitas, and the settings Hari Libur and Kategori", () => {
         expect(titlesOf(SIDEBAR_GROUPS)).toEqual(ALL_TITLES);
     });
 
     it("has no Data master group: the catalog screens of the DRP foundation are removed (plan AC6)", () => {
-        expect(labelsOf(SIDEBAR_GROUPS)).toEqual([undefined, "Administrasi"]);
+        expect(labelsOf(SIDEBAR_GROUPS)).toEqual([undefined, "Administrasi", "Pengaturan"]);
         expect(SIDEBAR_GROUPS.some((group) => group.label === "Data master")).toBe(false);
     });
 
@@ -72,6 +72,29 @@ describe("sidebar tree", () => {
     it("shows Log Aktivitas only for ticketing:activity-log:read", () => {
         const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.activityLogRead]));
         expect(titlesOf(groups)).toEqual(["Dashboard", "Log Aktivitas"]);
+    });
+
+    it("shows Hari Libur only for ticketing:holiday:read, under Pengaturan (holiday AC1, AC2)", () => {
+        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.holidayRead]));
+        expect(titlesOf(groups)).toEqual(["Dashboard", "Hari Libur"]);
+        expect(labelsOf(groups)).toEqual([undefined, "Pengaturan"]);
+    });
+
+    it("does not show Hari Libur for the manage key alone: the screen reads the list", () => {
+        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.holidayManage]));
+        expect(titlesOf(groups)).toEqual(["Dashboard"]);
+    });
+
+    it("shows Kategori only for ticketing:category:manage, not for the form list key (category AC1, AC2)", () => {
+        const manage = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.categoryManage]));
+        expect(titlesOf(manage)).toEqual(["Dashboard", "Kategori"]);
+        const read = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.categoryRead]));
+        expect(titlesOf(read)).toEqual(["Dashboard"]);
+    });
+
+    it("puts Hari Libur before Kategori", () => {
+        const settings = SIDEBAR_GROUPS.find((group) => group.label === "Pengaturan");
+        expect(settings?.items.map((item) => item.title)).toEqual(["Hari Libur", "Kategori"]);
     });
 
     it("links each item to its route and gives it an icon for the collapsed rail", () => {

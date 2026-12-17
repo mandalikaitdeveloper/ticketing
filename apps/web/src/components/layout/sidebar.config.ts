@@ -1,7 +1,9 @@
 import {
+  CalendarDays,
   Home,
   History,
   PlugZap,
+  Tags,
   type LucideIcon,
 } from "lucide-react";
 import { PERMISSIONS, type PermissionKey } from "@/shared/permissions";
@@ -61,6 +63,23 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
         url: "/activity-log",
         icon: History,
         perm: PERMISSIONS.ticketing.activityLogRead,
+      },
+    ],
+  },
+  {
+    label: "Pengaturan",
+    items: [
+      {
+        title: "Hari Libur",
+        url: "/holiday",
+        icon: CalendarDays,
+        perm: PERMISSIONS.ticketing.holidayRead,
+      },
+      {
+        title: "Kategori",
+        url: "/category",
+        icon: Tags,
+        perm: PERMISSIONS.ticketing.categoryManage,
       },
     ],
   },

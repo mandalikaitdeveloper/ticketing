@@ -3,7 +3,7 @@ import { navigationTarget } from "@/components/layout/navigation-target";
 
 describe("navigation destinations", () => {
     it("returns the internal url as the destination", () => {
-        for (const to of ["/", "/me", "/activity-log", "/integration-client"]) {
+        for (const to of ["/", "/me", "/activity-log", "/integration-client", "/holiday", "/category"]) {
             expect(navigationTarget({ url: to })).toEqual({ to });
         }
     });

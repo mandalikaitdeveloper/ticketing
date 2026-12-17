@@ -12,6 +12,8 @@ import { Route as rootRouteImport } from './app/__root'
 import { Route as applicationRouteRouteImport } from './app/(application)/route'
 import { Route as applicationIndexRouteImport } from './app/(application)/index'
 import { Route as applicationActivityLogIndexRouteImport } from './app/(application)/activity-log/index'
+import { Route as applicationCategoryIndexRouteImport } from './app/(application)/category/index'
+import { Route as applicationHolidayIndexRouteImport } from './app/(application)/holiday/index'
 import { Route as applicationIntegrationClientIndexRouteImport } from './app/(application)/integration-client/index'
 import { Route as applicationIntegrationClientCodeRouteImport } from './app/(application)/integration-client/$code'
 import { Route as applicationMeIndexRouteImport } from './app/(application)/me/index'
@@ -33,6 +35,17 @@ const applicationActivityLogIndexRoute =
     path: '/activity-log/',
     getParentRoute: () => applicationRouteRoute,
   } as any)
+const applicationCategoryIndexRoute =
+  applicationCategoryIndexRouteImport.update({
+    id: '/category/',
+    path: '/category/',
+    getParentRoute: () => applicationRouteRoute,
+  } as any)
+const applicationHolidayIndexRoute = applicationHolidayIndexRouteImport.update({
+  id: '/holiday/',
+  path: '/holiday/',
+  getParentRoute: () => applicationRouteRoute,
+} as any)
 const applicationIntegrationClientIndexRoute =
   applicationIntegrationClientIndexRouteImport.update({
     id: '/integration-client/',
@@ -67,6 +80,8 @@ export interface FileRoutesByFullPath {
   '/auth/signed-out': typeof authAuthSignedOutRoute
   '/auth/sso-error': typeof authAuthSsoErrorRoute
   '/activity-log/': typeof applicationActivityLogIndexRoute
+  '/category/': typeof applicationCategoryIndexRoute
+  '/holiday/': typeof applicationHolidayIndexRoute
   '/integration-client/': typeof applicationIntegrationClientIndexRoute
   '/me/': typeof applicationMeIndexRoute
 }
@@ -76,6 +91,8 @@ export interface FileRoutesByTo {
   '/auth/signed-out': typeof authAuthSignedOutRoute
   '/auth/sso-error': typeof authAuthSsoErrorRoute
   '/activity-log': typeof applicationActivityLogIndexRoute
+  '/category': typeof applicationCategoryIndexRoute
+  '/holiday': typeof applicationHolidayIndexRoute
   '/integration-client': typeof applicationIntegrationClientIndexRoute
   '/me': typeof applicationMeIndexRoute
 }
@@ -87,6 +104,8 @@ export interface FileRoutesById {
   '/(auth)/auth/signed-out': typeof authAuthSignedOutRoute
   '/(auth)/auth/sso-error': typeof authAuthSsoErrorRoute
   '/(application)/activity-log/': typeof applicationActivityLogIndexRoute
+  '/(application)/category/': typeof applicationCategoryIndexRoute
+  '/(application)/holiday/': typeof applicationHolidayIndexRoute
   '/(application)/integration-client/': typeof applicationIntegrationClientIndexRoute
   '/(application)/me/': typeof applicationMeIndexRoute
 }
@@ -98,6 +117,8 @@ export interface FileRouteTypes {
     | '/auth/signed-out'
     | '/auth/sso-error'
     | '/activity-log/'
+    | '/category/'
+    | '/holiday/'
     | '/integration-client/'
     | '/me/'
   fileRoutesByTo: FileRoutesByTo
@@ -107,6 +128,8 @@ export interface FileRouteTypes {
     | '/auth/signed-out'
     | '/auth/sso-error'
     | '/activity-log'
+    | '/category'
+    | '/holiday'
     | '/integration-client'
     | '/me'
   id:
@@ -117,6 +140,8 @@ export interface FileRouteTypes {
     | '/(auth)/auth/signed-out'
     | '/(auth)/auth/sso-error'
     | '/(application)/activity-log/'
+    | '/(application)/category/'
+    | '/(application)/holiday/'
     | '/(application)/integration-client/'
     | '/(application)/me/'
   fileRoutesById: FileRoutesById
@@ -148,6 +173,20 @@ declare module '@tanstack/react-router' {
       path: '/activity-log'
       fullPath: '/activity-log/'
       preLoaderRoute: typeof applicationActivityLogIndexRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
+    '/(application)/category/': {
+      id: '/(application)/category/'
+      path: '/category'
+      fullPath: '/category/'
+      preLoaderRoute: typeof applicationCategoryIndexRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
+    '/(application)/holiday/': {
+      id: '/(application)/holiday/'
+      path: '/holiday'
+      fullPath: '/holiday/'
+      preLoaderRoute: typeof applicationHolidayIndexRouteImport
       parentRoute: typeof applicationRouteRoute
     }
     '/(application)/integration-client/': {
@@ -192,6 +231,8 @@ interface applicationRouteRouteChildren {
   applicationIndexRoute: typeof applicationIndexRoute
   applicationIntegrationClientCodeRoute: typeof applicationIntegrationClientCodeRoute
   applicationActivityLogIndexRoute: typeof applicationActivityLogIndexRoute
+  applicationCategoryIndexRoute: typeof applicationCategoryIndexRoute
+  applicationHolidayIndexRoute: typeof applicationHolidayIndexRoute
   applicationIntegrationClientIndexRoute: typeof applicationIntegrationClientIndexRoute
   applicationMeIndexRoute: typeof applicationMeIndexRoute
 }
@@ -200,6 +241,8 @@ const applicationRouteRouteChildren: applicationRouteRouteChildren = {
   applicationIndexRoute: applicationIndexRoute,
   applicationIntegrationClientCodeRoute: applicationIntegrationClientCodeRoute,
   applicationActivityLogIndexRoute: applicationActivityLogIndexRoute,
+  applicationCategoryIndexRoute: applicationCategoryIndexRoute,
+  applicationHolidayIndexRoute: applicationHolidayIndexRoute,
   applicationIntegrationClientIndexRoute:
     applicationIntegrationClientIndexRoute,
   applicationMeIndexRoute: applicationMeIndexRoute,

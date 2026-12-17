@@ -31,6 +31,8 @@ describe("navigation catalog", () => {
             "/",
             "/integration-client",
             "/activity-log",
+            "/holiday",
+            "/category",
             "/me",
         ]);
     });

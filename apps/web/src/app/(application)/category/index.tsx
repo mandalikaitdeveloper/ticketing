@@ -1,0 +1,13 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { requirePermission } from "@/features/auth/require-permission";
+import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
+import { CategorySearchSchema } from "@/features/category/category.labels";
+import { categoryQueries } from "@/features/category/category.queries";
+import { CategoryPage } from "@/features/category/components";
+
+export const Route = createFileRoute("/(application)/category/")({
+    beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.categoryManage),
+    validateSearch: (search) => CategorySearchSchema.parse(search),
+    component: CategoryPage,
+    loader: ({ context }) => context.queryClient.ensureQueryData(categoryQueries.list()),
+});
