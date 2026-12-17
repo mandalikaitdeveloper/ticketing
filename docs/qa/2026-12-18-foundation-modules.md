@@ -124,7 +124,7 @@ No `*-security.md` file is named for the FE screens of the activity log and of t
 
 This branch adds four test files and no product code. A new security review file is not needed.
 
-CODE review (another model family): the build of PR #170 has `docs/reviews/2026-12-18-audit-148-platform-code-r1.md` and `...-r2.md`. The review of the four new test files and of this report is in the QA final review record `docs/reviews/2026-12-18-foundation-modules-qa-r1.md` (round 1: REVISE, two medium findings fixed in `d6a79c1`); the final round is recorded in `docs/reviews/2026-12-18-foundation-modules-qa-r2.md`.
+CODE review (another model family): the build of PR #170 has `docs/reviews/2026-12-18-audit-148-platform-code-r1.md` and `...-r2.md`. The review of the four new test files and of this report is in the QA final review record `docs/reviews/2026-12-18-foundation-modules-qa-r1.md` (round 1: REVISE, two medium findings fixed in `d6a79c1`); rounds 2 to 4 are recorded in `docs/reviews/2026-12-18-foundation-modules-qa-r2.md` (round 4: APPROVED).
 
 ## Findings
 
