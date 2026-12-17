@@ -59,8 +59,11 @@ beforeAll(async () => {
     zPerson = await createPerson(PREFIX, "z", { name: "Z", isSystem: true, keys: {} });
     assignable = await createPerson(PREFIX, "assignable", { name: "Staff One", keys: staffKeys });
     await make("admin", admin.sub, { permissions: [...PRESET_IT_ADMIN] });
-    await make("staff", `${PREFIX}staff-sub`, { permissions: [...PRESET_IT_STAFF] });
-    await make("eka", `${PREFIX}eka-sub`, { permissions: [...new Set([...PRESET_REQUESTER, ...PRESET_IT_STAFF])] });
+    // The IT Staff and Eka have a person row too: a real session has one after the login (the categories read needs it).
+    const staffPerson = await createPerson(PREFIX, "staff", { name: "Staff", keys: staffKeys });
+    const ekaPerson = await createPerson(PREFIX, "eka", { name: "Eka", keys: staffKeys });
+    await make("staff", staffPerson.sub, { permissions: [...PRESET_IT_STAFF] });
+    await make("eka", ekaPerson.sub, { permissions: [...new Set([...PRESET_REQUESTER, ...PRESET_IT_STAFF])] });
     await make("z", zPerson.sub, { is_system: true, permissions: [] });
     await make("norole", `${PREFIX}norole-sub`, { permissions: [PERMISSIONS.ticketing.activityLogRead] });
     // A person that lost the Requester key in ERP: the person row and the tickets stay, the new session has no key (BR27).
@@ -131,7 +134,7 @@ describe("the gate of the ticket endpoints", () => {
     });
 
     test.each([
-        ["an IT Admin", "admin"], ["an IT Staff", "staff"], ["Eka (Requester and IT Staff keys)", "eka"],
+        ["an IT Admin", "admin"], ["an IT Staff", "staff"],
         ["Z (is_system, no key)", "z"], ["a person with no role key", "norole"], ["a person that lost the Requester key", "lost"],
     ] as const)("AC2, AC3, AC68, AB16: 403 for %s on each Requester endpoint, and no change", async (_label, who) => {
         const ticket = await insertTicket(rina, category);
@@ -141,6 +144,13 @@ describe("the gate of the ticket endpoints", () => {
         }
         expect(await prisma.ticket.count({ where: { requester: { sub: { startsWith: PREFIX } } } })).toBe(1);
         expect(await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).toMatchObject({ status: "new", version: 1 });
+    });
+
+    // rbac BR7: the registry has no conflict rule. Eka holds the Requester keys and the IT Staff keys, so the Requester endpoints admit Eka.
+    test("AC9: Eka (Requester and IT Staff keys) lists own tickets and creates a ticket: 200 and 201", async () => {
+        expect((await call("GET", "", tokens.eka)).status).toBe(200);
+        const res = await createAs(tokens.eka)(createBody(category.id));
+        expect(res.status).toBe(201);
     });
 
     // S6 widens the reader gate to the IT Staff (N2 item 6): their 200 and 404 by scope are in work.route.test.ts.
@@ -154,12 +164,19 @@ describe("the gate of the ticket endpoints", () => {
         }
     });
 
+    // rbac BR13: all three presets hold `ticketing:category:read`, so the options read is open to the IT Staff (AC18).
     test.each([["an IT Staff", "staff"], ["Eka (Requester and IT Staff keys)", "eka"]] as const)(
-        "S6: %s keeps the S5 gate on the categories read: 403",
+        "AC18: %s reads the categories: 200",
         async (_label, who) => {
-            expect((await call("GET", "/categories", tokens[who])).status).toBe(403);
+            const res = await call("GET", "/categories", tokens[who]);
+            expect(res.status).toBe(200);
+            expect(ResponseTicketCategoryListSchema.safeParse(await dataOf(res)).success).toBe(true);
         },
     );
+
+    test("AC18: a person with no category key gets 403 on the categories read", async () => {
+        expect((await call("GET", "/categories", tokens.norole)).status).toBe(403);
+    });
 
     test.each([["the IT Admin", "admin"], ["Z (is_system, no key)", "z"]] as const)(
         "AC64: %s reads the categories, the detail, and the history of any ticket (reader gate)",

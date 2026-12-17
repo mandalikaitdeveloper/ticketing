@@ -177,6 +177,22 @@ describe("the reader routes admit the IT roles with a scope (AC7, AC8, AC9)", ()
         expect((await call("GET", "", tokens.eka)).status).toBe(200);
     });
 
+    // reply AC36: S1 (assignee), A1, and Z ask for the link; an IT Staff that is not the assignee gets 404.
+    test("reply AC36: the assignee, A1, and Z (is_system) get a link; another IT Staff gets 404 and no link row", async () => {
+        const mine = await assigned("s1");
+        const file = await insertAttachment(mine, { kind: "png", name: "foto.png" });
+        fake.objects.set(file.object_key, { bytes: new Uint8Array([1]), contentType: "image/png", lastModified: new Date() });
+
+        for (const who of ["s1", "a1", "z"] as const) {
+            const res = await call("POST", `/${mine.number}/attachments/${file.id}/links`, tokens[who]);
+            expect({ who, status: res.status }).toEqual({ who, status: 201 });
+        }
+        expect(await prisma.ticketAttachmentLink.count({ where: { attachment_id: file.id } })).toBe(3);
+
+        expect((await call("POST", `/${mine.number}/attachments/${file.id}/links`, tokens.s2)).status).toBe(404);
+        expect(await prisma.ticketAttachmentLink.count({ where: { attachment_id: file.id } })).toBe(3);
+    });
+
     test("a link of a file of the assigned ticket works for the assignee (AC24 to AC26 reader gate)", async () => {
         const mine = await assigned("s1");
         const file = await insertAttachment(mine, { kind: "png", name: "foto.png" });
@@ -208,6 +224,17 @@ describe("POST /:number/start (AC10, AC11, AC13, AC14, AB4, AB8)", () => {
         expect((await call("POST", `/${ticket.number}/start`, tokens.rina, { version: 3 })).status).toBe(403);
         expect((await stored(ticket.number)).status).toBe("new");
         expect(await prisma.loggingActivity.count({ where: { email: { startsWith: PREFIX }, activity: "UPDATE" } })).toBe(0);
+    });
+
+    // rbac AC10, BR8: `ticket:work` is an actor key, so the is_system bypass does not grant it.
+    test("rbac AC10, BR8: Z (is_system, no key) gets 403 on start, the status stays, and no activity row exists", async () => {
+        const ticket = await assigned("s1", { status: "new" });
+
+        const res = await call("POST", `/${ticket.number}/start`, tokens.z, { version: 3 });
+
+        expect(res.status).toBe(403);
+        expect((await stored(ticket.number)).status).toBe("new");
+        expect(await logs("z", "UPDATE")).toBe(0);
     });
 
     test("AC13: Eka starts a ticket assigned to Eka", async () => {
@@ -406,6 +433,20 @@ describe("the reply post per sender (AC26, AC27, AC29, AC30, AC31)", () => {
         const res = await call("POST", `/${open.number}/replies`, tokens.a1, form(1));
         expect(res.status).toBe(201);
         expect((await dataOf(res)).sender_role).toBe("it_admin");
+    });
+
+    // reply AC2 with rbac BR8: `ticket:reply-all` is an actor key, so Z (is_system, no key) gets 403 and no reply (reply README → Actors).
+    // The sentence "Z replies, the reply is stored" of the AC2 row dates from before rbac; the module doc row needs the SA fix.
+    test("reply AC2, rbac BR8: Z (is_system, no key) gets 403 on a reply to an unassigned new ticket; A1 replies, and an IT Staff gets 404", async () => {
+        const open = await insertTicket(people.rina, category);
+
+        expect((await call("POST", `/${open.number}/replies`, tokens.s1, form(1))).status).toBe(404);
+        const refused = await call("POST", `/${open.number}/replies`, tokens.z, form(1, "Dari Z"));
+
+        expect(refused.status).toBe(403);
+        expect(await prisma.ticketReply.count({ where: { ticket_number: open.number } })).toBe(0);
+        expect((await stored(open.number)).version).toBe(1);
+        expect((await call("POST", `/${open.number}/replies`, tokens.a1, form(1, "Dari A1"))).status).toBe(201);
     });
 
     test("AC29: Rina replies in in_progress (201, the status stays) and in resolved (409)", async () => {
