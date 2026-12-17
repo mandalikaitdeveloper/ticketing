@@ -41,7 +41,7 @@ An entry has no field for the description, a reply, an attachment, the type, the
 | Param | Rule | Error |
 |---|---|---|
 | `from`, `to` | Required. A real calendar date `YYYY-MM-DD`. `to` is not before `from`. At most 62 days, both ends included (BR8) | 422 `VALIDATION_ERROR` |
-| `staff_id` | A UUID. An id that is not an IT Staff gives an empty answer, not an error | 422 for a value that is not a UUID |
+| `staff_id` | A UUID. It filters by the assignee of the ticket only. An id with no assigned ticket in the window gives an empty answer, not an error. A former IT Staff (no `ticketing:ticket:work`) who still holds an open ticket shows that ticket. The `it-staff` list offers current IT Staff only | 422 for a value that is not a UUID |
 | `label` | One value of `CALENDAR_LABEL` | 422 |
 | `type` | One value of `TICKET_TYPE`. Only with `ticketing:ticket:read-assigned` or `ticketing:ticket:read-all` (BR11) | 422 for an unknown value; 403 `CALENDAR_FILTER_FORBIDDEN` from a Requester |
 | `mine` | `true` or `false`. `true` only with `ticketing:ticket:read-own` (BR11) | 422 for another value; 403 `CALENDAR_FILTER_FORBIDDEN` from the IT Staff or the IT Admin |
