@@ -214,4 +214,5 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L198 | 2026-12-17 | review | Give a reviewer without node_modules the bun store path of the main checkout for package claims. | reviewer, needs, installed, package, path | active |
 | L199 | 2026-12-17 | review | A review spec states which doc rows are binding and which are provisional. | review, spec, binding, rows | active |
 | L200 | 2026-12-17 | process | A worker report starts with the exact line Outcome: <state> (<label>). | worker, outcome, first, line | active |
-| L201 | 2026-12-17 | backend | Add .check(noNul(label)) to every free-text request field; without it Postgres refuses U+0000 and the write gives 500. | NUL, U+0000, 500, noNul, free text, Postgres, validation, text.ts | active |
+| L201 | 2026-12-17 | backend | Add a control-character check from text.ts to every free-text request field; Postgres refuses U+0000 and gives 500. | NUL, U+0000, 500, noNul, free text, Postgres, validation, text.ts | active |
+| L202 | 2026-12-17 | backend | Give each free-text request field one check from text.ts by line mode: noControlCharacters for an input, noControlCharactersMultiline for a textarea. | control characters, C1, U+0085, bidi, U+202E, one-line, multi-line, noControlCharacters, text.ts | active |
