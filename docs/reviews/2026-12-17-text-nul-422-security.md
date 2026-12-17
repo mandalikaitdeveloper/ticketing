@@ -2,9 +2,9 @@
 
 Date: 2026-12-17 · Reviewer: claude:claude-sonnet-5-5 (the builder, self-review of position BE) · Base: `8180f11`, commits `8e7e700`, `8aaf20a`, `8263796` and the lesson fix.
 
-Scope: apps/api (`category.service.ts`, `holiday.service.ts`) and packages/shared (`lib/text.ts` and the request schemas of ticket, reply, department, category, holiday, integration client)
+Scope: apps/api (`category.service.ts`, `holiday.service.ts`, `modules/auth/sso/sso.schema.ts`) and packages/shared (`lib/text.ts` and the request schemas of ticket, reply, department, category, holiday, integration client)
 Skill: backend-security-review
-Findings: none of severity high or medium; two low notes F1 and F2 (accepted, see Findings)
+Findings: none of severity high or medium; two low notes: F1 (accepted) and F2 (fixed), see Findings
 Remediation: none needed for the notes
 Re-review: the checklist and the walk below were run on the final diff `git diff 8180f11..HEAD`; the `bun run check:security` output is in the Scan section
 
@@ -26,7 +26,7 @@ No route is new and no gate changed. Every route keeps its `requirePerm` and its
 ## Findings
 
 - **F1 (low, accepted, S19):** category and holiday moved their control-character check from the service to the schema. The schema trims first and then checks, as the service did, so the same inputs are refused with the same field path and message. The service no longer holds a second copy. Disposition: accepted; the S26 route tests stay green.
-- **F2 (low, accepted, S19):** a value from the ERP ID token (person name, division) is written at login, not through a request schema. A NUL in a claim would still fail that write. The issuer is trusted and the write is outside this bug. Disposition: accepted; listed as a related risk in the report.
+- **F2 (low, fixed, S19):** a value from the ERP ID token (person name, division, position) is written at login, not through a request schema, so a NUL in a claim gave 500 at the callback. Disposition: fixed in the delta of the merge `beefa09`. `IdTokenClaimsSchema` (`sso.schema.ts`) strips control characters from `name`, `erp_division`, and `erp_position`, and refuses them in `sub`, `sid`, and `email` with the existing `invalid_request` redirect. Tests: `sso.callback.test.ts` (BB15 to BB17 of the QA report). The refusal of the identity claims keeps a forged line out of the session and activity log fields.
 
 No finding of severity high or medium.
 
