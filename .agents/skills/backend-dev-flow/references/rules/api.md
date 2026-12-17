@@ -49,7 +49,8 @@ export * from "@ticketing/shared/distribution-center/distribution-center.schema"
 - Enums come from `@ticketing/shared/enums` (`z.enum(DistributionCenterStatus)`), never inline arrays and never
   `@prisma/client`.
 - **Exception EX-H01** (`rules.md` → Named exceptions): the shared files that exist on 2026-12-18
-  keep request schemas per action, `Response<F>ListSchema`, and `{ items }` option wrappers.
+  keep request schemas per action, `Response<F>ListSchema`, `{ items }` option wrappers, and
+  `z.input` on the holiday Query DTO.
   Reason: a change breaks `apps/web` (H06). R005 does not catch these names: its regex is
   `^(RequestCreate|RequestUpdate)`. A new module follows the rules above.
 

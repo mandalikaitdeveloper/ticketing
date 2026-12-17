@@ -23,7 +23,7 @@ catalog, so a checker message and a review finding name the same rule. In findin
 | R002 mutation handler calls `logActivity` | conv | S02 |
 | R003 two or more mutations need `$transaction` | conv | D03 |
 | R004 controller uses `sendSuccess`, not `c.json` | conv | H05 |
-| R005 every `XSchema` has `XDTO`; no export whose name starts with `RequestCreate` or `RequestUpdate` (old design label CS1: schema in `@ticketing/shared` only). The regex is `^(RequestCreate\|RequestUpdate)`, so a name such as `Request<F>CreateSchema` passes it; EX-H01 below accepts those names | conv | H01 |
+| R005 every `XSchema` has `XDTO`; no export whose name starts with `RequestCreate` or `RequestUpdate` (old design label CS1: schema in `@ticketing/shared` only). The checker tests only the start of the name, so a name such as `Request<F>CreateSchema` passes it; EX-H01 below accepts those names (regex: `rules/api.md` → H01) | conv | H01 |
 | R006 route file has a default export | conv | A01 |
 | R007 single update/delete/upsert has try/catch (warn) | conv | E03 |
 | R008 exported function returns `unknown` (warn) | conv | G02 |

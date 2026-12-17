@@ -13,8 +13,8 @@ L171 and L172 are not used. Skills copied from the DRP foundation cited those DR
 was written, so Ticketing skipped them (2026-12-17). `check` warns on the two missing ids.
 
 L051, L058, L114, and L124 are not used either (recorded 2026-12-18). No commit of this repo
-has an index row or an entry file for them (`git log --all -S"| L051 |" -- docs/lessons/README.md`
-prints nothing; same for the other three). The repo history does not say why the numbers are free (likely skipped in the copy
+before 2026-12-18 has an index row or an entry file for them (checked with `git log -S` on the
+index rows, once per id). The repo history does not say why the numbers are free (likely skipped in the copy
 from the DRP foundation), but no row was lost here. `check` keeps a warning for the six
 missing ids; this note is the record that the warning asks for.
 

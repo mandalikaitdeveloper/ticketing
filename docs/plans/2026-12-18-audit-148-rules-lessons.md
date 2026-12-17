@@ -20,7 +20,8 @@ Modules: none (rule catalog, review records, lessons)
 | T1 | docs | ARC | rules | `.agents/skills/backend-dev-flow/references/rules.md`, `rules/api.md`, `rules/architecture.md` | `module-documentation` | `lessons.ts check`, `bun run check:workflow`; reviewer reads the four exception rows | – |
 | T2 | docs | QA | records | `docs/reviews/2026-12-17-frm-audit-gaps-be-security.md`, `docs/reviews/2026-12-18-it-calendar-be-code-r7.md`, `docs/reviews/2026-12-18-audit-148-decisions.md` | `module-documentation` | r7 slices A and B APPROVED; six API rows in the A16 record | – |
 | T3 | docs | ARC | lessons | `docs/lessons/README.md`, 21 entry files removed | `lessons-learned` | `lessons.ts check`: 0 errors, 6 active, no fold warning | – |
-| T4 | gates | ARC + QA | review | – | `lessons-learned` | codex review of the skill and rule files, then the record files | T1, T2, T3 |
+
+The cross-model review of the rule, skill, and record files is a gate, not a task (`docs/ai-development-flow.md` §5).
 
 ## Execution Context
 
