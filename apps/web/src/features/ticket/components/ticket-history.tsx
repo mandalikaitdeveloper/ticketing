@@ -87,7 +87,7 @@ export function TicketHistory({ number, page, onPageChange }: { number: number; 
             {history.isError && (
                 <div role="alert" className="space-y-2">
                     <p>Riwayat tidak dapat dimuat</p>
-                    <Button type="button" variant="outline" disabled={history.isFetching} onClick={() => void history.refetch()}>Coba lagi</Button>
+                    <Button type="button" variant="outline" disabled={history.isFetching} onClick={() => void history.refetch()}>Coba Lagi</Button>
                 </div>
             )}
             {!history.isError && recoveryPage ? (

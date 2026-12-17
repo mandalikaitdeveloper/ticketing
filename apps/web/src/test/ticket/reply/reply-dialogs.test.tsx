@@ -51,7 +51,7 @@ describe("S3 file and reply dialogs", () => {
             failed={false} onRetry={retry} onClose={vi.fn()} />);
         fireEvent.error(screen.getByAltText("foto.png"));
         expect(screen.getByText(/Foto tidak dapat dimuat/)).toBeTruthy();
-        fireEvent.click(screen.getByRole("button", { name: "Coba lagi" }));
+        fireEvent.click(screen.getByRole("button", { name: "Coba Lagi" }));
         expect(retry).toHaveBeenCalledOnce();
     });
 });

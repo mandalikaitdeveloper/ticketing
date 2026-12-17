@@ -166,7 +166,7 @@ it("throws a 403 from the list to the error boundary", async () => {
     expect(await screen.findByText("boundary:403")).toBeTruthy();
 });
 
-it("shows the load error for another failure and refetches on Coba lagi", async () => {
+it("shows the load error for another failure and refetches on Coba Lagi", async () => {
     const query = { view: "unassigned", page: 1, take: 20 } as const;
     router.search.mockReturnValue(query);
     vi.mocked(service.assignments).mockRejectedValueOnce(new ApiClientError(500, "Server error"));
@@ -175,7 +175,7 @@ it("shows the load error for another failure and refetches on Coba lagi", async 
     render(<Provider store={createStore()}><QueryClientProvider client={client}><TicketAssignmentPage /></QueryClientProvider></Provider>);
     expect(await screen.findByText("Antrean tidak dapat dimuat")).toBeTruthy();
     expect(service.assignments).toHaveBeenCalledTimes(1);
-    fireEvent.click(screen.getByRole("button", { name: "Coba lagi" }));
+    fireEvent.click(screen.getByRole("button", { name: "Coba Lagi" }));
     await waitFor(() => expect(service.assignments).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(screen.queryByText("Antrean tidak dapat dimuat")).toBeNull());
 });

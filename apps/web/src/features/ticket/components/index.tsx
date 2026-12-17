@@ -76,14 +76,14 @@ export function TicketList() {
                 <div className="flex items-center justify-between gap-2">
                     <h2 className="text-sm font-semibold" aria-live="polite">Tiket{data ? ` (${formatNumber(data.total)})` : ""}</h2>
                     <Button type="button" size="sm" variant="ghost" onClick={() => void refresh()} disabled={refreshing}>
-                        <RefreshCw aria-hidden="true" />{refreshing ? "Memuat ulang..." : "Muat ulang"}
+                        <RefreshCw aria-hidden="true" />{refreshing ? "Memuat ulang..." : "Muat Ulang"}
                     </Button>
                 </div>
                 {isPending && <TableSkeleton />}
                 {isError && (
                     <div role="alert" className="space-y-2 rounded-md border bg-card p-5 text-center">
                         <p className="font-semibold">Tiket tidak dapat dimuat</p>
-                        <Button type="button" variant="outline" onClick={() => void refresh()} disabled={refreshing}>Coba lagi</Button>
+                        <Button type="button" variant="outline" onClick={() => void refresh()} disabled={refreshing}>Coba Lagi</Button>
                     </div>
                 )}
                 {data?.items.length ? (
