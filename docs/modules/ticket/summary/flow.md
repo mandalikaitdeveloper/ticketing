@@ -25,11 +25,13 @@ The service derives each counter from the session snapshot (S1 BR2) and the pers
 
 | Counter | Not null when | Helper |
 |---|---|---|
-| `my_tickets` | the derived role is `requester` | `deriveRole(session)` (`packages/shared/src/rbac/roles.ts`) |
-| `worklist` | the session holds the IT Staff key as a real key | `holdsItStaffKey(session)` (S6 ADR 0016 decision 1; the `is_system` bypass is not a key) |
-| `assignment_queue` | the derived role is `it_admin` (an `is_system` account included) | `deriveRole(session)` |
+| `my_tickets` | the session holds `ticket:read-own` | `ticketScope(session.keys).read.own` |
+| `worklist` | the session holds `ticket:read-assigned` | `ticketScope(session.keys).read.assigned` |
+| `assignment_queue` | the session holds `ticket:read-all` (an `is_system` account included) | `ticketScope(session.keys).read.all` |
 
-These conditions are the entry rules of the menu (ui.md → Menu): "Tiket Saya" for the role Requester (S2), "Antrean Saya" for a real IT Staff key (S6 BR31), "Penugasan Tiket" for the role IT Admin (S5). A counter that is null is not read from the database. The backend counter test and the web sidebar test check the same role table (`ui.md` → Permission matrix), so the counter and the entry cannot drift.
+Status: implemented (rbac, 2026-12-17). History: the helpers `deriveRole` and `holdsItStaffKey` are replaced.
+
+These conditions are the entry rules of the menu (ui.md → Menu): "Tiket Saya" for `ticket:read-own` (S2), "Antrean Saya" for `ticket:read-assigned` (S6 BR31), "Penugasan Tiket" for `ticket:read-all` (S5). A counter that is null is not read from the database. The backend counter test and the web sidebar test check the same key table (`ui.md` → Permission matrix), so the counter and the entry cannot drift.
 
 ```mermaid
 sequenceDiagram
@@ -75,7 +77,7 @@ All five reads are read-only statements outside a transaction. Each read is one 
 | Statement | one `SELECT` over `tickets` with one `count(*) FILTER (WHERE …)` per applying counter. The `WHERE` of the statement is the `OR` of the applying filters, so a Requester-only read touches only the rows of the requester |
 | Filters | the table in Status groups |
 | Index | `(requester_id, updated_at, number)` for `my_tickets`; `(assignee_id, status)` for `worklist`; `(status, number)` for `assignment_queue` |
-| No applying counter | impossible. The gate needs one role key or `is_system`. A Requester key alone gives the role Requester (`my_tickets`). An IT Staff key gives `worklist`. An IT Admin key or `is_system` gives the role IT Admin (`assignment_queue`) |
+| No applying counter | impossible. The gate needs one read key (`requireAnyPerm`); a person with none gets 403. `ticket:read-own` gives `my_tickets`. `ticket:read-assigned` gives `worklist`. `ticket:read-all` gives `assignment_queue` |
 
 ### Status, priority, and category reads (BR11 to BR13)
 

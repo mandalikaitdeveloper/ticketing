@@ -10,13 +10,13 @@ S6 adds no permission key (S1 BR11). Each endpoint runs one of these chains.
 
 | Gate | Chain, in this order | Used by |
 |---|---|---|
-| Ticket reader gate (changed) | `authenticate`, `requireAnyPerm(ticketing:role:requester, ticketing:role:it-staff, ticketing:role:it-admin)`, `requireRole("requester", "it_staff", "it_admin")`, `bodyLimit` (routes with a body), `validate(...)`, then the service. The service scopes by role: the Requester reads own tickets; the IT Staff reads the tickets assigned to that person now; the IT Admin reads any ticket. Out of scope gives 404 | the reads of a ticket, the thread post, and the file link |
-| Worker gate (new) | `authenticate`, `requirePerm(ticketing:role:it-staff)`, `requireRole("it_staff", "it_admin")`, `bodyLimit`, `validate(...)`, then the service. The service checks that the session holds the IT Staff key as a real key (the `is_system` bypass is not a key), else 403. On a ticket it then checks that the person is the assignee: an IT Staff who is not gets 404, an IT Admin who is not gets 403 | worklist, start, request-info, resolve |
-| Close gate (new) | `authenticate`, `requireAnyPerm(ticketing:role:it-staff, ticketing:role:it-admin)`, `requireRole("it_staff", "it_admin")`, `bodyLimit`, `validate(...)`, then the service. The IT Admin role closes any ticket. The IT Staff role closes only as the assignee (404 otherwise) | close |
-| Requester gate (S2) | unchanged: `requirePerm(ticketing:role:requester)`, `requireRole("requester")` | reopen; the S2 and S3 Requester writes |
+| Ticket reader gate (changed) | `authenticate`, `requireAnyPerm(ticket:read-own, ticket:read-assigned, ticket:read-all)`, `bodyLimit` (routes with a body), `validate(...)`, then the service. The service scopes by the union of the read keys (`ticketScope`): own tickets, tickets assigned to that person now, or any ticket. Out of scope gives 404 | the reads of a ticket, the thread post, and the file link |
+| Worker gate (new) | `authenticate`, `requirePerm(ticket:work)`, `bodyLimit`, `validate(...)`, then the service. `ticket:work` is an actor key: the `is_system` bypass does not pass it (rbac BR8), so a missing key answers 403 before any row read. On a ticket the service then checks that the person is the assignee: a holder of `ticket:work` who is not the assignee gets 404 on start (rbac BR5) | worklist, start, request-info, resolve |
+| Close gate (new) | `authenticate`, `requireAnyPerm(ticket:close-assigned, ticket:close-all)`, `bodyLimit`, `validate(...)`, then the service. `ticket:close-all` closes any ticket. `ticket:close-assigned` closes only as the assignee (404 otherwise) | close |
+| Requester gate (S2) | `ticket:reopen-own` for reopen; `ticket:reply-own`, `ticket:update-own`, `ticket:cancel-own` for the S2 and S3 Requester writes | reopen; the S2 and S3 Requester writes |
 | IT Admin gate (S5) | unchanged | the S5 routes |
 
-`requireRole` takes one or more roles (S5). The role check runs before any ticket lookup (AB4). An `is_system` account without a key has the role IT Admin: it passes the reader gate and the close gate, and fails the worker gate in the service (no real IT Staff key). A person with the Requester key and the IT Staff key (Eka) has the role IT Staff: the reader gate scopes that person by assignee, so own requests are out of scope (404), and every Requester route gives 403.
+All gates are key guards (rbac, 2026-12-17, implemented; [rbac api.md](../../rbac/api.md)). The key check runs before any ticket lookup (AB4). An `is_system` account passes the non-actor keys (`ticket:read-all`, `ticket:close-all`) and gets 403 on actor keys such as `ticket:work` (rbac BR8). A person who holds Requester keys and IT Staff keys (Eka) gets the union (rbac BR7): reads cover own and assigned tickets, and each route needs its own key. History: the S6 gates used `ticketing:role:*` keys with `requireRole(...)` and `holdsItStaffKey`; replaced by the keys above.
 
 ## Endpoints
 
@@ -83,7 +83,7 @@ Not in S6: a close without a response (T15), a priority drop (T11), an assignmen
 S6 adds one code: 409 `GRACE_PERIOD_ACTIVE`, for a close before `close_allowed_at`. The other codes of S2, S3, and S5 apply. Rules for their use in S6:
 
 - A 404 means: no ticket with this number, a ticket of another person for the Requester, or a ticket not assigned to the person for the IT Staff (S05).
-- 403 means a wrong role, a missing real IT Staff key on a worker route, or an IT Admin who is not the assignee on a worker action.
+- 403 means a missing key (before any row read). A non-assignee with `ticket:work` gets 404 on start (rbac BR5).
 - Which 409 wins: `STALE_VERSION`, then `INVALID_STATUS_TRANSITION`, then `GRACE_PERIOD_ACTIVE` (flow.md → Order of checks).
 - A replay with the same key and another body or another kind gives 409 `IDEMPOTENCY_CONFLICT` (S3).
 - A body over 32 KiB on a JSON route gives 413. The multipart routes use the limit of the S3 reply post (S06).

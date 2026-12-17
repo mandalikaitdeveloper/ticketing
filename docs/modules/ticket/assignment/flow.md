@@ -25,11 +25,11 @@ stateDiagram-v2
 
 | Action | Code | From | To | Who | Guard | Side effects | Status |
 |---|---|---|---|---|---|---|---|
-| assign | T6 | `new`, no assignee | `new`, assignee set | derived role IT Admin | the version matches; an eligible IT Staff (BR5); a priority; a target later than the time of the request (BR7) | one `assigned` change, version +1, activity log `UPDATE` | planned |
-| reassign | T8 | `new`, `in_progress`, or `waiting_requester`, with an assignee | same status, other assignee | derived role IT Admin | the version matches; an eligible IT Staff who differs from the current one (BR12); optional priority and target | one `reassigned` change, version +1, activity log `UPDATE` | planned |
-| reject | T5 | `new`, with or without an assignee | `rejected` | derived role IT Admin | the version matches; a reason (BR11) | one `rejected` change, version +1, activity log `UPDATE` | planned |
-| change type | F-13 | `new`, no assignee | same | derived role IT Admin | the version matches; the current category or an active one (BR14) | one `reclassified` change and version +1 when a value changed; activity log `UPDATE` | planned |
-| change priority | F-14 | `new`, `in_progress`, or `waiting_requester`, with an assignee | same | derived role IT Admin | the version matches; a target only when the status is `new` or `in_progress` (BR13, BR7) | one `reprioritized` change and version +1 when a value changed; activity log `UPDATE` | planned |
+| assign | T6 | `new`, no assignee | `new`, assignee set | grant `ticket:assign` | the version matches; an eligible IT Staff (BR5); a priority; a target later than the time of the request (BR7) | one `assigned` change, version +1, activity log `UPDATE` | planned |
+| reassign | T8 | `new`, `in_progress`, or `waiting_requester`, with an assignee | same status, other assignee | grant `ticket:assign` | the version matches; an eligible IT Staff who differs from the current one (BR12); optional priority and target | one `reassigned` change, version +1, activity log `UPDATE` | planned |
+| reject | T5 | `new`, with or without an assignee | `rejected` | grant `ticket:reject` | the version matches; a reason (BR11) | one `rejected` change, version +1, activity log `UPDATE` | planned |
+| change type | F-13 | `new`, no assignee | same | grant `ticket:reclassify` | the version matches; the current category or an active one (BR14) | one `reclassified` change and version +1 when a value changed; activity log `UPDATE` | planned |
+| change priority | F-14 | `new`, `in_progress`, or `waiting_requester`, with an assignee | same | grant `ticket:assign` | the version matches; a target only when the status is `new` or `in_progress` (BR13, BR7) | one `reprioritized` change and version +1 when a value changed; activity log `UPDATE` | planned |
 
 T5 from a `new` ticket with an assignee ends in `rejected`, and the assignee stays (A9). The S2 rows edit and cancel gain the guard "no assignee" (BR17).
 
@@ -37,7 +37,7 @@ T5 from a `new` ticket with an assignee ends in `rejected`, and the assignee sta
 
 | Item | Decision |
 |---|---|
-| Place and shape | The S2 file and function. The input is a ticket state `{ status, assigned }`. `assigned` is a boolean that the service reads from `assignee_id` under the row lock. `transition(action, state)` returns the end status or throws 409 `INVALID_STATUS_TRANSITION`. `allowedActions(state, role)` returns the actions of the table that start from `state` and belong to the viewer role |
+| Place and shape | The S2 file and function. The input is a ticket state `{ status, assigned }`. `assigned` is a boolean that the service reads from `assignee_id` under the row lock. `transition(action, state)` returns the end status or throws 409 `INVALID_STATUS_TRANSITION`. `allowedActions(state, grants)` returns the actions of the table that start from `state` and whose grant the viewer holds (rbac, 2026-12-17; was `role`) |
 | Why a second key | The status pair cannot tell a `new` ticket with an assignee from one without. ADR 0013 names this case under "Revisit when". ADR 0015 decides the extension: the key is the pair `(status, assigned)`. The table stays one pure table |
 | Why not a new status | The user decided that S5 adds no status (Q1). The FRM keeps `new` after T6 (§VII) |
 | Rows added | Six rows below. The S2 rows keep their meaning and gain the column `Assignment` |
@@ -64,7 +64,7 @@ Any pair that the table does not list gives 409 (BR21). The S2 pairs give the sa
 
 The chains are in [api.md](api.md) → Gates. The service rules that belong here:
 
-- The role comes from the session snapshot at each request, as in S2 (BR1).
+- The keys come from the session snapshot at each request, as in S2 (BR1). `allowed_actions` is built by grants: keys, relation to the ticket, and status ([rbac flow.md](../../rbac/flow.md) → Allowed actions). A missing key answers 403 before any row read; a ticket outside the key scope answers 404 (rbac BR5).
 - The service finds the person row by the session `sub`. No row gives 403, and the user logs in again (AB15). A session that began before S5 has the row, because the login of S1 writes it for every account. The S1 amendment gives an `is_system` account a row too (user Q4b, BR23).
 - The scope of a ticket read or write: the Requester gets `requester_id = person`, and another person's ticket gives 404. The IT Admin gets no condition on the requester (BR2, BR22). A missing ticket gives 404 for both. Ticketing has no tenant (S09).
 - The IT Admin who also owns a ticket as a former Requester gets no special rule. Every IT Admin rule applies to it.
@@ -173,9 +173,9 @@ S5 has no queue, no job, and no call to another feature's service.
 
 | Name | Kind | Detail | Status |
 |---|---|---|---|
-| Role guard | middleware | `requireRole` takes one or more roles (S2 gave it one). It stays free of ticket rules | planned |
+| Key guard | middleware | `requirePerm` and `requireAnyPerm` with the per-action keys. `requireRole` is replaced by these key guards (rbac, 2026-12-17). It stays free of ticket rules | implemented |
 | Working time | `src/lib/working-time.ts` | Pure functions: `proposeTarget` and the weekday check in Asia/Jakarta, with a day predicate argument. No Prisma and no import of a module (A08). S8 and S10 reuse it | planned |
 | Person and category reads | table reads inside `ticket.service.ts` | The staff eligibility read and the category read, as in S2. No import of another feature (A02) | planned |
 | Open count | relation count inside the S1 person service | One query for the page of persons. It reads `tickets` through the relation. It imports no ticket service | planned |
 | Person row of an `is_system` account | login (S1 amendment) | The login writes a person row for every account (user Q4b). S5 relies on it for the history actor | planned (S1 branch) |
-| Sidebar entries and home redirect | web | The menu reads the derived role of `GET /api/app/me`. The IT Admin gets "Penugasan Tiket" and "Pengaturan → Target Bawaan". The home redirect follows D1 | planned |
+| Sidebar entries and home redirect | web | The menu reads the key list of `GET /api/app/me`. A holder of `ticket:read-all` and `ticket:assign` gets "Penugasan Tiket" and "Pengaturan → Target Bawaan". The home redirect follows D1 | planned |

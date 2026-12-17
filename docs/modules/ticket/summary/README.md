@@ -31,11 +31,11 @@ Each person sees in the menu how many tickets wait for an action from that perso
 | Source | Decision |
 |---|---|
 | S1 Q11, ADR 0012 | No approval step. Roles come only from the RBAC keys at each request. The FRM entry "Persetujuan" and its count do not exist. |
-| S1 BR2, BR14 | Role order IT Admin, IT Staff, Requester. An `is_system` account without a key has the role IT Admin. |
-| S2 ui.md → Menu | "Tiket Saya" shows to the Requester role only (`ticketing:role:requester` and derived role Requester). |
-| S5 ui.md → Menu | "Penugasan Tiket" shows to the IT Admin role, including an `is_system` account. |
+| S1 BR2, BR14 (history, replaced by rbac BR1, BR7, BR8, 2026-12-17) | The role order and the role of an `is_system` account are gone. Each counter follows one read key; a person with several keys gets the union. |
+| S2 ui.md → Menu | "Tiket Saya" shows to a holder of `ticket:read-own`. |
+| S5 ui.md → Menu | "Penugasan Tiket" shows to a holder of `ticket:read-all`, including an `is_system` account (non-actor key). |
 | S5 BR3 | The view "Belum Ditugaskan" holds the tickets with the status `new` and no assignee. |
-| S6 BR1, BR31, ADR 0016 decision 1 | "Antrean Saya" shows to a person with a real IT Staff key, also an IT Admin with that key. The `is_system` bypass is not a key (`holdsItStaffKey`). |
+| S6 BR1, BR31, ADR 0016 decision 1 | "Antrean Saya" shows to a holder of `ticket:read-assigned`, also a holder of the IT Admin keys. `ticket:read-assigned` is an actor key, so the `is_system` bypass does not give it (rbac BR8; history: `holdsItStaffKey`, replaced). |
 | S6 BR21, data.md | A `resolved` ticket can close from `close_allowed_at` (5 working days after the resolve). `resolved_at` is the time of the latest resolve and is cleared at "Masih bermasalah". |
 | S6 BR13, BR14, flow.md → History rows | A waiting period starts at the `info_requested` history row and ends at the `answered` history row. |
 | S2 BR18 | Times are stored in UTC and shown in Asia/Jakarta. |
@@ -46,14 +46,14 @@ Each person sees in the menu how many tickets wait for an action from that perso
 
 ## Actors and permissions
 
-S7 adds no permission key (S1 BR11). The role is the derived role, not a single key.
+Keys come from the registry (rbac, ADR 0023). No role exists. Status: implemented (rbac, 2026-12-17).
 
 | Actor | Can | Key | Scope (S05) | Status |
 |---|---|---|---|---|
-| Requester | See the counter of "Tiket Saya" | `ticketing:role:requester` and derived role Requester | own tickets (`requester_id`) | draft |
-| IT Staff key holder (role IT Staff or IT Admin) | See the counter of "Antrean Saya" | real `ticketing:role:it-staff` key | own assigned tickets (`assignee_id`) | draft |
-| IT Admin | See the counter of "Penugasan Tiket"; read the four S7 cards on "Dasbor IT" | `ticketing:role:it-admin` and derived role IT Admin | all tickets | draft |
-| `is_system` account | Same as the IT Admin (S1 BR14). No "Antrean Saya" counter (no real key) | none (bypass of `requirePerm`) | all tickets | draft |
+| Holder of `ticket:read-own` | See the counter of "Tiket Saya" | `ticket:read-own` | own tickets (`requester_id`) | implemented (rbac) |
+| Holder of `ticket:read-assigned` | See the counter of "Antrean Saya" | `ticket:read-assigned` | own assigned tickets (`assignee_id`) | implemented (rbac) |
+| Holder of `ticket:read-all` and `dashboard:read` | See the counter of "Penugasan Tiket"; read the four S7 cards on "Dasbor IT" | `ticket:read-all`, `dashboard:read` | all tickets | implemented (rbac) |
+| `is_system` account | Passes the non-actor keys: the "Penugasan Tiket" counter and the cards. No "Tiket Saya" or "Antrean Saya" counter (actor keys, rbac BR8) | none (bypass of non-actor keys) | all tickets | implemented (rbac) |
 | IT Staff, Requester | No dashboard card. 403 (DB-04) | – | none | draft |
 
 ## Scope
@@ -135,7 +135,7 @@ Status `draft` means the rule rests on the FRM or on a decision. Status `assumpt
 
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
-| BR9 | The S7 cards and their data are for the derived role IT Admin. An `is_system` account passes as IT Admin. The IT Staff, the Requester, and a person with the Requester key and the IT Staff key get 403. | FRM-IT-03 §XVI, DB-04; S12 BR1; OWASP API5 | guard + web | draft |
+| BR9 | The S7 cards and their data need `dashboard:read`. An `is_system` account passes (non-actor key). A person without `dashboard:read` gets 403, whatever other keys the person holds (rbac, 2026-12-17; history: the derived role IT Admin). | FRM-IT-03 §XVI, DB-04; S12 BR1; OWASP API5 | guard + web | draft |
 | BR10 | "Dasbor IT" shows four S7 cards above the S12 cards, in this order: Jumlah per Status, Jumlah per Prioritas, Jumlah per Kategori, Rata-rata Waktu Selesai. Without S12 the page shows only the S7 cards. | user Q8; FRM-IT-03 §XVII ("Pertahankan kartu yang ada, lalu tambahkan"); S12 plan N11 | web | clear |
 | BR11 | The card Jumlah per Status counts every ticket, with no period. It has one row for each of the 7 statuses, a row with 0 included, and the total. The rows add up to the total. | user Q3; FRM-IT-03 DB-01 | service + web | clear |
 | BR12 | The card Jumlah per Prioritas counts every ticket, with no period. It has the rows Tinggi, Sedang, Rendah, and Belum Ditetapkan (no priority), a row with 0 included. The rows add up to the total of BR11. | user Q3; FRM-IT-03 DB-01; SA draft BR-05 | service + web | clear |
@@ -373,7 +373,7 @@ Self-review of part B, run on the files at this commit:
 - [x] L137: no invariant is added, so no fixture or script can break.
 - [x] L062: the module docs name rules and contracts. The lock steps and the test list belong to the plan.
 
-Open items for the plan (not user questions): the checks of [flow.md](flow.md) → Contract lock check at T4; one `EXPLAIN` per read; the agreement test of the counter conditions and the sidebar gates; `holdsItStaffKey` from the S6 `be` track or a copy at the same path; the update of `apps/api/docs/DATABASE.md` and the Postman collection.
+Open items for the plan (not user questions): the checks of [flow.md](flow.md) → Contract lock check at T4; one `EXPLAIN` per read; the agreement test of the counter conditions and the sidebar gates; the update of `apps/api/docs/DATABASE.md` and the Postman collection.
 
 ## Open questions
 

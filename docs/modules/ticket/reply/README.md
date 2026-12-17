@@ -36,7 +36,7 @@ CodeGraph: the index of the main checkout is at `main` 5de74ce and has no S1 or 
 - The S2 validator is one pure table with three rows: create, edit, cancel. A later slice adds its row with its endpoint (ADR 0013 decision 1).
 - The S2 write shape: one transaction, the ticket row locked, checks in a fixed order (ownership 404, version 409, validator 409, fields 422), then the write with `version + 1` and one history row (ADR 0013 decision 2; `flow.md` → Order of checks).
 - The S2 `ticket_changes` row has a unique `(ticket_number, version)`. Its `before` and `after` hold copies of changed text (`data.md` → Data rules; ADR 0013 Consequences: "A history row holds a copy of the text that the Requester typed").
-- The S2 access chain: `authenticate`, `requirePerm(ticketing:role:requester)`, `requireRole("requester")`, `validate`, then the service scopes by `requester_id` (`flow.md` → Access gate). IT Staff, IT Admin, `is_system`, and a person with two role keys get 403. A foreign or missing ticket gets 404 (S2 BR12, BR13).
+- The access chain now: `authenticate`, the per-action key of the route, `validate`, then the service scopes by the union of the key scopes (`flow.md` → Access gate; [rbac](../../rbac/README.md)). A person without the key gets 403 before any row read. A ticket outside the key scope, or a missing ticket, gets 404 (S2 BR12, BR13, rbac BR5). History: the S2 chain used `requirePerm(ticketing:role:requester)` and `requireRole("requester")`; replaced by rbac, 2026-12-17.
 - ADR 0013 says: "S3 adds the same two columns to its reply table. The helper moves from the ticket module to `src/lib/` at that second use." (Consequences).
 - A no-op edit answers 200 and changes nothing (S2 A1). S2 gives a repeated change a calm answer, not an error.
 - The request sanitizer already accepts `multipart/form-data` on POST, PUT, and PATCH (`apps/api/src/middleware/sanitizer.ts:7`).
@@ -45,7 +45,7 @@ CodeGraph: the index of the main checkout is at `main` 5de74ce and has no S1 or 
 
 ### Reuse
 
-- `AppError` classes, `sendSuccess`, `GetPagination`, `logActivity`, `validate`, `requirePerm`, `requireRole` (planned in S2), the S2 validator, the S2 history table, and the S2 idempotency pattern (ADR 0013).
+- `AppError` classes, `sendSuccess`, `GetPagination`, `logActivity`, `validate`, `requirePerm`, `requireAnyPerm`, the S2 validator, the S2 history table, and the S2 idempotency pattern (ADR 0013).
 - The cross-track skill `.agents/skills/file-upload/SKILL.md` and its references: the order "checks, storage, transaction, cleanup", the random storage key, the soft-delete shape (§3 Delete), and the test recipe with `spyOn` (§5, §7, `references/backend.md`).
 - Frontend: `apiFetch` with `FormData`, `handleApiFormError`, and the form components of `apps/web/src/components/ui/` (`file-upload` skill §4).
 
@@ -141,11 +141,11 @@ S3 adds no permission key (S1 BR11). BR23 names the gate of each route. Scope fo
 
 | Actor | Can | Permission key | Scope (S05) | Status |
 |---|---|---|---|---|
-| Requester | Reply on an own ticket, attach files on create and on reply, view and download the attachments of an own ticket, delete an own reply or attachment | `ticketing:role:requester` and the derived role is Requester | own tickets | planned |
-| IT Staff | Read the thread and the files, and reply, on an assigned ticket. No delete (S6 BR3, BR10, BR17) | `ticketing:role:it-staff` | assigned tickets | planned |
-| IT Admin | Read the thread and the files, and reply, on any ticket. No delete (S6 BR3, BR10, BR17) | `ticketing:role:it-admin` | all tickets | planned |
-| `is_system` account without a role key | As the IT Admin (S1 BR14) | none (bypass of `requirePerm`) | all tickets | planned |
-| Person with the Requester key and the IT Staff key | As the IT Staff (S1 BR2) | both keys | assigned tickets | planned |
+| Holder of the Requester keys | Reply on an own ticket, attach files on create and on reply, view and download the attachments of an own ticket, delete an own reply or attachment | `ticket:read-own`, `ticket:reply-own`, `ticket:create` | own tickets | implemented (rbac) |
+| Holder of the IT Staff keys | Read the thread and the files, and reply, on an assigned ticket. No delete (S6 BR3, BR10, BR17) | `ticket:read-assigned`, `ticket:reply-assigned` | assigned tickets | implemented (rbac) |
+| Holder of the IT Admin keys | Read the thread and the files, and reply, on any ticket. No delete (S6 BR3, BR10, BR17) | `ticket:read-all`, `ticket:reply-all` | all tickets | implemented (rbac) |
+| `is_system` account | Passes non-actor keys (`ticket:read-all`). `ticket:reply-all` is an actor key, so it does not reply without holding it (rbac BR8) | none | per key held | implemented (rbac) |
+| Person with several presets | The union of the keys and the scopes (rbac BR7) | all held keys | union | implemented (rbac) |
 | Person that lost the Requester key | 403 on replies, views, and deletes. The data stays (S2 BR27) | none | none | planned |
 
 A system position passes every permission check. Do not use it to show a 403 or a hidden control.

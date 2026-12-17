@@ -20,7 +20,7 @@ stateDiagram-v2
 
 | Action | Code | From | To | Who | Guard | Side effects | Status |
 |---|---|---|---|---|---|---|---|
-| create | T1 | no ticket | `new` | derived role Requester | the four fields and a new idempotency key; an active category | one `created` change; activity log `CREATE` | planned |
+| create | T1 | no ticket | `new` | grant `ticket:create` | the four fields and a new idempotency key; an active category | one `created` change; activity log `CREATE` | planned |
 | edit | none | `new` | `new` | the requester of the ticket | the version matches; the four fields; the current category or an active one (A7) | one `edited` change and version +1 when a value changed; activity log `UPDATE` | planned |
 | cancel | T4 | `new` | `cancelled` | the requester of the ticket | the version matches | one `cancelled` change and version +1; activity log `UPDATE` | planned |
 
@@ -37,7 +37,7 @@ T5 to T15 belong to S5, S6, and S10. The product text keeps the numbers of FRM-I
 | Actor and owner | The validator checks the status pair only. The role is a route guard (access gate below). The owner is the S05 scope in the service: another person's ticket gives 404 before the validator runs |
 | Who calls it | The create sets the first status from the `create` row, so `new` has one source. The edit and the cancel call `transition` under the row lock |
 | Web | The web never copies the table (FA01). The detail answer carries `allowed_actions`, and the screen shows the buttons from it. The list stays free of it |
-| `allowed_actions` | `["edit", "cancel"]` for `new`, `[]` for every other status in S2. It is a UX hint. The server checks again at each write |
+| `allowed_actions` | Built by grants: the keys of the viewer, the relation to the ticket (requester or assignee), and the status ([rbac flow.md](../rbac/flow.md) → Allowed actions). In S2: `["edit", "cancel"]` for a `new` own ticket when the viewer holds `ticket:update-own` and `ticket:cancel-own`; `[]` otherwise. It is a UX hint. The server checks again at each write |
 
 ## Access gate
 
@@ -46,20 +46,21 @@ Every ticket route runs the same chain, in this order (S01, S20):
 | Step | Check | Answer |
 |---|---|---|
 | 1 | `authenticate` of `app.routes.ts`: access token and live session | 401 |
-| 2 | `requirePerm(ticketing:role:requester)` | 403 when the key is missing. An `is_system` account passes (`apps/api/src/middleware/permission.ts:12-15`) |
-| 3 | `requireRole("requester")`: `deriveRole` of the session (`is_system` and `perms`) must be `requester` | 403 |
+| 2 | The per-action key of the route (`requirePerm` or `requireAnyPerm`, [rbac api.md](../rbac/api.md)) | 403 when no key is held, before any row read. An `is_system` account passes a non-actor key only (rbac BR8) |
+| 3 | (none: the S2 role check `requireRole("requester")` is replaced by the key of step 2, rbac 2026-12-17) | – |
 | 4 | `bodyLimit` of 32 KiB on the two routes with a body (S06) | 413 |
 | 5 | `validate(...)` of the param, query, or body | 422 |
 | 6 | The service finds the person row by the session `sub` | 403 when no row exists |
-| 7 | The service scopes each read and write by `requester_id` (S05) | 404 |
+| 7 | The service scopes each read and write by the key scope: own, assigned, or all (`ticketScope`, `scopeCovers`; [rbac flow.md](../rbac/flow.md) → Data scope) | 404 |
 
-How step 3 differs from step 2 (open item 6):
+Rules of the guard (rbac, 2026-12-17, implemented):
 
-- `requirePerm` checks one key. It lets every `is_system` account pass, and it lets a person with the Requester key and the IT Staff key pass. That person has the role IT Staff (S1 BR2).
-- `requireRole` checks the derived role. The order is IT Admin, IT Staff, Requester, then `is_system` without a key gives IT Admin (`packages/shared/src/rbac/roles.ts`). So `requireRole("requester")` refuses the three cases of AC2 and AC3: IT Admin, IT Staff, Eka, and Z.
-- `requireRole` is a new middleware in `src/middleware/permission.ts`. It takes a role of `@ticketing/shared` and holds no ticket rule (A08). S5 and S6 reuse it.
+- A missing key answers 403 before any row read. A ticket outside the key scope answers 404 (rbac BR5).
+- A person who holds several keys gets the union of the scopes (rbac BR4, BR7). The old cases "IT Admin, IT Staff, Eka, and Z get 403 on `POST /tickets`" now follow the keys: a person without `ticket:create` gets 403. A person with `ticket:create` creates, whatever other keys the person holds.
+- An `is_system` account passes a non-actor key. It needs the actor key `ticket:create` to create (rbac BR8).
 - Step 6 is a lookup by the unique `sub`. A session that began before S1 has no person row until the next login. The person gets 403 and logs in again. This case exists only on the deploy day.
-- The role comes from the session snapshot, as in S1. A person that lost the key in ERP gets 403 after the next login (BR27, AC45). The tickets stay.
+- The keys come from the session snapshot, as in S1. A person that lost the key in ERP gets 403 after the next login (BR27, AC45). The tickets stay.
+- History (replaced by rbac, 2026-12-17): the S2 design added the middleware `requireRole`. It no longer exists.
 
 ## Order of checks inside the service
 
@@ -192,5 +193,5 @@ S2 has no queue, no job, and no call to another feature's service.
 | Name | Kind | Detail | Status |
 |---|---|---|---|
 | Person, department, and category reads | table reads inside `ticket.service.ts` | One read of `persons` by `sub` for each request. The ticket reads `departments` and `categories` through relations. No import of another feature (A02). A shared person reader moves to `src/lib/` when a second feature needs it (ADR 0012 → Revisit) | planned |
-| Role guard | middleware | `requireRole` in `src/middleware/permission.ts` (above) | planned |
-| Sidebar entry and home redirect | web | The menu reads the derived role of `GET /api/app/me` (S1). The Requester lands on `/ticket` after the login (user D2) | planned |
+| Key guard | middleware | `requirePerm` and `requireAnyPerm` in `src/middleware/permission.ts`; `requireRole` is replaced by these key guards (rbac, 2026-12-17) | implemented |
+| Sidebar entry and home redirect | web | The menu reads the key list of `GET /api/app/me` (no `role`). `homeFor` chooses the home page by keys; the redirect waits for the ticket routes ([rbac ui.md](../rbac/ui.md)) | planned |

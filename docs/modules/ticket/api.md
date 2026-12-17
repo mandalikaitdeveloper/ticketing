@@ -13,10 +13,22 @@ ISO 8601 UTC (`apps/api/docs/CONVENTIONS.md`). The ticket is named by its `numbe
 
 ## Gate of every endpoint
 
-Every route below runs the chain of flow.md → Access gate: `authenticate`,
-`requirePerm(ticketing:role:requester)`, `requireRole("requester")`, `validate(...)`, the handler.
-So the permission column holds one entry for all rows: **the Requester gate**. S2 adds no
-permission key (S1 BR11). The service scopes each read and write by the requester (S05).
+Every route below runs the chain of flow.md → Access gate: `authenticate`, one key guard,
+`validate(...)`, the handler. The key of each route is in the table of
+[rbac api.md](../rbac/api.md) → Guard per route. "Requester gate" in the table below means the
+per-action key of that row (status: implemented, rbac 2026-12-17):
+
+| Route | Key |
+|---|---|
+| `GET /tickets` | `ticket:read-own` |
+| `POST /tickets` | `ticket:create` |
+| `GET /tickets/categories` | `category:read` |
+| `GET /tickets/:number`, `/changes` | one of `ticket:read-own`, `ticket:read-assigned`, `ticket:read-all` |
+| `PATCH /tickets/:number` | `ticket:update-own` |
+| `POST /tickets/:number/cancel` | `ticket:cancel-own` |
+
+A missing key answers 403 before any row read. A ticket outside the key scope answers 404 (rbac BR5).
+The old gate `requirePerm(ticketing:role:requester)` plus `requireRole("requester")` is replaced by these keys (rbac, 2026-12-17).
 
 ## Endpoints
 

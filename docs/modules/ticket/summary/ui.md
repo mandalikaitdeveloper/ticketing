@@ -25,9 +25,9 @@ The counter is part of the entry. A click on the entry opens the list as today. 
 | Screen (README name) | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|---|
 | sidebar | every page of `(application)` | Show the count of tickets that wait for the viewer on three entries | the permission of each entry (Menu below) | – | planned |
-| `/ticket/dashboard` | `/ticket/dashboard` (`app/(application)/ticket/dashboard.tsx`, S12) | The IT Admin sees the ticket counts and the average resolution time above the S12 cards | IT Admin key and role IT Admin | Muat Ulang (same, S12). No link from an S7 card | planned |
+| `/ticket/dashboard` | `/ticket/dashboard` (`app/(application)/ticket/dashboard.tsx`, S12) | The IT Admin sees the ticket counts and the average resolution time above the S12 cards | `dashboard:read` | Muat Ulang (same, S12). No link from an S7 card | planned |
 
-"IT Admin key and role IT Admin" means `ticketing:role:it-admin` and a derived role of IT Admin (S5, S12). The key alone is not enough (BR9). An `is_system` account without a role key has the role IT Admin and passes the same check (S1 BR14, S5 `ui.md` → Menu).
+The IT Admin cards need `dashboard:read`; the "Penugasan Tiket" counter needs `ticket:read-all`. No role exists (rbac BR1; history: replaced `ticketing:role:it-admin`, rbac 2026-12-17). An `is_system` account passes these non-actor keys (rbac BR8).
 
 ### Menu (BR1)
 
@@ -35,10 +35,10 @@ S7 adds no entry. It adds a counter to three entries of other slices. The entry 
 
 | Entry (owner) | Shown to (owner rule) | Counter (README rule) | AC |
 |---|---|---|---|
-| Tiket Saya (S2) | Requester key and derived role Requester | own tickets in `waiting_requester` or `resolved` (BR2) | AC1, AC2 |
-| Antrean Saya (S6) | a real IT Staff key, role IT Staff or IT Admin | own assigned tickets in `new` or `in_progress`, plus own `resolved` whose close is allowed (BR3) | AC3 to AC5, AC7 |
-| Penugasan Tiket (S5) | IT Admin key and role IT Admin, also `is_system` | tickets in `new` with no assignee (BR4) | AC6 to AC8 |
-| Dasbor IT (S12, or S7 when it builds first) | IT Admin key and role IT Admin, also `is_system` | none | AC20 |
+| Tiket Saya (S2) | `ticket:read-own` | own tickets in `waiting_requester` or `resolved` (BR2) | AC1, AC2 |
+| Antrean Saya (S6) | `ticket:read-assigned` | own assigned tickets in `new` or `in_progress`, plus own `resolved` whose close is allowed (BR3) | AC3 to AC5, AC7 |
+| Penugasan Tiket (S5) | `ticket:read-all`, also `is_system` | tickets in `new` with no assignee (BR4) | AC6 to AC8 |
+| Dasbor IT (S12, or S7 when it builds first) | `dashboard:read`, also `is_system` | none | AC20 |
 
 ## Elements
 
@@ -61,7 +61,7 @@ Dasbor IT
 | Counter load | – | load on a page change, on the window focus, and every 60 seconds while the tab is visible; no load while the tab is hidden → `GET /api/app/tickets/counters` | any role key, or an `is_system` account (every viewer who sees at least one of the three entries) | AC8, AC11, AC12 |
 | Counter on "Tiket Saya" | `my_tickets`. Hidden when 0 or null. "99+" above 99 | – (same request) | Requester key and role Requester | AC1, AC2, AC10 |
 | Counter on "Antrean Saya" | `worklist`. Hidden when 0 or null. "99+" above 99 | – (same request) | real IT Staff key | AC3 to AC5, AC7, AC10 |
-| Counter on "Penugasan Tiket" | `assignment_queue`. Hidden when 0 or null. "99+" above 99 | – (same request) | IT Admin key and role IT Admin | AC6 to AC8, AC10 |
+| Counter on "Penugasan Tiket" | `assignment_queue`. Hidden when 0 or null. "99+" above 99 | – (same request) | `ticket:read-all` | AC6 to AC8, AC10 |
 | Counter, accessible name | the entry name and the count, for example "Antrean Saya, 3 perlu ditindaklanjuti"; for "99+": "lebih dari 99 perlu ditindaklanjuti" | – | as the entry | AC10 |
 | Counter failure | the counter keeps its last value; with no last value it shows nothing. No toast, no `Alert` | retry at the next load | as the entry | AC11 |
 
@@ -112,7 +112,7 @@ The duration format is the one formatter of S12 (`ui.md` → Build notes), exten
 | see the counter on "Penugasan Tiket" | allow | allow | deny | deny | deny | allow |
 | read the four S7 cards on `/ticket/dashboard` | allow | allow | deny | deny | deny | allow |
 
-"IT Admin" in the first column holds no IT Staff key. The column "Requester key + IT Staff key" has the derived role IT Staff (S1 BR2). A deny cell on a counter means the counter is null and does not show. A deny cell on the cards shows "Akses Ditolak" on the screen and 403 on the API.
+"IT Admin" in the first column holds no IT Staff key. The column "Requester key + IT Staff key" holds the union of both presets (rbac BR7; history: the derived role IT Staff, S1 BR2). A deny cell on a counter means the counter is null and does not show. A deny cell on the cards shows "Akses Ditolak" on the screen and 403 on the API.
 
 ## List loading mode
 

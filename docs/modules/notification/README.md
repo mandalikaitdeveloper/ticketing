@@ -44,7 +44,7 @@ CodeGraph: this worktree has no `.codegraph/`. The findings come from file reads
 
 ### Exists
 
-- `persons` holds `holds_requester_key`, `holds_it_staff_key`, `holds_it_admin_key`, `is_system`, and `last_login_at` (`apps/api/prisma/schema.prisma:141-166`). The flags are those of the last login (S1 BR4). They give the "every IT Admin" set without a call to ERP.
+- `persons` holds `is_system` and `last_login_at`. The table `person_permissions` holds the keys of the last login (rbac BR10). They give the "every IT Admin" set (holders of `ticket:assign`) without a call to ERP. History: the three flags `holds_*_key` are replaced (rbac, 2026-12-17).
 - `tickets` holds `assignee_id`, `status`, `target_at`, and `version`, with an index `(assignee_id, status)` (`apps/api/prisma/schema.prisma:242-276`).
 - `ticket_changes` has a unique `(ticket_number, version)`. Each ticket event writes one row with a new version (`apps/api/prisma/schema.prisma:278-295`). An event is therefore unique per ticket and version.
 - `TicketChangeType` holds `created`, `edited`, `cancelled`, `replied`, `reply_deleted`, `attachment_deleted`, `assigned`, `reassigned`, `rejected`, `reclassified`, `reprioritized` (`apps/api/prisma/schema.prisma:205-217`). S6 adds the work types.
@@ -57,7 +57,7 @@ CodeGraph: this worktree has no `.codegraph/`. The findings come from file reads
 
 - The locked transaction of each ticket event (ADR 0013). The notification write joins that transaction.
 - The version of the change row as the identity of an event, for the duplicate guard.
-- `requireAnyPerm` with the three role keys for the bell routes.
+- `requirePerm(notification:read)` for the bell routes (history: `requireAnyPerm` with the three role keys, replaced by rbac).
 - `GetPagination` is not needed: the panel has a fixed size of 20 (Q4).
 - The cleanup scheduler pattern of `apps/api/src/queues/activity-log.processor.ts` for the retention job.
 
@@ -117,15 +117,14 @@ No conflict with `docs/product-context.md` found. The product context already na
 
 ## Actors and permissions
 
-S9 adds no key (S1 BR11). The bell routes accept any of the three role keys. An `is_system` account passes `requireAnyPerm`.
+The bell routes need the key `notification:read` (rbac, 2026-12-17; status: implemented). All three presets hold it. An `is_system` account passes it (non-actor key). The "IT Admin" recipients are the holders of `ticket:assign`; the assignable staff are the holders of `ticket:work` (rbac data.md → Holders of a key).
 
 | Actor | Can | Key | Scope (S05) | Status |
 |---|---|---|---|---|
-| Requester | Read, see, and read-mark own notifications | `ticketing:role:requester` | own notifications | planned |
-| IT Staff | Same | `ticketing:role:it-staff` | own notifications | planned |
-| IT Admin | Same | `ticketing:role:it-admin` | own notifications | planned |
-| `is_system` account without a key | Opens the bell. Gets no IT Admin notification (Q3), so the panel is empty | none (bypass of `requireAnyPerm`) | own notifications | planned |
-| Person with no role key and no `is_system` | Nothing. 403 on every bell route | none | none | planned |
+| Holder of `notification:read` (any preset) | Read, see, and read-mark own notifications | `notification:read` | own notifications | implemented (rbac) |
+| Holder of `ticket:assign` | Same, and receives the "every IT Admin" events (BR4) | `notification:read`, `ticket:assign` | own notifications | implemented (rbac) |
+| `is_system` account without a key row | Opens the bell. Gets no IT Admin notification (Q3), so the panel is empty | none (bypass of non-actor keys) | own notifications | implemented (rbac) |
+| Person without `notification:read` and without `is_system` | Nothing. 403 on every bell route | none | none | implemented (rbac) |
 | Scheduled job (system) | Writes target and retention work. It is never a recipient | none | all tickets | planned |
 
 ## Scope

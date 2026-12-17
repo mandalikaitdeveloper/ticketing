@@ -6,17 +6,15 @@ Base paths: `/api/app/tickets` (the S2 prefix, the same route file) and `/api/ap
 
 ## Gates
 
-S5 adds no permission key (S1 BR11). Each endpoint runs one of three chains. The chain of S2 runs unchanged on the S2 write endpoints.
+Each endpoint runs one per-action key guard (rbac, 2026-12-17, implemented; [rbac api.md](../../rbac/api.md) → Guard per route). The gate names of the table below are labels for these keys:
 
 | Gate | Chain, in this order | Used by |
 |---|---|---|
-| IT Admin gate | `authenticate`, `requirePerm(ticketing:role:it-admin)`, `requireRole("it_admin")`, `bodyLimit` (routes with a body), `validate(...)`, then the service. The service finds the person row by the session `sub` (403 when none exists) | every endpoint that the table below marks "IT Admin gate" |
-| Ticket reader gate (new name for two S2 gates) | `authenticate`, `requireAnyPerm(ticketing:role:requester, ticketing:role:it-admin)`, `requireRole("requester", "it_admin")`, `validate(...)`, then the service. The service scopes by role: the Requester reads own tickets only (404 for another); the IT Admin reads any ticket | the three S2 reads that the IT Admin now shares |
-| Requester gate (S2) | unchanged: `requirePerm(ticketing:role:requester)`, `requireRole("requester")` | `GET /tickets`, `POST /tickets`, `PATCH /tickets/:number`, `POST /tickets/:number/cancel` |
+| IT Admin gate | `authenticate`, one key (`ticket:assign`, `ticket:read-all` for the queue, `ticket:reject`, `ticket:reclassify`, `target-default:read`, `target-default:manage`), `bodyLimit` (routes with a body), `validate(...)`, then the service. The service finds the person row by the session `sub` (403 when none exists) | every endpoint that the table below marks "IT Admin gate" |
+| Ticket reader gate | `authenticate`, `requireAnyPerm(ticket:read-own, ticket:read-assigned, ticket:read-all)`, `validate(...)`, then the service. The service scopes by the union of the read keys (`ticketScope`): a ticket outside the scope answers 404 | the S2 reads that the IT side shares |
+| Requester gate (S2) | `ticket:read-own` (list), `ticket:create`, `ticket:update-own`, `ticket:cancel-own` | `GET /tickets`, `POST /tickets`, `PATCH /tickets/:number`, `POST /tickets/:number/cancel` |
 
-`requireRole` takes one or more roles (S2 flow → Access gate gives it one). The role check runs before any ticket lookup (AB1). An `is_system` account passes `requirePerm` and `requireAnyPerm`. Its derived role is IT Admin when it holds no role key. So it passes the IT Admin gate and the reader gate, and it fails the Requester gate (BR1, user Q4, Q4c). `GET /api/app/persons` keeps its S1 gate.
-
-An `is_system` account without a Requester role gets 403 from `requireRole("requester")` on every Requester endpoint: `GET /tickets`, `POST /tickets`, `PATCH /tickets/:number`, and `POST /tickets/:number/cancel`. The 403 comes before any scope check (Q4c, AC68).
+A missing key answers 403 before any ticket lookup (AB1). A ticket outside the key scope answers 404 (rbac BR5). An `is_system` account passes non-actor keys (for example `ticket:assign`) and gets 403 on actor keys such as `ticket:create` (rbac BR8, AC68). `GET /api/app/persons` uses `person:read`. History: the S5 gates used `ticketing:role:it-admin` with `requireRole("it_admin")`; replaced by the keys above (rbac, 2026-12-17).
 
 ## Endpoints
 
@@ -25,7 +23,7 @@ An `is_system` account without a Requester role gets 403 from `requireRole("requ
 | GET | `/api/app/tickets/assignments` | The IT Admin queue, paged, with two views (ui.md → queue: View tabs, Search, Status select, Jenis Permintaan select, Prioritas select, Staf IT select, Table toolbar, Pager) | IT Admin gate | 200 | 401, 403, 422 | AC1 to AC9, AC66 | planned |
 | GET | `/api/app/tickets/:number` | One ticket with `allowed_actions` for the viewer. Changed: the IT Admin may read any ticket, and the answer gains `assignee` and `reject_reason` (ui.md → ticket detail: Page data) | ticket reader gate (was Requester gate) | 200 | 401, 403, 404, 422 | AC14, AC59, AC60, AC61, AC64 | planned (changed) |
 | GET | `/api/app/tickets/:number/changes` | The history of a ticket, paged. Changed: the IT Admin reads any ticket, and the item types grow (ui.md → ticket detail: Riwayat section) | ticket reader gate (was Requester gate) | 200 | 401, 403, 404, 422 | AC51, AC53, AC63, AC69 | planned (changed) |
-| GET | `/api/app/tickets/categories` | The active categories. Changed: the IT Admin reads them too (ui.md → change type dialog: Kategori) | ticket reader gate (was Requester gate) | 200 | 401, 403 | AC44, AC46 | planned (changed) |
+| GET | `/api/app/tickets/categories` | The active categories. Changed: every preset reads them (ui.md → change type dialog: Kategori) | `category:read` (rbac BR13) | 200 | 401, 403 | AC44, AC46 | planned (changed) |
 | GET | `/api/app/tickets/:number/target-suggestion` | The proposed target for a priority (ui.md → assign dialog: Prioritas; reassign dialog: Prioritas; edit priority dialog: Prioritas) | IT Admin gate | 200 | 401, 403, 404, 422 | AC20 to AC26, AC28 | planned |
 | POST | `/api/app/tickets/:number/assign` | Assign a `new` ticket with an IT Staff, a priority, and a target (T6) (ui.md → assign dialog: Tugaskan). Writes the activity log `UPDATE` | IT Admin gate | 200 | 401, 403, 404, 409, 413, 422 | AC10 to AC13, AC15 to AC19, AC22, AC47, AC50 to AC52, AC70 | planned |
 | POST | `/api/app/tickets/:number/reassign` | Move an assigned ticket to another IT Staff (T8) (ui.md → reassign dialog: Alihkan). Writes the activity log `UPDATE` | IT Admin gate | 200 | 401, 403, 404, 409, 413, 422 | AC35 to AC39, AC48 | planned |
@@ -34,7 +32,7 @@ An `is_system` account without a Requester role gets 403 from `requireRole("requ
 | POST | `/api/app/tickets/:number/change-priority` | Change the priority, the target, or both of an assigned ticket (F-14) (ui.md → edit priority dialog: Simpan). Writes the activity log `UPDATE` when a value changed | IT Admin gate | 200 | 401, 403, 404, 409, 413, 422 | AC40 to AC43 | planned |
 | GET | `/api/app/target-defaults` | The default hours per priority (ui.md → settings: Page data) | IT Admin gate | 200 | 401, 403 | AC27 | planned |
 | PUT | `/api/app/target-defaults` | Replace the three default hours (ui.md → settings: Simpan). Writes the activity log `UPDATE` | IT Admin gate | 200 | 401, 403, 413, 422 | AC28, AC29 | planned |
-| GET | `/api/app/persons` | The IT Staff options and the staff filter, with `it_staff=true&take=100`. Changed: each item gains `open_tickets` (ui.md → assign dialog: Staf IT; reassign dialog: Staf IT; queue: Staf IT select) | `ticketing:role:it-admin` (S1 gate) | 200 | 401, 403, 422 | AC15, AC16, AC70 | planned (changed, S1) |
+| GET | `/api/app/persons` | The IT Staff options and the staff filter, with `it_staff=true&take=100`. Changed: each item gains `open_tickets` (ui.md → assign dialog: Staf IT; reassign dialog: Staf IT; queue: Staf IT select) | `person:read` (replaced `ticketing:role:it-admin`, rbac 2026-12-17) | 200 | 401, 403, 422 | AC15, AC16, AC70 | planned (changed, S1) |
 
 `allowed_actions` lists `change_type` only when the status is `new` AND the ticket has no assignee (A3).
 
@@ -83,7 +81,7 @@ Why the detail is shared: the FRM says every role uses the same screen (§XVII).
 - A query schema is strict. An unknown parameter gives 422 (AC8).
 - The view `unassigned` holds the tickets with no assignee. Its `status` defaults to `new`, and a given `status` replaces the default. So the default shows only `new` tickets (AC6), and the filter `cancelled` shows a cancelled ticket with no assignee (AC7, A6). The view `assigned` holds the tickets with an assignee, in any status (BR3).
 - Fixed order, no `sortBy`. The view `unassigned`: `number` ascending, so the oldest ticket is first (A5). The view `assigned`: `updated_at` descending, then `number` descending. The option 2 of D3 puts open tickets first by `target_at` ascending, then the others by `updated_at` descending (D10 tie-break, D05 has no dynamic sort).
-- The read has no scope other than the role (BR2). The department is never a condition.
+- The read has no scope other than the key scope (BR2). The department is never a condition.
 - The search runs on all tickets. No trigram index exists in S5. The table is small for a service desk. `pg_trgm` is not in the baseline. The status and the assignee filter narrow most reads. The plan measures one `EXPLAIN` on a seeded table and decides (S22, D02; [data.md](data.md) → Data rules).
 
 ## Target proposal

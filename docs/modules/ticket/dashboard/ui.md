@@ -8,7 +8,7 @@ Slice S12 has one new screen, "Dasbor IT", and no dialog. It changes no screen o
 
 ## Screen flow
 
-The IT Admin enters through the new menu entry "Dasbor IT". The home page of the IT Admin stays the queue (S5 D1, Q8). An `is_system` account without a role key has the role IT Admin and uses the same entry. The IT Staff and the Requester have no entry and see "Akses Ditolak" on a typed URL.
+The IT Admin enters through the new menu entry "Dasbor IT". The home page of the IT Admin stays the queue (S5 D1, Q8). An `is_system` account uses the same entry, because `dashboard:read` is not an actor key. A person without `dashboard:read` has no entry and see "Akses Ditolak" on a typed URL.
 
 ```mermaid
 flowchart LR
@@ -23,15 +23,15 @@ flowchart LR
 
 | Screen (README name) | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|---|
-| `/ticket/dashboard` | `/ticket/dashboard` (`app/(application)/ticket/dashboard.tsx`) | The IT Admin sees late tickets, the load of each IT Staff, and the first-response average | IT Admin key and role IT Admin | Muat Ulang (same). Links only | planned |
+| `/ticket/dashboard` | `/ticket/dashboard` (`app/(application)/ticket/dashboard.tsx`) | The IT Admin sees late tickets, the load of each IT Staff, and the first-response average | `dashboard:read` | Muat Ulang (same). Links only | planned |
 
-"IT Admin key and role IT Admin" means `ticketing:role:it-admin` and a derived role of IT Admin (S5 ui.md → Screens). The key alone is not enough (BR1).
+The screen needs the key `dashboard:read` (history: replaced `ticketing:role:it-admin`, rbac 2026-12-17). No role exists (rbac BR1).
 
 ### Menu (BR1, Q8)
 
 | Entry | Shown to | Permission | AC |
 |---|---|---|---|
-| Dasbor IT (after "Penugasan Tiket") | the IT Admin role, including an `is_system` account without a role key | `ticketing:role:it-admin` and derived role IT Admin | AC1, AC2 |
+| Dasbor IT (after "Penugasan Tiket") | a person who holds `dashboard:read`, including an `is_system` account | `dashboard:read` | AC1, AC2 |
 | Home page `/` | unchanged: the IT Admin goes to `/ticket/assignment` | session | AC4 |
 
 ## Elements
@@ -71,14 +71,14 @@ The lists have no sort control, no filter, and no pager (README A7, Q4). A title
 
 ## Permission matrix
 
-| Action (permission) | IT Admin | `is_system` without a role key | IT Staff | Requester | Requester key + IT Staff key |
+| Action (`dashboard:read`) | IT Admin preset | `is_system` | IT Staff preset | Requester preset | Requester + IT Staff presets (union, no `dashboard:read`) |
 |---|---|---|---|---|---|
 | see the menu entry "Dasbor IT" | allow | allow | deny | deny | deny |
 | open `/ticket/dashboard` and read the three cards | allow | allow | deny | deny | deny |
 | open a late ticket from the card (the detail of S5) | allow | allow | deny | deny | deny |
 | open the queue from a staff name (the queue of S5) | allow | allow | deny | deny | deny |
 
-The `is_system` column is listed because S5 lists it too: S1 BR14 gives that account the role IT Admin. A deny cell shows "Akses Ditolak" on the screen and 403 on the API.
+The `is_system` column is listed because S5 lists it too: `dashboard:read` is not an actor key, so the bypass passes it (rbac BR8; history: S1 BR14 role IT Admin, replaced). A deny cell shows "Akses Ditolak" on the screen and 403 on the API.
 
 ## List loading mode
 

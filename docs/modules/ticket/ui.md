@@ -39,24 +39,24 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 
 | Screen (README name) | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|---|
-| ticket list | `/ticket` (`app/(application)/ticket/index.tsx`) | The Requester finds own tickets | Requester key and role Requester | Buat Tiket (same) | planned |
-| create ticket | `/ticket/new` | Create one ticket | Requester key and role Requester | Buat Tiket, Batal (same) | planned |
-| ticket detail | `/ticket/$number` | Read one ticket and its history | Ticket reader gate: Requester (own tickets), IT Staff (assigned tickets, S6), IT Admin (any ticket, S5) | Ubah, Batalkan Tiket (Requester, status `new` and no assignee). The other actions are in the files of S3, S5, S6, and S10 | planned |
-| edit ticket (dialog) | on `/ticket/$number` | Change title, type, category, description | Requester key and role Requester | Simpan (same, status `new` and no assignee) | planned |
-| cancel ticket (dialog) | on `/ticket/$number` | Confirm the cancel | Requester key and role Requester | Batalkan Tiket (same, status `new` and no assignee) | planned |
-| discard form (dialog) | on `/ticket/new` | Confirm the loss of typed text on Batal or a menu link | Requester key and role Requester | Buang | planned |
+| ticket list | `/ticket` (`app/(application)/ticket/index.tsx`) | The Requester finds own tickets | `ticket:read-own` | Buat Tiket (same) | planned |
+| create ticket | `/ticket/new` | Create one ticket | `ticket:create` | Buat Tiket, Batal (same) | planned |
+| ticket detail | `/ticket/$number` | Read one ticket and its history | Ticket reader gate: `ticket:read-own` (own tickets), `ticket:read-assigned` (assigned tickets, S6), `ticket:read-all` (any ticket, S5); the union applies | Ubah, Batalkan Tiket (Requester, status `new` and no assignee). The other actions are in the files of S3, S5, S6, and S10 | planned |
+| edit ticket (dialog) | on `/ticket/$number` | Change title, type, category, description | `ticket:update-own` | Simpan (same, status `new` and no assignee) | planned |
+| cancel ticket (dialog) | on `/ticket/$number` | Confirm the cancel | `ticket:cancel-own` | Batalkan Tiket (same, status `new` and no assignee) | planned |
+| discard form (dialog) | on `/ticket/new` | Confirm the loss of typed text on Batal or a menu link | `ticket:create` | Buang | planned |
 | logout confirm (dialog) | on `/ticket/new` | Confirm the loss of typed text on Keluar | session | Keluar | planned |
 
-"Requester key and role Requester" means `ticketing:role:requester` and a derived role of Requester. The key alone is not enough (BR1, BR13).
+"Requester keys" means the keys of the row action: `ticket:create`, `ticket:read-own`, `ticket:update-own`, `ticket:cancel-own`. The server checks the keys only. No role exists (rbac BR1; history: replaced the role key `ticketing:role:requester`, rbac 2026-12-17).
 
 ### Menu and home (BR13, D2)
 
 | Entry | Shown to | Permission | AC |
 |---|---|---|---|
-| Tiket Saya | the Requester role only | `ticketing:role:requester` and derived role Requester | AC13, AC23 |
+| Tiket Saya | a person who holds `ticket:read-own` | `ticket:read-own` | AC13, AC23 |
 | Home page `/` | the Requester goes to `/ticket` (user D2; FRM-IT-03 §XVI). The IT Admin goes to `/ticket/assignment` (S5 D1). The IT Staff goes to `/ticket/worklist` (S6 BR31) | session | AC13 |
 
-The entry is hidden from the IT Staff and the IT Admin (S1 BR20, AC23, AC29). It is also hidden from an `is_system` account without a role key. A person with Requester and IT Staff keys has the role IT Staff and does not see it. A key check alone would show it to the last two. So the menu reads the derived role from `GET /api/app/me`.
+The entry shows when the key list of `GET /api/app/me` holds `ticket:read-own`. It is hidden from a person without that key, and from an `is_system` account without it (the key is an actor key, rbac BR8). A person with the Requester keys and IT keys sees it (union, rbac BR7). `GET /api/app/me` has no `role` field. The home redirect row stays `planned` in [rbac ui.md](../rbac/ui.md).
 
 ## Elements
 
@@ -224,15 +224,15 @@ The app keeps no draft after the logout. The next person on the same browser see
 
 ## Permission matrix
 
-Roles come from `README.md` → Actors and permissions. The `is_system` column is an account with `is_system` and no role key: its derived role is IT Admin (S1 BR14). A person with the Requester key and the IT Staff key has the role IT Staff, so the IT Staff column covers that person. An `is_system` account with only the Requester key has the role Requester. The cell says `deny` for each refusal. The code in brackets is the answer of the server: 403 for a wrong role, 404 for another person's ticket, 409 for a wrong status.
+The columns name the three Jabatan presets of FRM-IT-03 §IV ([rbac README](../rbac/README.md) → Actors and permissions). A person who holds keys of several presets gets the union (rbac BR7). The `is_system` column is an account with `is_system` and no actor key: it passes non-actor keys only (rbac BR8). The cell says `deny` for each refusal. The code in brackets is the answer of the server: 403 for a missing key (before any row read), 404 for a ticket outside the key scope, 409 for a wrong status.
 
 | Action (permission) | Requester | IT Staff | IT Admin | `is_system` |
 |---|---|---|---|---|
-| see the menu entry "Tiket Saya" and open the list (`ticketing:role:requester` and role Requester) | allow | deny (403) | deny (403) | deny (403) |
-| create a ticket (same) | allow | deny (403) | deny (403) | deny (403) |
+| see the menu entry "Tiket Saya" and open the list (`ticket:read-own`) | allow | deny (403) | deny (403) | deny (403) |
+| create a ticket (`ticket:create`) | allow | deny (403) | deny (403) | deny (403) |
 | open an own ticket (ticket reader gate) | allow | allow when assigned, else deny (404) | allow | allow |
 | open the ticket of another person (same) | deny (404) | allow when assigned, else deny (404) | allow | allow |
-| edit an own ticket in status `new` with no assignee (`ticketing:role:requester` and role Requester) | allow | deny (403) | deny (403) | deny (403) |
+| edit an own ticket in status `new` with no assignee (`ticket:update-own`) | allow | deny (403) | deny (403) | deny (403) |
 | edit an own ticket in another status, or with an assignee (same) | deny (409) | deny (403) | deny (403) | deny (403) |
 | cancel an own ticket in status `new` with no assignee (same) | allow | deny (403) | deny (403) | deny (403) |
 | cancel an own ticket in another status, or with an assignee (same) | deny (409) | deny (403) | deny (403) | deny (403) |

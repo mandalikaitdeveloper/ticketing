@@ -13,7 +13,7 @@ erDiagram
     PERSON {
         string id PK
         string name
-        bool holds_it_staff_key "IT Staff list of S1"
+        bool is_system "holders of ticket:work come from person_permissions"
     }
     TICKET {
         int number PK
@@ -35,7 +35,7 @@ erDiagram
 |---|---|---|---|---|
 | `Ticket` (`tickets`) | No column. Reads `status`, `target_at`, `assignee_id`, `title`, and the S6 column `first_responded_at` | unchanged | `@@index([status, target_at])` (late read, BR3, BR4) exists from the S9 migration `ticket_notification` and is reused. New `@@index([first_responded_at])` (30-day read, BR8): the S6 lock declares none (lock check, 2026-12-16) | planned |
 | `TicketChange` (`ticket_changes`) | none. The service reads the `assigned` row of a ticket | unchanged | the unique `(ticket_number, version)` serves the read by ticket | planned |
-| `Person` (`persons`) | none. The service reads `id`, `name`, and `holds_it_staff_key` | unchanged | none added. The workload read starts from the open tickets and the IT Staff flag (flow.md → Reads) | planned |
+| `Person` (`persons`) | none. The service reads `id`, `name`, and the holders of `ticket:work` through `person_permissions` (replaced `holds_it_staff_key`, rbac 2026-12-17) | unchanged | none added. The workload read starts from the open tickets and the holders of `ticket:work` (flow.md → Reads) | planned |
 
 The migration is one logical change (D01), named `ticket_dashboard_cards`. It holds only the `CREATE INDEX` statement on `first_responded_at` that Prisma declares, so it needs no hand SQL. It touches no row.
 

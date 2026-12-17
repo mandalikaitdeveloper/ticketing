@@ -6,7 +6,7 @@ Base path: `/api/app/tickets`. The routes mount on the `ticket` feature route (`
 
 ## Gate of every endpoint
 
-Every route below runs the chain of S2 (`../flow.md` → Access gate): `authenticate`, `requirePerm(ticketing:role:requester)`, `requireRole("requester")`, `validate(...)`, the handler. The permission column holds one entry for all rows: **the Requester gate**. S3 adds no permission key (S1 BR11). The service scopes each read and write by the requester (S05). The body limit changes per route (flow.md → Access).
+Every route below runs the chain of S2 (`../flow.md` → Access gate): `authenticate`, one key guard, `validate(...)`, the handler (status: implemented, rbac 2026-12-17). Keys: reads use `requireAnyPerm` of `ticket:read-own`, `ticket:read-assigned`, `ticket:read-all`; `POST /replies` uses `requireAnyPerm` of `ticket:reply-own`, `ticket:reply-assigned`, `ticket:reply-all`; deleting an own reply or file uses `ticket:reply-own` ([rbac api.md](../../rbac/api.md)). "The Requester gate" in the table below means the key of that row. The service scopes each read and write by the union of the key scopes (S05). A missing key answers 403 before any row read; a ticket outside the key scope answers 404 (rbac BR5). History: `requirePerm(ticketing:role:requester)` plus `requireRole("requester")`, replaced by these keys. The body limit changes per route (flow.md → Access).
 
 ## Endpoints
 
