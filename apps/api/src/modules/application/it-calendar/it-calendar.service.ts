@@ -98,14 +98,16 @@ export function candidateQuery(input: CandidateInput): Prisma.Sql {
     const open = input.statuses.filter((status) => OPEN_STATUSES.includes(status));
     const done = input.statuses.filter((status) => DONE_STATUSES.includes(status));
     const shown: Prisma.Sql[] = [];
-    if (open.length > 0) shown.push(Prisma.sql`t.status::text IN (${Prisma.join(open)})`);
-    if (done.length > 0) shown.push(Prisma.sql`(t.status::text IN (${Prisma.join(done)}) AND t.resolved_at IS NOT NULL AND t.resolved_at >= ${input.from_start})`);
+    // D02: cast the parameter, not the column, so the status index stays usable.
+    const statusList = (list: readonly string[]): Prisma.Sql => Prisma.join(list.map((status) => Prisma.sql`${status}::"TicketStatus"`));
+    if (open.length > 0) shown.push(Prisma.sql`t.status IN (${statusList(open)})`);
+    if (done.length > 0) shown.push(Prisma.sql`(t.status IN (${statusList(done)}) AND t.resolved_at IS NOT NULL AND t.resolved_at >= ${input.from_start})`);
     // No bound on `created_at`: no constraint orders it before the history rows, so a bound could hide a backfilled ticket (CODE review r2 F1).
     // The work follows the tickets resolved since `from` plus the open ones: about 10 to 12 ms at 10 000 tickets (N7), and a new index is a
     // migration through `ARC` when the plan passes the threshold (data.md → Data rules).
     const filters: Prisma.Sql[] = [Prisma.sql`(${Prisma.join(shown, " OR ")})`];
     if (input.staff_id !== undefined) filters.push(Prisma.sql`t.assignee_id = ${input.staff_id}`);
-    if (input.type !== undefined) filters.push(Prisma.sql`t.type::text = ${input.type}`);
+    if (input.type !== undefined) filters.push(Prisma.sql`t.type = ${input.type}::"TicketType"`);
     if (input.requester_id !== undefined) filters.push(Prisma.sql`t.requester_id = ${input.requester_id}`);
     const todayReaches = input.today_reaches_window ? Prisma.sql`TRUE` : Prisma.sql`FALSE`;
     return Prisma.sql`
@@ -114,8 +116,8 @@ export function candidateQuery(input: CandidateInput): Prisma.Sql {
                 t.number, t.title, t.status::text AS status, t.requester_id, t.assignee_id, p.name AS assignee_name,
                 t.priority::text AS priority, t.target_at, t.resolved_at,
                 d.slug AS department_slug, d.display_name AS department_display_name,
-                (SELECT max(c.created_at) FROM ticket_changes c WHERE c.ticket_number = t.number AND c.type::text IN ('assigned', 'reassigned')) AS assigned_at,
-                (SELECT min(c.created_at) FROM ticket_changes c WHERE c.ticket_number = t.number AND c.type::text = 'started') AS started_at
+                (SELECT max(c.created_at) FROM ticket_changes c WHERE c.ticket_number = t.number AND c.type IN ('assigned'::"TicketChangeType", 'reassigned'::"TicketChangeType")) AS assigned_at,
+                (SELECT min(c.created_at) FROM ticket_changes c WHERE c.ticket_number = t.number AND c.type = 'started'::"TicketChangeType") AS started_at
             FROM tickets t
             JOIN persons p ON p.id = t.assignee_id
             LEFT JOIN departments d ON d.id = t.department_id
