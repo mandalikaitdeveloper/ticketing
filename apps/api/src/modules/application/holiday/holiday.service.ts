@@ -28,13 +28,6 @@ const yearOf = (calendarDate: string): number => Number(calendarDate.slice(0, 4)
 const fieldRefused = (field: string, message: string) =>
     new ValidationError("Validasi gagal", [{ code: "custom", path: [field], message }]);
 
-// S26, L139, E04: a name is typed text. A control character could forge a line in the activity log, and a NUL byte makes Postgres
-// refuse the insert (a 500). The shared schema only trims, so the service refuses them with 422 on `name`.
-const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
-const refuseControlCharacters = (name: string): void => {
-    if (CONTROL_CHARACTERS.test(name)) throw fieldRefused("name", "Nama Hari Libur tidak boleh memuat karakter kontrol.");
-};
-
 const holidayNotFound = () => new NotFoundError("Hari Libur tidak ditemukan", "HOLIDAY_NOT_FOUND");
 
 const dateTaken = (dates: string[]) =>
@@ -63,7 +56,6 @@ export async function addHolidays(body: RequestHolidayCreateDTO, now: Date = bus
     const windowEnd = `${yearOf(today) + YEARS_AFTER}-12-31`;
     const name = body.name.trim();
     const last = body.end_date ?? body.start_date;
-    refuseControlCharacters(name);
 
     // BR6: the window is a calendar rule of the server clock. A date outside it names the field.
     if (body.start_date < windowStart || body.start_date > windowEnd) {
@@ -102,7 +94,6 @@ export type RenameHolidayResult = { holiday: ResponseHolidayRenameDTO; previous_
  */
 export async function renameHoliday(date: string, body: RequestHolidayRenameDTO): Promise<RenameHolidayResult> {
     const name = body.name.trim();
-    refuseControlCharacters(name);
     const key = fromCalendarDate(date);
     const current = await prisma.holiday.findUnique({ where: { date: key }, select: { name: true } });
     if (!current) throw holidayNotFound();
