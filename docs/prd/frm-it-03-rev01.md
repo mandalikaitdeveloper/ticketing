@@ -48,19 +48,19 @@ Mark `K` is a company decision. Mark `R` is a recommendation. A dash means the F
 
 ## 2. Pending decisions
 
-The rows below are choices of the ARC position. No user decision covers them. Each row asks the user to keep or to change the built behavior.
+The rows below were choices of the ARC position. The user decided each row on 2026-12-17, after sourced research (OWASP, ASVS 5.0, RFC 9700, Google AIP, Zendesk ticket metrics, and the ERP-FLAMBOYAN code).
 
 | # | FRM ref | FRM-IT-03 | Built | Recorded in | Decision needed (keep / change) | Decision |
 |---|---|---|---|---|---|---|
-| 1 | §XIII `tickets` | Columns `assigned_at`, `started_at`, `closed_at`, `closed_reason`. | Not taken. Times and reasons live in `ticket_changes` history rows. | [assignment data](../modules/ticket/assignment/data.md); [work data](../modules/ticket/work/data.md); [ADR 0020](../architecture/0020-dashboard-read-model-and-late-predicate.md) | Keep the history rows, or add the columns. | PENDING (user) |
-| 2 | §XIII `ticket_attachments` | Columns `uploader_id` and `mime_type`. | Neither exists. The uploader comes from the reply sender or the Requester. A column `kind` replaces `mime_type`. | `apps/api/prisma/schema.prisma` (model `TicketAttachment`) | Keep, or add the columns. | PENDING (user) |
-| 3 | §XIII indexes | Index `(status, updated_at)` on tickets. | Not taken. No read uses it. | [dashboard data](../modules/ticket/dashboard/data.md) | Keep, or add the index. | PENDING (user) |
-| 4 | §XIV API | One `GET /api/tickets` with scope, `q`, `limit`. `PATCH` for admin changes. Paths without a prefix. | Three list endpoints under `/api/app/tickets`: base (Requester), `/assignments` (IT Admin), `/worklist` (IT Staff). Params `search` and `take`. An unknown param gives 422. Admin uses `/change-type` and `/change-priority`. Replies use `/replies`. Two close endpoints: `/close`, `/close-without-response`. | `apps/api/src/modules/application/ticket/ticket.route.ts`; `work/work.route.ts`; `reply/reply.route.ts` | Keep, or change the shape. | PENDING (user) |
-| 5 | §XIV response format | `{success, data, error, meta}`. | `{status: "success", data}` and a flat error body (foundation convention). | `apps/api/src/lib/api.response.ts`; `apps/api/src/middleware/error.handler.ts` | Keep, or change the envelope. | PENDING (user) |
-| 6 | §XIV categories | `GET` categories for "Semua". | `GET /api/app/tickets/categories` refuses the IT Staff (Requester and IT Admin only). | `ticket.route.ts` (comment above the route) | Keep, or open it to the IT Staff. | PENDING (user) |
-| 7 | §XV CSRF | A CSRF token on changes (KM-06). | No CSRF token. Bearer access token on `/api/app/*`. Refresh cookie `SameSite=Strict`, `Path=/api/auth`. Origin guard on refresh and logout (off in development and test). | `apps/api/src/modules/auth/auth.shared.ts`; `apps/api/src/middleware/origin.ts` | Keep, or add a token. | PENDING (user) |
-| 8 | §XII login error (LG-07) | A message "ERP tidak dapat dihubungi" with a retry button; case LG-07 expects a 503. | Login is a browser navigation. An ERP outage redirects to `/auth/sso-error?reason=provider_error`. No JSON 503. | `apps/api/src/modules/auth/sso/sso.controller.ts` | Keep, or change. | PENDING (user) |
-| 9 | §XII l.482 department fill | The IT Admin fills the department of each user. | Dropped by user Q7, but the department deviation table has no row for it. | [department README](../modules/department/README.md#clarifications) | Record the missing row (the user decision of Q7 stays). | PENDING (user) |
+| 1 | §XIII `tickets` | Columns `assigned_at`, `started_at`, `closed_at`, `closed_reason`. | Not taken. Times and reasons live in `ticket_changes` history rows. | [assignment data](../modules/ticket/assignment/data.md); [work data](../modules/ticket/work/data.md); [ADR 0020](../architecture/0020-dashboard-read-model-and-late-predicate.md) | Keep the history rows, or add the columns. | Keep the history rows. Write `ticket_changes.created_at` with the business clock (amends ADR 0021 decision 4), so DB-03, the calendar bars, and PR-10 agree under the test clock. User, 2026-12-17, [plan](../plans/2026-12-17-frm-rev01-decisions.md). |
+| 2 | §XIII `ticket_attachments` | Columns `uploader_id` and `mime_type`. | Neither exists. The uploader comes from the reply sender or the Requester. A column `kind` replaces `mime_type`. | `apps/api/prisma/schema.prisma` (model `TicketAttachment`) | Keep, or add the columns. | Add `uploader_id` with a backfill. Keep `kind`. Files stay on S3 (ADR 0014). User, 2026-12-17, [plan](../plans/2026-12-17-frm-rev01-decisions.md). |
+| 3 | §XIII indexes | Index `(status, updated_at)` on tickets. | Not taken. No read uses it. | [dashboard data](../modules/ticket/dashboard/data.md) | Keep, or add the index. | Add the index only after `EXPLAIN` on the Admin list and the Staff history list shows a need. User, 2026-12-17, [plan](../plans/2026-12-17-frm-rev01-decisions.md). |
+| 4 | §XIV API | One `GET /api/tickets` with scope, `q`, `limit`. `PATCH` for admin changes. Paths without a prefix. | Three list endpoints under `/api/app/tickets`: base (Requester), `/assignments` (IT Admin), `/worklist` (IT Staff). Params `search` and `take`. An unknown param gives 422. Admin uses `/change-type` and `/change-priority`. Replies use `/replies`. Two close endpoints: `/close`, `/close-without-response`. | `apps/api/src/modules/application/ticket/ticket.route.ts`; `work/work.route.ts`; `reply/reply.route.ts` | Keep, or change the shape. | Keep (Google AIP-136, AIP-216; OWASP API5:2023). User, 2026-12-17, [plan](../plans/2026-12-17-frm-rev01-decisions.md). |
+| 5 | §XIV response format | `{success, data, error, meta}`. | `{status: "success", data}` and a flat error body (foundation convention). | `apps/api/src/lib/api.response.ts`; `apps/api/src/middleware/error.handler.ts` | Keep, or change the envelope. | Keep, the same as ERP-FLAMBOYAN. A change is a joint proposal with ERP later. User, 2026-12-17, [plan](../plans/2026-12-17-frm-rev01-decisions.md). |
+| 6 | §XIV categories | `GET` categories for "Semua". | `GET /api/app/tickets/categories` refuses the IT Staff (Requester and IT Admin only). | `ticket.route.ts` (comment above the route) | Keep, or open it to the IT Staff. | Change: all RBAC moves to per-action and data-scope keys in the ERP manifest, with ERP Jabatan presets equal to §IV (ADR 0007, 0011). The categories read follows. User, 2026-12-17, [plan](../plans/2026-12-17-frm-rev01-decisions.md). |
+| 7 | §XV CSRF | A CSRF token on changes (KM-06). | No CSRF token. Bearer access token on `/api/app/*`. Refresh cookie `SameSite=Strict`, `Path=/api/auth`. Origin guard on refresh and logout (off in development and test). | `apps/api/src/modules/auth/auth.shared.ts`; `apps/api/src/middleware/origin.ts` | Keep, or add a token. | Keep, no token. Fix the fail-open `NODE_ENV` default first. User, 2026-12-17, [plan](../plans/2026-12-17-frm-rev01-decisions.md). |
+| 8 | §XII login error (LG-07) | A message "ERP tidak dapat dihubungi" with a retry button; case LG-07 expects a 503. | Login is a browser navigation. An ERP outage redirects to `/auth/sso-error?reason=provider_error`. No JSON 503. | `apps/api/src/modules/auth/sso/sso.controller.ts` | Keep, or change. | Keep the redirect. Change the page label to "ERP tidak dapat dihubungi". User, 2026-12-17, [plan](../plans/2026-12-17-frm-rev01-decisions.md). |
+| 9 | §XII department fill | The IT Admin fills the department of each user. | Dropped by user Q7, but the department deviation table has no row for it. | [department README](../modules/department/README.md#clarifications) | Record the missing row (the user decision of Q7 stays). | Recorded in the department deviation table (Q7 stays). User, 2026-12-17, [plan](../plans/2026-12-17-frm-rev01-decisions.md). |
 
 ## 3. QA case map
 
@@ -122,7 +122,7 @@ C5, C6, C8, C9, and C10 touch no case of §XXIII. Their source is the audit file
 | LG-04 | W | V1 | changed, FE | GET /api/app/me answers 200 with role `null`. Every role route answers 403. | The Akses ditolak page is FE. |
 | LG-05 | L | V1 | as written | - | `return_to` is kept through the login. |
 | LG-06 | L | V1 | as written | - | 401 on an ended session. |
-| LG-07 | W | V1 | changed, FE | The browser goes to `/auth/sso-error?reason=provider_error`. No JSON 503. | Login is a navigation. Section 2 item 8. The retry button is FE. |
+| LG-07 | W | V1 | changed, FE | The browser goes to `/auth/sso-error?reason=provider_error`. No JSON 503. | Login is a navigation. Section 2 item 8 (decided: keep). The page reads "ERP tidak dapat dihubungi" after the label fix. The retry button is FE. |
 | LG-08 | W | V1 | as written | - | - |
 | LG-09 | W | V1 | FE | - | No BE part. |
 | LG-10 | L | V1 | as written, FE | - | The login page and its message are FE. |
@@ -269,7 +269,7 @@ C5, C6, C8, C9, and C10 touch no case of §XXIII. Their source is the audit file
 | KM-03 | W | V1 | void | - | No approval step. |
 | KM-04 | W | V1 | as written, FE | - | The API stores plain text. Rendering is FE. |
 | KM-05 | W | V1 | as written | - | 401. Exceptions: `/health`, SSO protocol routes, back-channel logout, integration API. |
-| KM-06 | L | V1 | changed | No CSRF token exists. The change is not refused for a missing token. Defense: bearer token, refresh cookie SameSite=Strict, origin guard. | Section 2 item 7. |
+| KM-06 | L | V1 | changed | No CSRF token exists. The change is not refused for a missing token. Defense: bearer token, refresh cookie SameSite=Strict, origin guard. | Section 2 item 7 (decided: keep, no token). |
 | KM-07 | W | V1 | as written | - | 409. |
 | KM-08 | W | V1 | changed | GET /api/app/tickets?scope=all answers 422 (unknown parameter). GET /api/app/tickets/assignments answers 403 for a Requester. No data leaks. | Section 2 item 4. |
 
@@ -313,7 +313,10 @@ Arithmetic check:
 ## 5. Next steps
 
 1. The SA takes sections 1 and 2 to the company for Rev.01.
-2. The user decides each row of section 2 (keep or change).
+2. The user decided section 2 on 2026-12-17. Follow-up branches:
+   - `bugfix/`: the `NODE_ENV` fail-open default (item 7), the LG-07 label (item 8), the business clock for `ticket_changes.created_at` (item 1), `uploader_id` (item 2), and the index check (item 3). Standard tier: a migration and an ADR 0021 amendment.
+   - `feature/` (Full, before the FE): RBAC through per-action keys in the ERP manifest (item 6). It replaces ADR 0012 decision 6.
+   - ERP-FLAMBOYAN: report the same `NODE_ENV` default (item 7). Propose the envelope change jointly (item 5).
 3. QA uses section 3 as the case map for its reports in `docs/qa/`.
 4. The code gaps C4 to C10 (section 3.4) go to a later `bugfix/` branch. C1 to C3 are fixed on `bugfix/frm-audit-gaps`.
 5. A later ARC records job updates the module status lines and the PRD rows (outside this record).
