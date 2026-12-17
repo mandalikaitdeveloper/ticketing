@@ -62,6 +62,7 @@ beforeAll(async () => {
 afterAll(async () => {
     fake.restore();
     await prisma.storageCleanup.deleteMany();
+    await prisma.ssoSession.deleteMany({ where: { sub: { startsWith: PREFIX } } });
     await cleanupTickets(PREFIX);
 });
 
