@@ -74,6 +74,22 @@ describe("requestLogger — SSO callback query (C3, AC6)", () => {
         expect(metaOf(spy() as typeof warn)?.query).toEqual({ code: "[REDACTED]", state: "[REDACTED]", session_state: "[REDACTED]", iss: "https://erp" });
     });
 
+    test("matches the key names in any case (Q3)", async () => {
+        await app.request("/api/auth/sso/callback?CODE=abc&State=xyz&SESSION_STATE=s1&Iss=https://erp");
+
+        const line = lineOf(warn);
+        for (const secret of ["abc", "xyz", "s1"]) expect(line).not.toContain(secret);
+        expect(metaOf(warn)?.query).toEqual({ CODE: "[REDACTED]", State: "[REDACTED]", SESSION_STATE: "[REDACTED]", Iss: "https://erp" });
+    });
+
+    test("redacts a semicolon pair and a bracket key in the logged query (QA self-check F1)", async () => {
+        await app.request("/api/auth/sso/callback?x=1;code=abc&State[]=xyz&session_state[0]=s1&page=2");
+
+        const line = lineOf(warn);
+        for (const secret of ["abc", "xyz", "s1"]) expect(line).not.toContain(secret);
+        expect(metaOf(warn)?.query).toEqual({ x: "1;code=[REDACTED]", "State[]": "[REDACTED]", "session_state[0]": "[REDACTED]", page: "2" });
+    });
+
     test("keeps the other query values", async () => {
         await app.request("/api/auth/sso/callback?page=2");
 
