@@ -228,6 +228,18 @@ describe("postReply: the files (AC22 to AC27)", () => {
         expect(result.attachments.map((item) => item.kind)).toEqual(["pdf", "txt"]);
     });
 
+    test.each([255, 256, 1000])("BR17: a PDF named with %i characters is stored with a name of at most 255 characters that ends in .pdf", async (length) => {
+        const ticket = await insertTicket(rina, category);
+        const name = `${"a".repeat(length - 4)}.pdf`;
+
+        const result = await postReply(rina.sub, ticket.number, input(1), [upload(name, pdfBytes())]);
+
+        const stored = result.attachments[0]?.original_name ?? "";
+        expect(stored).toHaveLength(Math.min(length, 255));
+        expect(stored.endsWith(".pdf")).toBe(true);
+        expect(fake.puts).toHaveLength(1);
+    });
+
     test("AC25: 4 files are refused and 3 pass", async () => {
         const ticket = await insertTicket(rina, category);
         const make = (count: number) => Array.from({ length: count }, (_, index) => upload(`f${index}.png`, pngBytes()));

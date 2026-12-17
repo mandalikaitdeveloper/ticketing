@@ -125,6 +125,40 @@ describe("checkDocumentFile: the extension of the name (BR13, AC67)", () => {
     });
 });
 
+describe("checkDocumentFile: a name longer than 255 characters (BR17, Q2)", () => {
+    const check = (data: Uint8Array, name: string) => checkDocumentFile(data, name, TICKET_ATTACHMENT_MAX_BYTES);
+    const longName = (length: number, extension: string) => `${"a".repeat(length - extension.length)}${extension}`;
+
+    test.each([255, 256, 300, 5000])("a valid PDF named with %i characters is accepted, cut to at most 255, and keeps .pdf", (length) => {
+        const result = check(PDF, longName(length, ".pdf"));
+
+        expect(result).toMatchObject({ ok: true, kind: "pdf" });
+        if (!result.ok) return;
+        expect(Array.from(result.name)).toHaveLength(Math.min(length, 255));
+        expect(result.name.endsWith(".pdf")).toBe(true);
+    });
+
+    test("keeps the extension in its own case, and .jpeg for JPEG", () => {
+        expect(check(PDF, longName(256, ".PDF"))).toMatchObject({ ok: true, name: expect.stringMatching(/^a+\.PDF$/) });
+        expect(check(JPEG, longName(400, ".jpeg"))).toMatchObject({ ok: true, name: expect.stringMatching(/^a+\.jpeg$/) });
+    });
+
+    test("cuts by code point: an emoji at the cut is never split", () => {
+        const result = check(PDF, `${"😀".repeat(300)}.pdf`);
+
+        expect(result).toMatchObject({ ok: true });
+        if (!result.ok) return;
+        expect(Array.from(result.name)).toHaveLength(255);
+        expect(result.name).toBe(`${"😀".repeat(251)}.pdf`);
+    });
+
+    test("still refuses a long name with a wrong extension or none", () => {
+        expect(check(PDF, longName(300, ".png"))).toEqual({ ok: false, reason: "kind" });
+        expect(check(PDF, "a".repeat(300))).toEqual({ ok: false, reason: "kind" });
+        expect(check(text("log"), longName(300, ".pdf"))).toEqual({ ok: false, reason: "kind" });
+    });
+});
+
 describe("cleanFileName (AC32, AC40, AB8, BR17)", () => {
     test("drops every path part (all text up to the last / or \\)", () => {
         expect(cleanFileName("../../etc/passwd.png", "png")).toBe("passwd.png");
