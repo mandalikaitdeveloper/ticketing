@@ -23,4 +23,5 @@ The first three records describe the stack that existed when this flow was adopt
 | [0013 Ticket change contract](0013-ticket-change-contract.md) | Accepted (2026-12-16, start bundle of slice S2) | One status validator, one locked write shape with a version check, one append-only history table, and an idempotency key on the document row; S3, S5, S6, and S10 reuse them |
 | [0014 Attachment storage and delivery](0014-attachment-storage-and-delivery.md) | Accepted (2026-12-16, start bundle of slice ticket-reply-attachment) | See the ADR |
 | [0015 Working time and assignment validator](0015-working-time-and-assignment-validator.md) | Accepted (2026-12-16, start bundle of slice ticket-assignment) | See the ADR |
+| [0023 Per-action and data-scope permission keys](0023-per-action-permission-keys.md) | Proposed (2026-12-17) | One key per action and scope in the ERP manifest, ERP Jabatan presets equal to FRM-IT-03 §IV, no role in code, a key snapshot in `person_permissions`. Replaces 0012 decision 6 |
 | Organization or tenant isolation | **Open** | See `AGENTS.md` → Open decisions. Input: `docs/product-context.md` |

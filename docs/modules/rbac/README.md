@@ -117,12 +117,12 @@ Level is the ERP level (`view`, `manage`, `full`). `actor` = no `is_system` bypa
 | Key | Level | Needs | Action (FRM-IT-03 §IV) | Actor |
 |---|---|---|---|---|
 | `ticket:create` | manage | `ticket:read-own` | Create a ticket | yes |
-| `ticket:read-own` | view | - | See own tickets | no |
+| `ticket:read-own` | view | - | See own tickets | yes (A6) |
 | `ticket:update-own` | manage | `ticket:read-own` | Edit title, description, type, category of own `new` ticket (Rev.01 BR28) | yes |
 | `ticket:cancel-own` | manage | `ticket:read-own` | Cancel own `new` unassigned ticket (T4) | yes |
 | `ticket:reopen-own` | manage | `ticket:read-own` | Reopen own resolved ticket | yes |
 | `ticket:reply-own` | manage | `ticket:read-own` | Reply on own ticket; remove own reply or attachment (BR25) | yes |
-| `ticket:read-assigned` | view | - | See assigned tickets and the worklist | no |
+| `ticket:read-assigned` | view | - | See assigned tickets and the worklist | yes (A6) |
 | `ticket:reply-assigned` | manage | `ticket:read-assigned` | Reply on an assigned ticket | yes |
 | `ticket:work` | manage | `ticket:read-assigned` | Start, request info, resolve (assigned tickets only) | yes |
 | `ticket:close-assigned` | manage | `ticket:read-assigned` | Close, close without response (assigned tickets) | no |
@@ -252,11 +252,17 @@ QA scope: black box AC1 to AC23 (position `QA`, holder Ragel, outside this branc
 
 ## SOP decisions
 
-The design phase fills this table (ADR 0023 draft).
+Record: [ADR 0023](../../architecture/0023-per-action-permission-keys.md).
 
 | Rule | Decision | Reason |
 |---|---|---|
-| - | Open until `feature-design` | - |
+| S01, S05 | Each route names its keys in its own guard. No role check follows it | One check per route is easy to audit; BSEC001 already requires the named key |
+| S05 | The data scope comes from one shared function of the held keys (`flow.md` → Data scope) | The role branches repeat in five services today |
+| A08 | `effectiveKeys` and `ticketScope` live in `packages/shared`; the holder helper lives in `apps/api/src/lib/` and imports no module | `lib/` never imports `modules/` |
+| D11 | Hard delete of key rows that the new login does not list | A snapshot, not a record. ERP keeps the grant history |
+| `schema-design.md` §1 | A child table `person_permissions`, not an array column | Every reader filters by key |
+| H06 | Remove `role` from `/me` and `/persons` in one contract lock | The only client is `apps/web`, and it reads neither |
+| user Q4 | The migration and the code ship together; the ERP change goes first | No transition code (Q4) |
 
 ## Coverage
 
@@ -286,16 +292,21 @@ The design phase fills this table (ADR 0023 draft).
 - Q3: `is_system` bypass → applies to non-actor keys only. Actor keys: create, update-own, cancel-own, reopen-own, reply-own, reply-assigned, reply-all, work. (user, recommended)
   Consequence: an `is_system` account replies only with a real reply key. Today it replies as IT Admin through the role. See assumption A4.
 - Q4: release order → no production use. ERP first (new manifest, presets), then the Ticketing code. One manifest, no transition manifest. (user, recommended)
-- ASSUMPTION A1: "holders of a key" comes from a key snapshot on `persons`, not three flags. The shape (text array with a GIN index, or two flags) is a design choice for `data.md`. Default: text array of Ticketing keys.
+- ASSUMPTION A1: "holders of a key" comes from a key snapshot on `persons`, not three flags. Design choice D1 (2026-12-17): a child table `person_permissions` (`backend-database` `schema-design.md` §1 forbids a new array column that a query filters on). See `data.md`.
   Assignable staff = holders of `ticket:work`. IT Admin recipients = holders of `ticket:assign`.
 - ASSUMPTION A2: `/me` drops `role`. The web home page comes from the keys: `ticket:read-all` gives Penugasan, else `ticket:read-assigned` gives Antrean saya, else `ticket:read-own` gives Tiket saya. LG-04 changes from "role null" to "empty key list". Default applies.
 - ASSUMPTION A3: `category:read` is a new key. The three presets hold it. Default applies.
 - ASSUMPTION A4: reply keys are actor keys (from Q3). The `is_system` account loses reply rights unless it holds a reply key. Default applies. Say `ubah` at the Ready stop to make `reply-all` a non-actor key.
+- ASSUMPTION A6 (design, 2026-12-17): `ticket:read-own` and `ticket:read-assigned` are also actor keys, beyond the list of Q3. Reason: department BR14 and BR20 say that an `is_system` account has no "Tiket saya" and no
+  "Antrean saya" entry. If the two keys passed the bypass, the menu would show both. The effect on the API is nil: the scope is the rows of the person. Say `ubah` to drop this.
 - ASSUMPTION A5: the module docs of the old role model (337 rows) change in the code wave, in the records task of the plan, not in this branch. This branch writes the target model in `docs/modules/rbac/` and ADR 0023.
 
 ## Ready
 
-Ready: 2026-12-17, user (Mikael) — the Definition of Ready holds (`feature-discovery` step 7). The registry adds 28 keys (32 with the 4 foundation keys). Next: SA (`ui.md` requirements), then ARC.
+Ready: 2026-12-17, user (Mikael) — the Definition of Ready holds (`feature-discovery` step 7). The registry adds 28 keys (32 with the 4 foundation keys). 
+
+SA hand-off (2026-12-17): `ui.md` written (screen flow, home page by keys, menu keys, permission matrix). Self-review part A passed: each answer appears in the docs, assumptions A1 to A6 are rows in Clarifications, each AC is testable, no matrix cell is empty.
+For ARC: (1) A6 widens the actor list of Q3 by two keys; (2) the ticket screen routes in `ui.md` are provisional; (3) the 337 old doc rows change in the code wave. ARC wrote `api.md`, `data.md`, `flow.md`, ADR 0023, and the ERP change document in the same pass (solo holder).
 
 ## Open questions
 
