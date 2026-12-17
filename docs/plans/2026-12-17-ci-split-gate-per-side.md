@@ -44,6 +44,12 @@ Modules: `-`
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| T1 | T1 | claude:claude-opus-5-5 | bb80232 → 691d945 | `bun run check:workflow`; `bun run test:scripts`; `bun run typecheck:scripts`; `git diff --check`; `bunx turbo run gate --filter=<pkg>` ×3; `check-parity.ts --strict` | 0; 0; 0; 0; api 0, shared 0, web 1; 0 | 227 pass; web fails only on `session.fixture.ts(4,3) TS2322` (known, FE) |
+| T2 | T2 | claude:claude-opus-5-5 | 691d945 → 9df2276 | `git grep -n sop-gate` (no job-name hit outside records); `bun run check:workflow` | 1 (no match); 0 | ci.md, POLICY.md, 5 skill/convention files, L171 |
+| review-DESIGN r1 | T1–T2 | codex:gpt-6-luna medium | 9df2276 | `codex exec -s read-only` | 0 | REVISE, F1 low; `docs/reviews/2026-12-17-ci-split-gate-per-side-design-r1.md` |
+| fix r1 | T2 | claude:claude-opus-5-5 | 9df2276 → 7ef007b | `bun run check:workflow` | 0 | lesson renumbered L171 → L173 |
+| review-DESIGN r2 | T1–T2 | codex:gpt-6-luna medium | 7ef007b | `codex exec -s read-only` | 0 | APPROVED, 0 findings; `docs/reviews/2026-12-17-ci-split-gate-per-side-design-r2.md` |
+| gates | T3 | claude:claude-opus-5-5 | 7ef007b | `check:positions`; `check-commit-msg.ts`; `check:security` | 0; 0; 0 | 0 error; subjects ok; PASS (0 security scope) |
 
 ## Record
 
