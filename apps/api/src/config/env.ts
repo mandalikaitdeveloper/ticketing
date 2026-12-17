@@ -1,4 +1,4 @@
-import { cleanEnv, str, port, url, num, bool, makeValidator } from "envalid";
+import { cleanEnv, str, port, url, num, makeValidator } from "envalid";
 
 // A whole number of at least 1, for retention windows that must never purge fresh data and for TTLs in whole seconds.
 const positiveInt = makeValidator<number>((input) => {

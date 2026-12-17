@@ -11,7 +11,6 @@ import {
     type RequestHolidayCreateDTO,
     type RequestHolidayRenameDTO,
     type ResponseHolidayCreateDTO,
-    type ResponseHolidayDeleteDTO,
     type ResponseHolidayItemDTO,
     type ResponseHolidayListDTO,
     type ResponseHolidayRenameDTO,
