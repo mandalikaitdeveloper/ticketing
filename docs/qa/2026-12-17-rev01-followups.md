@@ -3,7 +3,7 @@
 Date: 2026-12-17 · Branch: `bugfix/rev01-followups` (merged, PR #133, merge commit `eae88bf`) · Plan: [2026-12-17-rev01-followups](../plans/2026-12-17-rev01-followups.md)
 Modules: [auth](../modules/auth/README.md), [ticket/automation](../modules/ticket/automation/README.md), [ticket/reply](../modules/ticket/reply/README.md)
 Head commit: `2988db2` (`main` after PR #146; first run on `15f8245`; PR #133 changed `eae88bf^1..eae88bf`: 41 files, 23 under `apps/` and `packages/`) · Team mode: team · QA holder: Mikael Aditya N (tested with claude:claude-sonnet-5-5)
-Result: PASS (DRAFT; Q1 to Q3 fixed in PR #146 and re-tested on `2988db2`; no finding open) · Sign-off: pending (Mikael Aditya N)
+Result: PASS (Q1 to Q3 fixed in PR #146 and re-tested on `2988db2`; no finding open) · Sign-off: Mikael Aditya N, 2026-12-17
 
 > DRAFT. The user signs this report. Ragel Listiyono, the QA holder named in the plan, did not run it; Mikael holds `QA` now (`docs/team.md`).
 > Mikael built the code under test. The QA final review round therefore went to an agent of another model family (`docs/team.md` → Review rules item 4; see Security review).
@@ -204,8 +204,8 @@ Plan ledger rows (added to the plan): the first run `T15` on `15f8245` (FAIL, Q1
 
 ## Sign-off
 
-- [ ] Every BB and WB row is PASS. (The re-test shows every row PASS; the user ticks this box.)
-- [ ] No high or medium finding is open. (Q1 to Q3 are fixed; the user ticks this box.)
+- [x] Every BB and WB row is PASS. (The re-test shows every row PASS.)
+- [x] No high or medium finding is open. (Q1 to Q3 are fixed in PR #146.)
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
-QA sign-off: pending (Mikael Aditya N).
+QA sign-off: Mikael Aditya N, 2026-12-17 (user instruction in the orchestrator session: sign off when the reports pass).
