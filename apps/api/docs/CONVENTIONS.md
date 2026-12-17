@@ -99,13 +99,17 @@ Rules:
 
 ## Validation messages
 
-No Zod default (English) message may reach a user. Every request, query, and param schema in `@ticketing/shared` gives an Indonesian message on each failure of each field.
+No Zod default (English) message may reach a user. Each request, query, and param schema in `@ticketing/shared` gives an Indonesian message. This holds for every failure of every field.
 
-- A missing, empty, or wrong-type value of a required field: "`<Field>` wajib diisi" (typed text) or "`<Field>` wajib dipilih" (a pick). A malformed value of a pick: "`<Field>` tidak valid".
-- A choice from a list uses `zChoice(values, label)` from `@ticketing/shared` (`enums.ts`). It gives "wajib dipilih" for an empty value and "tidak valid" for a value outside the list.
-- A list query takes `queryPage`, `queryTake(max)`, and `querySearch` from `lib/list-query.ts`. A body schema takes `rejectUnknownField`, a query or param schema takes `rejectUnknownKey`, for the unknown key and for an input of the wrong root type.
-- The label is the name the user sees on the screen. A schema that several endpoints share builds its messages from a label (`ticketTextRequest(label)`: "Isi balasan", "Pertanyaan", "Solusi", "Penjelasan").
-- Guard: `packages/shared/src/test/request-messages.test.ts` walks every request schema with bad input and fails on a Zod default message. A new schema is covered when its export name starts with `Request`, `Query`, or `Param`.
+- A required typed field that is missing, empty, or of the wrong type gives "`<Field>` wajib diisi".
+- A required pick that is empty gives "`<Field>` wajib dipilih". A malformed value of a pick gives "`<Field>` tidak valid".
+- A choice from a list uses `zChoice(values, label)` from `enums.ts`. It gives "wajib dipilih" for an empty value. It gives "tidak valid" for a value outside the list.
+- A list query takes `queryPage`, `queryTake(max)`, and `querySearch` from `lib/list-query.ts`.
+- A body schema takes `rejectUnknownField` as its object error. A query or param schema takes `rejectUnknownKey`. Both map an unknown key and an input of the wrong root type.
+- The label is the name the user sees on the screen. A schema that several endpoints share builds its messages from a label.
+- Example: `ticketTextRequest(label)` builds the messages with "Isi balasan", "Pertanyaan", "Solusi", or "Penjelasan".
+- Guard: `packages/shared/src/test/request-messages.test.ts` sends bad input to every request schema. It fails on a Zod default message.
+- The guard covers a new schema when its export name starts with `Request`, `Query`, or `Param`.
 
 ---
 

@@ -25,9 +25,18 @@ const BAD_VALUES: readonly unknown[] = [undefined, null, "", "   ", "not-valid",
 
 const ROOT_INPUTS: readonly unknown[] = [undefined, null, "text", 0, true, [], {}, { unknown_key: 1 }];
 
-const messagesOf = (schema: z.ZodType, input: unknown): string[] => {
-  const result = schema.safeParse(input);
-  return result.success ? [] : result.error.issues.map((issue) => issue.message);
+// Two checks. (1) The message equals the text of Zod's own English locale for the same issue: it catches every default message,
+// also one that the pattern below does not name. (2) The pattern: it catches an English default of a custom check by wording.
+const ENGLISH_LOCALE = z.locales.en();
+const isZodDefault = (issue: z.core.$ZodIssue): boolean => {
+  const own = ENGLISH_LOCALE.localeError(issue as never);
+  const text = typeof own === "string" ? own : own?.message;
+  return text === issue.message || ZOD_DEFAULT_MESSAGE.test(issue.message);
+};
+
+const defaultMessagesOf = (schema: z.ZodType, input: unknown): string[] => {
+  const result = schema.safeParse(input, { reportInput: true } as never);
+  return result.success ? [] : result.error.issues.filter(isZodDefault).map((issue) => issue.message);
 };
 
 // The barrel exports no module schema, so the walk imports every `*.schema.ts` file and the barrel itself.
@@ -47,13 +56,23 @@ describe("request schemas never show a Zod default message", () => {
     expect(requestSchemas.length).toBeGreaterThan(30);
   });
 
+  test("the scan flags a default message that the pattern does not name", () => {
+    // These defaults have no "Invalid", "Expected", or "Too big/small" wording. Only the locale comparison catches them.
+    expect(defaultMessagesOf(z.string().refine(() => false), "x")).toEqual(["Invalid input"]);
+    expect(defaultMessagesOf(z.object({ a: z.string() }), { a: 1, b: 2 }).length).toBe(1);
+    expect(defaultMessagesOf(z.strictObject({ a: z.string({ message: "A wajib diisi" }) }), { a: 1, b: 2 })).toEqual(["Unrecognized key: \"b\""]);
+  });
+
+  test("the scan accepts an explicit message", () => {
+    expect(defaultMessagesOf(z.string({ message: "A wajib diisi" }), 1)).toEqual([]);
+    expect(defaultMessagesOf(z.enum(["a"], { error: "A tidak valid" }), "b")).toEqual([]);
+  });
+
   for (const [name, schema] of requestSchemas) {
     test(name, () => {
       const offenders: string[] = [];
       const check = (label: string, input: unknown): void => {
-        for (const message of messagesOf(schema, input)) {
-          if (ZOD_DEFAULT_MESSAGE.test(message)) offenders.push(`${label} -> ${message}`);
-        }
+        for (const message of defaultMessagesOf(schema, input)) offenders.push(`${label} -> ${message}`);
       };
       // A query and a param always reach the schema as an object. Only a request body can hold any value at the root.
       if (name.startsWith("Request")) for (const input of ROOT_INPUTS) check(`root ${JSON.stringify(input)}`, input);

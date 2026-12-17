@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { TicketAttachmentKindDTO } from "../enums.js";
-import { TICKET_PRIORITY, TicketAttachmentKindEnumSchema, TicketChangeTypeEnumSchema, TicketPriorityEnumSchema, TicketStatusEnumSchema, TicketTypeEnumSchema, zChoice } from "../enums.js";
+import { TicketAttachmentKindEnumSchema, TicketChangeTypeEnumSchema, TicketPriorityEnumSchema, TicketStatusEnumSchema, TicketTypeEnumSchema, zChoice } from "../enums.js";
 import { zDate, zDateTime, zQueryNumber } from "../lib/boundary.js";
 import { queryPage, querySearch, queryTake, rejectUnknownField, rejectUnknownKey } from "../lib/list-query.js";
 import { noControlCharacters, noControlCharactersMultiline } from "../lib/text.js";
@@ -71,7 +71,7 @@ export const RequestTicketCancelSchema = z.strictObject(
 export type RequestTicketCancelDTO = z.input<typeof RequestTicketCancelSchema>;
 
 const AssigneeIdSchema = z.guid({ message: "Staf IT wajib dipilih" });
-const PrioritySchema = z.enum(TICKET_PRIORITY, { message: "Prioritas wajib dipilih" });
+const PrioritySchema = TicketPriorityEnumSchema;
 
 // Assign (T6): the three values go together (BR4). The target is the IT Admin's own input, never computed by the server (BR8).
 export const RequestTicketAssignSchema = z.strictObject(
