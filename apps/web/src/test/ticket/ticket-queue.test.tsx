@@ -80,6 +80,20 @@ it("lists only the actions that are allowed for the row and held by the person",
     expect(await menuLabels()).toEqual(["Alihkan", "Tolak Tiket"]);
 });
 
+// QA r4: after Escape closed the menu, Radix returned the focus to the trigger and the tooltip opened and stayed.
+it("keeps the focus return but opens no tooltip for it, and still opens it on hover (QA r4)", async () => {
+    renderRowsWith([K.ticketAssign, K.ticketReject], makeTicket({ allowed_actions: ["assign", "reject"] }));
+    const trigger = screen.getAllByRole("button", { name: "Pilih aksi TKT-1087" })[0]!;
+    openMenu();
+    fireEvent.keyDown((await screen.findAllByRole("menuitem"))[0]!, { key: "Escape" });
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(screen.queryByRole("tooltip")).toBeNull();
+    fireEvent.pointerEnter(trigger);
+    fireEvent.pointerMove(trigger);
+    expect((await screen.findAllByRole("tooltip", {}, { timeout: 3000 }))[0]?.textContent).toContain("Pilih aksi TKT-1087");
+});
+
 it("hides an action when the person lacks its permission key", async () => {
     renderRowsWith([K.ticketAssign], makeTicket({ allowed_actions: ["assign", "reject"] }));
     openMenu();

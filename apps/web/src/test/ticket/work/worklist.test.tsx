@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -134,6 +134,21 @@ describe("Antrean Saya filters and tabs", () => {
 });
 
 describe("Antrean Saya row menu (D1, AC2, AC10, AC47, AC51)", () => {
+    // QA r4: after Escape closed the menu, Radix returned the focus to the trigger and the tooltip opened and stayed.
+    it("keeps the focus return but opens no tooltip for it, and still opens it on hover (QA r4)", async () => {
+        setup({}, [makeWorklistItem({ allowed_actions: ["start"] })]);
+        await screen.findAllByText("VPN gudang");
+        const trigger = screen.getAllByRole("button", { name: "Pilih aksi TKT-12" })[0]!;
+        openMenu(12);
+        fireEvent.keyDown((await screen.findAllByRole("menuitem"))[0]!, { key: "Escape" });
+        await waitFor(() => expect(document.activeElement).toBe(trigger));
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        expect(screen.queryByRole("tooltip")).toBeNull();
+        fireEvent.pointerEnter(trigger);
+        fireEvent.pointerMove(trigger);
+        expect((await screen.findAllByRole("tooltip", {}, { timeout: 3000 }))[0]?.textContent).toContain("Pilih aksi TKT-12");
+    });
+
     it("shows 'Mulai Proses' for a new row, never 'Ambil tiket', and opens the start confirm (AC2, AC10)", async () => {
         setup({}, [makeWorklistItem({ allowed_actions: ["start"] })]);
         await screen.findAllByText("VPN gudang");

@@ -4,6 +4,7 @@ import type { QueryTicketWorklistDTO, ResponseTicketWorklistDTO, ResponseTicketW
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useTooltipFocusReturn } from "@/components/ui/use-tooltip-focus-return";
 import { DataTable } from "@/components/ui/table/data";
 import { DataTablePagination } from "@/components/ui/table/data-table-pagination";
 import type { DataTableColumnDef } from "@/components/ui/table/table-features";
@@ -23,16 +24,17 @@ const pageLengths = [10, 20, 50, 100];
 function RowActions({ row, onAction }: { row: Row; onAction: WorklistOpenAction }) {
     const trigger = useRef<HTMLButtonElement>(null);
     const routedToDialog = useRef(false);
+    const tip = useTooltipFocusReturn();
     const { has } = usePermissions();
     const entries = workMenuEntries(row, has);
     if (!entries.length) return null;
 
     return (
         <DropdownMenu>
-            <Tooltip>
+            <Tooltip {...tip.tooltipProps}>
                 <TooltipTrigger asChild>
                     <DropdownMenuTrigger asChild>
-                        <Button ref={trigger} type="button" aria-label={`Pilih aksi ${ticketNumber(row.number)}`} variant="ghost" size="icon">
+                        <Button ref={trigger} type="button" aria-label={`Pilih aksi ${ticketNumber(row.number)}`} variant="ghost" size="icon" {...tip.triggerProps}>
                             <Ellipsis aria-hidden="true" />
                         </Button>
                     </DropdownMenuTrigger>
@@ -40,6 +42,7 @@ function RowActions({ row, onAction }: { row: Row; onAction: WorklistOpenAction 
                 <TooltipContent>{`Pilih aksi ${ticketNumber(row.number)}`}</TooltipContent>
             </Tooltip>
             <DropdownMenuContent align="end" onCloseAutoFocus={(event) => {
+                tip.markFocusReturn();
                 if (routedToDialog.current) event.preventDefault();
                 routedToDialog.current = false;
             }}>
