@@ -23,6 +23,7 @@ vi.mock("jotai", async (importOriginal) => {
 });
 
 import { useActionCategory, useFormCategory } from "@/features/category/use.category";
+import { ticketQueries } from "@/features/ticket/ticket.queries";
 
 const ID = "3f0c1c5e-7b0e-4b6e-9a53-1d2f6c1d9a10";
 const ITEM = { id: ID, name: "Jaringan", sort_order: 1, is_active: true };
@@ -52,6 +53,19 @@ describe("useFormCategory", () => {
         expect(invalidate).toHaveBeenCalledWith(SETTINGS_KEY);
         expect(invalidate).toHaveBeenCalledWith(OPTIONS_KEY);
         expect(setAtomMock).toHaveBeenCalledWith(expect.objectContaining({ message: "Kategori Jaringan ditambahkan" }));
+    });
+
+    test("create marks the cached ticket form options stale (the key comes from ticketQueries)", async () => {
+        createMock.mockResolvedValue(ITEM);
+        const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+        const optionsKey = ticketQueries.categories().queryKey;
+        qc.setQueryData(optionsKey, { items: [] });
+        qc.setQueryData(["unrelated"], 1);
+        const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={qc}>{children}</QueryClientProvider>;
+        const { result } = renderHook(() => useFormCategory(), { wrapper });
+        await act(async () => { await result.current.create.mutateAsync({ name: "Jaringan" }); });
+        expect(qc.getQueryState(optionsKey)?.isInvalidated).toBe(true);
+        expect(qc.getQueryState(["unrelated"])?.isInvalidated).toBe(false);
     });
 
     test("a 409 on the name reaches the caller as ApiClientError with its code", async () => {

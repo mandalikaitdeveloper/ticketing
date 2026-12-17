@@ -9,7 +9,8 @@ import type {
 } from "@ticketing/shared/category/category.schema";
 import { CategorySearchSchema, type CategorySearch, type CategoryStatusTab } from "./category.labels";
 import * as categoryService from "./category.service";
-import { CATEGORY_KEY, TICKET_CATEGORY_OPTIONS_KEY, categoryQueries } from "./category.queries";
+import { ticketQueries } from "@/features/ticket/ticket.queries";
+import { CATEGORY_KEY, categoryQueries } from "./category.queries";
 
 const TITLE = "Kategori";
 const NOT_FOUND_MESSAGE = "Kategori tidak ditemukan. Daftar dimuat ulang.";
@@ -35,13 +36,14 @@ export function useCategoryTableState() {
     return { status: search.status ?? "all", setStatus };
 }
 
-// A change here also changes the options of the ticket forms (BR6, BR7).
+// A change here also changes the options of the ticket forms (BR6, BR7). The key has one
+// source: the ticket query factory (FA03 allows a cross-feature queries import).
 function useInvalidateCategories() {
     const qc = useQueryClient();
     return useCallback(
         () => Promise.all([
             qc.invalidateQueries({ queryKey: [CATEGORY_KEY], type: "all" }),
-            qc.invalidateQueries({ queryKey: [...TICKET_CATEGORY_OPTIONS_KEY], type: "all" }),
+            qc.invalidateQueries({ queryKey: ticketQueries.categories().queryKey, type: "all" }),
         ]),
         [qc],
     );
