@@ -49,4 +49,4 @@ Modules: `-`
 
 QA report: n/a — CI configuration only, no endpoint, screen, or form
 
-Lessons: L171 (one CI gate job per side).
+Lessons: L173 (one CI gate job per side). L171 and L172 are skipped: skills from the DRP foundation already cite them with no lesson file here (also L176, L197).

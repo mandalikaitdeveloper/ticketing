@@ -1,4 +1,4 @@
-# L171 — Give each side its own CI gate job
+# L173 — Give each side its own CI gate job
 
 Date: 2026-12-17 · Area: tooling · Source: user correction · Status: active
 Keywords: ci, sop-gate, backend-gate, frontend-gate, shared-gate, turbo, filter, check name
