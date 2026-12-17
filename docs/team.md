@@ -26,7 +26,8 @@ the plans already written.
 | `FE` | Frontend developer | Mikael, Kujangga | mikaeladityan.99@gmail.com, kujanggumelar@gmail.com, 77563399+kujangga@users.noreply.github.com | mikaeladityan, kujangga |
 | `QA` | QA Security | Ragel Listiyono | 143491291+ragellistiyono@users.noreply.github.com | ragellistiyono |
 
-- Mikael is the project lead and holds `SA`, `ARC`, `BE`, and `FE`.
+- Mikael is the project lead and holds `SA`, `ARC`, `BE`, and `FE`. `FE` is a user decision of
+  2026-12-17, not from `ERP-FLAMBOYAN/docs/team.md`.
 - Kujangga holds `SA` and `FE`.
 - Ragel Listiyono holds `QA`.
 - The identities come from `ERP-FLAMBOYAN/docs/team.md` (2026-12-16). Each holder sets
