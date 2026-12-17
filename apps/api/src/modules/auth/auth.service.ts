@@ -8,7 +8,7 @@ import {
 } from "../../lib/paseto.js";
 import { UnauthorizedError } from "../../lib/errors.js";
 import { logger } from "../../lib/logger.js";
-import { recordLogin } from "../../lib/person-directory.js";
+import { lockLoginOfSub, recordLogin } from "../../lib/person-directory.js";
 import { forgetSessions } from "../../lib/session-cache.js";
 import type { DeviceMeta } from "./auth.schema.js";
 import type { RefreshClaims } from "../../lib/paseto.js";
@@ -71,7 +71,9 @@ export async function startSession(identity: SessionIdentity, device: DeviceMeta
         // BR4: a login with any Ticketing key writes the person; an `is_system` account always does (Q14).
         // An existing person is always updated: a login without a key replaces its key snapshot with the empty set (Q2).
         // An unknown person without a key gets no row.
-        const earnsRow = identity.permissions.length > 0 || identity.is_system
+        // The login lock of the sub comes first, so the existence check sees the insert of a parallel login (lib/person-directory.ts).
+        await lockLoginOfSub(tx, identity.sub);
+        const earnsRow =identity.permissions.length > 0 || identity.is_system
             || (await tx.person.findUnique({ where: { sub: identity.sub }, select: { id: true } })) !== null;
         if (earnsRow) {
             await recordLogin(tx, {
