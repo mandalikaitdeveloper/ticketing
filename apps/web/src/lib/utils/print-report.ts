@@ -35,7 +35,7 @@ function escapeHtml(s: string | number | null | undefined): string {
  */
 export function renderCanonicalPrintHtml({
     title,
-    subtitle = "Laporan Master / Inventory Data",
+    subtitle = "Laporan Data",
     columns,
     rows,
     preparedBy,
