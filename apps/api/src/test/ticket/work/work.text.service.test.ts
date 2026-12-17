@@ -3,9 +3,10 @@ import prisma from "../../../config/prisma.js";
 import { fileStart } from "../../helpers/scope.js";
 const FILE_START = fileStart();
 import { addWorkingDays } from "../../../lib/working-time.js";
+import { changeTicketPriority, getTicket } from "../../../modules/application/ticket/ticket.service.js";
 import { ResponseTicketWorkResultSchema } from "../../../modules/application/ticket/work/work.schema.js";
 import {
-    closeTicket, reopenTicket, requestInfo, resolveTicket, type WorkSession,
+    closeTicket, reopenTicket, requestInfo, resolveTicket, startTicket, type WorkSession,
 } from "../../../modules/application/ticket/work/work.service.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
 import {
@@ -232,6 +233,16 @@ describe("resolveTicket (AC19, AC20, AC24, AC44, AC45, AC53, AC54)", () => {
         expect((await stored(earlier.number)).first_responded_at).toEqual(new Date("2027-01-08T03:00:00.000Z"));
     });
 
+    test("AC44: S1 starts at 08:00 (no first response), then resolves at 14:00: the first response time is 14:00", async () => {
+        const ticket = await insertTicket(rina, category, { number: BASE_NUMBER + 70, status: "new", assignee_id: s1.person.id, version: 2 });
+
+        await startTicket(s1.sub, ticket.number, { version: 2 }, STAFF, day("2027-01-11T08:00:00"));
+        expect((await stored(ticket.number)).first_responded_at).toBeNull();
+        await resolveTicket(s1.sub, ticket.number, input(3), [], STAFF, day("2027-01-11T14:00:00"));
+
+        expect((await stored(ticket.number)).first_responded_at).toEqual(day("2027-01-11T14:00:00"));
+    });
+
     test("AC54: a second resolve after a reopen starts a new grace period (Wed 13 Jan 10.00 gives Wed 20 Jan 10.00)", async () => {
         const ticket = await inProgress(37);
         await resolveTicket(s1.sub, ticket.number, input(3), [], STAFF, MON);
@@ -267,6 +278,22 @@ describe("reopenTicket (AC21, AC22, AC23, AC25)", () => {
         expect(entry).toMatchObject({ kind: "explanation", sender_role: "requester", sender_id: rina.person.id, body: "Masih bermasalah" });
         const row = (await changes(ticket.number)).find((item) => item.type === "reopened");
         expect(row).toMatchObject({ actor_id: rina.person.id, version: 6, before: { status: "resolved" }, after: { status: "in_progress", reply_id: entry?.id, attachments: 0 } });
+    });
+
+    test("AC60: a reopen keeps the old target and its `overdue` mark; a new target on Wed 13 Jan 10:00 clears the mark", async () => {
+        const ticket = await resolvedTicket(42, {
+            priority: "medium", target_at: day("2027-01-11T18:00:00"), resolved_at: day("2027-01-11T17:00:00"), close_allowed_at: day("2027-01-18T17:00:00"),
+        });
+        const reopenedAt = day("2027-01-12T09:00:00");
+
+        await reopenTicket(rina.sub, ticket.number, input(5, { body: "Masih bermasalah" }), [], REQUESTER, reopenedAt);
+
+        expect(await stored(ticket.number)).toMatchObject({ status: "in_progress", target_at: day("2027-01-11T18:00:00") });
+        expect((await getTicket(a1.sub, ticket.number, ADMIN, { now: reopenedAt })).target_mark).toBe("overdue");
+        const changed = await changeTicketPriority(a1.sub, ticket.number, { target_at: day("2027-01-13T10:00:00"), version: 6 }, ADMIN, reopenedAt);
+        expect(changed.ticket.target_mark).toBeNull();
+        expect((await stored(ticket.number)).target_at).toEqual(day("2027-01-13T10:00:00"));
+        expect((await getTicket(a1.sub, ticket.number, ADMIN, { now: reopenedAt })).target_mark).toBeNull();
     });
 
     test("AC22: Dani gets 404, and S1 and A1 get 403; the ticket stays resolved", async () => {

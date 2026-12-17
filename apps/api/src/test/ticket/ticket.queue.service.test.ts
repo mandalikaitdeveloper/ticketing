@@ -40,13 +40,17 @@ afterEach(async () => {
 
 describe("listAssignmentQueue: the two views (BR3)", () => {
     test("AC5: the default view lists 5 new unassigned tickets from two Requesters, oldest first", async () => {
-        for (let index = 0; index < 3; index += 1) await insertTicket(rina, category, { number: BASE_NUMBER + index, title: `Rina ${index}` });
-        for (let index = 3; index < 5; index += 1) await insertTicket(dani, category, { number: BASE_NUMBER + index, title: `Dani ${index}` });
+        // AC5: Rina has 2 `new` tickets and Dani has 3.
+        for (let index = 0; index < 2; index += 1) await insertTicket(rina, category, { number: BASE_NUMBER + index, title: `Rina ${index}` });
+        for (let index = 2; index < 5; index += 1) await insertTicket(dani, category, { number: BASE_NUMBER + index, title: `Dani ${index}` });
+        // Not in "Belum ditugaskan": an assigned ticket and a cancelled one.
+        await insertTicket(rina, category, { number: BASE_NUMBER + 5, title: "Assigned", assignee_id: staffA.person.id });
+        await insertTicket(dani, category, { number: BASE_NUMBER + 6, title: "Cancelled", status: "cancelled" });
 
         const result = await listAssignmentQueue(admin.sub, query());
 
         expect(ResponseTicketAssignmentListSchema.safeParse(result).success).toBe(true);
-        expect(titles(result)).toEqual(["Rina 0", "Rina 1", "Rina 2", "Dani 3", "Dani 4"]);
+        expect(titles(result)).toEqual(["Rina 0", "Rina 1", "Dani 2", "Dani 3", "Dani 4"]);
         expect(result.total).toBe(5);
     });
 

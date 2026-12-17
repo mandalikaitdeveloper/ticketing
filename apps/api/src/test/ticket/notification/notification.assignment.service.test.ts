@@ -73,6 +73,17 @@ describe("ticket_assigned and ticket_reassigned (AC5, AC6, AC20, AC23)", () => {
         expect(await prisma.notification.count({ where: { ticket_number: ticket.number, type: "ticket_created" } })).toBe(1);
     });
 
+    test("AC23: the first `ticket_assigned` notification of S1 stays after A1 reassigns the ticket to S2", async () => {
+        const ticket = await insertTicket(world.rina, category);
+        const assigned = await assignTicket(world.a1.sub, ticket.number, assignBody(world.s1.person.id), ADMIN_SESSION, NOW);
+        const first = await prisma.notification.findFirstOrThrow({ where: { ticket_number: ticket.number, type: "ticket_assigned", recipient_id: world.s1.person.id } });
+
+        await reassignTicket(world.a1.sub, ticket.number, { assignee_id: world.s2.person.id, version: assigned.version }, ADMIN_SESSION, NOW);
+
+        expect(await prisma.notification.findUnique({ where: { id: first.id } })).toMatchObject({ recipient_id: world.s1.person.id, type: "ticket_assigned" });
+        expect(await recipientsOf(ticket.number, "ticket_reassigned", world)).toEqual({ rina: "requester", s2: "assignee", s1: "previous_assignee" });
+    });
+
     test("AC24: a forced failure of the notification insert on assign leaves the ticket unassigned at its version (N6)", async () => {
         const ticket = await insertTicket(world.rina, category);
         await expect(withFailingNotificationInsert(() => assignTicket(world.a1.sub, ticket.number, assignBody(world.s1.person.id), ADMIN_SESSION, NOW))).rejects.toThrow("forced notifications failure");

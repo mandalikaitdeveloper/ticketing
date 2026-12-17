@@ -5,6 +5,8 @@ import { fileStart } from "../../helpers/scope.js";
 const FILE_START = fileStart();
 import { env } from "../../../config/env.js";
 import { redisClient } from "../../../config/redis.js";
+import { PERMISSIONS } from "../../../lib/permissions.js";
+import { startSession } from "../../../modules/auth/auth.service.js";
 import { createSessionToken } from "../../helpers/session.js";
 import { useFakeProvider } from "./helpers.js";
 import type { FakeProvider } from "./fake-provider.js";
@@ -150,6 +152,27 @@ describe("POST /api/auth/sso/backchannel-logout", () => {
             expect(res.status).toBe(400);
             expect((await active(live.session.id)).ended_at).toBeNull();
         });
+    });
+
+    // department AC31 (BR22): ERP removes a key from the Jabatan and ends the sessions of S1 with a back-channel logout. The ERP side is
+    // not under test here (the fake provider signs the token). Ticketing must answer 401 at the next request, and the next login must
+    // replace the key snapshot with the new keys.
+    test("department AC31: after the logout token of ERP the open session gets 401, and the next login stores the new keys", async () => {
+        const sub = "acc-ac31";
+        const sessionOf = (permissions: string[]) => ({
+            sub, sid: `sid-${crypto.randomUUID()}`, email: "ac31@test.local", name: "S1", is_system: false, division: null, position: "staff", permissions, id_token: "t",
+        });
+        const first = await startSession(sessionOf([PERMISSIONS.ticketing.categoryRead, PERMISSIONS.ticketing.ticketWork]), { ip: "127.0.0.1", userAgent: "bun-test" });
+        const call = (token: string) => app.request("/api/app/tickets/categories", { headers: { Authorization: `Bearer ${token}` } });
+        expect((await call(first.accessToken)).status).toBe(200);
+
+        expect((await send(await logoutToken({ sub, sid: first.session.sid }))).status).toBe(200);
+
+        expect((await call(first.accessToken)).status).toBe(401);
+        await startSession(sessionOf([PERMISSIONS.ticketing.categoryRead]), { ip: "127.0.0.1", userAgent: "bun-test" });
+        const keys = await prisma.personPermission.findMany({ where: { person: { sub } }, select: { permission_key: true } });
+        expect(keys.map((row) => row.permission_key)).toEqual([PERMISSIONS.ticketing.categoryRead]);
+        await prisma.person.deleteMany({ where: { sub } });
     });
 
     test("clears the stored ID token of an ended session (review L3)", async () => {

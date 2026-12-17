@@ -9,6 +9,7 @@ import { logger } from "../../../lib/logger.js";
 import { postReply as postReplyWith, type ReplySession } from "../../../modules/application/ticket/reply/reply.service.js";
 import { reassignTicket } from "../../../modules/application/ticket/ticket.service.js";
 import { ResponseTicketReplyCreateSchema } from "../../../modules/application/ticket/reply/reply.schema.js";
+import { runCleanupRetry } from "../../../modules/application/ticket/attachment-cleanup/attachment-cleanup.service.js";
 import { replyRequestHash } from "../../../modules/application/ticket/ticket.utils.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
 import {
@@ -102,6 +103,19 @@ describe("postReply: the happy path (AC1, AC5, AC9, AC19, AC32)", () => {
         expect(file).toMatchObject({ reply_id: result.id, ticket_number: ticket.number, position: 1 });
         expect(file?.object_key).toMatch(/^ticket-attachments\/[0-9a-f-]{36}\.pdf$/);
         expect((await changesOf(ticket.number))[0]?.after).toMatchObject({ attachments: 1 });
+    });
+
+    test("AC32: a PNG named `../../etc/passwd.png` is stored under a random key with nothing of the name, and the answer gives the safe name", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const result = await postReply(rina.sub, ticket.number, input(1), [upload("../../etc/passwd.png", pngBytes())]);
+
+        expect(result.attachments[0]).toMatchObject({ kind: "png", original_name: "passwd.png" });
+        const [file] = await prisma.ticketAttachment.findMany();
+        expect(file?.object_key).toMatch(/^ticket-attachments\/[0-9a-f-]{36}\.png$/);
+        expect(file?.object_key).not.toContain("passwd");
+        expect(file?.object_key).not.toContain("etc");
+        expect(fake.puts).toEqual([file?.object_key as string]);
     });
 
     test("AC68: a reply file stores the sender as uploader", async () => {
@@ -480,6 +494,40 @@ describe("postReply: the order inside the lock (N10, AC20)", () => {
         const rows = await repliesOf(ticket.number);
         expect(rows).toHaveLength(1);
         expect(rows[0]?.body).toBe("Teks pemenang");
+    });
+
+    test("AC64: a lost replay with a failing storage keeps a key-only cleanup row; a working run removes the object and the row", async () => {
+        const ticket = await insertTicket(rina, category);
+        const winner = input(1, { body: "Teks pemenang" });
+        const winnerHash = replyRequestHash(ticket.number, winner.body, []);
+        fake.failDelete = true;
+
+        const outcome = await waitOnLock(
+            ticket.number,
+            async (other) => {
+                await other.query(
+                    `INSERT INTO ticket_replies (id, ticket_number, sender_id, sender_role, body, version, idempotency_key, request_hash)
+                     VALUES ($1, $2, $3, 'requester', $4, 2, $5, $6)`,
+                    [crypto.randomUUID(), ticket.number, rina.person.id, winner.body, winner.idempotency_key, winnerHash],
+                );
+                await other.query("UPDATE tickets SET version = 2 WHERE number = $1", [ticket.number]);
+            },
+            () => postReply(rina.sub, ticket.number, { ...winner, body: "Teks lain" }, [upload("a.png", pngBytes())]),
+        );
+
+        expect(outcome).toMatchObject({ error: { statusCode: 409, code: "IDEMPOTENCY_CONFLICT" } });
+        const rows = await prisma.storageCleanup.findMany();
+        expect(rows).toHaveLength(1);
+        expect(rows[0]).toMatchObject({ object_key: fake.puts[0], reason: "orphan_upload", attempts: 0 });
+        // The row holds the key and the counters only: no file name, no link, no text of the reply.
+        expect(Object.keys(rows[0] ?? {}).sort()).toEqual(["attempts", "created_at", "id", "last_error", "object_key", "reason"]);
+        expect(fake.objects.size).toBe(1);
+
+        fake.failDelete = false;
+        await runCleanupRetry();
+
+        expect(fake.objects.size).toBe(0);
+        expect(await prisma.storageCleanup.count()).toBe(0);
     });
 
     test("AC16: two parallel posts with the same key and two payloads leave one reply, one 409 IDEMPOTENCY_CONFLICT, and the objects of the winner only", async () => {
