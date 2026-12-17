@@ -62,4 +62,8 @@ Checklist walk on the final diff:
 
 ## Scan
 
-Pending: the output of `bun run check:security` is added after the commit of this file.
+`bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` on the commit that holds this file:
+
+```
+security-quality: PASS (17 changed files, 1 security scope(s))
+```
