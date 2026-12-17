@@ -184,3 +184,4 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L169 | 2026-12-16 | process | Run git in an agent's worktree only when the agent state is not working. | orca, worktree, git, index, merge, agent, unable | active |
 | L170 | 2026-12-16 | tooling | Mark the PR ready with gh pr ready before you wait for ci-ok; drafts run no job. | draft, ci-ok, pr, ready, gh, sop-gate | active |
 | L173 | 2026-12-17 | tooling | Give each side its own CI gate job, so a red check names the side that failed. | ci, sop-gate, backend-gate, frontend-gate, shared-gate, turbo, filter, check name | active |
+| L174 | 2026-12-17 | process | Before you fix a file that another position owns, list that position's open PRs that change the same file. | ownership, position, open pr, fixture, duplicate fix, gh pr list, FE, contract lock | active |
