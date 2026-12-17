@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { pageHead } from "@/lib/page-head";
 import {
     activityLogQueries,
 } from "@/features/activity-log/activity-log.queries";
@@ -9,6 +10,7 @@ import { searchOrDefaults } from "@/lib/route-input";
 import { PERMISSIONS } from "@/shared/permissions";
 
 export const Route = createFileRoute("/(application)/activity-log/")({
+    head: () => pageHead("Log Aktivitas"),
     validateSearch: (search) => searchOrDefaults(QueryActivityLogSchema, search),
     loaderDeps: ({ search }) => ({ search: searchOrDefaults(QueryActivityLogSchema, search) }),
     loader: ({ context, deps }) =>

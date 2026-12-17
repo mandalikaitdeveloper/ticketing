@@ -5,10 +5,12 @@ import { requirePermission } from "@/features/auth/require-permission";
 import { TicketAssignmentPage } from "@/features/ticket/components/queue";
 import { ticketQueries } from "@/features/ticket/ticket.queries";
 import { isAuthError } from "@/lib/list-page";
+import { pageHead } from "@/lib/page-head";
 import { searchOrDefaults } from "@/lib/route-input";
 import { PERMISSIONS } from "@/shared/permissions";
 
 export const Route = createFileRoute("/(application)/ticket/assignment")({
+    head: () => pageHead("Penugasan Tiket"),
     beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.ticketReadAll),
     validateSearch: (search): QueryTicketAssignmentDTO => searchOrDefaults(QueryTicketAssignmentSchema, search),
     loaderDeps: ({ search }): QueryTicketAssignmentDTO => searchOrDefaults(QueryTicketAssignmentSchema, search),

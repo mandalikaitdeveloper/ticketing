@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { pageHead } from "@/lib/page-head";
 import { QueryDepartmentSchema, type QueryDepartmentDTO } from "@ticketing/shared/department/department.schema";
 import { DepartmentList } from "@/features/department/components";
 import { departmentQueries } from "@/features/department/department.queries";
@@ -15,6 +16,7 @@ export function requireDepartmentPermission(store: typeof jotaiStore) {
 
 export const Route = createFileRoute("/(application)/department/")({
     beforeLoad: ({ context }) => requireDepartmentPermission(context.store),
+    head: () => pageHead("Departemen"),
     validateSearch: (search): QueryDepartmentDTO => searchOrDefaults(QueryDepartmentSchema, search),
     loaderDeps: ({ search }): { search: QueryDepartmentDTO } => ({ search: searchOrDefaults(QueryDepartmentSchema, search) }),
     loader: async ({ context, deps }): Promise<void> => {

@@ -4,9 +4,11 @@ import { requirePermission } from "@/features/auth/require-permission";
 import { TargetDefaultPage } from "@/features/ticket/target-default/components";
 import { targetDefaultQueries } from "@/features/ticket/target-default/target-default.queries";
 import { isAuthError } from "@/lib/list-page";
+import { pageHead } from "@/lib/page-head";
 import { PERMISSIONS } from "@/shared/permissions";
 
 export const Route = createFileRoute("/(application)/ticket/target-default/")({
+    head: () => pageHead("Target Bawaan"),
     beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.targetDefaultRead),
     loader: async ({ context }): Promise<void> => {
         try {

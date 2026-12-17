@@ -138,6 +138,17 @@ describe("S2 ticket routes", () => {
         expect(service.detail).not.toHaveBeenCalled();
     });
 
+    it("sets the tab title per route: the page name, and the ticket number for the detail (F4)", async () => {
+        vi.mocked(service.detail).mockResolvedValue(makeTicket());
+        vi.mocked(service.list).mockResolvedValue({ items: [], total: 0, page: 1, take: 20, query: {} });
+        const detail = setup("/ticket/1087", [K.ticketReadOwn]);
+        await detail.load();
+        expect(detail.state.matches.at(-1)?.meta).toContainEqual({ title: "Ticketing — TKT-1087" });
+        const list = setup("/ticket", [K.ticketReadOwn]);
+        await list.load();
+        expect(list.state.matches.at(-1)?.meta).toContainEqual({ title: "Ticketing — Tiket Saya" });
+    });
+
     it("opens the ticket list with the defaults for a typed bad search (F3)", async () => {
         vi.mocked(service.list).mockResolvedValue({ items: [], total: 0, page: 1, take: 20, query: {} });
         const router = setup("/ticket?page=0&take=abc&status=hack&search=4", [K.ticketReadOwn]);

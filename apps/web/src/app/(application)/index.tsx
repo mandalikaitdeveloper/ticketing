@@ -6,8 +6,10 @@ import { useMe } from "@/features/me/use.me";
 import { defaultAssignmentSearch } from "@/features/ticket/ticket.queries";
 import { defaultWorklistSearch } from "@/features/ticket/work/work.queries";
 import { brand } from "@/lib/brand";
+import { pageHead } from "@/lib/page-head";
 
 export const Route = createFileRoute("/(application)/")({
+    head: () => pageHead("Dashboard"),
     component: Home,
 });
 

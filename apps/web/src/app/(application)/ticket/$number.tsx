@@ -6,6 +6,7 @@ import { requirePermission } from "@/features/auth/require-permission";
 import { TicketDetailPage } from "@/features/ticket/components/ticket-detail-page";
 import { ticketQueries } from "@/features/ticket/ticket.queries";
 import { isAuthError } from "@/lib/list-page";
+import { pageHead } from "@/lib/page-head";
 import { paramsOrNotFound, searchOrDefaults } from "@/lib/route-input";
 import { PERMISSIONS } from "@/shared/permissions";
 
@@ -13,6 +14,7 @@ const DetailSearchSchema = QueryTicketChangeSchema.pick({ page: true })
     .extend({ reply_page: QueryTicketReplySchema.shape.page });
 
 export const Route = createFileRoute("/(application)/ticket/$number")({
+    head: ({ params }) => pageHead(`TKT-${params.number}`),
     beforeLoad: ({ context }) => requirePermission(context.store, [
         PERMISSIONS.ticketing.ticketReadOwn, PERMISSIONS.ticketing.ticketReadAssigned, PERMISSIONS.ticketing.ticketReadAll,
     ]),

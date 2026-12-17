@@ -5,10 +5,12 @@ import { requirePermission } from "@/features/auth/require-permission";
 import { TicketWorklistPage } from "@/features/ticket/work/components/worklist";
 import { workQueries } from "@/features/ticket/work/work.queries";
 import { isAuthError } from "@/lib/list-page";
+import { pageHead } from "@/lib/page-head";
 import { searchOrDefaults } from "@/lib/route-input";
 import { PERMISSIONS } from "@/shared/permissions";
 
 export const Route = createFileRoute("/(application)/ticket/worklist")({
+    head: () => pageHead("Antrean Saya"),
     beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.ticketReadAssigned),
     validateSearch: (search): QueryTicketWorklistDTO => searchOrDefaults(QueryTicketWorklistSchema, search),
     loaderDeps: ({ search }): QueryTicketWorklistDTO => searchOrDefaults(QueryTicketWorklistSchema, search),

@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { pageHead } from "@/lib/page-head";
 import { requirePermission } from "@/features/auth/require-permission";
 import { permissionsAtom } from "@/features/auth/auth.store";
 import { calendarEntriesParams, calendarQueries } from "@/features/it-calendar/it-calendar.queries";
@@ -8,6 +9,7 @@ import { PERMISSIONS } from "@/shared/permissions";
 
 export const Route = createFileRoute("/(application)/it-calendar/")({
     beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.calendarRead),
+    head: () => pageHead("Kalender IT"),
     validateSearch: (search) => parseCalendarSearch(search),
     loaderDeps: ({ search }) => ({ search }),
     // A failed read is not a route error: the page shows its own error state with "Coba Lagi" (AC38).
