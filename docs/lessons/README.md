@@ -225,3 +225,5 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L203 | 2026-12-17 | backend | In a 403 test, give the fixture a person row and assert the error code. | 403, person row, false pass, profile, fixture, guard, category | active |
 | L204 | 2026-12-18 | backend | A test that counts shared Redis state, such as a limiter bucket, lock, or counter, clears it in `beforeEach`. | rate limit, Redis, file order, flaky, preload, bucket, isolation | active |
 | L205 | 2026-12-18 | backend | Call assertFitsPgInt on an id for a Postgres integer column; a value above 2147483647 answers 404, never 500. | integer, int4, 2147483647, overflow, 500, number, notification id, pg-int, assertFitsPgInt | active |
+| L206 | 2026-12-18 | backend | A test titled with an AC id asserts every clause of the row, or its title names only the proven part. | AC id, test title, clause, false pass, QA, coverage, review, counter | active |
+| L207 | 2026-12-18 | backend | Delete the SSO sessions a test creates in its own hook, and scope each count to them. | SSO session, ssoSession, cleanup, hook, prefix, deleteMany, test isolation, cleanupTickets | active |
