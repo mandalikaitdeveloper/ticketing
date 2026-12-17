@@ -93,6 +93,7 @@ T7 and T11 touch the old migration tests under `apps/api/src/test/migration/`; o
 ## Execution Context
 
 - Plan approved: user, 2026-12-17 (start bundle in the tab of this track). Code tasks wait for the merge of wave 1.
+- Plan stop and start bundle: approved by the user 2026-12-17 (blanket instruction via the orchestrator), mode 1. This PR holds docs only; the code tasks are the next feature.
 - Execution mode: 1 (Full execution; user, 2026-12-17)
 - Transport: `PENDING` (`inline` | `cli` | `orca`; the orchestrator of the code wave decides)
 - Orchestrator: `PENDING`
