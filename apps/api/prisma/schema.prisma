@@ -82,20 +82,20 @@ enum SsoSessionEndReason {
 }
 
 model SsoSession {
-  id            String               @id @default(uuid())
-  sub           String               @db.VarChar(64)
-  sid           String               @db.VarChar(64)
-  email         String               @db.VarChar(100)
-  name          String               @db.VarChar(200)
-  is_system     Boolean
-  division      String?              @db.VarChar(100)
-  position      String?              @db.VarChar(100)
-  permissions   String[]
-  id_token      String               @db.Text
-  started_at    DateTime             @default(now())
-  expires_at    DateTime
-  ended_at      DateTime?
-  end_reason    SsoSessionEndReason?
+  id             String               @id @default(uuid())
+  sub            String               @db.VarChar(64)
+  sid            String               @db.VarChar(64)
+  email          String               @db.VarChar(100)
+  name           String               @db.VarChar(200)
+  is_system      Boolean
+  division       String?              @db.VarChar(100)
+  position       String?              @db.VarChar(100)
+  permissions    String[]
+  id_token       String               @db.Text
+  started_at     DateTime             @default(now())
+  expires_at     DateTime
+  ended_at       DateTime?
+  end_reason     SsoSessionEndReason?
   refresh_tokens RefreshToken[]
 
   @@index([sid])
@@ -159,6 +159,7 @@ model Person {
   changes                TicketChange[]
   replies                TicketReply[]
   attachment_links       TicketAttachmentLink[]
+  uploaded_attachments   TicketAttachment[]     @relation("TicketAttachmentUploader")
   notifications          Notification[]         @relation("NotificationRecipient")
   named_in_notifications Notification[]         @relation("NotificationStaff")
 
@@ -441,16 +442,19 @@ model TicketAttachment {
   kind          TicketAttachmentKind
   original_name String?              @db.VarChar(255)
   size_bytes    Int
+  uploader_id   String
   created_at    DateTime             @default(now())
   deleted_at    DateTime?
 
-  ticket Ticket                 @relation(fields: [ticket_number], references: [number], onDelete: Restrict)
-  reply  TicketReply?           @relation(fields: [reply_id, ticket_number], references: [id, ticket_number], onDelete: Restrict)
-  links  TicketAttachmentLink[]
+  ticket   Ticket                 @relation(fields: [ticket_number], references: [number], onDelete: Restrict)
+  reply    TicketReply?           @relation(fields: [reply_id, ticket_number], references: [id, ticket_number], onDelete: Restrict)
+  uploader Person                 @relation("TicketAttachmentUploader", fields: [uploader_id], references: [id], onDelete: Restrict)
+  links    TicketAttachmentLink[]
 
   @@unique([reply_id, position])
   @@unique([ticket_number, position], where: raw("reply_id IS NULL"), map: "ticket_attachments_create_position_key")
   @@index([ticket_number])
+  @@index([uploader_id])
   @@map("ticket_attachments")
 }
 
