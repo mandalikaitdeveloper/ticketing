@@ -165,6 +165,8 @@ Batal @muted | Simpan @primary
 | Simpan (primary) | sends `title`, `type`, `category_id`, `description`, and `version` (the `version` of the detail that the page read) | submit → `PATCH /api/app/tickets/:number` | Requester | AC46, AC47, AC51, AC54 |
 | Batal | – | closes the dialog; changes nothing | Requester | – |
 
+When the detail has `type_category_locked: true` (BR33, AC64), the Jenis Permintaan and Kategori fields are disabled and show their stored values. Helper text under them: "Jenis dan kategori sudah ditetapkan oleh Admin IT dan tidak dapat diubah." The dialog still sends all four fields. A 409 `TYPE_CATEGORY_LOCKED` (a stale page) shows the same text in an Alert and reloads the detail.
+
 Focus starts in the Judul field. A save with no change closes the dialog and shows the toast "Perubahan disimpan" (AC54, A1). The dialog has no unsaved-change guard (DS-O05).
 
 ### Cancel ticket (dialog)

@@ -14,7 +14,7 @@ After the contract lock, the source of truth is `@ticketing/shared` (`packages/s
 | POST | `/api/auth/refresh` | Rotate the refresh token; new access token from the stored session claims | refresh cookie; `originGuard`; rate limit per IP and per session | 200 | 401 (no cookie, reuse, revoked, session ended or past its 12 h), 403 (origin), 429 | implemented (reworked) |
 | POST | `/api/auth/logout` | End the session, clear the cookie, log `LOGOUT`; return `end_session_url` (a form POST, plan Q22: the web posts its query fields as a hidden form to the ERP end-session endpoint, so `id_token_hint` never sits in a browser URL) | refresh cookie; `originGuard` | 200 | 401, 403 (origin) | implemented (reworked) |
 | POST | `/api/auth/sso/backchannel-logout` | Verify the ERP logout token, end the sessions of its `sid` (or `sub`), log `LOGOUT` | none (signed token); rate limit per IP | 200 | 400, 429 | implemented |
-| GET | `/api/app/me` | Session identity: `sub`, `email`, `name`, `is_system`, `division`, `position`, `permissions`, `erp_profile_url` (`ERP_WEB_URL` + `/me`), `erp_web_url` | session | 200 | 401 | implemented (reworked) |
+| GET | `/api/app/me` | Session identity: `sub`, `email`, `name`, `is_system`, `division` (the department display name, or the ERP slug until it is named: department BR23), `position`, `permissions`, `erp_profile_url` (`ERP_WEB_URL` + `/me`), `erp_web_url` | session | 200 | 401 | implemented (reworked) |
 | POST | `/api/auth/login` | Removed | – | 404 | – | implemented (removed) |
 
 The callback and the login start are browser navigations, not `apiFetch` calls. They answer
