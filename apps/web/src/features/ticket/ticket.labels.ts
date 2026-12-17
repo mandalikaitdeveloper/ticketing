@@ -106,3 +106,5 @@ export function ticketNote(ticket: Pick<ResponseTicketDTO, "status" | "assignee"
 /** `code` of the 409 that refuses a type or category change after an IT Admin reclassified the ticket (BR33). */
 export const TYPE_CATEGORY_LOCKED_CODE = "TYPE_CATEGORY_LOCKED";
 export const TYPE_CATEGORY_LOCKED_TEXT = "Jenis dan kategori sudah ditetapkan oleh Admin IT dan tidak dapat diubah.";
+/** Helper text under "Judul": the IT calendar shows the title to every employee (S11 BR19, AC39). */
+export const TITLE_PUBLIC_TEXT = "Judul dapat dilihat semua karyawan di kalender IT. Jangan menulis data rahasia.";

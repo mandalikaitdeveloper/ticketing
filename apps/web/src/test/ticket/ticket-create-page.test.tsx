@@ -46,6 +46,13 @@ async function fillValidForm() {
 }
 
 describe("Buat Tiket", () => {
+    it("AC39: tells under Judul that every employee sees the title in the IT calendar", () => {
+        setup();
+        const text = "Judul dapat dilihat semua karyawan di kalender IT. Jangan menulis data rahasia.";
+        const hint = screen.getByText(text);
+        expect(screen.getByRole("textbox", { name: /Judul/ }).getAttribute("aria-describedby")).toContain(hint.id);
+    });
+
     it("blocks discard only for non-blank text and clears the flag on exit", () => {
         const { store, unmount } = setup();
         const title = screen.getByRole("textbox", { name: /Judul/ });

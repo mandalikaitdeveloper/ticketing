@@ -6,7 +6,7 @@ import { InputForm } from "@/components/ui/form/input";
 import { RadioGroupForm } from "@/components/ui/form/radio-group";
 import { SelectForm } from "@/components/ui/form/select";
 import { TextareaForm } from "@/components/ui/form/text.area";
-import { TICKET_TYPE_LABELS, TYPE_CATEGORY_LOCKED_TEXT } from "../ticket.labels";
+import { TICKET_TYPE_LABELS, TITLE_PUBLIC_TEXT, TYPE_CATEGORY_LOCKED_TEXT } from "../ticket.labels";
 import type { TicketFieldsValues } from "../ticket-form.schema";
 import { useTicketCategories } from "../use.ticket";
 
@@ -61,8 +61,11 @@ export function TicketFields({ form, categories, current, busy, typeCategoryLock
     const fixed = busy || typeCategoryLocked;
     return (
         <>
-            <InputForm name="title" control={control} label="Judul" maxLength={120} required readOnly={busy}
-                error={errors.title} aria-invalid={Boolean(errors.title)} />
+            <div className="space-y-1">
+                <InputForm name="title" control={control} label="Judul" maxLength={120} required readOnly={busy}
+                    error={errors.title} aria-invalid={Boolean(errors.title)} aria-describedby="ticket-title-hint" />
+                <p id="ticket-title-hint" className="text-xs text-muted-foreground">{TITLE_PUBLIC_TEXT}</p>
+            </div>
             <RadioGroupForm name="type" control={control} label="Jenis Permintaan" options={ticketTypeOptions} disabled={fixed} />
             <TicketCategoryField control={control} error={errors.category_id} categories={categories} current={current} busy={fixed} />
             {typeCategoryLocked && <p className="text-xs text-muted-foreground">{TYPE_CATEGORY_LOCKED_TEXT}</p>}
