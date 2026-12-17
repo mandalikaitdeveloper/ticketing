@@ -21,6 +21,30 @@ export type Option = {
     disabled?: boolean;
 };
 
+/**
+ * A list without search still needs a focus target inside it. Without one, focus stays on the popover content and
+ * cmdk never sees the keys (QA r2). This input is hidden from the eye, not from the keyboard: it takes focus when the
+ * list opens, cmdk reads ArrowUp, ArrowDown, Home, End, and Enter from it, and Space picks the active option.
+ */
+function ListKeyboardInput({ label }: { label: string }) {
+    return (
+        <div className="sr-only">
+            <CommandInput
+                aria-label={label}
+                readOnly
+                autoFocus
+                value=""
+                onValueChange={() => undefined}
+                onKeyDown={(event) => {
+                    if (event.key !== " ") return;
+                    event.preventDefault();
+                    event.currentTarget.closest("[cmdk-root]")?.querySelector<HTMLElement>("[cmdk-item][aria-selected=true]")?.click();
+                }}
+            />
+        </div>
+    );
+}
+
 type SelectFormProps = {
     name: string;
     control?: any;
@@ -130,7 +154,7 @@ export function SelectForm({
                                 }}
                             >
                                 <Command shouldFilter={false} className="h-full">
-                                    {canSearching && (
+                                    {canSearching ? (
                                         <div className="sticky top-0 z-10 bg-popover">
                                             <CommandInput
                                                 placeholder={searchPlaceholder}
@@ -139,6 +163,8 @@ export function SelectForm({
                                                 autoFocus
                                             />
                                         </div>
+                                    ) : (
+                                        <ListKeyboardInput label={typeof label === "string" ? label : placeholder} />
                                     )}
 
                                     <CommandList className="max-h-65 overflow-y-auto overscroll-contain">
@@ -302,7 +328,7 @@ export function SelectFilter({
                     style={{ width: "var(--radix-popover-trigger-width)" }}
                 >
                     <Command shouldFilter={false} className="h-auto min-h-0 flex-1">
-                        {canSearching && (
+                        {canSearching ? (
                             <div className="sticky top-0 z-10 bg-popover">
                                 <CommandInput
                                     placeholder="Cari..."
@@ -312,6 +338,8 @@ export function SelectFilter({
                                     autoFocus
                                 />
                             </div>
+                        ) : (
+                            <ListKeyboardInput label={ariaLabel ?? placeholder} />
                         )}
 
                         <CommandList className="max-h-65 overflow-y-auto overscroll-contain">
