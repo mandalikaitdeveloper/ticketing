@@ -89,22 +89,22 @@ A case can have two values, for example `changed, test clock`. Status `FE` alone
 3. Jobs run every 5 real minutes. After a restart, wait up to 5 minutes for a job result.
 4. The clock moves business time only. It does not move session time.
 5. `DEPLOYMENT_STAGE=production` refuses a set `TEST_CLOCK_AT` at start.
-6. The DB cases and the KL cases read the test clock after `bugfix/frm-audit-gaps` (C1). History times (`ticket_changes.created_at`) keep the real clock (ADR 0021 decision 4).
+6. The DB cases and the KL cases read the test clock after `bugfix/frm-audit-gaps` (C1). After `bugfix/rev01-followups`, new history rows use the test clock too (automation BR25). Set `TEST_CLOCK_AT` later than the newest stored data, or start from fresh test data.
 
 ### 3.4 Known gaps
 
-The audit found ten code gaps. `bugfix/frm-audit-gaps` fixes C1 to C3. C4 to C10 stay open for a later `bugfix/` branch. The case table names the gaps that touch a case.
+The audit found ten code gaps. `bugfix/frm-audit-gaps` fixes C1 to C3. `bugfix/sso-error-429-erp-label` fixes C8. The other gaps (C4 to C7, C9, C10) stay open for a later `bugfix/` branch. The case table names the gaps that touch a case.
 
 | Gap | Level | Description |
 |---|---|---|
-| C1 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the S7 summary, the S12 dashboard, and the S11 calendar read the test clock (automation AC36). Still open by design: `ticket_changes.created_at` uses the database `now()` (ADR 0021 decision 4), so PR-10 history times show the real time. |
+| C1 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the S7 summary, the S12 dashboard, and the S11 calendar read the test clock (automation AC36). The history part is fixed on `bugfix/rev01-followups`: new `ticket_changes` rows take the business clock (automation BR25, ADR 0021 amendment 2026-12-17). Rows written before keep the real clock. |
 | C2 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the extension must be `.pdf`, `.jpg`, `.jpeg`, `.png`, or `.txt` and must match the content (reply BR13, AC67; user decision 2026-12-17). |
 | C3 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the request log shows `code`, `state`, and `session_state` of a query as `[REDACTED]` (auth BR10, AC6). |
 | C4 | Rendah | After resolve, reopen, request info, and close without response, the ticket shows a stale solution. |
 | C5 | Rendah | `GET /api/app/me` returns the division slug, not the department display name. |
 | C6 | Rendah | The department and person routes use `requirePerm` without `requireRole`. An `is_system` account with the Requester key passes. |
 | C7 | Rendah | The priority-drop notification has no new-level field. The item cannot say "turun menjadi Sedang". |
-| C8 | Rendah | A 429 on `/sso/login` or `/sso/callback` returns JSON to a browser navigation. No route test covers the login 429. |
+| C8 | Rendah | A 429 on `/sso/login` or `/sso/callback` returned JSON to a browser navigation, and no route test covered the login 429. Fixed on `bugfix/sso-error-429-erp-label`: both routes redirect to `/auth/sso-error` with no `reason` and keep `Retry-After`; route tests cover the login, the callback, the block TTL, and the back-channel JSON 429 (auth BR12). |
 | C9 | Rendah | The Requester edit and the IT Admin change type are both open on a `new` unassigned ticket. The Requester can undo an Admin type fix. |
 | C10 | Rendah | The overdue comparison differs (`<=`, `>`, `<`) between the job, `targetMark`, and the dashboard. |
 
@@ -187,7 +187,7 @@ C5, C6, C8, C9, and C10 touch no case of §XXIII. Their source is the audit file
 | PR-07 | L | V1 | as written | - | - |
 | PR-08 | W | V1 | as written, test clock | - | Fine for list, detail, dashboard, and calendar (C1 fixed). Test clock status is inferred: TG-03 refuses a past target. |
 | PR-09 | L | V1 | as written, test clock | - | Test clock status is inferred (see PR-08). |
-| PR-10 | W | V1 | as written | - | History actor `null` means the system ("Sistem" label is FE). History times keep the real clock under the test clock (C1, by design). |
+| PR-10 | W | V1 | as written | - | History actor `null` means the system ("Sistem" label is FE). New history rows use the test clock after `bugfix/rev01-followups` (BR25); older rows keep the real clock. |
 
 #### 5-working-day rule (HK)
 
@@ -248,7 +248,7 @@ C5, C6, C8, C9, and C10 touch no case of §XXIII. Their source is the audit file
 |---|---|---|---|---|---|
 | DB-01 | W | V1 | as written | - | Run with `TEST_CLOCK_AT` empty. |
 | DB-02 | W | V1 | as written | - | Formula from user answer S7 Q4. Reads the test clock (C1 fixed). |
-| DB-03 | L | V2 | as written | - | Reads the test clock (C1 fixed). The first-response times come from history rows, which keep the real clock. |
+| DB-03 | L | V2 | as written | - | Reads the test clock (C1 fixed). The assignment time comes from history rows; new rows use the test clock after `bugfix/rev01-followups` (BR25). |
 | DB-04 | W | V1 | as written | - | 403. |
 
 #### Settings (PG)
@@ -314,7 +314,7 @@ Arithmetic check:
 
 1. The SA takes sections 1 and 2 to the company for Rev.01.
 2. The user decided section 2 on 2026-12-17. Follow-up branches:
-   - `bugfix/`: the `NODE_ENV` fail-open default (item 7), the LG-07 label (item 8), the business clock for `ticket_changes.created_at` (item 1), `uploader_id` (item 2), and the index check (item 3). Standard tier: a migration and an ADR 0021 amendment.
+   - Done on `bugfix/rev01-followups`: the `NODE_ENV` fail-open default (item 7, auth BR11), the LG-07 label (item 8), the business clock for new `ticket_changes` rows (item 1, automation BR25, ADR 0021 amendment), `uploader_id` (item 2, reply BR31), and the index `(status, updated_at)`, added after a measurement (item 3, `docs/modules/ticket/data.md`).
    - `feature/` (Full, before the FE): RBAC through per-action keys in the ERP manifest (item 6). It replaces ADR 0012 decision 6.
    - ERP-FLAMBOYAN: report the same `NODE_ENV` default (item 7). Propose the envelope change jointly (item 5).
 3. QA uses section 3 as the case map for its reports in `docs/qa/`.

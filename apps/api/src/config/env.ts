@@ -1,4 +1,4 @@
-import { cleanEnv, str, port, url, num, bool, makeValidator } from "envalid";
+import { cleanEnv, str, port, url, num, makeValidator } from "envalid";
 
 // A whole number of at least 1, for retention windows that must never purge fresh data and for TTLs in whole seconds.
 const positiveInt = makeValidator<number>((input) => {
@@ -46,7 +46,8 @@ const optionalInstant = makeValidator<string>((input) => {
 });
 
 const _env = cleanEnv(process.env, {
-    NODE_ENV: str({ choices: ["development", "test", "production"], default: "development" }),
+    // No default (auth BR11): a missing value stops the start, so the origin guard and CORS never fall back to development.
+    NODE_ENV: str({ choices: ["development", "test", "production"] }),
     APP_NAME: str({ default: "Ticketing" }),
     BASE_URL: url({ default: "http://localhost" }),
     PORT: port({ default: 4000 }),

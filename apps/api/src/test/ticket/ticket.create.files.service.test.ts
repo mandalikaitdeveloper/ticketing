@@ -54,6 +54,13 @@ describe("create with files: the happy path (AC28, AC32, AC40, AB3)", () => {
         expect(JSON.stringify(result)).not.toContain("ticket-attachments/");
     });
 
+    test("AC68: a create file stores the requester as uploader", async () => {
+        await createTicket(rina.sub, createBody(category.id), [upload("scan.pdf", pdfBytes(200))]);
+
+        const [row] = await attachmentRows();
+        expect(row?.uploader_id).toBe(rina.person.id);
+    });
+
     test("a create with no file works as in S2: no row, no put", async () => {
         const result = await createTicket(rina.sub, createBody(category.id));
 

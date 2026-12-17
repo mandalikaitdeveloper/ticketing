@@ -103,8 +103,10 @@ Masuk lagi @primary
 
 ### SSO error `/auth/sso-error`
 
-Floorplan: message page. The `reason` search param picks the text; an unknown value shows the
-generic text.
+Floorplan: message page. The `reason` search param picks the text. A missing or unknown value
+shows the generic text "Proses masuk tidak berhasil. Coba lagi." The API redirects here with no
+`reason` when the IP rate limit refuses a login or callback navigation (auth BR12). "Coba lagi"
+always starts a new login.
 
 ```wireframe
 Card: Tidak bisa masuk ke Ticketing
@@ -114,8 +116,8 @@ Coba lagi @primary
 
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Message | `reason`: `access_denied` → "Akun Anda tidak punya akses ke Ticketing. Hubungi admin ERP."; `invalid_request` → "Permintaan masuk tidak valid atau sudah kedaluwarsa. Coba lagi."; `provider_error` → "ERP tidak bisa dihubungi. Coba lagi beberapa saat lagi." | – | none | AC12, AC13, AC14, AC15, AC18 |
-| Coba lagi | – | browser to `GET /api/auth/sso/login` | none | AC12 |
+| Message | `reason`: `access_denied` → "Akun Anda tidak punya akses ke Ticketing. Hubungi admin ERP."; `invalid_request` → "Permintaan masuk tidak valid atau sudah kedaluwarsa. Coba lagi."; `provider_error` → "ERP tidak dapat dihubungi. Coba lagi beberapa saat lagi." (FRM §XII, LG-07; `docs/prd/frm-it-03-rev01.md` section 2 item 8); a missing or unknown `reason` → "Proses masuk tidak berhasil. Coba lagi." (never renders the value) | – | none | AC8, AC12, AC13, AC14, AC15, AC18 |
+| Coba lagi | – | starts a new login: browser to `GET /api/auth/sso/login` | none | AC12 |
 
 ## Permission matrix
 
