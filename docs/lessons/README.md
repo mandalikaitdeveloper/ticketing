@@ -12,6 +12,12 @@ stack. They describe this repo only; ignore any other project.
 L171 and L172 are not used. Skills copied from the DRP foundation cited those DRP ids when L173
 was written, so Ticketing skipped them (2026-12-17). `check` warns on the two missing ids.
 
+L051, L058, L114, and L124 are not used either (recorded 2026-12-18). No commit of this repo
+has an index row or an entry file for them (`git log --all -S"| L051 |" -- docs/lessons/README.md`
+prints nothing; same for the other three). The repo history does not say why the numbers are free (likely skipped in the copy
+from the DRP foundation), but no row was lost here. `check` keeps a warning for the six
+missing ids; this note is the record that the warning asks for.
+
 Find: `bun .agents/skills/lessons-learned/scripts/lessons.ts find <keyword> ...`
 Check: `bun .agents/skills/lessons-learned/scripts/lessons.ts check`
 Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts audit`
@@ -192,28 +198,28 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L176 | 2026-12-17 | backend | In a `mock.module` factory, copy the real exports first. Never close a shared module singleton in a test file. | bun test, mock.module, singleton, afterAll, queue.close, BullMQ, imported DRP L176 | folded → .agents/skills/backend-testing/SKILL.md |
 | L177 | 2026-12-17 | tooling | In an env validation test, spawn the child bun with cwd apps/api so Bun loads apps/api/.env.test. | env.test, Bun.spawn, cwd, child, envalid, imported DRP L171 | folded → .agents/skills/backend-testing/SKILL.md |
 | L178 | 2026-12-17 | tooling | In claude --allowedTools, write an absolute path rule with //; a single / is project-relative. | allowedTools, Edit, permission, absolute, path, imported DRP L172 | folded → .agents/skills/orchestrator/references/transports.md |
-| L179 | 2026-12-17 | tooling | Before the first apps/web commit, run the web typecheck once; it also checks apps/api imports. | typecheck, web, apps/api, noUnusedLocals, verbatimModuleSyntax, frontend-gate | active |
-| L180 | 2026-12-17 | tooling | When you set up a be worktree, add the CI dummy S3_* values to its .env.test. | worktree, env.test, S3, envalid, setup, dummy, orchestrator | active |
-| L181 | 2026-12-17 | process | Before a fan-out, list the open PRs, unmerged branches, and worktrees that change the same scope. | fan-out, orchestrator, duplicate, open pr, worktree, branch, no-merged, scope | active |
+| L179 | 2026-12-17 | tooling | Before the first apps/web commit, run the web typecheck once; it also checks apps/api imports. | typecheck, web, apps/api, noUnusedLocals, verbatimModuleSyntax, frontend-gate | folded → .agents/skills/backend-verify/SKILL.md |
+| L180 | 2026-12-17 | tooling | When you set up a be worktree, add the CI dummy S3_* values to its .env.test. | worktree, env.test, S3, envalid, setup, dummy, orchestrator | folded → .agents/skills/orchestrator/SKILL.md |
+| L181 | 2026-12-17 | process | Before a fan-out, list the open PRs, unmerged branches, and worktrees that change the same scope. | fan-out, orchestrator, duplicate, open pr, worktree, branch, no-merged, scope | folded → .agents/skills/orchestrator/SKILL.md |
 | L182 | 2026-12-17 | process | In team mode, merge a Standard or Full PR only after QA PASS, or record the user override. | merge, QA, sign-off, team mode, Standard, POLICY, override | active |
-| L183 | 2026-12-17 | tooling | Run bunx prisma only with apps/api as the working directory; elsewhere it fetches another Prisma version. | prisma, bunx, cwd, apps/api, version, migrate, generate | active |
-| L184 | 2026-12-17 | process | When a Verification cites an existing test, name its file and open it before you write the line. | verification, plan, existing test, test file, missing test, origin guard | active |
-| L185 | 2026-12-17 | backend | When a mutation answer holds a field derived from history rows, read the record after the history write. | response, mutation, history, ticket_changes, _count, stale, reclassified, DETAIL_SELECT | active |
-| L186 | 2026-12-17 | process | On a blanket start bundle, still write the self-review rows and a DESIGN and PLAN review record before code. | self-review, ledger, blanket, start bundle, design review, plan review, orchestrator, Standard | active |
-| L187 | 2026-12-17 | shell | In Claude Code, never run a bare cd in Bash; use bun run --cwd or an absolute path. | cd, cwd, bash, --cwd, absolute | active |
-| L188 | 2026-12-17 | process | When a merge conflicts in a shared config file, keep the entries of both sides, then rerun the exact-list tests. | union, merge, shared, config | active |
-| L189 | 2026-12-17 | frontend | A new sidebar entry changes four exact-list tests; update them in the same task. | sidebar, entry, exact, list, tests | active |
-| L190 | 2026-12-17 | frontend | Copy a route loader from a route that calls .query, and grep your added lines for ensureQueryData. | loader, copy, deprecated, call | active |
-| L191 | 2026-12-17 | frontend | Give each form field on one page a distinct DOM id; pass the id prop of TextareaForm. | form, dom, id, per, page | active |
-| L192 | 2026-12-17 | process | When a change removes a symbol, grep .agents/skills for it and fix each hit in the same plan. | grep, skills, for, removed, symbol | active |
-| L193 | 2026-12-17 | process | In a plan, the fe ownership row names apps/web/src/app/ as well as src/features/. | fe, ownership, names, app, folder | active |
-| L194 | 2026-12-17 | process | A RED run must fail on an assertion, not on a TypeError or an import error. | red, fails, on, assertion | active |
-| L195 | 2026-12-17 | process | Restore only your own files: a session uses git checkout -- <own path>, a worker git apply -R; never cp. | parallel, restore, own, files | active |
-| L196 | 2026-12-17 | process | A forked docs agent writes files only; the owner commits with explicit paths, never git add -A. | fork, writes, owner, commits | active |
-| L197 | 2026-12-17 | review | In a docs-only plan that cites trial output, give reproduction commands and label each result observed. | docs, plan, trial, output, observed | active |
-| L198 | 2026-12-17 | review | Give a reviewer without node_modules the bun store path of the main checkout for package claims. | reviewer, needs, installed, package, path | active |
-| L199 | 2026-12-17 | review | A review spec states which doc rows are binding and which are provisional. | review, spec, binding, rows | active |
-| L200 | 2026-12-17 | process | A worker report starts with the exact line Outcome: <state> (<label>). | worker, outcome, first, line | active |
+| L183 | 2026-12-17 | tooling | Run bunx prisma only with apps/api as the working directory; elsewhere it fetches another Prisma version. | prisma, bunx, cwd, apps/api, version, migrate, generate | folded → .agents/skills/backend-database/SKILL.md |
+| L184 | 2026-12-17 | process | When a Verification cites an existing test, name its file and open it before you write the line. | verification, plan, existing test, test file, missing test, origin guard | folded → .agents/skills/feature-plan/SKILL.md |
+| L185 | 2026-12-17 | backend | When a mutation answer holds a field derived from history rows, read the record after the history write. | response, mutation, history, ticket_changes, _count, stale, reclassified, DETAIL_SELECT | folded → .agents/skills/backend-endpoint/SKILL.md |
+| L186 | 2026-12-17 | process | On a blanket start bundle, still write the self-review rows and a DESIGN and PLAN review record before code. | self-review, ledger, blanket, start bundle, design review, plan review, orchestrator, Standard | folded → .agents/skills/orchestrator/SKILL.md |
+| L187 | 2026-12-17 | shell | In Claude Code, never run a bare cd in Bash; use bun run --cwd or an absolute path. | cd, cwd, bash, --cwd, absolute | folded → docs/ai-development-flow.md |
+| L188 | 2026-12-17 | process | When a merge conflicts in a shared config file, keep the entries of both sides, then rerun the exact-list tests. | union, merge, shared, config | folded → docs/ai-development-flow.md |
+| L189 | 2026-12-17 | frontend | A new sidebar entry changes four exact-list tests; update them in the same task. | sidebar, entry, exact, list, tests | folded → .agents/skills/frontend-route/SKILL.md |
+| L190 | 2026-12-17 | frontend | Copy a route loader from a route that calls .query, and grep your added lines for ensureQueryData. | loader, copy, deprecated, call | folded → .agents/skills/frontend-route/SKILL.md |
+| L191 | 2026-12-17 | frontend | Give each form field on one page a distinct DOM id; pass the id prop of TextareaForm. | form, dom, id, per, page | folded → .agents/skills/frontend-forms/SKILL.md |
+| L192 | 2026-12-17 | process | When a change removes a symbol, grep .agents/skills for it and fix each hit in the same plan. | grep, skills, for, removed, symbol | folded → .agents/skills/feature-plan/SKILL.md |
+| L193 | 2026-12-17 | process | In a plan, the fe ownership row names apps/web/src/app/ as well as src/features/. | fe, ownership, names, app, folder | folded → .agents/skills/feature-plan/SKILL.md |
+| L194 | 2026-12-17 | process | A RED run must fail on an assertion, not on a TypeError or an import error. | red, fails, on, assertion | folded → docs/conventions/testing-policy.md |
+| L195 | 2026-12-17 | process | Restore only your own files: a session uses git checkout -- <own path>, a worker git apply -R; never cp. | parallel, restore, own, files | folded → docs/ai-development-flow.md |
+| L196 | 2026-12-17 | process | A forked docs agent writes files only; the owner commits with explicit paths, never git add -A. | fork, writes, owner, commits | folded → docs/ai-development-flow.md |
+| L197 | 2026-12-17 | review | In a docs-only plan that cites trial output, give reproduction commands and label each result observed. | docs, plan, trial, output, observed | folded → .agents/skills/feature-plan/SKILL.md |
+| L198 | 2026-12-17 | review | Give a reviewer without node_modules the bun store path of the main checkout for package claims. | reviewer, needs, installed, package, path | folded → .agents/skills/lessons-learned/references/review-lessons.md |
+| L199 | 2026-12-17 | review | A review spec states which doc rows are binding and which are provisional. | review, spec, binding, rows | folded → .agents/skills/orchestrator/references/review-loop.md |
+| L200 | 2026-12-17 | process | A worker report starts with the exact line Outcome: <state> (<label>). | worker, outcome, first, line | folded → .agents/skills/orchestrator/references/worker-spec.md |
 | L201 | 2026-12-17 | backend | Add a control-character check from text.ts to every free-text request field; Postgres refuses U+0000 and gives 500. | NUL, U+0000, 500, noNul, free text, Postgres, validation, text.ts | active |
 | L202 | 2026-12-17 | backend | Give each free-text request field one check from text.ts by line mode: noControlCharacters for an input, noControlCharactersMultiline for a textarea. | control characters, C1, U+0085, bidi, U+202E, one-line, multi-line, noControlCharacters, text.ts | active |
 | L203 | 2026-12-17 | backend | In a 403 test, give the fixture a person row and assert the error code. | 403, person row, false pass, profile, fixture, guard, category | active |
