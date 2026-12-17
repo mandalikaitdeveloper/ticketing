@@ -1,10 +1,28 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import { noControlCharacters, noNul, stripControlCharacters } from "./text.js";
+import { noControlCharacters, noControlCharactersMultiline, stripControlCharacters } from "./text.js";
+
+// One definition of each set (L202): C0, DEL, C1, and the bidi controls. A multi-line field keeps tab, LF, and CR.
+const C0_ALL = Array.from({ length: 0x20 }, (_, code) => String.fromCharCode(code));
+const C0_BREAKS = ["\t", "\n", "\r"];
+const C0_OTHER = C0_ALL.filter((character) => !C0_BREAKS.includes(character));
+const DEL_AND_C1 = Array.from({ length: 0x21 }, (_, index) => String.fromCharCode(0x7f + index));
+const BIDI = ["‎", "‏", "‪", "‫", "‬", "‭", "‮", "⁦", "⁧", "⁨", "⁩"];
 
 describe("stripControlCharacters", () => {
   test("removes NUL, newline, tab, CR, and DEL, and keeps other text", () => {
     expect(stripControlCharacters("a\u0000b\nc\td\re\u007ff é 日本")).toBe("abcdef é 日本");
+  });
+
+  test.each([["C1 U+0085", "\u0085"], ["C1 U+009F", "\u009f"], ["bidi U+202E", "‮"], ["bidi U+2066", "⁦"], ["bidi U+200F", "‏"]])(
+    "removes %s",
+    (_label, character) => {
+      expect(stripControlCharacters(`a${character}b`)).toBe("ab");
+    },
+  );
+
+  test("keeps text next to the sets: NBSP U+00A0, ZWJ U+200D, and U+2065", () => {
+    expect(stripControlCharacters("a b‍c⁥d")).toBe("a b‍c⁥d");
   });
 
   test("gives the same answer on a second call (no regex state)", () => {
@@ -18,28 +36,38 @@ const messageOf = (schema: z.ZodType, value: unknown): string | undefined => {
   return result.success ? undefined : result.error.issues[0]?.message;
 };
 
-describe("noNul", () => {
-  const schema = z.string().trim().check(noNul("Judul"));
-
-  test("refuses a NUL byte anywhere, with an Indonesian message that names the field", () => {
-    for (const value of ["\u0000", "a\u0000b", "abc\u0000", "\u0000abc"]) {
-      expect(messageOf(schema, value)).toBe("Judul tidak boleh memuat karakter NUL.");
-    }
-  });
-
-  test("accepts a newline, a tab, and other text", () => {
-    expect(schema.parse("baris satu\nbaris dua\tTab é 日本")).toBe("baris satu\nbaris dua\tTab é 日本");
-  });
-});
-
-describe("noControlCharacters", () => {
+describe("noControlCharacters (one line)", () => {
   const schema = z.string().trim().check(noControlCharacters("Nama Kategori"));
+  const refused = [...C0_ALL, ...DEL_AND_C1, ...BIDI];
 
-  test.each([["a NUL byte", "a\u0000b"], ["a newline", "a\nb"], ["a tab", "a\tb"], ["DEL", "a\u007fb"]])("refuses %s", (_label, value) => {
-    expect(messageOf(schema, value)).toBe("Nama Kategori tidak boleh memuat karakter kontrol.");
+  test.each(refused.map((character) => [`U+${character.charCodeAt(0).toString(16).padStart(4, "0")}`, character]))("refuses %s in the middle", (_label, character) => {
+    expect(messageOf(schema, `a${character}b`)).toBe("Nama Kategori tidak boleh memuat karakter kontrol.");
+  });
+
+  test.each([["NBSP", " "], ["ZWJ", "‍"], ["U+00A0 inside", "x y"], ["é and CJK", "é 日本"]])("accepts %s", (_label, value) => {
+    expect(schema.parse(`a${value}b`)).toBe(`a${value}b`);
   });
 
   test("accepts plain text", () => {
     expect(schema.parse("Printer lt 2")).toBe("Printer lt 2");
+  });
+});
+
+describe("noControlCharactersMultiline", () => {
+  const schema = z.string().trim().check(noControlCharactersMultiline("Judul"));
+  const refused = [...C0_OTHER, ...DEL_AND_C1, ...BIDI];
+
+  test.each(refused.map((character) => [`U+${character.charCodeAt(0).toString(16).padStart(4, "0")}`, character]))("refuses %s in the middle", (_label, character) => {
+    expect(messageOf(schema, `a${character}b`)).toBe("Judul tidak boleh memuat karakter kontrol selain baris baru dan tab.");
+  });
+
+  test("refuses a NUL byte at the edges", () => {
+    for (const value of ["\u0000", "abc\u0000", "\u0000abc"]) {
+      expect(messageOf(schema, value)).toBe("Judul tidak boleh memuat karakter kontrol selain baris baru dan tab.");
+    }
+  });
+
+  test("accepts a newline, a CR, a tab, and other text", () => {
+    expect(schema.parse("baris satu\nbaris dua\r\n\tTab é 日本")).toBe("baris satu\nbaris dua\r\n\tTab é 日本");
   });
 });

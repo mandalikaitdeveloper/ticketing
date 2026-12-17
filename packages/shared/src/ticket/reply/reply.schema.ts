@@ -2,7 +2,7 @@ import { z } from "zod";
 import { TicketReplyKindEnumSchema, TicketSenderRoleEnumSchema } from "../../enums.js";
 import { zDate, zQueryNumber } from "../../lib/boundary.js";
 import { rejectUnknownKey } from "../../lib/list-query.js";
-import { noNul } from "../../lib/text.js";
+import { noControlCharactersMultiline } from "../../lib/text.js";
 import { ParamTicketSchema, ResponseTicketAttachmentSchema, TICKET_ATTACHMENT_MAX_FILES } from "../ticket.schema.js";
 
 const rejectUnknownField = (issue: { code: string }): string | undefined =>
@@ -15,7 +15,7 @@ export const RequestTicketReplySchema = z.strictObject(
     body: z.string({ message: "Isi balasan wajib diisi" }).trim()
       .min(1, "Isi balasan wajib diisi")
       .max(2000, "Isi balasan maksimal 2000 karakter")
-      .check(noNul("Isi balasan")),
+      .check(noControlCharactersMultiline("Isi balasan")),
     version: zQueryNumber.pipe(z.number({ message: "Versi wajib diisi" }).int("Versi harus bilangan bulat").min(1, "Versi minimal 1")),
     idempotency_key: z.guid({ message: "Kunci idempotensi harus berupa UUID" }),
   },
