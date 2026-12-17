@@ -33,6 +33,10 @@ Modules: `-`
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| T1 | T1 | claude:claude-opus-5-5 | b801f20 → ac48832 | `lessons.ts check`; `bun run check:workflow`; `bun run test:scripts`; `git diff --check` | 0; 0; 0; 0 | 0 active, 172 folded; 227 pass; 18 `git rm` |
+| review-DESIGN r1 | T1 | codex:gpt-6-luna medium | ac48832 | `codex exec -s read-only` | 0 | REVISE, F1; `docs/reviews/2026-12-17-lessons-fold-design-r1.md` |
+| fix r1 | T1 | claude:claude-opus-5-5 | ac48832 → f1ce202 | `lessons.ts check`; `bun run check:workflow` | 0; 0 | L176 line as one sentence |
+| review-DESIGN r2 | T1 | codex:gpt-6-luna medium | f1ce202 | `codex exec -s read-only` | 0 | APPROVED, 0 findings; `docs/reviews/2026-12-17-lessons-fold-design-r2.md` |
 
 ## Record
 
