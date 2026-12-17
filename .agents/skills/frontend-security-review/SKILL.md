@@ -61,7 +61,9 @@ planned route in `docs/modules/<module>/api.md` or the plan, and mark the route-
 - [ ] The matching backend route calls `requirePerm(...)` with the same key, also on sub-routes
       (preview, status, export). The UI layers are not the boundary. Before the `be` merge,
       compare with the key in `api.md` or the plan and mark the item "verify after merge".
-- [ ] No new super-admin logic inline: every bypass derives from `isSuperAdminAtom`.
+- [ ] No inline super-admin or `"*"` wildcard logic. Every key check derives from the one
+      permission helper of `frontend-auth` (`effectiveKeys`, `homeFor`); grep the added lines for
+      `"*"` (L192).
 
 ### 2. Tokens and session (FS02, FA07)
 

@@ -11,7 +11,8 @@ dependency change (S08). CI installs with `bun install --frozen-lockfile`, so co
 - Root scripts: `gate` (check:bun + `turbo run gate`), `check`, `test`, `typecheck`, `build`,
   `check:parity`, `check:workflow`, `check:security`, `test:scripts`, `typecheck:scripts`.
 - Before an `overrides` entry crosses a major version, read each dependent's range and run its
-  gate (L162).
+  gate (L162). Also grep the dependent's installed source for calls into the overridden
+  package (archunit 2.5.4 calls `minimatch.makeRe`; minimatch 11 broke `check:arch`).
 
 ## `apps/api/package.json` — runtime dependencies
 

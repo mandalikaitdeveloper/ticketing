@@ -172,6 +172,10 @@ state, and an error state (FU04).
 - [ ] `beforeLoad` calls `requirePermission` with the read key; write controls use `<Can>`; the
       sidebar entry has `perm:` (FS01, `frontend-auth`).
 - [ ] A route that redirects to another path: its sidebar entry has `activeOn` for that path (L060).
+- [ ] A new sidebar entry: update the exact-list tests `navigation-search`, `use.navigation`,
+      `menu-search`, and `sidebar.permissions` in the same task (L189).
+- [ ] Copy a loader from a route that already calls `.query(...)`. Grep your added lines for
+      `ensureQueryData` before the commit (L190, FD05).
 - [ ] `validateSearch` uses the shared query schema; no local wire schema, no `z.coerce` (FT02, FF04).
 - [ ] `loaderDeps` returns the search; the loader and the hook use the same factory call.
 - [ ] New or changed loader lines use `context.queryClient.query` / `infiniteQuery` (FD05, FD07).
