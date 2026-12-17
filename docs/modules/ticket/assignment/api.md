@@ -31,7 +31,7 @@ A missing key answers 403 before any ticket lookup (AB1). A ticket outside the k
 | POST | `/api/app/tickets/:number/change-type` | Change the type and the category of a `new` ticket with no assignee (F-13) (ui.md → change type dialog: Simpan). Writes the activity log `UPDATE` when a value changed | IT Admin gate | 200 | 401, 403, 404, 409, 413, 422 | AC44 to AC46 | planned |
 | POST | `/api/app/tickets/:number/change-priority` | Change the priority, the target, or both of an assigned ticket (F-14) (ui.md → edit priority dialog: Simpan). Writes the activity log `UPDATE` when a value changed | IT Admin gate | 200 | 401, 403, 404, 409, 413, 422 | AC40 to AC43 | planned |
 | GET | `/api/app/target-defaults` | The default hours per priority (ui.md → settings: Page data) | IT Admin gate | 200 | 401, 403 | AC27 | planned |
-| PUT | `/api/app/target-defaults` | Replace the three default hours (ui.md → settings: Simpan). Writes the activity log `UPDATE` | IT Admin gate | 200 | 401, 403, 413, 422 | AC28, AC29 | planned |
+| PUT | `/api/app/target-defaults` | Replace the three default hours (ui.md → settings: Simpan). Writes the activity log `UPDATE`. 422 also for a broken order (BR24) | IT Admin gate | 200 | 401, 403, 413, 422 | AC28, AC29, AC72 to AC76 | planned |
 | GET | `/api/app/persons` | The IT Staff options and the staff filter, with `it_staff=true&take=100`. Changed: each item gains `open_tickets` (ui.md → assign dialog: Staf IT; reassign dialog: Staf IT; queue: Staf IT select) | `person:read` (replaced `ticketing:role:it-admin`, rbac 2026-12-17) | 200 | 401, 403, 422 | AC15, AC16, AC70 | planned (changed, S1) |
 
 `allowed_actions` lists `change_type` only when the status is `new` AND the ticket has no assignee (A3).
@@ -98,6 +98,15 @@ Why the detail is shared: the FRM says every role uses the same screen (§XVII).
 
 `PUT /target-defaults` replaces all three values in one transaction. The last write wins: two IT Admins who save at the same moment leave the value of the later commit. This is a setting of three numbers, and the activity log records each change with the actor (flow.md → Default hours). The change affects the next proposal only (BR10, AC28).
 
+The request schema keeps the order `high_hours` ≤ `medium_hours` ≤ `low_hours` (BR24). Equal values pass. A broken order gives 422 `VALIDATION_ERROR` with one detail per broken pair, and no value changes (AC72 to AC74):
+
+| Broken pair | Field of the detail | Message |
+|---|---|---|
+| `high_hours` > `medium_hours` | `high_hours` | "Jam prioritas tinggi tidak boleh lebih besar dari prioritas sedang" |
+| `medium_hours` > `low_hours` | `medium_hours` | "Jam prioritas sedang tidak boleh lebih besar dari prioritas rendah" |
+
+The check runs after the range check of each field. A field with a range error gets no order message. A database that holds a broken order from a save before BR24 still reads and proposes from its stored values (A14, AC76). One valid save repairs it.
+
 ## Error codes
 
 S5 adds no code. The codes of S2 apply ([`../api.md`](../api.md) → Error codes): 401, 403, 404 `TICKET_NOT_FOUND`, 409 `STALE_VERSION`, 409 `INVALID_STATUS_TRANSITION`, 413 `PAYLOAD_TOO_LARGE`, 422 `VALIDATION_ERROR`, and 429. Four rules fix their use in S5:
@@ -119,3 +128,4 @@ No S5 route skips the global limiter (S15, S2 BR31). The proposal read and the q
 | 2026-12-16 | S2 reads `GET /tickets/:number`, `GET /tickets/:number/changes`, and `GET /tickets/categories` change their gate from the Requester gate to the ticket reader gate. A Requester sees no difference | no (a gate that admits one more role) | planned (no plan yet) |
 | 2026-12-16 | S2 answer `ResponseTicketSchema` (`.strict()`) gains `assignee` and `reject_reason`. `TICKET_ACTIONS` gains `assign`, `reassign`, `reject`, `change_type`, `change_priority`, `change_target`. The edit and cancel rules gain the guard "no assignee" | no in effect: the S2 web casts the answer without a runtime parse, and no release exists before S7 (`docs/prd/README.md` → Delivery slices). Ships with the web change in the same slice (L034) | planned (no plan yet) |
 | 2026-12-16 | `GET /api/app/persons`: owner is the S1 contract (`ARC`). The S1 `.strict()` answer `ResponsePersonSchema` gains the field `open_tickets` (A7) in the contract lock of S5. Additive | no in effect, for the same reason. The S1 web has no person list screen | planned (no plan yet) |
+| 2026-12-17 | `RequestTargetDefaultSchema` refuses a broken order `high_hours` ≤ `medium_hours` ≤ `low_hours` (BR24). The field set does not change. A save that was 200 and breaks the order is now 422 | yes, in behavior only: a client that sent a broken order gets 422. The web form of S5 uses the shared schema and shows the message | [2026-12-17-target-default-order](../../../plans/2026-12-17-target-default-order.md) |

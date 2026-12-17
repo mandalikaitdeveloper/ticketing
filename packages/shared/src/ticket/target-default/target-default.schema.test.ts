@@ -8,6 +8,7 @@ describe("RequestTargetDefaultSchema (AC28, AC29)", () => {
   test("accepts the three values and the limits 1 and 720", () => {
     expect(RequestTargetDefaultSchema.parse(hours)).toEqual(hours);
     expect(RequestTargetDefaultSchema.safeParse({ high_hours: 1, medium_hours: 720, low_hours: 720 }).success).toBe(true);
+    expect(RequestTargetDefaultSchema.safeParse({ high_hours: 1, medium_hours: 1, low_hours: 720 }).success).toBe(true);
   });
 
   test("refuses 0, 721, a fraction, text, and null in each field (A12)", () => {
@@ -18,6 +19,32 @@ describe("RequestTargetDefaultSchema (AC28, AC29)", () => {
         expect(result.error?.issues.map((i) => i.path[0])).toEqual([field]);
       }
     }
+  });
+
+  test("AC72: refuses a broken order with one message on each field that is too big (BR24)", () => {
+    const result = RequestTargetDefaultSchema.safeParse({ high_hours: 100, medium_hours: 48, low_hours: 24 });
+    expect(result.success).toBe(false);
+    expect(result.error?.issues.map((i) => [i.path[0], i.message])).toEqual([
+      ["high_hours", "Jam prioritas tinggi tidak boleh lebih besar dari prioritas sedang"],
+      ["medium_hours", "Jam prioritas sedang tidak boleh lebih besar dari prioritas rendah"],
+    ]);
+  });
+
+  test("AC73: names only the broken pair", () => {
+    const high = RequestTargetDefaultSchema.safeParse({ high_hours: 30, medium_hours: 24, low_hours: 48 });
+    expect(high.error?.issues.map((i) => i.path[0])).toEqual(["high_hours"]);
+    const medium = RequestTargetDefaultSchema.safeParse({ high_hours: 8, medium_hours: 60, low_hours: 48 });
+    expect(medium.error?.issues.map((i) => i.path[0])).toEqual(["medium_hours"]);
+  });
+
+  test("AC74: accepts equal values and a valid order", () => {
+    expect(RequestTargetDefaultSchema.safeParse({ high_hours: 24, medium_hours: 24, low_hours: 24 }).success).toBe(true);
+    expect(RequestTargetDefaultSchema.safeParse({ high_hours: 6, medium_hours: 24, low_hours: 720 }).success).toBe(true);
+  });
+
+  test("a range error on one field gives no order message", () => {
+    const result = RequestTargetDefaultSchema.safeParse({ high_hours: 721, medium_hours: 24, low_hours: 48 });
+    expect(result.error?.issues.map((i) => i.path[0])).toEqual(["high_hours"]);
   });
 
   test("needs all three values, with one message for each missing field", () => {
