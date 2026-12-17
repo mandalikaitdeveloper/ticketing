@@ -19,7 +19,9 @@ function loginCookieOptions(maxAge: number) {
     return { httpOnly: true, sameSite: "Lax" as const, path: "/api/auth/sso", maxAge, secure: env.isProduction };
 }
 
-const errorRedirect = (reason: string): string => `${env.WEB_APP_URL}/auth/sso-error?reason=${reason}`;
+/** Web error page. Without a `reason` the page shows its generic text. */
+export const errorRedirect = (reason?: string): string =>
+    `${env.WEB_APP_URL}/auth/sso-error${reason ? `?reason=${reason}` : ""}`;
 
 export async function loginHandler(c: Context) {
     const { return_to } = getValidated<RequestSsoLoginQueryDTO>(c, "query");

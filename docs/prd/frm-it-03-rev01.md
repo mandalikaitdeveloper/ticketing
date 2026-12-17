@@ -93,7 +93,7 @@ A case can have two values, for example `changed, test clock`. Status `FE` alone
 
 ### 3.4 Known gaps
 
-The audit found ten code gaps. `bugfix/frm-audit-gaps` fixes C1 to C3. C4 to C10 stay open for a later `bugfix/` branch. The case table names the gaps that touch a case.
+The audit found ten code gaps. `bugfix/frm-audit-gaps` fixes C1 to C3. `bugfix/sso-error-429-erp-label` fixes C8. The other gaps (C4 to C7, C9, C10) stay open for a later `bugfix/` branch. The case table names the gaps that touch a case.
 
 | Gap | Level | Description |
 |---|---|---|
@@ -104,7 +104,7 @@ The audit found ten code gaps. `bugfix/frm-audit-gaps` fixes C1 to C3. C4 to C10
 | C5 | Rendah | `GET /api/app/me` returns the division slug, not the department display name. |
 | C6 | Rendah | The department and person routes use `requirePerm` without `requireRole`. An `is_system` account with the Requester key passes. |
 | C7 | Rendah | The priority-drop notification has no new-level field. The item cannot say "turun menjadi Sedang". |
-| C8 | Rendah | A 429 on `/sso/login` or `/sso/callback` returns JSON to a browser navigation. No route test covers the login 429. |
+| C8 | Rendah | A 429 on `/sso/login` or `/sso/callback` returned JSON to a browser navigation, and no route test covered the login 429. Fixed on `bugfix/sso-error-429-erp-label`: both routes redirect to `/auth/sso-error` with no `reason` and keep `Retry-After`; route tests cover the login, the callback, the block TTL, and the back-channel JSON 429 (auth BR12). |
 | C9 | Rendah | The Requester edit and the IT Admin change type are both open on a `new` unassigned ticket. The Requester can undo an Admin type fix. |
 | C10 | Rendah | The overdue comparison differs (`<=`, `>`, `<`) between the job, `targetMark`, and the dashboard. |
 
