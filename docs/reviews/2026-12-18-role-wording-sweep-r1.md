@@ -19,3 +19,12 @@ Round 1 ran six slices in parallel on commit `a53ddc0` (42 files). Round 2 ran o
 | Slice | Verdict | Findings |
 |---|---|---|
 | 7 (six fixed files) | BLOCKED | major: `reply/README.md` AC10 dropped the `role` field from the rejected fields. Fixed: `role` is back in the list. minor: department Q5 wording. Fixed: marked as history |
+
+## Rounds 3 and 4
+
+| Round | Slice | Verdict | Findings |
+|---|---|---|---|
+| 3 | `reply/README.md`, `department/README.md` | BLOCKED | major: answered Clarifications Q2 and Q10 of department still named the S1 role as active. Fixed: an appended history mark that points to BR14 and BR19. The answers keep their substance |
+| 4 | `department/README.md` | PASS | major (reported with PASS): Q14 named the IT Admin role without a history mark. Fixed the same way |
+
+Result: no open finding after round 4. Rounds used: 4 of 5.

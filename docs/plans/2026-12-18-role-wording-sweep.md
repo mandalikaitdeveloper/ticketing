@@ -58,4 +58,4 @@ ARC rows:
 
 QA report: n/a — docs only
 
-Lessons: none yet
+Lessons: none — the review findings are wording slips of one step each, and rbac ASSUMPTION A5 already names the sweep
