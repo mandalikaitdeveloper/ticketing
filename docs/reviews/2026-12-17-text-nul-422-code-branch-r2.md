@@ -10,7 +10,7 @@ Summary: [Certain] Semua temuan ronde 1 sudah diperbaiki. Delta tidak menunjukka
 
 Findings: none
 
-Coverage / Limitations: Memeriksa delta e44d734 dan berkas test serta lesson yang disebutkan, secara read-only. Konfirmasi slug memeriksa status 422, kode `VALIDATION_ERROR`, dan pesan NUL pada field `slug`; close-without-response memeriksa status tiket tetap sama. Kedua rumusan L187 berjumlah 18 kata dan konsisten. Tidak menjalankan test.
+Coverage / Limitations: Memeriksa delta e44d734 dan berkas test serta lesson yang disebutkan, secara read-only. Konfirmasi slug memeriksa status 422, kode `VALIDATION_ERROR`, dan pesan NUL pada field `slug`; close-without-response memeriksa status tiket tetap sama. Kedua rumusan L187 (kini L201) berjumlah 18 kata dan konsisten. Tidak menjalankan test.
 
 ## Outcome
 

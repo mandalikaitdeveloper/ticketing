@@ -16,11 +16,15 @@ What cross-model review rounds taught about the reviewer side. Every prompt that
 
 - A reviewer reads files through a shell whose output is cut after about 150 lines. A change of
   100+ files, or one 46-file slice, ended in `BLOCKED` with "output truncated".
+- Codex `gpt-6-luna` at medium effort answered `BLOCKED` or truncated on 34 files, and on 10
+  files with long tests. Use at most 10 files per slice and at most 5 when the files are long tests.
 - Split the change into slices of at most 10 files, grouped by layer (backend module, backend
   shared, backend tests and migrations, frontend features, docs and skills).
 - Tell the reviewer: open one file per command, at most 150 lines per command. Finish the slice
   files before the context files. A truncated read does not count as read.
 - Run the slices in parallel. Each slice gets its own output file and its own record section.
+- A reviewer worktree without `node_modules` cannot check a claim about an installed package.
+  Give it the bun store path of the main checkout (L198).
 - Give a CODE reviewer the list of files to open. Say that truncated output is no reason to stop (L101).
   Give the read order too: the earlier dispositions, the diff, each changed file, then the callers.
 - An import that ends in `.js` names a `.ts` file on disk. Write the `.ts` path in the prompt (L101).

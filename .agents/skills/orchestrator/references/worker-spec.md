@@ -64,7 +64,8 @@ Security row (when it is in this unit):
     Remediation:, Re-review:, and Status: (feature-execute §4 step 1). Commit it. End with
     Outcome: checkpoint. Do not fix findings in this launch.
 
-Final report (last message), in this order:
+Final report (last message). The first line is exactly `Outcome: <state> (<label>)`; a watcher
+reads that line, and a report without it is missed (L200). Then, in this order:
   1. Changed files
   2. Commands run, each with its exit code
   3. RED → GREEN evidence per new test group (failing output, then passing output; L107)

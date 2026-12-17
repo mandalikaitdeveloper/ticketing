@@ -1,4 +1,4 @@
-# L187 — A free-text request field refuses NUL with 422
+# L201 — A free-text request field refuses NUL with 422
 
 Date: 2026-12-17 · Area: backend · Source: browser · Status: active
 Keywords: NUL, U+0000, 500, noNul, free text, Postgres, validation, text.ts
