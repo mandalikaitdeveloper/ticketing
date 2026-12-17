@@ -3,7 +3,7 @@
 Date: 2026-12-18 · Branch: `bugfix/target-missed-recipients` · Plan: [2026-12-18-target-missed-recipients](../plans/2026-12-18-target-missed-recipients.md)
 Modules: [notification](../modules/notification/README.md), [ticket/dashboard](../modules/ticket/dashboard/README.md)
 Head commit: `f5f12f3` (code; the report commits come after it) · Team mode: team · QA holder: Mikael
-Result: PENDING (the user signs; the black box runs through the tests of the job, which has no screen) · Sign-off: pending
+Result: PASS (the black box runs through the tests of the job, which has no screen) · Sign-off: Mikael Aditya N, 2026-12-18
 
 ## Environment
 
@@ -53,12 +53,12 @@ CODE review (another model family): `codex:gpt-6-luna`, round 1, verdict CHANGES
 | ID | Severity | Found in | Description | Owner position | Status |
 |---|---|---|---|---|---|
 | Q1 | low | WB7, review r1 F1 | The guard reads the statement snapshot, so two overlapping runs could write the set of their moment. The worker lock prevents overlap | BE | accepted; documented in `flow.md` |
-| Q2 | low | WB1, review r1 F2 | The retention job (90 days) can delete the rows of a target that is still late; the next run then writes the current IT Admin set again. A persistent first-run mark needs a column or a table | ARC | open follow-up for the user (schema change) |
+| Q2 | low | WB1, review r1 F2 | The retention job (90 days) can delete the rows of a target that is still late; the next run then writes the current IT Admin set again. A persistent first-run mark needs a column or a table | ARC | accepted limit (user, 2026-12-18); recorded in `flow.md` → Target job |
 
 ## Sign-off
 
-- [ ] Every BB and WB row is PASS. (Self-check: all rows PASS; the box stays open until the user signs.)
-- [ ] No high or medium finding is open. (Self-check: none open.)
-- [ ] No password, token, cookie, or reset link appears in the evidence. (Self-check: none.)
+- [x] Every BB and WB row is PASS.
+- [x] No high or medium finding is open.
+- [x] No password, token, cookie, or reset link appears in the evidence.
 
-QA sign-off: pending (the user signs).
+QA sign-off: Mikael Aditya N, 2026-12-18 (the user signed in the orchestrator session after the CODE and QA reviews were APPROVED and `ci-ok` was green on `0e02a04`).
