@@ -3,6 +3,7 @@ import type { TicketAttachmentKindDTO } from "../enums.js";
 import { TICKET_PRIORITY, TicketAttachmentKindEnumSchema, TicketChangeTypeEnumSchema, TicketPriorityEnumSchema, TicketStatusEnumSchema, TicketTypeEnumSchema } from "../enums.js";
 import { zDate, zDateTime, zQueryNumber } from "../lib/boundary.js";
 import { rejectUnknownKey } from "../lib/list-query.js";
+import { noNul } from "../lib/text.js";
 
 // Actions the detail offers to its viewer. The status table that decides them stays in the backend (ADR 0013).
 export const TICKET_ACTIONS = ["edit", "cancel", "reply", "remove", "assign", "reassign", "reject", "change_type", "change_priority", "change_target", "start", "request_info", "resolve", "reopen", "close", "close_without_response"] as const;
@@ -27,10 +28,12 @@ const rejectUnknownField = (issue: { code: string }): string | undefined =>
 
 const TitleSchema = z.string({ message: "Judul wajib diisi" }).trim()
   .min(1, "Judul wajib diisi")
-  .max(120, "Judul maksimal 120 karakter");
+  .max(120, "Judul maksimal 120 karakter")
+  .check(noNul("Judul"));
 const DescriptionSchema = z.string({ message: "Deskripsi wajib diisi" }).trim()
   .min(1, "Deskripsi wajib diisi")
-  .max(4000, "Deskripsi maksimal 4000 karakter");
+  .max(4000, "Deskripsi maksimal 4000 karakter")
+  .check(noNul("Deskripsi"));
 const TypeSchema = TicketTypeEnumSchema;
 const CategoryIdSchema = z.guid({ message: "Kategori tidak valid" });
 const VersionSchema = z.number({ message: "Versi wajib diisi" }).int("Versi harus bilangan bulat").min(1, "Versi minimal 1");
@@ -98,7 +101,8 @@ export type RequestTicketReassignDTO = z.input<typeof RequestTicketReassignSchem
 // The label names the field in the message ("Alasan penolakan", "Alasan").
 export const ticketReason = (label: string) => z.string({ message: `${label} wajib diisi` }).trim()
   .min(1, `${label} wajib diisi`)
-  .max(1000, `${label} maksimal 1000 karakter`);
+  .max(1000, `${label} maksimal 1000 karakter`)
+  .check(noNul(label));
 
 export const RequestTicketRejectSchema = z.strictObject(
   {

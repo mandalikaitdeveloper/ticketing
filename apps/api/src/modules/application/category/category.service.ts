@@ -1,6 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import prisma from "../../../config/prisma.js";
-import { ConflictError, NotFoundError, ValidationError } from "../../../lib/errors.js";
+import { ConflictError, NotFoundError } from "../../../lib/errors.js";
 import { isPrismaNotFoundError, isPrismaUniqueError } from "../../../lib/prisma-errors.js";
 import {
     CATEGORY_LIMIT,
@@ -20,15 +20,6 @@ const TX_OPTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
 export const CATEGORY_SET_LOCK_KEY = 80_170_008;
 
 const ITEM_SELECT = { id: true, name: true, sort_order: true, is_active: true } as const;
-
-// S26, L139, E04: a name is typed text. A control character could forge a line in the activity log, and a NUL byte makes Postgres
-// refuse the insert (a 500). The shared schema only trims, so the service refuses them with 422 on `name`.
-const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
-const refuseControlCharacters = (name: string): void => {
-    if (CONTROL_CHARACTERS.test(name)) {
-        throw new ValidationError("Validasi gagal", [{ code: "custom", path: ["name"], message: "Nama Kategori tidak boleh memuat karakter kontrol." }]);
-    }
-};
 
 const categoryNotFound = () => new NotFoundError("Kategori tidak ditemukan", "CATEGORY_NOT_FOUND");
 const nameTaken = () => new ConflictError("Nama Kategori sudah dipakai.", "CATEGORY_NAME_TAKEN", { field: "name" });
@@ -55,7 +46,6 @@ export async function listCategories(): Promise<ResponseCategoryListDTO> {
  * The controller writes the activity log.
  */
 export async function addCategory(body: RequestCategoryCreateDTO): Promise<ResponseCategoryItemDTO> {
-    refuseControlCharacters(body.name.trim());
     try {
         return await prisma.$transaction(async (tx) => {
             await lockCategorySet(tx);
@@ -88,7 +78,6 @@ export type UpdateCategoryResult = {
  * other case changes the row and passes the unique index (AC9). One write, so no transaction (D03) and no lock.
  */
 export async function updateCategory(id: string, body: RequestCategoryUpdateDTO): Promise<UpdateCategoryResult> {
-    if (body.name !== undefined) refuseControlCharacters(body.name.trim());
     const current = await prisma.category.findUnique({ where: { id }, select: ITEM_SELECT });
     if (!current) throw categoryNotFound();
     const before = { name: current.name, sort_order: current.sort_order };

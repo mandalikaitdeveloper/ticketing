@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { noControlCharacters, stripControlCharacters } from "@ticketing/shared/lib/text";
 export * from "@ticketing/shared/auth/auth.schema";
 
 // Internal schemas: the login record in Redis and the ID token claims Ticketing reads. The limits match the
@@ -16,14 +17,18 @@ export type SsoLoginRecordDTO = z.input<typeof SsoLoginRecordSchema>;
 export const SsoLoginIdSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
 export type SsoLoginIdDTO = z.input<typeof SsoLoginIdSchema>;
 
+// Postgres refuses a NUL byte in text (L201). The identity claims (sub, sid, email) refuse a control character: the login fails with
+// the same `invalid_request` as any bad claim. The display claims (name, division, position) lose their control characters, so a
+// stray byte from the ERP does not block a login. A display claim of control characters only is empty: a name fails, a division
+// or position becomes null.
 export const IdTokenClaimsSchema = z.object({
-    sub: z.string().min(1).max(64),
-    sid: z.string().min(1).max(64),
-    email: z.string().min(1).max(100),
-    name: z.string().min(1).max(200),
+    sub: z.string().min(1).max(64).check(noControlCharacters("sub")),
+    sid: z.string().min(1).max(64).check(noControlCharacters("sid")),
+    email: z.string().min(1).max(100).check(noControlCharacters("email")),
+    name: z.string().min(1).max(200).transform(stripControlCharacters).pipe(z.string().min(1)),
     erp_is_system: z.boolean().default(false),
-    erp_division: z.string().min(1).max(100).nullish(),
-    erp_position: z.string().min(1).max(100).nullish(),
+    erp_division: z.string().min(1).max(100).transform((value) => stripControlCharacters(value) || null).nullish(),
+    erp_position: z.string().min(1).max(100).transform((value) => stripControlCharacters(value) || null).nullish(),
     app_permissions: z.array(z.string().max(100)).max(200).default([]),
 });
 export type IdTokenClaimsDTO = z.input<typeof IdTokenClaimsSchema>;

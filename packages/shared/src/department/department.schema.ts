@@ -1,15 +1,17 @@
 import { z } from "zod";
 import { zDate, zQueryNumber } from "../lib/boundary.js";
 import { rejectUnknownKey } from "../lib/list-query.js";
+import { noNul } from "../lib/text.js";
 
-const SlugSchema = z.string().trim().min(1, "Slug wajib diisi").max(100, "Slug maksimal 100 karakter");
+const SlugSchema = z.string().trim().min(1, "Slug wajib diisi").max(100, "Slug maksimal 100 karakter").check(noNul("Slug"));
 
 // The body names the display name only. A role, a key list, a division, or a slug is a 422 (AB1).
 export const RequestDepartmentSchema = z.strictObject(
   {
     display_name: z.string({ message: "Nama tampilan wajib diisi" }).trim()
       .min(1, "Nama tampilan wajib diisi")
-      .max(200, "Nama tampilan maksimal 200 karakter"),
+      .max(200, "Nama tampilan maksimal 200 karakter")
+      .check(noNul("Nama tampilan")),
   },
   { error: (issue) => (issue.code === "unrecognized_keys" ? "Field tidak dikenal" : undefined) },
 );

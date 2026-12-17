@@ -107,6 +107,23 @@ describe("GET /api/auth/sso/callback", () => {
         expect(provider.state.tokenRequests).toBe(1);
     });
 
+    // Postgres refuses a NUL byte in text (L201). A display claim loses its control characters; the login goes on.
+    test("strips control characters from the display claims (name, division, position) instead of a 500", async () => {
+        const { res } = await loginWith({ claims: { name: "De\u0000v\nX", erp_division: "i\u0000t", erp_position: "le\u0000ad\t", app_permissions: ["ticketing:ticket:create"] } });
+
+        expect(res.status).toBe(302);
+        expect(res.headers.get("location")).toBe(`${env.WEB_APP_URL}/`);
+        expect(await prisma.ssoSession.findFirstOrThrow()).toMatchObject({ name: "DevX", division: "it", position: "lead" });
+        expect(await prisma.person.findFirstOrThrow({ where: { sub: "acc-1" } })).toMatchObject({ name: "DevX" });
+    });
+
+    test("a division or position of control characters only becomes null", async () => {
+        const { res } = await loginWith({ claims: { erp_division: "\u0000", erp_position: "\n\u0000" } });
+
+        expect(res.status).toBe(302);
+        expect(await prisma.ssoSession.findFirstOrThrow()).toMatchObject({ division: null, position: null });
+    });
+
     test("never returns the ID token", async () => {
         const { res } = await loginWith();
 
@@ -289,6 +306,10 @@ describe("GET /api/auth/sso/callback", () => {
             ["past exp (plan AC29)", (nonce) => ({ nonce, expiresInSec: -3600 })],
             ["no sid", (nonce) => ({ nonce, sid: null })],
             ["an oversized email", (nonce) => ({ nonce, claims: { email: `${"a".repeat(101)}@erp.local` } })],
+            ["a NUL in the email", (nonce) => ({ nonce, claims: { email: "de\u0000v@erp.local" } })],
+            ["a control character in the sub", (nonce) => ({ nonce, sub: "acc\n1" })],
+            ["a NUL in the sid", (nonce) => ({ nonce, sid: "sid\u00001" })],
+            ["a name of control characters only", (nonce) => ({ nonce, claims: { name: "\u0000\n" } })],
         ];
         for (const [name, build] of idTokenCases) {
             test(`ID token with ${name}`, async () => {
