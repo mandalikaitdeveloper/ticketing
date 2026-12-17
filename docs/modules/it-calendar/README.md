@@ -202,7 +202,7 @@ Fixture tickets (all times Asia/Jakarta, UTC+7). "Today" is Wed 13 Jan 2027 10:0
 | AC25 | BR11 | Given S1 filters the type `access`, then only TKT-4 shows in 1–31 Jan. | Kalender IT | service test |
 | AC26 | BR11 | Given Rina sends the type filter, then the answer is refused (403) and no item is sent. | - | route test (AB2) |
 | AC27 | BR11 | Given Rina chooses "Tiket saya", then TKT-1 and TKT-3 show, and TKT-2, TKT-4, and TKT-5 do not. Given S1 sends "Tiket saya", then the answer is refused (403). | Kalender IT | route test |
-| AC28 | BR11 | Given Rina filters IT Staff S1, then only the bars with S1 show. The filter list offers S1 and S2 with names only. | Kalender IT | route test |
+| AC28 | BR11 | Given Rina filters IT Staff S1, then only the bars with S1 as assignee show. An id with no assigned ticket in the window gives an empty answer. A former IT Staff who still holds an open ticket shows it. The filter list offers current IT Staff (S1 and S2) with names only. | Kalender IT | route test |
 | AC29 | BR11 | Given Rina filters the label "Selesai", then TKT-4 and TKT-5 show and no other. | Kalender IT | service test |
 | AC30 | BR12 | Given a desktop on 13 Jan 2027, when the user opens the calendar, then the month view of January 2027 shows, with Monday as the first column. "Hari ini" from February returns to January. | Kalender IT | visual |
 | AC31 | BR12 | Given a phone width, then the calendar is a list per day. | Kalender IT | visual |

@@ -5,6 +5,7 @@ import prisma from "../../../config/prisma.js";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../../lib/errors.js";
 import { decideReplay } from "../../../lib/idempotency.js";
 import { isPrismaUniqueErrorOn } from "../../../lib/prisma-errors.js";
+import { MAX_PG_INT, assertFitsPgInt, fitsPgInt } from "../../../lib/pg-int.js";
 import { GetPagination } from "../../../lib/utils/pagination.js";
 import { addCalendarDays, fromCalendarDate, toCalendarDate } from "../../../lib/calendar-date.js";
 import { businessNow } from "../../../lib/clock.js";
@@ -181,8 +182,11 @@ async function findReplay(requesterId: string, key: string, hash: string, sessio
 
 export const ticketNotFound = () => new NotFoundError("Tiket tidak ditemukan", "TICKET_NOT_FOUND");
 
-/** Largest value of the Postgres `integer` column `tickets.number`. A longer number cannot match a row. */
-const MAX_TICKET_NUMBER = 2_147_483_647;
+/**
+ * A number above the Postgres `integer` maximum of `tickets.number` names no ticket: it answers like a missing one (BR12, AC22).
+ * Every service that loads a ticket by the path number calls this before its first query. `notFound` is the 404 of the route.
+ */
+export const assertTicketNumber = (number: number, notFound: () => Error = ticketNotFound): void => assertFitsPgInt(number, notFound);
 
 /**
  * The search filter of the list (N11, A3). Trim, then drop an optional leading `TKT-` (any case).
@@ -199,7 +203,7 @@ export function searchFilter(search: string | undefined): Prisma.TicketWhereInpu
     const withoutPrefix = trimmed.replace(/^tkt-/i, "");
     const text = withoutPrefix === "" ? trimmed : withoutPrefix;
     const or: Prisma.TicketWhereInput[] = [{ title: { contains: escapeLike(text), mode: "insensitive" } }];
-    if (/^\d+$/.test(text) && Number(text) <= MAX_TICKET_NUMBER) or.push({ number: Number(text) });
+    if (/^\d+$/.test(text) && Number(text) <= MAX_PG_INT) or.push({ number: Number(text) });
     return { OR: or };
 }
 
@@ -379,6 +383,7 @@ export async function getTicket(
     context: ReadContext = {},
 ): Promise<ResponseTicketDTO> {
     const person = await requirePerson(sub);
+    assertTicketNumber(number);
     const row = await prisma.ticket.findUnique({ where: { number }, select: DETAIL_SELECT });
     // One scope function decides (rbac flow.md → Data scope): a missing number and a ticket out of scope give the same 404.
     if (!row || !canRead(session, person.id, { requester_id: row.requester.id, assignee_id: row.assignee?.id ?? null })) {
@@ -399,6 +404,7 @@ export async function suggestTarget(
     now: Date = businessNow(),
 ): Promise<ResponseTicketTargetSuggestionDTO> {
     await requirePerson(sub);
+    assertTicketNumber(number);
     // S8 (flow.md → Target proposal 4a): one read of the holiday dates from today in Asia/Jakarta through 400 days later.
     const today = jakartaToday(now);
     const [ticket, defaults, holidayRows] = await Promise.all([
@@ -467,6 +473,7 @@ export async function listTicketChanges(
     session: SessionActor,
 ): Promise<ResponseTicketChangeListDTO> {
     const person = await requirePerson(sub);
+    assertTicketNumber(number);
     const own = await prisma.ticket.findUnique({ where: { number }, select: { requester_id: true, assignee_id: true } });
     if (!own || !canRead(session, person.id, own)) throw ticketNotFound();
     const { skip, take } = GetPagination(query.page, query.take);
@@ -521,6 +528,7 @@ const typeCategoryLocked = () =>
  * After the wait for a lock, the read below sees the version that the other writer committed.
  */
 async function lockOwnTicket(tx: Prisma.TransactionClient, number: number, requesterId: string) {
+    assertTicketNumber(number);
     const locked = await tx.$queryRaw<{ number: number }[]>`
         SELECT number FROM tickets WHERE number = ${number} AND requester_id = ${requesterId} FOR UPDATE`;
     if (locked.length === 0) throw ticketNotFound();
@@ -656,6 +664,7 @@ type LockedTicket = Prisma.TicketGetPayload<{ select: typeof ADMIN_LOCK_SELECT }
  * condition (BR2). After the wait for a lock, the read below sees the version that the other writer committed (AC47).
  */
 async function lockTicketForAdmin(tx: Prisma.TransactionClient, number: number): Promise<LockedTicket> {
+    assertTicketNumber(number);
     const locked = await tx.$queryRaw<{ number: number }[]>`SELECT number FROM tickets WHERE number = ${number} FOR UPDATE`;
     if (locked.length === 0) throw ticketNotFound();
     return tx.ticket.findUniqueOrThrow({ where: { number }, select: ADMIN_LOCK_SELECT });
@@ -680,7 +689,7 @@ function requireTargetAfter(target: Date, now: Date): void {
  * request cannot be that rise, so no holiday read happens. The locked state decides again: a race falls back to a read in the lock.
  */
 async function holidaysForRise(number: number, next: TicketPriorityDTO | undefined, now: Date): Promise<WorkingDayPredicate | null> {
-    if (next !== "high" && next !== "medium") return null;
+    if ((next !== "high" && next !== "medium") || !fitsPgInt(number)) return null;
     const row = await prisma.ticket.findUnique({ where: { number }, select: { status: true, priority: true } });
     return row?.status === "waiting_requester" && row.priority === "low" ? workingDayPredicate(await loadHolidayDates(now)) : null;
 }

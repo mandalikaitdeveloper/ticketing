@@ -2,6 +2,7 @@ import type { Prisma } from "@prisma/client";
 import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
 import prisma from "../../../../config/prisma.js";
 import { ForbiddenError, NotFoundError } from "../../../../lib/errors.js";
+import { MAX_PG_INT, assertFitsPgInt } from "../../../../lib/pg-int.js";
 import { personIdsHolding } from "../../../../lib/persons-holding.js";
 import {
     NOTIFICATION_LIST_MAX, TICKET_EVENT_TYPES,
@@ -143,7 +144,8 @@ export async function listNotifications(sub: string): Promise<ResponseNotificati
 export async function markNotificationsSeen(sub: string, body: RequestNotificationSeenDTO): Promise<ResponseNotificationSeenDTO> {
     const recipientId = await requireRecipient(sub);
     await prisma.notification.updateMany({
-        where: { recipient_id: recipientId, seen_at: null, id: { lte: body.up_to_id } },
+        // An id above the column maximum marks every own row (api.md → Seen): the bound stops a Postgres integer overflow.
+        where: { recipient_id: recipientId, seen_at: null, id: { lte: Math.min(body.up_to_id, MAX_PG_INT) } },
         // Real clock on purpose (ADR 0021, Amendment 2026-12-17, exceptions): the marks stay on the clock of `created_at`.
         data: { seen_at: new Date() },
     });
@@ -157,6 +159,7 @@ export async function markNotificationsSeen(sub: string, body: RequestNotificati
  */
 export async function markNotificationRead(sub: string, id: number): Promise<ResponseNotificationDTO> {
     const recipientId = await requireRecipient(sub);
+    assertFitsPgInt(id, notificationNotFound);
     // Real clock on purpose (ADR 0021, Amendment 2026-12-17, exceptions): the marks stay on the clock of `created_at`.
     const now = new Date();
     await prisma.$transaction([

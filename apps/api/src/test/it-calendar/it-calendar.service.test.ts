@@ -198,11 +198,19 @@ describe("listEntries: the filters (BR11)", () => {
         expect(titles(await listEntries(rina.sub, KEYS.requester, query({ mine: true }), NOW))).toEqual(["TKT-1", "TKT-3"]);
     });
 
-    test("AC28: `staff_id` of S1 keeps the bars of S1; an id that is not an IT Staff gives an empty answer", async () => {
+    test("AC28: `staff_id` of S1 keeps the bars of S1; an id with no assigned ticket in the window gives an empty answer", async () => {
         await seedFixtures();
 
         expect(titles(await listEntries(rina.sub, KEYS.requester, query({ staff_id: s1.person.id }), NOW))).toEqual(["TKT-1", "TKT-2", "TKT-5"]);
         expect((await listEntries(rina.sub, KEYS.requester, query({ staff_id: gita.person.id }), NOW)).entries).toEqual([]);
+    });
+
+    test("AC28: `staff_id` filters by the assignee only, so a former IT Staff (no `ticket:work` key) who holds an open ticket shows it", async () => {
+        const former = await createPerson(PREFIX, "former", { name: "Mantan Staf", departmentSlug: null, keys: { requester: true } });
+        await insertCalendarTicket(rina, category, { title: "TKT-F", status: "in_progress", assignee: former, priority: "medium", started_at: wib("2027-01-05T08:00:00"), assigned_at: wib("2027-01-04T09:00:00"), target_at: wib("2027-01-08T17:00:00") });
+
+        expect(titles(await listEntries(rina.sub, KEYS.requester, query({ staff_id: former.person.id }), NOW))).toEqual(["TKT-F"]);
+        expect((await listItStaff(rina.sub)).items.map((item) => item.id)).not.toContain(former.person.id);
     });
 
     test("AC29: the label `done` keeps TKT-4 and TKT-5; each other label keeps its own tickets", async () => {
