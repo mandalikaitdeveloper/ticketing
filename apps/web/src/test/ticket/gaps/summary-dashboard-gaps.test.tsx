@@ -7,6 +7,7 @@ import type { ResponseTicketStatusCountsDTO } from "@ticketing/shared/ticket/sum
 import { DashboardPage } from "@/features/ticket/dashboard/components/dashboard-page";
 import { StatusCountCard } from "@/features/ticket/summary/components/status-count-card";
 import * as dashboardService from "@/features/ticket/dashboard/dashboard.service";
+import { formatAverage } from "@/features/ticket/dashboard/dashboard.utils";
 import * as summaryService from "@/features/ticket/summary/summary.service";
 import { ApiClientError } from "@/lib/api";
 
@@ -52,7 +53,9 @@ describe("ticket dashboard gaps", () => {
         vi.mocked(summaryService.categoryCounts).mockRejectedValue(new ApiClientError(500, "x"));
         vi.mocked(summaryService.resolutionTime).mockRejectedValue(new ApiClientError(500, "x"));
         vi.mocked(dashboardService.late).mockResolvedValue({ count: 2, generated_at, items: [] });
-        vi.mocked(dashboardService.workload).mockResolvedValue({ generated_at, items: [] });
+        vi.mocked(dashboardService.workload).mockResolvedValue({
+            generated_at, items: [{ person: { id: "s1", name: "Sari Wulandari" }, is_it_staff: true, open_count: 3, late_count: 1 }],
+        });
         vi.mocked(dashboardService.firstResponse).mockResolvedValue({ average_minutes: 195, ticket_count: 2, period_start: generated_at, generated_at });
         render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><DashboardPage /></QueryClientProvider>);
 
@@ -61,5 +64,9 @@ describe("ticket dashboard gaps", () => {
             expect(within(screen.getByRole("region", { name })).queryByText("Data tidak dapat dimuat.")).toBeNull();
         }
         expect(within(screen.getByRole("region", { name: "LEWAT TARGET" })).getByText("2")).toBeTruthy();
+        const workload = screen.getByRole("region", { name: "BEBAN KERJA STAF" });
+        await waitFor(() => expect(workload.textContent).toContain("3 tiket terbuka"));
+        expect(workload.textContent).toContain("1 Staf IT");
+        expect(await within(screen.getByRole("region", { name: "Rata-rata Respons Pertama" })).findByText(formatAverage(195))).toBeTruthy();
     });
 });
