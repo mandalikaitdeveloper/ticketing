@@ -1,0 +1,187 @@
+/** @vitest-environment jsdom */
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Provider, createStore } from "jotai";
+import type { ResponseHolidayListDTO } from "@ticketing/shared/holiday/holiday.schema";
+import { currentUserAtom } from "@/features/auth/auth.store";
+import { ApiClientError } from "@/lib/api";
+import { makeSession } from "@/test/auth/session.fixture";
+
+// FQ03: a page test mocks the feature hook module, the boundary below the component.
+const mocks = vi.hoisted(() => ({
+    useHolidays: vi.fn(),
+    setYear: vi.fn(),
+    create: vi.fn(),
+    rename: vi.fn(),
+    remove: vi.fn(),
+}));
+vi.mock("@/features/holiday/use.holiday", () => ({
+    useHolidays: mocks.useHolidays,
+    useHolidayTableState: () => ({ queryParams: { year: 2026 }, setYear: mocks.setYear }),
+    useFormHoliday: () => ({
+        create: { mutateAsync: mocks.create, isPending: false },
+        rename: { mutateAsync: mocks.rename, isPending: false },
+    }),
+    useActionHoliday: () => ({ remove: { mutateAsync: mocks.remove, isPending: false } }),
+}));
+
+// jsdom has no ResizeObserver (dialog primitives) and no scrollIntoView (cmdk).
+globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+Element.prototype.scrollIntoView ??= () => {};
+
+import { HolidayPage } from "@/features/holiday/components";
+
+const READ = "ticketing:holiday:read";
+const MANAGE = "ticketing:holiday:manage";
+const YEARS = [2025, 2026, 2027, 2028];
+
+const listOf = (overrides: Partial<ResponseHolidayListDTO> = {}) => ({
+    data: {
+        year: 2026, years: YEARS, missing_years: [],
+        items: [{ date: "2026-12-25", name: "Hari Raya Natal" }, { date: "2027-01-16", name: "Cuti" }],
+        ...overrides,
+    } satisfies ResponseHolidayListDTO,
+    isLoading: false, isFetching: false, isError: false, refetch: vi.fn(),
+});
+
+function renderPage(permissions: string[] = [READ, MANAGE]) {
+    const store = createStore();
+    store.set(currentUserAtom, makeSession({ permissions }));
+    return render(<Provider store={store}><HolidayPage /></Provider>);
+}
+
+beforeEach(() => { mocks.useHolidays.mockReturnValue(listOf()); });
+afterEach(() => { vi.clearAllMocks(); });
+
+describe("HolidayPage list", () => {
+    test("shows the title, the description, and the rows with the weekday label", async () => {
+        renderPage();
+        expect(screen.getByRole("heading", { level: 1, name: "Hari Libur" })).toBeTruthy();
+        expect(screen.getByText(/Hari libur tidak dihitung sebagai hari kerja/)).toBeTruthy();
+        expect(await screen.findByText("Jumat, 25 Des 2026")).toBeTruthy();
+        expect(screen.getByText("Sabtu, 16 Jan 2027 (akhir pekan)")).toBeTruthy();
+        expect(screen.getByText("Hari Raya Natal")).toBeTruthy();
+    });
+
+    test("AB5: a name with markup renders as text", async () => {
+        const evil = "<img src=x onerror=alert(1)>";
+        mocks.useHolidays.mockReturnValue(listOf({ items: [{ date: "2026-12-25", name: evil }] }));
+        const { container } = renderPage();
+        expect(await screen.findByText(evil)).toBeTruthy();
+        expect(container.querySelector("img")).toBeNull();
+    });
+
+    test("AC20: the Tahun select shows the selected year and the toolbar counts the rows", () => {
+        renderPage();
+        expect(screen.getByRole("combobox", { name: "Tahun" }).textContent).toContain("2026");
+        expect(screen.getByText("(2)")).toBeTruthy();
+    });
+
+    test("AC20: an empty year shows the empty state with the year", () => {
+        mocks.useHolidays.mockReturnValue(listOf({ year: 2028, items: [] }));
+        renderPage();
+        expect(screen.getByText("Belum ada hari libur tahun 2028")).toBeTruthy();
+        expect(screen.getByText("Tambahkan hari libur nasional, cuti bersama, dan cuti perusahaan.")).toBeTruthy();
+    });
+
+    test("AC21 and AC22: one warning per missing year, also on an empty year, and none when the list is empty", () => {
+        mocks.useHolidays.mockReturnValue(listOf({ missing_years: [2026, 2027], items: [] }));
+        renderPage();
+        expect(screen.getByText("Hari libur tahun 2026 belum diisi.")).toBeTruthy();
+        expect(screen.getByText("Hari libur tahun 2027 belum diisi. Isi sebelum tahun itu dimulai.")).toBeTruthy();
+        expect(screen.getByText("Belum ada hari libur tahun 2026")).toBeTruthy();
+    });
+
+    test("AC21: no warning when missing_years is empty", () => {
+        renderPage();
+        expect(screen.queryByText(/belum diisi/)).toBeNull();
+    });
+
+    test("an error shows the retry action", () => {
+        mocks.useHolidays.mockReturnValue({ ...listOf(), data: undefined, isError: true });
+        renderPage();
+        expect(screen.getByText("Hari libur tidak dapat dimuat")).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Coba lagi" })).toBeTruthy();
+    });
+
+    test("a reader without the manage key sees no action", async () => {
+        renderPage([READ]);
+        await screen.findByText("Jumat, 25 Des 2026");
+        expect(screen.queryByRole("button", { name: /Tambah Hari Libur/ })).toBeNull();
+        expect(screen.queryByRole("button", { name: /Ubah Nama/ })).toBeNull();
+        expect(screen.queryByRole("button", { name: /^Hapus/ })).toBeNull();
+    });
+});
+
+describe("HolidayPage add dialog", () => {
+    async function openAndFill() {
+        renderPage();
+        fireEvent.click(screen.getByRole("button", { name: /Tambah Hari Libur/ }));
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.click(within(dialog).getByRole("button", { name: "Tanggal Mulai" }));
+        const day = (await screen.findAllByRole("gridcell")).find((cell) => cell.textContent === "15");
+        fireEvent.click(within(day as HTMLElement).getByRole("button"));
+        fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Cuti Bersama" } });
+        return dialog;
+    }
+
+    test("AC3 and AC4: sends a date-only string and no end date", async () => {
+        mocks.create.mockResolvedValue({ items: [] });
+        const dialog = await openAndFill();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Tambah" }));
+        await waitFor(() => expect(mocks.create).toHaveBeenCalled());
+        const body = mocks.create.mock.calls[0]?.[0] as Record<string, unknown>;
+        expect(body.start_date).toMatch(/^\d{4}-\d{2}-15$/);
+        expect(body.name).toBe("Cuti Bersama");
+        expect("end_date" in body).toBe(false);
+    });
+
+    test("AC7: a 409 shows the taken dates at Tanggal Mulai", async () => {
+        mocks.create.mockRejectedValue(new ApiClientError(409, "x", { code: "HOLIDAY_DATE_TAKEN", details: { dates: ["2026-12-25"] } }));
+        const dialog = await openAndFill();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Tambah" }));
+        expect(await within(dialog).findByText("Tanggal berikut sudah tercatat sebagai hari libur: 25 Des 2026.")).toBeTruthy();
+    });
+
+    test("an empty form names the required fields and sends nothing", async () => {
+        renderPage();
+        fireEvent.click(screen.getByRole("button", { name: /Tambah Hari Libur/ }));
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.click(within(dialog).getByRole("button", { name: "Tambah" }));
+        expect(await within(dialog).findByText("Tanggal Mulai wajib diisi.")).toBeTruthy();
+        expect(mocks.create).not.toHaveBeenCalled();
+    });
+});
+
+describe("HolidayPage rename and delete", () => {
+    test("AC12: the rename dialog is prefilled and sends the name only", async () => {
+        mocks.rename.mockResolvedValue({});
+        renderPage();
+        fireEvent.click(await screen.findByRole("button", { name: "Ubah Nama Jumat, 25 Des 2026" }));
+        const dialog = await screen.findByRole("dialog");
+        const input = within(dialog).getByRole("textbox") as HTMLInputElement;
+        expect(input.value).toBe("Hari Raya Natal");
+        expect(within(dialog).getByText(/Jumat, 25 Des 2026/)).toBeTruthy();
+        fireEvent.change(input, { target: { value: "Natal" } });
+        fireEvent.click(within(dialog).getByRole("button", { name: "Simpan" }));
+        await waitFor(() => expect(mocks.rename).toHaveBeenCalledWith({ date: "2026-12-25", body: { name: "Natal" } }));
+    });
+
+    test("AC13: the confirm names the date and the name, and Hapus deletes that date", async () => {
+        mocks.remove.mockResolvedValue({ date: "2026-12-25" });
+        renderPage();
+        fireEvent.click(await screen.findByRole("button", { name: "Hapus Jumat, 25 Des 2026" }));
+        const dialog = await screen.findByRole("dialog");
+        expect(within(dialog).getByText("Hapus hari libur Jumat, 25 Des 2026?")).toBeTruthy();
+        expect(within(dialog).getByText(/Hari Raya Natal tidak lagi dihitung sebagai hari libur/)).toBeTruthy();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Hapus" }));
+        await waitFor(() => expect(mocks.remove).toHaveBeenCalledWith("2026-12-25"));
+    });
+
+    test("AC13: Batal deletes nothing", async () => {
+        renderPage();
+        fireEvent.click(await screen.findByRole("button", { name: "Hapus Jumat, 25 Des 2026" }));
+        fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Batal" }));
+        expect(mocks.remove).not.toHaveBeenCalled();
+    });
+});
