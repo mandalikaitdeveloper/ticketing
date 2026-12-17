@@ -100,9 +100,9 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
             form.setError("assignee_id", { message: "Pilih staf IT yang tersedia." });
             return;
         }
-        const { target_at, error } = changedTarget(values, previous, targetLocked);
+        const { target_at, error, field } = changedTarget(values, previous, targetLocked);
         if (error || (action === "assign" && !target_at)) {
-            form.setError("target_date", { message: error ?? "Target wajib diisi." });
+            form.setError(field ?? "target_date", { message: error ?? "Target wajib diisi." });
             return;
         }
         const changes = {

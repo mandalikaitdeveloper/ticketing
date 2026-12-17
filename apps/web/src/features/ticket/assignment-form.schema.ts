@@ -35,10 +35,16 @@ export function changedTarget(
     fields: Pick<AssignmentFields, "target_date" | "target_time">,
     previous: Pick<AssignmentFields, "target_date" | "target_time">,
     locked: boolean,
-) {
+): { target_at?: string; error?: string; field?: "target_date" | "target_time" } {
     if (locked || (fields.target_date === previous.target_date && fields.target_time === previous.target_time)) return {};
+    // The message goes on the field that failed (DS-O04), so the person sees what to fix.
+    if (!DATE_PATTERN.test(fields.target_date)) return { error: "Isi tanggal target yang valid.", field: "target_date" };
+    if (!TIME_PATTERN.test(fields.target_time)) return { error: "Isi jam target yang valid.", field: "target_time" };
     const target_at = parseWibTarget(fields.target_date, fields.target_time);
-    if (!target_at) return { error: "Isi tanggal dan jam target yang valid." };
-    if (new Date(target_at).getTime() <= Date.now()) return { error: "Target harus lebih dari waktu sekarang." };
+    if (!target_at) return { error: "Isi tanggal target yang valid.", field: "target_date" };
+    if (new Date(target_at).getTime() <= Date.now()) return { error: "Target harus lebih dari waktu sekarang.", field: "target_date" };
     return { target_at };
 }
+
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
