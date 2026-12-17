@@ -106,3 +106,6 @@ Notes:
 | self-review BE | T9 | claude:sonnet | ebf09b6 | `bun run --cwd apps/api typecheck` | 0 | Security checklist in the evidence file; no lesson (one-step slips only) |
 | review-CODE r1 | T10 | codex:gpt-6-luna medium | aedb1ec | `codex exec -s read-only` | 0 | CHANGES REQUESTED, 1 medium (summary test proved no window); `docs/reviews/2026-12-17-frm-audit-gaps-code-branch-r1.md` |
 | fix r1 | T6 | claude:sonnet | aedb1ec → c4bbb28 | `bun run --cwd apps/api test src/test/ticket/clock-default.test.ts` (RED: 21 pass, 1 fail with `new Date()` in `resolutionTimeHandler`); then `src/test/ticket/summary`; `bun run --cwd apps/api typecheck` | 0 | resolution-time route case passes; 116 pass; typecheck exit 0 |
+| review-CODE r2 | T10 | codex:gpt-6-luna medium | b62e53b | `codex exec -s read-only` | 0 | APPROVED, 0 findings; `docs/reviews/2026-12-17-frm-audit-gaps-code-branch-r2.md` |
+| hand-off BE | T10 | claude:claude-opus-5-5 | c4bbb28 | – | – | BE track done; next ARC (Mikael, same session) |
+| records | T11 | claude:claude-opus-5-5 | b62e53b → bd8f2f2 | `bun run check:workflow` | 0 | reply BR13 and auth BR10 `implemented`; Rev.01 record: C1–C3 fixed, C1 history times stay real (ADR 0021) |
