@@ -60,6 +60,14 @@ describe("sidebar navigation", () => {
         expect(current.map((link) => link.getAttribute("href"))).toEqual(["/activity-log"]);
     });
 
+    it("marks only Dasbor IT as current on /ticket/dashboard, not Tiket Saya", () => {
+        state.permissions = [PERMISSIONS.ticketing.ticketReadOwn, PERMISSIONS.ticketing.dashboardRead];
+        state.location = { pathname: "/ticket/dashboard", search: {} };
+        render(<SidebarNav />);
+        const current = screen.getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page");
+        expect(current.map((link) => link.getAttribute("href"))).toEqual(["/ticket/dashboard"]);
+    });
+
     it("shows the Pengaturan destination for department:read", () => {
         state.permissions = [PERMISSIONS.ticketing.departmentRead];
         render(<SidebarNav />);

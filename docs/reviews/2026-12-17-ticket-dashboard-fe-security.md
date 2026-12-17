@@ -4,7 +4,7 @@ Skill: frontend-security-review
 Scope: apps/web/src/features/ticket/summary, apps/web/src/features/ticket/dashboard, apps/web/src/components/layout (sidebar counters, Dasbor IT entry), apps/web/src/app/(application)/ticket/dashboard.tsx
 Findings: none
 Remediation: not needed
-Re-review: See the checks below. The backend gate `ticketing:dashboard:read` and the null counters are checked against `docs/modules/rbac/api.md`; the strict check after the BE merge stays with the orchestrator.
+Re-review: See the checks below. The backend gate `ticketing:dashboard:read` and the null counters are checked against `docs/modules/rbac/api.md`; the strict check after the BE merge stays with the orchestrator. Re-review 2026-12-17 (dispatch 1): the new sidebar `except` option only changes which entry looks active. It reads no data, adds no request, and grants no access; the route guards and the backend `requirePerm` are unchanged. Status stays PASS.
 Status: PASS
 
 ## Checks
