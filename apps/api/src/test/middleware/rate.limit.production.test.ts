@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { redisClient } from "../../config/redis.js";
 
@@ -45,11 +45,14 @@ process.exit(0);
     return JSON.parse(out.trim().split("\n").pop() ?? "");
 }
 
-// The child uses the isolated test Redis of this run. Delete the bucket and the temporary block of the global limiter after each case.
-afterEach(async () => {
+// The child uses the isolated test Redis of this run. The preload flushes Redis only once per run, so another file can leave requests
+// in the same IP bucket (origin.production.test.ts sends 12). Delete the bucket and the temporary block before and after each case.
+async function clearGlobalLimiter(): Promise<void> {
     const keys = await redisClient.keys("ratelimit:*:global:*");
     if (keys.length) await redisClient.del(...keys);
-});
+}
+beforeEach(clearGlobalLimiter);
+afterEach(clearGlobalLimiter);
 
 describe("the production limiter in front of the ticket routes (AC56, AC41)", () => {
     test("ticket AC56: 100 requests to the ticket routes pass the limiter and the 101st gets 429 RATE_LIMIT_EXCEEDED", async () => {
