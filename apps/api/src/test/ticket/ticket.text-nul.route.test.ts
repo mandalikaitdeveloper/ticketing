@@ -143,4 +143,14 @@ describe("a NUL byte in a department, an integration client, and a path", () => 
             expect(await prisma.integrationClient.count({ where: { code: "tnul_client" } })).toBe(0);
         },
     );
+
+    // Validation runs before the service, so the client code needs no row.
+    test.each([["PUT", "", { name: `Klien${NUL}` }, "name"], ["POST", "/keys", { label: `Kunci${NUL}` }, "label"]] as const)(
+        "integration client %s%s: a NUL in %s gives 422 on that field",
+        async (method, suffix, body, field) => {
+            const manager = (await createSessionToken({ sub: `${PREFIX}integration-sub`, email: `${PREFIX}integration@test.local`, permissions: [PERMISSIONS.ticketing.integrationManage] })).accessToken;
+
+            await refusedOn(await json(method, `/integration-clients/tnul_none${suffix}`, manager, body), field);
+        },
+    );
 });
