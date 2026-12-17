@@ -58,4 +58,8 @@ None.
 
 ## Scan output
 
-Recorded after the final commit (see the ledger row `security` of the plan).
+`bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` (base 3ff6b46, after the evidence commit):
+
+```
+security-quality: PASS (38 changed files, 1 security scope(s))
+```
