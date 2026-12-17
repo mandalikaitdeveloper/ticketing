@@ -63,8 +63,8 @@ Checklist walk on the final diff:
 
 ## Scan
 
-`bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` (base `68f8dc0`, run on `1134da0`; the later commits change tests, docs, one schema line, and records):
+`bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` (base `68f8dc0`, run on `4ac7ba0`, after CODE review r1 and r2; the file count grew by the tests, the QA report, and the review records, not by source):
 
 ```
-security-quality: PASS (24 changed files, 0 security scope(s))
+security-quality: PASS (29 changed files, 0 security scope(s))
 ```

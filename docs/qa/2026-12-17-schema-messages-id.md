@@ -35,7 +35,7 @@ This bug has no AC rows of its own. The rows come from the symptoms N4 and N9 of
 | WB4 | N9 | `packages/shared/src/ticket/work/work.schema.ts:23,26,29` | three separate schemas, one label each | same tests | PASS | |
 | WB5 | scope | `packages/shared/src/lib/list-query.ts:7,14` | `rejectUnknownKey` and `rejectUnknownField`: `unrecognized_keys`, `invalid_type` at the root, other codes pass through | `list-query.test.ts` → "rejectUnknownKey", "rejectUnknownField" | PASS | |
 | WB6 | scope | `packages/shared/src/lib/list-query.ts:24,27` | `queryPage` and `queryTake(max)`: integer, minimum, maximum | `list-query.test.ts` → "queryPage and queryTake" | PASS | |
-| WB7 | scope | `packages/shared/src/lib/boundary.ts:73` | `zQueryNumber` union error; `zDate` union error; `zQueryBool` | `request-messages.test.ts` (every schema that uses them) | PASS | |
+| WB7 | scope | `packages/shared/src/lib/boundary.ts:50,73,83` | `zQueryNumber` union error; `zDate` union error; `zQueryBool` | `request-messages.test.ts` (every schema that uses them) | PASS | |
 | WB8 | scope | all `*.schema.ts` | no Zod default message for any bad input | `request-messages.test.ts` → one test for each of 58 request, query, and param schemas; two tests prove the scan flags a default that the pattern does not name | PASS | first run before the fix: 58 of 59 tests failed (the 59th checked the schema count) |
 
 ## Security review
@@ -45,6 +45,8 @@ This bug has no AC rows of its own. The rows come from the symptoms N4 and N9 of
 | be | `docs/reviews/2026-12-17-schema-messages-id-be-security.md` | 0 | PASS |
 
 CODE review (another model family): `codex:gpt-6-luna`, round 2, verdict APPROVED, records `docs/reviews/2026-12-17-schema-messages-id-code-r1.md` and `docs/reviews/2026-12-17-schema-messages-id-code-r2.md`.
+
+QA final review (another model family): `codex:gpt-6-luna`, round 1 on `4ac7ba0`, verdict APPROVED with one low finding (the code location of WB7, fixed), record `docs/reviews/2026-12-17-schema-messages-id-qa-r1.md`.
 
 ## Findings
 

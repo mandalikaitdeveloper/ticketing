@@ -52,4 +52,5 @@ Modules: `ticket`, `ticket/reply`, `ticket/work`, `category`, `department`, `hol
 | verify | T2 | claude:sonnet | 1134da0 | `check-parity --strict`; `turbo run typecheck --filter=@ticketing/web`; `check:security` | 0; 0; 0 | enum-parity 0 error, module-parity 0 error; 2 of 2 tasks; PASS, 0 security scope |
 | review-CODE r1 | T1, T2 | codex:gpt-6-luna medium | 1134da0 | `codex exec -s read-only` (3 slices) | 0 | A: REVISE (2), B: no finding, C: CHANGES (2); 3 accepted, 1 rejected; `docs/reviews/2026-12-17-schema-messages-id-code-r1.md` |
 | fix r1 | T1, T2 | claude:sonnet | 1134da0 → d7c3b9a | `packages/shared gate`; `apps/api gate`; `apps/api test` | 0; 0; 0 | 724 pass; 2756 pass, 51 skip, 0 fail |
+| review-QA r1 | T3 | codex:gpt-6-luna medium | 4ac7ba0 | `codex exec -s read-only` | 0 | APPROVED, 1 low (WB7 lines, fixed); `docs/reviews/2026-12-17-schema-messages-id-qa-r1.md` |
 | review-CODE r2 | T1, T2 | codex:gpt-6-luna medium | d7c3b9a | `codex exec -s read-only` | 0 | APPROVED, 0 findings; `docs/reviews/2026-12-17-schema-messages-id-code-r2.md` |
