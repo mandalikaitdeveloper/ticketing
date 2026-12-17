@@ -89,7 +89,10 @@ describe("requester edit after an IT Admin reclassified the ticket", () => {
         await waitFor(() => expect(submit).toHaveProperty("disabled", false));
         fireEvent.click(submit);
 
-        expect(await modal.findByRole("alert")).toHaveProperty("textContent", lockedText);
+        const alert = await modal.findByRole("alert");
+        expect(alert.textContent).toBe(lockedText);
+        // ticket ui.md: the message is an Alert component, not a bare paragraph.
+        expect(alert.getAttribute("data-slot")).toBe("alert");
         expect(screen.getByRole("dialog", { name: "Ubah Tiket" })).toBeTruthy();
         expect(modal.getByRole("textbox", { name: /Judul/ })).toHaveProperty("value", "Judul baru");
         await waitFor(() => {

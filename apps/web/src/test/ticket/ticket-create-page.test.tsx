@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { TICKET_ATTACHMENT_MAX_BYTES } from "@ticketing/shared/ticket/ticket.schema";
 import { TicketCreatePage } from "@/features/ticket/components/ticket-create-page";
 import * as service from "@/features/ticket/ticket.service";
 import { ApiClientError } from "@/lib/api";
@@ -92,5 +93,83 @@ describe("Buat Tiket", () => {
         expect(await screen.findByText("Judul tidak valid.")).toBeTruthy();
         expect(screen.getByRole("textbox", { name: /Judul/ })).toHaveProperty("value", " VPN ");
         expect(router.navigate).not.toHaveBeenCalled();
+    });
+});
+
+describe("Buat Tiket attachments", () => {
+    const pdf = () => new File(["PDF"], "catatan.pdf", { type: "application/pdf" });
+    const png = () => new File(["PNG"], "layar.png", { type: "image/png" });
+    const txt = () => new File(["ok"], "hasil.txt", { type: "text/plain" });
+
+    function addFiles(files: File[]) {
+        const input = document.querySelector("input[type='file']") as HTMLInputElement;
+        fireEvent.change(input, { target: { files } });
+    }
+
+    it("lists the names of the added files", () => {
+        setup();
+        addFiles([pdf(), png()]);
+        expect(screen.getByText("catatan.pdf")).toBeTruthy();
+        expect(screen.getByText("layar.png")).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Keluarkan catatan.pdf" })).toBeTruthy();
+    });
+
+    it("adds a file dropped on the zone", () => {
+        setup();
+        const zone = screen.getByText(/Seret file ke sini/).parentElement as HTMLElement;
+        fireEvent.drop(zone, { dataTransfer: { files: [txt()] } });
+        expect(screen.getByText("hasil.txt")).toBeTruthy();
+    });
+
+    it("rejects a fourth file with the count message and keeps the accepted files (AC22)", () => {
+        setup();
+        addFiles([pdf(), png(), txt()]);
+        addFiles([new File(["x"], "lagi.pdf", { type: "application/pdf" })]);
+        expect(screen.getByRole("alert").textContent).toBe("Maksimal 3 file. Keluarkan satu file dulu.");
+        expect(screen.queryByText("lagi.pdf")).toBeNull();
+        expect(screen.getByText("catatan.pdf")).toBeTruthy();
+        expect(screen.getByText("hasil.txt")).toBeTruthy();
+    });
+
+    it.each([
+        ["an oversize file", () => new File([new Uint8Array(TICKET_ATTACHMENT_MAX_BYTES + 1)], "besar.pdf", { type: "application/pdf" }),
+            "besar.pdf lebih dari 5 MB. Pilih file yang lebih kecil."],
+        ["an empty file", () => new File([], "kosong.txt", { type: "text/plain" }), "kosong.txt kosong. Pilih file lain."],
+        ["a wrong type", () => new File(["MZ"], "program.exe", { type: "application/octet-stream" }),
+            "program.exe bukan PDF, JPG, PNG, atau TXT. Pilih file lain."],
+    ])("rejects %s with its message and does not add it", (_name, make, message) => {
+        setup();
+        const file = make();
+        addFiles([file]);
+        expect(screen.getByRole("alert").textContent).toBe(message);
+        expect(screen.queryByRole("button", { name: `Keluarkan ${file.name}` })).toBeNull();
+    });
+
+    it("removes a file with Keluarkan and clears the message (AC31)", () => {
+        setup();
+        addFiles([pdf(), png()]);
+        addFiles([new File(["MZ"], "program.exe")]);
+        expect(screen.getByRole("alert")).toBeTruthy();
+        fireEvent.click(screen.getByRole("button", { name: "Keluarkan catatan.pdf" }));
+        expect(screen.queryByText("catatan.pdf")).toBeNull();
+        expect(screen.getByText("layar.png")).toBeTruthy();
+        expect(screen.queryByRole("alert")).toBeNull();
+    });
+
+    it("sends only the accepted files to the create call", async () => {
+        vi.mocked(service.create).mockResolvedValueOnce({ ...saved, allowed_actions: [] });
+        setup();
+        await fillValidForm();
+        const kept = png();
+        addFiles([pdf(), kept]);
+        addFiles([new File(["MZ"], "program.exe")]);
+        fireEvent.click(screen.getByRole("button", { name: "Keluarkan catatan.pdf" }));
+        fireEvent.click(screen.getByRole("button", { name: "Buat Tiket" }));
+        await waitFor(() => expect(router.navigate).toHaveBeenCalled());
+        expect(service.create).toHaveBeenCalledTimes(1);
+        const [body, files] = vi.mocked(service.create).mock.calls[0] as Parameters<typeof service.create>;
+        expect(body).toMatchObject({ title: "VPN", description: "Terputus", type: "incident", category_id: category.id });
+        expect(files).toEqual([kept]);
+        expect(files[0]).toBe(kept);
     });
 });

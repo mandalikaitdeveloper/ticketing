@@ -37,6 +37,15 @@ describe("ticket reply thread", () => {
         expect(screen.queryByRole("button", { name: "Hapus Balasan" })).toBeNull();
     });
 
+    // AC19, AB9: React escapes text. This guards against raw HTML rendering of a reply body.
+    it("renders a reply body with markup as literal text", async () => {
+        const body = "<script>alert(1)</script><img src=x onerror=alert(2)>";
+        vi.mocked(service.list).mockResolvedValue({ items: [{ ...reply, body }], total: 1, page: 1, take: 20, query: { page: 1, take: 20 } });
+        setup([]);
+        expect(await screen.findByText(body)).toBeTruthy();
+        expect(document.body.querySelector("script, img[src='x']")).toBeNull();
+    });
+
     it("retains the draft and key on network failure, then clears the reply and opens the last page", async () => {
         const page = { page: 1, take: 20, query: { page: 1, take: 20 } };
         vi.mocked(service.list).mockResolvedValueOnce({ ...page, items: [reply], total: 20 })

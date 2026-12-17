@@ -72,6 +72,15 @@ describe("Tiket Saya list", () => {
         },
     );
 
+    // AC19, AB9: React escapes text. This guards against raw HTML rendering of a title.
+    it("renders a title with markup as literal text", async () => {
+        const title = "<script>alert(1)</script><img src=x onerror=alert(2)>";
+        vi.mocked(service.list).mockResolvedValueOnce({ ...defaults, total: 1, query: defaults, items: [makeTicket({ title })] });
+        setup(defaults);
+        expect(await screen.findAllByText(title)).not.toHaveLength(0);
+        expect(document.body.querySelector("script, img[src='x']")).toBeNull();
+    });
+
     it("retries a load error with the current filters", async () => {
         const query = { ...defaults, status: "new" } as const;
         vi.mocked(service.list).mockRejectedValueOnce(new ApiClientError(500, "Debug information"))

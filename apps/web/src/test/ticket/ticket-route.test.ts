@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { routeTree } from "@/routeTree.gen";
 import { currentUserAtom } from "@/features/auth/auth.store";
 import * as service from "@/features/ticket/ticket.service";
+import { ApiClientError } from "@/lib/api";
 import { PERMISSIONS } from "@/shared/permissions";
 import { makeSession } from "@/test/auth/session.fixture";
 import { makeTicket } from "./ticket.fixture";
@@ -38,6 +39,38 @@ describe("S5 assignment routes", () => {
         await router.load();
         expect(router.state.matches.at(-1)?.status).toBe("success");
         expect(service.assignments).toHaveBeenCalledExactlyOnceWith(query);
+    });
+
+    it.each([
+        ["take=10000"],
+        ["view=bogus"],
+        ["page=0"],
+    ])("rejects the invalid search %s and does not call the service", async (search) => {
+        const router = setup(`/ticket/assignment?${search}`, [admin]);
+        await router.load();
+        expect(router.state.matches.at(-1)?.status).toBe("error");
+        expect(router.state.matches.at(-1)?.error).toBeDefined();
+        expect(service.assignments).not.toHaveBeenCalled();
+    });
+
+    it("keeps the route open when the loader fails with a non-auth error", async () => {
+        vi.mocked(service.assignments).mockRejectedValue(new ApiClientError(500, "Server error"));
+        const router = setup("/ticket/assignment?view=assigned", [admin]);
+        await router.load();
+        expect(service.assignments).toHaveBeenCalledTimes(1);
+        expect(router.state.location.pathname).toBe("/ticket/assignment");
+        expect(router.state.matches.at(-1)?.status).toBe("success");
+        expect(router.state.matches.at(-1)?.error).toBeUndefined();
+    });
+
+    it.each([401, 403])("surfaces a %i from the assignments service as a route error", async (status) => {
+        vi.mocked(service.assignments).mockRejectedValue(new ApiClientError(status, "Denied"));
+        const router = setup("/ticket/assignment", [admin]);
+        await router.load();
+        const match = router.state.matches.at(-1);
+        expect(match?.status).toBe("error");
+        expect(match?.error).toBeInstanceOf(ApiClientError);
+        expect((match?.error as ApiClientError).status).toBe(status);
     });
 
     it.each([

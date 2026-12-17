@@ -102,6 +102,16 @@ describe("ticket detail", () => {
         expect(screen.queryByRole("button", { name: "Batalkan Tiket" })).toBeNull();
     });
 
+    // AC19, AB9: React escapes text. This guards against raw HTML rendering of the title and description.
+    it("renders a title and a description with markup as literal text", async () => {
+        const markup = "<script>alert(1)</script><img src=x onerror=alert(2)>";
+        vi.mocked(service.detail).mockResolvedValue(makeTicket({ title: markup, description: `Isi: ${markup}` }));
+        setup();
+        expect(await screen.findByRole("heading", { name: markup })).toBeTruthy();
+        expect(screen.getByText(`Isi: ${markup}`)).toBeTruthy();
+        expect(document.body.querySelector("script, img[src='x']")).toBeNull();
+    });
+
     it("shows one recoverable not-found state", async () => {
         vi.mocked(service.detail).mockRejectedValue(new ApiClientError(404, "Not found"));
         setup();

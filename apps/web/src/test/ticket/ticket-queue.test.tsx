@@ -1,9 +1,13 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
-import type { ReactNode } from "react";
+import { Component, type ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
+import { currentUserAtom } from "@/features/auth/auth.store";
+import { ApiClientError } from "@/lib/api";
+import { PERMISSIONS } from "@/shared/permissions";
+import { makeSession } from "@/test/auth/session.fixture";
 import type { QueryTicketAssignmentDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { TicketAssignmentPage } from "@/features/ticket/components/queue";
 import { QueueRows } from "@/features/ticket/components/queue/queue-rows";
@@ -21,6 +25,152 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 vi.mock("@/features/ticket/ticket.service", () => ({ assignments: vi.fn() }));
 vi.mock("@/features/department/person/person.service", () => ({ list: vi.fn() }));
 afterEach(() => vi.unstubAllGlobals());
+
+class Boundary extends Component<{ children: ReactNode }, { error: ApiClientError | null }> {
+    state: { error: ApiClientError | null } = { error: null };
+    static getDerivedStateFromError(error: ApiClientError) { return { error }; }
+    render() { return this.state.error ? <p>boundary:{this.state.error.status}</p> : this.props.children; }
+}
+
+const K = PERMISSIONS.ticketing;
+const staffId = "7fe500f9-e9fa-4e1a-8fa7-985bb6428df1";
+
+function renderPage(query: QueryTicketAssignmentDTO, items: ReturnType<typeof makeTicket>[] = []) {
+    router.search.mockReturnValue(query);
+    vi.mocked(service.assignments).mockResolvedValue({ items, total: items.length, page: query.page, take: query.take, query });
+    vi.mocked(directory.list).mockResolvedValue({
+        items: [{ id: staffId, name: "Nina" }], total: 1, page: 1, take: 100, query: { it_staff: true, page: 1, take: 100 },
+    } as never);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<Provider store={createStore()}><QueryClientProvider client={client}><TicketAssignmentPage /></QueryClientProvider></Provider>);
+}
+
+function renderRowsWith(permissions: string[], ticket: ReturnType<typeof makeTicket>) {
+    stubFormObservers();
+    const store = createStore();
+    store.set(currentUserAtom, makeSession({ permissions }));
+    const query = { view: "assigned" as const, page: 1, take: 20 };
+    render(<Provider store={store}>
+        <QueueRows data={{ items: [ticket], page: 1, take: 20, total: 1, query }} view="assigned"
+            onAction={vi.fn()} onPageChange={vi.fn()} onPageSizeChange={vi.fn()} />
+    </Provider>);
+}
+
+const openMenu = () => fireEvent.keyDown(screen.getAllByRole("button", { name: "Pilih aksi TKT-1087" })[0]!, { key: "Enter" });
+const menuLabels = async () => (await screen.findAllByRole("menuitem")).map((item) => item.textContent);
+
+/** The search function that the last navigate call received, applied to `previous`. */
+function lastSearch(previous: QueryTicketAssignmentDTO) {
+    const options = router.navigate.mock.lastCall?.[0] as { search: (value: QueryTicketAssignmentDTO) => QueryTicketAssignmentDTO };
+    return options.search(previous);
+}
+
+async function choose(trigger: string, option: string) {
+    fireEvent.keyDown(await screen.findByRole("combobox", { name: trigger }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("option", { name: option }));
+}
+
+afterEach(() => vi.resetAllMocks());
+
+it("lists only the actions that are allowed for the row and held by the person", async () => {
+    renderRowsWith([K.ticketAssign, K.ticketReject], makeTicket({
+        assignee: { id: "staff-1", name: "Nina" }, allowed_actions: ["reassign", "reject", "edit"],
+    }));
+    openMenu();
+    expect(await menuLabels()).toEqual(["Alihkan", "Tolak Tiket"]);
+});
+
+it("hides an action when the person lacks its permission key", async () => {
+    renderRowsWith([K.ticketAssign], makeTicket({ allowed_actions: ["assign", "reject"] }));
+    openMenu();
+    expect(await menuLabels()).toEqual(["Tugaskan"]);
+});
+
+it("hides an action when the key is held but the row does not allow it", async () => {
+    renderRowsWith([K.ticketAssign, K.ticketReject], makeTicket({ allowed_actions: ["assign"] }));
+    openMenu();
+    expect(await menuLabels()).toEqual(["Tugaskan"]);
+});
+
+it("renders no action menu when the person holds no assignment key", () => {
+    renderRowsWith([K.ticketReadAll], makeTicket({ allowed_actions: ["assign", "reject"] }));
+    expect(screen.queryByRole("button", { name: "Pilih aksi TKT-1087" })).toBeNull();
+});
+
+it("shows Tanpa departemen for a row without department", () => {
+    renderRowsWith([K.ticketAssign], makeTicket({ department: null }));
+    expect(screen.getAllByText("Tanpa departemen").length).toBeGreaterThan(0);
+});
+
+it("writes the type filter to the URL search and resets the page to 1", async () => {
+    stubFormObservers();
+    renderPage({ view: "unassigned", page: 3, take: 20 });
+    await choose("Semua jenis permintaan", "Gangguan");
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+    expect(lastSearch({ view: "unassigned", page: 3, take: 20 })).toEqual({ view: "unassigned", type: "incident", page: 1, take: 20 });
+});
+
+it("writes the unassigned status filter and drops status when new is chosen again", async () => {
+    stubFormObservers();
+    renderPage({ view: "unassigned", page: 2, take: 20 });
+    await choose("Status", "Ditolak");
+    expect(lastSearch({ view: "unassigned", page: 2, take: 20 })).toEqual({ view: "unassigned", status: "rejected", page: 1, take: 20 });
+});
+
+it("writes the assigned-only filters with page reset to 1", async () => {
+    stubFormObservers();
+    const base = { view: "assigned", page: 4, take: 20 } as const;
+    renderPage(base);
+    await choose("Semua prioritas", "Tinggi");
+    expect(lastSearch(base)).toEqual({ ...base, priority: "high", page: 1 });
+    await choose("Semua status", "Diproses");
+    expect(lastSearch(base)).toEqual({ ...base, status: "in_progress", page: 1 });
+    await choose("Semua staf IT", "Nina");
+    expect(lastSearch(base)).toEqual({ ...base, assignee_id: staffId, page: 1 });
+});
+
+it("writes the debounced search text to the URL and resets the page to 1", async () => {
+    renderPage({ view: "unassigned", page: 3, take: 20 });
+    fireEvent.change(await screen.findByRole("textbox", { name: "Cari tiket" }), { target: { value: "  VPN  " } });
+    await waitFor(() => expect(router.navigate).toHaveBeenCalled(), { timeout: 2000 });
+    expect(lastSearch({ view: "unassigned", page: 3, take: 20 })).toEqual({ view: "unassigned", search: "VPN", page: 1, take: 20 });
+});
+
+it("writes the view tab to the URL, clears assigned-only filters, and resets the page", async () => {
+    const query = { view: "assigned", status: "in_progress", priority: "high", assignee_id: staffId, page: 3, take: 20 } as const;
+    renderPage(query);
+    await screen.findByRole("tab", { name: "Belum Ditugaskan" });
+    fireEvent.mouseDown(screen.getByRole("tab", { name: "Belum Ditugaskan" }), { button: 0 });
+    expect(lastSearch(query)).toEqual({
+        view: "unassigned", status: undefined, priority: undefined, assignee_id: undefined, page: 1, take: 20,
+    });
+});
+
+it("throws a 403 from the list to the error boundary", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const query = { view: "unassigned", page: 1, take: 20 } as const;
+    router.search.mockReturnValue(query);
+    vi.mocked(service.assignments).mockRejectedValue(new ApiClientError(403, "Forbidden"));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<Provider store={createStore()}><QueryClientProvider client={client}>
+        <Boundary><TicketAssignmentPage /></Boundary>
+    </QueryClientProvider></Provider>);
+    expect(await screen.findByText("boundary:403")).toBeTruthy();
+});
+
+it("shows the load error for another failure and refetches on Coba lagi", async () => {
+    const query = { view: "unassigned", page: 1, take: 20 } as const;
+    router.search.mockReturnValue(query);
+    vi.mocked(service.assignments).mockRejectedValueOnce(new ApiClientError(500, "Server error"));
+    vi.mocked(service.assignments).mockResolvedValue({ items: [], total: 0, page: 1, take: 20, query });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<Provider store={createStore()}><QueryClientProvider client={client}><TicketAssignmentPage /></QueryClientProvider></Provider>);
+    expect(await screen.findByText("Antrean tidak dapat dimuat")).toBeTruthy();
+    expect(service.assignments).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Coba lagi" }));
+    await waitFor(() => expect(service.assignments).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText("Antrean tidak dapat dimuat")).toBeNull());
+});
 
 it("keeps Aksi after all data columns when switching queue tabs", () => {
     stubFormObservers();
