@@ -168,6 +168,21 @@ describe("resolveTicket (AC19, AC20, AC24, AC44, AC45, AC53, AC54)", () => {
         expect(await entries(waiting.number)).toHaveLength(0);
     });
 
+    test.each(["new", "resolved", "closed", "rejected", "cancelled"] as const)(
+        "AC20: a ticket in `%s` does not resolve: 409 INVALID_STATUS_TRANSITION, no entry, and the status stays",
+        async (status) => {
+            const ticket = await insertTicket(rina, category, {
+                number: BASE_NUMBER + 40 + ["new", "resolved", "closed", "rejected", "cancelled"].indexOf(status), status, assignee_id: s1.person.id, version: 3,
+                ...(status === "resolved" ? { resolved_at: new Date(MON.getTime() - 7 * 86_400_000), close_allowed_at: MON } : {}),
+                ...(status === "rejected" ? { reject_reason: "Alasan" } : {}),
+            });
+
+            expect(await failure(resolveTicket(s1.sub, ticket.number, input(3), [], STAFF, MON))).toMatchObject({ statusCode: 409, code: "INVALID_STATUS_TRANSITION" });
+            expect(await entries(ticket.number)).toHaveLength(0);
+            expect((await stored(ticket.number)).status).toBe(status);
+        },
+    );
+
     test("AC24: two PNG files are stored and linked in order", async () => {
         const ticket = await inProgress(33);
 
