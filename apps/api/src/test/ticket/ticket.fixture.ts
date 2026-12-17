@@ -1,7 +1,8 @@
 import type { Category, Person, Prisma, Ticket, TicketAttachment, TicketAttachmentKind, TicketChangeType, TicketReply } from "@prisma/client";
 import { PRESET_IT_ADMIN, PRESET_IT_STAFF, PRESET_REQUESTER } from "@ticketing/shared/rbac/permission-presets";
+import { effectiveKeys } from "@ticketing/shared/rbac/scope";
 import prisma from "../../config/prisma.js";
-import { createRequestHash } from "../../modules/application/ticket/ticket.utils.js";
+import { createRequestHash, type SessionActor } from "../../modules/application/ticket/ticket.utils.js";
 import type { RequestTicketCreateDTO } from "../../modules/application/ticket/ticket.schema.js";
 
 /** Fixtures of the ticket tests. Every row of one test file carries its prefix, so `cleanupTickets(prefix)` deletes only those rows. */
@@ -33,6 +34,14 @@ export function presetKeys(keys: RoleKeys | undefined, extraKeys: readonly strin
         ...extraKeys,
     ])];
 }
+
+/** A service session of the effective keys of `keys` (README BR8). `isSystem` adds the non-actor keys only. */
+export const sessionOf = (keys: readonly string[], isSystem = false): SessionActor => ({ keys: effectiveKeys({ is_system: isSystem, keys }) });
+
+/** The preset sessions of the old roles: Requester, IT Staff, and IT Admin. Each holds only the keys of its own preset. */
+export const REQUESTER_SESSION: SessionActor = sessionOf(PRESET_REQUESTER);
+export const STAFF_SESSION: SessionActor = sessionOf(presetKeys({ it_staff: true }));
+export const ADMIN_SESSION: SessionActor = sessionOf(presetKeys({ it_admin: true }));
 
 /**
  * A person row as the login would write it. `departmentSlug` makes (or reuses) a department with that slug.

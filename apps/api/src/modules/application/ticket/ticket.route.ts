@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { PayloadTooLargeError } from "../../../lib/errors.js";
 import { PERMISSIONS } from "../../../lib/permissions.js";
 import { validate } from "../../../lib/validator.js";
-import { requireAnyPerm, requirePerm, requireRole } from "../../../middleware/permission.js";
+import { requireAnyPerm, requirePerm } from "../../../middleware/permission.js";
 import type { RequestUser } from "../../../types/index.js";
 import { limitUpload } from "./internal/body-limit.shared.js";
 import replyRoute from "./reply/reply.route.js";
@@ -21,15 +21,12 @@ import {
 
 const ticketRoute = new Hono<{ Variables: { user: RequestUser } }>();
 
-// Three gates (api.md → Gates, N6, S01, S20). Each registration names its guards itself: the BSEC001 scan reads every
-// registration (no shared array).
-//  - Requester gate (S2): requirePerm(requester key), then requireRole("requester"). requirePerm lets an is_system account
-//    and a person with two role keys pass; requireRole refuses both (AC68).
-//  - IT Admin gate (S5): requirePerm(IT Admin key), then requireRole("it_admin"). The role check runs before any lookup (AB1).
-//  - Ticket reader gate (S5, widened by S6): requireAnyPerm(requester key, IT Staff key, IT Admin key), then
-//    requireRole("requester", "it_staff", "it_admin"). The service scopes by role: the Requester reads own tickets, the IT Staff
-//    the tickets assigned to that person now, the IT Admin any ticket (AB18, S6 BR3).
-//  - The categories read keeps the S5 gate (Requester and IT Admin). The IT Staff has no screen that needs it.
+// One key for each action (docs/modules/rbac/api.md → Guard per route, N1, S01). The order on a route is the key guard, then
+// `validate`, then the handler. No role check follows the key. Each registration names its guard itself: the BSEC001 scan reads
+// every registration (no shared array). The service builds the data scope from the keys that the person holds (BR3, BR4):
+//  - Reads of one ticket (`/:number`, `/:number/changes`): any of the three read keys; a ticket outside the union answers 404 (BR5).
+//  - Own-row actions (edit, cancel): the `-own` key; the row lock filters `requester_id` (404 otherwise).
+//  - All-row actions (assign, reassign, change-priority, reject, change-type, target suggestion): the action key; no row filter.
 
 // S06: a ticket body holds a few short fields, so 32 KiB is far above any valid request.
 const MAX_BODY_BYTES = 32 * 1024;
@@ -40,13 +37,13 @@ const limitBody = bodyLimit({
     },
 });
 
-ticketRoute.get("/", requirePerm(PERMISSIONS.ticketing.roleRequester), requireRole("requester"), validate("query", QueryTicketSchema), listHandler);
+ticketRoute.get("/", requirePerm(PERMISSIONS.ticketing.ticketReadOwn), validate("query", QueryTicketSchema), listHandler);
 // The create is multipart since S3 (N2, H06): 16 MiB, and the controller parses the text parts with RequestTicketCreateSchema.
-ticketRoute.post("/", requirePerm(PERMISSIONS.ticketing.roleRequester), requireRole("requester"), limitUpload, createHandler);
+ticketRoute.post("/", requirePerm(PERMISSIONS.ticketing.ticketCreate), limitUpload, createHandler);
 
 // Static paths before `/:number`, so a word never reaches the ticket lookup (api.md).
-ticketRoute.get("/assignments", requirePerm(PERMISSIONS.ticketing.roleItAdmin), requireRole("it_admin"), validate("query", QueryTicketAssignmentSchema), queueHandler);
-ticketRoute.get("/categories", requireAnyPerm(PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItAdmin), requireRole("requester", "it_admin"), categoriesHandler);
+ticketRoute.get("/assignments", requirePerm(PERMISSIONS.ticketing.ticketReadAll), validate("query", QueryTicketAssignmentSchema), queueHandler);
+ticketRoute.get("/categories", requirePerm(PERMISSIONS.ticketing.categoryRead), categoriesHandler);
 
 // The work endpoints (S6): `/worklist` and the five actions. Mounted before `/:number`, so the word `worklist` never reaches the lookup.
 ticketRoute.route("/", workRoute);
@@ -56,31 +53,27 @@ ticketRoute.route("/", summaryRoute);
 
 ticketRoute.get(
     "/:number",
-    requireAnyPerm(PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff, PERMISSIONS.ticketing.roleItAdmin),
-    requireRole("requester", "it_staff", "it_admin"),
+    requireAnyPerm(PERMISSIONS.ticketing.ticketReadOwn, PERMISSIONS.ticketing.ticketReadAssigned, PERMISSIONS.ticketing.ticketReadAll),
     validate("param", ParamTicketSchema),
     detailHandler,
 );
 ticketRoute.get(
     "/:number/changes",
-    requireAnyPerm(PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff, PERMISSIONS.ticketing.roleItAdmin),
-    requireRole("requester", "it_staff", "it_admin"),
+    requireAnyPerm(PERMISSIONS.ticketing.ticketReadOwn, PERMISSIONS.ticketing.ticketReadAssigned, PERMISSIONS.ticketing.ticketReadAll),
     validate("param", ParamTicketSchema),
     validate("query", QueryTicketChangeSchema),
     changesHandler,
 );
 ticketRoute.get(
     "/:number/target-suggestion",
-    requirePerm(PERMISSIONS.ticketing.roleItAdmin),
-    requireRole("it_admin"),
+    requirePerm(PERMISSIONS.ticketing.ticketAssign),
     validate("param", ParamTicketSchema),
     validate("query", QueryTicketTargetSuggestionSchema),
     suggestionHandler,
 );
 ticketRoute.patch(
     "/:number",
-    requirePerm(PERMISSIONS.ticketing.roleRequester),
-    requireRole("requester"),
+    requirePerm(PERMISSIONS.ticketing.ticketUpdateOwn),
     limitBody,
     validate("param", ParamTicketSchema),
     validate("json", RequestTicketEditSchema),
@@ -88,8 +81,7 @@ ticketRoute.patch(
 );
 ticketRoute.post(
     "/:number/cancel",
-    requirePerm(PERMISSIONS.ticketing.roleRequester),
-    requireRole("requester"),
+    requirePerm(PERMISSIONS.ticketing.ticketCancelOwn),
     limitBody,
     validate("param", ParamTicketSchema),
     validate("json", RequestTicketCancelSchema),
@@ -97,8 +89,7 @@ ticketRoute.post(
 );
 ticketRoute.post(
     "/:number/assign",
-    requirePerm(PERMISSIONS.ticketing.roleItAdmin),
-    requireRole("it_admin"),
+    requirePerm(PERMISSIONS.ticketing.ticketAssign),
     limitBody,
     validate("param", ParamTicketSchema),
     validate("json", RequestTicketAssignSchema),
@@ -106,8 +97,7 @@ ticketRoute.post(
 );
 ticketRoute.post(
     "/:number/reassign",
-    requirePerm(PERMISSIONS.ticketing.roleItAdmin),
-    requireRole("it_admin"),
+    requirePerm(PERMISSIONS.ticketing.ticketAssign),
     limitBody,
     validate("param", ParamTicketSchema),
     validate("json", RequestTicketReassignSchema),
@@ -115,8 +105,7 @@ ticketRoute.post(
 );
 ticketRoute.post(
     "/:number/reject",
-    requirePerm(PERMISSIONS.ticketing.roleItAdmin),
-    requireRole("it_admin"),
+    requirePerm(PERMISSIONS.ticketing.ticketReject),
     limitBody,
     validate("param", ParamTicketSchema),
     validate("json", RequestTicketRejectSchema),
@@ -124,8 +113,7 @@ ticketRoute.post(
 );
 ticketRoute.post(
     "/:number/change-type",
-    requirePerm(PERMISSIONS.ticketing.roleItAdmin),
-    requireRole("it_admin"),
+    requirePerm(PERMISSIONS.ticketing.ticketReclassify),
     limitBody,
     validate("param", ParamTicketSchema),
     validate("json", RequestTicketChangeTypeSchema),
@@ -133,8 +121,7 @@ ticketRoute.post(
 );
 ticketRoute.post(
     "/:number/change-priority",
-    requirePerm(PERMISSIONS.ticketing.roleItAdmin),
-    requireRole("it_admin"),
+    requirePerm(PERMISSIONS.ticketing.ticketAssign),
     limitBody,
     validate("param", ParamTicketSchema),
     validate("json", RequestTicketChangePrioritySchema),
@@ -142,7 +129,7 @@ ticketRoute.post(
 );
 
 // The reply and attachment endpoints of a ticket (S3). Their paths have more than one segment after the number, so they
-// never meet `/:number`. The replyRoute registrations name the Requester gate themselves (BSEC001).
+// never meet `/:number`. The replyRoute registrations name their reply or read keys themselves (BSEC001).
 ticketRoute.route("/", replyRoute);
 
 export default ticketRoute;

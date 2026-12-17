@@ -1,6 +1,6 @@
-import type { Prisma } from "@prisma/client";
-import type { TicketingRole } from "@ticketing/shared/rbac/roles";
-import { canOpenTicketDetail } from "@ticketing/shared/ticket/ticket-access";
+import { Prisma } from "@prisma/client";
+import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
+import { scopeCovers, ticketScope } from "@ticketing/shared/rbac/scope";
 import prisma from "../../../config/prisma.js";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "../../../lib/errors.js";
 import { decideReplay } from "../../../lib/idempotency.js";
@@ -23,9 +23,10 @@ import {
 } from "./internal/attachment.shared.js";
 import { notifyTicketEvent } from "./notification/notification.service.js";
 import { loadHolidayDates } from "./internal/holiday-window.shared.js";
+import { holdersOf } from "../../../lib/persons-holding.js";
 import {
-    actorKindsOf, allowedActions, closeOpenFlags, createRequestHash, dropPairFrom, targetMark, transition,
-    type ActorKind, type DropPair, type TicketState,
+    allowedActions, closeOpenFlags, createRequestHash, dropPairFrom, grantsOf, targetMark, transition,
+    type DropPair, type SessionActor, type TicketState,
 } from "./ticket.utils.js";
 
 export const TX_OPTIONS = { maxWait: 10_000, timeout: 30_000 } as const;
@@ -103,12 +104,12 @@ function solutionOf(row: TicketDetailRow): ResponseTicketDTO["solution"] {
 }
 
 /**
- * The detail answer of one ticket, mapped field by field from the row (H04). `viewer` filters `allowed_actions`: the actor
- * kinds of the caller on this ticket, or a role for a caller that knows only the role. `now` is read once by the caller (BR23).
+ * The detail answer of one ticket, mapped field by field from the row (H04). `grants` filters `allowed_actions`: the granted keys of
+ * the caller on this ticket (`viewerGrants`). `now` is read once by the caller (BR23).
  */
-export function toTicketDetail(row: TicketDetailRow, viewer: readonly ActorKind[] | TicketingRole | null, now: Date = businessNow()): ResponseTicketDTO {
+export function toTicketDetail(row: TicketDetailRow, grants: ReadonlySet<string>, now: Date = businessNow()): ResponseTicketDTO {
     const state = { status: row.status, assigned: row.assignee !== null };
-    const actions = allowedActions(state, viewer);
+    const actions = allowedActions(state, grants);
     return {
         number: row.number,
         title: row.title,
@@ -143,6 +144,14 @@ export function toTicketDetail(row: TicketDetailRow, viewer: readonly ActorKind[
     };
 }
 
+/** The detail answer for the session person: `toTicketDetail` with the grants of the person on this ticket. */
+export const detailOf = (row: TicketDetailRow, session: SessionActor, personId: string, now?: Date): ResponseTicketDTO =>
+    toTicketDetail(row, viewerGrants(row, session, personId), now);
+
+/** The granted keys of the session person on the ticket of a detail row. The source of `allowed_actions` (BR11). */
+export const viewerGrants = (row: TicketDetailRow, session: SessionActor, personId: string): ReadonlySet<string> =>
+    grantsOf(session.keys, personId, { requester_id: row.requester.id, assignee_id: row.assignee?.id ?? null });
+
 const categoryRefused = () =>
     new ValidationError("Validasi gagal", [{ code: "custom", path: ["category_id"], message: "Kategori tidak valid" }]);
 
@@ -157,7 +166,7 @@ export async function requirePerson(sub: string) {
  * Read a ticket of this person by its idempotency key. The same hash is a replay: the ticket as it is now (S11).
  * Another hash is a conflict (A2). No ticket gives `null`. A replay skips the category check (BR4, BR26).
  */
-async function findReplay(requesterId: string, key: string, hash: string): Promise<ResponseTicketCreateDTO | null> {
+async function findReplay(requesterId: string, key: string, hash: string, session: SessionActor): Promise<ResponseTicketCreateDTO | null> {
     const found = await prisma.ticket.findUnique({
         where: { requester_id_idempotency_key: { requester_id: requesterId, idempotency_key: key } },
         select: { ...DETAIL_SELECT, request_hash: true },
@@ -167,7 +176,7 @@ async function findReplay(requesterId: string, key: string, hash: string): Promi
     if (decision === "conflict") {
         throw new ConflictError("Kunci idempotensi sudah dipakai untuk permintaan lain", "IDEMPOTENCY_CONFLICT");
     }
-    return { ...toTicketDetail(found, "requester"), replayed: true };
+    return { ...toTicketDetail(found, viewerGrants(found, session, requesterId)), replayed: true };
 }
 
 export const ticketNotFound = () => new NotFoundError("Tiket tidak ditemukan", "TICKET_NOT_FOUND");
@@ -256,22 +265,24 @@ const QUEUE_SELECT = {
     version: true,
     created_at: true,
     updated_at: true,
+    requester_id: true,
     assignee: { select: { id: true, name: true } },
     requester: { select: { name: true } },
     department: { select: { slug: true, display_name: true } },
 } satisfies Prisma.TicketSelect;
 
-/** What a read needs of the session beyond the role: the real IT Staff key (S6 N5) and one clock value for the page (BR23). */
-export type ReadContext = { holdsItStaffKey?: boolean; now?: Date };
+/** What a read needs beyond the session: one clock value for the page (BR23). */
+export type ReadContext = { now?: Date };
 
 /**
- * The IT Admin queue (BR1 to BR3, api.md → List query). The role gate runs in the route; the only scope is the role (BR2).
+ * The assignment queue (BR1 to BR3, api.md → List query). The key gate (`ticket:read-all`) runs in the route; the scope is all rows (BR2).
  * View `unassigned`: no assignee, status `new` unless the filter names another one, oldest number first (A5).
  * View `assigned`: an assignee, any status, `updated_at` then `number` descending. The person row of the session must exist (AB15).
  */
 export async function listAssignmentQueue(
     sub: string,
     query: QueryTicketAssignmentDTO,
+    session: SessionActor,
     context: ReadContext = {},
 ): Promise<ResponseTicketAssignmentListDTO> {
     const person = await requirePerson(sub);
@@ -317,7 +328,7 @@ export async function listAssignmentQueue(
         version: row.version,
         allowed_actions: allowedActions(
             { status: row.status, assigned: row.assignee !== null },
-            actorKindsOf({ role: "it_admin", personId: person.id, assigneeId: row.assignee?.id ?? null, holdsItStaffKey: context.holdsItStaffKey ?? false }),
+            grantsOf(session.keys, person.id, { requester_id: row.requester_id, assignee_id: row.assignee?.id ?? null }),
         ),
         created_at: row.created_at,
         updated_at: row.updated_at,
@@ -325,34 +336,55 @@ export async function listAssignmentQueue(
     return { items, total, page: query.page, take, query };
 }
 
-/**
- * The scope of a ticket read by the viewer role (S6 BR2 to BR4, S05, AB1, AB18). The IT Admin reads any ticket. The IT Staff
- * reads the tickets assigned to that person now, so a reassign ends the access at once (AB3). The Requester reads the own tickets.
- * A role that the route gate lets through by mistake still sees nothing of another person.
- */
-export const readerScope = (role: TicketingRole, personId: string): Prisma.TicketWhereInput =>
-    role === "it_admin" ? {} : role === "it_staff" ? { assignee_id: personId } : { requester_id: personId };
+/** The row scopes of the three families, from the effective keys (rbac flow.md → Data scope). */
+export type ScopeFamily = "read" | "reply" | "close";
 
 /**
- * One ticket. A ticket out of the scope of the role and a missing number give the same 404 (BR12, AB10, AB18).
- * `context.holdsItStaffKey` is the real-key check of the session: with the role IT Admin it adds the worker actions (Q2).
+ * The rows that the keys of one family cover, as a Prisma filter (rbac BR4, S05, AB4). A union of own rows, assigned rows, or
+ * all rows. No key of the family covers no row: `OR: []` matches nothing (deny by default). The assignment is read now, so a
+ * reassign ends the access at once (AB3).
+ */
+export function scopeWhere(session: SessionActor, family: ScopeFamily, personId: string): Prisma.TicketWhereInput {
+    const scope = ticketScope(session.keys)[family];
+    if (scope.all) return {};
+    return { OR: [...(scope.own ? [{ requester_id: personId }] : []), ...(scope.assigned ? [{ assignee_id: personId }] : [])] };
+}
+
+/** The same scope as a tagged SQL fragment for a locked read. It starts with `AND`, so it follows a `WHERE number = ...` condition. */
+export function scopeSql(session: SessionActor, family: ScopeFamily, personId: string): Prisma.Sql {
+    const scope = ticketScope(session.keys)[family];
+    if (scope.all) return Prisma.empty;
+    const parts = [
+        ...(scope.own ? [Prisma.sql`requester_id = ${personId}`] : []),
+        ...(scope.assigned ? [Prisma.sql`assignee_id = ${personId}`] : []),
+    ];
+    return parts.length === 0 ? Prisma.sql`AND FALSE` : Prisma.sql`AND (${Prisma.join(parts, " OR ")})`;
+}
+
+/** The read scope as a filter (S6 BR2 to BR4). */
+export const readerScope = (session: SessionActor, personId: string): Prisma.TicketWhereInput => scopeWhere(session, "read", personId);
+
+/** One ticket row against the read scope of the session. A missing number and a ticket out of scope give the same 404. */
+const canRead = (session: SessionActor, personId: string, ticket: { requester_id: string; assignee_id: string | null }): boolean =>
+    scopeCovers(ticketScope(session.keys).read, personId, ticket);
+
+/**
+ * One ticket. A ticket out of the read scope of the keys and a missing number give the same 404 (BR5, AB4, AB10).
+ * `allowed_actions` follows the granted keys of the viewer on this ticket (BR11).
  */
 export async function getTicket(
     sub: string,
     number: number,
-    role: TicketingRole = "requester",
+    session: SessionActor,
     context: ReadContext = {},
 ): Promise<ResponseTicketDTO> {
     const person = await requirePerson(sub);
     const row = await prisma.ticket.findUnique({ where: { number }, select: DETAIL_SELECT });
-    // The shared predicate decides the scope (ADR 0019 decision 4): a missing number and a ticket out of scope give the same 404.
-    if (!row || !canOpenTicketDetail(role, person.id, { requester_id: row.requester.id, assignee_id: row.assignee?.id ?? null })) {
+    // One scope function decides (rbac flow.md → Data scope): a missing number and a ticket out of scope give the same 404.
+    if (!row || !canRead(session, person.id, { requester_id: row.requester.id, assignee_id: row.assignee?.id ?? null })) {
         throw ticketNotFound();
     }
-    const kinds = actorKindsOf({
-        role, personId: person.id, requesterId: row.requester.id, assigneeId: row.assignee?.id ?? null, holdsItStaffKey: context.holdsItStaffKey ?? false,
-    });
-    return toTicketDetail(row, kinds, context.now);
+    return toTicketDetail(row, viewerGrants(row, session, person.id), context.now);
 }
 
 /**
@@ -432,11 +464,11 @@ export async function listTicketChanges(
     sub: string,
     number: number,
     query: QueryTicketChangeDTO,
-    role: TicketingRole = "requester",
+    session: SessionActor,
 ): Promise<ResponseTicketChangeListDTO> {
     const person = await requirePerson(sub);
     const own = await prisma.ticket.findUnique({ where: { number }, select: { requester_id: true, assignee_id: true } });
-    if (!own || !canOpenTicketDetail(role, person.id, own)) throw ticketNotFound();
+    if (!own || !canRead(session, person.id, own)) throw ticketNotFound();
     const { skip, take } = GetPagination(query.page, query.take);
     const [rows, total] = await Promise.all([
         prisma.ticketChange.findMany({
@@ -510,6 +542,7 @@ export async function editTicket(
     sub: string,
     number: number,
     body: RequestTicketEditDTO,
+    session: SessionActor,
 ): Promise<{ ticket: ResponseTicketDTO; changed: boolean }> {
     const person = await requirePerson(sub);
     const next = {
@@ -550,7 +583,7 @@ export async function editTicket(
 
         if (Object.keys(after).length === 0) {
             const unchanged = await tx.ticket.findUniqueOrThrow({ where: { number }, select: DETAIL_SELECT });
-            return { ticket: toTicketDetail(unchanged, "requester"), changed: false };
+            return { ticket: detailOf(unchanged, session, person.id), changed: false };
         }
 
         const updated = await tx.ticket.update({
@@ -567,12 +600,12 @@ export async function editTicket(
         await tx.ticketChange.create({
             data: { created_at: businessNow(), ticket_number: number, type: "edited", version: updated.version, actor_id: person.id, before, after },
         });
-        return { ticket: toTicketDetail(updated, "requester"), changed: true };
+        return { ticket: detailOf(updated, session, person.id), changed: true };
     }, TX_OPTIONS);
 }
 
 /** Cancel an own `new` ticket (BR19, BR20). No reason. One transaction with the row locked, one history row. */
-export async function cancelTicket(sub: string, number: number, body: RequestTicketCancelDTO): Promise<ResponseTicketDTO> {
+export async function cancelTicket(sub: string, number: number, body: RequestTicketCancelDTO, session: SessionActor): Promise<ResponseTicketDTO> {
     const person = await requirePerson(sub);
 
     return prisma.$transaction(async (tx) => {
@@ -595,7 +628,7 @@ export async function cancelTicket(sub: string, number: number, body: RequestTic
             type: "ticket_cancelled", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: "requester",
             requester_id: person.id, assignee_id: current.assignee_id,
         });
-        return toTicketDetail(updated, "requester");
+        return detailOf(updated, session, person.id);
     }, TX_OPTIONS);
 }
 
@@ -630,9 +663,9 @@ async function lockTicketForAdmin(tx: Prisma.TransactionClient, number: number):
 
 const stateOf = (ticket: LockedTicket): TicketState => ({ status: ticket.status, assigned: ticket.assignee !== null });
 
-/** The assignee holds the IT Staff key at the last login (BR5, the predicate of the S1 list). A table read, no import of S1 (A02). */
+/** The assignee holds the work key at the last login (BR5, rbac BR10, the predicate of the S1 list). A table read, no import of S1 (A02). */
 async function requireEligibleStaff(tx: Prisma.TransactionClient, id: string) {
-    const staff = await tx.person.findFirst({ where: { id, holds_it_staff_key: true }, select: { id: true, name: true } });
+    const staff = await tx.person.findFirst({ where: { id, ...holdersOf(PERMISSIONS.ticketing.ticketWork) }, select: { id: true, name: true } });
     if (!staff) throw fieldRefused("assignee_id", "Staf IT tidak valid");
     return staff;
 }
@@ -674,6 +707,7 @@ export async function assignTicket(
     sub: string,
     number: number,
     body: ParsedTicketAssignDTO,
+    session: SessionActor,
     now: Date = businessNow(),
 ): Promise<ResponseTicketDTO> {
     const person = await requirePerson(sub);
@@ -701,7 +735,7 @@ export async function assignTicket(
             type: "ticket_assigned", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: "it_admin",
             requester_id: current.requester_id, assignee_id: staff.id,
         });
-        return toTicketDetail(updated, "it_admin");
+        return detailOf(updated, session, person.id);
     }, TX_OPTIONS);
 }
 
@@ -714,6 +748,7 @@ export async function reassignTicket(
     sub: string,
     number: number,
     body: ParsedTicketReassignDTO,
+    session: SessionActor,
     now: Date = businessNow(),
 ): Promise<ResponseTicketDTO> {
     const person = await requirePerson(sub);
@@ -756,7 +791,7 @@ export async function reassignTicket(
             type: "ticket_reassigned", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: "it_admin",
             requester_id: current.requester_id, assignee_id: staff.id, previous_assignee_id: current.assignee?.id ?? null,
         });
-        return toTicketDetail(updated, "it_admin");
+        return detailOf(updated, session, person.id);
     }, TX_OPTIONS);
 }
 
@@ -764,7 +799,7 @@ export async function reassignTicket(
  * Reject a `new` ticket, with or without an assignee (BR11, T5). The reason is plain text, stored as typed (BR20).
  * An assigned ticket keeps its assignee, priority, and target (A9). Nobody changes a `rejected` ticket afterwards.
  */
-export async function rejectTicket(sub: string, number: number, body: ParsedTicketRejectDTO): Promise<ResponseTicketDTO> {
+export async function rejectTicket(sub: string, number: number, body: ParsedTicketRejectDTO, session: SessionActor): Promise<ResponseTicketDTO> {
     const person = await requirePerson(sub);
 
     return prisma.$transaction(async (tx) => {
@@ -788,14 +823,16 @@ export async function rejectTicket(sub: string, number: number, body: ParsedTick
             requester_id: current.requester_id, assignee_id: current.assignee?.id ?? null,
         });
         // Read the ticket after the history row exists: the answer holds `reject_reason` from that row.
-        return toTicketDetail(await tx.ticket.findUniqueOrThrow({ where: { number }, select: DETAIL_SELECT }), "it_admin");
+        return detailOf(await tx.ticket.findUniqueOrThrow({ where: { number }, select: DETAIL_SELECT }), session, person.id);
     }, TX_OPTIONS);
 }
 
-/** The unchanged ticket as the IT Admin reads it, inside the transaction. A request that changes no value writes nothing (A1 of S2). */
-async function unchangedDetail(tx: Prisma.TransactionClient, number: number): Promise<{ ticket: ResponseTicketDTO; changed: false }> {
+/** The unchanged ticket as the viewer reads it, inside the transaction. A request that changes no value writes nothing (A1 of S2). */
+async function unchangedDetail(
+    tx: Prisma.TransactionClient, number: number, session: SessionActor, personId: string,
+): Promise<{ ticket: ResponseTicketDTO; changed: false }> {
     const row = await tx.ticket.findUniqueOrThrow({ where: { number }, select: DETAIL_SELECT });
-    return { ticket: toTicketDetail(row, "it_admin"), changed: false };
+    return { ticket: detailOf(row, session, personId), changed: false };
 }
 
 /**
@@ -807,6 +844,7 @@ export async function changeTicketType(
     sub: string,
     number: number,
     body: ParsedTicketChangeTypeDTO,
+    session: SessionActor,
 ): Promise<{ ticket: ResponseTicketDTO; changed: boolean }> {
     const person = await requirePerson(sub);
     const nextCategoryId = body.category_id.toLowerCase();
@@ -829,7 +867,7 @@ export async function changeTicketType(
             before["category"] = { id: current.category.id, name: current.category.name };
             after["category"] = { id: category.id, name: category.name };
         }
-        if (Object.keys(after).length === 0) return unchangedDetail(tx, number);
+        if (Object.keys(after).length === 0) return unchangedDetail(tx, number, session, person.id);
 
         const updated = await tx.ticket.update({
             where: { number },
@@ -840,7 +878,7 @@ export async function changeTicketType(
             data: { created_at: businessNow(), ticket_number: number, type: "reclassified", version: updated.version, actor_id: person.id, before, after },
         });
         // Read the ticket after the history row exists: the answer holds `type_category_locked` from that row (BR33).
-        return { ticket: toTicketDetail(await tx.ticket.findUniqueOrThrow({ where: { number }, select: DETAIL_SELECT }), "it_admin"), changed: true };
+        return { ticket: detailOf(await tx.ticket.findUniqueOrThrow({ where: { number }, select: DETAIL_SELECT }), session, person.id), changed: true };
     }, TX_OPTIONS);
 }
 
@@ -853,6 +891,7 @@ export async function changeTicketPriority(
     sub: string,
     number: number,
     body: ParsedTicketChangePriorityDTO,
+    session: SessionActor,
     now: Date = businessNow(),
 ): Promise<{ ticket: ResponseTicketDTO; changed: boolean }> {
     const person = await requirePerson(sub);
@@ -870,7 +909,7 @@ export async function changeTicketPriority(
         const priorityChanged = nextPriority !== undefined && nextPriority !== current.priority;
         const targetChanged = nextTarget !== undefined && nextTarget.getTime() !== current.target_at?.getTime();
         if (nextTarget !== undefined && targetChanged) requireTargetAfter(nextTarget, now);
-        if (!priorityChanged && !targetChanged) return unchangedDetail(tx, number);
+        if (!priorityChanged && !targetChanged) return unchangedDetail(tx, number, session, person.id);
 
         const before: Record<string, Prisma.InputJsonValue | null> = {};
         const after: Record<string, Prisma.InputJsonValue | null> = {};
@@ -889,7 +928,7 @@ export async function changeTicketPriority(
         await tx.ticketChange.create({
             data: { created_at: now, ticket_number: number, type: "reprioritized", version: updated.version, actor_id: person.id, before, after },
         });
-        return { ticket: toTicketDetail(updated, "it_admin"), changed: true };
+        return { ticket: detailOf(updated, session, person.id), changed: true };
     }, TX_OPTIONS);
 }
 
@@ -899,7 +938,12 @@ export async function changeTicketPriority(
  * Up to 3 files (S3, flow.md → Post): the replay and the category come first, then the file checks, then the puts,
  * then one transaction. A refused file puts no object (AC31). Any failure after the first put deletes the objects (AB12).
  */
-export async function createTicket(sub: string, body: RequestTicketCreateDTO, files: readonly UploadedFile[] = []): Promise<ResponseTicketCreateDTO> {
+export async function createTicket(
+    sub: string,
+    body: RequestTicketCreateDTO,
+    session: SessionActor,
+    files: readonly UploadedFile[] = [],
+): Promise<ResponseTicketCreateDTO> {
     const person = await requirePerson(sub);
     assertFileCount(files);
     const fields = {
@@ -912,7 +956,7 @@ export async function createTicket(sub: string, body: RequestTicketCreateDTO, fi
     const hash = createRequestHash(fields, fileHashParts(files));
 
     // The read is the fast path of a replay. The unique index is the guard (D13).
-    const replay = await findReplay(person.id, key, hash);
+    const replay = await findReplay(person.id, key, hash, session);
     if (replay) return replay;
 
     const category = await prisma.category.findFirst({ where: { id: fields.category_id, is_active: true }, select: { id: true } });
@@ -948,14 +992,14 @@ export async function createTicket(sub: string, body: RequestTicketCreateDTO, fi
             // One read after the writes, so the answer lists the files of this request (D09).
             return tx.ticket.findUniqueOrThrow({ where: { number: ticket.number }, select: DETAIL_SELECT });
         }, TX_OPTIONS);
-        return { ...toTicketDetail(created, "requester"), replayed: false };
+        return { ...detailOf(created, session, person.id), replayed: false };
     } catch (error) {
         // The write did not commit: the objects of this request must go, whatever the cause (AB12, AB5).
         await discardObjects(stored.map((file) => file.object_key));
         // A parallel request with the same key won. Postgres cannot continue a transaction after P2002, so the
         // catch runs outside it. Read the winner, compare the hash, and answer 200 or 409 as in the fast path.
         if (!isPrismaUniqueErrorOn(error, "idempotency_key")) throw error;
-        const winner = await findReplay(person.id, key, hash);
+        const winner = await findReplay(person.id, key, hash, session);
         if (!winner) throw error;
         return winner;
     }
