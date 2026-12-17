@@ -61,6 +61,32 @@ describe("env defaults", () => {
         expect(err).toContain("REDIS_DB");
     });
 
+    // A host without NODE_ENV must not run with the development bypasses (origin guard, CORS, limiter blocking, cookie flags).
+    // envalid applies `devDefault` only when NODE_ENV is set, so the two production-required values are given: only NODE_ENV is missing.
+    const PRODUCTION_REQUIRED = { DEPLOYMENT_STAGE: "production", ERP_OIDC_CLIENT_SECRET: "secret" };
+
+    test("the start fails without NODE_ENV instead of falling back to development", async () => {
+        const { NODE_ENV: _omitted, ...withoutNodeEnv } = BASE_ENV;
+        const script = `await import(${JSON.stringify(envModule)}); console.log("started");`;
+
+        const { code, out, err } = await runChild(script, { ...withoutNodeEnv, ...PRODUCTION_REQUIRED, REDIS_DB: "3" });
+
+        expect(code).not.toBe(0);
+        expect(out).not.toBe("started");
+        expect(err).toContain("NODE_ENV");
+    });
+
+    for (const value of ["", "staging", "Production"]) {
+        test(`the start fails for NODE_ENV=${JSON.stringify(value)}`, async () => {
+            const script = `await import(${JSON.stringify(envModule)}); console.log("started");`;
+
+            const { code, err } = await runChild(script, { ...BASE_ENV, ...PRODUCTION_REQUIRED, NODE_ENV: value, REDIS_DB: "3" });
+
+            expect(code).not.toBe(0);
+            expect(err).toContain("NODE_ENV");
+        });
+    }
+
     for (const value of ["", "-1", "1.5", "0 # comment"]) {
         test(`the start fails for REDIS_DB=${JSON.stringify(value)}`, async () => {
             const script = `await import(${JSON.stringify(envModule)}); console.log("started");`;

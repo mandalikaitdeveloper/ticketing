@@ -46,7 +46,9 @@ const optionalInstant = makeValidator<string>((input) => {
 });
 
 const _env = cleanEnv(process.env, {
-    NODE_ENV: str({ choices: ["development", "test", "production"], default: "development" }),
+    // No default: a missing value must stop the start. A default of `development` turned off the origin guard,
+    // opened CORS, and relaxed the limiter and cookie flags on a host that forgot the variable (FRM Rev.01 decision 7).
+    NODE_ENV: str({ choices: ["development", "test", "production"] }),
     APP_NAME: str({ default: "Ticketing" }),
     BASE_URL: url({ default: "http://localhost" }),
     PORT: port({ default: 4000 }),
