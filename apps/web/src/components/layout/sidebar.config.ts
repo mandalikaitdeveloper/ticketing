@@ -2,11 +2,32 @@ import {
   Home,
   History,
   PlugZap,
+  Building2,
+  Ticket,
+  ClipboardList,
+  ListChecks,
+  Timer,
+  LayoutDashboard,
+  CalendarDays,
+  Tags,
   type LucideIcon,
 } from "lucide-react";
+import type { ResponseTicketCountersDTO } from "@ticketing/shared/ticket/summary/summary.schema";
 import { PERMISSIONS, type PermissionKey } from "@/shared/permissions";
 
+/** Key of a menu counter in the answer of `GET /api/app/tickets/counters`. */
+export type SidebarCounterKey = Exclude<keyof ResponseTicketCountersDTO, "generated_at">;
+
+/** Keys that let a person see at least one counter entry. No key, no counter request. */
+export const COUNTER_PERMISSIONS: PermissionKey[] = [
+  PERMISSIONS.ticketing.ticketReadOwn,
+  PERMISSIONS.ticketing.ticketReadAssigned,
+  PERMISSIONS.ticketing.ticketReadAll,
+];
+
 export type SidebarItemConfig = {
+  /** Counter shown as a badge on this entry. A null counter shows nothing (ADR 0022 decision 2). */
+  counter?: SidebarCounterKey;
   title?: string;
   /** Search aliases inherited by descendant destinations. */
   keywords?: readonly string[];
@@ -16,6 +37,8 @@ export type SidebarItemConfig = {
   icon?: LucideIcon;
   /** Extra path prefixes that also mark this item active (e.g. sibling tabs). */
   match?: string[];
+  /** Path prefixes owned by another entry. The item is not active there, even below its own `url`. */
+  except?: string[];
   /**
    * Required when `url` redirects to another path (L060): the item is also active on
    * `path` when `search` accepts the URL search. `sidebar.redirect-active.test.ts` checks it.
@@ -45,7 +68,22 @@ export type SidebarGroupConfig = {
  */
 export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
   {
-    items: [{ title: "Dashboard", url: "/", icon: Home }],
+    items: [
+      { title: "Dashboard", url: "/", icon: Home },
+      {
+        title: "Tiket Saya",
+        url: "/ticket",
+        icon: Ticket,
+        perm: PERMISSIONS.ticketing.ticketReadOwn,
+        counter: "my_tickets",
+        // Sibling destinations under /ticket belong to their own entries; /ticket/<number> and /ticket/new stay here.
+        except: ["/ticket/assignment", "/ticket/dashboard", "/ticket/worklist", "/ticket/target-default"],
+      },
+      { title: "Antrean Saya", url: "/ticket/worklist", icon: ListChecks, perm: PERMISSIONS.ticketing.ticketReadAssigned, counter: "worklist" },
+      { title: "Penugasan Tiket", url: "/ticket/assignment", icon: ClipboardList, perm: PERMISSIONS.ticketing.ticketReadAll, counter: "assignment_queue" },
+      { title: "Kalender IT", url: "/it-calendar", icon: CalendarDays, perm: PERMISSIONS.ticketing.calendarRead },
+      { title: "Dasbor IT", url: "/ticket/dashboard", icon: LayoutDashboard, perm: PERMISSIONS.ticketing.dashboardRead },
+    ],
   },
   {
     label: "Administrasi",
@@ -62,6 +100,20 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
         icon: History,
         perm: PERMISSIONS.ticketing.activityLogRead,
       },
+    ],
+  },
+  {
+    label: "Pengaturan",
+    items: [
+      {
+        title: "Departemen",
+        url: "/department",
+        icon: Building2,
+        perm: PERMISSIONS.ticketing.departmentRead,
+      },
+      { title: "Target Bawaan", url: "/ticket/target-default", icon: Timer, perm: PERMISSIONS.ticketing.targetDefaultRead },
+      { title: "Hari Libur", url: "/holiday", icon: CalendarDays, perm: PERMISSIONS.ticketing.holidayRead },
+      { title: "Kategori", url: "/category", icon: Tags, perm: PERMISSIONS.ticketing.categoryManage },
     ],
   },
 ];
@@ -82,6 +134,7 @@ export function isActiveOnTarget(item: SidebarItemConfig, pathname: string, sear
 export function isSidebarLeafActive(item: SidebarItemConfig, pathname: string, search: unknown): boolean {
   if (!item.url) return false;
   if (isActiveOnTarget(item, pathname, search)) return true;
+  if (item.except?.some((path) => isPathActive(pathname, path))) return false;
   return (
     isPathActive(pathname, item.url) ||
     (item.match?.some((m) => isPathActive(pathname, m)) ?? false)

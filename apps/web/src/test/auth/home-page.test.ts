@@ -8,10 +8,10 @@ const K = PERMISSIONS.ticketing;
 describe("homeFor", () => {
   it("sends a person with ticket:read-all to Penugasan tiket, before every other key", () => {
     const home = homeFor([K.ticketReadOwn, K.ticketReadAssigned, K.ticketReadAll]);
-    expect(home).toEqual({ kind: "assignments", path: "/ticket/assignments" });
+    expect(home).toEqual({ kind: "assignments", path: "/ticket/assignment" });
   });
 
-  it("sends a person with ticket:read-assigned (no read-all) to Antrean saya", () => {
+  it("sends a person with ticket:read-assigned (no read-all) to Antrean saya (AC70)", () => {
     expect(homeFor([K.ticketReadOwn, K.ticketReadAssigned])).toEqual({ kind: "worklist", path: "/ticket/worklist" });
   });
 

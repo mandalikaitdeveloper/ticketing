@@ -35,23 +35,114 @@ function labelsOf(groups: SidebarGroupConfig[]): Array<string | undefined> {
     return groups.map((group) => group.label);
 }
 
-const ALL_TITLES = ["Dashboard", "Integrasi API", "Log Aktivitas"];
-const ALL_URLS = ["/", "/integration-client", "/activity-log"];
+const ALL_TITLES = [
+    "Dashboard", "Tiket Saya", "Antrean Saya", "Penugasan Tiket", "Kalender IT", "Dasbor IT",
+    "Integrasi API", "Log Aktivitas", "Departemen", "Target Bawaan", "Hari Libur", "Kategori",
+];
+const ALL_URLS = [
+    "/", "/ticket", "/ticket/worklist", "/ticket/assignment", "/it-calendar", "/ticket/dashboard",
+    "/integration-client", "/activity-log", "/department", "/ticket/target-default", "/holiday", "/category",
+];
 
 describe("sidebar tree", () => {
-    it("holds Dashboard, Integrasi API, and Log Aktivitas (ADR 0011 item 5)", () => {
+    it("holds the ticket, calendar, administration, and settings destinations in one order", () => {
         expect(titlesOf(SIDEBAR_GROUPS)).toEqual(ALL_TITLES);
     });
 
+    it("has one Pengaturan group: Departemen, Target Bawaan, Hari Libur, Kategori", () => {
+        const settings = SIDEBAR_GROUPS.filter((group) => group.label === "Pengaturan");
+        expect(settings).toHaveLength(1);
+        expect(titlesOf(settings)).toEqual(["Departemen", "Target Bawaan", "Hari Libur", "Kategori"]);
+    });
+
     it("has no Data master group: the catalog screens of the DRP foundation are removed (plan AC6)", () => {
-        expect(labelsOf(SIDEBAR_GROUPS)).toEqual([undefined, "Administrasi"]);
+        expect(labelsOf(SIDEBAR_GROUPS)).toEqual([undefined, "Administrasi", "Pengaturan"]);
         expect(SIDEBAR_GROUPS.some((group) => group.label === "Data master")).toBe(false);
     });
 
-    it("shows every destination for a session with every registry key", () => {
+    it("shows every destination to a person who holds every key", () => {
         const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom(getAllPermissionKeys()));
         expect(titlesOf(groups)).toEqual(ALL_TITLES);
-        expect(groups.flatMap((group) => group.items).map((item) => item.url)).toEqual(ALL_URLS);
+    });
+
+    it("AC40: shows Kalender IT for calendar:read, whatever other key the person holds", () => {
+        const requester = [PERMISSIONS.ticketing.calendarRead, PERMISSIONS.ticketing.ticketReadOwn];
+        const staff = [PERMISSIONS.ticketing.calendarRead, PERMISSIONS.ticketing.ticketReadAssigned];
+        const admin = [PERMISSIONS.ticketing.calendarRead, PERMISSIONS.ticketing.ticketReadAll];
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom(requester)))).toEqual(["Dashboard", "Tiket Saya", "Kalender IT"]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom(staff)))).toEqual(["Dashboard", "Antrean Saya", "Kalender IT"]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom(admin)))).toEqual(["Dashboard", "Penugasan Tiket", "Kalender IT"]);
+    });
+
+    it("AC40: hides Kalender IT for a person without calendar:read", () => {
+        const noKey = canFrom([PERMISSIONS.ticketing.ticketReadOwn, PERMISSIONS.ticketing.categoryRead]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, noKey))).toEqual(["Dashboard", "Tiket Saya"]);
+    });
+
+    it("shows Hari Libur for holiday:read and Kategori for category:manage, each alone", () => {
+        const holiday = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.holidayRead]));
+        expect(titlesOf(holiday)).toEqual(["Dashboard", "Hari Libur"]);
+        expect(labelsOf(holiday)).toEqual([undefined, "Pengaturan"]);
+        const category = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.categoryManage]));
+        expect(titlesOf(category)).toEqual(["Dashboard", "Kategori"]);
+    });
+
+    it("keeps Kategori hidden for category:read alone", () => {
+        const can = canFrom([PERMISSIONS.ticketing.categoryRead]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dashboard"]);
+    });
+
+    it("shows Antrean Saya for ticket:read-assigned only, and reads the key, not a role (AC70)", () => {
+        const can = canFrom([PERMISSIONS.ticketing.ticketReadAssigned]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dashboard", "Antrean Saya"]);
+        const withoutKey = canFrom([PERMISSIONS.ticketing.ticketWork, PERMISSIONS.ticketing.ticketReadOwn, PERMISSIONS.ticketing.ticketCloseAssigned]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, withoutKey))).toEqual(["Dashboard", "Tiket Saya"]);
+    });
+
+    it("shows Dasbor IT for dashboard:read only, after Penugasan Tiket (AC1, AC2)", () => {
+        const can = canFrom([PERMISSIONS.ticketing.dashboardRead]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dashboard", "Dasbor IT"]);
+        const both = canFrom([PERMISSIONS.ticketing.dashboardRead, PERMISSIONS.ticketing.ticketReadAll]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, both))).toEqual(["Dashboard", "Penugasan Tiket", "Dasbor IT"]);
+    });
+
+    it("names one counter on each entry that has one, and none on Dasbor IT (BR1)", () => {
+        const counters = Object.fromEntries(
+            SIDEBAR_GROUPS.flatMap((group) => group.items).filter((item) => item.title).map((item) => [item.title, item.counter]),
+        );
+        expect(counters["Tiket Saya"]).toBe("my_tickets");
+        expect(counters["Antrean Saya"]).toBe("worklist");
+        expect(counters["Penugasan Tiket"]).toBe("assignment_queue");
+        expect(counters["Dasbor IT"]).toBeUndefined();
+    });
+
+    it("shows Tiket Saya for ticket:read-own only", () => {
+        const can = canFrom([PERMISSIONS.ticketing.ticketReadOwn]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dashboard", "Tiket Saya"]);
+    });
+
+    it("shows Penugasan Tiket for ticket:read-all only", () => {
+        const can = canFrom([PERMISSIONS.ticketing.ticketReadAll]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dashboard", "Penugasan Tiket"]);
+    });
+
+    it.each([
+        PERMISSIONS.ticketing.ticketCreate, PERMISSIONS.ticketing.ticketWork, PERMISSIONS.ticketing.ticketCloseAssigned,
+    ])("hides every ticket and settings destination for %s", (permission) => {
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([permission])))).toEqual(["Dashboard"]);
+    });
+
+    it("shows Departemen for department:read and Target Bawaan for target-default:read", () => {
+        const department = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.departmentRead]));
+        expect(titlesOf(department)).toEqual(["Dashboard", "Departemen"]);
+        const target = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.targetDefaultRead]));
+        expect(titlesOf(target)).toEqual(["Dashboard", "Target Bawaan"]);
+        expect(labelsOf(target)).toEqual([undefined, "Pengaturan"]);
+    });
+
+    it("does not show Departemen for department:manage alone", () => {
+        const can = canFrom([PERMISSIONS.ticketing.departmentManage]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dashboard"]);
     });
 
     it("shows every destination for an is_system account (BR8)", () => {

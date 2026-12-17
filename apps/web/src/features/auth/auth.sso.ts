@@ -75,6 +75,21 @@ export function clearSsoAttempts(): void {
 }
 
 let leaving = false;
+let endingSession = false;
+
+/**
+ * Call it when the user starts the logout. Until the browser follows the end-session URL, a 401 of another
+ * request (a poll in flight) must not start the SSO login: that navigation races the end-session POST and
+ * can end at the ERP login instead of the signed-out page (F8).
+ */
+export function beginEndSession(): void {
+  endingSession = true;
+}
+
+/** The logout failed and the user stays signed in: allow the SSO login again. */
+export function cancelEndSession(): void {
+  endingSession = false;
+}
 
 /**
  * SSO login without a user click (no session, or the session expired). After 2 attempts in 30 s
@@ -84,7 +99,7 @@ let leaving = false;
  * several times and count as one attempt.
  */
 export function autoSsoLogin(returnTo?: string | null): void {
-  if (leaving) return;
+  if (leaving || endingSession) return;
   leaving = true;
   const now = Date.now();
   const attempts = readAttempts(now);

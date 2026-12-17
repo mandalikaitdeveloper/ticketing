@@ -25,6 +25,9 @@ export function usePageTitle(title: string) {
     const { setTitle } = useContext(PageTitleContext);
     useEffect(() => {
         setTitle(title);
+        // A page that closes drops its title. The next page sets its own; a page that sets none shows the brand,
+        // not the title of the page before (stale breadcrumb, F5).
+        return () => setTitle(brand.name);
     }, [title, setTitle]);
 }
 

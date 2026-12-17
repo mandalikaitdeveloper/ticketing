@@ -291,7 +291,7 @@ describe("DataTable flexible pins", () => {
         fireEvent.click(await screen.findByRole("button", { name: "Reset ke Default" }));
         fireEvent.keyDown(screen.getByRole("dialog", { name: "Pengaturan kolom" }), { key: "Escape" });
         expect(screen.getByRole("cell", { name: "FG001" }).dataset.pinSide).toBeUndefined();
-        expect(screen.getByRole("checkbox", { name: "Select row" }).closest("td")?.dataset.pinSide).toBe("start");
+        expect(screen.getByRole("checkbox", { name: "Pilih baris" }).closest("td")?.dataset.pinSide).toBe("start");
         expect(JSON.parse(localStorage.getItem("pin-grid-pinning")!)).toEqual({ start: [], end: [] });
     });
     test("two start pins include selection width and hidden pins stop contributing", async () => {

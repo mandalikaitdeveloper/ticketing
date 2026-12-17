@@ -16,13 +16,13 @@ flowchart LR
   sum -->|"Tutup"| cal
 ```
 
-Entry point: the menu item "Kalender IT" for the Requester, the IT Staff, and the IT Admin (BR20). The calendar is not a home page (FRM §XVI).
+Entry point: the menu item "Kalender IT" for the Requester, the IT Staff, and the IT Admin (BR20). The entry shows for a person who holds `ticketing:calendar:read`; the three presets hold it (`docs/modules/rbac/ui.md` → Menu, `apps/web/src/components/layout/sidebar.config.ts`). The calendar is not a home page (FRM §XVI).
 
 ## Screens
 
 | Screen (README name) | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|---|
-| Kalender IT | `/it-calendar` (`app/(application)/it-calendar/index.tsx`) | See the IT work of a month or a week | `calendar:read` | none (read only) | planned |
+| Kalender IT | `/it-calendar` (`app/(application)/it-calendar/index.tsx`) | See the IT work of a month or a week | `ticketing:calendar:read` (`requirePermission` in the route, `perm` of the menu entry) | none (read only) | implemented |
 | summary dialog | on `/it-calendar` | The fields of one bar, and "Buka Tiket" | same | Buka Tiket (navigation only, when `can_open`) | planned |
 | day dialog | on `/it-calendar` | Every bar of one day of the month view | same | none | planned |
 | create ticket (S2) | `/ticket/new` | Changed: the helper text under "Judul" (BR19). Delta row 1 of the README | S2 | S2 | planned (S2 screen) |
@@ -80,7 +80,7 @@ Floorplan: dialog (DS-F04: no form, one group). One dialog on every size; full s
 Printer gudang
 Dijadwalkan | 11–15 Jan 2027
 Gudang | Rani Pratama
-TKT-1 | Sedang | Lewat Target
+Tiket: TKT-1 | Sedang | Lewat Target
 Tutup @muted | Buka Tiket @primary
 ```
 
@@ -91,8 +91,8 @@ Tutup @muted | Buka Tiket @primary
 | Tanggal | `start_date` to `end_date`, for example "11–15 Jan 2027", or one date when both are equal | – | any role | AC6 to AC14 |
 | Departemen | `department.display_name`, else `department.slug`, else "Tanpa departemen" | – | any role | AC22 |
 | Staf IT | `assignee.name` | – | any role | AC33, AC44 |
-| Nomor, Prioritas, Lewat Target | `detail.number` as `TKT-<number>`, `detail.priority`, and the "Lewat Target" badge when `detail.is_overdue`. The whole row is absent when `detail` is null | – | the Requester of the ticket, IT Staff, IT Admin (server decides) | AC18 to AC20 |
-| Buka Tiket (primary) | – | → `/ticket/$number`; shows only when `can_open` is true | server decides (BR10) | AC23, AC24 |
+| Tiket (row label) | `detail.number` as `TKT-<number>`, `detail.priority`, and the "Lewat Target" badge when `detail.is_overdue`. The whole row is absent when `detail` is null | – | the Requester of the ticket, IT Staff, IT Admin (server decides) | AC18 to AC20 |
+| Buka Tiket (primary) | – | → `/ticket/$number` by router navigation (the router `Link`, no page reload); shows only when `can_open` is true and `detail` is present | server decides (BR10) | AC23, AC24 |
 | Tutup | – | closes the dialog; focus returns to the bar | any role | AC35 |
 
 ### Day dialog

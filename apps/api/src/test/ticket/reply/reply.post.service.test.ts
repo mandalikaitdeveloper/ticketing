@@ -453,6 +453,48 @@ describe("postReply: the order inside the lock (N10, AC20)", () => {
         expect(fake.objects.size).toBe(0);
         expect(await repliesOf(ticket.number)).toHaveLength(1);
     });
+
+    test("AC16: a lost race with the same key and another payload gives 409 IDEMPOTENCY_CONFLICT, and the objects it uploaded go", async () => {
+        const ticket = await insertTicket(rina, category);
+        const winner = input(1, { body: "Teks pemenang" });
+        const winnerHash = replyRequestHash(ticket.number, winner.body, []);
+
+        const outcome = await waitOnLock(
+            ticket.number,
+            async (other) => {
+                await other.query(
+                    `INSERT INTO ticket_replies (id, ticket_number, sender_id, sender_role, body, version, idempotency_key, request_hash)
+                     VALUES ($1, $2, $3, 'requester', $4, 2, $5, $6)`,
+                    [crypto.randomUUID(), ticket.number, rina.person.id, winner.body, winner.idempotency_key, winnerHash],
+                );
+                await other.query("UPDATE tickets SET version = 2 WHERE number = $1", [ticket.number]);
+            },
+            () => postReply(rina.sub, ticket.number, { ...winner, body: "Teks lain" }, [upload("a.png", pngBytes())]),
+        );
+
+        expect(outcome).toMatchObject({ error: { statusCode: 409, code: "IDEMPOTENCY_CONFLICT" } });
+        expect(fake.puts).toHaveLength(1);
+        expect(fake.objects.size).toBe(0);
+        const rows = await repliesOf(ticket.number);
+        expect(rows).toHaveLength(1);
+        expect(rows[0]?.body).toBe("Teks pemenang");
+    });
+
+    test("AC16: two parallel posts with the same key and two payloads leave one reply, one 409 IDEMPOTENCY_CONFLICT, and the objects of the winner only", async () => {
+        const ticket = await insertTicket(rina, category);
+        const key = crypto.randomUUID();
+
+        const results = await Promise.all([
+            refused(postReply(rina.sub, ticket.number, input(1, { body: "Teks A", idempotency_key: key }), [upload("a.png", pngBytes())])),
+            refused(postReply(rina.sub, ticket.number, input(1, { body: "Teks B", idempotency_key: key }), [upload("b.png", pngBytes(90))])),
+        ]);
+
+        const failures = results.filter((result) => result !== null);
+        expect(failures).toHaveLength(1);
+        expect(failures[0]).toMatchObject({ statusCode: 409, code: "IDEMPOTENCY_CONFLICT" });
+        expect(await repliesOf(ticket.number)).toHaveLength(1);
+        expect(fake.objects.size).toBe(1);
+    });
 });
 
 describe("postReply: failure paths (AB12, AB13)", () => {

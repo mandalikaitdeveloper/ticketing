@@ -117,6 +117,22 @@ describe("GET /api/auth/sso/callback", () => {
         expect(await prisma.person.findFirstOrThrow({ where: { sub: "acc-1" } })).toMatchObject({ name: "DevX" });
     });
 
+    // L202: the display claims also lose C1 controls and bidi controls (browser QA r2, item 3).
+    test("strips C1 and bidi controls from the display claims", async () => {
+        const { res } = await loginWith({ claims: { name: "De\u0085v‮X⁦", erp_division: "i\u0085t‏", erp_position: "le‪ad⁩", app_permissions: ["ticketing:ticket:create"] } });
+
+        expect(res.status).toBe(302);
+        expect(await prisma.ssoSession.findFirstOrThrow()).toMatchObject({ name: "DevX", division: "it", position: "lead" });
+        expect(await prisma.person.findFirstOrThrow({ where: { sub: "acc-1" } })).toMatchObject({ name: "DevX" });
+    });
+
+    test("a division or position of C1 and bidi controls only becomes null", async () => {
+        const { res } = await loginWith({ claims: { erp_division: "\u0085‮", erp_position: "⁦\u009f" } });
+
+        expect(res.status).toBe(302);
+        expect(await prisma.ssoSession.findFirstOrThrow()).toMatchObject({ division: null, position: null });
+    });
+
     test("a division or position of control characters only becomes null", async () => {
         const { res } = await loginWith({ claims: { erp_division: "\u0000", erp_position: "\n\u0000" } });
 
@@ -309,7 +325,10 @@ describe("GET /api/auth/sso/callback", () => {
             ["a NUL in the email", (nonce) => ({ nonce, claims: { email: "de\u0000v@erp.local" } })],
             ["a control character in the sub", (nonce) => ({ nonce, sub: "acc\n1" })],
             ["a NUL in the sid", (nonce) => ({ nonce, sid: "sid\u00001" })],
-            ["a name of control characters only", (nonce) => ({ nonce, claims: { name: "\u0000\n" } })],
+            ["a C1 control in the email", (nonce) => ({ nonce, claims: { email: "de\u0085v@erp.local" } })],
+            ["a bidi control in the sub", (nonce) => ({ nonce, sub: "acc‮1" })],
+            ["a name of C1 and bidi controls only", (nonce) => ({ nonce, claims: { name: "\u0085‮" } })],
+            ["a name of control characters only",(nonce) => ({ nonce, claims: { name: "\u0000\n" } })],
         ];
         for (const [name, build] of idTokenCases) {
             test(`ID token with ${name}`, async () => {

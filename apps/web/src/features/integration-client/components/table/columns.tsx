@@ -10,7 +10,7 @@ import { INTEGRATION_CLIENT_STATUS_LABELS, INTEGRATION_SCOPE_LABELS } from "../.
 
 export const pill = "rounded-full border px-2 py-0.5 text-[9px] font-black uppercase tracking-widest";
 
-export const lastUsedLabel = (value: Date | null): string =>
+export const lastUsedLabel = (value: Date | string | null): string =>
     value ? formatDistanceToNow(value, { addSuffix: true, locale: localeId }) : "Belum pernah";
 
 export const IntegrationClientColumns = (): DataTableColumnDef<ResponseIntegrationClientDTO>[] => [

@@ -1,16 +1,16 @@
 import { z } from "zod";
-import { zDate, zQueryBool, zQueryNumber } from "../../lib/boundary.js";
-import { rejectUnknownKey } from "../../lib/list-query.js";
+import { zDate, zQueryBool } from "../../lib/boundary.js";
+import { queryPage, querySearch, queryTake, rejectUnknownKey } from "../../lib/list-query.js";
 
 // Read-only directory. The login writes a person (BR4), so the contract has no request schema.
 export const QueryPersonSchema = z.strictObject(
   {
-    search: z.string().trim().max(100, "Pencarian maksimal 100 karakter").optional(),
-    department: z.string().trim().min(1).max(100, "Slug departemen maksimal 100 karakter").optional(),
+    search: querySearch.optional(),
+    department: z.string({ message: "Slug departemen harus berupa teks" }).trim().min(1, "Slug departemen wajib diisi").max(100, "Slug departemen maksimal 100 karakter").optional(),
     // true: persons that held `ticketing:ticket:work` at the last login (BR7, rbac BR10). The name stays.
     it_staff: zQueryBool.default(false),
-    page: zQueryNumber.pipe(z.number().int().min(1)).default(1),
-    take: zQueryNumber.pipe(z.number().int().min(1).max(100)).default(20),
+    page: queryPage.default(1),
+    take: queryTake(100).default(20),
   },
   { error: rejectUnknownKey },
 );

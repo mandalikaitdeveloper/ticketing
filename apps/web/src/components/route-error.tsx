@@ -1,4 +1,5 @@
-import { Link } from "@tanstack/react-router";
+import { Link, SearchParamError } from "@tanstack/react-router";
+import { ZodError } from "zod";
 import { ApiClientError } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { ShieldX, AlertTriangle, RefreshCw } from "lucide-react";
@@ -11,10 +12,21 @@ function cleanErrorMessage(raw: string): string {
     return stripped || "Terjadi kesalahan tak terduga.";
 }
 
+const INVALID_URL_MESSAGE = "Alamat halaman tidak valid. Periksa tautan lalu coba lagi.";
+
+// A bad search or path param reaches here as a SearchParamError, a ZodError, or an Error whose cause is a ZodError.
+// Its message is validation JSON with internal field names: never show it (DESIGN message pattern).
+function isValidationError(error: unknown): boolean {
+    return error instanceof SearchParamError || error instanceof ZodError
+        || (error instanceof Error && error.cause instanceof ZodError);
+}
+
 // 403 dari apiFetch = ApiClientError.status — bedakan "no access" dari error generik
 export function RouteError({ error, reset }: { error: unknown; reset?: () => void }) {
     const forbidden = error instanceof ApiClientError && error.status === 403;
-    const message = error instanceof Error ? cleanErrorMessage(error.message) : "Terjadi kesalahan tak terduga.";
+    const message = isValidationError(error)
+        ? INVALID_URL_MESSAGE
+        : error instanceof Error ? cleanErrorMessage(error.message) : "Terjadi kesalahan tak terduga.";
 
     return (
         <div className="flex flex-col items-center justify-center gap-4 py-20 text-center">

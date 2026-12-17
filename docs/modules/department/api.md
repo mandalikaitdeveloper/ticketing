@@ -70,7 +70,7 @@ logout change the directory, and their routes keep their contract (`docs/modules
 | 401 | `UNAUTHORIZED` | no session, a token that no longer maps to an active session | planned |
 | 403 | `FORBIDDEN` | the person is not `is_system` and lacks the key of the route (`department:read`, `department:manage`, or `person:read`), or has no key at all (AC6, AC25, AC30, AB2, AB3) | implemented |
 | 404 | `NOT_FOUND` | `PATCH /departments/:slug` with an unknown slug | planned |
-| 422 | `VALIDATION_ERROR` | blank or over-long `display_name` (AC14); an unknown body or query key (AB1); a bad `page` or `take` | planned |
+| 422 | `VALIDATION_ERROR` | blank or over-long `display_name` (AC14); a control character in `display_name` or the `slug` path (one-line field, L202); an unknown body or query key (AB1); a bad `page` or `take` | planned |
 
 `PATCH` accepts a body with `display_name` only. A role, a key list, a division, or a department
 sent by a client is a 422, not an ignored field (AB1). The role and the division come from the

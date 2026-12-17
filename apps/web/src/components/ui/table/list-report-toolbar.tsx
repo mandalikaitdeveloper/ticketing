@@ -27,7 +27,7 @@ export function ListReportToolbar({
     allReports, manageData, trashAction, showTableTools = true, isFetching, onClearSelection, onRefresh,
 }: Props) {
     return (
-        <div role="group" aria-label={`Toolbar Daftar ${entityLabel}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
+        <div role="group" aria-label={`Bilah alat daftar ${entityLabel}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-2">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
                 <h2 className="text-sm font-semibold text-foreground">
                     {title}
@@ -70,7 +70,7 @@ export function ListReportToolbar({
                                     <RefreshCw aria-hidden="true" className={cn("size-4", isFetching && "motion-safe:animate-spin")} />
                                 </Button>
                             </TooltipTrigger>
-                            <TooltipContent>Muat ulang {entityLabel.toLowerCase()}</TooltipContent>
+                            <TooltipContent>Muat Ulang {entityLabel.toLowerCase()}</TooltipContent>
                         </Tooltip>
                         {columnSettings}
                         <Popover>

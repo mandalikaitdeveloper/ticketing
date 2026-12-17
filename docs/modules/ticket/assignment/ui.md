@@ -10,21 +10,21 @@ The user answered the design choices D1 to D4 (README → Clarifications).
 
 ## Screen flow
 
-The IT Admin enters through the menu entry "Penugasan Tiket". The home page `/` also leads there: after the login the IT Admin lands on `/ticket/assignment`. An `is_system` account uses the same menu entry, because `ticket:read-all` is not an actor key. Without a ticket key its home page is Dashboard ([rbac/ui.md](../../rbac/ui.md) → Home page by keys). The IT Staff and the Requester have no entry and get 403 on a typed URL. The Requester keeps the S2 screens.
+A person who holds `ticketing:ticket:read-all` (the IT Admin preset) enters through the menu entry "Penugasan Tiket". The home page `/` also leads there: after the login that person lands on `/ticket/assignment`. An `is_system` account passes the non-actor keys of these screens and uses the same entries (BR8). Without a ticket key, its home page is the greeting page (`docs/modules/navigation.md` → Home page). The IT Staff and the Requester have no entry and get 403 on a typed URL. The Requester keeps the S2 screens.
 
 ```mermaid
 flowchart LR
   home["/ home of the IT Admin"] -->|"redirect"| queue["/ticket/assignment Penugasan Tiket"]
   menu["menu: Penugasan Tiket"] --> queue
   queue -->|"row"| detail["/ticket/$number Detail Tiket"]
-  queue -->|"row menu: Tugaskan"| assign{{"Tugaskan TKT-n"}}
-  queue -->|"row menu: Alihkan"| reassign{{"Alihkan TKT-n"}}
-  queue -->|"row menu: Tolak Tiket"| reject{{"Tolak tiket TKT-n?"}}
+  queue -->|"row menu: Tugaskan"| assign{{"Tugaskan Tiket TKT-n"}}
+  queue -->|"row menu: Alihkan"| reassign{{"Alihkan Tiket TKT-n"}}
+  queue -->|"row menu: Tolak Tiket"| reject{{"Tolak Tiket TKT-n?"}}
   detail -->|"Tugaskan"| assign
   detail -->|"Alihkan"| reassign
   detail -->|"Tolak Tiket"| reject
   detail -->|"Ubah Jenis dan Kategori"| classify{{"Ubah Jenis dan Kategori"}}
-  detail -->|"Ubah Prioritas dan Target"| prioritize{{"Ubah Prioritas dan Target"}}
+  detail -->|"Ubah Prioritas dan Target"| prioritize{{"Ubah Prioritas dan Target TKT-n"}}
   settingsmenu["menu: Pengaturan → Target Bawaan"] --> settings["/ticket/target-default Target Bawaan"]
 ```
 
@@ -123,9 +123,9 @@ Riwayat @table
 | Ubah Prioritas dan Target (header) | – | → edit priority dialog. Shown only when `allowed_actions` holds `change_priority` | IT Admin | AC40, AC43 |
 | Tolak Tiket (header, destructive) | – | → reject dialog. Shown only when `allowed_actions` holds `reject` | IT Admin | AC30, AC31 |
 | Next-actor message (`Alert`) | from `status` and `assignee`: "Menunggu ditinjau tim IT." for `new` with no assignee. "Ditugaskan ke <nama staf>. Menunggu pekerjaan dimulai." for `new` with an assignee. "Tiket ditolak. Tidak ada tindakan lanjutan." for `rejected`. The text for `cancelled` is that of S2 | – | Requester, IT Admin | AC60, AC61, AC34 |
-| Key facts, group "Penanganan" (new; takes Prioritas and Target out of the group "Tiket", which then holds three pairs) | `priority` ("Belum ditetapkan" when empty), `target_at` ("–" when empty), `assignee` (`name`, or "Belum ditugaskan") | – | Requester, IT Admin | AC14, AC59, AC61 |
+| Key facts, group "Penanganan" (new; takes Prioritas and Target out of the group "Informasi Tiket", which then holds three pairs) | `priority` ("Belum ditetapkan" when empty), `target_at` ("–" when empty), `assignee` (`name`, or "Belum ditugaskan") | – | Requester, IT Admin | AC14, AC59, AC61 |
 | Alasan Penolakan section | `reject_reason` as plain text, line breaks kept, above the Deskripsi section. Shown only when the status is `rejected` | – | Requester, IT Admin | AC30, AC34, AC63, AC67 |
-| Riwayat section (S2 table) | the new row types: "Ditugaskan", "Dialihkan", "Ditolak", "Jenis dan Kategori Diubah", "Prioritas dan Target Diubah". Each row names the `actor` (`name`, the current name) and each changed field with its `before` and `after` value as plain text. A staff value shows the current name. A target shows in Asia/Jakarta | load and page → `GET /api/app/tickets/:number/changes?page&take` | Requester, IT Admin | AC51, AC53, AC63, AC69 |
+| Riwayat section (S2 table) | the new row types: "Ditugaskan", "Dialihkan", "Ditolak", "Jenis dan kategori diubah", "Prioritas dan target diubah" (`TICKET_CHANGE_LABELS`, sentence case, DS-W06). Each row names the `actor` (`name`, the current name) and each changed field with its `before` and `after` value as plain text. A staff value shows the current name. A target shows in Asia/Jakarta | load and page → `GET /api/app/tickets/:number/changes?page&take` | Requester, IT Admin | AC51, AC53, AC63, AC69 |
 
 When `allowed_actions` is empty the header shows no action. The buttons are a UX control: the backend decides (BR1, BR17, BR21). The header holds at most three actions at one time, so no "Lainnya" menu is needed. The page has one primary action at most: "Tugaskan" (DS-B01).
 
@@ -134,11 +134,11 @@ When `allowed_actions` is empty the header shows no action. The buttons are a UX
 Dialog test (`frontend-design`): 3 fields, one group, no line items, and the user stays on the queue or the detail. A dialog fits (DS-F04).
 
 ```wireframe
-Tugaskan TKT-n
+Tugaskan Tiket TKT-n
 Staf IT
 Prioritas
-Target Selesai
-Waktu WIB. Usulan dihitung dari prioritas. Anda bebas mengubahnya. @muted
+Target Selesai (WIB)
+Tanggal Target | Jam Target
 Batal @muted | Tugaskan @primary
 ```
 
@@ -147,21 +147,22 @@ Batal @muted | Tugaskan @primary
 | Title block | `number` as `TKT-<number>`; the `title` of the ticket below it as muted text | – | IT Admin | – |
 | Staf IT (combobox, required) | each option shows `name` and `open_tickets`, as "Rina (2 tiket terbuka)" (the count follows the default of D4). Sends `assignee_id`. The options are the IT Staff list | options → `GET /api/app/persons?it_staff=true&take=100` | IT Admin | AC10, AC15, AC16, AC70 |
 | Prioritas (radio group, required) | Tinggi, Sedang, Rendah. Sends `priority`. A new choice asks for a proposal and replaces the target field with it | proposal → `GET /api/app/tickets/:number/target-suggestion?priority` | IT Admin | AC17, AC20, AC21, AC23, AC24, AC25, AC26, AC28 |
-| Target Selesai (date picker and time field, required) | the proposed `suggested_at`, shown in Asia/Jakarta. The IT Admin changes the date and the time freely. Sends `target_at` as a full timestamp with an offset. A project ticket gets no proposal: the helper text says "Tiket proyek tidak punya usulan. Isi target sendiri." | – | IT Admin | AC11, AC18, AC20, AC21, AC22, AC23, AC24, AC25, AC26 |
+| Target Selesai (WIB) (group with the date picker "Tanggal Target" and the time field "Jam Target", required; the legend says the time zone, so the dialog has no other helper for it) | the proposed `suggested_at`, shown in Asia/Jakarta. The IT Admin changes the date and the time freely. Sends `target_at` as a full timestamp with an offset. A project ticket gets no proposal: the helper text says "Tiket proyek tidak punya usulan. Isi target sendiri." | – | IT Admin | AC11, AC18, AC20, AC21, AC22, AC23, AC24, AC25, AC26 |
 | Tugaskan (primary, footer) | sends `assignee_id`, `priority`, `target_at`, and `version` (the `version` of the ticket that the page read). Busy text "Menugaskan..." | submit → `POST /api/app/tickets/:number/assign` | IT Admin | AC10, AC11, AC50, AC51 |
 | Batal | – | closes the dialog; changes nothing | IT Admin | – |
 
-Focus starts in the Staf IT field. When the proposal cannot load, the target field stays empty and the helper text says "Usulan target tidak dapat dimuat. Isi target sendiri.". The dialog has no unsaved-change guard (DS-O05).
+Focus starts in the Staf IT field. When the proposal cannot load, the target field stays empty and the helper text says "Usulan tidak dapat dimuat. Isi target sendiri.". While it loads, the helper text says "Memuat usulan target...". The dialog has no unsaved-change guard (DS-O05).
 
 ### Reassign dialog
 
 Same dialog test as the assign dialog. The dialog fits.
 
 ```wireframe
-Alihkan TKT-n
+Alihkan Tiket TKT-n
 Staf IT
 Prioritas
-Target Selesai
+Target Selesai (WIB)
+Tanggal Target | Jam Target
 Batal @muted | Alihkan @primary
 ```
 
@@ -179,7 +180,7 @@ Batal @muted | Alihkan @primary
 Confirmation of an action that cannot be undone (DS-M03, DS-W04). The dialog holds one required field.
 
 ```wireframe
-Tolak tiket TKT-n?
+Tolak Tiket TKT-n?
 Alasan
 Pemohon membaca alasan ini. @muted
 Batal @muted | Tolak Tiket @danger
@@ -194,12 +195,13 @@ Batal @muted | Tolak Tiket @danger
 
 ### Edit priority dialog
 
-Name on the screen: "Ubah Prioritas dan Target". It opens only on an assigned ticket (A1, BR13).
+Name on the screen: "Ubah Prioritas dan Target TKT-n". It opens only on an assigned ticket (A1, BR13).
 
 ```wireframe
-Ubah Prioritas dan Target
+Ubah Prioritas dan Target TKT-n
 Prioritas
-Target Selesai
+Target Selesai (WIB)
+Tanggal Target | Jam Target
 Batal @muted | Simpan @primary
 ```
 
@@ -245,9 +247,9 @@ Batal @muted | Simpan @primary
 |---|---|---|---|---|
 | Title block | fixed text "Target Bawaan" and "Dipakai sebagai usulan. Tiket lama tidak berubah." | – | IT Admin | AC27, AC28 |
 | Page data | the three default values, prefilled in the fields | load → `GET /api/app/target-defaults` | IT Admin | AC27 |
-| Tinggi, Sedang, Rendah (number fields, required) | `high_hours`, `medium_hours`, `low_hours`: a whole number of hours from 1 to 720, and the order Tinggi ≤ Sedang ≤ Rendah (BR24). The message of a broken order shows under the field that is too big (Tinggi or Sedang). The unit "jam" sits beside each number | – | IT Admin | AC27, AC29, AC72, AC73 |
+| Tinggi, Sedang, Rendah (number fields, required) | `high_hours`, `medium_hours`, `low_hours`: a whole number of hours from 1 to 720, and the order Tinggi ≤ Sedang ≤ Rendah (BR24). The message of a broken order shows under the field that is too big (Tinggi or Sedang). It comes from the shared schema in the form and from the 422 details of the server. After the first save, a change in any of the three fields revalidates all three. A fix in Rendah then clears the message under Sedang. The unit "jam" sits beside each number | – | IT Admin | AC27, AC29, AC72, AC73 |
 | Simpan (primary, footer) | sends the three values. Busy text "Menyimpan...". The toast says "Target bawaan disimpan" | submit → `PUT /api/app/target-defaults` | IT Admin | AC28, AC29 |
-| Batal | – | puts the saved values back in the fields. No request and no dialog | IT Admin | – |
+| Batal | – | puts the saved values back in the fields. No request and no dialog. Batal and Simpan stay disabled until a value changes (`isDirty`, `target-default/components/index.tsx`) | IT Admin | – |
 
 The next proposal uses the new hours at once. A ticket that has a target keeps it (BR10, AC28).
 
@@ -313,7 +315,7 @@ A switch of the tab drops `status`, `priority`, `assignee_id`, and `page`, and k
 | reject | `reason`, and the hidden `version` | 422 → the field "Alasan"; 409 → the toast and a reload; 404 → the not-found state | planned |
 | edit priority | optional `priority` and `target_at`, and the hidden `version` | 422 → the fields; 409 → the toast and a reload | planned |
 | change type | `type`, `category_id`, and the hidden `version` | 422 → the fields; 409 → the toast and a reload | planned |
-| target default | `high_hours`, `medium_hours`, `low_hours` | 422 → the fields, for example "Isi jam antara 1 dan 720." | planned |
+| target default | `high_hours`, `medium_hours`, `low_hours` | 422 → the fields, for example "Isi jam antara 1 dan 720."; a broken order → "Jam prioritas tinggi tidak boleh lebih besar dari prioritas sedang" under Tinggi and "Jam prioritas sedang tidak boleh lebih besar dari prioritas rendah" under Sedang (BR24) | planned |
 
 Success toasts: "Tiket TKT-<number> ditugaskan", "Tiket TKT-<number> dialihkan", "Tiket TKT-<number> ditolak", "Perubahan disimpan", "Target bawaan disimpan". The detail and the queue show the new values at once. A double click on "Tugaskan" sends one request, because the button stays busy (AC50).
 
@@ -326,7 +328,7 @@ Success toasts: "Tiket TKT-<number> ditugaskan", "Tiket TKT-<number> dialihkan",
 | queue, search or filter finds nothing | – | headline "Tiket tidak ditemukan"; text "Ubah pencarian atau filter." | – | – |
 | ticket detail (IT Admin) | skeleton in the page body | – | headline "Tiket tidak dapat dimuat"; action "Coba lagi" | the standard 403 page |
 | ticket detail, number missing | – | headline "Tiket tidak ditemukan"; text "Periksa nomor tiket atau kembali ke Penugasan Tiket."; action "Penugasan Tiket" (the Requester keeps the S2 text) | – | – |
-| Staf IT options | the field shows "Memuat..." | headline in the list "Tidak ada staf IT" | the field shows "Staf IT tidak dapat dimuat. Coba lagi." and the dialog cannot send | – |
+| Staf IT options | the select shows its spinner | text under the field "Tidak ada staf IT" | text under the field "Staf IT tidak dapat dimuat." with the link button "Coba lagi"; the dialog cannot send | – |
 | assign, reassign, reject, edit priority, change type, settings | the button shows its busy text and stays busy | – | field message or toast (see Forms) | – |
 | settings | skeleton in the form only | – | headline "Target bawaan tidak dapat dimuat"; action "Coba lagi" | the standard 403 page |
 

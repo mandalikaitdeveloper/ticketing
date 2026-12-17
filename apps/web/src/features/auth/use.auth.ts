@@ -9,7 +9,7 @@ import { ME_KEY, meQueries } from "@/features/me/me.queries";
 import { errorAtom } from "@/shared/store";
 import * as authService from "./auth.service";
 import { dedupRefresh } from "./auth.refresh-lock";
-import { autoSsoLogin, clearSsoAttempts, currentReturnTo, goToEndSession } from "./auth.sso";
+import { autoSsoLogin, beginEndSession, cancelEndSession, clearSsoAttempts, currentReturnTo, goToEndSession } from "./auth.sso";
 import {
   clearSessionAtom,
   currentUserAtom,
@@ -44,13 +44,17 @@ export const useActionAuth = () => {
   const logout = useMutation<ResponseLogoutDTO, ApiClientError, void>({
     mutationKey: ["auth.logout"],
     mutationFn: () => authService.logout(),
+    onMutate: () => beginEndSession(),
     onSuccess: ({ end_session_url }) => {
       clearSession();
       qc.removeQueries({ queryKey: [ME_KEY] });
       clearSsoAttempts();
       goToEndSession(end_session_url);
     },
-    onError: () => setErr({ message: "Gagal keluar. Coba lagi." }),
+    onError: () => {
+      cancelEndSession();
+      setErr({ message: "Gagal keluar. Coba lagi." });
+    },
   });
 
   return { refresh, logout };

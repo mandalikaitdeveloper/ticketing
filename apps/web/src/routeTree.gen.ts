@@ -12,11 +12,22 @@ import { Route as rootRouteImport } from './app/__root'
 import { Route as applicationRouteRouteImport } from './app/(application)/route'
 import { Route as applicationIndexRouteImport } from './app/(application)/index'
 import { Route as applicationActivityLogIndexRouteImport } from './app/(application)/activity-log/index'
+import { Route as applicationCategoryIndexRouteImport } from './app/(application)/category/index'
+import { Route as applicationDepartmentIndexRouteImport } from './app/(application)/department/index'
+import { Route as applicationHolidayIndexRouteImport } from './app/(application)/holiday/index'
 import { Route as applicationIntegrationClientIndexRouteImport } from './app/(application)/integration-client/index'
 import { Route as applicationIntegrationClientCodeRouteImport } from './app/(application)/integration-client/$code'
+import { Route as applicationItCalendarIndexRouteImport } from './app/(application)/it-calendar/index'
 import { Route as applicationMeIndexRouteImport } from './app/(application)/me/index'
+import { Route as applicationTicketIndexRouteImport } from './app/(application)/ticket/index'
+import { Route as applicationTicketNumberRouteImport } from './app/(application)/ticket/$number'
+import { Route as applicationTicketAssignmentRouteImport } from './app/(application)/ticket/assignment'
+import { Route as applicationTicketDashboardRouteImport } from './app/(application)/ticket/dashboard'
+import { Route as applicationTicketNewRouteImport } from './app/(application)/ticket/new'
+import { Route as applicationTicketWorklistRouteImport } from './app/(application)/ticket/worklist'
 import { Route as authAuthSignedOutRouteImport } from './app/(auth)/auth/signed-out'
 import { Route as authAuthSsoErrorRouteImport } from './app/(auth)/auth/sso-error'
+import { Route as applicationTicketTargetDefaultIndexRouteImport } from './app/(application)/ticket/target-default/index'
 
 const applicationRouteRoute = applicationRouteRouteImport.update({
   id: '/(application)',
@@ -33,6 +44,23 @@ const applicationActivityLogIndexRoute =
     path: '/activity-log/',
     getParentRoute: () => applicationRouteRoute,
   } as any)
+const applicationCategoryIndexRoute =
+  applicationCategoryIndexRouteImport.update({
+    id: '/category/',
+    path: '/category/',
+    getParentRoute: () => applicationRouteRoute,
+  } as any)
+const applicationDepartmentIndexRoute =
+  applicationDepartmentIndexRouteImport.update({
+    id: '/department/',
+    path: '/department/',
+    getParentRoute: () => applicationRouteRoute,
+  } as any)
+const applicationHolidayIndexRoute = applicationHolidayIndexRouteImport.update({
+  id: '/holiday/',
+  path: '/holiday/',
+  getParentRoute: () => applicationRouteRoute,
+} as any)
 const applicationIntegrationClientIndexRoute =
   applicationIntegrationClientIndexRouteImport.update({
     id: '/integration-client/',
@@ -45,11 +73,50 @@ const applicationIntegrationClientCodeRoute =
     path: '/integration-client/$code',
     getParentRoute: () => applicationRouteRoute,
   } as any)
+const applicationItCalendarIndexRoute =
+  applicationItCalendarIndexRouteImport.update({
+    id: '/it-calendar/',
+    path: '/it-calendar/',
+    getParentRoute: () => applicationRouteRoute,
+  } as any)
 const applicationMeIndexRoute = applicationMeIndexRouteImport.update({
   id: '/me/',
   path: '/me/',
   getParentRoute: () => applicationRouteRoute,
 } as any)
+const applicationTicketIndexRoute = applicationTicketIndexRouteImport.update({
+  id: '/ticket/',
+  path: '/ticket/',
+  getParentRoute: () => applicationRouteRoute,
+} as any)
+const applicationTicketNumberRoute = applicationTicketNumberRouteImport.update({
+  id: '/ticket/$number',
+  path: '/ticket/$number',
+  getParentRoute: () => applicationRouteRoute,
+} as any)
+const applicationTicketAssignmentRoute =
+  applicationTicketAssignmentRouteImport.update({
+    id: '/ticket/assignment',
+    path: '/ticket/assignment',
+    getParentRoute: () => applicationRouteRoute,
+  } as any)
+const applicationTicketDashboardRoute =
+  applicationTicketDashboardRouteImport.update({
+    id: '/ticket/dashboard',
+    path: '/ticket/dashboard',
+    getParentRoute: () => applicationRouteRoute,
+  } as any)
+const applicationTicketNewRoute = applicationTicketNewRouteImport.update({
+  id: '/ticket/new',
+  path: '/ticket/new',
+  getParentRoute: () => applicationRouteRoute,
+} as any)
+const applicationTicketWorklistRoute =
+  applicationTicketWorklistRouteImport.update({
+    id: '/ticket/worklist',
+    path: '/ticket/worklist',
+    getParentRoute: () => applicationRouteRoute,
+  } as any)
 const authAuthSignedOutRoute = authAuthSignedOutRouteImport.update({
   id: '/(auth)/auth/signed-out',
   path: '/auth/signed-out',
@@ -60,65 +127,137 @@ const authAuthSsoErrorRoute = authAuthSsoErrorRouteImport.update({
   path: '/auth/sso-error',
   getParentRoute: () => rootRouteImport,
 } as any)
+const applicationTicketTargetDefaultIndexRoute =
+  applicationTicketTargetDefaultIndexRouteImport.update({
+    id: '/ticket/target-default/',
+    path: '/ticket/target-default/',
+    getParentRoute: () => applicationRouteRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof applicationIndexRoute
   '/integration-client/$code': typeof applicationIntegrationClientCodeRoute
+  '/ticket/$number': typeof applicationTicketNumberRoute
+  '/ticket/assignment': typeof applicationTicketAssignmentRoute
+  '/ticket/dashboard': typeof applicationTicketDashboardRoute
+  '/ticket/new': typeof applicationTicketNewRoute
+  '/ticket/worklist': typeof applicationTicketWorklistRoute
   '/auth/signed-out': typeof authAuthSignedOutRoute
   '/auth/sso-error': typeof authAuthSsoErrorRoute
   '/activity-log/': typeof applicationActivityLogIndexRoute
+  '/category/': typeof applicationCategoryIndexRoute
+  '/department/': typeof applicationDepartmentIndexRoute
+  '/holiday/': typeof applicationHolidayIndexRoute
   '/integration-client/': typeof applicationIntegrationClientIndexRoute
+  '/it-calendar/': typeof applicationItCalendarIndexRoute
   '/me/': typeof applicationMeIndexRoute
+  '/ticket/': typeof applicationTicketIndexRoute
+  '/ticket/target-default/': typeof applicationTicketTargetDefaultIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof applicationIndexRoute
   '/integration-client/$code': typeof applicationIntegrationClientCodeRoute
+  '/ticket/$number': typeof applicationTicketNumberRoute
+  '/ticket/assignment': typeof applicationTicketAssignmentRoute
+  '/ticket/dashboard': typeof applicationTicketDashboardRoute
+  '/ticket/new': typeof applicationTicketNewRoute
+  '/ticket/worklist': typeof applicationTicketWorklistRoute
   '/auth/signed-out': typeof authAuthSignedOutRoute
   '/auth/sso-error': typeof authAuthSsoErrorRoute
   '/activity-log': typeof applicationActivityLogIndexRoute
+  '/category': typeof applicationCategoryIndexRoute
+  '/department': typeof applicationDepartmentIndexRoute
+  '/holiday': typeof applicationHolidayIndexRoute
   '/integration-client': typeof applicationIntegrationClientIndexRoute
+  '/it-calendar': typeof applicationItCalendarIndexRoute
   '/me': typeof applicationMeIndexRoute
+  '/ticket': typeof applicationTicketIndexRoute
+  '/ticket/target-default': typeof applicationTicketTargetDefaultIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/(application)': typeof applicationRouteRouteWithChildren
   '/(application)/': typeof applicationIndexRoute
   '/(application)/integration-client/$code': typeof applicationIntegrationClientCodeRoute
+  '/(application)/ticket/$number': typeof applicationTicketNumberRoute
+  '/(application)/ticket/assignment': typeof applicationTicketAssignmentRoute
+  '/(application)/ticket/dashboard': typeof applicationTicketDashboardRoute
+  '/(application)/ticket/new': typeof applicationTicketNewRoute
+  '/(application)/ticket/worklist': typeof applicationTicketWorklistRoute
   '/(auth)/auth/signed-out': typeof authAuthSignedOutRoute
   '/(auth)/auth/sso-error': typeof authAuthSsoErrorRoute
   '/(application)/activity-log/': typeof applicationActivityLogIndexRoute
+  '/(application)/category/': typeof applicationCategoryIndexRoute
+  '/(application)/department/': typeof applicationDepartmentIndexRoute
+  '/(application)/holiday/': typeof applicationHolidayIndexRoute
   '/(application)/integration-client/': typeof applicationIntegrationClientIndexRoute
+  '/(application)/it-calendar/': typeof applicationItCalendarIndexRoute
   '/(application)/me/': typeof applicationMeIndexRoute
+  '/(application)/ticket/': typeof applicationTicketIndexRoute
+  '/(application)/ticket/target-default/': typeof applicationTicketTargetDefaultIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/integration-client/$code'
+    | '/ticket/$number'
+    | '/ticket/assignment'
+    | '/ticket/dashboard'
+    | '/ticket/new'
+    | '/ticket/worklist'
     | '/auth/signed-out'
     | '/auth/sso-error'
     | '/activity-log/'
+    | '/category/'
+    | '/department/'
+    | '/holiday/'
     | '/integration-client/'
+    | '/it-calendar/'
     | '/me/'
+    | '/ticket/'
+    | '/ticket/target-default/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/integration-client/$code'
+    | '/ticket/$number'
+    | '/ticket/assignment'
+    | '/ticket/dashboard'
+    | '/ticket/new'
+    | '/ticket/worklist'
     | '/auth/signed-out'
     | '/auth/sso-error'
     | '/activity-log'
+    | '/category'
+    | '/department'
+    | '/holiday'
     | '/integration-client'
+    | '/it-calendar'
     | '/me'
+    | '/ticket'
+    | '/ticket/target-default'
   id:
     | '__root__'
     | '/(application)'
     | '/(application)/'
     | '/(application)/integration-client/$code'
+    | '/(application)/ticket/$number'
+    | '/(application)/ticket/assignment'
+    | '/(application)/ticket/dashboard'
+    | '/(application)/ticket/new'
+    | '/(application)/ticket/worklist'
     | '/(auth)/auth/signed-out'
     | '/(auth)/auth/sso-error'
     | '/(application)/activity-log/'
+    | '/(application)/category/'
+    | '/(application)/department/'
+    | '/(application)/holiday/'
     | '/(application)/integration-client/'
+    | '/(application)/it-calendar/'
     | '/(application)/me/'
+    | '/(application)/ticket/'
+    | '/(application)/ticket/target-default/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -150,6 +289,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof applicationActivityLogIndexRouteImport
       parentRoute: typeof applicationRouteRoute
     }
+    '/(application)/category/': {
+      id: '/(application)/category/'
+      path: '/category'
+      fullPath: '/category/'
+      preLoaderRoute: typeof applicationCategoryIndexRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
+    '/(application)/department/': {
+      id: '/(application)/department/'
+      path: '/department'
+      fullPath: '/department/'
+      preLoaderRoute: typeof applicationDepartmentIndexRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
+    '/(application)/holiday/': {
+      id: '/(application)/holiday/'
+      path: '/holiday'
+      fullPath: '/holiday/'
+      preLoaderRoute: typeof applicationHolidayIndexRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
     '/(application)/integration-client/': {
       id: '/(application)/integration-client/'
       path: '/integration-client'
@@ -164,11 +324,60 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof applicationIntegrationClientCodeRouteImport
       parentRoute: typeof applicationRouteRoute
     }
+    '/(application)/it-calendar/': {
+      id: '/(application)/it-calendar/'
+      path: '/it-calendar'
+      fullPath: '/it-calendar/'
+      preLoaderRoute: typeof applicationItCalendarIndexRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
     '/(application)/me/': {
       id: '/(application)/me/'
       path: '/me'
       fullPath: '/me/'
       preLoaderRoute: typeof applicationMeIndexRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
+    '/(application)/ticket/': {
+      id: '/(application)/ticket/'
+      path: '/ticket'
+      fullPath: '/ticket/'
+      preLoaderRoute: typeof applicationTicketIndexRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
+    '/(application)/ticket/$number': {
+      id: '/(application)/ticket/$number'
+      path: '/ticket/$number'
+      fullPath: '/ticket/$number'
+      preLoaderRoute: typeof applicationTicketNumberRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
+    '/(application)/ticket/assignment': {
+      id: '/(application)/ticket/assignment'
+      path: '/ticket/assignment'
+      fullPath: '/ticket/assignment'
+      preLoaderRoute: typeof applicationTicketAssignmentRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
+    '/(application)/ticket/dashboard': {
+      id: '/(application)/ticket/dashboard'
+      path: '/ticket/dashboard'
+      fullPath: '/ticket/dashboard'
+      preLoaderRoute: typeof applicationTicketDashboardRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
+    '/(application)/ticket/new': {
+      id: '/(application)/ticket/new'
+      path: '/ticket/new'
+      fullPath: '/ticket/new'
+      preLoaderRoute: typeof applicationTicketNewRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
+    '/(application)/ticket/worklist': {
+      id: '/(application)/ticket/worklist'
+      path: '/ticket/worklist'
+      fullPath: '/ticket/worklist'
+      preLoaderRoute: typeof applicationTicketWorklistRouteImport
       parentRoute: typeof applicationRouteRoute
     }
     '/(auth)/auth/signed-out': {
@@ -185,24 +394,54 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof authAuthSsoErrorRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/(application)/ticket/target-default/': {
+      id: '/(application)/ticket/target-default/'
+      path: '/ticket/target-default'
+      fullPath: '/ticket/target-default/'
+      preLoaderRoute: typeof applicationTicketTargetDefaultIndexRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
   }
 }
 
 interface applicationRouteRouteChildren {
   applicationIndexRoute: typeof applicationIndexRoute
   applicationIntegrationClientCodeRoute: typeof applicationIntegrationClientCodeRoute
+  applicationTicketNumberRoute: typeof applicationTicketNumberRoute
+  applicationTicketAssignmentRoute: typeof applicationTicketAssignmentRoute
+  applicationTicketDashboardRoute: typeof applicationTicketDashboardRoute
+  applicationTicketNewRoute: typeof applicationTicketNewRoute
+  applicationTicketWorklistRoute: typeof applicationTicketWorklistRoute
   applicationActivityLogIndexRoute: typeof applicationActivityLogIndexRoute
+  applicationCategoryIndexRoute: typeof applicationCategoryIndexRoute
+  applicationDepartmentIndexRoute: typeof applicationDepartmentIndexRoute
+  applicationHolidayIndexRoute: typeof applicationHolidayIndexRoute
   applicationIntegrationClientIndexRoute: typeof applicationIntegrationClientIndexRoute
+  applicationItCalendarIndexRoute: typeof applicationItCalendarIndexRoute
   applicationMeIndexRoute: typeof applicationMeIndexRoute
+  applicationTicketIndexRoute: typeof applicationTicketIndexRoute
+  applicationTicketTargetDefaultIndexRoute: typeof applicationTicketTargetDefaultIndexRoute
 }
 
 const applicationRouteRouteChildren: applicationRouteRouteChildren = {
   applicationIndexRoute: applicationIndexRoute,
   applicationIntegrationClientCodeRoute: applicationIntegrationClientCodeRoute,
+  applicationTicketNumberRoute: applicationTicketNumberRoute,
+  applicationTicketAssignmentRoute: applicationTicketAssignmentRoute,
+  applicationTicketDashboardRoute: applicationTicketDashboardRoute,
+  applicationTicketNewRoute: applicationTicketNewRoute,
+  applicationTicketWorklistRoute: applicationTicketWorklistRoute,
   applicationActivityLogIndexRoute: applicationActivityLogIndexRoute,
+  applicationCategoryIndexRoute: applicationCategoryIndexRoute,
+  applicationDepartmentIndexRoute: applicationDepartmentIndexRoute,
+  applicationHolidayIndexRoute: applicationHolidayIndexRoute,
   applicationIntegrationClientIndexRoute:
     applicationIntegrationClientIndexRoute,
+  applicationItCalendarIndexRoute: applicationItCalendarIndexRoute,
   applicationMeIndexRoute: applicationMeIndexRoute,
+  applicationTicketIndexRoute: applicationTicketIndexRoute,
+  applicationTicketTargetDefaultIndexRoute:
+    applicationTicketTargetDefaultIndexRoute,
 }
 
 const applicationRouteRouteWithChildren =

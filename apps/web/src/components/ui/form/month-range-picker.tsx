@@ -40,7 +40,7 @@ export function MonthRangePicker({
     from,
     to,
     onChange,
-    placeholder = "Pilih Range Bulan",
+    placeholder = "Pilih Rentang Bulan",
     className,
     disabled,
     minYear = 2020,

@@ -25,7 +25,7 @@ Entry point for every person: `/` after the ERP login. The first matching line o
 
 | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|
-| `/` (home resolver) | Send the person to the home page of its keys (BR12) | session | none | planned. `homeFor` exists and has tests, but the redirect waits for the ticket FE routes (no ticket route exists on `main`) |
+| `/` (home resolver) | Send the person to the home page of its keys (BR12) | session | none | implemented on `feature/ticket-fe`: `apps/web/src/app/(application)/index.tsx` redirects by `homeFor` to `/ticket/assignment`, `/ticket/worklist`, or `/ticket`, and shows the Dashboard page otherwise (`docs/modules/navigation.md` → Home page) |
 | Akses Ditolak page (shell, no own route) | Tell a person without a Ticketing key to ask the ERP admin | session | Keluar | implemented. The gate is wired in the `(application)` shell (`apps/web/src/app/(application)/route.tsx`); AC17 |
 | Sidebar and top bar | Show only the destinations whose key the person holds | session | none | implemented |
 
@@ -48,7 +48,7 @@ Each entry shows when the person holds the key. An entry with two keys shows whe
 | Dashboard | `/` | no key: shows only when row 4 of "Home page by keys" matches (README BR12) |
 | Tiket saya | `/ticket` | `ticket:read-own` |
 | Antrean saya | `/ticket/worklist` | `ticket:read-assigned` |
-| Penugasan tiket | `/ticket/assignments` | `ticket:read-all` |
+| Penugasan tiket | `/ticket/assignment` | `ticket:read-all` |
 | Kalender IT | `/it-calendar` | `calendar:read` |
 | Dasbor IT | `/ticket/dashboard` | `dashboard:read` |
 | Pengaturan → Departemen | `/department` | `department:read` |

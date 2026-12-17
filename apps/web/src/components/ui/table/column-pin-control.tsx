@@ -16,7 +16,8 @@ export function ColumnPinControl<TData extends RowData>({ column }: { column: Co
     const [open, setOpen] = useState(false);
     const triggerRef = useRef<HTMLButtonElement>(null);
     const gridRef = useRef<HTMLTableElement | null>(null);
-    const label = typeof column.columnDef.header === "string" ? column.columnDef.header : column.id;
+    // Same order as the column settings: the label of the column, then a plain header, then the id (an English code) as the last resort.
+    const label = column.columnDef.meta?.label ?? (typeof column.columnDef.header === "string" ? column.columnDef.header : column.id);
     const pinned = column.getIsPinned();
 
     return (

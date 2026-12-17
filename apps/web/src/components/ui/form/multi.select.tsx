@@ -170,7 +170,7 @@ export function MultiSelectForm({
                                     )}
 
                                     <CommandList className="max-h-65 overflow-y-auto overscroll-contain">
-                                        <CommandEmpty>No results found</CommandEmpty>
+                                        <CommandEmpty>Tidak ada hasil</CommandEmpty>
 
                                         <CommandGroup>
                                             {filteredOptions.length === 0 && !canSearching && (

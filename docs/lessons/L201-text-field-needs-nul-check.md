@@ -13,7 +13,7 @@ Postgres refuses a NUL byte in a text column. The shared request schemas only tr
 
 ## Rule
 
-Add .check(noNul(label)) to every free-text request field; without it Postgres refuses U+0000 and the write gives 500.
+Add a control-character check from text.ts to every free-text request field; Postgres refuses U+0000 and gives 500.
 
 ## Guard
 
@@ -21,4 +21,4 @@ Add .check(noNul(label)) to every free-text request field; without it Postgres r
 
 ## Evidence
 
-Plan `docs/plans/2026-12-17-text-nul-422.md`; branch `bugfix/text-nul-500`.
+Plan `docs/plans/2026-12-17-text-nul-422.md`; branch `bugfix/text-nul-500`. L202 replaced `noNul` with `noControlCharacters` and `noControlCharactersMultiline`.

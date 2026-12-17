@@ -12,6 +12,7 @@ import {
     CommandEmpty,
     CommandList,
 } from "@/components/ui/command";
+import { ListKeyboardInput } from "@/components/ui/form/list-keyboard-input";
 import { Check, ChevronDown, Loader2, X } from "lucide-react";
 
 export type Option = {
@@ -30,6 +31,8 @@ type SelectFormProps = {
     options?: Option[];
     className?: string;
     placeholder?: string;
+    searchPlaceholder?: string;
+    emptyMessage?: string;
     required?: boolean;
     isLoading?: boolean;
     canSearching?: boolean;
@@ -46,7 +49,9 @@ export function SelectForm({
     error,
     description,
     options = [],
-    placeholder = "Select an option",
+    placeholder = "Pilih salah satu",
+    searchPlaceholder = "Cari...",
+    emptyMessage = "Tidak ada hasil",
     required = false,
     className,
     isLoading = false,
@@ -125,20 +130,22 @@ export function SelectForm({
                                     width: "var(--radix-popover-trigger-width)",
                                 }}
                             >
-                                <Command shouldFilter={false} className="h-full">
-                                    {canSearching && (
+                                <Command shouldFilter={false} className="h-full" label={typeof label === "string" ? label : placeholder}>
+                                    {canSearching ? (
                                         <div className="sticky top-0 z-10 bg-popover">
                                             <CommandInput
-                                                placeholder="Search..."
+                                                placeholder={searchPlaceholder}
                                                 value={search}
                                                 onValueChange={handleSearchChange}
                                                 autoFocus
                                             />
                                         </div>
+                                    ) : (
+                                        <ListKeyboardInput />
                                     )}
 
-                                    <CommandList className="max-h-65 overflow-y-auto overscroll-contain">
-                                        <CommandEmpty>No results found</CommandEmpty>
+                                    <CommandList className="max-h-65 overflow-y-auto overscroll-contain" label={typeof label === "string" ? label : placeholder}>
+                                        <CommandEmpty>{emptyMessage}</CommandEmpty>
 
                                         <CommandGroup>
                                             {filteredOptions.map((option) => (
@@ -218,7 +225,7 @@ export function SelectFilter({
     onChange,
     onReset,
     options = [],
-    placeholder = "Select an option",
+    placeholder = "Pilih salah satu",
     className,
     isLoading = false,
     canSearching = false,
@@ -297,8 +304,8 @@ export function SelectFilter({
                     className="flex w-full flex-col p-0 max-h-[min(320px,calc(100vh-120px))] overflow-hidden"
                     style={{ width: "var(--radix-popover-trigger-width)" }}
                 >
-                    <Command shouldFilter={false} className="h-auto min-h-0 flex-1">
-                        {canSearching && (
+                    <Command shouldFilter={false} className="h-auto min-h-0 flex-1" label={ariaLabel ?? placeholder}>
+                        {canSearching ? (
                             <div className="sticky top-0 z-10 bg-popover">
                                 <CommandInput
                                     placeholder="Cari..."
@@ -308,9 +315,11 @@ export function SelectFilter({
                                     autoFocus
                                 />
                             </div>
+                        ) : (
+                            <ListKeyboardInput />
                         )}
 
-                        <CommandList className="max-h-65 overflow-y-auto overscroll-contain">
+                        <CommandList className="max-h-65 overflow-y-auto overscroll-contain" label={ariaLabel ?? placeholder}>
                             <CommandEmpty>Tidak ada hasil</CommandEmpty>
 
                             <CommandGroup>

@@ -181,6 +181,26 @@ describe("autoSsoLogin loop breaker", () => {
     expect(assign.mock.calls).toEqual([[`${LOGIN}?return_to=%2Fme`]]);
   });
 
+  it("starts no SSO login while the logout runs, so the end-session POST is the only navigation (F8)", async () => {
+    const sso = await pageLoad();
+
+    sso.beginEndSession();
+    sso.autoSsoLogin("/me");
+
+    expect(assign).not.toHaveBeenCalled();
+    expect(storage.size).toBe(0);
+  });
+
+  it("starts the SSO login again when the logout failed and the user stays (F8)", async () => {
+    const sso = await pageLoad();
+
+    sso.beginEndSession();
+    sso.cancelEndSession();
+    sso.autoSsoLogin("/me");
+
+    expect(assign.mock.calls).toEqual([[`${LOGIN}?return_to=%2Fme`]]);
+  });
+
   it("clearSsoAttempts resets the counter", async () => {
     (await pageLoad()).autoSsoLogin();
     (await pageLoad()).autoSsoLogin();

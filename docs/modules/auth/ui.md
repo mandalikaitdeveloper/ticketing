@@ -14,7 +14,7 @@ integration client screens keep their layout; only their permission keys change 
 flowchart LR
   any["Any Ticketing route, no session"] -->|"guard"| erp["ERP login / authorize (ERP web)"]
   erp -->|"code"| cb["/api/auth/sso/callback"]
-  cb -->|"session started"| dash["/ → home page by keys"]
+  cb -->|"session started"| dash["/ → home page of the keys"]
   cb -->|"refused or invalid"| err["/auth/sso-error"]
   err -->|"Coba lagi"| erp
   dash -->|"user menu: Profil"| me["/me Profil"]
@@ -25,16 +25,16 @@ flowchart LR
 ```
 
 Entry point: every user enters through the guard. ERP decides who may
-enter (plan BR13). Ticketing reads the rights from the ERP keys (rbac BR1).
+enter (plan BR13). Ticketing reads the permission keys of the ERP token (ADR 0023). The first matching key decides the home page (`docs/modules/navigation.md` → Home page).
 
 ## Screens
 
 | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|
-| `/` (`app/(application)/index.tsx`) | Goes to the home page by keys; without a Ticketing key, Akses Ditolak ([rbac/ui.md](../rbac/ui.md) → Home page by keys). The foundation page is the greeting below | session | – | implemented |
+| `/` (`app/(application)/index.tsx`) | Goes to the home page of the keys of the session; without a Ticketing key, Akses Ditolak ([navigation.md](../navigation.md) → Home page). The foundation page is the greeting below | session | – | implemented |
 | `/me` (`app/(application)/me/index.tsx`) | Profile, read-only | session | open the ERP profile | implemented |
-| `/auth/signed-out` (`app/(auth)/signed-out.tsx`) | Message after logout | none | Masuk lagi | implemented |
-| `/auth/sso-error` (`app/(auth)/sso-error.tsx`) | Message after a refused or failed SSO login | none | Coba lagi | implemented |
+| `/auth/signed-out` (`app/(auth)/auth/signed-out.tsx`) | Message after logout | none | Masuk lagi | implemented |
+| `/auth/sso-error` (`app/(auth)/auth/sso-error.tsx`) | Message after a refused or failed SSO login | none | Coba lagi | implemented |
 | Topbar user menu (`components/layout/`) | Identity and session actions | session | Profil, Buka ERP, Keluar | implemented |
 | `/login` | Removed; the router shows the not-found page | – | – | implemented |
 
@@ -56,7 +56,7 @@ Selamat datang di Ticketing · per 17 November 2026 @muted
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Title block | `brand.name`, today's date (client clock) | – (no data request) | session | AC9, AC10 |
-| Greeting | session `name` from `GET /api/app/me` (already loaded by the shell) | – | session | AC10 |
+| Greeting | fixed text "Selamat datang di <brand.name> · per <today>" (the built screen shows no session `name`) | – | session | AC10 |
 
 ### Profile `/me`
 
@@ -127,7 +127,7 @@ Jabatan passes every non-actor key (rbac BR8) and is not listed.
 
 | Action (permission) | Ticketing user (`sso:ticketing:access` only) | Integration admin (`ticketing:integration:*`) | Auditor (`ticketing:activity-log:read`) |
 |---|---|---|---|
-| open `/` (one Ticketing key) | deny (Akses Ditolak) | allow (greeting) | allow (greeting) |
+| open the home page of the keys (one `ticketing:` key) | deny (Akses Ditolak) | allow (greeting) | allow (greeting) |
 | open Profil (session) | allow | allow | allow |
 | Keluar (session) | allow | allow | allow |
 | read activity log (`ticketing:activity-log:read`) | deny | deny | allow |

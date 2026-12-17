@@ -61,7 +61,7 @@ Data pukul 10.00 @muted
 | List Lewat Target: title row | "Lewat Target" and "5 terlama" in muted text | – (same request as the tile Lewat Target) | IT Admin | AC7 |
 | List Lewat Target: row | `number` as `TKT-<number>` in bold with `title` below it (one line, truncated with CSS); `assignee` (`name`); `target_at` in Asia/Jakarta, for example "15 Jan 2027, 10.00"; `late_minutes` as "<d> hari <j> jam", "<j> jam", or "<m> menit" (BR5) | row click → `/ticket/$number` | IT Admin | AC7, AC9, AC22 |
 | List Lewat Target: empty | headline "Tidak ada tiket lewat target." and the text "Semua tiket Baru dan Diproses masih dalam target." | – | IT Admin | AC8 |
-| List Lewat Target: footer link "Lihat antrean" | – | → `/ticket/assignment?view=assigned` | IT Admin | – |
+| List Lewat Target: footer link "Lihat antrean" | shows only when the count of late tickets is above 0 (`late-card.tsx`) | → `/ticket/assignment?view=assigned` | IT Admin | – |
 | List Beban Kerja Staf: header | columns "Staf IT", "Terbuka", "Lewat Target" | – (same request as the tile Beban Kerja Staf) | IT Admin | AC10 |
 | List Beban Kerja Staf: row | `person` (`name`); the mark "Bukan Staf IT lagi" (a muted `Badge`) when `is_it_staff` is false; `open_count`; `late_count` (shown in the destructive text color when above 0, with the number as text) | name click → `/ticket/assignment?view=assigned&assignee_id=<person.id>` | IT Admin | AC10, AC11, AC12 |
 | List Beban Kerja Staf: empty | headline "Belum ada Staf IT." and the text "Staf IT tampil setelah masuk ke Ticketing dengan izin Staf IT." | – | IT Admin | AC10 |
@@ -103,7 +103,7 @@ None.
 |---|---|---|---|---|
 | Page | – | – | – | "Akses Ditolak" page of S1 (route guard) |
 | Each tile and each list | a skeleton in the place of the value or the rows | the empty text of its row above | inside the card: `Alert` "Data tidak dapat dimuat." with the button "Coba Lagi" for that card. The other cards keep their data | – |
-| "Muat Ulang" busy | the button shows a spinner and stays enabled for nothing else; the cards keep their old values until the new ones arrive | – | as above | – |
+| "Muat Ulang" busy | the button is disabled and shows "Memuat..."; the cards keep their old values until the new ones arrive | – | as above | – |
 
 Each card loads on its own, so a failure of one card does not hide the others (DS-G06: "load failed" has its own text).
 

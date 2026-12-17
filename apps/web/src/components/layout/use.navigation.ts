@@ -4,7 +4,7 @@ import { type PermissionKey } from "@/shared/permissions";
 import { ACCOUNT_MENU_ITEMS } from "./account-menu.config";
 import { filterSidebarGroups, filterSidebarItems, SIDEBAR_GROUPS } from "./sidebar.config";
 
-/** Keep shell navigation on the same permission snapshot. */
+/** Keep shell navigation on the same permission snapshot (effective keys, BR8). */
 export function useNavigation() {
     const { hasAny } = usePermissions();
 

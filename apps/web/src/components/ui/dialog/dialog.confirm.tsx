@@ -18,6 +18,7 @@ interface ConfirmDialogProps {
     title: string;
     description: string;
     confirmLabel?: string;
+    pendingLabel?: string;
     variant?: "destructive" | "default";
     isPending?: boolean;
     onConfirm: () => void | Promise<void>;
@@ -33,6 +34,7 @@ export function ConfirmDialog({
     title,
     description,
     confirmLabel = "Konfirmasi",
+    pendingLabel = "Memproses...",
     variant = "default",
     isPending,
     onConfirm,
@@ -59,7 +61,7 @@ export function ConfirmDialog({
             {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
             <DialogContent className="sm:max-w-md" onCloseAutoFocus={onCloseAutoFocus}>
                 <DialogHeader>
-                    <DialogTitle>{title}</DialogTitle>
+                    <DialogTitle className="wrap-anywhere">{title}</DialogTitle>
                     <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
                 {children}
@@ -79,7 +81,7 @@ export function ConfirmDialog({
                         disabled={loading || isPending}
                         className="font-bold"
                     >
-                        {loading || isPending ? "Memproses..." : confirmLabel}
+                        {loading || isPending ? pendingLabel : confirmLabel}
                     </Button>
                 </DialogFooter>
             </DialogContent>

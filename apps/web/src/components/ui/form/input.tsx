@@ -86,9 +86,9 @@ export function InputForm({
                                 onClick={onToggleVisibility}
                             >
                                 {isVisible ? (
-                                    <EyeOff size={18} aria-label="Sembunyikan password" />
+                                    <EyeOff size={18} aria-label="Sembunyikan kata sandi" />
                                 ) : (
-                                    <Eye size={18} aria-label="Tampilkan password" />
+                                    <Eye size={18} aria-label="Tampilkan kata sandi" />
                                 )}
                             </button>
                         )}

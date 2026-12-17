@@ -11,19 +11,19 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function setup() {
+function setup<Result>(hook: () => Result) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={qc}>{children}</QueryClientProvider>
   );
-  return renderHook(() => useMe(), { wrapper });
+  return renderHook(hook, { wrapper });
 }
 
 describe("useMe", () => {
   it("returns the session identity from the service", async () => {
     const getSession = vi.spyOn(meService, "getSession").mockResolvedValue(makeSession());
 
-    const { result } = setup();
+    const { result } = setup(useMe);
 
     await waitFor(() => expect(result.current.data).toEqual(makeSession()));
     expect(getSession).toHaveBeenCalledTimes(1);

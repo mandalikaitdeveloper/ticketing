@@ -695,6 +695,10 @@ screen that differs is a Known Deviation.
   "Kembali". MUST NOT use "Ya", "Tidak", "OK", or "Apakah Anda yakin".
 - **DS-W05** An empty state MUST have a headline that names the business
   object, one short description, and an action when the user may act.
+- **DS-W06** Event and history labels SHOULD use sentence case: capitalize only
+  the first word ("Jenis dan kategori diubah", "Mulai diproses"). A name that
+  the label quotes (a button or a status) keeps its own case. A status, a type,
+  or a tab name is a label of DS-W02 and keeps title case.
 
 ## Do's and Don'ts
 
@@ -879,6 +883,7 @@ jangan ditiru, perbaiki saat file tersebut disentuh, dan jangan menambah yang ba
 | DS-W03 "berhasil" in success toasts | About 70 strings under `features/**` |
 | DS-W04 confirm label "Ya, <aksi>" | About 29 `confirmLabel` values under `features/**` |
 | DS-F02 create action in the filter row | List screens that place it there; not audited |
+| DS-F02 worklist has a filter row and its tabs show no counts | "Antrean Saya" (`features/ticket/work/components/worklist/`). The user approved search, status, and priority filters (README BR2, answers Q3 and D3 of `docs/modules/ticket/work/README.md`; `docs/modules/ticket/work/ui.md` → Antrean Saya). Decided 2026-12-17 (SOP audit r1); no code change |
 | DS-E02 Tailwind `shadow-md` / `shadow-lg` in overlay primitives | `components/ui/dialog.tsx`, `sheet.tsx`, `popover.tsx`, `dropdown-menu.tsx`, `select.tsx`, `tooltip.tsx` (target: Fiori Visual Alignment) |
 | DS-G06 generic "Tidak ada data" | About 9 strings under `features/**` and `components/**` |
 | DS-O05 no unsaved-change guard | No screen has a guard yet; long page forms drop changes silently |

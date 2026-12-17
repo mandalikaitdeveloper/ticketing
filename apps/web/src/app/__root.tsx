@@ -28,7 +28,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
         content: 'width=device-width, initial-scale=1',
       },
       {
-        title: `${brand.name} — Dashboard`,
+        title: brand.name,
       },
     ],
     links: [

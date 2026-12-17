@@ -1,9 +1,9 @@
 import { z } from "zod";
 import type { TicketAttachmentKindDTO } from "../enums.js";
-import { TICKET_PRIORITY, TicketAttachmentKindEnumSchema, TicketChangeTypeEnumSchema, TicketPriorityEnumSchema, TicketStatusEnumSchema, TicketTypeEnumSchema } from "../enums.js";
+import { TicketAttachmentKindEnumSchema, TicketChangeTypeEnumSchema, TicketPriorityEnumSchema, TicketStatusEnumSchema, TicketTypeEnumSchema, zChoice } from "../enums.js";
 import { zDate, zDateTime, zQueryNumber } from "../lib/boundary.js";
-import { rejectUnknownKey } from "../lib/list-query.js";
-import { noNul } from "../lib/text.js";
+import { queryPage, querySearch, queryTake, rejectUnknownField, rejectUnknownKey } from "../lib/list-query.js";
+import { noControlCharacters, noControlCharactersMultiline } from "../lib/text.js";
 
 // Actions the detail offers to its viewer. The status table that decides them stays in the backend (ADR 0013).
 export const TICKET_ACTIONS = ["edit", "cancel", "reply", "remove", "assign", "reassign", "reject", "change_type", "change_priority", "change_target", "start", "request_info", "resolve", "reopen", "close", "close_without_response"] as const;
@@ -23,19 +23,19 @@ export const TICKET_ATTACHMENT_KIND_MAP = {
   txt: { content_type: "text/plain; charset=utf-8", disposition: "attachment", extension: "txt" },
 } as const satisfies Record<TicketAttachmentKindDTO, { content_type: string; disposition: "inline" | "attachment"; extension: string }>;
 
-const rejectUnknownField = (issue: { code: string }): string | undefined =>
-  issue.code === "unrecognized_keys" ? "Field tidak dikenal" : undefined;
-
 const TitleSchema = z.string({ message: "Judul wajib diisi" }).trim()
   .min(1, "Judul wajib diisi")
   .max(120, "Judul maksimal 120 karakter")
-  .check(noNul("Judul"));
+  .check(noControlCharacters("Judul"));
 const DescriptionSchema = z.string({ message: "Deskripsi wajib diisi" }).trim()
   .min(1, "Deskripsi wajib diisi")
   .max(4000, "Deskripsi maksimal 4000 karakter")
-  .check(noNul("Deskripsi"));
+  .check(noControlCharactersMultiline("Deskripsi"));
 const TypeSchema = TicketTypeEnumSchema;
-const CategoryIdSchema = z.guid({ message: "Kategori tidak valid" });
+// An empty pick is "wajib dipilih". A malformed value is "tidak valid".
+const CategoryIdSchema = z.guid({
+  error: (issue) => (issue.input === undefined || issue.input === "" || issue.input === null ? "Kategori wajib dipilih" : "Kategori tidak valid"),
+});
 const VersionSchema = z.number({ message: "Versi wajib diisi" }).int("Versi harus bilangan bulat").min(1, "Versi minimal 1");
 
 // The body names the four user fields and the key. The server sets the rest (S10, BR5).
@@ -71,7 +71,7 @@ export const RequestTicketCancelSchema = z.strictObject(
 export type RequestTicketCancelDTO = z.input<typeof RequestTicketCancelSchema>;
 
 const AssigneeIdSchema = z.guid({ message: "Staf IT wajib dipilih" });
-const PrioritySchema = z.enum(TICKET_PRIORITY, { message: "Prioritas wajib dipilih" });
+const PrioritySchema = TicketPriorityEnumSchema;
 
 // Assign (T6): the three values go together (BR4). The target is the IT Admin's own input, never computed by the server (BR8).
 export const RequestTicketAssignSchema = z.strictObject(
@@ -102,7 +102,7 @@ export type RequestTicketReassignDTO = z.input<typeof RequestTicketReassignSchem
 export const ticketReason = (label: string) => z.string({ message: `${label} wajib diisi` }).trim()
   .min(1, `${label} wajib diisi`)
   .max(1000, `${label} maksimal 1000 karakter`)
-  .check(noNul(label));
+  .check(noControlCharactersMultiline(label));
 
 export const RequestTicketRejectSchema = z.strictObject(
   {
@@ -145,11 +145,11 @@ export type ParamTicketDTO = z.infer<typeof ParamTicketSchema>;
 
 export const QueryTicketSchema = z.strictObject(
   {
-    search: z.string().trim().max(100, "Pencarian maksimal 100 karakter").optional(),
+    search: querySearch.optional(),
     status: TicketStatusEnumSchema.optional(),
     type: TicketTypeEnumSchema.optional(),
-    page: zQueryNumber.pipe(z.number().int().min(1)).default(1),
-    take: zQueryNumber.pipe(z.number().int().min(1).max(100)).default(20),
+    page: queryPage.default(1),
+    take: queryTake(100).default(20),
   },
   { error: rejectUnknownKey },
 );
@@ -166,14 +166,14 @@ export type TicketTargetMarkEnumDTO = z.infer<typeof TicketTargetMarkEnumSchema>
 export const TICKET_WORKLIST_TABS = ["active", "to_close", "history"] as const;
 export const QueryTicketAssignmentSchema = z.strictObject(
   {
-    view: z.enum(TICKET_QUEUE_VIEWS).default("unassigned"),
-    search: z.string().trim().max(100, "Pencarian maksimal 100 karakter").optional(),
+    view: zChoice(TICKET_QUEUE_VIEWS, "Tampilan").default("unassigned"),
+    search: querySearch.optional(),
     status: TicketStatusEnumSchema.optional(),
     type: TicketTypeEnumSchema.optional(),
     priority: TicketPriorityEnumSchema.optional(),
     assignee_id: z.guid({ message: "Staf IT tidak valid" }).optional(),
-    page: zQueryNumber.pipe(z.number().int().min(1)).default(1),
-    take: zQueryNumber.pipe(z.number().int().min(1).max(100)).default(20),
+    page: queryPage.default(1),
+    take: queryTake(100).default(20),
   },
   { error: rejectUnknownKey },
 ).superRefine((query, ctx) => {
@@ -195,8 +195,8 @@ export type QueryTicketTargetSuggestionDTO = z.infer<typeof QueryTicketTargetSug
 
 export const QueryTicketChangeSchema = z.strictObject(
   {
-    page: zQueryNumber.pipe(z.number().int().min(1)).default(1),
-    take: zQueryNumber.pipe(z.number().int().min(1).max(100)).default(20),
+    page: queryPage.default(1),
+    take: queryTake(100).default(20),
   },
   { error: rejectUnknownKey },
 );

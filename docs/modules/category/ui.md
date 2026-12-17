@@ -74,16 +74,16 @@ Dialog test: two fields, one group. A dialog fits.
 
 ```wireframe
 Tambah Kategori
+Kosongkan Urutan untuk menaruh kategori di akhir. @muted
 Nama Kategori
 Urutan (opsional)
-Kosongkan Urutan untuk menaruh kategori di akhir. @muted
 Batal @muted | Tambah @primary
 ```
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Nama Kategori (input, required) | `name`, at most 100 characters | – | IT Admin | AC3, AC6, AC7 |
-| Urutan (number field, optional) | `sort_order`, a whole number from 1 to 999. Helper "Kosongkan Urutan untuk menaruh kategori di akhir." | – | IT Admin | AC3 to AC5 |
+| Urutan (number field, optional) | `sort_order`, a whole number from 1 to 999. The helper "Kosongkan Urutan untuk menaruh kategori di akhir." sits under the dialog title, as the `DialogDescription` (`category-add-dialog.tsx`) | – | IT Admin | AC3 to AC5 |
 | Tambah (primary, footer) | sends `name` and `sort_order` when filled. Busy text "Menambahkan..." | submit → `POST /api/app/categories` | IT Admin | AC3 to AC7, AC17 |
 | Batal | – | closes the dialog; changes nothing | IT Admin | – |
 
@@ -98,7 +98,7 @@ Batal @muted | Simpan @primary
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Nama Kategori (input, required) | `name`, prefilled. Helper "Nama baru juga tampil di tiket lama." | – | IT Admin | AC8, AC9 |
+| Nama Kategori (input, required) | `name`, prefilled. The helper "Nama baru juga tampil di tiket lama." sits under the dialog title, as the `DialogDescription` (`category-edit-dialog.tsx`) | – | IT Admin | AC8, AC9 |
 | Urutan (number field, required) | `sort_order`, prefilled | – | IT Admin | AC5, AC10 |
 | Simpan (primary, footer) | sends the changed fields. A save with no change closes the dialog with the toast "Perubahan disimpan". Busy text "Menyimpan..." | submit → `PATCH /api/app/categories/:id` | IT Admin | AC8 to AC10 |
 | Batal | – | closes the dialog; changes nothing | IT Admin | – |
@@ -147,7 +147,7 @@ Success toasts: "Kategori <name> ditambahkan", "Perubahan disimpan", "Kategori <
 
 | Screen | Loading | Empty | Error | No permission |
 |---|---|---|---|---|
-| category list | `TableSkeleton` in the table region only | tab "Nonaktif" with none: headline "Tidak ada kategori nonaktif"; text "Kategori yang dinonaktifkan muncul di sini." The tabs "Semua" and "Aktif" are never empty (BR6, S1 seed) | headline "Kategori tidak dapat dimuat"; action "Coba lagi" | the standard 403 page; the menu hides the entry |
+| category list | `TableSkeleton` in the table region only | tab "Nonaktif" with none: headline "Tidak ada kategori nonaktif"; text "Kategori yang dinonaktifkan muncul di sini." The tabs "Semua" and "Aktif" are never empty (BR6, S1 seed); as a fallback each shows its own text ("Belum ada kategori" and "Tidak ada kategori aktif", `CATEGORY_EMPTY_TEXT`), never the text of "Nonaktif" | headline "Kategori tidak dapat dimuat"; action "Coba lagi" | the standard 403 page; the menu hides the entry |
 | add, edit | the button shows its busy text and stays busy | – | field message or toast (see Forms) | – |
 | Nonaktifkan, Aktifkan | the button of that row shows a busy state; other rows stay usable | – | toast (see Forms) | – |
 
