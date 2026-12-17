@@ -31,8 +31,11 @@ type Verdicts = { shared: boolean; targetMark: boolean; calendar: boolean; dashb
 /** Run the five sites on one `in_progress` ticket whose target is `offsetMs` from `NOW`. */
 async function verdictsAt(offsetMs: number): Promise<Verdicts> {
     const target = new Date(NOW.getTime() + offsetMs);
+    // The dashboard answer holds at most five rows and counts every late ticket of the database. The count before and after
+    // the insert says whether this one ticket is late, whatever other rows exist.
+    const lateBefore = (await readLate(NOW)).count;
     const ticket = await insertTicket(world.rina, category, { status: "in_progress", assignee_id: world.s1.person.id, target_at: target });
-    const late = await readLate(NOW);
+    const lateAfter = (await readLate(NOW)).count;
     const jobRows = await (async () => {
         await notifyTargetMissed(NOW);
         return prisma.notification.count({ where: { ticket_number: ticket.number, type: "target_missed" } });
@@ -44,7 +47,7 @@ async function verdictsAt(offsetMs: number): Promise<Verdicts> {
             { status: "in_progress", assigned: true, target_at: target, assigned_at: new Date(NOW.getTime() - 86_400_000), started_at: new Date(NOW.getTime() - 86_400_000), resolved_at: null },
             NOW,
         )?.is_overdue === true,
-        dashboard: late.items.some((item) => item.number === ticket.number),
+        dashboard: lateAfter - lateBefore === 1,
         job: jobRows > 0,
     };
 }
@@ -64,10 +67,11 @@ describe("C10: every late site agrees (BR26)", () => {
 
     test("a waiting ticket whose target passed is late at no site", async () => {
         const target = new Date(NOW.getTime() - 60_000);
+        const lateBefore = (await readLate(NOW)).count;
         const ticket = await insertTicket(world.rina, category, { status: "waiting_requester", assignee_id: world.s1.person.id, target_at: target });
         expect(isTicketLate("waiting_requester", target, NOW)).toBe(false);
         expect(targetMark({ status: "waiting_requester", assigned: true, target_at: target, resolved_at: null }, NOW)).toBeNull();
-        expect((await readLate(NOW)).items.some((item) => item.number === ticket.number)).toBe(false);
+        expect((await readLate(NOW)).count).toBe(lateBefore);
         await notifyTargetMissed(NOW);
         expect(await prisma.notification.count({ where: { ticket_number: ticket.number, type: "target_missed" } })).toBe(0);
     });
