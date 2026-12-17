@@ -103,7 +103,7 @@ None.
 |---|---|---|---|---|
 | Page | – | – | – | "Akses Ditolak" page of S1 (route guard) |
 | Each tile and each list | a skeleton in the place of the value or the rows | the empty text of its row above | inside the card: `Alert` "Data tidak dapat dimuat." with the button "Coba Lagi" for that card. The other cards keep their data | – |
-| "Muat Ulang" busy | the button shows a spinner and stays enabled for nothing else; the cards keep their old values until the new ones arrive | – | as above | – |
+| "Muat Ulang" busy | the button is disabled and shows "Memuat..."; the cards keep their old values until the new ones arrive | – | as above | – |
 
 Each card loads on its own, so a failure of one card does not hide the others (DS-G06: "load failed" has its own text).
 

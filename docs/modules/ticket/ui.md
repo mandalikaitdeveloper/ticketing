@@ -77,8 +77,8 @@ Table @table
 | Title block | fixed text "Tiket Saya" and "Tiket yang Anda buat." | – | Requester | – |
 | Buat Tiket (primary) | – | → create ticket page | Requester | AC1 |
 | Search | `search` (typed text, 100 characters at most; matches the title and the number) | filter → `GET /api/app/tickets?search&status&type&page&take` | Requester | AC27, AC28 |
-| Status select | `status` (the seven statuses; empty means all) | filter → `GET /api/app/tickets?search&status&type&page&take` (same request) | Requester | AC27 |
-| Jenis Permintaan select | `type` (four types; empty means all) | filter → `GET /api/app/tickets?search&status&type&page&take` (same request) | Requester | AC27 |
+| Status select | `status` (the seven statuses; empty means all, shown as the option "Semua status", `components/index.tsx`) | filter → `GET /api/app/tickets?search&status&type&page&take` (same request) | Requester | AC27 |
+| Jenis Permintaan select | `type` (four types; empty means all, shown as the option "Semua jenis permintaan") | filter → `GET /api/app/tickets?search&status&type&page&take` (same request) | Requester | AC27 |
 | Atur Ulang | – | clears `search`, `status`, `type`; shows only while a filter is active | Requester | AC27 |
 | Table toolbar | count of tickets (`total`) | reload → `GET /api/app/tickets` (same request as the list) | Requester | AC21, AC24 |
 | Row: Tiket (first data column) | `number` as `TKT-<number>` in bold, `title` below it | row click → ticket detail | Requester | AC14, AC19, AC21 |
@@ -107,6 +107,7 @@ Batal @muted | Buat Tiket @primary
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
+| Back link | fixed text "Tiket Saya" above the title, as on the detail (`ticket-create-page.tsx`) | → ticket list | Requester | – |
 | Title block | fixed text "Buat Tiket" | – | Requester | – |
 | Judul (input, required) | sends `title` (1 to 120 characters after trim). Helper text under the field: "Judul dapat dilihat semua karyawan di kalender IT. Jangan menulis data rahasia." (BR34) | – | Requester | AC5 to AC8, AC19, AC66 |
 | Jenis Permintaan (radio group, required) | sends `type`. Four options, each with one example: Gangguan ("Printer mati, VPN gagal, lupa kata sandi"), Permintaan Layanan ("Pasang aplikasi, pindah perangkat"), Permintaan Akses ("Akses baru ke menu ERP atau folder bersama"), Permintaan Proyek ("Aplikasi baru, fitur baru, laporan baru"). No type shows an approval text (BR3) | – | Requester | AC9, AC10 |
@@ -142,7 +143,7 @@ Riwayat @table
 | Ubah (header) | – | → edit ticket dialog. Shown only when `allowed_actions` holds `edit` | Requester | AC34, AC46 |
 | Batalkan Tiket (header) | – | → cancel ticket dialog. Shown only when `allowed_actions` holds `cancel` | Requester | AC34 |
 | Next-actor message (`Alert`) | derived from `status`: "Menunggu ditinjau tim IT." for `new` (the IT team acts next); "Tiket dibatalkan. Tidak ada tindakan lanjutan." for `cancelled`. The other statuses: S5, S6, and S10 `ui.md` | – | each reader | AC30 |
-| Key facts, group "Tiket" | `type`, `category` (`name`), `department` (`display_name`, or `slug` when no name is set, or "Tanpa departemen"). From S5 `priority` and `target_at` are in the group "Penanganan" ([assignment/ui.md](assignment/ui.md)) | – | each reader | AC13, AC16, AC17 |
+| Key facts, group "Informasi Tiket" | `type`, `category` (`name`), `department` (`display_name`, or `slug` when no name is set, or "Tanpa departemen"). From S5 `priority` and `target_at` are in the group "Penanganan" ([assignment/ui.md](assignment/ui.md)) | – | each reader | AC13, AC16, AC17 |
 | Key facts, group "Pencatatan" | `requester` (`name`, the current name), `created_at`, `updated_at` | – | each reader | AC16, AC31 |
 | Deskripsi section | `description` as plain text, line breaks kept | – | each reader | AC19 |
 | Riwayat section (table, paged, 20 rows; the pager "Sebelumnya", "Berikutnya", and "n / total" shows only when the total is above 20, `ticket-history.tsx`) | each row: `type` as "Dibuat", "Diubah", or "Dibatalkan" (the later slices add their types); `actor` (`name`, the current name; "Sistem" when empty, S10); `created_at`; for an edit, each changed field with its `before` and `after` value as plain text | load and page → `GET /api/app/tickets/:number/changes?page&take` | each reader | AC29, AC19 |
@@ -276,7 +277,7 @@ Success toasts: "Tiket TKT-<number> dibuat", "Perubahan disimpan", "Tiket TKT-<n
 |---|---|---|---|---|
 | ticket list | `TableSkeleton` in the table region only | headline "Belum ada tiket"; text "Buat tiket untuk meminta bantuan tim IT."; action "Buat Tiket" | headline "Tiket tidak dapat dimuat"; action "Coba lagi" | the standard 403 page; the menu hides the entry |
 | ticket list, filter finds nothing | – | headline "Tiket tidak ditemukan"; text "Ubah pencarian atau filter." | – | – |
-| create ticket | the categories load in the Kategori field only; the field shows "Memuat..." | – | the Kategori field shows "Kategori tidak dapat dimuat. Coba lagi." and the form cannot send | the standard 403 page |
+| create ticket | the categories load in the Kategori field only; the select shows its spinner | – | text under the Kategori field "Kategori tidak dapat dimuat." with the link button "Coba lagi"; the form cannot send | the standard 403 page |
 | ticket detail | skeleton in the page body | – | headline "Tiket tidak dapat dimuat"; action "Coba lagi" | the standard 403 page |
 | ticket detail, ticket missing or of another person | – | headline "Tiket tidak ditemukan"; text "Periksa nomor tiket atau kembali ke Tiket Saya."; action "Tiket Saya" | – | – |
 | Riwayat section | skeleton in the section only | – (a ticket always has a "Dibuat" row) | headline "Riwayat tidak dapat dimuat"; action "Coba lagi" | – |

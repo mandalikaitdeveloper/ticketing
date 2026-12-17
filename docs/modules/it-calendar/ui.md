@@ -80,7 +80,7 @@ Floorplan: dialog (DS-F04: no form, one group). One dialog on every size; full s
 Printer gudang
 Dijadwalkan | 11–15 Jan 2027
 Gudang | Rani Pratama
-TKT-1 | Sedang | Lewat Target
+Tiket: TKT-1 | Sedang | Lewat Target
 Tutup @muted | Buka Tiket @primary
 ```
 
@@ -91,8 +91,8 @@ Tutup @muted | Buka Tiket @primary
 | Tanggal | `start_date` to `end_date`, for example "11–15 Jan 2027", or one date when both are equal | – | any role | AC6 to AC14 |
 | Departemen | `department.display_name`, else `department.slug`, else "Tanpa departemen" | – | any role | AC22 |
 | Staf IT | `assignee.name` | – | any role | AC33, AC44 |
-| Nomor, Prioritas, Lewat Target | `detail.number` as `TKT-<number>`, `detail.priority`, and the "Lewat Target" badge when `detail.is_overdue`. The whole row is absent when `detail` is null | – | the Requester of the ticket, IT Staff, IT Admin (server decides) | AC18 to AC20 |
-| Buka Tiket (primary) | – | → `/ticket/$number`; shows only when `can_open` is true | server decides (BR10) | AC23, AC24 |
+| Tiket (row label) | `detail.number` as `TKT-<number>`, `detail.priority`, and the "Lewat Target" badge when `detail.is_overdue`. The whole row is absent when `detail` is null | – | the Requester of the ticket, IT Staff, IT Admin (server decides) | AC18 to AC20 |
+| Buka Tiket (primary) | – | → `/ticket/$number` by router navigation (the router `Link`, no page reload); shows only when `can_open` is true and `detail` is present | server decides (BR10) | AC23, AC24 |
 | Tutup | – | closes the dialog; focus returns to the bar | any role | AC35 |
 
 ### Day dialog

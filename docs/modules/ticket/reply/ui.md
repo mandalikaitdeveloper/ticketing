@@ -60,7 +60,7 @@ Batal @muted | Buat Tiket @primary
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Lampiran (added; one dropzone under Deskripsi) | sends `files` (0 to 3 files). Helper text: "Opsional. Maksimal 3 file, 5 MB per file. Format PDF, JPG, PNG, atau TXT." Each chosen file shows its name as plain text and its size | – | Requester | AC22 to AC31, AC40 |
+| Lampiran (added; one dropzone under Deskripsi) | sends `files` (0 to 3 files). Helper text: "Seret file ke sini atau pilih file. Maksimal 3 file PDF, JPG, PNG, atau TXT, 5 MB per file." Each chosen file shows its name as plain text and its size | – | Requester | AC22 to AC31, AC40 |
 | Pilih File (added; inside the dropzone) | – | opens the file picker. A drop on the zone adds the files too | Requester | AC23, AC25 |
 | Keluarkan (added; per chosen file) | – | removes the file from the form. No request | Requester | AC31 |
 | File message (added; under the dropzone) | the local check of each chosen file: wrong type, over 5 MB, empty, or a fourth file. The server answer names a refused file at the same place | – | Requester | AC22, AC24 to AC27 |
@@ -115,7 +115,7 @@ The `Hapus` controls show only when the server marks the item `removable`: the i
 
 The thread has no edit control (BR7).
 
-The page keeps the S2 rows for the header, the status pill, "Ubah", "Batalkan Tiket", the key facts, the Deskripsi text, and the Riwayat section. The Riwayat rows now include the new change kinds: "Balasan", "Balasan dihapus", and "Lampiran dihapus".
+The page keeps the S2 rows for the header, the status pill, "Ubah", "Batalkan Tiket", the key facts, the Deskripsi text, and the Riwayat section. The Riwayat rows now include the new change kinds: "Dibalas", "Balasan dihapus", and "Lampiran dihapus" (`TICKET_CHANGE_LABELS`).
 
 ### Delete reply (dialog)
 
@@ -123,7 +123,7 @@ Confirmation of an action that destroys saved data (DS-M03, DS-O06). The text na
 
 ```wireframe
 Hapus balasan 16 Des 2026, 10.00?
-Balasan dan semua lampirannya dihapus dari tiket dan tidak bisa dibuka lagi. Tindakan ini tidak bisa dibatalkan. Tanda "Balasan dihapus" tetap terlihat. @muted
+Balasan dan semua lampirannya dihapus dari tiket dan tidak bisa dibuka lagi. Tanda Balasan dihapus tetap terlihat. Tindakan ini tidak bisa dibatalkan. @muted
 Batal @muted | Hapus @danger
 ```
 
@@ -137,7 +137,7 @@ Batal @muted | Hapus @danger
 
 ```wireframe
 Hapus lampiran foto.png?
-Lampiran dihapus dari tiket dan tidak bisa dibuka lagi. Tindakan ini tidak bisa dibatalkan. Tanda "Lampiran dihapus" tetap terlihat. @muted
+Lampiran dihapus dari tiket dan tidak bisa dibuka lagi. Tanda Lampiran dihapus tetap terlihat. Tindakan ini tidak bisa dibatalkan. @muted
 Batal @muted | Hapus @danger
 ```
 
@@ -215,7 +215,7 @@ The S2 param `page` stays with the Riwayat section. Page 1 holds the oldest repl
 
 | Form | Fields (names) | Server errors mapped | Status |
 |---|---|---|---|
-| create ticket (changed) | the S2 fields, and `files` | 422 on a file → the message under the dropzone, with the file name, for example "foto.png tidak dapat diterima. Pilih file PDF, JPG, PNG, atau TXT."; 413 → `Alert` "Ukuran unggahan terlalu besar. Kurangi jumlah atau ukuran file."; 502 → `Alert` "File belum bisa disimpan. Coba kirim lagi."; a cut line → `Alert` "Unggahan terputus. Isian dan file Anda masih ada. Coba kirim lagi."; 409 (same key, other content) → `Alert` "Tiket dari isian ini sudah dibuat. Periksa Tiket Saya sebelum membuat lagi." and a new key | planned |
+| create ticket (changed) | the S2 fields, and `files` | 422 on a file → the message under the dropzone, with the file name, for example "File foto.png tidak dapat diterima. Pilih file PDF, JPG, PNG, atau TXT."; 413 → `Alert` "Ukuran unggahan terlalu besar. Kurangi jumlah atau ukuran file."; 502 → `Alert` "File belum bisa disimpan. Coba kirim lagi."; a cut line → `Alert` "Unggahan terputus. Isian dan file Anda masih ada. Coba kirim lagi."; 409 (same key, other content) → `Alert` "Tiket dari isian ini sudah dibuat. Periksa Tiket Saya sebelum membuat lagi." and a new key | planned |
 | reply | `body`, `files`, and the hidden `version` and `idempotency_key` | 422 → the fields, for example "Balasan wajib diisi."; the same file messages as create; 409 (stale) or 409 (wrong status) → toast "Tiket sudah berubah. Data dimuat ulang." and a reload, and the form keeps its text and files; 409 (same key, other content) → `Alert` "Balasan dari isian ini sudah dikirim dengan isi lain. Periksa daftar balasan sebelum mengirim lagi." and a new key; 413, 502, and a cut line → the same `Alert` texts as create; 404 → the not-found state; 403 → the standard 403 page | planned |
 | delete reply | the hidden `version` | 409 (stale) or 409 (wrong status) → toast "Tiket sudah berubah. Data dimuat ulang." and a reload; 404 → toast "Balasan tidak ditemukan. Data dimuat ulang." and a reload | planned |
 | delete attachment | the hidden `version` | 409 → toast "Tiket sudah berubah. Data dimuat ulang." and a reload; 404 → toast "Lampiran tidak ditemukan. Data dimuat ulang." and a reload | planned |

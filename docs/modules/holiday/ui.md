@@ -85,7 +85,7 @@ Batal @muted | Tambah @primary
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Tanggal Mulai (date picker, required) | `start_date`, a calendar date. The picker opens at the selected year of the list | – | IT Admin | AC3, AC4, AC10 |
+| Tanggal Mulai (date picker, required) | `start_date`, a calendar date. The picker opens at the current month, like every date picker of the app (`DatePickerForm` has no start-month option); the person moves to the year of the holiday | – | IT Admin | AC3, AC4, AC10 |
 | Tanggal Selesai (date picker, optional) | `end_date`, a calendar date. Empty means one date. Helper text "Satu tanggal atau rentang sampai 14 hari." | – | IT Admin | AC3, AC5, AC6 |
 | Nama Hari Libur (input, required) | `name`, at most 100 characters | – | IT Admin | AC9 |
 | Tambah (primary, footer) | sends `start_date`, `end_date` (when filled), and `name`. Busy text "Menambahkan..." | submit → `POST /api/app/holidays` | IT Admin | AC3 to AC10 |
