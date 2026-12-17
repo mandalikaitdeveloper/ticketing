@@ -197,12 +197,12 @@ describe("Antrean Saya row menu (D1, AC2, AC10, AC47, AC51)", () => {
 describe("Antrean Saya states", () => {
     it.each([
         ["active", "Tidak ada tiket aktif", "Tiket yang ditugaskan kepada Anda muncul di sini."],
-        ["to_close", "Tidak ada tiket yang perlu ditutup", undefined],
-        ["history", "Belum ada riwayat", undefined],
-    ] as const)("shows the empty state of the %s tab", async (tab, headline, text) => {
+        ["to_close", "Tidak ada tiket yang perlu ditutup", "Tiket yang sudah selesai dan siap ditutup muncul di sini."],
+        ["history", "Belum ada riwayat", "Tiket yang sudah Anda tutup muncul di sini."],
+    ] as const)("shows the empty state of the %s tab with a headline and a description (DS-W05)", async (tab, headline, text) => {
         setup({ tab }, []);
         expect(await screen.findByText(headline)).toBeTruthy();
-        if (text) expect(screen.getByText(text)).toBeTruthy();
+        expect(screen.getByText(text)).toBeTruthy();
     });
 
     it("shows the filter-empty state when a filter finds nothing", async () => {
@@ -217,6 +217,6 @@ describe("Antrean Saya states", () => {
         const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
         render(<Provider store={createStore()}><QueryClientProvider client={client}><TicketWorklistPage /></QueryClientProvider></Provider>);
         expect(await screen.findByText("Antrean tidak dapat dimuat")).toBeTruthy();
-        expect(screen.getByRole("button", { name: "Coba lagi" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Coba Lagi" })).toBeTruthy();
     });
 });

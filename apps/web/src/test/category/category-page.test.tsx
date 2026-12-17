@@ -93,6 +93,16 @@ describe("CategoryPage list", () => {
         expect(screen.getByText("Kategori yang dinonaktifkan muncul di sini.")).toBeTruthy();
     });
 
+    test("the empty all tab offers Tambah Kategori to a manager and nothing to a reader (DS-W05)", () => {
+        mocks.status.current = "all";
+        mocks.useCategories.mockReturnValue(listOf([]));
+        const view = renderPage();
+        expect(screen.getAllByRole("button", { name: /Tambah Kategori/ })).toHaveLength(2);
+        view.unmount();
+        renderPage([]);
+        expect(screen.queryByRole("button", { name: /Tambah Kategori/ })).toBeNull();
+    });
+
     test.each([
         ["all", "Belum ada kategori"],
         ["active", "Tidak ada kategori aktif"],
@@ -117,7 +127,7 @@ describe("CategoryPage list", () => {
         mocks.useCategories.mockReturnValue({ ...listOf(), data: undefined, isError: true });
         renderPage();
         expect(screen.getByText("Kategori tidak dapat dimuat")).toBeTruthy();
-        expect(screen.getByRole("button", { name: "Coba lagi" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Coba Lagi" })).toBeTruthy();
     });
 
     test("without the manage key the page shows no action", async () => {
