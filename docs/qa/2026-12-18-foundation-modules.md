@@ -147,4 +147,4 @@ Process note for Q1 to Q4: the new tests check behavior that already exists. The
 - [x] No high or medium finding is open.
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
-QA sign-off: pending (delegated to the orchestrator). Black box sign-off (solo mode): not applicable (team mode).
+QA sign-off: pending (delegated to the orchestrator).
