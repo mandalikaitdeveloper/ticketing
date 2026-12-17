@@ -1,7 +1,6 @@
 # IT work calendar — UI
 
 Design rules: `docs/DESIGN.md`. Feature code: `apps/web/src/features/it-calendar/`. Route: `apps/web/src/app/(application)/it-calendar/`. QA report (black box per AC): `docs/qa/<YYYY-MM-DD>-it-calendar.md`. Rules: [README](README.md). Endpoints: [api.md](api.md).
-Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 
 The calendar is one screen with two dialogs. It is read only (BR2). Every holder of `ticketing:calendar:read` uses the same screen. The server sends only the fields that the keys of the viewer allow. So the screen hides nothing by key except the filter controls (BR9, BR11).
 

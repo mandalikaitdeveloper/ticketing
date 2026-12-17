@@ -54,13 +54,10 @@ creates no `Department` and no `Person` row.
 
 ## Enums
 
-No new Prisma enum. The role is not stored: it comes from the three `holds_*` flags and
-`is_system` through one pure function in `@ticketing/shared` (ADR 0012). A new enum would need
-a parity entry (`bun run check:parity`) for a value that the code derives.
+No new Prisma enum. Ticketing stores no role: a person holds keys in `person_permissions`, plus `is_system`
+(rbac, 2026-12-17; ADR 0023). A new enum would need a parity entry (`bun run check:parity`) for a value that the code does not need.
 
-| Shared export (not a Prisma enum) | Values | Status |
-|---|---|---|
-| `TICKETING_ROLES` in `packages/shared/src/rbac/roles.ts` | `requester`, `it_staff`, `it_admin` | planned |
+History: S1 planned `TICKETING_ROLES` in `packages/shared/src/rbac/roles.ts` (`requester`, `it_staff`, `it_admin`). The export is removed.
 
 ## Normalization
 
@@ -74,11 +71,11 @@ Stored values that look derived, with their reason (`backend-database` → schem
 
 - History: S1 stored three flags on `Person` (`holds_requester_key`, `holds_it_staff_key`,
   `holds_it_admin_key`). Replaced by the table `person_permissions`, one row per key of the last
-  login (rbac, 2026-12-17; see [rbac data.md](../rbac/data.md)). The model shows no role. "Holders of a key"
-  is a read of that table (BR7: holders of `ticket:work`).
+  login (rbac, 2026-12-17; see [rbac data.md](../rbac/data.md)). "Holders of a key"
+  is a read of that table (BR7: holders of `ticketing:ticket:work`).
 - `Person.last_login_at` is the start time of the newest session that wrote the row. It guards
   against an older login that ends later (AB5). The IT Staff list shows it (BR7, Q12).
-- `Person.is_system` is a snapshot of the ID token claim. The role function needs it (BR14).
+- `Person.is_system` is a snapshot of the ID token claim. The `requirePerm` bypass and the home page need it (BR14).
 - `Person.email`, `name`, `position` are snapshots of the last login. The person directory
   must show the name that tickets used (BR13). ERP can change them between logins.
 
@@ -86,8 +83,8 @@ Stored values that look derived, with their reason (`backend-database` → schem
 
 | Reference element | Decision | Reason |
 |---|---|---|
-| `SsoSession` columns `sub`, `email`, `name`, `is_system`, `division`, `position`, `permissions` (`apps/api/prisma/schema.prisma:78-105`) | changed | The session row is deleted 30 days after it ends (`docs/modules/auth/data.md`), so it cannot be a directory. `Person` keeps the identity columns, replaces `division` with a `department_id` FK, and replaces `permissions` with three flags |
-| FRM-IT-03 §XIII `users` with `erp_user_id` unique | kept (the idea) | `Person.sub` is the unique key. No role column and no `department` text column: Ticketing derives both |
+| `SsoSession` columns `sub`, `email`, `name`, `is_system`, `division`, `position`, `permissions` (`apps/api/prisma/schema.prisma:78-105`) | changed | The session row is deleted 30 days after it ends (`docs/modules/auth/data.md`), so it cannot be a directory. `Person` keeps the identity columns, replaces `division` with a `department_id` FK, and replaces `permissions` with the rows of `person_permissions` |
+| FRM-IT-03 §XIII `users` with `erp_user_id` unique | kept (the idea) | `Person.sub` is the unique key. No role column and no `department` text column: the keys come from `person_permissions`, and the department from the relation |
 | FRM-IT-03 §XIII `departments` with head and backup approver | not taken | Void by Q11. BR12: a department has a slug and a display name only |
 | FRM-IT-03 §XIII `categories` with `is_active` | kept | BR17 and S8 need the active flag |
 

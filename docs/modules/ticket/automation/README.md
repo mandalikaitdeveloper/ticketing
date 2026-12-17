@@ -32,7 +32,7 @@ A ticket in `waiting_requester` waits for an answer of the Requester. When the R
 | Source | Decision |
 |---|---|
 | S1 Q11, ADR 0012 | No approval step. The Penyetuju column of FRM-IT-03 §IX does not exist. |
-| S1 BR2, BR14 | The role comes from the ERP keys at each request. An `is_system` account without a key has the IT Admin role. |
+| S1 BR2, BR14 | The keys come from ERP at each request. No role order and no role of an `is_system` account exists (history, replaced by rbac BR1, BR7, BR8, 2026-12-17). |
 | ADR 0013 | One validator. A `version` on each change. 409 `STALE_VERSION` wins over 409 `INVALID_STATUS_TRANSITION`. One locked transaction with one history row. |
 | S5 BR13, ADR 0015 decision 8 | While `waiting_requester` the IT Admin can change the priority, not the target. |
 | ADR 0015, ADR 0017 | Working time lives in `apps/api/src/lib/working-time.ts`. Asia/Jakarta. A holiday-aware predicate `workingDayPredicate`. A later holiday list never moves a stored time. |

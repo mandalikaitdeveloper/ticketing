@@ -45,7 +45,7 @@ The old gate `requirePerm(ticketing:role:requester)` plus `requireRole("requeste
 Not in S2: any delete route (BR11; a delete request gets 404 from the router, AC20), any
 endpoint that sets the priority, the target, or the status (S5, S6), any approval endpoint (S1
 Q11), and any read of a ticket by the IT Admin or the IT Staff (S5, S6). `GET /api/app/me` keeps
-its S1 contract and gives the menu its `role`.
+its S1 contract and gives the menu its key list.
 
 The route file mounts `/categories` before `/:number`. The `:number` param is a positive integer
 (`validate("param", ...)`), so a word never reaches the ticket lookup.
@@ -92,7 +92,7 @@ Codes for the whole module. The envelope is `ApiResponse` (`apps/api/src/types/i
 | Status | `code` | When | Status |
 |---|---|---|---|
 | 401 | `UNAUTHORIZED` | no session, or a token that no longer maps to an active session | planned |
-| 403 | `FORBIDDEN` | wrong role or key, or no person row for the session (flow.md → Access gate) | planned |
+| 403 | `FORBIDDEN` | missing key, or no person row for the session (flow.md → Access gate) | planned |
 | 404 | `TICKET_NOT_FOUND` | no ticket with this number for this person. The same answer for a ticket of another person (BR12, AB10) | planned |
 | 409 | `STALE_VERSION` | the request `version` differs from the stored version | planned |
 | 409 | `INVALID_STATUS_TRANSITION` | the validator refuses the action from the stored status | planned |

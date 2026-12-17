@@ -75,7 +75,7 @@ The recipient is the other column of the unique index, so the key never names th
 
 | Reference element (FRM-IT-03 §XIII) | Decision | Reason |
 |---|---|---|
-| `notifications.user_id` | changed: `recipient_id` | The repo names a person reference by its role in the row (`requester_id`, `assignee_id`, `actor_id`) |
+| `notifications.user_id` | changed: `recipient_id` | The repo names a person reference by its purpose in the row (`requester_id`, `assignee_id`, `actor_id`) |
 | `notifications.ticket_id` | changed: `ticket_number` | The ticket key is its `number` (S2 data.md, L048) |
 | `notifications.type` | kept as an enum | 13 values in S9 |
 | `notifications.message` | not taken | See Normalization (user Q9) |

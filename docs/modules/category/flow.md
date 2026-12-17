@@ -17,10 +17,10 @@ stateDiagram-v2
 
 | Action | From | To | Who | Guard | Side effects | Status |
 |---|---|---|---|---|---|---|
-| add | – | active | derived role IT Admin | fewer than 100 rows (BR8); a free name (BR3) | one row; activity log `CREATE` | planned |
-| rename, reorder | active or inactive | same | derived role IT Admin | a free name (BR3); order 1 to 999 | activity log `UPDATE` when a value changed | planned |
-| deactivate | active | inactive | derived role IT Admin | another active row exists (BR6) | activity log `UPDATE` | planned |
-| activate | inactive | active | derived role IT Admin | none | activity log `UPDATE` | planned |
+| add | – | active | `ticketing:category:manage` | fewer than 100 rows (BR8); a free name (BR3) | one row; activity log `CREATE` | planned |
+| rename, reorder | active or inactive | same | `ticketing:category:manage` | a free name (BR3); order 1 to 999 | activity log `UPDATE` when a value changed | planned |
+| deactivate | active | inactive | `ticketing:category:manage` | another active row exists (BR6) | activity log `UPDATE` | planned |
+| activate | inactive | active | `ticketing:category:manage` | none | activity log `UPDATE` | planned |
 
 No category is deleted (BR10).
 
