@@ -1,6 +1,6 @@
 # RBAC per-action and data-scope keys
 
-Status: planned (plan: [2026-12-17-rbac-per-action-keys](../../plans/2026-12-17-rbac-per-action-keys.md), not written yet)
+Status: planned ([2026-12-17-rbac-per-action-keys](../../plans/2026-12-17-rbac-per-action-keys.md))
 Owner modules: backend `apps/api/src/middleware/permission.ts` and the route files of every module, contract `packages/shared/src/rbac/`, frontend `apps/web/src/features/auth/`
 Base path: none (no new endpoint)
 Plans: [2026-12-17-rbac-per-action-keys](../../plans/2026-12-17-rbac-per-action-keys.md)
