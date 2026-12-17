@@ -121,6 +121,18 @@ describe("ticket detail", () => {
             expect(within(history).queryByText(/^Target/)).toBeNull();
         });
 
+        it("renders no empty list when every line of a row is hidden", async () => {
+            vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: [] }));
+            vi.mocked(service.changes).mockResolvedValueOnce(row(
+                { target_at: "2026-12-16T03:00:00.000Z" },
+                { target_at: "2026-12-16T03:00:00.000Z" },
+            ));
+            setup();
+            const history = (await screen.findByRole("heading", { name: "Riwayat" })).closest("section") as HTMLElement;
+            await within(history).findByText("Prioritas dan target diubah");
+            expect(history.querySelectorAll("ul")).toHaveLength(0);
+        });
+
         it("keeps the minute format when the targets differ by a minute or more", async () => {
             vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: [] }));
             vi.mocked(service.changes).mockResolvedValueOnce(row(

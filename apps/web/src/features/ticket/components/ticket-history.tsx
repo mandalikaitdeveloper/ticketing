@@ -61,6 +61,7 @@ function ChangedFields({ change }: { change: ResponseTicketChangeDTO }) {
             const texts = fieldTexts(field, change.before?.[field], change.after[field]);
             return texts ? [{ field, texts }] : [];
         });
+    if (lines.length === 0) return null;
     return (
         <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
             {lines.map(({ field, texts }) => (

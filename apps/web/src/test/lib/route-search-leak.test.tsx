@@ -77,7 +77,9 @@ describe("source guard", () => {
     it("no screen parses the raw useSearch result with a schema directly (use searchOrDefaults)", () => {
         const offenders = sourceFiles(join(__dirname, "../..")).filter((file) => {
             const text = readFileSync(file, "utf8");
-            return /Schema\.parse\(\s*(?:Route\.)?useSearch\(/.test(text);
+            if (!/\buseSearch\(/.test(text)) return false;
+            // Both forms: `Schema.parse(useSearch(...))` and a variable that holds the result, parsed on the next line.
+            return /Schema\.parse\(\s*(?:Route\.)?useSearch\(/.test(text) || /\b\w*Schema\.parse\(/.test(text);
         });
         expect(offenders.map((file) => file.slice(join(__dirname, "../..").length + 1))).toEqual([]);
     });
