@@ -38,7 +38,7 @@ erDiagram
 | Prisma model (table) | Change | Key constraints | Indexes | Status |
 |---|---|---|---|---|
 | `Ticket` (`tickets`) | New nullable columns `waiting_since`, `resolved_at`, `close_allowed_at`, `first_responded_at` | CHECK `tickets_waiting_since_status`: `(status = 'waiting_requester') = (waiting_since IS NOT NULL)`. CHECK `tickets_resolved_pair`: `(resolved_at IS NULL) = (close_allowed_at IS NULL)`. CHECK `tickets_resolved_status`: `resolved` needs `resolved_at`; `new`, `in_progress`, `waiting_requester`, `rejected`, and `cancelled` need it null; `closed` allows both (T15 of S10 closes without a resolve). CHECK `tickets_close_after_resolve`: `close_allowed_at IS NULL OR close_allowed_at > resolved_at` (D13) | unchanged. The worklist reads by `(assignee_id, status)` (S5 index) | planned |
-| `TicketReply` (`ticket_replies`) | New column `kind`, enum `TicketReplyKind`, not null, default `reply` | CHECK `ticket_replies_kind_sender`: `question` and `solution` need `sender_role` `it_staff` or `it_admin`; `explanation` needs `requester`; `reply` allows any role. CHECK `ticket_replies_delete_scope`: `deleted_at IS NULL OR (kind = 'reply' AND sender_role = 'requester')` (BR17, A5) | unchanged. The latest solution reads by `(ticket_number, version)` (S3 unique key) | planned |
+| `TicketReply` (`ticket_replies`) | New column `kind`, enum `TicketReplyKind`, not null, default `reply` | CHECK `ticket_replies_kind_sender`: `question` and `solution` need `sender_role` `it_staff` or `it_admin`; `explanation` needs `requester`; `reply` allows any `sender_role` value. CHECK `ticket_replies_delete_scope`: `deleted_at IS NULL OR (kind = 'reply' AND sender_role = 'requester')` (BR17, A5) | unchanged. The latest solution reads by `(ticket_number, version)` (S3 unique key) | planned |
 | `TicketChange` (`ticket_changes`) | Six new values of `TicketChangeType` (below). No new column | unchanged | unchanged | planned |
 
 The migration is one logical change (D01), named `ticket_work_close`. It is a `--create-only` migration because it holds hand SQL: the six `ALTER TYPE ... ADD VALUE`, the new enum, the new columns, and the six CHECKs. The migration uses no new enum value in its own transaction (H06). Every existing ticket has the status `new` with no data of S6, and every reply is a Requester reply, so each CHECK holds on the rows that exist. No backfill: the default `reply` fills `kind` on S3 rows.
@@ -59,7 +59,7 @@ Why `answered` and not `replied` for T10: the change moves the status and the ta
 | Model (table) | Determinants | Check | Form |
 |---|---|---|---|
 | `Ticket` (`tickets`) | `number`; `(requester_id, idempotency_key)` | The four new columns are facts of the ticket state or snapshots with a reason (below). No column depends on another non-key column | BCNF |
-| `TicketReply` (`ticket_replies`) | `id`; `(ticket_number, version)`; `(sender_id, idempotency_key)` | `kind` depends on the entry. `sender_role` depends on the entry (the role at the post) | BCNF |
+| `TicketReply` (`ticket_replies`) | `id`; `(ticket_number, version)`; `(sender_id, idempotency_key)` | `kind` depends on the entry. `sender_role` depends on the entry (the label at the post, not a role) | BCNF |
 
 Values that look derived, with their reason (`backend-database` → schema-design §1):
 

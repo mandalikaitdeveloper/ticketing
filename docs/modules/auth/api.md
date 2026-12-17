@@ -47,7 +47,7 @@ From the ERP discovery document (`ERP_OIDC_ISSUER` + `/.well-known/openid-config
 ## Access token claims (Ticketing)
 
 `sub` (ERP account id), `email`, `perms` (the session `permissions`), `is_system`, `role`
-(`<division>/<position>` slugs, display only), `fid` (Ticketing session id). The format stays
+(a display label of `<division>/<position>` slugs; no guard reads it, rbac BR1), `fid` (Ticketing session id). The format stays
 PASETO v3.local (`apps/api/src/lib/paseto.ts`).
 
 ## Error cases

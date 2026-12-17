@@ -105,14 +105,14 @@ The duration format is the one formatter of S12 (`ui.md` → Build notes), exten
 
 ## Permission matrix
 
-| Action (permission) | IT Admin | `is_system` without a role key | IT Staff | Requester | Requester key + IT Staff key | IT Admin + IT Staff key |
+| Action (permission) | IT Admin | `is_system` without a Ticketing key | IT Staff | Requester | Requester key + IT Staff key | IT Admin + IT Staff key |
 |---|---|---|---|---|---|---|
 | see the counter on "Tiket Saya" | deny | deny | deny | allow | allow | deny |
 | see the counter on "Antrean Saya" | deny | deny | allow | deny | allow | allow |
 | see the counter on "Penugasan Tiket" | allow | allow | deny | deny | deny | allow |
 | read the four S7 cards on `/ticket/dashboard` | allow | allow | deny | deny | deny | allow |
 
-"IT Admin" in the first column holds no IT Staff key. The column "Requester key + IT Staff key" holds the union of both presets (rbac BR7; history: the derived role IT Staff, S1 BR2). A deny cell on a counter means the counter is null and does not show. A deny cell on the cards shows "Akses Ditolak" on the screen and 403 on the API.
+"IT Admin" in the first column holds no IT Staff key. The column "Requester key + IT Staff key" holds the union of both presets (rbac BR7). A deny cell on a counter means the counter is null and does not show. A deny cell on the cards shows "Akses Ditolak" on the screen and 403 on the API.
 
 ## List loading mode
 

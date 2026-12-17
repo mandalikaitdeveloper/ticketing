@@ -34,7 +34,7 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 | Screen (README name) | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|---|
 | Antrean Saya (`worklist`) | `/ticket/worklist` (`app/(application)/ticket/worklist.tsx`) | The assignee finds own tickets and works on them | `ticket:read-assigned`; actions need `ticket:work`, `ticket:close-assigned` | Mulai Proses, Tutup Tiket (worker) | planned |
-| ticket detail (changed) | `/ticket/$number` | Every role reads the ticket and acts on it | Requester (own), IT Staff (assigned to the person now), IT Admin (any) | Mulai Proses, Minta Info, Tandai Selesai (worker); Tutup Tiket (worker or IT Admin); Masih Bermasalah (Requester); Balas (all three); S2, S3, S5 actions unchanged | planned |
+| ticket detail (changed) | `/ticket/$number` | Every holder of a read key reads the ticket and acts on it | `ticketing:ticket:read-own` (own), `ticketing:ticket:read-assigned` (assigned to the person now), `ticketing:ticket:read-all` (any) | Mulai Proses, Minta Info, Tandai Selesai (worker); Tutup Tiket (worker or IT Admin); Masih Bermasalah (Requester); Balas (all three); S2, S3, S5 actions unchanged | planned |
 | Tiket Saya (S2 `ticket list`, changed) | `/ticket` | Shows the tickets that wait for the Requester first, and the lateness mark | Requester | Buat Tiket (same) | planned |
 | Penugasan Tiket (S5 `queue`, changed) | `/ticket/assignment` | Shows the lateness mark; the row menu gets "Tutup Tiket" | IT Admin | Tutup Tiket (IT Admin) plus the S5 actions | planned |
 | start confirm | on Antrean Saya and on the detail | Confirm the start of a ticket (D2) | worker | Mulai Proses (worker) | planned |
@@ -53,7 +53,7 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 | Antrean Saya | a person who holds `ticket:read-assigned` (the queue lists the assigned tickets). Not to an `is_system` account without a person key row | `ticket:read-assigned` held in the session | AC70 |
 | Home page `/` | the IT Staff goes to `/ticket/worklist` (FRM-IT-03 §XVI). The IT Admin keeps `/ticket/assignment` (S5 D1). The Requester keeps `/ticket` (S2 D2) | session | AC70 |
 
-"Tiket Saya" shows only with `ticket:read-own` (S2). The menu reads the key list from `GET /api/app/me` (no `role` field), as in S2.
+"Tiket Saya" shows only with `ticket:read-own` (S2). The menu reads the key list from `GET /api/app/me`, as in S2.
 
 ## Elements
 
@@ -110,7 +110,7 @@ Riwayat @table
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Back link | "Antrean Saya" for the worker. "Tiket Saya" for the Requester. "Penugasan Tiket" for the IT Admin | → the list of the role | all | – |
+| Back link | "Antrean Saya" for the worker. "Tiket Saya" for the Requester. "Penugasan Tiket" for the IT Admin | → the list of the home page of the keys | all | – |
 | Page data (changed) | the fields of S2, S3, and S5, plus `target_mark`, `first_responded_at`, `resolved_at`, `close_allowed_at`, and `solution`. The IT Staff reads only a ticket assigned to that person now; another ticket shows the not-found state | load → `GET /api/app/tickets/:number` | Requester (own), IT Staff (assigned), IT Admin (any) | AC7, AC8, AC9 |
 | Mulai Proses (header, primary) | – | → start confirm. Shown only when `allowed_actions` holds `start` | worker | AC10, AC12, AC13 |
 | Tandai Selesai (header, primary) | – | → resolve dialog. Shown only when `allowed_actions` holds `resolve` | worker | AC19 |

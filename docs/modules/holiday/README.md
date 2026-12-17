@@ -1,7 +1,6 @@
 # Holiday
 
 Status: contract-locked (2026-12-16, contract `6986cff`, [plan](../../plans/2026-12-16-ticket-holiday-category.md); slice S8)
-Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 Owner modules: backend `apps/api/src/modules/application/holiday/`, contract `packages/shared/src/holiday/`, frontend `apps/web/src/features/holiday/` 
 Base path: `/api/app/holidays` (web route `/holiday`). Design: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md)
 Decision records: [ADR 0015](../../architecture/0015-working-time-and-assignment-validator.md) (working time), [ADR 0017](../../architecture/0017-holiday-calendar-date.md) (calendar date, predicate, today)
@@ -33,8 +32,8 @@ The IT Admin keeps the list of holidays: national holidays, cuti bersama, and co
 |---|---|
 | ADR 0015 decisions 1 to 3, 5 | One working-time module in `src/lib/`. `proposeTarget(from, hours, isWorkingDay?)` adds calendar hours, then moves a day that is not a working day by 24 hours until a working day. The predicate is an argument. S8 passes a predicate that also refuses holidays. The service loads the holiday dates first. A stored target never moves |
 | S5 BR8, BR9, Q2, Q3 | The proposal counts calendar hours. Saturday and Sunday are not working days. The day is the day in Asia/Jakarta |
-| S1 BR2, BR14; S5 BR1 | The role comes from the ERP keys at each request. An `is_system` account without a key has the IT Admin role and passes every RBAC check |
-| S1 BR11 | S8 adds no permission key. The role keys of S1 stand |
+| S1 BR2, BR14; S5 BR1 | The keys come from the ERP session at each request. An `is_system` account passes a non-actor key, so it passes `ticketing:holiday:read` and `ticketing:holiday:manage` (rbac BR8) |
+| S1 BR11 | S8 adds no new key beyond `ticketing:holiday:read` and `ticketing:holiday:manage` (rbac BR2) |
 | S2 BR18 | Times are stored in UTC and shown in Asia/Jakarta |
 | PRD → Delivery slices | S8 holds F-29 and F-30. It has no ticket transition. It builds in wave W4, after the S5 `be` merge (PRD → Build order, D11), so the S5 backend exists when S8 builds |
 
@@ -76,14 +75,14 @@ CodeGraph: this worktree has no `.codegraph/` index. The findings come from file
 - Practice: cuti bersama binds civil servants. A private company applies it by its own policy. RCTI+, "Cek SKB 3 Menteri ... Ini Perbedaan Cuti Bersama ASN-Swasta", <https://www.rctiplus.com/news/detail/ekonomi/5473566> (search result, 2026-12-16). So the IT Admin enters the days that the company really observes, and an import of the national list would be wrong for some dates. FRM-IT-03 §VIII names "Hari libur nasional, cuti bersama, dan cuti perusahaan". [Likely]
 - Practice: Jira Service Management keeps holidays on an SLA calendar, with a name and a date, an option "Repeat yearly", and an import from an ICS file. Atlassian, "Create and edit SLA calendars", <https://confluence.atlassian.com/servicemanagementserver112/create-and-edit-sla-calendars-1688901051.html> (search result, 2026-12-16). Most Indonesian holidays move each year (lunar and Saka calendars), so a yearly repeat helps little (Q2 option 3). [Likely]
 - Practice: Zendesk treats holidays as time outside business hours, so SLA metrics in business hours do not count them. A holiday can span several days and can be set up to two years ahead. Zendesk, "Setting your schedule with business hours and holidays", <https://support.zendesk.com/hc/en-us/articles/4408842938522> (search result, 2026-12-16). This supports the date range (Q2) and the year window (A2). [Likely]
-- Practice: a function that only an administrator may call needs its own role check, with default deny. OWASP API Security Top 10 2023, API5, <https://api-security.owasp.org/editions/2023/en/0xa5-broken-function-level-authorization> (fetched for S5, 2026-12-16). [Certain]
+- Practice: a function that only an administrator may call needs its own key check, with default deny. OWASP API Security Top 10 2023, API5, <https://api-security.owasp.org/editions/2023/en/0xa5-broken-function-level-authorization> (fetched for S5, 2026-12-16). [Certain]
 - Practice: FRM-IT-03 §II (Hari kerja), §VIII (Cara menghitung hari kerja: "Perubahan daftar libur berlaku untuk jadwal yang dibuat setelahnya. Isi daftar libur sebelum tahun berjalan dimulai."), §XIII (`holidays`: `date` PK, `name`), §XVII (Pengaturan → Hari libur: "Tanggal dan nama libur. Tandai jika tahun berikutnya belum diisi"), §XXIII PG-03, and the SA draft (F-29, BR-07, BR-15, BB-17, WB-04, WB-05) hold the company rules. [Certain]
 
 ### Recommendation
 
 1. Keep one holiday per calendar date with a name, as FRM-IT-03 §XIII. Add a range in one request, stored as one row per date (Q2).
 2. Pass a holiday-aware predicate to the S5 `proposeTarget`. Write no new count function (ADR 0015, Q1).
-3. Gate every holiday endpoint with the IT Admin role. Keep the list unpaged and bounded by one year (Q8).
+3. Gate every holiday endpoint with `ticketing:holiday:read` or `ticketing:holiday:manage`. Keep the list unpaged and bounded by one year (Q8).
 4. Keep S8 one slice with the category settings. The holiday part has 14 rules and the category part has 11 [Likely].
 
 ### Weak points of the request
@@ -156,7 +155,7 @@ Permissions and a value that the target proposal of every ticket reads are in sc
 
 | ID | Case | Attack | Expected result | Rule | Test | Status |
 |---|---|---|---|---|---|---|
-| AB1 | Wrong role | A Requester or an IT Staff calls the list, add, rename, or delete | 403. No change. The role check runs before the holiday lookup | BR1 | route test | planned |
+| AB1 | Missing key | A person without `ticketing:holiday:read` or `ticketing:holiday:manage` (for example a Requester or an IT Staff preset) calls the list, add, rename, or delete | 403. No change. The key check runs before the holiday lookup | BR1 | route test | planned |
 | AB2 | Mass insert | One add asks a range of a year to fill the table | 422 above 14 dates. The global rate limiter caps repeats | BR3, BR6 | route test | planned |
 | AB3 | Tampered fields | An add or rename carries `id`, `created_at`, or a date on a rename | 422 for each unknown field | BR8 | route test | planned |
 | AB4 | Parallel add | Two adds of the same date at the same moment | One success, one 409. One row | BR2, BR4 | service test (parallel) | planned |
@@ -171,8 +170,8 @@ Written by `ARC`, 2026-12-16. Each row names the rule ID of the choice.
 |---|---|---|---|
 | Delete strategy | `Holiday`: hard delete (user Q3). No row references it | D11 | [data.md](data.md) → Delete strategy |
 | Ownership scope | One list for the deployment. No row scope. Ticketing has no tenant | S05, S09 | [flow.md](flow.md) → Access gate and scope |
-| Route gate | The S5 IT Admin gate on every holiday endpoint | S01, AB1 | [api.md](api.md) → Gate |
-| Permission keys | None added. The role keys of S1 stand | S01, S1 BR11 | [api.md](api.md) → Gate |
+| Route gate | The key gate on every holiday endpoint: `ticketing:holiday:read` for the list, `ticketing:holiday:manage` for add, rename, and delete | S01, AB1 | [api.md](api.md) → Gate |
+| Permission keys | `ticketing:holiday:read` and `ticketing:holiday:manage` (rbac BR2). No other key | S01, S1 BR11 | [api.md](api.md) → Gate |
 | Key and path | The date is the PK and the path key `/holidays/:date`. No surrogate id | D13, L048 | [data.md](data.md) → Reference check |
 | Calendar date | PostgreSQL `date`; a `YYYY-MM-DD` string on the wire through a new helper `zCalendarDate`; one UTC-parts mapping helper in `src/lib/calendar-date.ts` | H02, ADR 0017 | ADR 0017 decision 2 |
 | Today | The server clock in Asia/Jakarta (`jakartaToday`). The list answer carries `year`, `years`, `missing_years`. The web computes no year rule | FA01, ADR 0017 | [api.md](api.md) → Year options and warning |

@@ -1,7 +1,6 @@
 # Ticket reply and attachment
 
 Status: contract-locked (2026-12-16, contract `bead0f3`, [plan](../../../plans/2026-12-16-ticket-reply-attachment.md)). Backend built and merged to `main` (`a7aae26`, 2026-12-17). Frontend not built (`apps/web` has no ticket feature).
-Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 Feature folder of the module `ticket`. This feature: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Module docs of S2: [README](../README.md), [ui.md](../ui.md), [api.md](../api.md), [data.md](../data.md), [flow.md](../flow.md). Decision records: `docs/architecture/0013-ticket-change-contract.md` and `docs/architecture/0014-attachment-storage-and-delivery.md`.
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Plans: none yet
@@ -119,7 +118,7 @@ Status after round 1:
 13. **The S2 password warning covers the description only.** A6 extends it to the reply form.
 14. **Delete can hide evidence.** The Requester can remove a reply or a file after the IT team saw it (from S5 and S6). The mark and the history (who, when) stay. The content does not. IT may have downloaded it already. AB18.
 15. **"Removed from storage" is a promise that storage may break.** If the bucket keeps old versions, or backups exist, a deleted file stays somewhere. If the delete call fails after the database mark, the object stays until the cleanup job removes it. A14 and BR26 set the rule. The bucket versioning and backup choice are an ops item for `ARC`. [Guessing]
-16. **Conflicts with S1 or S2.** Only two: S2 BR13 (IT roles get 403, so IT cannot reply, Q2 keeps it) and the locked create contract (point 5). The S2 "sub kanban" note (S2 Q8) does not restrict replies or delete.
+16. **Conflicts with S1 or S2.** Only two: S2 BR13 (a holder of IT keys only gets 403, so IT cannot reply, Q2 keeps it; history, replaced by S6 and rbac) and the locked create contract (point 5). The S2 "sub kanban" note (S2 Q8) does not restrict replies or delete.
 
 ## Deviations
 
@@ -155,7 +154,7 @@ A system position passes every permission check. Do not use it to show a 403 or 
 
 In scope:
 - A Requester posts a text reply on an own ticket (BR1 to BR6). S6 adds the replies of IT and two more statuses.
-- Each reply shows the sender, the role, and the time (BR6).
+- Each reply shows the sender, the sender label, and the time (BR6).
 - Attachments on create and on reply, with the FRM limits (BR12 to BR17).
 - A view and a download of an attachment with a check of the right to read (BR18, BR19).
 - Delete of an own reply or attachment, with a visible mark (BR25 to BR30).
@@ -174,10 +173,10 @@ One rule per row. "A1" to "A15" are ASSUMPTION rows in `Clarifications`. No rule
 | BR3 | A reply has a text of 1 to 2000 characters after trim. The count is that of the shared schema (as in S2 A5). The text is plain text. | FRM-IT-03 §XIII (`body varchar(2000)`), §VII T10 ("Isi balasan wajib"); S2 A5 | shared schema | planned |
 | BR4 | A reply is allowed while the ticket status is `new`, `in_progress`, or `waiting_requester`. Any other status gives 409 `INVALID_STATUS_TRANSITION`, also `cancelled` (final, S2 BR21). In `resolved` the Requester has "Masih Bermasalah" and no reply (S6 BR11). | FRM-IT-03 §VII (T10, T13), TP-07; ADR 0013 decision 1; `docs/prd/README.md` S6; S6 BR10, BR11 (replace "only while `new`") | validator | planned |
 | BR5 | A reply never changes the priority. It changes the status in one case only. The answer of the Requester on a `waiting_requester` ticket (T10) sets `in_progress` and moves the target (S6 BR12, BR13). A reply of IT changes no status. "Masih Bermasalah" (T13) is a separate action of S6. | `docs/prd/README.md` (S3 has no transition; S6 has T10, T13); FRM §VII; S6 BR12, BR13 | service | planned |
-| BR6 | The server sets the sender (the logged-in person), the ticket, the time, and the role label of the sender at that time. They never come from input. The screen shows the current name of the sender (S1 A6) and the stored role label. | FRM-IT-03 §XI no. 13; rule S10; S1 A6; `docs/modules/ticket/data.md` (a history row records what the user saw); A8 | service | planned |
+| BR6 | The server sets the sender (the logged-in person), the ticket, the time, and the sender label (`sender_role`) at that time. They never come from input. The screen shows the current name of the sender (S1 A6) and the stored sender label. | FRM-IT-03 §XI no. 13; rule S10; S1 A6; `docs/modules/ticket/data.md` (a history row records what the user saw); A8 | service | planned |
 | BR7 | Nobody edits a reply. A wrong reply is deleted (BR25) and posted again. | user Q5 (the answer names delete only); A11 | scope | planned |
 | BR8 | Every reply is visible to each person who may read the ticket. No reply type is hidden from the Requester. The readers are the Requester of the ticket, the assigned IT Staff, and every IT Admin (S6 BR3). | FRM-IT-03 §XXV (no internal IT notes); S2 BR13; S6 BR3, BR15 | service | planned |
-| BR9 | The ticket detail shows the replies in time order, oldest first, paged from the server, 20 rows a page. Each row shows sender, role, time, text, and attachments, or the mark of BR26. | FRM-IT-03 F-06, §XVII; S2 D3 (history paged, 20 rows); A7 | service + web | planned |
+| BR9 | The ticket detail shows the replies in time order, oldest first, paged from the server, 20 rows a page. Each row shows sender, sender label, time, text, and attachments, or the mark of BR26. | FRM-IT-03 F-06, §XVII; S2 D3 (history paged, 20 rows); A7 | service + web | planned |
 | BR10 | A post (a create with files, or a reply) carries an `idempotency_key` (UUID) made once per form open. The same key and the same content return the first result (200) and create nothing new. The key is scoped per person. Another content gives 409 `IDEMPOTENCY_CONFLICT`. A missing key gives 422. The replay check runs before the version check (BR11). | Rule S11, T08; ADR 0013 decision 4 and Consequences; S2 BR26, A2 | service + DB constraint | planned |
 | BR11 | A reply and a delete follow the S2 write shape. The request carries the `version` that the client read. A different version gives 409 `STALE_VERSION` and changes nothing. A missing version gives 422. A success raises the ticket version by 1, sets the time of the latest change (the list order is S2 BR14), and writes one history row with the actor, the time, and the kind. The history row holds no text of the reply. | FRM-IT-03 §XV, NF-05, NF-06; ADR 0013 decisions 2 and 3; S2 BR23, BR29; A4 | service transaction | planned |
 | BR12 | A post (a create or a reply) and its files are stored together or not at all. A refused file refuses the whole post: no ticket, no reply, no attachment row. The checks run before any object is put, so a refused file puts nothing in storage. The Requester fixes the post and sends it again. A failed write keeps no ticket, reply, or attachment row, and its uploaded objects are deleted at once. When that delete fails or the process stops, the cleanup job (`storage_cleanup`) or the daily sweep removes them later. No row ever points to such an object, so it cannot be opened. | user Q3; FRM-IT-03 §XIV, §XV (one transaction), TK-05; `file-upload` SKILL.md §7 | service transaction | planned |
@@ -207,11 +206,11 @@ QA scope: black box AC1 to AC68, white box BR1 to BR31 (QA report in `docs/qa/`)
 
 The `Screen` column uses the screen names of [ui.md](ui.md) → Screens: create ticket, ticket detail, photo viewer (dialog), delete reply (dialog), and delete attachment (dialog). A `-` means that no screen is involved. The reply form is a part of ticket detail.
 
-Example persons as in S2: Rina and Dani (Requester), Gita (Requester, no department), S1 (IT Staff), A1 (IT Admin), Z (`is_system`, no role key), Eka (keys Requester and IT Staff). Ticket 7 is a `new` ticket of Rina at version 1. Ticket 8 is a `cancelled` ticket of Rina. Ticket 9 is a `new` ticket of Dani. Test files: `foto.png` (a valid PNG of 200,000 bytes), `scan.pdf` (a valid PDF), `foto.jpg` (a valid JPEG), `log.txt` (valid UTF-8 text), `virus.pdf` (the bytes of an `.exe` file renamed to `.pdf`).
+Example persons as in S2: Rina and Dani (Requester), Gita (Requester, no department), S1 (IT Staff), A1 (IT Admin), Z (`is_system`, no Ticketing key), Eka (the Requester keys and the IT Staff keys). Ticket 7 is a `new` ticket of Rina at version 1. Ticket 8 is a `cancelled` ticket of Rina. Ticket 9 is a `new` ticket of Dani. Test files: `foto.png` (a valid PNG of 200,000 bytes), `scan.pdf` (a valid PDF), `foto.jpg` (a valid JPEG), `log.txt` (valid UTF-8 text), `virus.pdf` (the bytes of an `.exe` file renamed to `.pdf`).
 
 | ID | Rule | Given / when / then | Screen | Covered by |
 |---|---|---|---|---|
-| AC1 | BR1, BR3, BR5, BR6 | Given ticket 7 is at version 1, when Rina replies with a new key, version 1, and the text "Sudah saya restart, printer tetap mati", then the answer is 201, the reply holds the text, Rina as sender, and the role Pemohon, and the ticket status stays `new`. | ticket detail | route test + QA black box |
+| AC1 | BR1, BR3, BR5, BR6 | Given ticket 7 is at version 1, when Rina replies with a new key, version 1, and the text "Sudah saya restart, printer tetap mati", then the answer is 201, the reply holds the text, Rina as sender, and the sender label Pemohon, and the ticket status stays `new`. | ticket detail | route test + QA black box |
 | AC2 | BR1 | Given ticket 7 of Rina is `new` with no assignee, when A1 (IT Admin) replies, then the reply is stored (S6 BR10). When Z (`is_system`, no reply key) replies, then the answer is 403. When S1 (IT Staff) or Eka (Requester and IT Staff keys) replies, then the answer is 404. When A1, S1, or Z deletes a reply of Rina, then the answer is 403. When Eka deletes it, then the answer is 404, because the ticket is not hers. Nothing changes. | - | route test |
 | AC3 | BR1 | Given no session, when a request posts a reply, then the answer is 401. | - | route test |
 | AC4 | BR2 | Given Dani is a Requester, when he replies on ticket 7 (a ticket of Rina), then the answer is 404 with the body of a missing ticket, and no reply exists. | - | route test (KM-01) |
@@ -220,9 +219,9 @@ Example persons as in S2: Rina and Dani (Requester), Gita (Requester, no departm
 | AC7 | BR4 | Given ticket 8 is `cancelled`, when Rina replies on it, then the answer is 409 `INVALID_STATUS_TRANSITION` and no reply exists. | ticket detail | route test (TP-07) |
 | AC8 | BR4 | Given a fixture ticket of Rina in each status `resolved`, `closed`, `rejected`, and `cancelled`, when Rina replies on each, then each answer is 409 `INVALID_STATUS_TRANSITION` and no reply exists. The replies on `in_progress` and `waiting_requester` are S6 AC29 and AC30. | - | service test |
 | AC9 | BR5 | Given ticket 7 is `new` with an empty priority, when Rina has posted a reply, then the status is still `new` and the priority is still empty. | ticket detail | service test |
-| AC10 | BR6 | Given Rina sends a reply request that also holds `sender_id`, `role`, `created_at`, or `status`, then the answer is 422 and no reply exists. | - | route test |
+| AC10 | BR6 | Given Rina sends a reply request that also holds `sender_id`, `sender_role`, `created_at`, or `status`, then the answer is 422 and no reply exists. | - | route test |
 | AC11 | BR7 | Given Rina owns a reply on ticket 7, when she sends a PATCH request for the reply, then the answer is 404 (no route exists) and the text does not change. | - | route test |
-| AC12 | BR8 | Given Rina posted two replies on ticket 7, when she opens the ticket, then both replies show with the name and the role of the sender. | ticket detail | QA black box (PR-02, Requester part) |
+| AC12 | BR8 | Given Rina posted two replies on ticket 7, when she opens the ticket, then both replies show with the name and the sender label. | ticket detail | QA black box (PR-02, Requester part) |
 | AC13 | BR9 | Given Rina posts the reply "pertama" and then the reply "kedua" on ticket 7, when she opens the ticket, then "pertama" shows above "kedua". | ticket detail | service test |
 | AC14 | BR9 | Given ticket 7 has 21 replies, when Rina opens page 1 and page 2 of the thread, then page 1 shows 20 replies and page 2 shows 1 (the 21st). | ticket detail | service test |
 | AC15 | BR10 | Given Rina posted a reply with key K, when she sends the same request with key K again, then the answer is 200 with the first reply, and only one reply exists. | - | service test (T08) |
@@ -338,7 +337,7 @@ Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 
 | Idempotency (BR10) | The reply row holds the key and the hash, unique with the sender. The hash covers the text and the file list. The helper moves to `src/lib/idempotency.ts` at this second use | S11, T08, D13, A08 | [flow.md](flow.md) → Idempotency |
 | Ownership scope | A Requester reads and writes own tickets only. On a route that names an item, every 404 cause gives one body, the code of the item | S05, S09 | [flow.md](flow.md) → Access |
 | Route gate | The S2 Requester gate on every route. No new permission key | S01, S20, BR1 | [flow.md](flow.md) → Access |
-| Authority fields | The sender, the role label, the ticket, the time, and the version are server values. The role label is stored as a label of the moment, never read for access | S10 | [data.md](data.md) → Enums |
+| Authority fields | The sender, the sender label, the ticket, the time, and the version are server values. The sender label is stored as a label of the moment, never read for access | S10 | [data.md](data.md) → Enums |
 | Thread pagination (A7) | `page`, `take` (max 100, default 20), order `version` ascending, `PaginatedResponse`, no `sortBy`. The files of the page come in one more query | D10, D05, D09, FD04 | [api.md](api.md) → Query |
 | Create files on the detail | The detail answer adds `attachments` (at most 3). No own read | D10, S22 | [api.md](api.md) |
 | Rate limit (A3) | No new rule. No S3 route skips the global limiter. The byte cost is an accepted risk | S15 | [api.md](api.md) → Rate limit |
@@ -407,7 +406,7 @@ Round 1 (user answers, relayed by the coordinator):
 - Q4b (how the app shows and downloads a private S3 file) → A: option 1. The server checks the right to read, then returns a presigned S3 link valid for about 5 minutes. PNG, JPG, and PDF open inline in the browser. TXT downloads only (`attachment`). Each issued link is logged (who, which file, when) without the link. The response type is forced from the detected content. (user) Applied to BR19, BR30, AC37, AC54 to AC59, AB23 to AB25, `Deviations`, C7, C9, C13, weak point 3.
 - Q5 (edit or delete of a reply or an attachment) → A: the Requester may delete own replies and own attachments while the ticket is not `resolved`, `closed`, `rejected`, or `cancelled`. Everyone on the ticket sees the mark "Balasan dihapus" (the file equivalent: "Lampiran dihapus") with its time. The content is removed from storage (option 1 of the follow-up). (user) Applied to BR7, BR25 to BR29, AC43 to AC53, AB18 to AB22, `Deviations`, weak points 14 and 15.
 
-Answers of S5 (relayed by the orchestrator, 2026-12-16): an `is_system` account gets a person row at its login. S1 Q14 is superseded for `is_system`, and the orchestrator amends S1. This does not change S3: only the Requester replies in S3, and an `is_system` account without a role key still gets 403 (BR1).
+Answers of S5 (relayed by the orchestrator, 2026-12-16): an `is_system` account gets a person row at its login. S1 Q14 is superseded for `is_system`, and the orchestrator amends S1. This does not change S3: only the Requester replies in S3, and an `is_system` account without a Ticketing key still gets 403 (BR1).
 
 Design choices (user answers, relayed by the coordinator, 2026-12-16):
 
@@ -425,7 +424,7 @@ ASSUMPTION rows (the start bundle shows them). A1 to A15 close the round-2 candi
 - ASSUMPTION A5 (retention): replies and attachments stay with the ticket as long as the ticket stays (S2 A6). Only a delete by the Requester removes content (BR26). A retention period comes with a later slice. Source: S2 A6; [Guessing] for the later period.
 - ASSUMPTION A6 (password warning): the reply form shows the same warning as the description of S2 BR30: do not write a password. Source: FRM-IT-03 §XVII (description); [Guessing] for the reply.
 - ASSUMPTION A7 (thread list mode): the thread is paged from the server, 20 rows a page, as the S2 history. Source: S2 D3 (user).
-- ASSUMPTION A8 (role label): a reply stores the role label of the sender at the time of posting (in S3 always "Pemohon"). The name stays current (S1 A6). Source: `docs/modules/ticket/data.md` (a history row records what the user saw); [Guessing] for the reply.
+- ASSUMPTION A8 (sender label): a reply stores the sender label of the sender at the time of posting (in S3 always "Pemohon"). The name stays current (S1 A6). Source: `docs/modules/ticket/data.md` (a history row records what the user saw); [Guessing] for the reply.
 - ASSUMPTION A9 (thread and history): the thread shows the replies. The history lists the reply and delete events as entries without the text. They are two views of the same data. Source: BR11; S2 `flow.md` → History rows; [Guessing].
 - ASSUMPTION A10 (TXT test): a TXT file is valid when it is UTF-8, holds no NUL byte, and is within the size limit. Source: [Guessing]; the helper of the skill has no TXT case.
 - ASSUMPTION A11 (no edit): a reply is not edited. A wrong reply is deleted and posted again. Source: user Q5 (the answer names delete, not edit). The other option is an edit with a mark "diedit".
@@ -447,7 +446,7 @@ Files: `ui.md` (new) and this README (`Screen` column, status line, `Delta to mo
 
 Self-review of part A, run on the files at this commit:
 
-- [x] Every user answer appears. Q1 has no screen. Q2 is in the Permission matrix (IT roles get 403). Q3 is in the create page (one dropzone, a refused file refuses the ticket). Q4 and Q4b are in "Buka", "Unduh", and the flow note "Open a file". Q5 is in "Hapus", the two delete dialogs, and the marks. A6 and A7 are in the composer and the list mode. Every Clarifications entry still holds.
+- [x] Every user answer appears. Q1 has no screen. Q2 is in the Permission matrix (a person without a reply key gets 403). Q3 is in the create page (one dropzone, a refused file refuses the ticket). Q4 and Q4b are in "Buka", "Unduh", and the flow note "Open a file". Q5 is in "Hapus", the two delete dialogs, and the marks. A6 and A7 are in the composer and the list mode. Every Clarifications entry still holds.
 - [x] No business rule or term is invented. New UI text only: the labels, the dialog questions, and the messages, written with `docs/DESIGN.md` wording. "Balas" is the FRM label (FRM-IT-03 §XVII, status table). "Hapus" follows DS-W01.
 - [x] Each AC has a screen or `-`. Each AC stays testable. AC29, AC43 to AC45, AC50, AC51, and AC53 changed their `Screen` value.
 - [x] Every screen is in the Screen flow. Every `Elements` row names the data it shows or sends. The Permission matrix has no empty cell.

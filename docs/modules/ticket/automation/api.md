@@ -16,7 +16,7 @@ S10 adds no gate. It uses the S6 close gate (status: implemented, rbac 2026-12-1
 | GET | `/api/app/tickets/:number` | **changed.** The answer gains `priority_drop_at`, `no_response_close_at`, `no_response_close_open`, `close_open`, and `close_reason`. `allowed_actions` gains `close_without_response` (ui.md → ticket detail: Page data, header, Alert, Key facts, Ditutup tanpa tanggapan) | S6 ticket reader gate | 200 | 401, 403, 404, 422 | AC26, AC27, AC34 | planned (changed) |
 | GET | `/api/app/tickets/:number/changes` | **changed.** Two new change types. `actor` is null for an automatic change (ui.md → ticket detail: Riwayat) | S6 ticket reader gate | 200 | 401, 403, 404, 422 | AC8, AC20 | planned (changed) |
 | GET | `/api/app/tickets/worklist` | **changed S6.** An item gains `no_response_close_at`, `no_response_close_open`, `close_open`; `allowed_actions` may hold `close_without_response` (ui.md → Antrean Saya: Row menu) | S6 worker gate | 200 | 401, 403, 422 | AC35 | planned (changed) |
-| GET | `/api/app/tickets/assignments` | **changed S5.** An item gains the same three fields and action (ui.md → Penugasan Tiket: Row menu) | S5 IT Admin gate | 200 | 401, 403, 422 | AC35 | planned (changed) |
+| GET | `/api/app/tickets/assignments` | **changed S5.** An item gains the same three fields and action (ui.md → Penugasan Tiket: Row menu) | `ticketing:ticket:read-all` | 200 | 401, 403, 422 | AC35 | planned (changed) |
 | GET | `/api/app/notifications` | **changed S9.** An item may have the types `priority_reminder`, `priority_dropped`, `ticket_closed_no_response` (ui.md → Bell panel) | S9 notification gate | 200 | 401, 403, 422 | AC7, AC8, AC25 | planned (changed) |
 
 Behavior changes without a shape change, on routes of other slices:
@@ -48,8 +48,8 @@ Behavior changes without a shape change, on routes of other slices:
 
 S10 adds one code: 409 `RESPONSE_WAIT_ACTIVE`, for a close without a response before the close moment. Order of the 409 codes: `STALE_VERSION`, then `INVALID_STATUS_TRANSITION`, then `RESPONSE_WAIT_ACTIVE` (flow.md → Order of checks).
 
-- 404: no ticket with this number, or a ticket not assigned to the person for the IT Staff role (S05).
-- 403: the Requester role on the close route (gate).
+- 404: no ticket with this number, or a ticket not assigned to the person, when the person holds `ticketing:ticket:close-assigned` only (S05).
+- 403: a person without `ticketing:ticket:close-assigned` or `ticketing:ticket:close-all` on the close route (gate).
 - 422: a reason that is empty after trim or longer than 1000 characters, an unknown key, or a version that is not a whole number of at least 1.
 - 413: a body over 32 KiB.
 

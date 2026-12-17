@@ -1,7 +1,6 @@
 # Category
 
 Status: contract-locked (2026-12-16, contract `6986cff`, [plan](../../plans/2026-12-16-ticket-holiday-category.md); slice S8)
-Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 Owner modules: backend `apps/api/src/modules/application/category/`, contract `packages/shared/src/category/`, frontend `apps/web/src/features/category/` 
 Base path: `/api/app/categories` (web route `/category`). Design: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md)
 Plans: [`2026-12-16-ticket-holiday-category`](../../plans/2026-12-16-ticket-holiday-category.md)
@@ -35,15 +34,15 @@ A category is a topic of a ticket, for example Jaringan (`docs/product-context.m
 | S2 `api.md:27, 47`; S2 A7 | The form options list only active categories, ordered by `sort_order`, then `name`, at most 100 rows. The edit dialog keeps the current inactive category of the ticket |
 | S5 BR14, `flow.md:83` | The change type action accepts the current category or an active one |
 | S5 `flow.md:128` | The history row `reclassified` stores the category as `{ id, name }` at the time of the change |
-| S1 BR2, BR11, BR14; S5 BR1 | The role comes from the ERP keys. No new key. An `is_system` account has the IT Admin role |
+| S1 BR2, BR11, BR14; S5 BR1 | The keys come from the ERP session. The settings use `ticketing:category:manage`; the form options use `ticketing:category:read` (rbac BR13). An `is_system` account passes `ticketing:category:manage` (a non-actor key, rbac BR8) |
 
 ## Actors and permissions
 
 | Actor | Can | Key | Scope (S05) | Status |
 |---|---|---|---|---|
 | IT Admin | Read the settings list, add, rename, reorder, deactivate, reactivate | `ticketing:category:manage` (IT Admin preset; replaced `ticketing:role:it-admin`, rbac 2026-12-17) | all categories (one list for the deployment) | implemented |
-| `is_system` account | The same as the IT Admin (S1 BR14, S5 Q4) | none (bypass of `requirePerm`; `category:manage` is not an actor key) | all categories | implemented |
-| IT Staff | Nothing new. 403 on the settings | no `category:manage` | none | implemented |
+| `is_system` account | The same as the IT Admin (S1 BR14, S5 Q4) | none (bypass of `requirePerm`; `ticketing:category:manage` is not an actor key) | all categories | implemented |
+| IT Staff | Nothing new. 403 on the settings | no `ticketing:category:manage` | none | implemented |
 | Requester | Nothing new. Picks from the active categories in the form (S2) | `ticketing:category:read` | none | implemented |
 
 ## Scope
@@ -68,7 +67,7 @@ CodeGraph: this worktree has no `.codegraph/` index. The findings come from file
 ### Practice
 
 - Practice: a reference value that records point to is deactivated, not deleted, so old records keep their meaning. FRM-IT-03 §V ("menambah atau menonaktifkan kategori") and PG-04 ("Tiket lama tetap memakainya"). Rule D11 of `backend-dev-flow/references/rules.md` (delete strategy: status flag). [Certain]
-- Practice: a function that only an administrator may call needs its own role check. OWASP API Security Top 10 2023, API5 (as in the holiday folder). [Certain]
+- Practice: a function that only an administrator may call needs its own key check. OWASP API Security Top 10 2023, API5 (as in the holiday folder). [Certain]
 - Practice: FRM-IT-03 §V (initial categories; "Admin IT dapat menambah atau menonaktifkan kategori"), §XIII (`categories`: `name` unique, `is_active`), §XIV (`/api/settings/categories`: Admin IT), §XVII (Pengaturan → Kategori: "Tambah, ubah nama, dan nonaktifkan kategori"), §XXIII PG-04, and the SA draft F-30 hold the company rules. FRM §XVII and the SA draft disagree on rename; the user chose FRM (Q5). [Certain]
 
 ### Recommendation
@@ -100,7 +99,7 @@ Conflicts with S1, S2, S3, or S5 decisions: none.
 | BR7 | The IT Admin reactivates an inactive category. It returns to the form options at its order number. | user Q6 | service | clear |
 | BR8 | At most 100 categories exist, active and inactive together. An add beyond 100 is refused. | user Q8; S2 `ticket.schema.ts:312` | service | clear |
 | BR9 | The settings list shows every category, active and inactive, with its order number and its status, in the order of BR4, with no pages. | user Q8 | shared schema + service + screen | clear |
-| BR10 | No role deletes a category. | S1 `data.md` → Delete strategy; FRM-IT-03 §V | router (no route) | clear |
+| BR10 | No key deletes a category. | S1 `data.md` → Delete strategy; FRM-IT-03 §V | router (no route) | clear |
 | BR11 | Each add, rename, change of order, deactivation, and reactivation writes one activity log row with the actor and the values. | rule S02; user Q5 | controller | clear |
 
 ## Acceptance criteria
@@ -127,7 +126,7 @@ The start state is the S1 seed: Akun dan akses (1), Aplikasi (2), Jaringan (3), 
 | AC16 | BR6, BR7 | Given "Jaringan" is active, when A1 activates it again, then the answer is 200 and nothing changes. Given "Jaringan" is inactive, a second deactivation answers 200 and nothing changes. | - | route test |
 | AC17 | BR8 | Given 100 categories exist (any mix of active and inactive), when A1 adds one more, then the answer is 409 and 100 categories exist. Given 99 exist, the add succeeds. | add dialog | service test |
 | AC18 | BR9 | Given "Jaringan" is inactive, when A1 opens the settings list, then it shows all five seed categories in the order 1 to 5, with "Jaringan" marked inactive. | category list | route test + QA black box |
-| AC19 | BR10 | Given any role, when the person sends a delete for a category, then the answer is 404 (no such route) and the category stays. | - | route test |
+| AC19 | BR10 | Given a person who holds `ticketing:category:manage`, when the person sends a delete for a category, then the answer is 404 (no such route) and the category stays. | - | route test |
 | AC20 | BR11 | Given A1 adds "Printer", renames it, changes its number, deactivates it, and reactivates it, then the activity log holds five rows with the actor A1, each naming the category and the new value. | - | route test |
 | AC21 | BR1 to BR7 | Given A1 adds "Printer", when P1 opens the create form, then "Printer" is an option. After A1 deactivates "Printer", it is not an option, and a ticket created earlier with "Printer" still shows it (PG-04, full path). | category list, create ticket | QA black box (PG-04) |
 
@@ -137,7 +136,7 @@ QA scope: black box AC1 to AC21, white box BR1 to BR11 (in one QA report with th
 
 | ID | Case | Attack | Expected result | Rule | Test | Status |
 |---|---|---|---|---|---|---|
-| AB1 | Wrong role | A Requester or an IT Staff calls a settings read or write | 403. No change. The role check runs before the category lookup | BR1 | route test | planned |
+| AB1 | Missing key | A person without `ticketing:category:manage` (for example a Requester or an IT Staff preset) calls a settings read or write | 403. No change. The key check runs before the category lookup | BR1 | route test | planned |
 | AB2 | Tampered fields | An add or edit carries `id`, `is_active` on the edit, `created_at`, or `ticket_count` | 422 for each field that the request does not own | BR2, BR5 | route test | planned |
 | AB3 | Table flood | A script adds categories in a loop | 409 after 100 categories. The global rate limiter caps the rate | BR8 | service test | planned |
 | AB4 | Last active race | Two deactivations of the last two active categories at the same moment | One success, one 409. One stays active | BR6 | service test (parallel) | planned |

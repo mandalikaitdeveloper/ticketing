@@ -28,7 +28,7 @@ New endpoints and changed S1 or S2 endpoints. A changed row says `changed S2`.
 Not in S3:
 
 - Any edit route for a reply. A `PATCH` gets 404 from the router (BR7, AC11).
-- Any read of a reply by the IT roles (S5, S6).
+- Any read of a reply by a holder of IT keys (S5, S6; history: replaced by the read keys of rbac, 2026-12-17).
 - Any endpoint that serves file bytes. The link replaces it (ADR 0014).
 - Any route that lists files apart from their ticket or reply.
 

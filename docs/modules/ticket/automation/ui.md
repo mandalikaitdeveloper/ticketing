@@ -17,7 +17,7 @@ flowchart LR
   bell["Bell panel (S9)"] -->|"item: pengingat, prioritas turun, ditutup"| detail
 ```
 
-Entry per role: the Requester enters the detail from "Tiket Saya" or the bell. The worker enters from "Antrean Saya", the detail, or the bell. The IT Admin enters from "Penugasan Tiket", the detail, or the bell. After the close the dialog shuts, and the screen that opened it reloads.
+Entry per key set: the holder of `ticketing:ticket:read-own` enters the detail from "Tiket Saya" or the bell. The worker enters from "Antrean Saya", the detail, or the bell. The IT Admin enters from "Penugasan Tiket", the detail, or the bell. After the close the dialog shuts, and the screen that opened it reloads.
 
 ## Screens
 
@@ -27,7 +27,7 @@ Entry per role: the Requester enters the detail from "Tiket Saya" or the bell. T
 | Antrean Saya (S6, changed) | `/ticket/worklist` | The row menu gets "Tutup Tanpa Tanggapan" | worker | Tutup Tanpa Tanggapan | planned |
 | Penugasan Tiket (S5, changed) | `/ticket/assignment` | The row menu gets "Tutup Tanpa Tanggapan" | IT Admin | Tutup Tanpa Tanggapan | planned |
 | Tutup Tanpa Tanggapan (dialog, new) | on the three screens above | Close a silent ticket with a reason | worker, IT Admin | Tutup Tiket | planned |
-| Bell panel (S9, changed) | top bar | Three new event texts | all roles | – | planned |
+| Bell panel (S9, changed) | top bar | Three new event texts | `ticketing:notification:read` | – | planned |
 
 ## Elements
 
@@ -108,7 +108,7 @@ The link of each item follows the S9 link rule per audience. Each opens the tick
 
 ## Permission matrix
 
-Columns as S6: "IT Staff (assignee)" works on the ticket; "IT Staff (other)" does not; "IT Admin" is not the assignee; "IT Admin (assignee)" holds the IT Staff key and is the assignee; `is_system` has no role key. The code in brackets is the answer of the server.
+Columns as S6: "IT Staff (assignee)" works on the ticket; "IT Staff (other)" does not; "IT Admin" is not the assignee; "IT Admin (assignee)" holds the IT Staff key and is the assignee; `is_system` has no Ticketing key. The code in brackets is the answer of the server.
 
 | Action (permission) | Requester (owner) | IT Staff (assignee) | IT Staff (other) | IT Admin | IT Admin (assignee) | `is_system` |
 |---|---|---|---|---|---|---|
