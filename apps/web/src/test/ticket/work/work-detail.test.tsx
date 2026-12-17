@@ -174,6 +174,17 @@ describe("detail for the Requester (AC21, AC30, AC37)", () => {
         expect(screen.queryByRole("button", { name: "Kirim Tanggapan" })).toBeNull();
     });
 
+    it("decides the composer text for a person with both Requester and IT Staff keys by the answer's actions (CODE r1)", async () => {
+        const dual = [...requester, K.ticketReadAssigned, K.ticketWork];
+        show({ status: "waiting_requester", assignee: sari, allowed_actions: ["reply", "close_without_response"] });
+        setup(dual);
+        expect(await screen.findByRole("button", { name: "Balas" })).toBeTruthy();
+        cleanup();
+        show({ status: "waiting_requester", assignee: sari, allowed_actions: ["reply"] });
+        setup(dual);
+        expect(await screen.findByRole("button", { name: "Kirim Tanggapan" })).toBeTruthy();
+    });
+
     it("makes the composer button not primary while the header holds the primary action (DS-B01, AC29)", async () => {
         show({ status: "in_progress", assignee: sari, allowed_actions: ["request_info", "resolve", "reply"] });
         setup(worker);

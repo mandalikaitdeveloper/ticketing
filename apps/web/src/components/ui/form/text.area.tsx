@@ -29,7 +29,7 @@ export function TextareaForm({
             render={({ field: { onChange, ...field } }) => (
                 <div className="w-full space-y-1.5">
                     {label && (
-                        <label htmlFor={name} className="block uppercase text-[10px] font-extrabold text-muted-foreground">
+                        <label htmlFor={props.id ?? name} className="block uppercase text-[10px] font-extrabold text-muted-foreground">
                             {label}
                             {props.required && <span className="text-destructive ml-1">*</span>}
                         </label>
@@ -38,7 +38,7 @@ export function TextareaForm({
                         <Textarea
                             {...field}
                             {...props}
-                            id={name}
+                            id={props.id ?? name}
                             maxLength={maxLength} // Pass maxLength to the Textarea component
                             value={field.value ?? ""}
                             onChange={(e) => {

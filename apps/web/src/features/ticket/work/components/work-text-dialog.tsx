@@ -15,7 +15,7 @@ import { uploadError } from "../../reply/attachment-files";
 import { isReplyKeyConflict, useTicketUploadKey } from "../../reply/use.reply";
 import { TicketAttachmentsField } from "../../reply/components/ticket-attachments-field";
 import { ticketNumber } from "../../ticket.labels";
-import { TEXT_ACTION_FIELD_MAP, TextActionFieldsSchema } from "../work-form.schema";
+import { TextActionFieldsSchema } from "../work-form.schema";
 
 export type WorkTextMutation = UseMutationResult<
     ResponseTicketWorkResultDTO, ApiClientError, { body: RequestTicketReplyDTO; files: readonly File[] }
@@ -40,10 +40,10 @@ export function WorkTextDialog({ ticket, title, label, description, hint, submit
     const submitting = useRef(false);
     const [files, setFiles] = useState<File[]>([]);
     const [fileIssue, setFileIssue] = useState<string>();
-    const form = useForm<{ text: string }>({ resolver: zodResolver(TextActionFieldsSchema), defaultValues: { text: "" } });
+    const form = useForm<{ body: string }>({ resolver: zodResolver(TextActionFieldsSchema), defaultValues: { body: "" } });
     const busy = form.formState.isSubmitting || mutation.isPending;
 
-    async function submit({ text: body }: { text: string }) {
+    async function submit({ body }: { body: string }) {
         if (submitting.current) return;
         submitting.current = true;
         form.clearErrors("root");
@@ -61,7 +61,7 @@ export function WorkTextDialog({ ticket, title, label, description, hint, submit
             const upload = uploadError(error, files);
             if (upload?.field) setFileIssue(upload.message);
             else if (upload) form.setError("root", { message: upload.message });
-            else assignmentFormError(error, form.setError, onClose, onMissing, TEXT_ACTION_FIELD_MAP);
+            else assignmentFormError(error, form.setError, onClose, onMissing);
         } finally {
             submitting.current = false;
         }
@@ -77,8 +77,9 @@ export function WorkTextDialog({ ticket, title, label, description, hint, submit
                 <Form methods={form} noValidate className="grid gap-4" onSubmit={form.handleSubmit(submit)}>
                     {form.formState.errors.root?.message && <Alert variant="destructive"><AlertDescription>{form.formState.errors.root.message}</AlertDescription></Alert>}
                     <div className="space-y-1">
-                        <TextareaForm control={form.control} name="text" label={label} required maxLength={2000}
-                            readOnly={busy} error={form.formState.errors.text} aria-describedby={hint ? "work-text-hint" : undefined} />
+                        {/* The DOM id differs from the reply composer's `body` on the same page, so each label finds its own field. */}
+                        <TextareaForm control={form.control} name="body" id="work-text-body" label={label} required maxLength={2000}
+                            readOnly={busy} error={form.formState.errors.body} aria-describedby={hint ? "work-text-hint" : undefined} />
                         {hint && <p id="work-text-hint" className="text-xs text-muted-foreground">{hint}</p>}
                     </div>
                     <TicketAttachmentsField files={files} error={fileIssue} disabled={busy} onChange={setFiles} onError={setFileIssue} />
