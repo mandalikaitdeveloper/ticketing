@@ -1,7 +1,6 @@
 # Ticket
 
 Status: contract-locked (2026-12-16, contract `dc727c2`, [plan](../../plans/2026-12-16-ticket-request.md)). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Design choices D1 to D3 are answered (Clarifications). Slice S2, milestone `ticket-request`.
-Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Base path: `/api/app/tickets` (web routes `/ticket`)
 Plans: none yet
@@ -34,7 +33,7 @@ CodeGraph: the index of the main checkout is at `main` 5de74ce. It has no S1 fil
 
 ### Exists
 
-- S1 data: `Department` (slug, display name), `Person` (`sub`, three key flags, `is_system`, `department_id`, `last_login_at`), `Category` (name, `is_active`, five seeded rows) (`apps/api/prisma/schema.prisma:126-173`). Person rows exist only for people with a role key (`docs/modules/department/README.md` → BR4).
+- S1 data: `Department` (slug, display name), `Person` (`sub`, three key flags, `is_system`, `department_id`, `last_login_at`), `Category` (name, `is_active`, five seeded rows) (`apps/api/prisma/schema.prisma:126-173`). Person rows exist only for people with a Ticketing key (`docs/modules/department/README.md` → BR4).
 - History (replaced, rbac 2026-12-17): `deriveRole` and the three role keys `ticketing:role:*` are gone. Authorization uses one key per action and per data scope (`packages/shared/src/rbac/permissions.ts`, [rbac README](../rbac/README.md)).
 - `requirePerm(key)` lets an `is_system` account pass every key except an actor key (rbac BR8). A person who holds several keys gets the union of the scopes (rbac BR4, BR7).
 - Errors: `NotFoundError` 404, `ForbiddenError` 403, `ValidationError` 422, `ConflictError` 409 with a `code` (`apps/api/src/lib/errors.ts:13-52`). `STALE_VERSION` and `IDEMPOTENCY_CONFLICT` exist only as text in rules D12 and S11; no code uses them.
@@ -77,7 +76,7 @@ CodeGraph: the index of the main checkout is at `main` 5de74ce. It has no S1 fil
 ### Recommendation (after rounds 1 to 3)
 
 1. Build T1, edit, and T4 (the S2 changes) behind one validator that refuses every other pair with 409.
-2. Show a Requester only own tickets, and require the Requester role at each request. Return 404 for another person's ticket, identical to a missing one. Return 403 for any other role.
+2. Show a person only own tickets, and require `ticketing:ticket:read-own` at each request. Return 404 for another person's ticket, identical to a missing one. Return 403 for a person without the key.
 3. Keep the ticket text as plain text with the FRM limits (title 120, description 4000).
 4. Copy the department of the Requester onto the ticket at creation. Allow an empty department.
 5. Require an `idempotency_key` on create (rule S11) and the `version` on edit and cancel (rule D12).
@@ -96,7 +95,7 @@ Resolved by the answers:
 
 Still open or new:
 
-8. **`requirePerm` is not enough for "only a Requester".** It passes `is_system` (`permission.ts:12-15`) and passes a person with the Requester key and the IT Staff key, whose role is IT Staff. FRM-IT-03 §IV (`K`) says the IT team does not create tickets. S2 needs an explicit role check on every ticket endpoint, not only a key check. The department module says this for `is_system` (BR14).
+8. **`requirePerm` passes `is_system` for a non-actor key.** History (rbac, 2026-12-17): the S2 design added a second check for "only a Requester". Now `ticketing:ticket:create` is an actor key, so `is_system` does not pass it (rbac BR8). Ticketing refuses no key combination (rbac BR7). FRM-IT-03 §IV (`K`) says the IT team does not create tickets; the ERP presets enforce it.
 9. **The version check has a small effect in S2.** One actor writes a ticket: the Requester. A conflict needs two tabs of the same person, for example an edit in one tab and a cancel in the other (AC36). A second actor arrives in S5. A test must raise the version in the database for some cases.
 10. **Edit changes what the IT Admin may already have read (from S5).** The history keeps the old and the new value of each edit (BR29). Q8 limits edit to a `new` ticket that has no assignee, so the later cost is small. [Likely]
 11. **The visible number is guessable.** `TKT-<n>` grows by one (FRM-IT-03 §XIII, `docs/product-context.md`). Only the 404 rule protects the data (OWASP API1). The answer must not tell "exists but not yours" from "missing" (AB10).
@@ -168,7 +167,7 @@ One rule per row. "A1" to "A6" are ASSUMPTION rows in `Clarifications`.
 | BR8 | The ticket stores the department of the requester at the time of creation. A later move of the person in ERP does not change it. The screens show the display name of that department (the slug when no name is set, S1 BR9). A requester without a department gives a ticket without a department, shown as "Tanpa departemen". Access never depends on the department. The name of a person stays the current name (S1 A6). | user Q1, Q5; FRM-IT-03 §XIII; S1 BR9, BR10 | service | planned |
 | BR9 | Create writes the ticket and its first history row in one transaction. If one write fails, neither stays. | FRM-IT-03 §XV; NF-05 | service transaction | planned |
 | BR10 | Title and description are plain text. A script or HTML tag shows as text and never runs. | FRM-IT-03 NF-03; OWASP XSS Cheat Sheet | web + shared schema | planned |
-| BR11 | No role deletes a ticket. A cancelled ticket stays in the list and is read only. Tickets are kept (A6). | FRM-IT-03 §VII (list of valid transitions); rule D11; A6 | scope | planned |
+| BR11 | No key deletes a ticket. A cancelled ticket stays in the list and is read only. Tickets are kept (A6). | FRM-IT-03 §VII (list of valid transitions); rule D11; A6 | scope | planned |
 | BR12 | A Requester lists and opens only own tickets. A ticket of another person gives 404, the same answer as a missing ticket. | FRM-IT-03 NF-02, KM-01; rule S05; OWASP API1; user Q5 ("biarkan user bisa lihat datanya sendiri") | service | planned |
 | BR13 | A person creates, lists, edits, and cancels own tickets only with the key of the action (`ticket:create`, `ticket:read-own`, `ticket:update-own`, `ticket:cancel-own`). The IT Staff preset, the IT Admin preset, and the `is_system` bypass give none of these keys: 403. A person who also holds the Requester keys passes (rbac BR7). From S5 the IT Admin also reads any ticket and its history, through the ticket reader gate (S5 BR22). From S6 the IT Staff reads the tickets assigned to that person, through the same gate (S6 BR3). Any other ticket gives 404 for the IT Staff. | user Q2 ("Hanya Pemohon"); FRM-IT-03 NF-02; `docs/prd/README.md` S5, S6; S5 BR22; S6 BR3; rbac BR3, BR7, BR8 | guard + service | planned |
 | BR14 | The list is paged from the server: `page` from 1, `take` from 1 to 100 (default 20). The tickets with the status `waiting_requester` come first (S6 BR29). Inside each group the order is the latest change first, with the number as tie-break. | user Q3; FRM-IT-03 §XI no. 21, NF-08; rule D10; user Q4 of S6 (S6 BR29) | shared schema + service | planned |
@@ -199,13 +198,13 @@ QA scope: black box AC1 to AC66, white box BR1 to BR34 (QA report in `docs/qa/`)
 
 The `Screen` column uses the screen names of `ui.md` → Screens: ticket list, create ticket, ticket detail, edit ticket, cancel ticket, discard form, logout confirm. A `-` means that no screen is involved.
 
-Example persons: Rina and Dani (Requester, department `gudang`, display name "Gudang"), Gita (Requester, no department), S1 (IT Staff), A1 (IT Admin), Z (`is_system`, no role key), Eka (keys Requester and IT Staff).
+Example persons: Rina and Dani (Requester, department `gudang`, display name "Gudang"), Gita (Requester, no department), S1 (IT Staff), A1 (IT Admin), Z (`is_system`, no Ticketing key), Eka (keys of the Requester preset and the IT Staff preset).
 
 | ID | Rule | Given / when / then | Screen | Covered by |
 |---|---|---|---|---|
 | AC1 | BR1, BR2, BR3, BR7 | Given Rina is a Requester, when she creates a ticket with a new key, title "Printer lantai 2 mati", type `incident`, category "Perangkat kerja", and description "Printer tidak mencetak sejak pagi", then the answer is 201, the status is `new`, the requester is Rina, the version is 1, and the priority is empty. | create ticket | route test + QA black box (TK-01) |
 | AC2 | BR1 | Given A1 (IT Admin) or S1 (IT Staff) is logged in, when the person sends the request of AC1, then the answer is 403 and no ticket exists. When Eka (Requester and IT Staff keys) sends it, then the answer is 201 (rbac BR7). | - | route test |
-| AC3 | BR1 | Given Z is `is_system` without a role key, when Z sends the request of AC1, then the answer is 403 and no ticket exists. | - | route test |
+| AC3 | BR1 | Given Z is `is_system` without `ticketing:ticket:create`, when Z sends the request of AC1, then the answer is 403 and no ticket exists. | - | route test |
 | AC4 | BR1 | Given no session, when a request creates a ticket, then the answer is 401. | - | route test (KM-05) |
 | AC5 | BR2 | Given Rina fills a title of 120 "a" and a description of 4000 "b", when she sends the form, then the ticket is created. | create ticket | service test (TK-03) |
 | AC6 | BR2 | Given Rina sends a title of 121 "a", then the answer is 422 with a message on the title. With a description of 4001 "b", then 422 with a message on the description. No ticket is created. | create ticket | route test (TK-03) |
@@ -329,7 +328,7 @@ Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 
 | # | Category | Status | Source |
 |---|---|---|---|
 | C1 | Problem and outcome | Clear | `Problem and impact`; `docs/prd/README.md` → S2 |
-| C2 | Actors, permissions, scope | Clear | Requester only in S2: user Q2. Access by role key, not by department: user Q1, Q5. FRM-IT-03 §IV; BR1, BR12, BR13, BR27 |
+| C2 | Actors, permissions, scope | Clear | Requester only in S2: user Q2. Access by key, not by department: user Q1, Q5. FRM-IT-03 §IV; BR1, BR12, BR13, BR27 |
 | C3 | Scope and non-goals | Clear | `Scope`, `Non-goals`, `Forward notes`; user Q2, Q6, Q8, Q9 |
 | C4 | Rules and examples | Clear | BR1 to BR34 each have an example in AC1 to AC66. The open details are ASSUMPTION rows A1 to A6 |
 | C5 | Data, lifecycle, delete strategy | Clear | Department copy: user Q5. No delete: BR11. Retention: ASSUMPTION A6. Number: BR6, A4 |
@@ -348,7 +347,7 @@ Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 
 
 Rounds 1 to 3 (user answers, relayed by the coordinator):
 
-- Q1 (a Requester without an ERP division, for example Gita, wants to create a ticket) → A: option 1, "Boleh, departemen kosong". User: "1 selama beliau punya rbac". The ticket has no department and shows "Tanpa departemen". Access depends only on the role key. (user) Applied to BR8, BR27, AC17, AB16, weak point 2.
+- Q1 (a Requester without an ERP division, for example Gita, wants to create a ticket) → A: option 1, "Boleh, departemen kosong". User: "1 selama beliau punya rbac". The ticket has no department and shows "Tanpa departemen". Access depends only on the role key. (user) Applied to BR8, BR27, AC17, AB16, weak point 2. History: this answer used the S1 role key; rbac removed it, and the rights come from the keys only (rbac BR1).
 - Q2 (what do the IT Admin and the IT Staff see after S2) → A: "Hanya Pemohon". S2 has Requester screens and API only. The IT Admin reads tickets from S5 and the IT Staff from S6. TK-01 "masuk daftar Admin IT" is tested in S5. (user) Applied to BR13, AC23, `Actors and permissions`, `Scope`, weak point 1.
 - Q3 (D10, how the "Tiket saya" list loads) → A: option 1. List pages from the server, 20 rows, as in S1. (user) Applied to BR14, AC24 to AC26, C7.
 - Q4 (does the create form keep a draft) → A: no draft is kept. The form content is lost on reload or logout. The logout asks for confirmation when the form has text (LG-09). (user) Applied to BR25, AC38, AC39, AB13.
@@ -373,7 +372,7 @@ Round-2 candidates that were not asked, and how each closed:
 | Double submit | Q7 (BR26) |
 | Mass creation | Q9 (BR31) |
 | Search matches title only or title and number | ASSUMPTION A3 |
-| Role change after create | Clear: a person without the Requester role gets 403 on own tickets (BR27), from Q1 and Q5 ("selama dia punya RBAC") |
+| Key change after create | Clear: a person without `ticketing:ticket:read-own` gets 403 on own tickets (BR27), from Q1 and Q5 ("selama dia punya RBAC") |
 | Number format | Clear: `TKT-<n>` without padding (FRM-IT-03 §XIII "Ditampilkan sebagai TKT-1048"). The first number: ASSUMPTION A4 |
 | Character count of title and description | ASSUMPTION A5 |
 | Retention of tickets and personal data | ASSUMPTION A6 |
@@ -429,7 +428,7 @@ Open questions for `ARC` (design tasks, not user questions):
 5. A Requester whose session started before S1 has no person row. Decide the answer.
 6. The edit dialog sends all four fields and `version` (`ui.md`). Confirm the request shape (open item 2 above).
 
-`ARC` reply (2026-12-16, same day): 1. Two reads: a paged history read and a category options read ([api.md](api.md)). 2. The detail answer carries `allowed_actions` ([flow.md](flow.md) → Validator). 3. The menu gates the entry by role. If the S1 menu code has no role field, the plan adds one. 4. A jotai atom in `apps/web/src/lib/` ([flow.md](flow.md) → Web flow). 5. 403, and the person logs in again ([flow.md](flow.md) → Access gate). 6. Confirmed.
+`ARC` reply (2026-12-16, same day): 1. Two reads: a paged history read and a category options read ([api.md](api.md)). 2. The detail answer carries `allowed_actions` ([flow.md](flow.md) → Validator). 3. The menu gates the entry by key (`ticketing:ticket:read-own`, rbac 2026-12-17). 4. A jotai atom in `apps/web/src/lib/` ([flow.md](flow.md) → Web flow). 5. 403, and the person logs in again ([flow.md](flow.md) → Access gate). 6. Confirmed.
 
 ## Open questions
 

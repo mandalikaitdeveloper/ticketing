@@ -45,7 +45,7 @@ Why two action endpoints and not `is_active` in the PATCH: deactivate has its ow
 | Status | Code | When | Status |
 |---|---|---|---|
 | 401 | `UNAUTHORIZED` | no session | planned |
-| 403 | `FORBIDDEN` | wrong role or key (BR1) | planned |
+| 403 | `FORBIDDEN` | missing key (BR1) | planned |
 | 404 | `CATEGORY_NOT_FOUND` | no category with this id | planned |
 | 409 | `CATEGORY_NAME_TAKEN` | the name equals another category's name without regard to case. `details.field` is `name` (BR3, AC6, AC9) | planned |
 | 409 | `CATEGORY_LIMIT_REACHED` | an add when 100 categories exist (BR8, AC17) | planned |

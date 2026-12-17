@@ -52,7 +52,7 @@ Examples (Asia/Jakarta, now Wed 13 Jan 2027 10:00): README → Acceptance criter
 
 ## Viewer filter
 
-The service builds each entry for the viewer. The shared response schema makes `detail` nullable, so the wire shape is the same for every role, and the value says what the viewer may see (BR9, ADR 0019 decision 2).
+The service builds each entry for the viewer. The shared response schema makes `detail` nullable, so the wire shape is the same for every viewer, and the value says what the viewer may see (BR9, ADR 0019 decision 2).
 
 | Viewer | `detail` (number, priority, overdue or late mark) | `can_open` |
 |---|---|---|
@@ -78,7 +78,7 @@ sequenceDiagram
     and
         W->>A: GET /it-calendar/it-staff (cached 5 min)
     end
-    A->>A: gate, strict query, window rule, role filter rule
+    A->>A: gate, strict query, window rule, key filter rule
     A->>D: candidate tickets with assignee, department, latest assignment
     A->>D: holidays of the window (S8)
     A->>A: bar dates, viewer filter, cap check
@@ -91,7 +91,7 @@ sequenceDiagram
 | # | Check | Result |
 |---|---|---|
 | 1 | Session (`authenticate`) | 401 |
-| 2 | `requirePerm(calendar:read)` (replaced the role keys and `requireRole`, rbac 2026-12-17) | 403 `FORBIDDEN` |
+| 2 | `requirePerm(ticketing:calendar:read)` (history: it replaced the three role keys and `requireRole`, rbac 2026-12-17) | 403 `FORBIDDEN` |
 | 3 | Strict query, real dates, `to` not before `from`, at most 62 days | 422 `VALIDATION_ERROR` |
 | 4 | The person row of the session `sub` | 403 `FORBIDDEN` |
 | 5 | The filter belongs to a held key (`type`: `ticket:read-assigned` or `ticket:read-all`; `mine=true`: `ticket:read-own`; rbac BR14) | 403 `CALENDAR_FILTER_FORBIDDEN` |

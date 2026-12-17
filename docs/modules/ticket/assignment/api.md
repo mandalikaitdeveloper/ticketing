@@ -40,7 +40,7 @@ Not in S5: any endpoint that removes an assignee or deletes a ticket (BR19). The
 
 Why one endpoint for each action and no `PATCH /tickets/:number`: each action has its own validator row, its own history type, and its own required fields. The write stays on the ticket resource that owns the invariant (D12 to D14, S10). The queue and the proposal are reads for one screen each.
 
-Why the detail is shared: the FRM says every role uses the same screen (§XVII). One read with a viewer-aware `allowed_actions` keeps one answer shape and one web query. The reader gate and the service scope stop a Requester from reading another ticket (S05, AB1).
+Why the detail is shared: the FRM says every actor uses the same screen (§XVII). One read with a viewer-aware `allowed_actions` keeps one answer shape and one web query. The reader gate and the service scope stop a person with only `ticketing:ticket:read-own` from reading another ticket (S05, AB1).
 
 ## Request and answer shapes (names only)
 
@@ -125,7 +125,7 @@ No S5 route skips the global limiter (S15, S2 BR31). The proposal read and the q
 | Date | Change | Breaking (H06) | Plan |
 |---|---|---|---|
 | 2026-12-16 | Add 9 endpoints: queue, proposal, assign, reassign, reject, change-type, change-priority, and the two `target-defaults` routes. Add `zDateTime`, the request and answer schemas of those endpoints, and 5 values of `TICKET_CHANGE_TYPE` | no (additive) | planned (no plan yet) |
-| 2026-12-16 | S2 reads `GET /tickets/:number`, `GET /tickets/:number/changes`, and `GET /tickets/categories` change their gate from the Requester gate to the ticket reader gate. A Requester sees no difference | no (a gate that admits one more role) | planned (no plan yet) |
+| 2026-12-16 | S2 reads `GET /tickets/:number`, `GET /tickets/:number/changes`, and `GET /tickets/categories` change their gate from the Requester gate to the ticket reader gate. A Requester sees no difference | no (a gate that admits one more key) | planned (no plan yet) |
 | 2026-12-16 | S2 answer `ResponseTicketSchema` (`.strict()`) gains `assignee` and `reject_reason`. `TICKET_ACTIONS` gains `assign`, `reassign`, `reject`, `change_type`, `change_priority`, `change_target`. The edit and cancel rules gain the guard "no assignee" | no in effect: the S2 web casts the answer without a runtime parse, and no release exists before S7 (`docs/prd/README.md` → Delivery slices). Ships with the web change in the same slice (L034) | planned (no plan yet) |
 | 2026-12-16 | `GET /api/app/persons`: owner is the S1 contract (`ARC`). The S1 `.strict()` answer `ResponsePersonSchema` gains the field `open_tickets` (A7) in the contract lock of S5. Additive | no in effect, for the same reason. The S1 web has no person list screen | planned (no plan yet) |
 | 2026-12-17 | `RequestTargetDefaultSchema` refuses a broken order `high_hours` ≤ `medium_hours` ≤ `low_hours` (BR24). The field set does not change. A save that was 200 and breaks the order is now 422 | yes, in behavior only: a client that sent a broken order gets 422. The web form of S5 uses the shared schema and shows the message | [2026-12-17-target-default-order](../../../plans/2026-12-17-target-default-order.md) |
