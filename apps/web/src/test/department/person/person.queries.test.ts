@@ -25,7 +25,8 @@ describe("person query options", () => {
 
     it("does not call the service when inactive", async () => {
         const client = new QueryClient();
-        await client.query(personQueries.staff(false)).catch(() => undefined);
+        // skipToken has no queryFn: the client refuses the run itself, and only that error is expected.
+        await expect(client.query(personQueries.staff(false))).rejects.toThrow(/skipToken|queryFn/i);
 
         expect(service.list).not.toHaveBeenCalled();
         expect(client.getQueryData(STAFF_OPTIONS_KEY)).toBeUndefined();
