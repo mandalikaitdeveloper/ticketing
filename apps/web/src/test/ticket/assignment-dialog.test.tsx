@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssignmentDialog } from "@/features/ticket/components/assignment/assignment-dialog";
 import * as service from "@/features/ticket/ticket.service";
 import * as directory from "@/features/department/person/person.service";
+import { ApiClientError } from "@/lib/api";
+import { errorAtom } from "@/shared/store";
 import { makeTicket, stubFormObservers } from "./ticket.fixture";
 
 vi.mock("@/features/ticket/ticket.service", () => ({
@@ -88,5 +90,60 @@ describe("assignment form", () => {
         expect(onClose).toHaveBeenCalledOnce();
         expect(service.reassign).toHaveBeenCalledExactlyOnceWith(1087, { assignee_id: staffId, version: 7 });
         expect(service.targetSuggestion).not.toHaveBeenCalled();
+    });
+});
+
+describe("assignment form errors", () => {
+    function setupFull(action: "assign" | "reassign", ticket: ReturnType<typeof makeTicket>) {
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        const store = createStore();
+        const onClose = vi.fn();
+        const onMissing = vi.fn();
+        render(<Provider store={store}><QueryClientProvider client={client}>
+            <AssignmentDialog action={action} ticket={ticket} onClose={onClose} onMissing={onMissing} />
+        </QueryClientProvider></Provider>);
+        return { store, onClose, onMissing };
+    }
+    const lockedTicket = () => makeTicket({
+        status: "waiting_requester", version: 7, priority: "high", target_at: target,
+        assignee: { id: previousStaffId, name: "Adi" }, allowed_actions: ["reassign", "change_priority"],
+    });
+
+    it("maps a 422 on target_at to the target field and keeps the dialog open", async () => {
+        vi.mocked(service.reassign).mockRejectedValueOnce(new ApiClientError(422, "Invalid", {
+            details: [{ path: ["target_at"], message: "Target ditolak server" }],
+        }));
+        const { onClose } = setupFull("reassign", lockedTicket());
+        await chooseNina();
+        fireEvent.click(screen.getByRole("button", { name: "Alihkan" }));
+        expect(await screen.findByText("Target ditolak server")).toBeTruthy();
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("shows the stale toast text and closes the dialog on a 409", async () => {
+        vi.mocked(service.reassign).mockRejectedValueOnce(new ApiClientError(409, "Stale"));
+        const { onClose, onMissing, store } = setupFull("reassign", lockedTicket());
+        await chooseNina();
+        fireEvent.click(screen.getByRole("button", { name: "Alihkan" }));
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+        expect(store.get(errorAtom)).toMatchObject({ message: "Tiket sudah berubah. Data dimuat ulang." });
+        expect(onMissing).not.toHaveBeenCalled();
+    });
+
+    it("closes the dialog and calls onMissing on a 404", async () => {
+        vi.mocked(service.reassign).mockRejectedValueOnce(new ApiClientError(404, "Gone"));
+        const { onClose, onMissing } = setupFull("reassign", lockedTicket());
+        await chooseNina();
+        fireEvent.click(screen.getByRole("button", { name: "Alihkan" }));
+        await waitFor(() => expect(onMissing).toHaveBeenCalledOnce());
+        expect(onClose).toHaveBeenCalledOnce();
+    });
+
+    it("asks for a manual target when the target proposal fails", async () => {
+        vi.mocked(service.targetSuggestion).mockRejectedValueOnce(new ApiClientError(500, "Boom"));
+        const { onClose } = setupFull("assign", makeTicket({ version: 7, allowed_actions: ["assign"] }));
+        fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
+        expect((await screen.findByRole("alert")).textContent).toBe("Usulan tidak dapat dimuat. Isi target sendiri.");
+        expect(onClose).not.toHaveBeenCalled();
     });
 });

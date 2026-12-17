@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { RefreshCw, Search } from "lucide-react";
 import { TICKET_STATUS, TICKET_TYPE, type TicketStatusDTO, type TicketTypeDTO } from "@ticketing/shared/enums";
+import { Can } from "@/components/auth/can";
 import { usePageTitle } from "@/components/providers/page-title";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
@@ -11,6 +12,7 @@ import { DataTablePagination } from "@/components/ui/table/data-table-pagination
 import { TableSkeleton } from "@/components/ui/usage/table.skeleton";
 import { isAuthError, outOfRangePage } from "@/lib/list-page";
 import { formatNumber } from "@/lib/utils";
+import { PERMISSIONS } from "@/shared/permissions";
 import { TICKET_STATUS_LABELS, TICKET_TYPE_LABELS } from "../ticket.labels";
 import { useTickets, useTicketTableState } from "../use.ticket";
 import { TicketStatusPill } from "./status-pill";
@@ -55,7 +57,9 @@ export function TicketList() {
                     <h1 className="text-2xl font-bold tracking-tight">Tiket Saya</h1>
                     <p className="text-sm text-muted-foreground">Tiket yang Anda buat.</p>
                 </div>
-                <Button asChild><Link to="/ticket/new">Buat Tiket</Link></Button>
+                <Can perm={PERMISSIONS.ticketing.ticketCreate}>
+                    <Button asChild><Link to="/ticket/new">Buat Tiket</Link></Button>
+                </Can>
             </header>
             <div className="flex flex-wrap items-center gap-2">
                 <InputGroup className="w-full bg-card sm:max-w-xs">
@@ -111,7 +115,9 @@ export function TicketList() {
                         ) : (
                             <>
                                 <p className="text-sm text-muted-foreground">{filtered ? "Ubah pencarian atau filter." : "Buat tiket untuk meminta bantuan tim IT."}</p>
-                                {!filtered && <Button asChild variant="outline"><Link to="/ticket/new">Buat Tiket</Link></Button>}
+                                {!filtered && <Can perm={PERMISSIONS.ticketing.ticketCreate}>
+                                    <Button asChild variant="outline"><Link to="/ticket/new">Buat Tiket</Link></Button>
+                                </Can>}
                             </>
                         )}
                     </div>
