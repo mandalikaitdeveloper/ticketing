@@ -97,7 +97,7 @@ The audit found ten code gaps. `bugfix/frm-audit-gaps` fixes C1 to C3. C4 to C10
 
 | Gap | Level | Description |
 |---|---|---|
-| C1 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the S7 summary, the S12 dashboard, and the S11 calendar read the test clock (automation AC36). Still open by design: `ticket_changes.created_at` uses the database `now()` (ADR 0021 decision 4), so PR-10 history times show the real time. |
+| C1 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the S7 summary, the S12 dashboard, and the S11 calendar read the test clock (automation AC36). The history part is planned on `bugfix/rev01-followups`: new `ticket_changes` rows take the business clock (automation BR25, ADR 0021 amendment 2026-12-17). Rows written before keep the real clock. |
 | C2 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the extension must be `.pdf`, `.jpg`, `.jpeg`, `.png`, or `.txt` and must match the content (reply BR13, AC67; user decision 2026-12-17). |
 | C3 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the request log shows `code`, `state`, and `session_state` of a query as `[REDACTED]` (auth BR10, AC6). |
 | C4 | Rendah | After resolve, reopen, request info, and close without response, the ticket shows a stale solution. |
@@ -187,7 +187,7 @@ C5, C6, C8, C9, and C10 touch no case of §XXIII. Their source is the audit file
 | PR-07 | L | V1 | as written | - | - |
 | PR-08 | W | V1 | as written, test clock | - | Fine for list, detail, dashboard, and calendar (C1 fixed). Test clock status is inferred: TG-03 refuses a past target. |
 | PR-09 | L | V1 | as written, test clock | - | Test clock status is inferred (see PR-08). |
-| PR-10 | W | V1 | as written | - | History actor `null` means the system ("Sistem" label is FE). History times keep the real clock under the test clock (C1, by design). |
+| PR-10 | W | V1 | as written | - | History actor `null` means the system ("Sistem" label is FE). New history rows use the test clock after `bugfix/rev01-followups` (BR25); older rows keep the real clock. |
 
 #### 5-working-day rule (HK)
 
@@ -248,7 +248,7 @@ C5, C6, C8, C9, and C10 touch no case of §XXIII. Their source is the audit file
 |---|---|---|---|---|---|
 | DB-01 | W | V1 | as written | - | Run with `TEST_CLOCK_AT` empty. |
 | DB-02 | W | V1 | as written | - | Formula from user answer S7 Q4. Reads the test clock (C1 fixed). |
-| DB-03 | L | V2 | as written | - | Reads the test clock (C1 fixed). The first-response times come from history rows, which keep the real clock. |
+| DB-03 | L | V2 | as written | - | Reads the test clock (C1 fixed). The assignment time comes from history rows; new rows use the test clock after `bugfix/rev01-followups` (BR25). |
 | DB-04 | W | V1 | as written | - | 403. |
 
 #### Settings (PG)
