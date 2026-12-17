@@ -28,6 +28,8 @@ A track worktree that merged another track for module parity (an `fe` branch tha
 2. **Send.** Fill `.agents/prompt-review.md` (stage, SHA, author, module docs path, plan path,
    saved diff file path, round, previous review file). Launch the reviewer. Save the full reply
    with the reviewed SHA, the reviewer agent, the model, and the effort at the top.
+   - The spec says which doc rows are binding and which are provisional. Example: `rbac/ui.md`
+     line 60 fixes only the keys; a reviewer read the row order as a rule (L199).
    - Round 1 sends the whole target.
    - Round 2 and later send the **delta**: `git diff <last reviewed SHA>..<new SHA>`, saved to
      `/tmp/<topic>/review-<sha>.diff`, plus the previous review file with the dispositions.

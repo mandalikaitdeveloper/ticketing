@@ -21,6 +21,9 @@ is needed for the presentation workflow below.
 | Frontend form schemas and pure helpers | RED → GREEN: valid input, limits, form-boundary conversion (no `z.coerce`), formatter edge cases |
 | Frontend presentation components | No mandatory TDD or component unit tests for colors, layout, typography, markup, labels, prop forwarding, or standard dialog and button wiring. Use visual or browser review |
 
+A RED run must fail on an assertion. A TypeError or an import error proves nothing about the
+behavior: fix the stub or the import first, then record the RED (L194).
+
 A test written after its code needs a mutation check (L009). Copy the file to `/tmp/<topic>/`
 first. Break the code once. See the test fail. Restore the code from that copy, never with
 `git checkout`: it restores uncommitted work to the old version. Note the mutation in the

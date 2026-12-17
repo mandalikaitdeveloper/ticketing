@@ -21,7 +21,7 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | ID | Date | Area | Rule | Keywords | Status |
 |---|---|---|---|---|---|
 | L001 | 2026-10-20 | database | Keep a reference-schema element only when the feature reads it; record each decision in data.md. | reference, schema, normalization, copy, data.md | folded → .agents/skills/backend-database/references/schema-design.md |
-| L002 | 2026-10-20 | review | Split a cross-model review into slices of at most 30 files, read in parts of 150 lines. | codex, BLOCKED, truncated, slice, review prompt | folded → .agents/skills/lessons-learned/references/review-lessons.md |
+| L002 | 2026-10-20 | review | Split a cross-model review into slices of at most 10 files (5 for long tests), read in parts of 150 lines. | codex, BLOCKED, truncated, slice, review prompt, long tests, gpt-6-luna | folded → .agents/skills/lessons-learned/references/review-lessons.md |
 | L003 | 2026-10-20 | review | List deleted files apart from the slice files, and write the record of round N before round N+1 names it. | codex, BLOCKED, missing file, deleted, review record | folded → .agents/skills/lessons-learned/references/review-lessons.md |
 | L004 | 2026-10-20 | review | Treat BLOCKED with zero findings as unread, fix the author-side cause, and run the slice again. | BLOCKED, approval, review, zero findings | folded → .agents/skills/lessons-learned/references/review-lessons.md |
 | L005 | 2026-10-20 | docs | Before you change a rule, grep its id and key phrase repo-wide, and change every hit together. | S01, T02, FS01, checklist, rule change, grep | folded → .agents/skills/lessons-learned/references/review-lessons.md |
@@ -200,3 +200,17 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L184 | 2026-12-17 | process | When a Verification cites an existing test, name its file and open it before you write the line. | verification, plan, existing test, test file, missing test, origin guard | active |
 | L185 | 2026-12-17 | backend | When a mutation answer holds a field derived from history rows, read the record after the history write. | response, mutation, history, ticket_changes, _count, stale, reclassified, DETAIL_SELECT | active |
 | L186 | 2026-12-17 | process | On a blanket start bundle, still write the self-review rows and a DESIGN and PLAN review record before code. | self-review, ledger, blanket, start bundle, design review, plan review, orchestrator, Standard | active |
+| L187 | 2026-12-17 | shell | In Claude Code, never run a bare cd in Bash; use bun run --cwd or an absolute path. | cd, cwd, bash, --cwd, absolute | active |
+| L188 | 2026-12-17 | process | When a merge conflicts in a shared config file, keep the entries of both sides, then rerun the exact-list tests. | union, merge, shared, config | active |
+| L189 | 2026-12-17 | frontend | A new sidebar entry changes four exact-list tests; update them in the same task. | sidebar, entry, exact, list, tests | active |
+| L190 | 2026-12-17 | frontend | Copy a route loader from a route that calls .query, and grep your added lines for ensureQueryData. | loader, copy, deprecated, call | active |
+| L191 | 2026-12-17 | frontend | Give each form field on one page a distinct DOM id; pass the id prop of TextareaForm. | form, dom, id, per, page | active |
+| L192 | 2026-12-17 | process | When a change removes a symbol, grep .agents/skills for it and fix each hit in the same plan. | grep, skills, for, removed, symbol | active |
+| L193 | 2026-12-17 | process | In a plan, the fe ownership row names apps/web/src/app/ as well as src/features/. | fe, ownership, names, app, folder | active |
+| L194 | 2026-12-17 | process | A RED run must fail on an assertion, not on a TypeError or an import error. | red, fails, on, assertion | active |
+| L195 | 2026-12-17 | process | Restore only your own files: a session uses git checkout -- <own path>, a worker git apply -R; never cp. | parallel, restore, own, files | active |
+| L196 | 2026-12-17 | process | A forked docs agent writes files only; the owner commits with explicit paths, never git add -A. | fork, writes, owner, commits | active |
+| L197 | 2026-12-17 | review | In a docs-only plan that cites trial output, give reproduction commands and label each result observed. | docs, plan, trial, output, observed | active |
+| L198 | 2026-12-17 | review | Give a reviewer without node_modules the bun store path of the main checkout for package claims. | reviewer, needs, installed, package, path | active |
+| L199 | 2026-12-17 | review | A review spec states which doc rows are binding and which are provisional. | review, spec, binding, rows | active |
+| L200 | 2026-12-17 | process | A worker report starts with the exact line Outcome: <state> (<label>). | worker, outcome, first, line | active |

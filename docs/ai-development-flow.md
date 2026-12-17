@@ -351,6 +351,14 @@ names the owner.
 | Agent docs | `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.agents/` |
 | Product status | `docs/prd/README.md` (the inline session or the orchestrator only) |
 
+Merge a conflict in one of these shared config files as a union of both sides, never by taking
+one side. The shared config files are `sidebar.config.ts` and `routeTree.gen.ts`. Then rerun the
+exact-list tests `navigation-search`, `use.navigation`, `menu-search`, and `sidebar.permissions`. The merge `0e7c85e` dropped the menu entries of S8 and S11 (L188).
+
+Each parallel agent restores only its own files: `git checkout -- <own path>` in a session, or
+`git apply -R` in a worker (L110). A `cp` back from a backup overwrites the edits of another
+agent (L195).
+
 Within one feature, the backend module folder (`apps/api/src/modules/application/<module>/`)
 and the frontend feature folder (`apps/web/src/features/<module>/` and
 `apps/web/src/app/(application)/<module>/`) each have one owner.
@@ -382,6 +390,9 @@ Every subagent or worker prompt contains:
 7. Report format: changed files, commands with exit codes, RED → GREEN evidence, commit SHAs,
    ledger rows for the coordinator to copy (§7), active process IDs, and
    `Outcome: succeeded | failed | checkpoint`.
+
+A forked agent that writes docs writes files only. The owner commits with explicit paths
+(`git add <path>`, never `-A`), so the fork does not race the main session (L196).
 
 The coordinator never edits a worker's files. It sends a fix back to the owner. An empty tool
 reply does not mean that a worker failed: check its status before you launch it again.
@@ -465,6 +476,9 @@ reply does not mean that a worker failed: check its status before you launch it 
 | Toolchain or service missing | Report the step that cannot run. The work is not done |
 | Test target is not the authorized database or Redis index | Stop before any write or migration. Fix the environment first |
 | Three failed fixes for one problem | Stop and question the design with the user |
+
+In Claude Code, a Bash `cd` changes the working directory of the next call. Use
+`bun run --cwd <dir>` or an absolute path, never a bare `cd` (L187).
 
 Every failure in this table, every accepted finding of another model's review, and every user
 correction ends in a lesson (`lessons-learned`), written in the commit of its fix (L032). A lesson
