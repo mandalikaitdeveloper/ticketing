@@ -33,6 +33,10 @@ Scope added: `src/test/middleware/origin.production.test.ts`, `src/test/ticket/c
 6. `.env.example` gets a comment only: no value changes, no secret. The deploy line names `NODE_ENV=production`, `DEPLOYMENT_STAGE=production`, and https. It adds no credential.
 7. The history-clock table calls the real services with the fake storage double. It adds no route and no gate. Rows it creates sit under the `tcd-` prefix and are cleaned in `afterEach`.
 
+### Continuation 3: explanation files (work BR17)
+
+8. `DELETE /api/app/tickets/:number/attachments/:attachment_id` keeps its gate, row lock, version check, activity log, and answer shape. The fix adds one read of `ticket_replies.kind` by the primary key of the file's own `reply_id`, inside the locked transaction, and one refusal (409 `INVALID_STATUS_TRANSITION`, the text of `deleteReply`). It closes an integrity gap (A06, A08): a Requester could delete the evidence file of an own explanation, which is the reason for a status change. No new field, no new input, no raw SQL. The 404 for a missing or foreign file still comes first, so the answer does not reveal whether a foreign file exists (IDOR check kept; the existing AB20 and AB26 tests pass). IT-kind files stay 404 for the Requester (route tests added). One extra read by primary key, no loop.
+
 ### Scan
 
 `bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` printed: `security-quality: PASS (8 changed files, 1 security scope(s))` (base 15f8245, head `93a572c`, source and evidence committed before the scan, L158). The scan reads the whole diff `base..head`. Its 8 files are 5 under `apps/api/src/` (`ticket.service.ts`, `notification.service.ts`, three test files) plus 3 docs files (the plan mini, the edited plan of `rev01-gaps-c5-c10`, this record). The docs files hold no code, so the security scope is the 5 API files.
