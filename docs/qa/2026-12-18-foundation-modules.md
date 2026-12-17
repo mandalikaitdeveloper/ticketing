@@ -27,6 +27,8 @@ Test runs on base `8f36c97`, then on the final test files (exact results):
 
 ## Black box
 
+Method (orchestrator decision under the user's AFK instruction, 2026-12-18, reversible): the user is away, so no manual run in the web app took place. Each case runs as an automated test through `app.request` (API) or Vitest with jsdom (web), the same method as [dashboard-entry-d4](2026-12-18-dashboard-entry-d4.md). A manual browser run stays open for the sign-off; the orchestrator may add one before the sign-off.
+
 No `ACn` rows exist for these modules. The "AC" column says `n/a`, except for the dashboard. One row per endpoint or screen behavior. Test files are under `apps/api/src/test/` (API) or `apps/web/src/test/` (web).
 
 ### Activity log (`/api/app/activity-logs`, screen `/activity-log`)
