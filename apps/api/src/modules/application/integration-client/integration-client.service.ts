@@ -81,12 +81,20 @@ export const list = async (query: QueryIntegrationClientDTO): Promise<PaginatedR
     return { items: rows.map(toClientDTO), total, page: Number(query.page ?? 1), take, query };
 };
 
+/**
+ * Reads one client with its keys.
+ * @throws NotFoundError (404) when no client has this code.
+ */
 export const detail = async (code: string): Promise<ResponseIntegrationClientDTO> => {
     const row = await prisma.integrationClient.findUnique({ where: { code }, include: CLIENT_INCLUDE });
     if (!row) throw new NotFoundError(NOT_FOUND);
     return toClientDTO(row);
 };
 
+/**
+ * Creates a client.
+ * @throws BadRequestError (400) when the code is already in use (P2002).
+ */
 export const create = async (data: RequestIntegrationClientDTO, actorEmail: string): Promise<ResponseIntegrationClientDTO> => {
     try {
         const row = await prisma.integrationClient.create({
@@ -103,6 +111,10 @@ export const create = async (data: RequestIntegrationClientDTO, actorEmail: stri
     }
 };
 
+/**
+ * Changes the name, domain, description, or scopes of a client, then bumps the auth generation.
+ * @throws NotFoundError (404) when no client has this code (P2025).
+ */
 export const update = async (code: string, data: UpdateIntegrationClientInput, actorEmail: string): Promise<ResponseIntegrationClientDTO> => {
     try {
         const row = await prisma.integrationClient.update({
@@ -125,6 +137,10 @@ export const update = async (code: string, data: UpdateIntegrationClientInput, a
     }
 };
 
+/**
+ * Suspends or activates a client, then bumps the auth generation.
+ * @throws NotFoundError (404) when no client has this code (P2025).
+ */
 export const setStatus = async (code: string, status: IntegrationClientStatus, actorEmail: string): Promise<ResponseIntegrationClientDTO> => {
     try {
         const row = await prisma.integrationClient.update({ where: { code }, data: { status, updated_by: actorEmail }, include: CLIENT_INCLUDE });
@@ -162,6 +178,11 @@ const insertKeyWithinCap = async (code: string, data: RequestIntegrationApiKeyDT
     return { ...toKeyDTO(row, new Date()), api_key: generated.apiKey };
 };
 
+/**
+ * Creates an API key. The plaintext key is in the result once and is never stored.
+ * @throws NotFoundError (404) when no client has this code.
+ * @throws ConflictError (409, INTEGRATION_KEY_LIMIT) when the client already has the maximum of active keys.
+ */
 export const createKey = async (code: string, data: RequestIntegrationApiKeyDTO, actorEmail: string): Promise<ResponseIntegrationApiKeyCreatedDTO> => {
     for (let attempt = 1; ; attempt++) {
         try {
@@ -174,6 +195,11 @@ export const createKey = async (code: string, data: RequestIntegrationApiKeyDTO,
     }
 };
 
+/**
+ * Revokes one key of a client, then bumps the auth generation.
+ * @throws NotFoundError (404) when the client has no key with this prefix.
+ * @throws ConflictError (409, INTEGRATION_KEY_REVOKED) when the key is already revoked.
+ */
 export const revokeKey = async (code: string, prefix: string, actorEmail: string): Promise<ResponseIntegrationClientDTO> => {
     await prisma.$transaction(async (tx) => {
         const key = await tx.integrationApiKey.findFirst({
