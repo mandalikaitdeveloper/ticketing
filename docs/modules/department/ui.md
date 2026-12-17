@@ -16,7 +16,7 @@ flowchart LR
   login -->|"no Ticketing key (BR3)"| deny["Akses Ditolak page"]
   deny -->|"Keluar"| out["/auth/signed-out"]
   home -->|"user menu: Keluar"| out
-  home -->|"menu: Pengaturan → Departemen (department:read)"| list["/settings/departments"]
+  home -->|"menu: Pengaturan → Departemen (ticketing:department:read)"| list["/department"]
   list -->|"Ubah Nama"| edit{{"Ubah Nama Departemen dialog"}}
   edit -->|"Simpan"| list
   edit -->|"Batal"| list
@@ -30,7 +30,7 @@ The keys decide the home page after the login, and `/` goes there (FRM-IT-03 §X
 |---|---|---|---|---|
 | `/` (`app/(application)/index.tsx`, exists) | a greeting; a person with a ticket read key goes to the home page of that key (`homeFor`) | session and one `ticketing:` key | – | implemented |
 | Akses Ditolak page (the shell shows it; no own route) | Tell a person without a Ticketing key to ask the ERP admin | session | Keluar (session) | implemented |
-| `/settings/departments` (provisional) | Department list for the IT Admin | IT Admin key | Ubah Nama (IT Admin key) | planned |
+| `/department` (`app/(application)/department/`) | Department list | `ticketing:department:read` | Ubah Nama (`ticketing:department:manage`) | implemented |
 
 ### No person list screen
 
@@ -43,10 +43,10 @@ The S1 menu shows only screens that exist (user, Q10). The foundation entries ke
 | Entry | Shown to | Permission | AC |
 |---|---|---|---|
 | Dashboard | a person whose home page is the greeting page (decision D4, user, 2026-12-17; rbac BR12): a Ticketing key and no ticket read key, or `is_system` without a ticket key. The three presets do not see it | session and one `ticketing:` key, or `is_system` ([rbac/ui.md](../rbac/ui.md) → Menu) | AC1, AC2, AC3, AC28, rbac AC24 |
-| Pengaturan → Departemen | IT Admin, and any `is_system` account: the `requirePerm` bypass passes the IT Admin key check (`apps/api/src/middleware/permission.ts:12`, BR14, Q2) | IT Admin key | AC3, AC22, AC28 |
+| Pengaturan → Departemen | a holder of `ticketing:department:read` (the IT Admin preset), and any `is_system` account: the `requirePerm` bypass passes this non-actor key (`apps/api/src/middleware/permission.ts:12`, BR14, Q2) | `ticketing:department:read` | AC3, AC22, AC28 |
 | Administrasi → Integrasi API, Log Aktivitas (exist) | persons with their foundation keys | `ticketing:integration:read`, `ticketing:activity-log:read` | – |
 | Tiket Saya (S2) | Requester | [ticket/ui.md](../ticket/ui.md) → Menu and home | AC29 |
-| Penugasan Tiket, Pengaturan → Target Bawaan (S5) | IT Admin | [assignment/ui.md](../ticket/assignment/ui.md) → Menu and home | – |
+| Penugasan Tiket, Pengaturan → Target Bawaan (S5) | a holder of `ticketing:ticket:read-all` (the IT Admin preset) | [assignment/ui.md](../ticket/assignment/ui.md) → Menu and home | – |
 | Antrean Saya (S6) | a holder of `ticket:read-assigned` | [work/ui.md](../ticket/work/ui.md) → Menu and home | – |
 | Pengaturan → Hari Libur, Pengaturan → Kategori (S8, after Target Bawaan) | IT Admin | [holiday/ui.md](../holiday/ui.md), [category/ui.md](../category/ui.md) → Menu | – |
 | Kalender IT (S11) | a holder of `calendar:read` | [it-calendar/ui.md](../it-calendar/ui.md) | – |
@@ -86,7 +86,7 @@ Keluar @primary
 | Message | fixed text, no API data | – | session | AC6 |
 | Keluar | – | `POST /api/auth/logout` (exists) → browser to `end_session_url` | session | AC6 |
 
-### Department list `/settings/departments`
+### Department list `/department`
 
 Floorplan: list report. Task: the IT Admin gives a readable name to each department, a few times in total. The list has no create action: Ticketing creates a department at the first login of a person with a new ERP division slug (BR8). It has no delete action. The page has no primary action (DS-B01).
 

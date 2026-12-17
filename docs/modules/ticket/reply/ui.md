@@ -35,7 +35,7 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 | Screen (README name) | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|---|
 | create ticket (changed) | `/ticket/new` | Create one ticket, with up to 3 files | `ticket:create` | Buat Tiket, Batal (same) | planned |
-| ticket detail (changed) | `/ticket/$number` | Read the files and the replies of a ticket, and reply | Ticket reader gate: Requester (own), IT Staff (assigned), IT Admin (any) | Balas (each reader, by status), Buka, Unduh (each reader), Hapus (Requester, by status) | planned |
+| ticket detail (changed) | `/ticket/$number` | Read the files and the replies of a ticket, and reply | Ticket reader gate: Requester (own), IT Staff (assigned), IT Admin (any) | Balas (a reply key by scope: `ticketing:ticket:reply-own`, `-assigned`, or `-all`; by status), Buka, Unduh (each reader), Hapus (Requester, by status) | planned |
 | photo viewer (dialog) | on `/ticket/$number` | Show a PNG or JPG file of a ticket in the read scope | Ticket reader gate | Tutup, Coba lagi (same) | planned |
 | delete reply (dialog) | on `/ticket/$number` | Confirm the delete of an own reply | `ticket:reply-own` | Hapus (same, status `new`, `in_progress`, or `waiting_requester`) | planned |
 | delete attachment (dialog) | on `/ticket/$number` | Confirm the delete of an own file | `ticket:reply-own` | Hapus (same, same statuses) | planned |

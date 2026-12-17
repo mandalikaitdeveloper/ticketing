@@ -2,7 +2,7 @@
 
 Design rules: `docs/DESIGN.md`. Feature code: `apps/web/src/features/it-calendar/`. Route: `apps/web/src/app/(application)/it-calendar/`. QA report (black box per AC): `docs/qa/<YYYY-MM-DD>-it-calendar.md`. Rules: [README](README.md). Endpoints: [api.md](api.md).
 
-The calendar is one screen with two dialogs. It is read only (BR2). Every role uses the same screen. The server sends only the fields that the viewer may see, so the screen hides nothing by role except the filter controls (BR9, BR11).
+The calendar is one screen with two dialogs. It is read only (BR2). Every holder of `ticketing:calendar:read` uses the same screen. The server sends only the fields that the keys of the viewer allow. So the screen hides nothing by key except the filter controls (BR9, BR11).
 
 ## Screen flow
 
@@ -157,7 +157,7 @@ The web computes the window from `view` and `date`. Month: from the Monday on or
 | `type` | Jenis Permintaan select (IT Staff, IT Admin) | none |
 | `mine` | Tiket Saya switch (Requester) | off |
 
-A URL with a filter that the role does not have (for example `type` for a Requester) drops that parameter before the read, so the read never answers 403 to a shared link (AC26 tests the API path).
+A URL with a filter that the keys of the viewer do not allow (for example `type` for a Requester) drops that parameter before the read, so the read never answers 403 to a shared link (AC26 tests the API path).
 
 ## States
 
