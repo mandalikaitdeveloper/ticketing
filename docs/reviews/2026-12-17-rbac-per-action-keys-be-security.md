@@ -12,7 +12,7 @@ Status: PASS
 
 ## Routes reviewed
 
-All 56 guarded routes of the `application` modules are in `src/test/ticket/ticket-route-keys.table.ts` with their keys and scope. `me/` and `modules/auth/` keep their S01 exceptions.
+All 54 guarded routes of the `application` modules are in `src/test/ticket/ticket-route-keys.table.ts` with their keys and scope. `me/` and `modules/auth/` keep their S01 exceptions.
 
 - The arch test `rbac-keys.arch.test.ts` compares the table with the route files in both directions. A mutation (the holiday list route guarded by `holiday:manage`) made it fail, and the mutation was reverted.
 - The route test `route-keys.route.test.ts` calls each row with no token (401), with a token that holds no key and one that holds a foreign key (403, `is_system` false), and with each single key of the row (not 401, not 403).
