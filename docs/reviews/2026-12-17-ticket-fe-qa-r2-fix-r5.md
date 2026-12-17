@@ -61,3 +61,7 @@ Tests: the two N5 tests of `assignment-dialog.test.tsx` failed on an assertion (
 - A rule that is checked only in `submit`, after the schema passed, shows its message late and on one field. Put every "required" rule in the schema.
 - A guard on English text needs case-insensitive matching and a self-test with variants. An exact phrase list misses "select an option".
 - A reviewer claim about a regex needs a one-line test before an edit. Round 3 was a false positive that the test disproved.
+
+## Orchestrator check of the rejected finding (round 3, A-F1)
+
+The orchestrator ran `bun run --cwd apps/web vitest run src/test/lib/accessible-text.test.ts` on `7b22eb2`: 6 of 6 pass. Line 72 asserts `englishTexts("<CommandItem>Select an option</CommandItem>")` equals `["Select an option"]`. The rejection holds; no round 4 is needed.
