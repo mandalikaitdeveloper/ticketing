@@ -15,7 +15,14 @@ vi.mock("@/features/it-calendar/it-calendar.service", () => ({
     itStaff: (...args: unknown[]) => itStaffMock(...args),
 }));
 
-import { useCalendarEntries, useCalendarItStaff } from "@/features/it-calendar/use.it-calendar";
+const navigateMock = vi.fn();
+let searchMock: Record<string, unknown> = {};
+vi.mock("@tanstack/react-router", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("@tanstack/react-router")>();
+    return { ...actual, useNavigate: () => navigateMock, useSearch: () => searchMock };
+});
+
+import { useCalendarEntries, useCalendarItStaff, useCalendarState } from "@/features/it-calendar/use.it-calendar";
 
 function setup(permissions: string[] = ["ticketing:calendar:read"]) {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -60,6 +67,15 @@ describe("useCalendarEntries", () => {
         expect(entriesMock).toHaveBeenCalledWith({ from: "2027-01-11", to: "2027-01-17", type: "incident" });
     });
 
+    test("a dropped forbidden filter leaves the allowed filters in the read", async () => {
+        entriesMock.mockResolvedValue({ entries: [], holidays: [] });
+        const { wrapper } = setup(["ticketing:calendar:read", "ticketing:ticket:read-own"]);
+        const staff = "11111111-1111-4111-8111-111111111111";
+        renderHook(() => useCalendarEntries({ view: "week", date: "2027-01-13", type: "incident", label: "done", staff_id: staff }), { wrapper });
+        await waitFor(() => expect(entriesMock).toHaveBeenCalled());
+        expect(entriesMock).toHaveBeenCalledWith({ from: "2027-01-11", to: "2027-01-17", label: "done", staff_id: staff });
+    });
+
     test("exposes the error of a failed read", async () => {
         entriesMock.mockRejectedValue(new ApiClientError(500, "down"));
         const { wrapper } = setup();
@@ -82,6 +98,46 @@ describe("useCalendarEntries", () => {
         const { result } = renderHook(() => useCalendarEntries({ view: "month", date: "2027-01-13" }), { wrapper });
         await waitFor(() => expect(result.current.isError).toBe(true));
         expect(result.current.isTooMany).toBe(false);
+    });
+});
+
+describe("useCalendarState (AC36: each control writes the URL)", () => {
+    const apply = (call: number, prev: Record<string, unknown>) => {
+        const args = navigateMock.mock.calls[call]?.[0] as { search: (prev: Record<string, unknown>) => Record<string, unknown> };
+        return args.search(prev);
+    };
+
+    beforeEach(() => {
+        navigateMock.mockReset();
+        searchMock = { view: "week", date: "2027-01-13" };
+    });
+
+    test("reads the validated search and the filter access of the keys", () => {
+        searchMock = { view: "week", date: "2027-01-13", type: "incident", mine: true };
+        const { wrapper } = setup(["ticketing:calendar:read", "ticketing:ticket:read-own"]);
+        const { result } = renderHook(() => useCalendarState(), { wrapper });
+        expect(result.current.access).toEqual({ type: false, mine: true });
+        expect(result.current.search).toMatchObject({ view: "week", date: "2027-01-13", type: undefined, mine: true });
+        expect(result.current.hasFilter).toBe(true);
+    });
+
+    test("setFilter, setDate, and setView merge into the previous search", () => {
+        const { wrapper } = setup();
+        const { result } = renderHook(() => useCalendarState(), { wrapper });
+        result.current.setFilter({ label: "done" });
+        result.current.setDate("2027-02-01");
+        result.current.setView("month");
+        expect(apply(0, { view: "week", staff_id: "s" })).toEqual({ view: "week", staff_id: "s", label: "done" });
+        expect(apply(1, { view: "week" })).toEqual({ view: "week", date: "2027-02-01" });
+        expect(apply(2, { date: "2027-01-13" })).toEqual({ date: "2027-01-13", view: "month" });
+    });
+
+    test("resetFilters clears staff_id, label, type, and mine and keeps view and date", () => {
+        const { wrapper } = setup();
+        const { result } = renderHook(() => useCalendarState(), { wrapper });
+        result.current.resetFilters();
+        const next = apply(0, { view: "week", date: "2027-01-13", staff_id: "s", label: "done", type: "incident", mine: true });
+        expect(next).toMatchObject({ view: "week", date: "2027-01-13", staff_id: undefined, label: undefined, type: undefined, mine: undefined });
     });
 });
 

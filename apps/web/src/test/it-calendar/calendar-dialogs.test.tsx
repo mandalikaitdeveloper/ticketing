@@ -112,6 +112,38 @@ describe("CalendarSummaryDialog", () => {
     });
 });
 
+describe("CalendarSummaryDialog focus fallback", () => {
+    test("when the opener is gone (a bar of the closed day dialog), focus goes to the fallback", async () => {
+        function Harness() {
+            const [barVisible, setBarVisible] = useState(true);
+            const [open, setOpen] = useState<ResponseCalendarEntryDTO | null>(null);
+            return (
+                <>
+                    <button type="button">+2 lainnya</button>
+                    {barVisible ? (
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setOpen(entry());
+                                setBarVisible(false);
+                            }}
+                        >
+                            Bar Hari
+                        </button>
+                    ) : null}
+                    <CalendarSummaryDialog entry={open} onClose={() => setOpen(null)} returnFocusFallback={() => screen.getByRole("button", { name: "+2 lainnya" })} />
+                </>
+            );
+        }
+        render(<Harness />);
+        const bar = screen.getByRole("button", { name: "Bar Hari" });
+        bar.focus();
+        fireEvent.click(bar);
+        fireEvent.click(screen.getByRole("button", { name: "Tutup" }));
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "+2 lainnya" })));
+    });
+});
+
 describe("CalendarDayDialog", () => {
     const five = ["A", "B", "C", "D", "E"].map((letter) => entry({ title: `Tiket ${letter}`, start_date: "2027-01-11", end_date: "2027-01-11" }));
 

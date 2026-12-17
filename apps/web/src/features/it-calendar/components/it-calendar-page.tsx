@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ResponseCalendarEntryDTO } from "@ticketing/shared/it-calendar/it-calendar.schema";
 import { Button } from "@/components/ui/button";
@@ -30,13 +30,18 @@ export function ItCalendarPage() {
     const [dayDate, setDayDate] = useState<string | null>(null);
     const entries = data.entries ?? [];
     const holidays = data.holidays ?? [];
+    // The "+N lainnya" button that opened the day dialog: focus goes back to it when the summary opened from the day dialog closes.
+    const dayOpener = useRef<HTMLElement | null>(null);
     const gridProps = {
         entries,
         holidays,
         window: data.window,
         today,
         onOpenEntry: setSelected,
-        onOpenDay: setDayDate,
+        onOpenDay: (date: string) => {
+            dayOpener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            setDayDate(date);
+        },
     };
 
     return (
@@ -117,7 +122,7 @@ export function ItCalendarPage() {
                 }}
                 onClose={() => setDayDate(null)}
             />
-            <CalendarSummaryDialog entry={selected} onClose={() => setSelected(null)} />
+            <CalendarSummaryDialog entry={selected} onClose={() => setSelected(null)} returnFocusFallback={() => dayOpener.current} />
         </div>
     );
 }

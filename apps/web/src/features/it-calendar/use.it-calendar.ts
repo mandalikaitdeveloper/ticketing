@@ -33,15 +33,19 @@ export function useCalendarItStaff() {
  * Radix returns focus only to a `DialogTrigger`. The bars are plain buttons, so the dialog keeps the element that held focus when it
  * opened and focuses it again on close (FRM §XVIII, AC35). Spread the result on `DialogContent`.
  */
-export function useReturnFocus() {
+export function useReturnFocus(fallback?: () => HTMLElement | null) {
     const opener = useRef<HTMLElement | null>(null);
     return {
         onOpenAutoFocus: () => {
             opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
         },
+        // The opener may be gone (a bar of the day dialog that closed first): then focus the fallback, for example the "+N lainnya" button.
         onCloseAutoFocus: (event: Event) => {
             event.preventDefault();
-            opener.current?.focus();
+            const last = opener.current;
+            const usable = last !== null && last !== document.body && last.isConnected;
+            const target = usable ? last : (fallback?.() ?? null);
+            target?.focus();
         },
     };
 }

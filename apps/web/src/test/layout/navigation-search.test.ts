@@ -36,6 +36,13 @@ describe("navigation catalog", () => {
         ]);
     });
 
+    it("finds Kalender IT by its title and keeps it out of the catalog without ticketing:calendar:read", () => {
+        const results = searchNavigation(catalog(), "kalender");
+        expect(results.map(entry => [entry.title, entry.item.url])).toEqual([["Kalender IT", "/it-calendar"]]);
+        const without = buildNavigationCatalog(filterSidebarGroups(SIDEBAR_GROUPS, () => false), []);
+        expect(searchNavigation(without, "kalender")).toEqual([]);
+    });
+
     it("builds only from permission-filtered inputs", () => {
         const can = (keys: string | string[]) => (Array.isArray(keys) ? keys : [keys]).includes(PERMISSIONS.ticketing.activityLogRead);
         const entries = buildNavigationCatalog(filterSidebarGroups(SIDEBAR_GROUPS, can), filterSidebarItems(ACCOUNT_MENU_ITEMS, can));

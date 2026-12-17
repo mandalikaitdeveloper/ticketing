@@ -10,6 +10,8 @@ import { useReturnFocus } from "../use.it-calendar";
 interface CalendarSummaryDialogProps {
     entry: ResponseCalendarEntryDTO | null;
     onClose: () => void;
+    /** Where focus goes when the opener is gone, for example the button that opened the day dialog. */
+    returnFocusFallback?: () => HTMLElement | null;
 }
 
 const departmentText = (department: ResponseCalendarEntryDTO["department"]): string =>
@@ -28,9 +30,9 @@ function Field({ name, children }: { name: string; children: React.ReactNode }) 
  * The fields of one bar (DS-F04). Read only: the only action is "Buka Tiket", a plain link to `/ticket/<number>`, shown when the server says
  * `can_open`. The row of the number, priority, and "Lewat Target" shows only when the server sent `detail` (BR9). The title is text (BR22).
  */
-export function CalendarSummaryDialog({ entry, onClose }: CalendarSummaryDialogProps) {
+export function CalendarSummaryDialog({ entry, onClose, returnFocusFallback }: CalendarSummaryDialogProps) {
     const detail = entry?.detail ?? null;
-    const returnFocus = useReturnFocus();
+    const returnFocus = useReturnFocus(returnFocusFallback);
     return (
         <Dialog open={entry !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
             <DialogContent {...returnFocus} showCloseButton={false} className="max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:rounded-none sm:max-w-md">
