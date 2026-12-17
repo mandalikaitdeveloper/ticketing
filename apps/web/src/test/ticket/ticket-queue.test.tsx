@@ -110,11 +110,19 @@ it("writes the type filter to the URL search and resets the page to 1", async ()
     expect(lastSearch({ view: "unassigned", page: 3, take: 20 })).toEqual({ view: "unassigned", type: "incident", page: 1, take: 20 });
 });
 
-it("writes the unassigned status filter and drops status when new is chosen again", async () => {
+it("writes the unassigned status filter to the URL search and resets the page to 1", async () => {
     stubFormObservers();
     renderPage({ view: "unassigned", page: 2, take: 20 });
     await choose("Status", "Ditolak");
     expect(lastSearch({ view: "unassigned", page: 2, take: 20 })).toEqual({ view: "unassigned", status: "rejected", page: 1, take: 20 });
+});
+
+it("drops the status from the URL search when Baru is chosen again", async () => {
+    stubFormObservers();
+    const base = { view: "unassigned", status: "rejected", page: 2, take: 20 } as const;
+    renderPage(base);
+    await choose("Status", "Baru");
+    expect(lastSearch(base)).toEqual({ view: "unassigned", page: 1, take: 20 });
 });
 
 it("writes the assigned-only filters with page reset to 1", async () => {
