@@ -13,7 +13,7 @@ Postgres refuses a NUL byte in a text column. The shared request schemas only tr
 
 ## Rule
 
-Add .check(noNul(label)) to every free-text request field; Postgres refuses U+0000 and the write gives 500.
+Add .check(noNul(label)) to every free-text request field; without it Postgres refuses U+0000 and the write gives 500.
 
 ## Guard
 

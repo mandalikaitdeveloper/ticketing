@@ -80,6 +80,7 @@ describe("a NUL byte in a ticket text field", () => {
         const ticket = await insertTicket(world.rina, category);
 
         await refusedOn(await json("POST", `/tickets/${ticket.number}/close-without-response`, world.tokens.admin, { reason: `Selesai${NUL}`, version: 1 }), "reason");
+        expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).status).toBe(ticket.status);
     });
 
     test.each(["replies", "request-info", "resolve", "reopen"])("%s: a NUL in the body gives 422 on body and writes no reply", async (action) => {
@@ -125,10 +126,10 @@ describe("a NUL byte in a department, an integration client, and a path", () => 
         expect((await prisma.department.findUniqueOrThrow({ where: { slug } })).display_name).toBe(before);
     });
 
-    test("department rename: a NUL in the slug path gives 422, not 500", async () => {
+    test("department rename: a NUL in the slug path gives 422 on slug, not 500", async () => {
         const res = await json("PATCH", "/departments/a%00b", world.tokens.admin, { display_name: "X" });
 
-        expect(res.status).toBe(422);
+        await refusedOn(res, "slug");
     });
 
     test.each([["name", { name: `Klien${NUL}` }], ["domain", { domain: `a${NUL}.test` }], ["description", { description: `Isi${NUL}` }]] as const)(
