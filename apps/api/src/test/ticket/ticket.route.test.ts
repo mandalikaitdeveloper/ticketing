@@ -153,6 +153,29 @@ describe("the gate of the ticket endpoints", () => {
         expect(res.status).toBe(201);
     });
 
+    // rbac AC11: an is_system account that holds the actor key acts through it.
+    test("AC11: Y (is_system, holds ticket:create) creates a ticket: 201", async () => {
+        const y = await createPerson(PREFIX, "y", { name: "Y", isSystem: true });
+        const token = (await createSessionToken({
+            sub: y.sub, email: emails("rina"), is_system: true, permissions: [PERMISSIONS.ticketing.ticketCreate],
+        })).accessToken;
+
+        const res = await createAs(token)(createBody(category.id));
+
+        expect(res.status).toBe(201);
+    });
+
+    // department AC24, BR15: Ticketing makes no division check; the Requester key alone passes the guard, whatever the division.
+    test("department AC24: Fira holds only the Requester key and her division is `it`: she lists and creates (200 and 201)", async () => {
+        const fira = await createPerson(PREFIX, "fira", { name: "Fira" });
+        const token = (await createSessionToken({
+            sub: fira.sub, email: emails("rina"), division: "it", position: "staff", permissions: [...PRESET_REQUESTER],
+        })).accessToken;
+
+        expect((await call("GET", "", token)).status).toBe(200);
+        expect((await createAs(token)(createBody(category.id))).status).toBe(201);
+    });
+
     // S6 widens the reader gate to the IT Staff (N2 item 6): their 200 and 404 by scope are in work.route.test.ts.
     test.each([
         ["a person with no role key", "norole"], ["a person that lost the Requester key", "lost"],
@@ -785,6 +808,22 @@ describe("POST /api/app/tickets/:number/assign", () => {
         expect(res.status).toBe(422);
         expect(await stored(ticket.number)).toMatchObject({ assignee_id: null, version: 1 });
         expect(await adminRows()).toHaveLength(0);
+    });
+
+    test.each([
+        ["assign", (): Record<string, unknown> => ({ assignee_id: assignable.person.id, priority: "high", target_at: FUTURE })],
+        ["reassign", () => ({ assignee_id: assignable.person.id })],
+        ["reject", () => ({ reason: "Alasan" })],
+        ["change-type", () => ({ type: "service", category_id: category.id })],
+        ["change-priority", () => ({ priority: "low" })],
+    ])("AC49: a request to %s without a version gives 422 on version, and the ticket does not change", async (action, body) => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("POST", `/${ticket.number}/${action}`, tokens.admin, body());
+
+        expect(res.status).toBe(422);
+        expect(await pathsOf(res)).toContain("version");
+        expect(await stored(ticket.number)).toMatchObject({ assignee_id: null, status: "new", version: 1 });
     });
 
     test("AC19: a target with an offset or Z is accepted", async () => {

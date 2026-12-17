@@ -193,6 +193,34 @@ describe("the reader routes admit the IT roles with a scope (AC7, AC8, AC9)", ()
         expect(await prisma.ticketAttachmentLink.count({ where: { attachment_id: file.id } })).toBe(3);
     });
 
+    test("rbac AC4: Eka (read-own and read-assigned) lists the own tickets at GET /tickets and the assigned tickets at GET /worklist", async () => {
+        const own = await insertTicket(people.eka, category, { title: "Own of Eka" });
+        const given = await assigned("eka", { title: "Assigned to Eka" });
+
+        const list = (await dataOf(await call("GET", "", tokens.eka))).items.map((item: { number: number }) => item.number);
+        const worklist = (await dataOf(await call("GET", "/worklist", tokens.eka))).items.map((item: { number: number }) => item.number);
+
+        expect(list).toContain(own.number);
+        expect(list).not.toContain(given.number);
+        expect(worklist).toContain(given.number);
+        expect(worklist).not.toContain(own.number);
+    });
+
+    // rbac AC5: a holder of reply-own and reply-all replies on the ticket of Rina; reply-own alone gets 404 there.
+    test("rbac AC5: a person with reply-own and reply-all replies on a ticket of Rina (201); Dani with reply-own only gets 404", async () => {
+        const both = await createPerson(PREFIX, "both", { name: "Both", keys: { requester: true } });
+        const token = (await createSessionToken({
+            sub: both.sub, email: `${PREFIX}both@test.local`, permissions: [...presetKeys({ requester: true }), P.ticketReplyAll, P.ticketReadAll],
+        })).accessToken;
+        const open = await insertTicket(people.rina, category);
+
+        expect((await call("POST", `/${open.number}/replies`, tokens.dani, form(1))).status).toBe(404);
+        const res = await call("POST", `/${open.number}/replies`, token, form(1, "Dari pemegang dua kunci"));
+
+        expect(res.status).toBe(201);
+        expect(await prisma.ticketReply.count({ where: { ticket_number: open.number } })).toBe(1);
+    });
+
     test("a link of a file of the assigned ticket works for the assignee (AC24 to AC26 reader gate)", async () => {
         const mine = await assigned("s1");
         const file = await insertAttachment(mine, { kind: "png", name: "foto.png" });

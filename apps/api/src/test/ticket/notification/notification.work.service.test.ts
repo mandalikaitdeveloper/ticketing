@@ -98,6 +98,8 @@ describe("ticket_resolved, ticket_reopened, ticket_closed (AC12 to AC14, AC21)",
         await reopenTicket(world.rina.sub, ticket.number, text(ticket.version), [], REQUESTER);
         const forA3 = (await rowsOf(ticket.number)).filter((row) => row.recipient_id === world.a3.person.id);
         expect(forA3.map((row) => [row.type, row.audience])).toEqual([["ticket_reopened", "assignee"]]);
+        // The other IT Admins get one each with the audience `it_admin`; A3 gets no second row; the Requester gets none.
+        expect(await recipientsOf(ticket.number, "ticket_reopened", world)).toEqual({ a3: "assignee", a1: "it_admin", a2: "it_admin" });
     });
 
     const closable = () => insertTicket(world.rina, category, {
