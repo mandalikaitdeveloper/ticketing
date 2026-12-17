@@ -18,6 +18,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 
 import { useActivityLogTableState } from "@/features/activity-log/use.activity-log";
 import { useCategoryTableState } from "@/features/category/use.category";
+import { useCalendarState } from "@/features/it-calendar/use.it-calendar";
 import { useDepartmentTableState } from "@/features/department/use.department";
 import { useHolidayTableState } from "@/features/holiday/use.holiday";
 import { useIntegrationClientTableState } from "@/features/integration-client/use.integration-client";
@@ -62,6 +63,30 @@ describe("list hooks read a raw search that holds a bad or unknown key", () => {
         expect(result.current.query.search).toBeUndefined();
         expect(result.current.query.status).toBeUndefined();
         expect(result.current.query.page).toBe(2);
+    });
+});
+
+describe("the IT calendar reads a raw search with an unknown key, a bad view, or a bad date", () => {
+    const CALENDAR_BAD: Array<[string, Record<string, unknown>]> = [
+        ["an unknown key (?foo=1)", { foo: "1" }],
+        ["a bad view (?view=zzz)", { view: "zzz" }],
+        ["a bad date (?date=2027-13-40)", { date: "2027-13-40" }],
+        ["a number as the date", { date: 4 }],
+        ["a bad staff id and label", { staff_id: "x", label: "zzz" }],
+    ];
+
+    it.each(CALENDAR_BAD)("%s does not throw and falls back to the defaults", (_name, search) => {
+        raw.search = search;
+        const { result } = renderHook(() => useCalendarState(), { wrapper });
+        expect(result.current.search.view).toBe("month");
+        expect(result.current.search.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+        expect(result.current.search).not.toHaveProperty("foo");
+    });
+
+    it("keeps a valid view and date next to an unknown key", () => {
+        raw.search = { foo: "1", view: "week", date: "2027-01-13" };
+        const { result } = renderHook(() => useCalendarState(), { wrapper });
+        expect(result.current.search).toMatchObject({ view: "week", date: "2027-01-13" });
     });
 });
 
