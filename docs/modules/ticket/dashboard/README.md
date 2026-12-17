@@ -183,7 +183,7 @@ Staf S1, Staf S2, and Staf S3 hold the IT Staff key. Staf S3 has no ticket.
 | AC24 | BR1 | Given a person with the Requester key and the IT Staff key, when the person calls the API, then it answers 403 | - | route test |
 | AC25 | BR2 | Given S7 is not merged, when the IT Admin opens the page, then the page shows only the three S12 cards and no empty place for S7 cards | `/ticket/dashboard` | visual |
 | AC26 | BR8 | Given now 10 Feb 2027 10:00, ticket D with an IT Admin reply at Monday 1 Feb 2027 09:00 and the first assignment at 09:30, and ticket E with the first assignment at 1 Feb 2027 10:00 and the first response at 11:00, when the card holds only D and E, then D counts as 0 minutes and the card shows "30 menit" from 2 tickets ((0 + 60) / 2) | `/ticket/dashboard` | service test |
-| AC27 | BR8 | Given now 10 Feb 2027 10:00, ticket F first assigned Monday 1 Feb 2027 10:00 with the first response at 12:00, and F is then `rejected`, when the card holds only F, then it shows "2 jam" from 1 ticket | `/ticket/dashboard` | service test |
+| AC27 | BR8 | Given now 10 Feb 2027 10:00, ticket F first assigned Monday 1 Feb 2027 10:00 with the first response at 12:00, and F is then `rejected`, when the card holds only F, then it shows "2 jam" from 1 ticket | `/ticket/dashboard` | service test (`dashboard.first-response.service.test.ts`) |
 
 QA scope: report needed: black box AC1 to AC27 (DB-03, DB-04 part), white box BR1 to BR15. `feature-plan` copies this line into `Execution Context`.
 

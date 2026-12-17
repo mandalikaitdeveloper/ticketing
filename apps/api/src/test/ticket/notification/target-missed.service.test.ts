@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import prisma from "../../../config/prisma.js";
 import { notifyTargetMissed } from "../../../modules/application/ticket/notification/jobs/target-missed.service.js";
-import { insertTicket, seedCategory } from "../ticket.fixture.js";
+import { createPerson, insertTicket, seedCategory } from "../ticket.fixture.js";
 import { cleanupNotifications, clearTicketsOnly, createNotificationWorld, recipientsOf, type NotificationWorld } from "./notification.fixture.js";
 
 // T14: the target job service. `now` is an argument, so no test mocks the clock. Fixture prefix `ntt-`.
@@ -97,6 +97,55 @@ describe("notifyTargetMissed", () => {
         await notifyTargetMissed(NOW);
         const recipients = (await prisma.notification.findMany({ where: { ticket_number: ticket.number } })).map((row) => row.recipient_id);
         for (const person of [world.z, world.nia, world.rina, world.oki]) expect(recipients).not.toContain(person.person.id);
+    });
+
+    test("AC42: a reassign with the same target gives the new assignee one row; nobody else gets a new one; a reassign back writes nothing (BR5, BR8)", async () => {
+        const ticket = await insertTicket(world.rina, category, { status: "in_progress", assignee_id: world.s1.person.id, target_at: PAST });
+        await notifyTargetMissed(NOW);
+        expect(await rowCount(ticket.number)).toBe(4);
+
+        await prisma.ticket.update({ where: { number: ticket.number }, data: { assignee_id: world.s2.person.id } });
+        expect(await notifyTargetMissed(NOW)).toBe(1);
+        const forS2 = await prisma.notification.findMany({ where: { ticket_number: ticket.number, recipient_id: world.s2.person.id } });
+        expect(forS2.map((row) => row.audience)).toEqual(["assignee"]);
+        expect(await rowCount(ticket.number)).toBe(5);
+
+        await prisma.ticket.update({ where: { number: ticket.number }, data: { assignee_id: world.s1.person.id } });
+        expect(await notifyTargetMissed(NOW)).toBe(0);
+        expect(await rowCount(ticket.number)).toBe(5);
+    });
+
+    test("AC43: a person who becomes an IT Admin after the first run gets no row for that target, but gets one for a new target (BR5, BR8)", async () => {
+        const ticket = await insertTicket(world.rina, category, { status: "in_progress", assignee_id: world.s1.person.id, target_at: PAST });
+        await notifyTargetMissed(NOW);
+        const newcomer = await createPerson(PREFIX, "newcomer", { name: "Admin Baru", keys: { it_admin: true } });
+        try {
+            expect(await notifyTargetMissed(NOW)).toBe(0);
+            expect(await prisma.notification.count({ where: { recipient_id: newcomer.person.id } })).toBe(0);
+
+            const later = new Date(NOW.getTime() + 24 * HOUR);
+            await prisma.ticket.update({ where: { number: ticket.number }, data: { target_at: later } });
+            expect(await notifyTargetMissed(new Date(later.getTime() + 1))).toBe(5);
+            const forNewcomer = await prisma.notification.findMany({ where: { recipient_id: newcomer.person.id } });
+            expect(forNewcomer.map((row) => row.dedupe_key)).toEqual([`target_missed:${ticket.number}:t${later.getTime()}`]);
+        } finally {
+            await prisma.notification.deleteMany({ where: { recipient_id: newcomer.person.id } });
+            await prisma.person.delete({ where: { id: newcomer.person.id } });
+        }
+    });
+
+    test("AC43: the new assignee still gets a row when an IT Admin joined after the first run", async () => {
+        const ticket = await insertTicket(world.rina, category, { status: "in_progress", assignee_id: world.s1.person.id, target_at: PAST });
+        await notifyTargetMissed(NOW);
+        const newcomer = await createPerson(PREFIX, "newcomer", { name: "Admin Baru", keys: { it_admin: true } });
+        try {
+            await prisma.ticket.update({ where: { number: ticket.number }, data: { assignee_id: world.s2.person.id } });
+            expect(await notifyTargetMissed(NOW)).toBe(1);
+            expect(await prisma.notification.count({ where: { recipient_id: newcomer.person.id } })).toBe(0);
+        } finally {
+            await prisma.notification.deleteMany({ where: { recipient_id: newcomer.person.id } });
+            await prisma.person.delete({ where: { id: newcomer.person.id } });
+        }
     });
 
     test("the default `now` is the database clock: a target 1 hour in the past is found", async () => {
