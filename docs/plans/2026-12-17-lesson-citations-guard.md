@@ -45,6 +45,11 @@ Modules: `-`
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| T1 | T1 | claude:claude-opus-5-5 | fff86e7 → 10cd801 | `bun run check:workflow`; `bun run test:scripts`; `git grep -w L17[0-8] -- .agents` | 0; 0; 0 | 227 pass; every citation names a Ticketing file with the same rule |
+| T2 | T2 | claude:claude-opus-5-5 | 10cd801 → 09769ed | `lessons.ts check`; `bun run check:workflow` | 0; 0 | 3 long sentences of T1 split; ok (172 lessons) |
+| review-DESIGN r1 | T1–T2 | codex:gpt-6-luna medium | 727c2e3 | `codex exec -s read-only` | 0 | REVISE, F1 medium; `docs/reviews/2026-12-17-lesson-citations-guard-design-r1.md` |
+| fix r1 | T2 | claude:claude-opus-5-5 | 727c2e3 → 12cb392 | the new git steps on `session.fixture.ts`; `lessons.ts check` | 0; 0 | 4 FE branches found (the L174 incident) |
+| review-DESIGN r2 | T1–T2 | codex:gpt-6-luna medium | 12cb392 | `codex exec -s read-only` | 0 | APPROVED, 0 findings; `docs/reviews/2026-12-17-lesson-citations-guard-design-r2.md` |
 
 ## Record
 
