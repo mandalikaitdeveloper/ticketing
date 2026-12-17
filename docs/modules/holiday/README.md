@@ -41,10 +41,10 @@ The IT Admin keeps the list of holidays: national holidays, cuti bersama, and co
 
 | Actor | Can | Key | Scope (S05) | Status |
 |---|---|---|---|---|
-| IT Admin | Read the holiday list, add, rename, delete | `ticketing:role:it-admin` and derived role IT Admin | all holidays (one list for the deployment) | draft |
-| `is_system` account | The same as the IT Admin (S1 BR14, S5 Q4) | none (bypass of `requirePerm`) | all holidays | draft |
-| IT Staff | Nothing in S8. 403. The calendar of S11 shows holidays to every user later | `ticketing:role:it-staff` | none | draft |
-| Requester | Nothing in S8. 403 | `ticketing:role:requester` | none | draft |
+| IT Admin | Read the holiday list, add, rename, delete | `ticketing:holiday:read` and `ticketing:holiday:manage` (IT Admin preset; replaced `ticketing:role:it-admin`, rbac 2026-12-17) | all holidays (one list for the deployment) | implemented |
+| `is_system` account | The same as the IT Admin (S1 BR14, S5 Q4) | none (bypass of `requirePerm`; the holiday keys are not actor keys) | all holidays | implemented |
+| IT Staff | Nothing in S8. 403. The calendar of S11 shows holidays to every user later | no holiday key | none | implemented |
+| Requester | Nothing in S8. 403 | no holiday key | none | implemented |
 
 ## Scope
 
@@ -63,7 +63,7 @@ CodeGraph: this worktree has no `.codegraph/` index. The findings come from file
 - Exists: no holiday model, table, schema, route, or screen. `grep -i holiday` finds only docs (`apps/api/prisma/schema.prisma`, `packages/shared/src/`). [Certain]
 - Exists: ADR 0015 designs `proposeTarget(from, hours, isWorkingDay?)` with a predicate over a calendar day of Asia/Jakarta (`docs/architecture/0015-working-time-and-assignment-validator.md` decisions 1 to 4). The S5 proposal steps name the S8 change: "S8 passes a holiday-aware day predicate to the same function" (`docs/modules/ticket/assignment/flow.md:141-152`). [Certain]
 - Exists: `zDate` accepts a date-only string and turns it into 00:00 UTC (`packages/shared/src/lib/boundary.ts:19-51`). A holiday is a calendar date of Asia/Jakarta. Read as a `Date`, 00:00 UTC is 07:00 in Asia/Jakarta, so a careless mapping can shift a day. `feature-design` must keep the holiday date a plain calendar date on the wire. [Certain]
-- Exists: `requirePerm` lets `is_system` pass every key (`apps/api/src/middleware/permission.ts:12-15`). `requireRole` is designed in S2 (`docs/modules/ticket/flow.md:50-60`) and reused by S5. [Certain]
+- Exists: `requirePerm` lets `is_system` pass every key (`apps/api/src/middleware/permission.ts:12-15`). History: `requireRole` of S2 is removed (rbac, 2026-12-17); the holiday routes use `holiday:read` and `holiday:manage`. [Certain]
 - Exists: the S5 settings screen "Pengaturan → Target Bawaan" (`docs/modules/ticket/assignment/ui.md:231`) and the S1 screen "Pengaturan → Departemen" (`docs/modules/department/ui.md:33`). S8 adds its entry to the same menu group. [Certain]
 - Affected: S5 AC26 says "Given no holiday list exists ... the suggestion is Friday 25 Dec 2026 10:00". It stays true with an empty list. With 24 and 25 Dec as holidays the proposal is Monday 28 Dec (AC15). The S5 docs change in the records step (`Delta to module-level docs`). [Certain]
 - Affected: the S5 backend is not built yet. The S8 `be` track changes the S5 proposal service, so it starts after the S5 `be` track merges. [Certain]

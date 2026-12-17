@@ -10,7 +10,7 @@ S11 adds no permission key (S1 BR11).
 
 | Gate | Chain, in this order | Used by |
 |---|---|---|
-| Calendar gate | `authenticate`, `requireAnyPerm(ticketing:role:requester, ticketing:role:it-staff, ticketing:role:it-admin)`, `requireRole("requester", "it_staff", "it_admin")`, `validate("query", ...)` (strict), then the service. The service finds the person row by the session `sub` (403 when none exists) | both endpoints |
+| Calendar gate | `authenticate`, `requirePerm(calendar:read)`, `validate("query", ...)` (strict), then the service. The service finds the person row by the session `sub` (403 when none exists) | both endpoints |
 
 An `is_system` account passes `requireAnyPerm` and gets the role IT Admin without a key (S1 BR14). An account without a role key and without `is_system` gets 403 before the query is read (AC2).
 
