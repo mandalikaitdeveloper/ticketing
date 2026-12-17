@@ -46,7 +46,7 @@ describe("S5 assignment routes", () => {
         ["view=bogus", "view", "bogus"],
         ["page=0", "page", 0],
     ] as const)("opens with the default for the invalid search %s and never sends the bad value (F3)", async (search, key, bad) => {
-        vi.mocked(service.assignments).mockResolvedValue({ items: [], total: 0, page: 1, take: 20, query: {} });
+        vi.mocked(service.assignments).mockResolvedValue({ items: [], total: 0, page: 1, take: 20, query: { view: "assigned", page: 1, take: 20 } });
         const router = setup(`/ticket/assignment?${search}`, [admin]);
         await router.load();
         expect(router.state.matches.at(-1)?.status).toBe("success");
@@ -140,7 +140,7 @@ describe("S2 ticket routes", () => {
 
     it("sets the tab title per route: the page name, and the ticket number for the detail (F4)", async () => {
         vi.mocked(service.detail).mockResolvedValue(makeTicket());
-        vi.mocked(service.list).mockResolvedValue({ items: [], total: 0, page: 1, take: 20, query: {} });
+        vi.mocked(service.list).mockResolvedValue({ items: [], total: 0, page: 1, take: 20, query: { page: 1, take: 20 } });
         const detail = setup("/ticket/1087", [K.ticketReadOwn]);
         await detail.load();
         expect(detail.state.matches.at(-1)?.meta).toContainEqual({ title: "Ticketing — TKT-1087" });
@@ -150,7 +150,7 @@ describe("S2 ticket routes", () => {
     });
 
     it("opens the ticket list with the defaults for a typed bad search (F3)", async () => {
-        vi.mocked(service.list).mockResolvedValue({ items: [], total: 0, page: 1, take: 20, query: {} });
+        vi.mocked(service.list).mockResolvedValue({ items: [], total: 0, page: 1, take: 20, query: { page: 1, take: 20 } });
         const router = setup("/ticket?page=0&take=abc&status=hack&search=4", [K.ticketReadOwn]);
         await router.load();
         expect(router.state.matches.at(-1)?.status).toBe("success");
