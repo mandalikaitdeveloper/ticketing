@@ -30,8 +30,8 @@ the plans already written.
   decisions of 2026-12-17, not from `ERP-FLAMBOYAN/docs/team.md`. Mikael runs the QA final
   review only on a track that Mikael did not build (Review rules item 4).
 - Kujangga holds `SA` and `FE`.
-- Epheyy holds `SA` (user decision of 2026-12-17; the identity is the `SA` row of
-  `ERP-FLAMBOYAN/docs/team.md`).
+- Epheyy holds `SA`. The user added Epheyy to the Ticketing roster on 2026-12-17. The email and
+  login come from the `SA` row of `ERP-FLAMBOYAN/docs/team.md`.
 - Ragel Listiyono holds `QA`.
 - The identities come from `ERP-FLAMBOYAN/docs/team.md` (2026-12-16). Each holder sets
   `git config user.email` to the registered address. Epheyy and Ragel use the GitHub noreply address.
