@@ -21,4 +21,4 @@ In claude --allowedTools, write an absolute path rule with //; a single / is pro
 
 ## Evidence
 
-DRP-MWSH lesson L172: probe 2026-11-16, Claude CLI 2.1.311, `claude -p --permission-mode default`, model `sonnet`. `Edit(/tmp/…/p1.txt)` was denied; `Edit(//tmp/…/p2.txt)` was allowed. The skill lines came to Ticketing with the DRP foundation (2026-12-16) and cited the DRP id; this file gives it a Ticketing id.
+DRP-MWSH lesson L172: probe 2026-11-16, Claude CLI 2.1.311, `claude -p --permission-mode default`, model `sonnet`. `Edit(/tmp/…/p1.txt)` was denied; `Edit(//tmp/…/p2.txt)` was allowed. The skill lines came to Ticketing with the DRP foundation (2026-12-16). It cited the DRP id; this file gives it a Ticketing id.

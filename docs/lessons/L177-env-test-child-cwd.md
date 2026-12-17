@@ -21,4 +21,4 @@ In an env validation test, spawn the child bun with cwd apps/api so Bun loads ap
 
 ## Evidence
 
-DRP-MWSH lesson L171: commit `40dfb8733` (`feat(auth): T6 add refresh token cleanup service`). The skill line came to Ticketing with the DRP foundation (2026-12-16) and cited the DRP id; this file gives it a Ticketing id.
+DRP-MWSH lesson L171: commit `40dfb8733` (`feat(auth): T6 add refresh token cleanup service`). The skill line came to Ticketing with the DRP foundation (2026-12-16). It cited the DRP id; this file gives it a Ticketing id.

@@ -75,6 +75,11 @@ Run backend tests through the package script: `bun run --cwd apps/api test <path
 Before the first hypothesis, run `bun .agents/skills/lessons-learned/scripts/lessons.ts find <error words>`. A hit is the first
 hypothesis.
 
+When the failing file belongs to another position (`docs/team.md` → Path ownership), check that
+position's open PRs first (L174). List them with `gh pr list --state open --json number,headRefName,author`.
+Then run `git diff origin/main...origin/<branch> -- <file>` per branch. A PR that already fixes
+the file is the fix to reuse: hand off to its holder instead of writing a second fix.
+
 1. Follow the code path from the entry (route, controller, service, worker, query hook) to the
    failing point. Use CodeGraph first (`docs/conventions/discovery.md` §1): `codegraph_explore`
    through MCP, or `codegraph explore`, `codegraph callers`, and `codegraph impact` from the CLI
