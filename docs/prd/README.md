@@ -46,6 +46,8 @@ their behavior, but they are not verified in Ticketing yet: their rows wait for 
 product rows come from FRM-IT-03 (`docs/product-context.md` → Source Documents). Their module
 names are provisional until `feature-design` creates the module folder.
 
+`docs/prd/frm-it-03-rev01.md` records the FRM-IT-03 rules that changed in the build and holds the QA case map.
+
 | Area | Feature | Module | Status | Next | Plan |
 |---|---|---|---|---|---|
 | Platform | SSO session with ERP-FLAMBOYAN: login, callback, refresh, logout, back-channel logout, session cleanup, session identity (`GET /api/app/me`), profile | `auth` | qa | `QA` | DRP foundation copy ([`docs/modules/auth/`](../modules/auth/README.md)) |
