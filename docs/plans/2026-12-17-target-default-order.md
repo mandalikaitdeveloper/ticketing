@@ -42,3 +42,5 @@ Modules: `ticket/assignment` (`target-default`), contract `packages/shared/src/t
 | verify | T1, T2 | claude:sonnet | 5561fcd | `check:bun`; `apps/api gate`; `apps/api test` (full); `check-parity --strict`; `check:security` | 0; 0; 0; 0; 0 | 2614 pass, 51 skip, 0 fail; parity ok; 7 files, 0 security scopes |
 | review-CODE r1 | T1, T2 | codex:gpt-6-luna medium | 1bdb462 | `codex exec -s read-only` | 0 | CHANGES REQUESTED (1): service test order; fixed in 5561fcd; `docs/reviews/2026-12-17-target-default-order-code-r1.md` |
 | review-QA r2 | QA | codex:gpt-6-luna medium | 7629eec | `codex exec -s read-only` | 0 | CHANGES REQUESTED (4): 3 accepted (QA report titles and head), 1 rejected with evidence; `docs/reviews/2026-12-17-target-default-order-code-r2.md` |
+| review-QA r3 | QA | codex:gpt-6-luna medium | 1040d6d | `codex exec -s read-only` | 0 | CHANGES REQUESTED (2, accepted: WB2 and WB4 exact titles); `docs/reviews/2026-12-17-target-default-order-code-r3.md` |
+| review-QA r4 | QA | codex:gpt-6-luna medium | b25e441 | `codex exec -s read-only` | 0 | APPROVED, 0 findings; `docs/reviews/2026-12-17-target-default-order-code-r4.md` |
