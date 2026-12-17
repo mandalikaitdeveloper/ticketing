@@ -22,13 +22,13 @@ flowchart LR
   edit -->|"Batal"| list
 ```
 
-Roles: the IT Staff uses only `home`. From slice S2 the Requester lands on `/ticket` after the login, not on this home (user decision D2, [ticket ui.md](../ticket/ui.md), and FRM-IT-03 §XVI). The IT Admin (and an `is_system` account, BR14) uses `home` and `list`.
+Each role has its own home page after the login, and `/` goes there (FRM-IT-03 §XVI). The Requester lands on `/ticket` (S2 D2). The IT Staff lands on `/ticket/worklist` (S6 BR31). The IT Admin, and an `is_system` account (BR14), lands on `/ticket/assignment` (S5 D1). The greeting below is the S1 home page. Only the IT Admin uses `list`.
 
 ## Screens
 
 | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|
-| `/` (`app/(application)/index.tsx`, exists) | Dashboard greeting with the role of the person | session and one role key | – | planned |
+| `/` (`app/(application)/index.tsx`, exists) | S1: greeting with the role of the person. After S2, S5, and S6: goes to the home page of the role | session and one role key | – | planned |
 | Akses Ditolak page (the shell shows it; no own route) | Tell a person without a role key to ask the ERP admin | session | Keluar (session) | planned |
 | `/settings/departments` (provisional) | Department list for the IT Admin | IT Admin key | Ubah Nama (IT Admin key) | planned |
 
@@ -45,13 +45,18 @@ The S1 menu shows only screens that exist (user, Q10). The foundation entries ke
 | Dashboard | every person with a role | session and one role key | AC1, AC2, AC3, AC28 |
 | Pengaturan → Departemen | IT Admin, and any `is_system` account: the `requirePerm` bypass passes the IT Admin key check (`apps/api/src/middleware/permission.ts:12`, BR14, Q2) | IT Admin key | AC3, AC22, AC28 |
 | Administrasi → Integrasi API, Log Aktivitas (exist) | persons with their foundation keys | `ticketing:integration:read`, `ticketing:activity-log:read` | – |
-| Tiket saya, Antrean saya, Penugasan tiket, Kalender IT, Dasbor IT | nobody in S1; they come with their slice | – | AC29 |
+| Tiket Saya (S2) | Requester | [ticket/ui.md](../ticket/ui.md) → Menu and home | AC29 |
+| Penugasan Tiket, Pengaturan → Target Bawaan (S5) | IT Admin | [assignment/ui.md](../ticket/assignment/ui.md) → Menu and home | – |
+| Antrean Saya (S6) | IT Staff, and an IT Admin who holds the IT Staff key | [work/ui.md](../ticket/work/ui.md) → Menu and home | – |
+| Pengaturan → Hari Libur, Pengaturan → Kategori (S8, after Target Bawaan) | IT Admin | [holiday/ui.md](../holiday/ui.md), [category/ui.md](../category/ui.md) → Menu | – |
+| Kalender IT (S11) | every role | [it-calendar/ui.md](../it-calendar/ui.md) | – |
+| Dasbor IT (S7, S12, after Penugasan Tiket) | IT Admin | [dashboard/ui.md](../ticket/dashboard/ui.md) → Menu | – |
 
 ## Elements
 
 ### Dashboard `/` (one page, three role variants)
 
-Floorplan: initial page, as the existing dashboard (`docs/modules/auth/ui.md`). One greeting, no list, no card. Task: every person lands here after the login, many times a day. S1 shows a role greeting and no ticket data.
+Floorplan: initial page, as the existing dashboard (`docs/modules/auth/ui.md`). One greeting, no list, no card. S1 shows a role greeting and no ticket data. After S2, S5, and S6 each role lands on its own home page (Screen flow).
 
 ```wireframe
 Sidebar @sidebar | Dashboard @primary
@@ -122,7 +127,7 @@ Batal @muted | Simpan @primary
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Kode (read only) | `slug` | – | IT Admin key | AC13 |
-| Nama Departemen (input, required) | `display_name` (the current name; empty when none; maximum 100 characters) | – | IT Admin key | AC13, AC14 |
+| Nama Departemen (input, required) | `display_name` (the current name; empty when none; maximum 200 characters) | – | IT Admin key | AC13, AC14 |
 | Simpan (primary) | `display_name` | `PATCH /api/app/departments/:slug` | IT Admin key | AC13, AC14, AC25, AC30 |
 | Batal | – | closes the dialog; changes nothing | IT Admin key | – |
 

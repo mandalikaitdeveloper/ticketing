@@ -95,12 +95,12 @@ Batal @muted | Tutup Tiket @primary
 
 ### Bell panel (S9, changed)
 
-Line 1 of the S9 item (`../../notification/ui.md` → Event text) gets three types. The text names no time and no priority level: a notification stores no ticket data (S9 BR15). The detail shows the moment and the level.
+Line 1 of the S9 item (`../../notification/ui.md` → Event text) gets three types. The text names no time. Only the drop names a level: the new priority, which the item stores (notification BR23). The detail shows the moment.
 
 | `type` | `audience` | Line 1 |
 |---|---|---|
 | `priority_reminder` | `requester` | Jawab TKT-{n} agar prioritasnya tidak turun |
-| `priority_dropped` | `requester`, `assignee`, `it_admin` | Prioritas TKT-{n} turun otomatis |
+| `priority_dropped` | `requester`, `assignee`, `it_admin` | Prioritas TKT-{n} turun menjadi {prioritas} (notification BR23) |
 | `ticket_closed_no_response` | `requester`, `assignee` | TKT-{n} ditutup tanpa tanggapan |
 | `requester_replied` | `it_admin` (S10 branch of BR12) | Pemohon membalas TKT-{n} (S9 text, unchanged) |
 
@@ -129,7 +129,7 @@ No new list. "Antrean Saya" and "Penugasan Tiket" keep their modes (S6, S5).
 
 | Form | Fields | Server errors | Status |
 |---|---|---|---|
-| Tutup Tanpa Tanggapan | `reason`, the hidden `version` | 422 → the field message on Alasan. 409 `RESPONSE_WAIT_ACTIVE` → toast "Tiket belum dapat ditutup tanpa tanggapan. Dapat ditutup mulai <waktu>." Other 409 → the S6 toast "Data tiket sudah berubah. Halaman dimuat ulang." and a reload | planned |
+| Tutup Tanpa Tanggapan | `reason`, the hidden `version` | 422 → the field message on Alasan. 409 `RESPONSE_WAIT_ACTIVE` → toast "Tiket belum dapat ditutup tanpa tanggapan. Dapat ditutup mulai <waktu>." Other 409 → the S6 toast "Tiket sudah berubah. Data dimuat ulang." and a reload | planned |
 
 ## States
 

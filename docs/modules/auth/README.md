@@ -27,11 +27,11 @@ second account list, and an account that ERP suspends must lose Ticketing access
 
 | Actor | Can | Permission key | Scope (S05) | Status |
 |---|---|---|---|---|
-| ERP account with `sso:ticketing:access` | Start a Ticketing session; open Dashboard and Profil; Keluar | session (ERP checks the key) | own session | implemented |
-| ERP account with an `is_system` Jabatan | Everything in Ticketing (`is_system` from the ID token, plan Q11) | none (bypass, as `requirePerm`) | own session | implemented |
+| ERP account with `sso:ticketing:access` | Start a Ticketing session; open Profil; Keluar. `/` shows the home page of the role, or the Akses Ditolak page without a role (S1 BR3) | session (ERP checks the key) | own session | implemented |
+| ERP account with an `is_system` Jabatan | Passes each key check (`is_system` from the ID token, plan Q11). Without a role key its role is IT Admin, and it never acts as a Requester (S1 BR14) | none (bypass, as `requirePerm`) | own session | implemented |
 | ERP (provider) | End Ticketing sessions | signed logout token | sessions of the token's `sid` or `sub` | implemented |
 
-Ticketing defines its keys (`ticketing:activity-log:*`, `ticketing:integration:*`) in
+Ticketing defines its keys (`ticketing:role:*`, `ticketing:activity-log:*`, `ticketing:integration:*`) in
 `packages/shared/src/rbac/permissions.ts`. `bun run --cwd packages/shared manifest` writes them to
 `docs/integration/ticketing-permissions.json`; the ERP admin uploads that file (ADR 0011 item 2).
 
@@ -39,7 +39,7 @@ Ticketing defines its keys (`ticketing:activity-log:*`, `ticketing:integration:*
 
 - In: SSO login, callback, refresh, logout to Ticketing and ERP, back-channel logout, 12 h session
   limit, session cleanup, `GET /api/app/me`, the dashboard greeting, the read-only profile.
-- Out: password login, local accounts, local roles, profile edit, a session list screen.
+- Out: password login, local accounts, roles that Ticketing assigns (see [department](../department/README.md) BR1, BR2), profile edit, a session list screen.
 
 ## Business rules
 

@@ -22,7 +22,7 @@ Every party of a ticket must learn about a new event without opening a menu. Sli
   3. The panel shows the 20 latest notifications. A click opens the ticket in the menu of the recipient's role.
   4. A scheduled job notifies the assigned IT Staff and every IT Admin when a target time passes.
 - **Success signal.** QA cases NT-01 to NT-05 of FRM-IT-03 §XXIII pass for the S9 events. KM-04 passes for the bell part. HK-10 passes for the target job (no double notification). The S10 events are tested in S10.
-- **Non-goals.** Email, WhatsApp, or push notifications (FRM-IT-03 §XXV, §XXVI no. 4, `K`). The priority reminder, the automatic priority drop, and the close without response (S10, Q8). A full page of all notifications (Q4). Notification settings per person. A notification for an event outside the FRM table (Q2). Removal of the S7 menu counters (Q7). Organization isolation between deployments (open decision S09).
+- **Non-goals.** Email, WhatsApp, or push notifications (FRM-IT-03 §XXV, §XXVI no. 4, `K`). The rules of the priority reminder, the automatic priority drop, and the close without response (S10: [automation](../ticket/automation/README.md), Q8). A full page of all notifications (Q4). Notification settings per person. A notification for an event outside the FRM table (Q2). Removal of the S7 menu counters (Q7). Organization isolation between deployments (open decision S09).
 - **Affected modules and data.** New notification data. The write paths of every ticket event in S2, S3, S5, and S6 (one call in each locked transaction). A new BullMQ job for the target check, and one for the retention. The web topbar (bell and panel). The `@ticketing/shared` contract. The person directory of S1 is read only.
 
 ## Decided before S9 (binding, not asked again)
@@ -131,12 +131,12 @@ S9 adds no key (S1 BR11). The bell routes accept any of the three role keys. An 
 ## Scope
 
 In scope:
-- The 13 events of BR1 and their recipients.
+- The 13 events of S9 in the table of BR1 and their recipients. S10 adds events 14 to 16 to the same table.
 - The bell: unseen count, panel of 20, mark all seen, mark one read, link per recipient.
 - Polling every 60 seconds and on tab return.
 - The target job and the retention job.
 
-Out of scope: see Non-goals. The S10 events (reminder, priority drop, close without response) and the S10 branch of BR1 row 8 come with S10.
+Out of scope: see Non-goals. S10 built the events 14 to 16 and its branch of event 8 ([automation](../ticket/automation/README.md) BR4, BR7, BR12, BR16).
 
 ## Business rules
 
@@ -165,7 +165,7 @@ Status `clear` means the user or a binding source decided it. `assumption (An)` 
 | BR19 | Text in an item shows as text. A tag or a script never runs. | FRM-IT-03 NF-03, KM-04; S2 BR10 | web | clear |
 | BR20 | A daily job deletes the notifications that are older than 90 days, seen or not. Nobody else deletes a notification. | user Q5; UU 27/2022 Pasal 16 ayat (2) | job | clear |
 | BR21 | A notification of a ticket that the recipient can no longer open stays in the panel. Its click shows the standard 403 or 404 page of that ticket. | A3; S2 BR12, BR27 | web | assumption (A3) |
-| BR22 | A reply of the Requester notifies the assigned IT Staff. When the ticket has no assignee, it notifies every IT Admin. S10 adds the case "prioritas pernah turun". | FRM-IT-03 §IX; user Q8 | recipient resolver | clear |
+| BR22 | A reply of the Requester notifies the assigned IT Staff. When the ticket has no assignee, it notifies every IT Admin. When the answer ends a wait in which the priority dropped, it also notifies every IT Admin (S10 BR12). | FRM-IT-03 §IX; user Q8; S10 BR12 | recipient resolver | clear |
 | BR23 | A `priority_dropped` item carries `priority`: the new level of the drop. The waiting job writes it with the row. The item can then say "turun menjadi Sedang". Every other type has `priority` null. An old row with no history keeps null and the web uses the fallback line. | Rev.01 gap C7 | job + service | implemented |
 
 ### Events and recipients
@@ -181,14 +181,17 @@ The FRM-IT-03 §IX table, adapted (see Deviation). "Every IT Admin" follows BR4.
 | 5 | Ticket reassigned | T8 (S5) | yes | yes, the old and the new IT Staff | – |
 | 6 | Work started | T7 (S6) | yes | – | – |
 | 7 | Information requested | T9 (S6) | yes | – | – |
-| 8 | Requester replied | a reply of the Requester (S3), and T10 (S6) | – | yes | yes, if the ticket has no assignee (BR22) |
+| 8 | Requester replied | a reply of the Requester (S3), and T10 (S6) | – | yes | yes, if the ticket has no assignee, or if the priority dropped in the wait that the answer ends (BR22) |
 | 9 | IT replied | a reply of the IT Staff or the IT Admin (S6) | yes | yes, if an IT Admin replied | – |
 | 10 | Target missed | the job of BR8 (S9) | – | yes | yes |
 | 11 | Ticket resolved | T12 (S6) | yes | – | – |
 | 12 | Ticket reopened | T13 (S6) | – | yes | yes |
 | 13 | Ticket closed | T14 (S6) | yes | yes, if an IT Admin closed | – |
+| 14 | Priority reminder | the waiting job (S10 BR4) | yes | – | – |
+| 15 | Priority dropped | T11, the waiting job (S10 BR7) | yes | yes | yes |
+| 16 | Ticket closed without a response | T15 (S10 BR16) | yes | yes, if an IT Admin closed | – |
 
-One action is one event. T9 is event 7 only, not also event 9. T10 is event 8 only. T12 and T13 are events 11 and 12 only (A4).
+One action is one event. T9 is event 7 only, not also event 9. T10 is event 8 only. T12 and T13 are events 11 and 12 only (A4). T15 is event 16 only, not also event 13.
 
 ## Acceptance criteria
 
