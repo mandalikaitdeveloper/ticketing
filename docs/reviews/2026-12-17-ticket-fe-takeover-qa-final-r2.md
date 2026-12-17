@@ -10,7 +10,7 @@ Scope: the r1 fixes, plus a repeated sample. The r1 reviewers had not opened the
 |---|---|---|
 | S1 (BB1–BB128) | REVISE | 6 medium (BB2, BB33, BB45, BB46, BB51, BB67) |
 | S2 (BB129–BB256) | REVISE | 6 medium (BB129, BB131, BB191, BB208, BB213, BB219) |
-| S3 (WB, Findings, Security, Result) | REVISE | 3 high (WB6, WB28/WB32/WB35 as PASS), 4 medium (WB4, WB8, WB24, Result), 4 low |
+| S3 (WB, Findings, Security, Result) | REVISE | 4 high (WB6, WB28, WB32, WB35 marked PASS), 4 medium (WB4, WB8, WB24, Result), 4 low |
 
 ## Dispositions
 
@@ -24,7 +24,7 @@ Scope: the r1 fixes, plus a repeated sample. The r1 reviewers had not opened the
 
 ## Systematic fix after the sample
 
-The sample showed 12 false PASS rows in 60 BB rows and 7 in 22 WB rows. The author did not fix only the named rows. Four agents re-checked every row that was still PASS (128 BB and 64 WB rows) with a strict rule: PASS only if every clause of the AC or BR is asserted by a cited test or case. Result: 101 BB rows and 51 WB rows moved to PARTIAL, and 1 BB row (ticket/work AC29) moved to GAP. The report now holds 50 PASS, 182 PARTIAL, 24 GAP in 256 BB rows, and 13 PASS, 51 PARTIAL, 4 GAP in 68 WB rows.
+The sample showed 12 false PASS rows in 60 BB rows and 7 in 22 WB rows. The author did not fix only the named rows. Four agents re-checked every row that was still PASS (151 BB and 64 WB rows) with a strict rule: PASS only if every clause of the AC or BR is asserted by a cited test or case. Result: 100 BB rows and 51 WB rows moved to PARTIAL, and 1 BB row (ticket/work AC29) moved to GAP. The report now holds 50 PASS, 182 PARTIAL, 24 GAP in 256 BB rows, and 13 PASS, 51 PARTIAL, 4 GAP in 68 WB rows.
 The strict rule counts an API outcome (a status code, a stored row, an order) as "not shown" when the FE test does not assert it. That outcome belongs to the BE tests. This is why PARTIAL is the most common result.
 
 ## Fix commit
