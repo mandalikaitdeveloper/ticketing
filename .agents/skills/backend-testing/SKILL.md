@@ -73,6 +73,7 @@ Rules:
   same variables as job `env:` (`.github/workflows/sop-gate.yml` → `backend-integration`).
 - Never override `DATABASE_URL` or `REDIS_DB` on the command line to make tests run. Fix `.env.test`.
 - In an env validation test, spawn the child bun with cwd apps/api so Bun loads apps/api/.env.test (L177).
+- Pass the git identity env to every git spawn in a test; CI runners have no git identity (L163).
 - Prisma CLI does not read `.env.test`: `bun run test:setup` migrates the test database with an
   inline URL.
 - One runner per test database and Redis index at a time (`docs/ai-development-flow.md` §6.4).
@@ -105,6 +106,8 @@ Never `.skip`, `.only`, `.todo`, or weaken a test to get green (T05).
 3. Rerun the same command with network access to localhost (an escalated run).
 4. Record both results and the diagnosis. Never claim a pass from a run that could not reach its
    services, and never switch to mocks to get around the sandbox.
+5. Before you start a local service, run `lsof -nP -iTCP:<port> -sTCP:LISTEN`; a wildcard
+   listener can share the port (L159).
 
 ## Known gaps
 
@@ -124,6 +127,9 @@ record it here with its cause and effect. Never weaken its guard to get green (T
   query that an arrow hook only returns (L050).
 - Parse responses with the shared schema (`ResponseXSchema.safeParse`); never declare a mirror type.
 - No exact timestamps, no dependence on file order, no row order without `orderBy`.
+- Assert an absent name with a value that cannot occur in a random hex key (L166).
+- In a `mock.module` factory, copy the real exports first, and never close a shared module
+  singleton in a test file (L176).
 
 ## Load tests (T12)
 

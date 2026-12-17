@@ -118,6 +118,9 @@ What CI does not run:
 ## After a workflow change
 
 - Keep the check name `ci-ok` stable. `POLICY.md` → Manual merge rule names it.
+- Give each side its own gate job, so a red check names the side that failed (L173).
+- Pull service images from `public.ecr.aws/docker/library/`, not Docker Hub, which refuses runner
+  pulls (L165).
 - Add every new job to `ci-ok` (§Path filter → To add a job). A job outside `ci-ok` is not
   checked before a merge.
 - Record a new or renamed job in this file and in `POLICY.md` in the same change.

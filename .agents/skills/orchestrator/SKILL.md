@@ -192,7 +192,8 @@ workers never call GitHub.
 Check the content of the test files in each report, not only the pass count. A test that only
 checks `typeof` or that mocks the unit under test is a finding (ERP pipeline, 2026-10-19).
 
-**O7 — integration.** Merge each settled track branch into `<branch>` with
+**O7 — integration.** Before a git command in an agent's worktree, wait until `orca agent list`
+shows it not `working` (L169). Merge each settled track branch into `<branch>` with
 `git merge --no-ff <track-branch>`, without `-m`. Git writes its default subject
 `Merge branch '<track-branch>'`, which `scripts/check-commit-msg.ts:27` skips. A custom subject
 such as `merge: be track` is not a Conventional Commits type and fails `branch-finish` §1. A
