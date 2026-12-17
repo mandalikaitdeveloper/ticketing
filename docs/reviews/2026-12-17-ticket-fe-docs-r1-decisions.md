@@ -29,6 +29,16 @@ Fix commits are named in the last column. The review of this delta is in `docs/r
 | 18a | Calendar summary dialog: row label "Tiket" | doc | DS-W02 title case; no rule asks another label. | `it-calendar/ui.md` |
 | 18b | "Buka Tiket" reloads the whole app | code | A plain anchor ignores the router (`navigation.md`: only router navigation). Now the router `Link`. Test marks the link. | `calendar-summary-dialog.tsx`, tests |
 
+## Code fix commits
+
+| Mismatch | Commit |
+|---|---|
+| 18b, "Buka Tiket" with router navigation | `2ebdf12` |
+| 3, empty text per category tab | `9f768bc` |
+| 2, one h1 with number and title | `4b29380` |
+| 16b and 17, focus guard tests | `93f565e`, `821d4b8` |
+| 5a, title case of the target labels | `72394b0` |
+
 ## Also fixed in this task
 
 - `docs/modules/department/README.md` AC1 to AC3, AC4, AC5, and AC22 name the landing page of each key set and say that the Dashboard shows no role line.
