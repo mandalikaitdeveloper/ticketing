@@ -96,6 +96,14 @@ describe("GET /api/app/me", () => {
         test("a person without a department and a session without a division give null", async () => {
             expect(await divisionOf(null, undefined, null)).toBeNull();
         });
+
+        test("a session without a division gives null even when the person links to a named department (Q2)", async () => {
+            expect(await divisionOf(`${PREFIX}hr`, "Sumber Daya", null)).toBeNull();
+        });
+
+        test("a padded display name is trimmed (Q2)", async () => {
+            expect(await divisionOf(`${PREFIX}pad`, "  Gudang Besar  ", `${PREFIX}pad`)).toBe("Gudang Besar");
+        });
     });
 
     test("erp_profile_url is the ERP /me page and erp_web_url is the ERP root", async () => {
