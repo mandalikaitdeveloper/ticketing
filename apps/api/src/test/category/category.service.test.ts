@@ -11,7 +11,7 @@ import {
 } from "../../modules/application/category/category.service.js";
 import { editTicket, getTicket, listCategories as listFormOptions } from "../../modules/application/ticket/ticket.service.js";
 import { resetDatabase } from "../setup.js";
-import { cleanupTickets, createPerson, insertTicket, insertChange } from "../ticket/ticket.fixture.js";
+import { cleanupTickets, createPerson, insertTicket, insertChange, REQUESTER_SESSION } from "../ticket/ticket.fixture.js";
 
 // A test adds, renames, and deactivates categories. `resetDatabase()` (N5) puts the five seed rows back before and after each test:
 // Akun dan akses 1, Aplikasi 2, Jaringan 3, Perangkat kerja 4, Lainnya 5 (all active).
@@ -243,10 +243,10 @@ describe("deactivateCategory and activateCategory", () => {
         expect(options.items.map((item) => item.name)).not.toContain("Jaringan");
         expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).category_id).toBe(jaringan.id);
         // The ticket still shows the inactive category, and the edit of the Requester keeps it as the current category (S2 A7).
-        expect((await getTicket(requester.sub, ticket.number)).category).toEqual({ id: jaringan.id, name: "Jaringan", is_active: false });
+        expect((await getTicket(requester.sub, ticket.number, REQUESTER_SESSION)).category).toEqual({ id: jaringan.id, name: "Jaringan", is_active: false });
         const edited = await editTicket(requester.sub, ticket.number, {
             title: "Printer lantai 3 mati", type: "incident", category_id: jaringan.id, description: "Fixture description", version: 1,
-        });
+        }, REQUESTER_SESSION);
         expect(edited.changed).toBe(true);
         expect(edited.ticket.category.id).toBe(jaringan.id);
         // Another inactive category is not an option for the edit.
@@ -254,7 +254,7 @@ describe("deactivateCategory and activateCategory", () => {
         await deactivateCategory(other.id);
         const refused = await failure(() => editTicket(requester.sub, ticket.number, {
             title: "Printer lantai 3 mati", type: "incident", category_id: other.id, description: "Fixture description", version: 2,
-        }));
+        }, REQUESTER_SESSION));
         expect(refused).toMatchObject({ statusCode: 422 });
     });
 
@@ -326,7 +326,7 @@ describe("a category rename and the S5 history (AC8)", () => {
 
         await updateCategory(jaringan.id, { name: "Jaringan dan koneksi" });
 
-        const detail = await getTicket(requester.sub, ticket.number);
+        const detail = await getTicket(requester.sub, ticket.number, REQUESTER_SESSION);
         expect(detail.category.name).toBe("Jaringan dan koneksi");
         const history = await prisma.ticketChange.findFirstOrThrow({ where: { ticket_number: ticket.number, type: "reclassified" } });
         expect(JSON.stringify(history.before)).toContain("Jaringan");

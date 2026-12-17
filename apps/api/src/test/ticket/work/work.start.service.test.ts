@@ -3,6 +3,7 @@ import prisma from "../../../config/prisma.js";
 import { ResponseTicketSchema } from "../../../modules/application/ticket/ticket.schema.js";
 import { startTicket, type WorkSession } from "../../../modules/application/ticket/work/work.service.js";
 import {
+    ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, presetKeys, sessionOf,
     cleanupTickets, createPerson, insertTicket, raceOnHeldLock, seedCategory, withFailingChangeInsert, type TestPerson,
 } from "../ticket.fixture.js";
 
@@ -19,10 +20,11 @@ let a1: TestPerson;
 let a2: TestPerson;
 let category: Awaited<ReturnType<typeof seedCategory>>;
 
-const STAFF: WorkSession = { role: "it_staff", holdsItStaffKey: true };
-const ADMIN_WITH_KEY: WorkSession = { role: "it_admin", holdsItStaffKey: true };
-const ADMIN_NO_KEY: WorkSession = { role: "it_admin", holdsItStaffKey: false };
-const REQUESTER: WorkSession = { role: "requester", holdsItStaffKey: false };
+const WORK_KEY = "ticketing:ticket:work";
+const STAFF: WorkSession = STAFF_SESSION;
+const ADMIN_WITH_KEY: WorkSession = sessionOf(presetKeys({ it_admin: true }, [WORK_KEY]));
+const ADMIN_NO_KEY: WorkSession = ADMIN_SESSION;
+const REQUESTER: WorkSession = REQUESTER_SESSION;
 
 beforeEach(async () => {
     rina = await createPerson(PREFIX, "rina", { name: "Rina", departmentSlug: `${PREFIX}gudang` });
@@ -115,8 +117,8 @@ describe("startTicket: who may start (AC11, AC14, AB2, AB17)", () => {
     test("AC14, AB17: S1 who lost the IT Staff key gets 403 and the status stays `new`, though S1 is the assignee", async () => {
         const ticket = await insertTicket(rina, category, { number: BASE_NUMBER + 13, assignee_id: s1.person.id, version: 2 });
 
-        expect(await failure(startTicket(s1.sub, ticket.number, { version: 2 }, { role: "it_staff", holdsItStaffKey: false }, NOW))).toMatchObject({ statusCode: 403 });
-        expect(await failure(startTicket(s1.sub, ticket.number, { version: 2 }, { role: null, holdsItStaffKey: false }, NOW))).toMatchObject({ statusCode: 403 });
+        expect(await failure(startTicket(s1.sub, ticket.number, { version: 2 }, sessionOf(presetKeys({ it_staff: true }).filter((key) => key !== WORK_KEY)), NOW))).toMatchObject({ statusCode: 403 });
+        expect(await failure(startTicket(s1.sub, ticket.number, { version: 2 }, sessionOf([]), NOW))).toMatchObject({ statusCode: 403 });
         await untouched(ticket.number);
     });
 

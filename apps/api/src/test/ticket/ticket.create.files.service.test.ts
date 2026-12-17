@@ -6,16 +6,20 @@ import { ATTACHMENT_KEY_PREFIX } from "../../lib/document-file.js";
 import { fileHashPart } from "../../lib/idempotency.js";
 import { logger } from "../../lib/logger.js";
 import { ResponseTicketCreateSchema } from "../../modules/application/ticket/ticket.schema.js";
-import { createTicket } from "../../modules/application/ticket/ticket.service.js";
+import { createTicket as createTicketAs } from "../../modules/application/ticket/ticket.service.js";
 import { createRequestHash } from "../../modules/application/ticket/ticket.utils.js";
 import { installFakeStorage, type FakeStorage } from "../helpers/fake-storage.js";
 import {
-    cleanupTickets, createBody, createPerson, docxBytes, exeBytes, gifBytes, idleTransactions, lockWaiters, pdfBytes, pngBytes, seedCategory, txtBytes,
+    cleanupTickets, REQUESTER_SESSION, createBody, createPerson, docxBytes, exeBytes, gifBytes, idleTransactions, lockWaiters, pdfBytes, pngBytes, seedCategory, txtBytes,
     upload, waitUntil, withFailingChangeInsert, type TestPerson,
 } from "./ticket.fixture.js";
 
 // T13: create with files (S3 N2), with the fake storage and the real database. Fixture prefix `tcf-`.
 const PREFIX = "tcf-";
+
+/** Every actor of this file is a Requester: the call passes the Requester session. */
+const createTicket = (sub: string, input: Parameters<typeof createTicketAs>[1], files: Parameters<typeof createTicketAs>[3] = []) =>
+    createTicketAs(sub, input, REQUESTER_SESSION, files);
 
 let rina: TestPerson;
 let category: Awaited<ReturnType<typeof seedCategory>>;

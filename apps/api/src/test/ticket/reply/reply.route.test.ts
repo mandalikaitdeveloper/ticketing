@@ -6,7 +6,7 @@ import { ResponseTicketReplyCreateSchema, ResponseTicketReplyListSchema } from "
 import { createSessionToken } from "../../helpers/session.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
 import {
-    cleanupTickets, createPerson, exeBytes, insertAttachment, insertReply, insertTicket, multipartBody, pdfBytes, pngBytes, seedCategory,
+    cleanupTickets, createPerson, exeBytes, insertAttachment, insertReply, insertTicket, multipartBody, pdfBytes, pngBytes, presetKeys, seedCategory,
     type TestPerson,
 } from "../ticket.fixture.js";
 
@@ -39,15 +39,15 @@ beforeAll(async () => {
     rina = await createPerson(PREFIX, "rina", { name: "Rina", departmentSlug: `${PREFIX}gudang` });
     dani = await createPerson(PREFIX, "dani", { name: "Dani", departmentSlug: `${PREFIX}gudang` });
     const lost = await createPerson(PREFIX, "lost", { name: "Lost" });
-    await make("rina", rina.sub, [PERMISSIONS.ticketing.roleRequester]);
-    await make("dani", dani.sub, [PERMISSIONS.ticketing.roleRequester]);
-    await make("admin", `${PREFIX}admin-sub`, [PERMISSIONS.ticketing.roleItAdmin]);
-    await make("staff", `${PREFIX}staff-sub`, [PERMISSIONS.ticketing.roleItStaff]);
-    await make("eka", `${PREFIX}eka-sub`, [PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff]);
+    await make("rina", rina.sub, presetKeys({ requester: true }));
+    await make("dani", dani.sub, presetKeys({ requester: true }));
+    await make("admin", `${PREFIX}admin-sub`, presetKeys({ it_admin: true }));
+    await make("staff", `${PREFIX}staff-sub`, presetKeys({ it_staff: true }));
+    await make("eka", `${PREFIX}eka-sub`, presetKeys({ requester: true, it_staff: true }));
     await make("z", `${PREFIX}z-sub`, [], true);
     await make("norole", `${PREFIX}norole-sub`, [PERMISSIONS.ticketing.activityLogRead]);
     await make("lost", lost.sub, []);
-    await make("ghost", `${PREFIX}ghost-sub`, [PERMISSIONS.ticketing.roleRequester]);
+    await make("ghost", `${PREFIX}ghost-sub`, presetKeys({ requester: true }));
 });
 
 beforeEach(async () => {

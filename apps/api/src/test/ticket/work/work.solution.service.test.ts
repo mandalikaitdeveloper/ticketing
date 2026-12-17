@@ -4,7 +4,7 @@ import {
     closeTicket, closeWithoutResponse, reopenTicket, requestInfo, resolveTicket, type WorkSession,
 } from "../../../modules/application/ticket/work/work.service.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
-import { cleanupTickets, createPerson, insertTicket, seedCategory, type TestPerson } from "../ticket.fixture.js";
+import { REQUESTER_SESSION, STAFF_SESSION, cleanupTickets, createPerson, insertTicket, seedCategory, type TestPerson } from "../ticket.fixture.js";
 
 // C4 (work BR16, AC39, A4): the solution block belongs to the current resolution. Prefix `tws-`. Explicit numbers start at 861000.
 // A ticket that closes without a response after a refused solution shows no solution. A resolved or normally closed ticket shows it.
@@ -17,8 +17,8 @@ let s1: TestPerson;
 let category: Awaited<ReturnType<typeof seedCategory>>;
 let fake: FakeStorage;
 
-const STAFF: WorkSession = { role: "it_staff", holdsItStaffKey: true };
-const REQUESTER: WorkSession = { role: "requester", holdsItStaffKey: false };
+const STAFF: WorkSession = STAFF_SESSION;
+const REQUESTER: WorkSession = REQUESTER_SESSION;
 
 beforeEach(async () => {
     fake = installFakeStorage();

@@ -2,7 +2,7 @@ import type { NotificationTypeDTO } from "@ticketing/shared";
 import prisma from "../../../config/prisma.js";
 import { PERMISSIONS } from "../../../lib/permissions.js";
 import { createSessionToken } from "../../helpers/session.js";
-import { cleanupTickets, createPerson, type TestPerson } from "../ticket.fixture.js";
+import { cleanupTickets, createPerson, presetKeys, type TestPerson } from "../ticket.fixture.js";
 
 /** Delete the rows of one test file: the notifications of its persons and tickets first (RESTRICT FKs, L144), then the ticket fixtures. */
 export async function cleanupNotifications(prefix: string): Promise<void> {
@@ -33,7 +33,8 @@ export async function clearTicketsOnly(prefix: string): Promise<void> {
 
 /**
  * The cast of the notification tests (README → ASSUMPTION rows, plan N11): Rina and Dani (Requester), A1 and A2 (IT Admin),
- * S1 and S2 (IT Staff), A3 (IT Admin and IT Staff), Z (`is_system`, no key), Nia (IT Admin key flag but no login token), Oki (no role key).
+ * S1 and S2 (IT Staff), A3 (IT Admin and IT Staff), Z (`is_system`, no key), Nia (no key and no login token), Oki (no ticket key).
+ * The IT Admin recipients are the holders of `ticketing:ticket:assign` (rbac BR12): A1, A2, and A3.
  * Every person has a person row; every login account has a session token.
  */
 export type NotificationWorld = {
@@ -53,24 +54,24 @@ export async function createNotificationWorld(prefix: string): Promise<Notificat
     const s1 = await createPerson(prefix, "s1", { name: "Staf Satu", keys: { it_staff: true } });
     const s2 = await createPerson(prefix, "s2", { name: "Staf Dua", keys: { it_staff: true } });
     const z = await createPerson(prefix, "z", { name: "Z", isSystem: true, keys: {} });
-    // Nia never logs in, so her flag row holds no key (AC22: the IT Admin set reads `holds_it_admin_key`).
+    // Nia never logs in, so her person row holds no key (AC22: the IT Admin set reads the holders of `ticketing:ticket:assign`).
     const nia = await createPerson(prefix, "nia", { name: "Nia", keys: {} });
     const oki = await createPerson(prefix, "oki", { name: "Oki", keys: {} });
     const ghostSub = `${prefix}ghost-sub`;
     return {
         rina, dani, a1, a2, a3, s1, s2, z, nia, oki,
         tokens: {
-            rina: await token(rina, [PERMISSIONS.ticketing.roleRequester]),
-            dani: await token(dani, [PERMISSIONS.ticketing.roleRequester]),
-            a1: await token(a1, [PERMISSIONS.ticketing.roleItAdmin]),
-            a2: await token(a2, [PERMISSIONS.ticketing.roleItAdmin]),
-            a3: await token(a3, [PERMISSIONS.ticketing.roleItAdmin, PERMISSIONS.ticketing.roleItStaff]),
-            s1: await token(s1, [PERMISSIONS.ticketing.roleItStaff]),
-            s2: await token(s2, [PERMISSIONS.ticketing.roleItStaff]),
+            rina: await token(rina, presetKeys({ requester: true })),
+            dani: await token(dani, presetKeys({ requester: true })),
+            a1: await token(a1, presetKeys({ it_admin: true })),
+            a2: await token(a2, presetKeys({ it_admin: true })),
+            a3: await token(a3, presetKeys({ it_admin: true, it_staff: true })),
+            s1: await token(s1, presetKeys({ it_staff: true })),
+            s2: await token(s2, presetKeys({ it_staff: true })),
             z: await token(z, [], true),
             oki: await token(oki, [PERMISSIONS.ticketing.activityLogRead]),
-            // A Requester key with no person row.
-            ghost: (await createSessionToken({ sub: ghostSub, email: `${ghostSub}@test.local`, permissions: [PERMISSIONS.ticketing.roleRequester] })).accessToken,
+            // The Requester keys with no person row.
+            ghost: (await createSessionToken({ sub: ghostSub, email: `${ghostSub}@test.local`, permissions: presetKeys({ requester: true }) })).accessToken,
         },
     };
 }

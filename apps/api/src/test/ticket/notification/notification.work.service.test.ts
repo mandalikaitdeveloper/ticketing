@@ -3,7 +3,7 @@ import prisma from "../../../config/prisma.js";
 import { postReply } from "../../../modules/application/ticket/reply/reply.service.js";
 import { closeTicket, reopenTicket, requestInfo, resolveTicket, startTicket, type WorkSession } from "../../../modules/application/ticket/work/work.service.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
-import { insertTicket, seedCategory } from "../ticket.fixture.js";
+import { ADMIN_SESSION, insertTicket, REQUESTER_SESSION, seedCategory, STAFF_SESSION } from "../ticket.fixture.js";
 import {
     cleanupNotifications, clearTicketsOnly, createNotificationWorld, recipientsOf, withFailingNotificationInsert, type NotificationWorld,
 } from "./notification.fixture.js";
@@ -11,9 +11,9 @@ import {
 // T11: the notification of the S6 call sites. Fixture prefix `ntw-`. The `now` value is passed in, so no test mocks the clock.
 const PREFIX = "ntw-";
 const DAY = 86_400_000;
-const STAFF: WorkSession = { role: "it_staff", holdsItStaffKey: true };
-const ADMIN: WorkSession = { role: "it_admin", holdsItStaffKey: false };
-const REQUESTER: WorkSession = { role: "requester", holdsItStaffKey: false };
+const STAFF: WorkSession = STAFF_SESSION;
+const ADMIN: WorkSession = ADMIN_SESSION;
+const REQUESTER: WorkSession = REQUESTER_SESSION;
 let world: NotificationWorld;
 let category: Awaited<ReturnType<typeof seedCategory>>;
 let fake: FakeStorage;

@@ -2,9 +2,11 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { TICKET_STATUS } from "@ticketing/shared/enums";
 import prisma from "../../config/prisma.js";
 import { ResponseTicketSchema, type RequestTicketEditDTO } from "../../modules/application/ticket/ticket.schema.js";
-import { cancelTicket, editTicket, getTicket } from "../../modules/application/ticket/ticket.service.js";
 import {
-    cleanupTickets, createCategory, createPerson, insertTicket, lockWaiters, seedCategory, waitUntil, withFailingChangeInsert,
+    cancelTicket as cancelTicketAs, editTicket as editTicketAs, getTicket as getTicketAs,
+} from "../../modules/application/ticket/ticket.service.js";
+import {
+    cleanupTickets, REQUESTER_SESSION, createCategory, createPerson, insertTicket, lockWaiters, seedCategory, waitUntil, withFailingChangeInsert,
     type TestPerson,
 } from "./ticket.fixture.js";
 
@@ -15,6 +17,11 @@ let rina: TestPerson;
 let dani: TestPerson;
 let category: Awaited<ReturnType<typeof seedCategory>>;
 let other: Awaited<ReturnType<typeof seedCategory>>;
+
+// Every actor of this file is a Requester: the calls pass the Requester session.
+const cancelTicket = (sub: string, number: number, input: Parameters<typeof cancelTicketAs>[2]) => cancelTicketAs(sub, number, input, REQUESTER_SESSION);
+const editTicket = (sub: string, number: number, input: RequestTicketEditDTO) => editTicketAs(sub, number, input, REQUESTER_SESSION);
+const getTicket = (sub: string, number: number) => getTicketAs(sub, number, REQUESTER_SESSION);
 
 // The defaults equal the values of `insertTicket`, so a test names only the field that it changes.
 const editBody = (overrides: Partial<RequestTicketEditDTO> = {}): RequestTicketEditDTO => ({

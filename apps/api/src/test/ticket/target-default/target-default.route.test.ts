@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import app from "../../../app.js";
 import prisma from "../../../config/prisma.js";
+import { PRESET_IT_ADMIN, PRESET_IT_STAFF, PRESET_REQUESTER } from "@ticketing/shared/rbac/permission-presets";
 import { PERMISSIONS } from "../../../lib/permissions.js";
 import { ResponseTargetDefaultSchema } from "../../../modules/application/ticket/target-default/target-default.schema.js";
 import { createSessionToken } from "../../helpers/session.js";
@@ -10,7 +11,7 @@ const PREFIX = "ttr-";
 const PATH = "/api/app/target-defaults";
 const DEFAULTS = { high_hours: 8, medium_hours: 24, low_hours: 48 };
 
-type Who = "admin" | "z" | "rina" | "staff" | "eka";
+type Who = "admin" | "z" | "rina" | "staff" | "eka" | "reader" | "manager";
 const tokens = {} as Record<Who, string>;
 const email = (who: Who) => `${PREFIX}${who}@test.local`;
 
@@ -25,11 +26,13 @@ beforeAll(async () => {
     const make = async (who: Who, options: Omit<NonNullable<Parameters<typeof createSessionToken>[0]>, "sub" | "email">) => {
         tokens[who] = (await createSessionToken({ sub: `${PREFIX}${who}-sub`, email: email(who), ...options })).accessToken;
     };
-    await make("admin", { permissions: [PERMISSIONS.ticketing.roleItAdmin] });
+    await make("admin", { permissions: [...PRESET_IT_ADMIN] });
     await make("z", { is_system: true, permissions: [] });
-    await make("rina", { permissions: [PERMISSIONS.ticketing.roleRequester] });
-    await make("staff", { permissions: [PERMISSIONS.ticketing.roleItStaff] });
-    await make("eka", { permissions: [PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff] });
+    await make("rina", { permissions: [...PRESET_REQUESTER] });
+    await make("staff", { permissions: [...PRESET_IT_STAFF] });
+    await make("eka", { permissions: [...PRESET_REQUESTER, ...PRESET_IT_STAFF] });
+    await make("reader", { permissions: [PERMISSIONS.ticketing.targetDefaultRead] });
+    await make("manager", { permissions: [PERMISSIONS.ticketing.targetDefaultManage] });
 });
 
 afterEach(async () => {
@@ -60,9 +63,20 @@ describe("the gate of the two target-defaults endpoints", () => {
         },
     );
 
-    test("AC4: Z (is_system, no role key; derived role IT Admin) reads and saves", async () => {
+    test("AC4: Z (is_system, no key; the bypass covers both non-actor keys) reads and saves", async () => {
         expect((await call("GET", tokens.z)).status).toBe(200);
         expect((await call("PUT", tokens.z, DEFAULTS)).status).toBe(200);
+    });
+
+    test("the read key alone reads (200) and cannot save (403)", async () => {
+        expect((await call("GET", tokens.reader)).status).toBe(200);
+        expect((await call("PUT", tokens.reader, { high_hours: 1, medium_hours: 2, low_hours: 3 })).status).toBe(403);
+        expect(await rows()).toEqual({ high: 8, medium: 24, low: 48 });
+    });
+
+    test("the manage key alone saves (200) and cannot read (403)", async () => {
+        expect((await call("PUT", tokens.manager, DEFAULTS)).status).toBe(200);
+        expect((await call("GET", tokens.manager)).status).toBe(403);
     });
 });
 

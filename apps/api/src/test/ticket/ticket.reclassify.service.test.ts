@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import prisma from "../../config/prisma.js";
 import { ResponseTicketSchema, type ParsedTicketChangeTypeDTO } from "../../modules/application/ticket/ticket.schema.js";
-import { changeTicketType } from "../../modules/application/ticket/ticket.service.js";
+import { changeTicketType as changeTicketTypeAs } from "../../modules/application/ticket/ticket.service.js";
 import {
-    cleanupTickets, createCategory, createPerson, insertTicket, raceOnHeldLock, seedCategory, staffKeys, withFailingChangeInsert, type TestPerson,
+    ADMIN_SESSION, cleanupTickets, createCategory, createPerson, insertTicket, raceOnHeldLock, seedCategory, staffKeys, withFailingChangeInsert, type TestPerson,
 } from "./ticket.fixture.js";
 
 // Fixture prefix `trc-`: cleanup deletes only these rows.
@@ -16,6 +16,8 @@ let staff: TestPerson;
 let category: Awaited<ReturnType<typeof seedCategory>>;
 let other: Awaited<ReturnType<typeof seedCategory>>;
 
+/** The call of the tests: always the IT Admin session. */
+const changeTicketType = (sub: string, number: number, input: ParsedTicketChangeTypeDTO) => changeTicketTypeAs(sub, number, input, ADMIN_SESSION);
 // The defaults equal the values of `insertTicket` (type incident, first seed category), so a test names only what it changes.
 const body = (overrides: Partial<ParsedTicketChangeTypeDTO> = {}): ParsedTicketChangeTypeDTO => ({ type: "service", category_id: other.id, version: 1, ...overrides });
 const stored = (number: number) => prisma.ticket.findUniqueOrThrow({ where: { number } });

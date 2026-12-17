@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { PRESET_IT_ADMIN, PRESET_IT_STAFF, PRESET_REQUESTER } from "@ticketing/shared/rbac/permission-presets";
 import app from "../../app.js";
 import prisma from "../../config/prisma.js";
 import { addCalendarDays } from "../../lib/calendar-date.js";
-import { PERMISSIONS } from "../../lib/permissions.js";
 import { jakartaToday } from "../../lib/working-time.js";
 import { addHolidays } from "../../modules/application/holiday/holiday.service.js";
 import { deleteExpiredNotifications } from "../../modules/application/ticket/notification/jobs/notification-retention.service.js";
@@ -18,7 +18,10 @@ import {
 import { installFakeStorage, type FakeStorage } from "../helpers/fake-storage.js";
 import { createSessionToken } from "../helpers/session.js";
 import { insertCalendarTicket } from "../it-calendar/it-calendar.fixture.js";
-import { cleanupTickets, createBody, createPerson, insertAttachment, insertReply, insertTicket, seedCategory, type TestPerson } from "./ticket.fixture.js";
+import {
+    ADMIN_SESSION, cleanupTickets, createBody, createPerson, insertAttachment, insertReply, insertTicket, REQUESTER_SESSION, seedCategory, STAFF_SESSION,
+    type TestPerson,
+} from "./ticket.fixture.js";
 
 // T10 (BR22): every ticket service reads the business clock when the caller passes no `now`.
 // This file runs only inside the child process of `clock-default.test.ts`, which sets `TEST_CLOCK_AT` 400 days after the real
@@ -29,7 +32,9 @@ const PREFIX = "tcd-";
 const BASE_NUMBER = 855_000;
 
 const suite = TEST_CLOCK_AT === "" ? describe.skip : describe;
-const STAFF: WorkSession = { role: "it_staff", holdsItStaffKey: true };
+const STAFF: WorkSession = STAFF_SESSION;
+const ADMIN = ADMIN_SESSION;
+const REQUESTER = REQUESTER_SESSION;
 
 let rina: TestPerson;
 let s1: TestPerson;
@@ -65,15 +70,15 @@ suite("S5 target checks read the business clock", () => {
         const ticket = await insertTicket(rina, category, { number: BASE_NUMBER + 1, status: "new" });
         const body = { assignee_id: s1.person.id, priority: "high" as const, version: 1 };
 
-        expect(await failure(assignTicket(a1.sub, ticket.number, { ...body, target_at: between() }))).not.toBeNull();
-        const result = await assignTicket(a1.sub, ticket.number, { ...body, target_at: new Date(testTime() + DAY) });
+        expect(await failure(assignTicket(a1.sub, ticket.number, { ...body, target_at: between() }, ADMIN))).not.toBeNull();
+        const result = await assignTicket(a1.sub, ticket.number, { ...body, target_at: new Date(testTime() + DAY) }, ADMIN);
         expect(result.status).toBe("new");
     });
 
     test("reassign with a target refuses a target between the two times", async () => {
         const ticket = await insertTicket(rina, category, { number: BASE_NUMBER + 2, status: "in_progress", assignee_id: s1.person.id });
 
-        const error = await failure(reassignTicket(a1.sub, ticket.number, { assignee_id: s2.person.id, target_at: between(), version: 1 }));
+        const error = await failure(reassignTicket(a1.sub, ticket.number, { assignee_id: s2.person.id, target_at: between(), version: 1 }, ADMIN));
 
         expect(error).not.toBeNull();
         expect((await stored(ticket.number)).assignee_id).toBe(s1.person.id);
@@ -82,8 +87,8 @@ suite("S5 target checks read the business clock", () => {
     test("change priority with a target refuses a target between the two times", async () => {
         const ticket = await insertTicket(rina, category, { number: BASE_NUMBER + 3, status: "in_progress", assignee_id: s1.person.id });
 
-        expect(await failure(changeTicketPriority(a1.sub, ticket.number, { target_at: between(), version: 1 }))).not.toBeNull();
-        expect(await failure(changeTicketPriority(a1.sub, ticket.number, { target_at: new Date(testTime() + DAY), version: 1 }))).toBeNull();
+        expect(await failure(changeTicketPriority(a1.sub, ticket.number, { target_at: between(), version: 1 }, ADMIN))).not.toBeNull();
+        expect(await failure(changeTicketPriority(a1.sub, ticket.number, { target_at: new Date(testTime() + DAY), version: 1 }, ADMIN))).toBeNull();
     });
 
     test("the target proposal starts from the test time", async () => {
@@ -113,7 +118,7 @@ suite("S6 reads the business clock", () => {
             waiting_since: new Date(testTime() - 2 * 3_600_000),
         });
 
-        await postReply(rina.sub, ticket.number, input(1), []);
+        await postReply(rina.sub, ticket.number, input(1), [], REQUESTER);
 
         // On the real clock the wait is negative and counts as 0, so the target would not move.
         const moved = (await stored(ticket.number)).target_at!.getTime() - target.getTime();
@@ -146,7 +151,7 @@ suite("S6 reads the business clock", () => {
     test("the target mark reads the test time", async () => {
         const ticket = await insertTicket(rina, category, { number: BASE_NUMBER + 9, status: "in_progress", assignee_id: s1.person.id, target_at: between() });
 
-        expect((await getTicket(rina.sub, ticket.number)).target_mark).toBe("overdue");
+        expect((await getTicket(rina.sub, ticket.number, REQUESTER)).target_mark).toBe("overdue");
     });
 });
 
@@ -189,7 +194,7 @@ suite("S10 schedule writers read the business clock (T12, BR22)", () => {
         const ticket = await waitingLow(12);
         await prisma.ticket.update({ where: { number: ticket.number }, data: { priority: "high", priority_reminder_at: new Date(testTime() + 4 * DAY), next_priority_drop_at: new Date(testTime() + 5 * DAY) } });
 
-        await postReply(rina.sub, ticket.number, input(4), []);
+        await postReply(rina.sub, ticket.number, input(4), [], REQUESTER);
 
         expect(await stored(ticket.number)).toMatchObject({ status: "in_progress", priority_reminder_at: null, next_priority_drop_at: null, no_response_close_at: null });
     });
@@ -197,7 +202,7 @@ suite("S10 schedule writers read the business clock (T12, BR22)", () => {
     test("change priority from `low` sets the pair from the test time", async () => {
         const ticket = await waitingLow(13);
 
-        await changeTicketPriority(a1.sub, ticket.number, { priority: "high", version: 4 });
+        await changeTicketPriority(a1.sub, ticket.number, { priority: "high", version: 4 }, ADMIN);
 
         await expectPairFromTestTime(ticket.number);
     });
@@ -205,7 +210,7 @@ suite("S10 schedule writers read the business clock (T12, BR22)", () => {
     test("reassign with a priority from `low` sets the pair from the test time", async () => {
         const ticket = await waitingLow(14);
 
-        await reassignTicket(a1.sub, ticket.number, { assignee_id: s2.person.id, priority: "medium", version: 4 });
+        await reassignTicket(a1.sub, ticket.number, { assignee_id: s2.person.id, priority: "medium", version: 4 }, ADMIN);
 
         await expectPairFromTestTime(ticket.number);
     });
@@ -272,7 +277,6 @@ suite("the notification retention keeps the real clock (Q5)", () => {
 
 // C1 (AC36): the routes of S7, S11, and S12 read the business clock too. Each case goes through `app.request` with an access token.
 suite("the summary, dashboard, and calendar routes read the business clock (C1, AC36)", () => {
-    const P = PERMISSIONS.ticketing;
     const get = async (path: string, who: TestPerson, permissions: string[]) => {
         const { accessToken } = await createSessionToken({ sub: who.sub, email: who.person.email, permissions });
         const res = await app.request(path, { headers: { Authorization: `Bearer ${accessToken}` } });
@@ -285,7 +289,7 @@ suite("the summary, dashboard, and calendar routes read the business clock (C1, 
             number: BASE_NUMBER + 21, status: "resolved", assignee_id: s1.person.id, resolved_at: new Date(), close_allowed_at: between(),
         });
 
-        const data = await get("/api/app/tickets/counters", s1, [P.roleItStaff]);
+        const data = await get("/api/app/tickets/counters", s1, [...PRESET_IT_STAFF]);
 
         // On the real clock the grace period is still open and the counter is 0.
         expect(data["worklist"]).toBe(1);
@@ -293,7 +297,7 @@ suite("the summary, dashboard, and calendar routes read the business clock (C1, 
     });
 
     test("a summary card is stamped with the test time", async () => {
-        const data = await get("/api/app/tickets/dashboard/status-counts", a1, [P.roleItAdmin]);
+        const data = await get("/api/app/tickets/dashboard/status-counts", a1, [...PRESET_IT_ADMIN]);
 
         expect(Math.abs(Date.parse(data["generated_at"] as string) - testTime())).toBeLessThan(120_000);
     });
@@ -310,7 +314,7 @@ suite("the summary, dashboard, and calendar routes read the business clock (C1, 
             data: { ticket_number: ticket.number, type: "assigned", version: 2, actor_id: a1.person.id, after: {}, created_at: new Date(resolvedAt.getTime() - 3 * 3_600_000) },
         });
 
-        const data = await get("/api/app/tickets/dashboard/resolution-time", a1, [P.roleItAdmin]);
+        const data = await get("/api/app/tickets/dashboard/resolution-time", a1, [...PRESET_IT_ADMIN]);
 
         expect(data["overall"]).toEqual({ average_minutes: 180, ticket_count: 1 });
         expect(Math.abs(Date.parse(data["period_start"] as string) - (testTime() - 30 * DAY))).toBeLessThan(120_000);
@@ -319,7 +323,7 @@ suite("the summary, dashboard, and calendar routes read the business clock (C1, 
     test("the late card of the dashboard lists a ticket whose target lies between the two times", async () => {
         const ticket = await insertTicket(rina, category, { number: BASE_NUMBER + 22, status: "in_progress", assignee_id: s1.person.id, target_at: between() });
 
-        const data = await get("/api/app/tickets/dashboard/late", a1, [P.roleItAdmin]);
+        const data = await get("/api/app/tickets/dashboard/late", a1, [...PRESET_IT_ADMIN]);
 
         const numbers = (data["items"] as Array<{ number: number }>).map((item) => item.number);
         expect(numbers).toContain(ticket.number);
@@ -331,7 +335,7 @@ suite("the summary, dashboard, and calendar routes read the business clock (C1, 
     // The two count cards below read no time in their query. Their cases check only the stamp of the handler, not a count.
     for (const card of ["priority-counts", "category-counts"]) {
         test(`the ${card} card handler stamps the test time`, async () => {
-            const data = await get(`/api/app/tickets/dashboard/${card}`, a1, [P.roleItAdmin]);
+            const data = await get(`/api/app/tickets/dashboard/${card}`, a1, [...PRESET_IT_ADMIN]);
 
             expect(Math.abs(Date.parse(data["generated_at"] as string) - testTime())).toBeLessThan(120_000);
         });
@@ -340,7 +344,7 @@ suite("the summary, dashboard, and calendar routes read the business clock (C1, 
     test("the workload card counts a ticket whose target lies between the two times as late", async () => {
         type Workload = { items: Array<{ person: { id: string }; open_count: number; late_count: number }>; generated_at: string };
         const counts = async () => {
-            const data = (await get("/api/app/tickets/dashboard/workload", a1, [P.roleItAdmin])) as unknown as Workload;
+            const data = (await get("/api/app/tickets/dashboard/workload", a1, [...PRESET_IT_ADMIN])) as unknown as Workload;
             const row = data.items.find((item) => item.person.id === s1.person.id);
             return { open: row?.open_count ?? 0, late: row?.late_count ?? 0, generated_at: data.generated_at };
         };
@@ -366,7 +370,7 @@ suite("the summary, dashboard, and calendar routes read the business clock (C1, 
             data: { ticket_number: ticket.number, type: "assigned", version: 2, actor_id: a1.person.id, after: {}, created_at: new Date(respondedAt.getTime() - 3 * 3_600_000) },
         });
 
-        const data = await get("/api/app/tickets/dashboard/first-response", a1, [P.roleItAdmin]);
+        const data = await get("/api/app/tickets/dashboard/first-response", a1, [...PRESET_IT_ADMIN]);
 
         expect(data["ticket_count"]).toBe(1);
         expect(data["average_minutes"]).toBe(180);
@@ -381,7 +385,7 @@ suite("the summary, dashboard, and calendar routes read the business clock (C1, 
         });
         const today = jakartaToday(new Date());
 
-        const data = await get(`/api/app/it-calendar/entries?from=${addCalendarDays(today, -5)}&to=${addCalendarDays(today, 5)}`, rina, [P.roleRequester]);
+        const data = await get(`/api/app/it-calendar/entries?from=${addCalendarDays(today, -5)}&to=${addCalendarDays(today, 5)}`, rina, [...PRESET_REQUESTER]);
 
         const entry = (data["entries"] as Array<{ detail: { number: number; is_overdue: boolean } | null }>).find((item) => item.detail?.number === ticket.number);
         expect(entry?.detail?.is_overdue).toBe(true);
@@ -390,9 +394,8 @@ suite("the summary, dashboard, and calendar routes read the business clock (C1, 
 
 // AC37 (BR25): a history row takes the business clock, so the readers of S7 and S12 never mix two clocks.
 suite("history rows read the business clock (AC37, BR25)", () => {
-    const P = PERMISSIONS.ticketing;
     const get = async (path: string) => {
-        const { accessToken } = await createSessionToken({ sub: a1.sub, email: a1.person.email, permissions: [P.roleItAdmin] });
+        const { accessToken } = await createSessionToken({ sub: a1.sub, email: a1.person.email, permissions: [...PRESET_IT_ADMIN] });
         const res = await app.request(path, { headers: { Authorization: `Bearer ${accessToken}` } });
         expect(res.status).toBe(200);
         return (await res.json()).data as Record<string, unknown>;
@@ -402,7 +405,7 @@ suite("history rows read the business clock (AC37, BR25)", () => {
     // The ticket goes through the services, with no `now` and no clock mock: new, assigned, started.
     const assignedAndStarted = async (number: number) => {
         const ticket = await insertTicket(rina, category, { number, status: "new" });
-        await assignTicket(a1.sub, ticket.number, { assignee_id: s1.person.id, priority: "high", target_at: new Date(testTime() + 3 * DAY), version: 1 });
+        await assignTicket(a1.sub, ticket.number, { assignee_id: s1.person.id, priority: "high", target_at: new Date(testTime() + 3 * DAY), version: 1 }, ADMIN);
         await startTicket(s1.sub, ticket.number, { version: 2 }, STAFF);
         return ticket;
     };
@@ -427,7 +430,7 @@ suite("history rows read the business clock (AC37, BR25)", () => {
 
     test("a calendar bar starts on the day of the test time", async () => {
         const ticket = await insertTicket(rina, category, { number: BASE_NUMBER + 33, status: "new" });
-        await assignTicket(a1.sub, ticket.number, { assignee_id: s1.person.id, priority: "high", target_at: new Date(testTime() + 3 * DAY), version: 1 });
+        await assignTicket(a1.sub, ticket.number, { assignee_id: s1.person.id, priority: "high", target_at: new Date(testTime() + 3 * DAY), version: 1 }, ADMIN);
         const day = jakartaToday(new Date(testTime()));
 
         const data = await get(`/api/app/it-calendar/entries?from=${addCalendarDays(day, -5)}&to=${addCalendarDays(day, 5)}`);
@@ -464,7 +467,6 @@ suite("history rows read the business clock (AC37, BR25)", () => {
 // `created_at` of its row is read. A writer that falls back to the database default (the real clock, 400 days earlier) fails here.
 // One case for each of the 19 row types the 15 sites write. No case passes `now` (N6), so each site takes its default clock.
 suite("every history writer site stamps its row with the business clock (Q2, AC37, BR25)", () => {
-    const REQUESTER: WorkSession = { role: "requester", holdsItStaffKey: false };
     let fake: FakeStorage;
     let other: Awaited<ReturnType<typeof seedCategory>>;
     beforeEach(async () => {
@@ -482,12 +484,12 @@ suite("every history writer site stamps its row with the business clock (Q2, AC3
 
     type Case = { site: string; type: string; run: () => Promise<number> };
     const CASES: Case[] = [
-        { site: "ticket.service.ts createTicket", type: "created", run: async () => (await createTicket(rina.sub, createBody(category.id))).number },
+        { site: "ticket.service.ts createTicket", type: "created", run: async () => (await createTicket(rina.sub, createBody(category.id), REQUESTER)).number },
         {
             site: "ticket.service.ts editTicket", type: "edited",
             run: async () => {
                 const t = await insertTicket(rina, category, { number: numberFor() });
-                await editTicket(rina.sub, t.number, { title: "Judul baru", type: "incident", category_id: category.id, description: "Fixture description", version: 1 });
+                await editTicket(rina.sub, t.number, { title: "Judul baru", type: "incident", category_id: category.id, description: "Fixture description", version: 1 }, REQUESTER);
                 return t.number;
             },
         },
@@ -495,7 +497,7 @@ suite("every history writer site stamps its row with the business clock (Q2, AC3
             site: "ticket.service.ts cancelTicket", type: "cancelled",
             run: async () => {
                 const t = await insertTicket(rina, category, { number: numberFor() });
-                await cancelTicket(rina.sub, t.number, { version: 1 });
+                await cancelTicket(rina.sub, t.number, { version: 1 }, REQUESTER);
                 return t.number;
             },
         },
@@ -503,7 +505,7 @@ suite("every history writer site stamps its row with the business clock (Q2, AC3
             site: "ticket.service.ts assignTicket", type: "assigned",
             run: async () => {
                 const t = await insertTicket(rina, category, { number: numberFor() });
-                await assignTicket(a1.sub, t.number, { assignee_id: s1.person.id, priority: "high", target_at: target(), version: 1 });
+                await assignTicket(a1.sub, t.number, { assignee_id: s1.person.id, priority: "high", target_at: target(), version: 1 }, ADMIN);
                 return t.number;
             },
         },
@@ -511,7 +513,7 @@ suite("every history writer site stamps its row with the business clock (Q2, AC3
             site: "ticket.service.ts reassignTicket", type: "reassigned",
             run: async () => {
                 const t = await insertTicket(rina, category, { number: numberFor(), status: "in_progress", assignee_id: s1.person.id, target_at: target() });
-                await reassignTicket(a1.sub, t.number, { assignee_id: s2.person.id, version: 1 });
+                await reassignTicket(a1.sub, t.number, { assignee_id: s2.person.id, version: 1 }, ADMIN);
                 return t.number;
             },
         },
@@ -519,7 +521,7 @@ suite("every history writer site stamps its row with the business clock (Q2, AC3
             site: "ticket.service.ts rejectTicket", type: "rejected",
             run: async () => {
                 const t = await insertTicket(rina, category, { number: numberFor() });
-                await rejectTicket(a1.sub, t.number, { reason: "Bukan ranah IT", version: 1 });
+                await rejectTicket(a1.sub, t.number, { reason: "Bukan ranah IT", version: 1 }, ADMIN);
                 return t.number;
             },
         },
@@ -527,7 +529,7 @@ suite("every history writer site stamps its row with the business clock (Q2, AC3
             site: "ticket.service.ts changeTicketType", type: "reclassified",
             run: async () => {
                 const t = await insertTicket(rina, category, { number: numberFor() });
-                await changeTicketType(a1.sub, t.number, { type: "service", category_id: other.id, version: 1 });
+                await changeTicketType(a1.sub, t.number, { type: "service", category_id: other.id, version: 1 }, ADMIN);
                 return t.number;
             },
         },
@@ -535,7 +537,7 @@ suite("every history writer site stamps its row with the business clock (Q2, AC3
             site: "ticket.service.ts changeTicketPriority", type: "reprioritized",
             run: async () => {
                 const t = await insertTicket(rina, category, { number: numberFor(), status: "in_progress", assignee_id: s1.person.id, target_at: target() });
-                await changeTicketPriority(a1.sub, t.number, { priority: "low", version: 1 });
+                await changeTicketPriority(a1.sub, t.number, { priority: "low", version: 1 }, ADMIN);
                 return t.number;
             },
         },
@@ -544,7 +546,7 @@ suite("every history writer site stamps its row with the business clock (Q2, AC3
             run: async () => {
                 const t = await insertTicket(rina, category, { number: numberFor(), version: 3 });
                 const reply = await insertReply(t, rina, { version: 3 });
-                await deleteReply(rina.sub, t.number, reply.id, { version: 3 });
+                await deleteReply(rina.sub, t.number, reply.id, { version: 3 }, REQUESTER);
                 return t.number;
             },
         },
@@ -562,7 +564,7 @@ suite("every history writer site stamps its row with the business clock (Q2, AC3
             site: "reply.service.ts postReply (reply)", type: "replied",
             run: async () => {
                 const t = await insertTicket(rina, category, { number: numberFor() });
-                await postReply(rina.sub, t.number, input(1), []);
+                await postReply(rina.sub, t.number, input(1), [], REQUESTER);
                 return t.number;
             },
         },
@@ -573,7 +575,7 @@ suite("every history writer site stamps its row with the business clock (Q2, AC3
                     number: numberFor(), status: "waiting_requester", assignee_id: s1.person.id, target_at: new Date(testTime() + 5 * DAY),
                     waiting_since: new Date(testTime() - 2 * 3_600_000),
                 });
-                await postReply(rina.sub, t.number, input(1), []);
+                await postReply(rina.sub, t.number, input(1), [], REQUESTER);
                 return t.number;
             },
         },

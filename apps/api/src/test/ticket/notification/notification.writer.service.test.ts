@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import prisma from "../../../config/prisma.js";
+import { PERMISSIONS } from "../../../lib/permissions.js";
 import { notifyTicketEvent } from "../../../modules/application/ticket/notification/notification.service.js";
 import type { TicketEvent } from "../../../modules/application/ticket/notification/notification.schema.js";
 import { cleanupTickets, createPerson, insertTicket, seedCategory, type TestPerson } from "../ticket.fixture.js";
@@ -22,10 +23,9 @@ beforeAll(async () => {
     a1 = await createPerson(P, "A1", { keys: { it_admin: true } });
     a2 = await createPerson(P, "A2", { keys: { it_admin: true } });
     staff = await createPerson(P, "S1", { keys: { it_staff: true } });
-    // Z is is_system without the key, Nia holds the key and never logs in (BR4, AC22).
+    // Z is is_system without the key, Nia holds no key row (BR4, AC22). The IT Admin set is the holders of `ticket:assign`.
     z = await createPerson(P, "Z", { isSystem: true, keys: {} });
-    nia = await createPerson(P, "Nia", { keys: { it_admin: true } });
-    await prisma.person.update({ where: { id: nia.person.id }, data: { holds_it_admin_key: false } });
+    nia = await createPerson(P, "Nia", { keys: {} });
     number = (await insertTicket(rina, await seedCategory())).number;
 });
 afterAll(async () => {
@@ -88,13 +88,14 @@ describe("notifyTicketEvent", () => {
         await run(event({ type: "ticket_created", version: 20, actor_id: rina.person.id, actor_role: "requester", assignee_id: null }));
         const before = await prisma.notification.count({ where: { recipient_id: a2.person.id } });
         expect(before).toBeGreaterThan(0);
-        await prisma.person.update({ where: { id: a2.person.id }, data: { holds_it_admin_key: false } });
+        const assignKey = { person_id: a2.person.id, permission_key: PERMISSIONS.ticketing.ticketAssign };
+        await prisma.personPermission.delete({ where: { person_id_permission_key: assignKey } });
         try {
             expect(await prisma.notification.count({ where: { recipient_id: a2.person.id } })).toBe(before);
             await run(event({ type: "ticket_created", version: 21, actor_id: rina.person.id, actor_role: "requester", assignee_id: null }));
             expect(await prisma.notification.count({ where: { recipient_id: a2.person.id } })).toBe(before);
         } finally {
-            await prisma.person.update({ where: { id: a2.person.id }, data: { holds_it_admin_key: true } });
+            await prisma.personPermission.create({ data: assignKey });
         }
     });
 

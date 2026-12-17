@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { TICKET_STATUS } from "@ticketing/shared/enums";
 import prisma from "../../config/prisma.js";
 import { ResponseTicketSchema, type ParsedTicketReassignDTO } from "../../modules/application/ticket/ticket.schema.js";
-import { reassignTicket } from "../../modules/application/ticket/ticket.service.js";
+import { reassignTicket as reassignTicketAs } from "../../modules/application/ticket/ticket.service.js";
 import {
-    cleanupTickets, createPerson, insertTicket, raceOnHeldLock, seedCategory, staffKeys, withFailingChangeInsert, type TestPerson,
+    ADMIN_SESSION, cleanupTickets, createPerson, insertTicket, raceOnHeldLock, seedCategory, staffKeys, withFailingChangeInsert, type TestPerson,
 } from "./ticket.fixture.js";
 
 // Fixture prefix `tra-`: cleanup deletes only these rows. `NOW` is Monday 11 Jan 2027, 10.00 in Asia/Jakarta (N7: a fixed clock).
@@ -19,6 +19,8 @@ let s1: TestPerson;
 let s2: TestPerson;
 let category: Awaited<ReturnType<typeof seedCategory>>;
 
+/** The call of the tests: always the IT Admin session. */
+const reassignTicket = (sub: string, number: number, input: ParsedTicketReassignDTO, now: Date) => reassignTicketAs(sub, number, input, ADMIN_SESSION, now);
 const body = (overrides: Partial<ParsedTicketReassignDTO> = {}): ParsedTicketReassignDTO => ({ assignee_id: s2.person.id, version: 2, ...overrides });
 const stored = (number: number) => prisma.ticket.findUniqueOrThrow({ where: { number } });
 const history = (number: number) => prisma.ticketChange.findMany({ where: { ticket_number: number }, orderBy: { version: "asc" } });

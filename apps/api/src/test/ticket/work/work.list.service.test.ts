@@ -3,7 +3,7 @@ import { Client as PgClient } from "pg";
 import prisma from "../../../config/prisma.js";
 import { ResponseTicketWorklistSchema, type QueryTicketWorklistDTO } from "../../../modules/application/ticket/work/work.schema.js";
 import { listWorklist } from "../../../modules/application/ticket/work/work.service.js";
-import { cleanupTickets, createPerson, insertTicket, seedCategory, type TestPerson } from "../ticket.fixture.js";
+import { ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, cleanupTickets, createPerson, insertTicket, presetKeys, seedCategory, sessionOf, type TestPerson } from "../ticket.fixture.js";
 
 // S6 T13: the worklist "Antrean Saya" (AC1 to AC6, D3). Prefix `twl-`. Explicit numbers start at 860000.
 const PREFIX = "twl-";
@@ -16,7 +16,7 @@ let a2: TestPerson;
 let category: Awaited<ReturnType<typeof seedCategory>>;
 
 const query = (overrides: Partial<QueryTicketWorklistDTO> = {}): QueryTicketWorklistDTO => ({ tab: "active", page: 1, take: 20, ...overrides });
-const staffSession = { role: "it_staff", holdsItStaffKey: true } as const;
+const staffSession = STAFF_SESSION;
 const titles = (result: Awaited<ReturnType<typeof listWorklist>>) => result.items.map((item) => item.title);
 const at = (day: number, hour = 3) => new Date(Date.UTC(2027, 0, day, hour, 0, 0));
 
@@ -88,9 +88,9 @@ describe("listWorklist: the tabs (AC1, AC2)", () => {
 
 describe("listWorklist: the gate of the service (AC3)", () => {
     test.each([
-        ["Rina (Requester)", () => ({ role: "requester", holdsItStaffKey: false }) as const],
-        ["A1 (IT Admin, no IT Staff key)", () => ({ role: "it_admin", holdsItStaffKey: false }) as const],
-        ["Z (is_system, no key)", () => ({ role: "it_admin", holdsItStaffKey: false }) as const],
+        ["Rina (Requester)", () => REQUESTER_SESSION],
+        ["A1 (IT Admin, no IT Staff key)", () => ADMIN_SESSION],
+        ["Z (is_system, no key)", () => sessionOf([], true)],
     ])("AC3: %s gives 403 and reads no ticket", async (_label, session) => {
         await seedAc1();
 
@@ -105,7 +105,7 @@ describe("listWorklist: the gate of the service (AC3)", () => {
         await insertTicket(rina, category, { number: BASE_NUMBER + 22, title: "A2 work", status: "in_progress", assignee_id: a2.person.id });
         await insertTicket(rina, category, { number: BASE_NUMBER + 23, title: "S1 work", status: "in_progress", assignee_id: s1.person.id });
 
-        const result = await listWorklist(a2.sub, query(), { role: "it_admin", holdsItStaffKey: true });
+        const result = await listWorklist(a2.sub, query(), sessionOf(presetKeys({ it_admin: true, it_staff: true })));
 
         expect(titles(result)).toEqual(["A2 work"]);
         expect(result.items[0]?.allowed_actions).toEqual(["reply", "reassign", "change_priority", "change_target", "request_info", "resolve"]);

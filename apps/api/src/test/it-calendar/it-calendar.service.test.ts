@@ -2,14 +2,22 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import type { Category } from "@prisma/client";
 import prisma from "../../config/prisma.js";
 import { logger } from "../../lib/logger.js";
+import { PERMISSIONS } from "../../lib/permissions.js";
 import { ResponseCalendarEntriesSchema, ResponseCalendarItStaffSchema, type QueryCalendarEntriesDTO } from "../../modules/application/it-calendar/it-calendar.schema.js";
 import { listEntries, listItStaff } from "../../modules/application/it-calendar/it-calendar.service.js";
 import {
     NOW, cleanupCalendar, createPerson, freeHolidayYear, insertAssignedTickets, insertCalendarTicket, seedCategory, wib, type TestPerson,
 } from "./it-calendar.fixture.js";
+import { presetKeys } from "../ticket/ticket.fixture.js";
 
 // Fixture prefix `cal-`: cleanup deletes only these rows (persons, tickets, holidays by name).
 const PREFIX = "cal-";
+/** The effective keys that the service gets: the keys of one preset each (no `is_system`, so no bypass). */
+const KEYS = {
+    requester: presetKeys({ requester: true }),
+    it_staff: presetKeys({ it_staff: true }),
+    it_admin: presetKeys({ it_admin: true }),
+};
 
 let category: Category;
 let rina: TestPerson;
@@ -52,7 +60,7 @@ describe("listEntries: labels, bars, and the window (BR3 to BR8)", () => {
     test("AC4 and AC5: A1 reads January and gets TKT-1 to TKT-5 only, with the label of the fixture table", async () => {
         await seedFixtures();
 
-        const result = await listEntries(a1.sub, "it_admin", query(), NOW);
+        const result = await listEntries(a1.sub, KEYS.it_admin, query(), NOW);
 
         expect(ResponseCalendarEntriesSchema.safeParse(result).success).toBe(true);
         expect(titles(result)).toEqual(["TKT-1", "TKT-2", "TKT-3", "TKT-4", "TKT-5"]);
@@ -67,7 +75,7 @@ describe("listEntries: labels, bars, and the window (BR3 to BR8)", () => {
     test("AC17: the window 11 to 17 Jan keeps TKT-1 to TKT-3 and drops TKT-4 and TKT-5", async () => {
         await seedFixtures();
 
-        const result = await listEntries(a1.sub, "it_admin", query({ from: "2027-01-11", to: "2027-01-17" }), NOW);
+        const result = await listEntries(a1.sub, KEYS.it_admin, query({ from: "2027-01-11", to: "2027-01-17" }), NOW);
 
         expect(titles(result)).toEqual(["TKT-1", "TKT-2", "TKT-3"]);
     });
@@ -76,7 +84,7 @@ describe("listEntries: labels, bars, and the window (BR3 to BR8)", () => {
         await seedFixtures();
         await prisma.person.update({ where: { id: s1.person.id }, data: { name: "Rani P." } });
 
-        const result = await listEntries(a1.sub, "it_admin", query(), NOW);
+        const result = await listEntries(a1.sub, KEYS.it_admin, query(), NOW);
 
         const byTitle = new Map(result.entries.map((entry) => [entry.title, entry]));
         expect(byTitle.get("TKT-1")?.assignee).toEqual({ id: s1.person.id, name: "Rani P." });
@@ -89,7 +97,7 @@ describe("listEntries: labels, bars, and the window (BR3 to BR8)", () => {
             title: "TKT-10", status: "new", assignee: s2, assigned_at: wib("2027-01-11T09:00:00"), reassigned_at: wib("2027-01-12T14:00:00"), target_at: wib("2027-01-15T17:00:00"),
         });
 
-        const [entry] = (await listEntries(a1.sub, "it_admin", query(), NOW)).entries;
+        const [entry] = (await listEntries(a1.sub, KEYS.it_admin, query(), NOW)).entries;
 
         expect(entry).toMatchObject({ start_date: "2027-01-12", end_date: "2027-01-15", assignee: { name: "Budi Santoso" } });
     });
@@ -98,7 +106,7 @@ describe("listEntries: labels, bars, and the window (BR3 to BR8)", () => {
         await insertCalendarTicket(rina, category, { title: "TKT-14", status: "in_progress", assignee: s1, started_at: new Date("2027-01-05T16:30:00Z"), target_at: wib("2027-01-15T17:00:00") });
         await insertCalendarTicket(rina, category, { title: "TKT-15", status: "in_progress", assignee: s1, started_at: new Date("2027-01-05T17:30:00Z"), target_at: wib("2027-01-15T17:00:00") });
 
-        const result = await listEntries(a1.sub, "it_admin", query(), NOW);
+        const result = await listEntries(a1.sub, KEYS.it_admin, query(), NOW);
 
         const byTitle = new Map(result.entries.map((entry) => [entry.title, entry]));
         expect(byTitle.get("TKT-14")?.start_date).toBe("2027-01-05");
@@ -111,7 +119,7 @@ describe("listEntries: labels, bars, and the window (BR3 to BR8)", () => {
         await insertCalendarTicket(rina, category, { title: "ends-day-before", status: "resolved", assignee: s1, started_at: wib("2026-12-30T10:00:00"), resolved_at: wib("2026-12-31T23:59:59"), target_at: wib("2027-01-05T17:00:00") });
         await insertCalendarTicket(rina, category, { title: "starts-day-after", status: "in_progress", assignee: s1, started_at: wib("2027-02-01T00:00:00"), target_at: wib("2027-02-05T17:00:00") });
 
-        const result = await listEntries(a1.sub, "it_admin", query(), NOW);
+        const result = await listEntries(a1.sub, KEYS.it_admin, query(), NOW);
 
         expect(titles(result)).toEqual(["ends-first-day", "starts-last-day"]);
     });
@@ -121,7 +129,7 @@ describe("listEntries: the viewer filter (BR9, BR10)", () => {
     test("AC18 and AC19: Dani gets detail null and can_open false on the ticket of Rina, and a filled detail on his own", async () => {
         await seedFixtures();
 
-        const result = await listEntries(dani.sub, "requester", query(), NOW);
+        const result = await listEntries(dani.sub, KEYS.requester, query(), NOW);
 
         const byTitle = new Map(result.entries.map((entry) => [entry.title, entry]));
         expect(byTitle.get("TKT-1")).toMatchObject({ detail: null, can_open: false });
@@ -132,7 +140,7 @@ describe("listEntries: the viewer filter (BR9, BR10)", () => {
     test("Rina opens her own ticket: detail filled and can_open true, with is_overdue false on TKT-1", async () => {
         await seedFixtures();
 
-        const entry = (await listEntries(rina.sub, "requester", query(), NOW)).entries.find((item) => item.title === "TKT-1");
+        const entry = (await listEntries(rina.sub, KEYS.requester, query(), NOW)).entries.find((item) => item.title === "TKT-1");
 
         expect(entry).toMatchObject({ can_open: true, detail: { priority: "medium", is_overdue: false } });
     });
@@ -140,7 +148,7 @@ describe("listEntries: the viewer filter (BR9, BR10)", () => {
     test("AC20: IT Staff S1 gets a filled detail on every entry; can_open follows the assignee (A1)", async () => {
         await seedFixtures();
 
-        const result = await listEntries(s1.sub, "it_staff", query(), NOW);
+        const result = await listEntries(s1.sub, KEYS.it_staff, query(), NOW);
 
         expect(result.entries.every((entry) => entry.detail !== null)).toBe(true);
         const byTitle = new Map(result.entries.map((entry) => [entry.title, entry]));
@@ -151,7 +159,7 @@ describe("listEntries: the viewer filter (BR9, BR10)", () => {
     test("AC46: the IT Admin gets detail and can_open on every entry", async () => {
         await seedFixtures();
 
-        const result = await listEntries(a1.sub, "it_admin", query(), NOW);
+        const result = await listEntries(a1.sub, KEYS.it_admin, query(), NOW);
 
         expect(result.entries.every((entry) => entry.detail !== null && entry.can_open)).toBe(true);
     });
@@ -159,7 +167,7 @@ describe("listEntries: the viewer filter (BR9, BR10)", () => {
     test("AC21: no entry has a type, a description, a requester, or a target; the title is stored as typed", async () => {
         await seedFixtures();
 
-        for (const [sub, role] of [[dani.sub, "requester"], [rina.sub, "requester"], [s1.sub, "it_staff"], [a1.sub, "it_admin"]] as const) {
+        for (const [sub, role] of [[dani.sub, KEYS.requester], [rina.sub, KEYS.requester], [s1.sub, KEYS.it_staff], [a1.sub, KEYS.it_admin]] as const) {
             const result = await listEntries(sub, role, query(), NOW);
             for (const entry of result.entries) {
                 expect(Object.keys(entry).sort()).toEqual(["assignee", "can_open", "department", "detail", "end_date", "label", "start_date", "title"]);
@@ -171,7 +179,7 @@ describe("listEntries: the viewer filter (BR9, BR10)", () => {
     test("A3: a resolve after the target carries the late mark for a viewer with a detail", async () => {
         await insertCalendarTicket(rina, category, { title: "late-done", status: "resolved", assignee: s1, started_at: wib("2027-01-04T10:00:00"), resolved_at: wib("2027-01-09T10:00:00"), target_at: wib("2027-01-08T17:00:00") });
 
-        const [entry] = (await listEntries(a1.sub, "it_admin", query(), NOW)).entries;
+        const [entry] = (await listEntries(a1.sub, KEYS.it_admin, query(), NOW)).entries;
 
         expect(entry?.detail?.is_overdue).toBe(true);
     });
@@ -181,43 +189,43 @@ describe("listEntries: the filters (BR11)", () => {
     test("AC25: the IT Staff filters the type `access` and gets TKT-4 only", async () => {
         await seedFixtures();
 
-        expect(titles(await listEntries(s1.sub, "it_staff", query({ type: "access" }), NOW))).toEqual(["TKT-4"]);
+        expect(titles(await listEntries(s1.sub, KEYS.it_staff, query({ type: "access" }), NOW))).toEqual(["TKT-4"]);
     });
 
     test("AC27: Rina with `mine` gets TKT-1 and TKT-3", async () => {
         await seedFixtures();
 
-        expect(titles(await listEntries(rina.sub, "requester", query({ mine: true }), NOW))).toEqual(["TKT-1", "TKT-3"]);
+        expect(titles(await listEntries(rina.sub, KEYS.requester, query({ mine: true }), NOW))).toEqual(["TKT-1", "TKT-3"]);
     });
 
     test("AC28: `staff_id` of S1 keeps the bars of S1; an id that is not an IT Staff gives an empty answer", async () => {
         await seedFixtures();
 
-        expect(titles(await listEntries(rina.sub, "requester", query({ staff_id: s1.person.id }), NOW))).toEqual(["TKT-1", "TKT-2", "TKT-5"]);
-        expect((await listEntries(rina.sub, "requester", query({ staff_id: gita.person.id }), NOW)).entries).toEqual([]);
+        expect(titles(await listEntries(rina.sub, KEYS.requester, query({ staff_id: s1.person.id }), NOW))).toEqual(["TKT-1", "TKT-2", "TKT-5"]);
+        expect((await listEntries(rina.sub, KEYS.requester, query({ staff_id: gita.person.id }), NOW)).entries).toEqual([]);
     });
 
     test("AC29: the label `done` keeps TKT-4 and TKT-5; each other label keeps its own tickets", async () => {
         await seedFixtures();
 
-        expect(titles(await listEntries(rina.sub, "requester", query({ label: "done" }), NOW))).toEqual(["TKT-4", "TKT-5"]);
-        expect(titles(await listEntries(rina.sub, "requester", query({ label: "scheduled" }), NOW))).toEqual(["TKT-1"]);
-        expect(titles(await listEntries(rina.sub, "requester", query({ label: "in_progress" }), NOW))).toEqual(["TKT-2"]);
-        expect(titles(await listEntries(rina.sub, "requester", query({ label: "waiting_requester" }), NOW))).toEqual(["TKT-3"]);
+        expect(titles(await listEntries(rina.sub, KEYS.requester, query({ label: "done" }), NOW))).toEqual(["TKT-4", "TKT-5"]);
+        expect(titles(await listEntries(rina.sub, KEYS.requester, query({ label: "scheduled" }), NOW))).toEqual(["TKT-1"]);
+        expect(titles(await listEntries(rina.sub, KEYS.requester, query({ label: "in_progress" }), NOW))).toEqual(["TKT-2"]);
+        expect(titles(await listEntries(rina.sub, KEYS.requester, query({ label: "waiting_requester" }), NOW))).toEqual(["TKT-3"]);
     });
 
     test("AB2, AC26: a Requester with the type filter, and the IT team with `mine=true`, get 403 CALENDAR_FILTER_FORBIDDEN before any ticket read", async () => {
         await seedFixtures();
 
-        await expect(listEntries(rina.sub, "requester", query({ type: "access" }), NOW)).rejects.toMatchObject({ statusCode: 403, code: "CALENDAR_FILTER_FORBIDDEN" });
-        await expect(listEntries(s1.sub, "it_staff", query({ mine: true }), NOW)).rejects.toMatchObject({ statusCode: 403, code: "CALENDAR_FILTER_FORBIDDEN" });
-        await expect(listEntries(a1.sub, "it_admin", query({ mine: true }), NOW)).rejects.toMatchObject({ statusCode: 403, code: "CALENDAR_FILTER_FORBIDDEN" });
+        await expect(listEntries(rina.sub, KEYS.requester, query({ type: "access" }), NOW)).rejects.toMatchObject({ statusCode: 403, code: "CALENDAR_FILTER_FORBIDDEN" });
+        await expect(listEntries(s1.sub, KEYS.it_staff, query({ mine: true }), NOW)).rejects.toMatchObject({ statusCode: 403, code: "CALENDAR_FILTER_FORBIDDEN" });
+        await expect(listEntries(a1.sub, KEYS.it_admin, query({ mine: true }), NOW)).rejects.toMatchObject({ statusCode: 403, code: "CALENDAR_FILTER_FORBIDDEN" });
         // `mine=false` is not a filter.
-        await expect(listEntries(a1.sub, "it_admin", query({ mine: false }), NOW)).resolves.toBeDefined();
+        await expect(listEntries(a1.sub, KEYS.it_admin, query({ mine: false }), NOW)).resolves.toBeDefined();
     });
 
     test("a session without a person row gets 403", async () => {
-        await expect(listEntries(`${PREFIX}nobody`, "requester", query(), NOW)).rejects.toMatchObject({ statusCode: 403, code: "FORBIDDEN" });
+        await expect(listEntries(`${PREFIX}nobody`, KEYS.requester, query(), NOW)).rejects.toMatchObject({ statusCode: 403, code: "FORBIDDEN" });
         await expect(listItStaff(`${PREFIX}nobody`)).rejects.toMatchObject({ statusCode: 403, code: "FORBIDDEN" });
     });
 });
@@ -238,7 +246,7 @@ describe("listEntries: holidays (BR13)", () => {
         });
 
         try {
-            const result = await listEntries(rina.sub, "requester", query({ from: `${year}-06-01`, to: `${year}-06-30` }), NOW);
+            const result = await listEntries(rina.sub, KEYS.requester, query({ from: `${year}-06-01`, to: `${year}-06-30` }), NOW);
 
             // The row of 1 Jul is outside the window. The foreign row of 26 Jun is inside it and shows: the read lists every holiday of the window.
             expect(result.holidays.filter((holiday) => holiday.name.startsWith(PREFIX))).toEqual([
@@ -266,13 +274,13 @@ describe("listEntries: the cap (BR21, AB8)", () => {
     test("AC41: 2 001 candidates give 422 CALENDAR_TOO_MANY_ENTRIES", async () => {
         await insertAssignedTickets(rina, category, s1, 2001, wib("2027-01-11T09:00:00"), wib("2027-01-15T17:00:00"), "cap-");
 
-        await expect(listEntries(a1.sub, "it_admin", query(), NOW)).rejects.toMatchObject({ statusCode: 422, code: "CALENDAR_TOO_MANY_ENTRIES" });
+        await expect(listEntries(a1.sub, KEYS.it_admin, query(), NOW)).rejects.toMatchObject({ statusCode: 422, code: "CALENDAR_TOO_MANY_ENTRIES" });
     }, 60_000);
 
     test("AC42: 2 000 entries give 200 with 2 000 entries", async () => {
         await insertAssignedTickets(rina, category, s1, 2000, wib("2027-01-11T09:00:00"), wib("2027-01-15T17:00:00"), "cap-");
 
-        const result = await listEntries(a1.sub, "it_admin", query(), NOW);
+        const result = await listEntries(a1.sub, KEYS.it_admin, query(), NOW);
 
         expect(result.entries).toHaveLength(2000);
     }, 60_000);
@@ -281,7 +289,7 @@ describe("listEntries: the cap (BR21, AB8)", () => {
         await insertAssignedTickets(rina, category, s1, 2001, wib("2027-01-11T09:00:00"), wib("2027-01-15T17:00:00"), "cap-");
         await insertCalendarTicket(dani, category, { title: "other-staff", status: "new", assignee: s2, assigned_at: wib("2027-01-11T09:00:00"), target_at: wib("2027-01-15T17:00:00") });
 
-        const result = await listEntries(a1.sub, "it_admin", query({ staff_id: s2.person.id }), NOW);
+        const result = await listEntries(a1.sub, KEYS.it_admin, query({ staff_id: s2.person.id }), NOW);
 
         expect(titles(result)).toEqual(["other-staff"]);
     }, 60_000);
@@ -293,13 +301,13 @@ describe("listEntries: no assumption about created_at (CODE review r2 F1)", () =
 
         await prisma.ticket.update({ where: { number: ticket.number }, data: { created_at: wib("2027-02-10T09:00:00") } });
 
-        expect(titles(await listEntries(a1.sub, "it_admin", query(), NOW))).toEqual(["backfilled"]);
+        expect(titles(await listEntries(a1.sub, KEYS.it_admin, query(), NOW))).toEqual(["backfilled"]);
     });
 
     test("a ticket created before the window and resolved inside it still shows (the bound does not cut a long bar)", async () => {
         await insertCalendarTicket(rina, category, { title: "long-bar", status: "resolved", assignee: s1, started_at: wib("2026-11-02T09:00:00"), resolved_at: wib("2027-01-20T09:00:00"), target_at: wib("2027-01-10T17:00:00") });
 
-        expect(titles(await listEntries(a1.sub, "it_admin", query({ from: "2027-01-15", to: "2027-01-25" }), NOW))).toEqual(["long-bar"]);
+        expect(titles(await listEntries(a1.sub, KEYS.it_admin, query({ from: "2027-01-15", to: "2027-01-25" }), NOW))).toEqual(["long-bar"]);
     });
 });
 
@@ -308,8 +316,12 @@ describe("listItStaff: the ceiling (CODE review r1 F1, BR11)", () => {
         prisma.person.createMany({
             data: Array.from({ length: count }, (_, index) => ({
                 sub: `${PREFIX}bulk-${index}`, email: `${PREFIX}bulk-${index}@test.local`, name: `Bulk ${String(index).padStart(4, "0")}`, is_system: false,
-                holds_requester_key: false, holds_it_staff_key: true, holds_it_admin_key: false, last_login_at: new Date(),
+                last_login_at: new Date(),
             })),
+        }).then(async () => {
+            // The IT Staff list holds the persons with `ticket:work` (rbac BR10): one key row per bulk person.
+            const bulk = await prisma.person.findMany({ where: { sub: { startsWith: `${PREFIX}bulk-` } }, select: { id: true } });
+            await prisma.personPermission.createMany({ data: bulk.map((row) => ({ person_id: row.id, permission_key: PERMISSIONS.ticketing.ticketWork })) });
         });
 
     test("more than 200 IT Staff are all listed (no silent cut at 200)", async () => {
@@ -326,8 +338,9 @@ describe("listItStaff: the ceiling (CODE review r1 F1, BR11)", () => {
 
     test("exactly 1 000 IT Staff are all listed and no warning is logged", async () => {
         // The persons of `beforeEach` (S1, S2) already hold the key, so the bulk fills the table up to exactly 1 000 holders.
-        await bulkStaff(1000 - (await prisma.person.count({ where: { holds_it_staff_key: true } })));
-        expect(await prisma.person.count({ where: { holds_it_staff_key: true } })).toBe(1000);
+        const workHolders = { permissions: { some: { permission_key: PERMISSIONS.ticketing.ticketWork } } };
+        await bulkStaff(1000 - (await prisma.person.count({ where: workHolders })));
+        expect(await prisma.person.count({ where: workHolders })).toBe(1000);
         const warn = spyOn(logger, "warn").mockImplementation(() => logger);
 
         try {

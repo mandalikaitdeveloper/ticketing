@@ -3,6 +3,7 @@ import type { Category } from "@prisma/client";
 import app from "../../app.js";
 import prisma from "../../config/prisma.js";
 import { addCalendarDays } from "../../lib/calendar-date.js";
+import { PRESET_IT_ADMIN, PRESET_IT_STAFF, PRESET_REQUESTER } from "@ticketing/shared/rbac/permission-presets";
 import { PERMISSIONS } from "../../lib/permissions.js";
 import { jakartaToday } from "../../lib/working-time.js";
 import { ResponseCalendarEntriesSchema, ResponseCalendarItStaffSchema } from "../../modules/application/it-calendar/it-calendar.schema.js";
@@ -13,7 +14,7 @@ import { cleanupCalendar, createPerson, freeHolidayYear, insertAssignedTickets, 
 const PREFIX = "calr-";
 const BASE = "/api/app/it-calendar";
 
-type Who = "rina" | "dani" | "s1" | "a1" | "z" | "noa" | "rinaAsStaff" | "ghost";
+type Who = "rina" | "dani" | "s1" | "a1" | "z" | "noa" | "rinaAsStaff" | "ghost" | "exact";
 const tokens = {} as Record<Who, string>;
 let category: Category;
 let people: { rina: TestPerson; dani: TestPerson; gita: TestPerson; s1: TestPerson; s2: TestPerson; a1: TestPerson };
@@ -56,16 +57,18 @@ beforeEach(async () => {
     const make = async (who: Who, sub: string, options: Omit<NonNullable<Parameters<typeof createSessionToken>[0]>, "sub" | "email">) => {
         tokens[who] = (await createSessionToken({ sub, email: `${PREFIX}${who}@test.local`, ...options })).accessToken;
     };
-    await make("rina", rina.sub, { permissions: [PERMISSIONS.ticketing.roleRequester] });
-    await make("dani", dani.sub, { permissions: [PERMISSIONS.ticketing.roleRequester] });
-    await make("s1", s1.sub, { permissions: [PERMISSIONS.ticketing.roleItStaff] });
-    await make("a1", a1.sub, { permissions: [PERMISSIONS.ticketing.roleItAdmin] });
+    await make("rina", rina.sub, { permissions: [...PRESET_REQUESTER] });
+    await make("dani", dani.sub, { permissions: [...PRESET_REQUESTER] });
+    await make("s1", s1.sub, { permissions: [...PRESET_IT_STAFF] });
+    await make("a1", a1.sub, { permissions: [...PRESET_IT_ADMIN] });
     await make("z", z.sub, { is_system: true, permissions: [] });
-    // Noa has no role key (only a key of another module). Rina can also lose the Requester key and keep the IT Staff key (AC47).
+    // Noa has no calendar key (only a key of another module). Rina can also lose the Requester keys and keep the IT Staff keys (AC47).
     await make("noa", `${PREFIX}noa-sub`, { permissions: [PERMISSIONS.ticketing.activityLogRead] });
-    await make("rinaAsStaff", rina.sub, { permissions: [PERMISSIONS.ticketing.roleItStaff] });
-    // A role key with no person row (a session from before the directory existed).
-    await make("ghost", `${PREFIX}ghost-sub`, { permissions: [PERMISSIONS.ticketing.roleRequester] });
+    await make("rinaAsStaff", rina.sub, { permissions: [...PRESET_IT_STAFF] });
+    // Exactly `calendar:read` and no ticket key (rbac BR14: no extended field, no filter that needs a ticket key).
+    await make("exact", s1.sub, { permissions: [PERMISSIONS.ticketing.calendarRead] });
+    // The Requester keys with no person row (a session from before the directory existed).
+    await make("ghost", `${PREFIX}ghost-sub`, { permissions: [...PRESET_REQUESTER] });
 });
 afterEach(async () => {
     await cleanupCalendar(PREFIX);
@@ -85,7 +88,7 @@ const byTitle = (entries: Entry[], title: string): Entry => {
 };
 
 describe("the gate on both endpoints (S01, AC1, AC2)", () => {
-    test("AC2: no session is 401, and a session with no role key is 403, before the query is read", async () => {
+    test("AC2: no session is 401, and a session without calendar:read is 403, before the query is read", async () => {
         for (const path of [`/entries?${window()}`, "/it-staff", "/entries?role=it_admin"]) {
             expect((await get(path)).status).toBe(401);
             const res = await get(path, tokens.noa);
@@ -116,12 +119,22 @@ describe("the gate on both endpoints (S01, AC1, AC2)", () => {
         }
     });
 
-    test("a role key with no person row is 403 on both endpoints", async () => {
+    test("a person with exactly calendar:read gets 200 on both endpoints, and a ticket filter that needs a ticket key is 403", async () => {
+        await seedFixtures();
+
+        expect((await get(`/entries?${window()}`, tokens.exact)).status).toBe(200);
+        expect((await get("/it-staff", tokens.exact)).status).toBe(200);
+        const refused = await get(`/entries?${window()}&type=access`, tokens.exact);
+        expect(refused.status).toBe(403);
+        expect((await bodyOf(refused)).code).toBe("CALENDAR_FILTER_FORBIDDEN");
+    });
+
+    test("a Requester key set with no person row is 403 on both endpoints", async () => {
         expect((await get(`/entries?${window()}`, tokens.ghost)).status).toBe(403);
         expect((await get("/it-staff", tokens.ghost)).status).toBe(403);
     });
 
-    test("AC47: Rina with only the IT Staff key reads as IT Staff; with no role key she gets 403", async () => {
+    test("AC47: Rina with only the IT Staff keys reads the staff view; with no calendar key she gets 403", async () => {
         await seedFixtures();
 
         const entries = await entriesOf(await get(`/entries?${window()}`, tokens.rinaAsStaff));

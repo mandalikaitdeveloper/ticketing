@@ -1,4 +1,5 @@
 import type { Prisma } from "@prisma/client";
+import { ticketScope } from "@ticketing/shared/rbac/scope";
 import { TICKET_ATTACHMENT_KIND_MAP, type ResponseTicketAttachmentDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { env } from "../../../../config/env.js";
 import prisma from "../../../../config/prisma.js";
@@ -240,6 +241,9 @@ export async function postReply(
     now: Date = businessNow(),
 ): Promise<ResponseTicketReplyCreateDTO> {
     const person = await requirePerson(sub);
+    // A session without any reply key gets 403 before any row is read: a missing key is not a missing row (README BR3).
+    const replyScope = ticketScope(session.keys).reply;
+    if (!replyScope.all && !replyScope.own && !replyScope.assigned) throw new ForbiddenError("Tidak dapat membalas tiket ini");
     assertFileCount(files);
     const text = body.body.trim();
     const version = Number(body.version);

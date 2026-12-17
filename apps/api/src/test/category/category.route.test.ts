@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import app from "../../app.js";
 import prisma from "../../config/prisma.js";
+import { PRESET_IT_ADMIN, PRESET_IT_STAFF, PRESET_REQUESTER } from "@ticketing/shared/rbac/permission-presets";
 import { PERMISSIONS } from "../../lib/permissions.js";
 import { ResponseCategoryItemSchema, ResponseCategoryListSchema } from "../../modules/application/category/category.schema.js";
 import { ResponseTicketCategoryListSchema } from "../../modules/application/ticket/ticket.schema.js";
@@ -14,7 +15,7 @@ const PREFIX = "crt-";
 const PATH = "/api/app/categories";
 const SEED = ["Akun dan akses", "Aplikasi", "Jaringan", "Perangkat kerja", "Lainnya"];
 
-type Who = "admin" | "z" | "rina" | "staff" | "eka";
+type Who = "admin" | "z" | "rina" | "staff" | "eka" | "reader" | "manager";
 const tokens = {} as Record<Who, string>;
 const email = (who: Who) => `${PREFIX}${who}@test.local`;
 
@@ -40,16 +41,18 @@ const make = async (who: Who, sub: string, options: Omit<NonNullable<Parameters<
 beforeAll(async () => {
     storage = installFakeStorage();
     await make("z", `${PREFIX}z-sub`, { is_system: true, permissions: [] });
-    await make("staff", `${PREFIX}staff-sub`, { permissions: [PERMISSIONS.ticketing.roleItStaff] });
-    await make("eka", `${PREFIX}eka-sub`, { permissions: [PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff] });
+    await make("staff", `${PREFIX}staff-sub`, { permissions: [...PRESET_IT_STAFF] });
+    await make("eka", `${PREFIX}eka-sub`, { permissions: [...PRESET_REQUESTER, ...PRESET_IT_STAFF] });
+    await make("reader", `${PREFIX}reader-sub`, { permissions: [PERMISSIONS.ticketing.categoryRead] });
+    await make("manager", `${PREFIX}manager-sub`, { permissions: [PERMISSIONS.ticketing.categoryManage] });
 });
 
 // `cleanupTickets` removes the persons after each test, so the Requester and the IT Admin (rows the service reads by sub) come back here.
 beforeEach(async () => {
     rina = await createPerson(PREFIX, "rina", { name: "Rina", departmentSlug: `${PREFIX}gudang` });
     admin = await createPerson(PREFIX, "admin", { name: "Admin", keys: { it_admin: true } });
-    await make("rina", rina.sub, { permissions: [PERMISSIONS.ticketing.roleRequester] });
-    await make("admin", admin.sub, { permissions: [PERMISSIONS.ticketing.roleItAdmin] });
+    await make("rina", rina.sub, { permissions: [...PRESET_REQUESTER] });
+    await make("admin", admin.sub, { permissions: [...PRESET_IT_ADMIN] });
 });
 
 afterEach(async () => {
@@ -76,7 +79,9 @@ describe("the gate of the five category endpoints", () => {
         expect((await call("POST", `/${id}/activate`)).status).toBe(401);
     });
 
-    test.each([["an IT Staff", "staff"], ["a Requester", "rina"], ["Eka (Requester and IT Staff keys)", "eka"]] as const)(
+    test.each([
+        ["an IT Staff", "staff"], ["a Requester", "rina"], ["Eka (Requester and IT Staff keys)", "eka"], ["a person with category:read only", "reader"],
+    ] as const)(
         "AC2: 403 for %s on the five routes, nothing changes, and P1 still reads the form options",
         async (_label, who) => {
             const jaringan = await byName("Jaringan");
@@ -100,12 +105,13 @@ describe("the gate of the five category endpoints", () => {
         expect(ResponseTicketCategoryListSchema.safeParse(await dataOf(res)).success).toBe(true);
     });
 
-    test("AC1: the IT Admin (A1) and Z (is_system, no role key) get 200", async () => {
+    test("AC1: the IT Admin (A1), Z (is_system, no key), and a person with exactly category:manage get 200", async () => {
         expect((await call("GET", "", tokens.admin)).status).toBe(200);
         expect((await call("GET", "", tokens.z)).status).toBe(200);
+        expect((await call("GET", "", tokens.manager)).status).toBe(200);
     });
 
-    test("AB1: the role gate runs before the lookup: a Requester gets 403, not 404, for an unknown id", async () => {
+    test("AB1: the key gate runs before the lookup: a Requester gets 403, not 404, for an unknown id", async () => {
         const id = crypto.randomUUID();
 
         expect((await call("PATCH", `/${id}`, tokens.rina, { name: "X" })).status).toBe(403);

@@ -5,6 +5,7 @@ import { ResponseTicketAttachmentSchema } from "../../../modules/application/tic
 import { ResponseTicketReplySchema } from "../../../modules/application/ticket/reply/reply.schema.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
 import { createSessionToken } from "../../helpers/session.js";
+import { PRESET_REQUESTER } from "@ticketing/shared/rbac/permission-presets";
 import { cleanupTickets, insertAttachment, insertReply, insertTicket, seedCategory } from "../ticket.fixture.js";
 import { REFUSED, clearTickets, createRouteWorld, type RouteWorld } from "./reply.route.fixture.js";
 
@@ -72,13 +73,13 @@ describe("the gate of the two delete routes", () => {
 
     test("AB16: a person that lost the Requester key gets 403 and the data stays", async () => {
         const { ticket, reply } = await setup();
-        await prisma.person.update({ where: { id: world.rina.person.id }, data: { holds_requester_key: false } });
+        await prisma.personPermission.deleteMany({ where: { person_id: world.rina.person.id } });
         const staleRina = (await createSessionToken({ sub: world.rina.sub, email: world.email("rina"), permissions: [] })).accessToken;
         try {
             expect((await del(replyPath(ticket.number, reply.id), staleRina, { version: 3 })).status).toBe(403);
             expect((await prisma.ticketReply.findUniqueOrThrow({ where: { id: reply.id } })).body).toBe("Fixture reply");
         } finally {
-            await prisma.person.update({ where: { id: world.rina.person.id }, data: { holds_requester_key: true } });
+            await prisma.personPermission.createMany({ data: PRESET_REQUESTER.map((permission_key) => ({ person_id: world.rina.person.id, permission_key })) });
         }
     });
 });

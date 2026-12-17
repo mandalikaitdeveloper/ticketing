@@ -121,7 +121,6 @@ const K = PERMISSIONS.ticketing;
 
 /** The rows that one action may touch, as a Prisma filter and as a tagged SQL fragment (starts with `AND`). */
 type ActionScope = { where: Prisma.TicketWhereInput; sql: Prisma.Sql };
-const NO_ROWS: ActionScope = { where: { OR: [] }, sql: Prisma.sql`AND FALSE` };
 
 /**
  * The row scope of an action from the keys (rbac BR3, BR5). `start`, `request_info`, and `resolve` need `ticket:work` and the
@@ -130,12 +129,16 @@ const NO_ROWS: ActionScope = { where: { OR: [] }, sql: Prisma.sql`AND FALSE` };
  */
 function actionScope(action: WorkAction, session: WorkSession, personId: string): ActionScope {
     const held = new Set(session.keys);
+    // A session without any key of the action gets 403 before any row is read: a missing key is not a missing row (README BR3).
     if (action === "start" || action === "request_info" || action === "resolve") {
-        return held.has(K.ticketWork) ? { where: { assignee_id: personId }, sql: Prisma.sql`AND assignee_id = ${personId}` } : NO_ROWS;
+        if (!held.has(K.ticketWork)) throw notWorker();
+        return { where: { assignee_id: personId }, sql: Prisma.sql`AND assignee_id = ${personId}` };
     }
     if (action === "reopen") {
-        return held.has(K.ticketReopenOwn) ? { where: { requester_id: personId }, sql: Prisma.sql`AND requester_id = ${personId}` } : NO_ROWS;
+        if (!held.has(K.ticketReopenOwn)) throw notWorker();
+        return { where: { requester_id: personId }, sql: Prisma.sql`AND requester_id = ${personId}` };
     }
+    if (!held.has(K.ticketCloseAssigned) && !held.has(K.ticketCloseAll)) throw notWorker();
     return { where: scopeWhere(session, "close", personId), sql: scopeSql(session, "close", personId) };
 }
 

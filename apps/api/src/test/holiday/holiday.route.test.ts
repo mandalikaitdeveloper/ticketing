@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import app from "../../app.js";
 import prisma from "../../config/prisma.js";
+import { PRESET_IT_ADMIN, PRESET_IT_STAFF, PRESET_REQUESTER } from "@ticketing/shared/rbac/permission-presets";
 import { PERMISSIONS } from "../../lib/permissions.js";
 import { jakartaToday } from "../../lib/working-time.js";
 import {
@@ -18,7 +19,7 @@ const PATH = "/api/app/holidays";
 const YEAR = Number(jakartaToday(new Date()).slice(0, 4));
 const date = (year: number, month: string, day: string) => `${year}-${month}-${day}`;
 
-type Who = "admin" | "z" | "rina" | "staff" | "eka";
+type Who = "admin" | "z" | "rina" | "staff" | "eka" | "reader" | "manager";
 const tokens = {} as Record<Who, string>;
 const email = (who: Who) => `${PREFIX}${who}@test.local`;
 
@@ -40,11 +41,13 @@ beforeAll(async () => {
     const make = async (who: Who, options: Omit<NonNullable<Parameters<typeof createSessionToken>[0]>, "sub" | "email">) => {
         tokens[who] = (await createSessionToken({ sub: `${PREFIX}${who}-sub`, email: email(who), ...options })).accessToken;
     };
-    await make("admin", { permissions: [PERMISSIONS.ticketing.roleItAdmin] });
+    await make("admin", { permissions: [...PRESET_IT_ADMIN] });
     await make("z", { is_system: true, permissions: [] });
-    await make("rina", { permissions: [PERMISSIONS.ticketing.roleRequester] });
-    await make("staff", { permissions: [PERMISSIONS.ticketing.roleItStaff] });
-    await make("eka", { permissions: [PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff] });
+    await make("rina", { permissions: [...PRESET_REQUESTER] });
+    await make("staff", { permissions: [...PRESET_IT_STAFF] });
+    await make("eka", { permissions: [...PRESET_REQUESTER, ...PRESET_IT_STAFF] });
+    await make("reader", { permissions: [PERMISSIONS.ticketing.holidayRead] });
+    await make("manager", { permissions: [PERMISSIONS.ticketing.holidayManage] });
 });
 
 afterEach(async () => {
@@ -81,12 +84,32 @@ describe("the gate of the four holiday endpoints", () => {
         },
     );
 
-    test("AC1: the IT Admin (A1) and Z (is_system, no role key) get 200 on the list", async () => {
+    test("AC1: the IT Admin (A1) and Z (is_system, no key) get 200 on the list", async () => {
         expect((await call("GET", "", tokens.admin)).status).toBe(200);
         expect((await call("GET", "", tokens.z)).status).toBe(200);
     });
 
-    test("AB1: the role gate runs before the lookup: a Requester gets 403 for an unknown date, not 404", async () => {
+    test("holiday:read alone gets 200 on the list and 403 on the three writes", async () => {
+        const day = date(YEAR, "12", "25");
+        await seed([[day, "Natal"]]);
+
+        expect((await call("GET", "", tokens.reader)).status).toBe(200);
+        expect((await call("POST", "", tokens.reader, { start_date: date(YEAR, "12", "26"), name: "Libur" })).status).toBe(403);
+        expect((await call("PATCH", `/${day}`, tokens.reader, { name: "Ganti" })).status).toBe(403);
+        expect((await call("DELETE", `/${day}`, tokens.reader)).status).toBe(403);
+        expect(await stored()).toEqual([[day, "Natal"]]);
+    });
+
+    test("holiday:manage alone writes (200 or 201) and gets 403 on the list", async () => {
+        const day = date(YEAR, "12", "25");
+        await seed([[day, "Natal"]]);
+
+        expect((await call("GET", "", tokens.manager)).status).toBe(403);
+        expect((await call("PATCH", `/${day}`, tokens.manager, { name: "Ganti" })).status).toBe(200);
+        expect((await call("DELETE", `/${day}`, tokens.manager)).status).toBe(200);
+    });
+
+    test("AB1: the key gate runs before the lookup: a Requester gets 403 for an unknown date, not 404", async () => {
         expect((await call("PATCH", `/${date(YEAR, "06", "01")}`, tokens.rina, { name: "X" })).status).toBe(403);
         expect((await call("DELETE", `/${date(YEAR, "06", "01")}`, tokens.rina)).status).toBe(403);
     });

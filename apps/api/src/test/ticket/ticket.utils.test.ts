@@ -1,10 +1,25 @@
 import { describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { TICKET_STATUS, type TicketStatusDTO } from "@ticketing/shared/enums";
+import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
+import { PRESET_REQUESTER } from "@ticketing/shared/rbac/permission-presets";
 import { fileHashPart } from "../../lib/idempotency.js";
 import {
-    allowedActions, closeOpenFlags, createRequestHash, replyRequestHash, targetMark, transition, type ActorKind, type TicketState,
+    allowedActions, closeOpenFlags, createRequestHash, grantsOf, replyRequestHash, targetMark, transition, type TicketState,
 } from "../../modules/application/ticket/ticket.utils.js";
+import { presetKeys } from "./ticket.fixture.js";
+
+// The grants of one person on one ticket (`grantsOf`). The person is `ME`. The Requester owns the ticket, and the worker is the assignee.
+const ME = "person-me";
+const SOMEONE = "person-other";
+const REQUESTER = grantsOf(PRESET_REQUESTER, ME, { requester_id: ME, assignee_id: SOMEONE });
+const WORKER = grantsOf(presetKeys({ it_staff: true }), ME, { requester_id: SOMEONE, assignee_id: ME });
+const ADMIN = grantsOf(presetKeys({ it_admin: true }), ME, { requester_id: SOMEONE, assignee_id: SOMEONE });
+/** An IT Admin who also holds the work key and is the assignee. */
+const BOTH = grantsOf(presetKeys({ it_admin: true }, [PERMISSIONS.ticketing.ticketWork]), ME, { requester_id: SOMEONE, assignee_id: ME });
+/** An IT Staff who is not the assignee: the assigned relation does not hold. */
+const STAFF_NOT_ASSIGNEE = grantsOf(presetKeys({ it_staff: true }), ME, { requester_id: SOMEONE, assignee_id: SOMEONE });
+const NONE = grantsOf([], ME, { requester_id: SOMEONE, assignee_id: SOMEONE });
 
 const OTHER_STATUSES = TICKET_STATUS.filter((status) => status !== "new");
 const state = (status: TicketStatusDTO, assigned: boolean): TicketState => ({ status, assigned });
@@ -168,64 +183,64 @@ describe("transition (the S3 rows: reply and remove)", () => {
 
 describe("allowedActions", () => {
     test("AC34, S3: a Requester gets edit, cancel, reply, and remove for a new ticket with no assignee", () => {
-        expect(allowedActions(state("new", false), "requester")).toEqual(["edit", "cancel", "reply", "remove"]);
+        expect(allowedActions(state("new", false), REQUESTER)).toEqual(["edit", "cancel", "reply", "remove"]);
     });
 
     test("BR17, AC54: once the ticket has an assignee a Requester keeps reply and remove and loses edit and cancel", () => {
-        expect(allowedActions(state("new", true), "requester")).toEqual(["reply", "remove"]);
+        expect(allowedActions(state("new", true), REQUESTER)).toEqual(["reply", "remove"]);
     });
 
     test.each(["in_progress", "waiting_requester"] as const)("AC49, AC29: a Requester gets reply and remove for %s", (status) => {
-        expect(allowedActions(state(status, false), "requester")).toEqual(["reply", "remove"]);
-        expect(allowedActions(state(status, true), "requester")).toEqual(["reply", "remove"]);
+        expect(allowedActions(state(status, false), REQUESTER)).toEqual(["reply", "remove"]);
+        expect(allowedActions(state(status, true), REQUESTER)).toEqual(["reply", "remove"]);
     });
 
     test.each(["closed", "rejected", "cancelled"] as const)("a Requester gets nothing for the final status %s (AC34, AC48)", (status) => {
-        expect(allowedActions(state(status, false), "requester")).toEqual([]);
-        expect(allowedActions(state(status, true), "requester")).toEqual([]);
+        expect(allowedActions(state(status, false), REQUESTER)).toEqual([]);
+        expect(allowedActions(state(status, true), REQUESTER)).toEqual([]);
     });
 
     test("the IT Admin never gets remove: it is a Requester action of S3", () => {
         for (const status of TICKET_STATUS) {
             for (const assigned of [false, true]) {
-                expect(allowedActions(state(status, assigned), "it_admin")).not.toContain("remove");
+                expect(allowedActions(state(status, assigned), ADMIN)).not.toContain("remove");
             }
         }
     });
 
     test("BR21, AC27: the IT Admin gets reply, assign, reject, and change_type for a new ticket with no assignee", () => {
-        expect(allowedActions(state("new", false), "it_admin")).toEqual(["reply", "assign", "reject", "change_type"]);
+        expect(allowedActions(state("new", false), ADMIN)).toEqual(["reply", "assign", "reject", "change_type"]);
     });
 
     test("the IT Admin gets reply, reject, reassign, change_priority, and change_target for a new assigned ticket", () => {
-        expect(allowedActions(state("new", true), "it_admin")).toEqual(["reply", "reject", "reassign", "change_priority", "change_target"]);
+        expect(allowedActions(state("new", true), ADMIN)).toEqual(["reply", "reject", "reassign", "change_priority", "change_target"]);
     });
 
     test("the IT Admin gets no change_target in waiting_requester (AC41)", () => {
-        expect(allowedActions(state("waiting_requester", true), "it_admin")).toEqual(["reply", "reassign", "change_priority", "close_without_response"]);
+        expect(allowedActions(state("waiting_requester", true), ADMIN)).toEqual(["reply", "reassign", "change_priority", "close_without_response"]);
     });
 
     test("the IT Admin gets nothing for a rejected, cancelled, or closed ticket (AC34)", () => {
         for (const status of ["rejected", "cancelled", "closed"] as const) {
-            expect(allowedActions(state(status, false), "it_admin")).toEqual([]);
-            expect(allowedActions(state(status, true), "it_admin")).toEqual([]);
+            expect(allowedActions(state(status, false), ADMIN)).toEqual([]);
+            expect(allowedActions(state(status, true), ADMIN)).toEqual([]);
         }
     });
 
     test("the IT Admin gets only close for a resolved ticket (AC48)", () => {
-        expect(allowedActions(state("resolved", true), "it_admin")).toEqual(["close"]);
+        expect(allowedActions(state("resolved", true), ADMIN)).toEqual(["close"]);
     });
 
-    test("an IT Staff and no role get nothing in S5", () => {
-        expect(allowedActions(state("new", true), "it_staff")).toEqual([]);
-        expect(allowedActions(state("new", false), null)).toEqual([]);
+    test("an IT Staff who is not the assignee and a person with no key get nothing in S5", () => {
+        expect(allowedActions(state("new", true), STAFF_NOT_ASSIGNEE)).toEqual([]);
+        expect(allowedActions(state("new", false), NONE)).toEqual([]);
     });
 
     test("agrees with transition: every listed action is allowed from that state", () => {
         for (const status of TICKET_STATUS) {
             for (const assigned of [false, true]) {
-                for (const role of ["requester", "it_admin"] as const) {
-                    for (const action of allowedActions(state(status, assigned), role)) {
+                for (const grants of [REQUESTER, ADMIN]) {
+                    for (const action of allowedActions(state(status, assigned), grants)) {
                         expect(() => transition(action, state(status, assigned))).not.toThrow();
                     }
                 }
@@ -234,16 +249,11 @@ describe("allowedActions", () => {
     });
 });
 
-const WORKER = ["worker"] as const;
-const REQUESTER = ["requester"] as const;
-const ADMIN = ["it_admin"] as const;
-const BOTH = ["worker", "it_admin"] as const;
-
-/** The statuses from which the action is allowed for the kinds, for a state with the given assignment. */
-const statusesFor = (action: Parameters<typeof transition>[0], assigned: boolean, kinds: readonly ActorKind[]): TicketStatusDTO[] =>
+/** The statuses from which the action is allowed for the grants, for a state with the given assignment. */
+const statusesFor = (action: Parameters<typeof transition>[0], assigned: boolean, grants: ReadonlySet<string>): TicketStatusDTO[] =>
     TICKET_STATUS.filter((status) => {
         try {
-            transition(action, state(status, assigned), kinds);
+            transition(action, state(status, assigned), grants);
             return true;
         } catch {
             return false;
@@ -308,9 +318,9 @@ describe("transition: the S6 rows (flow.md → Validator)", () => {
         expect(statusesFor("remove", true, BOTH)).toEqual([]);
     });
 
-    test("an empty list of kinds gives 409 for every S6 action", () => {
+    test("an empty set of grants gives 409 for every S6 action", () => {
         for (const action of ["start", "request_info", "resolve", "reopen", "close", "reply"] as const) {
-            expect(statusesFor(action, true, [])).toEqual([]);
+            expect(statusesFor(action, true, NONE)).toEqual([]);
         }
     });
 });
@@ -340,9 +350,9 @@ describe("allowedActions: the kinds of the viewer (S6)", () => {
         expect(allowedActions(state("resolved", true), BOTH)).toEqual(["close"]);
     });
 
-    test("an empty list of kinds gets nothing, and a role gives the kinds of that role only", () => {
-        expect(allowedActions(state("in_progress", true), [])).toEqual([]);
-        expect(allowedActions(state("in_progress", true), "it_staff")).toEqual([]);
+    test("an empty set of grants gets nothing, and an IT Staff who is not the assignee gets nothing", () => {
+        expect(allowedActions(state("in_progress", true), NONE)).toEqual([]);
+        expect(allowedActions(state("in_progress", true), STAFF_NOT_ASSIGNEE)).toEqual([]);
     });
 
     test("agrees with transition: every listed action is allowed for those kinds", () => {
@@ -401,15 +411,15 @@ describe("S10 T11: the row close_without_response (AC22, BR1)", () => {
     const waiting = { status: "waiting_requester", assigned: true } as const;
 
     test("AC22: only a `waiting_requester` assigned ticket allows it, for a worker and for an IT Admin; the end status is `closed`", () => {
-        expect(transition("close_without_response", waiting, ["worker"])).toBe("closed");
-        expect(transition("close_without_response", waiting, ["it_admin"])).toBe("closed");
-        expect(transition("close_without_response", waiting, ["worker", "it_admin"])).toBe("closed");
+        expect(transition("close_without_response", waiting, WORKER)).toBe("closed");
+        expect(transition("close_without_response", waiting, ADMIN)).toBe("closed");
+        expect(transition("close_without_response", waiting, BOTH)).toBe("closed");
     });
 
     test("AC22: the 7 statuses give 409 `INVALID_STATUS_TRANSITION` except `waiting_requester`", () => {
         const refusedFor = TICKET_STATUS.filter((status) => {
             try {
-                transition("close_without_response", { status, assigned: true }, ["worker", "it_admin"]);
+                transition("close_without_response", { status, assigned: true }, BOTH);
                 return false;
             } catch (error) {
                 return (error as { code?: string }).code === "INVALID_STATUS_TRANSITION";
@@ -419,23 +429,21 @@ describe("S10 T11: the row close_without_response (AC22, BR1)", () => {
         expect(TICKET_STATUS).toHaveLength(7);
     });
 
-    test("the Requester kind is refused", () => {
-        expect(() => transition("close_without_response", waiting, ["requester"])).toThrow();
-        expect(() => transition("close_without_response", waiting, [])).toThrow();
+    test("the Requester grants and an empty set of grants are refused", () => {
+        expect(() => transition("close_without_response", waiting, REQUESTER)).toThrow();
+        expect(() => transition("close_without_response", waiting, NONE)).toThrow();
     });
 
     test("allowedActions lists it for the worker and for an IT Admin on a waiting ticket, also before the close moment", () => {
-        expect(allowedActions(waiting, ["worker"])).toContain("close_without_response");
-        expect(allowedActions(waiting, ["it_admin"])).toContain("close_without_response");
-        expect(allowedActions(waiting, "it_admin")).toContain("close_without_response");
+        expect(allowedActions(waiting, WORKER)).toContain("close_without_response");
+        expect(allowedActions(waiting, ADMIN)).toContain("close_without_response");
     });
 
-    test("allowedActions hides it from the Requester, from an IT Staff role that is not the worker, and on other statuses", () => {
-        expect(allowedActions(waiting, ["requester"])).not.toContain("close_without_response");
-        expect(allowedActions(waiting, "requester")).not.toContain("close_without_response");
-        expect(allowedActions(waiting, "it_staff")).not.toContain("close_without_response");
-        expect(allowedActions({ status: "in_progress", assigned: true }, ["worker", "it_admin"])).not.toContain("close_without_response");
-        expect(allowedActions({ status: "resolved", assigned: true }, ["worker", "it_admin"])).not.toContain("close_without_response");
+    test("allowedActions hides it from the Requester, from an IT Staff who is not the assignee, and on other statuses", () => {
+        expect(allowedActions(waiting, REQUESTER)).not.toContain("close_without_response");
+        expect(allowedActions(waiting, STAFF_NOT_ASSIGNEE)).not.toContain("close_without_response");
+        expect(allowedActions({ status: "in_progress", assigned: true }, BOTH)).not.toContain("close_without_response");
+        expect(allowedActions({ status: "resolved", assigned: true }, BOTH)).not.toContain("close_without_response");
     });
 });
 
