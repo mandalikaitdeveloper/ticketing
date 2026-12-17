@@ -51,6 +51,47 @@ async function chooseNina() {
     fireEvent.click(await screen.findByRole("option", { name: /Nina \(2 tiket terbuka\)/ }));
 }
 
+/** The submit button is disabled until the staff options load; click it once it is enabled. */
+async function submitWhenReady(name: string) {
+    const button = await screen.findByRole("button", { name });
+    await waitFor(() => expect(button).toHaveProperty("disabled", false));
+    fireEvent.click(button);
+}
+
+// QA r2 N5: an empty submit of "Tugaskan" showed only "Prioritas wajib dipilih". The staff rule was an object-level
+// refine (Zod 4 skips it when a field has a type error), and the target was checked in `submit`, after the schema passed.
+describe("assignment form: every required field shows its message on submit (N5)", () => {
+    it("assign: an empty submit names Prioritas, Staf IT, Tanggal Target, and Jam Target, and sends nothing", async () => {
+        setup("assign", makeTicket({ priority: null, assignee: null, target_at: null, allowed_actions: ["assign"] }));
+        await submitWhenReady("Tugaskan");
+        expect(await screen.findByText("Prioritas wajib dipilih")).toBeTruthy();
+        expect(screen.getByText("Staf IT wajib dipilih")).toBeTruthy();
+        expect(screen.getByText("Tanggal target wajib diisi")).toBeTruthy();
+        expect(screen.getByText("Jam target wajib diisi")).toBeTruthy();
+        expect(service.assign).not.toHaveBeenCalled();
+    });
+
+    it("assign: each message sits under its own field", async () => {
+        setup("assign", makeTicket({ priority: null, assignee: null, target_at: null, allowed_actions: ["assign"] }));
+        const staff = await screen.findByRole("combobox", { name: /Staf IT/ });
+        await submitWhenReady("Tugaskan");
+        const own =(message: string, field: HTMLElement) =>
+            screen.getByText(message).closest("div.w-full, div.flex-col")?.contains(field) ?? false;
+        expect(await screen.findByText("Staf IT wajib dipilih")).toBeTruthy();
+        expect(own("Staf IT wajib dipilih", staff)).toBe(true);
+        expect(own("Jam target wajib diisi", screen.getByRole("textbox", { name: /Jam Target/ }))).toBe(true);
+    });
+
+    it("reassign: a missing staff shows its message, and no target message because the target is optional there", async () => {
+        setup("reassign", makeTicket({ priority: "high", assignee: { id: previousStaffId, name: "Adi" }, target_at: target, allowed_actions: ["reassign", "change_target"] }));
+        await submitWhenReady("Alihkan");
+        expect(await screen.findByText("Staf IT wajib dipilih")).toBeTruthy();
+        expect(screen.queryByText("Tanggal target wajib diisi")).toBeNull();
+        expect(screen.queryByText("Jam target wajib diisi")).toBeNull();
+        expect(service.reassign).not.toHaveBeenCalled();
+    });
+});
+
 describe("assignment form", () => {
     it("uses the API suggestion, permits a manual WIB time and submits the captured version once", async () => {
         vi.mocked(service.targetSuggestion).mockResolvedValueOnce({ priority: "high", hours: 8, suggested_at: target });

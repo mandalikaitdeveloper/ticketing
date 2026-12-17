@@ -6,10 +6,26 @@ import { parseWibTarget } from "@/lib/wib-datetime";
 
 const AssignmentFieldsSchema = RequestTicketAssignSchema.pick({ priority: true, assignee_id: true })
     .partial({ assignee_id: true }).extend({ target_date: z.string(), target_time: z.string() });
-export const assignmentFieldsSchema = (needsStaff: boolean) => AssignmentFieldsSchema.refine(
-    (fields) => !needsStaff || fields.assignee_id !== undefined,
-    { path: ["assignee_id"], message: "Staf IT wajib dipilih" },
-);
+
+/**
+ * Form fields of the assign, reassign, and priority dialogs. Each required field has its own rule, so an empty submit
+ * shows every message at once (QA r2 N5). A rule on the whole object does not do that: Zod 4 skips an object-level
+ * refine when a field already has a type error, so the message of a field that was checked there never showed.
+ * `requiresTarget` is true for "Tugaskan": the date and the time of the target are both required there.
+ */
+export const assignmentFieldsSchema = (
+    { needsStaff, requiresTarget }: { needsStaff: boolean; requiresTarget: boolean },
+): z.ZodType<AssignmentFields, AssignmentFields> =>
+    z.object({
+        priority: RequestTicketAssignSchema.shape.priority,
+        assignee_id: needsStaff ? RequestTicketAssignSchema.shape.assignee_id : RequestTicketAssignSchema.shape.assignee_id.optional(),
+        target_date: requiresTarget
+            ? z.string({ message: "Tanggal target wajib diisi" }).min(1, "Tanggal target wajib diisi")
+            : z.string(),
+        target_time: requiresTarget
+            ? z.string({ message: "Jam target wajib diisi" }).min(1, "Jam target wajib diisi")
+            : z.string(),
+    });
 export const RejectFieldsSchema = RequestTicketRejectSchema.pick({ reason: true });
 export const ChangeTypeFieldsSchema = RequestTicketChangeTypeSchema.pick({ type: true, category_id: true });
 

@@ -39,7 +39,7 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
     const initial = toWibFields(ticket.target_at);
     const previous = { target_date: initial.date, target_time: initial.time };
     const form = useForm<AssignmentFields>({
-        resolver: zodResolver(assignmentFieldsSchema(needsStaff)),
+        resolver: zodResolver(assignmentFieldsSchema({ needsStaff, requiresTarget: action === "assign" })),
         defaultValues: { priority: ticket.priority ?? undefined, ...previous },
     });
     const staff = useStaffOptions(needsStaff);
