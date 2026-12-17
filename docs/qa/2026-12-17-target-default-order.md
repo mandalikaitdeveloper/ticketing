@@ -1,0 +1,61 @@
+# QA: target default order
+
+Date: 2026-12-17 · Branch: `feature/target-default-order` · Plan: [2026-12-17-target-default-order](../plans/2026-12-17-target-default-order.md)
+Modules: [ticket/assignment](../modules/ticket/assignment/README.md)
+Head commit: `1bdb462` (code); the report commit follows · Team mode: team · QA holder: Mikael
+Result: PENDING (the user signs) · Sign-off: pending
+
+## Environment
+
+- API: `app.request()` route tests, no network port · Web: not in scope · Database: `ticketing_tgt_be_test`, `REDIS_DB` 8 (never the production database)
+- Accounts per role: IT Admin `admin`, `is_system` account `z`, Requester `rina`, IT Staff `staff`, key-only `reader` and `manager` (session fixtures, no password)
+- Tools: `bun test --serial` (API), `bun test` (shared)
+
+## Black box
+
+Each case is a route test through `app.request()`.
+
+| ID | AC | Type | Steps | Expected | Actual | Result | Evidence |
+|---|---|---|---|---|---|---|---|
+| BB1 | AC72 | negative | PUT 100, 48, 24 as IT Admin | 422, a message on `high_hours` and one on `medium_hours`, rows stay 8, 24, 48, no activity row | as expected | PASS | `target-default.route.test.ts` → "AC72: 422 with a detail on high_hours ..." |
+| BB2 | AC73 | negative | PUT 30, 24, 48 and PUT 8, 60, 48 | 422, only the broken pair is named, rows unchanged | as expected | PASS | route test → "AC73: 422 for %s ..." (2 cases) |
+| BB3 | AC74 | boundary | PUT 24, 24, 24 | 200, rows stored | as expected | PASS | route test → "AC74: equal values are accepted" |
+| BB4 | AC75 | main, permission | PUT 6, 24, 720; PUT a broken order without a token and as Requester | 200; 401; 403 (not 422) | as expected | PASS | route test → "AC75: ..." |
+| BB5 | AC76 | data | Rows hold 100, 48, 24 (direct write); GET; PUT the same; PUT 8, 24, 48 | GET 200 with the stored values; 422; 200 and the valid rows | as expected | PASS | route test → "AC76: ..." |
+| BB6 | AC29 | boundary | PUT 1, 720, 720 | 200 (limits 1 and 720 still pass) | as expected | PASS | route test → "AC29: 1 and 720 hours are accepted" |
+| BB7 | AC29 | negative | PUT 0, 721, 1.5, -1, "8", a missing key, an extra key | 422, rows unchanged | as expected | PASS | route test → the 422 table (7 cases) |
+
+## White box
+
+| ID | BR / AC | Code location | Path or branch | Test that proves it | Result | Note |
+|---|---|---|---|---|---|---|
+| WB1 | BR24 | `packages/shared/src/ticket/target-default/target-default.schema.ts` `superRefine`, high vs medium | `high > medium` adds an issue on `high_hours`; `high <= medium` adds none | schema test → "AC72", "AC73", "AC74" | PASS | |
+| WB2 | BR24 | same file, medium vs low | `medium > low` adds an issue on `medium_hours`; equal adds none | schema test → "AC72", "AC73", "AC74" | PASS | |
+| WB3 | BR24, A12 | same file, `valid(...)` guard | a pair with an out-of-range, fractional, or non-number value gets no order issue (Zod 4 runs `superRefine` after a field error) | schema test → "refuses 0, 721, a fraction, text, and null", "a range error on one field gives no order message" | PASS | Found in the first GREEN run: the guard was missing and duplicate issues showed |
+| WB4 | BR24 | `target-default.route.ts` `validate("json", RequestTargetDefaultSchema)` | the route validator runs the schema before the service. The service has no second path | route tests BB1 to BB5 | PASS | No service change: the PUT carries all three values |
+| WB5 | A14 | `target-default.service.ts` `getTargetDefaults`, `ticket.service.ts:406` | GET returns stored values with no order check; the proposal reads one priority by `findUnique` | route test "AC76" | PASS | No data migration |
+
+## Security review
+
+The change adds a validation rule on an existing endpoint. It adds no route, no permission key, no query, and no new input field.
+`bun run check:security` on the branch: PASS, 7 changed files, 0 security scopes. No evidence file is required.
+
+| Track | Evidence file | High/medium open | Result |
+|---|---|---|---|
+| be | none (0 security scopes) | 0 | PASS |
+
+CODE review (another model family): `codex:gpt-6-luna` effort medium, see the review records `docs/reviews/2026-12-17-target-default-order-*.md`.
+
+## Findings
+
+| ID | Severity | Found in | Description | Owner position | Status |
+|---|---|---|---|---|---|
+| Q1 | low | WB3 | The first version of the order check ran on a field that already failed its range check and added a second issue on that field | BE | fixed before the first commit of the schema |
+
+## Sign-off
+
+- [x] Every BB and WB row is PASS.
+- [x] No high or medium finding is open.
+- [x] No password, token, cookie, or reset link appears in the evidence.
+
+QA sign-off: pending (the user signs).
