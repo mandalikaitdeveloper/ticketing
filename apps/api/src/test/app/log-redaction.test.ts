@@ -59,6 +59,31 @@ describe("the log of the whole app: the key match is case-insensitive (Q3)", () 
         expectNoMarker();
     });
 
+    test("a semicolon as the pair separator hides no value (QA self-check F1)", async () => {
+        await app.request(`${CALLBACK}?x=1;code=${MARKERS[0]};state=${MARKERS[1]}&session_state=${MARKERS[2]}`);
+
+        expectNoMarker();
+    });
+
+    test("a semicolon pair is redacted and the other pairs stay readable in the http lines", async () => {
+        await app.request(`${CALLBACK}?x=1;code=${MARKERS[0]}&iss=https://erp.example`);
+
+        const messages = httpMessages().join("\n");
+        expect(messages).toContain("x=1;code=[REDACTED]");
+        expect(messages).toContain("iss=https://erp.example");
+    });
+
+    test.each([
+        ["code[]", "state[]", "session_state[]"],
+        ["CODE[]", "State[]", "SESSION_STATE[]"],
+        ["code%5B%5D", "state%5b%5d", "session_state%5B%5D"],
+        ["code[0]", "state[a]", "session_state[][]"],
+    ])("a bracket key (%s) hides no value (QA self-check F1)", async (code, state, session) => {
+        await app.request(`${CALLBACK}?${code}=${MARKERS[0]}&${state}=${MARKERS[1]}&${session}=${MARKERS[2]}`);
+
+        expectNoMarker();
+    });
+
     test("a repeated key is redacted at each occurrence", async () => {
         await app.request(`${CALLBACK}?code=${MARKERS[0]}&code=${MARKERS[1]}&state=${MARKERS[2]}`);
 
