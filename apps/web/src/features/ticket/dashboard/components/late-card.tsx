@@ -22,7 +22,7 @@ export function LateTile({ query }: { query: LateQuery }) {
 
 export function LateList({ query }: { query: LateQuery }) {
     return (
-        <CardShell label="Lewat Target" query={query}>
+        <CardShell label="Lewat Target" query={query} className="lg:col-span-2">
             {(data) => (
                 <>
                     <div className="flex items-baseline justify-between gap-2">

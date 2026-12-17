@@ -71,6 +71,13 @@ describe("Dasbor IT page", () => {
         expect(link.querySelector("b")).toBeNull();
     });
 
+    it("gives the late list two thirds of the wide row (ui.md layout)", () => {
+        arrange();
+        render(<DashboardPage />);
+        expect(screen.getByRole("region", { name: "Lewat Target" }).className).toContain("lg:col-span-2");
+        expect(screen.getByRole("region", { name: "Beban Kerja Staf" }).className).not.toContain("lg:col-span-2");
+    });
+
     it("shows the empty late text (AC8)", () => {
         arrange({ late: ok({ count: 0, items: [], generated_at }) });
         render(<DashboardPage />);
