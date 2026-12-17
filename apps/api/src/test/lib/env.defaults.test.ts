@@ -111,6 +111,15 @@ describe("env defaults", () => {
         expect(JSON.parse(out)).toEqual({ db: 7, prefix: "ticketing" });
     });
 
+    test(".env.example warns that a production host must set NODE_ENV=production (QA Q3, auth BR11)", () => {
+        const lines = readFileSync(examplePath, "utf8").split("\n");
+        const at = lines.indexOf("NODE_ENV=development");
+
+        expect(at).toBeGreaterThan(0);
+        // The comment is the two lines above the value.
+        expect(lines.slice(at - 2, at).join("\n")).toContain("NODE_ENV=production");
+    });
+
     test(".env.example uses the same values", () => {
         const example = readFileSync(examplePath, "utf8");
 

@@ -60,6 +60,11 @@ The plan IDs are the source; this table keeps the rules of this module.
 | BR12 | The IP rate limit on `GET /api/auth/sso/login` and `GET /api/auth/sso/callback` answers a browser navigation, not an API call: a 429 becomes a 302 to `${WEB_APP_URL}/auth/sso-error` with no `reason` (the page shows its generic text) and keeps the `Retry-After` header. `POST /api/auth/sso/backchannel-logout` is server-to-server and keeps the JSON 429 | `docs/prd/frm-it-03-rev01.md` section 3.4 gap C8 (user choice, 2026-12-17: no new `reason`, no contract change); S15 | route | implemented |
 | BR11 | The API and the worker refuse to start when `NODE_ENV` is not set. No default exists, so a server never runs as `development` by mistake. `development` turns off the origin guard and accepts any CORS origin with credentials | OWASP CSRF Prevention Cheat Sheet (Origin check); ASVS 5.0 V3.5; `docs/prd/frm-it-03-rev01.md` section 2 item 7 (user, 2026-12-17) | config | implemented |
 
+Deploy note (BR11): a production host must set `NODE_ENV=production`. The repo has no deploy document, so this line is the
+only place that states it. `apps/api/.env.example` sets `NODE_ENV=development` for local work. A host that copies the template
+unchanged starts without error, with the origin guard off and CORS open to any origin with credentials. The start also needs
+`DEPLOYMENT_STAGE=production` and `https` URLs (`flow.md` → Configuration).
+
 ## Acceptance criteria
 
 The plan ACs are the source. Screen per AC:
