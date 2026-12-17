@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { usePermissions } from "@/features/auth/use.permissions";
@@ -29,7 +29,24 @@ export function useCalendarItStaff() {
     return { staff: query.data?.items, isLoading: query.isLoading };
 }
 
-const ROUTE_ID = "/(application)/it-calendar/";
+const PHONE_QUERY = "(max-width: 767px)";
+
+function subscribePhone(onChange: () => void): () => void {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => undefined;
+    const media = window.matchMedia(PHONE_QUERY);
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+}
+
+const readPhone = (): boolean =>
+    typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(PHONE_QUERY).matches;
+
+/** True below `md` (768 px): the screen shows the week agenda and hides the view switch (Q10, DS-L07). */
+export function useIsPhone(): boolean {
+    return useSyncExternalStore(subscribePhone, readPhone, () => false);
+}
+
+const ROUTE_ID ="/(application)/it-calendar/";
 const ROUTE_PATH = "/it-calendar/";
 
 /** URL state of the screen (FD04): the validated search, the filter access of the keys, and the writers. */

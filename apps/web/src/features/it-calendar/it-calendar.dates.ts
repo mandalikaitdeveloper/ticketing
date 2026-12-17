@@ -48,3 +48,36 @@ export const todayJakarta = (now: Date = new Date()): string => fromUtc(now.getT
 
 /** Whole days from `from` to `to`; negative when `to` is earlier. */
 export const daysBetween = (from: string, to: string): number => Math.round((toUtc(to) - toUtc(from)) / DAY_MS);
+
+export const weekdayLabels = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"] as const;
+const WEEKDAY_NAMES = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"] as const;
+const MONTH_NAMES = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"] as const;
+const MONTH_SHORT = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"] as const;
+
+const parts = (value: string) => ({ year: Number(value.slice(0, 4)), month: Number(value.slice(5, 7)) - 1, day: Number(value.slice(8, 10)) });
+
+/** "11 Jan 2027", "11–15 Jan 2027", "30 Jan – 2 Feb 2027", or "30 Des 2026 – 2 Jan 2027". */
+export function formatDateRange(start: string, end: string): string {
+    const a = parts(start);
+    const b = parts(end);
+    if (start === end) return `${a.day} ${MONTH_SHORT[a.month]} ${a.year}`;
+    if (a.year === b.year && a.month === b.month) return `${a.day}–${b.day} ${MONTH_SHORT[a.month]} ${a.year}`;
+    if (a.year === b.year) return `${a.day} ${MONTH_SHORT[a.month]} – ${b.day} ${MONTH_SHORT[b.month]} ${b.year}`;
+    return `${a.day} ${MONTH_SHORT[a.month]} ${a.year} – ${b.day} ${MONTH_SHORT[b.month]} ${b.year}`;
+}
+
+/** The period label: "Januari 2027" for a month, the Monday-to-Sunday range for a week. */
+export function formatPeriod(view: CalendarViewDTO, date: string): string {
+    if (view === "month") {
+        const { year, month } = parts(date);
+        return `${MONTH_NAMES[month]} ${year}`;
+    }
+    const { from, to } = calendarWindow("week", date);
+    return formatDateRange(from, to);
+}
+
+/** "Senin, 11 Januari 2027". */
+export function formatDayTitle(value: string): string {
+    const { year, month, day } = parts(value);
+    return `${WEEKDAY_NAMES[new Date(toUtc(value)).getUTCDay()]}, ${day} ${MONTH_NAMES[month]} ${year}`;
+}
