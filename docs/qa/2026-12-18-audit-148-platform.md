@@ -3,7 +3,7 @@
 Date: 2026-12-18 · Branch: `bugfix/audit-148-platform` · Plan: [2026-12-18-audit-148-platform](../plans/2026-12-18-audit-148-platform.md)
 Modules: [auth](../modules/auth/README.md)
 Head commit: `c325fa5` (last code commit; only docs commits follow it) · Team mode: team · QA holder: Mikael Aditya N (delegated to the orchestrator)
-Result: PASS · Sign-off: pending (delegated to the orchestrator)
+Result: PASS · Sign-off: Mikael Aditya N, 2026-12-18 (delegated: the user authorized the orchestrator on 2026-12-18 to finish and merge all Ticketing work without confirmation; QA final review APPROVED on `17b4536`)
 
 ## Environment
 
@@ -78,4 +78,4 @@ A11 parts for `notification.service` and `holiday.service`, G07, G11, T05, T07, 
 - [x] No high or medium finding is open.
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
-QA sign-off: pending (delegated to the orchestrator).
+QA sign-off: Mikael Aditya N, 2026-12-18 (delegated: the user authorized the orchestrator on 2026-12-18 to finish and merge all Ticketing work without confirmation; QA final review APPROVED on `17b4536`)
