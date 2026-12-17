@@ -157,14 +157,18 @@ type AttachmentOverrides = {
     size?: number;
     deleted?: boolean;
     objectKey?: string;
+    /** The uploader (BR31). Default: the sender of the reply, or the requester of the ticket for a create file. */
+    uploaderId?: string;
 };
 
 /** A file row written straight through Prisma. `replyId` null (the default) is a file of the create request (S3 data.md). */
-export function insertAttachment(ticket: Ticket, overrides: AttachmentOverrides = {}): Promise<TicketAttachment> {
+export async function insertAttachment(ticket: Ticket, overrides: AttachmentOverrides = {}): Promise<TicketAttachment> {
     const kind = overrides.kind ?? "png";
     const deleted = overrides.deleted ?? false;
+    const reply = overrides.replyId ? await prisma.ticketReply.findUniqueOrThrow({ where: { id: overrides.replyId }, select: { sender_id: true } }) : null;
     return prisma.ticketAttachment.create({
         data: {
+            uploader_id: overrides.uploaderId ?? reply?.sender_id ?? ticket.requester_id,
             ticket_number: ticket.number,
             reply_id: overrides.replyId ?? null,
             position: overrides.position ?? 1,

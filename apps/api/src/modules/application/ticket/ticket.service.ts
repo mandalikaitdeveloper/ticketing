@@ -925,7 +925,7 @@ export async function createTicket(sub: string, body: RequestTicketCreateDTO, fi
                 type: "ticket_created", ticket_number: ticket.number, version: ticket.version, actor_id: person.id, actor_role: "requester",
                 requester_id: person.id, assignee_id: null,
             });
-            if (stored.length > 0) await tx.ticketAttachment.createMany({ data: attachmentRows(ticket.number, null, stored) });
+            if (stored.length > 0) await tx.ticketAttachment.createMany({ data: attachmentRows(ticket.number, null, person.id, stored) });
             // One read after the writes, so the answer lists the files of this request (D09).
             return tx.ticket.findUniqueOrThrow({ where: { number: ticket.number }, select: DETAIL_SELECT });
         }, TX_OPTIONS);

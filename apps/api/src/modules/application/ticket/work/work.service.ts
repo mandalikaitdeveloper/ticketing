@@ -389,7 +389,7 @@ async function postTextAction(
                 },
                 select: { id: true },
             });
-            if (uploaded.length > 0) await tx.ticketAttachment.createMany({ data: attachmentRows(number, created.id, uploaded) });
+            if (uploaded.length > 0) await tx.ticketAttachment.createMany({ data: attachmentRows(number, created.id, person.id, uploaded) });
 
             // `first_responded_at` is set by the first IT entry only. The row is locked, so a read and a write cannot race (flow.md → Write shape).
             const firstResponse = current.first_responded_at ?? now;
