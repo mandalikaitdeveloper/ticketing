@@ -7,7 +7,7 @@ Modules: `apps/web` (dependency pin only)
 
 - Problem: `bun audit` reports 1 critical advisory and 2 moderate advisories (output: `/tmp/par/vite/audit-before.txt`).
 - Critical: Vite dev server remote code execution, GHSA-p4f5-76q4-ffq7, range `>=8.3.0 <8.3.7`. The lock holds `vite@8.3.5`, used by `@ticketing/web` and by its plugins (`@tailwindcss/vite`, `@tanstack/*`, `@vitejs/plugin-react`, `vitest`).
-- Moderate: `minimatch@10.2.6` through `archunit` and `ts-morph` in `@ticketing/api` (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). Both fixes need `minimatch` 11. That crosses a major version. L162 forbids an override across a major without a dependent check. This job does not change it.
+- Moderate: `minimatch@10.2.6` through `archunit` and `ts-morph`, dev dependencies of `@ticketing/api` and `@ticketing/web` (`bun audit` prints the `@ticketing/api` path) (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). Both fixes need `minimatch` 11. That crosses a major version. L162 forbids an override across a major without a dependent check. This job does not change it.
 - Pin style: `apps/web/package.json` pins `vite` with a caret (`^8.3.5`). Keep the caret and raise the floor to `^8.3.7`, the first fixed version. `@vitejs/plugin-react` (`6.2.1`) and `vitest` (`5.1.0`) stay as they are.
 - Stop rule: if no patch inside 8.x works or the build breaks, stop with Outcome: checkpoint.
 
@@ -42,5 +42,5 @@ Modules: `apps/web` (dependency pin only)
 
 Change: `apps/web/package.json` `vite` `^8.3.5` → `^8.3.7`; `bun.lock` resolves `vite@8.4.4`, same major.
 Result: GHSA-p4f5-76q4-ffq7 (critical) is closed. `bun audit` shows 2 moderate advisories.
-Remaining: `minimatch@10.2.6` (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) comes from `archunit` and `ts-morph` in `apps/api`, dev tooling only. The fix needs `minimatch` 11, a major bump. L162 requires a dependent range check first. A separate job owns it.
+Remaining: `minimatch@10.2.6` (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4) comes from `archunit` and `ts-morph`, dev tooling in `apps/api` and `apps/web`. The fix needs `minimatch` 11, a major bump. L162 requires a dependent range check first. A separate job owns it.
 Security: dependency bump only; no source, route, token, redirect, or env change.
