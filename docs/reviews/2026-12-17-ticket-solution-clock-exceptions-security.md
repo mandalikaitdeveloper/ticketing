@@ -73,7 +73,7 @@ Checklist walk on the final diff:
 
 ## Scan
 
-`bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` (base `eae88bf`, run on `b40929f`, after CODE review r1 and r2; the file count grew by the review records, not by source):
+`bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` (base `3ff6b46`, run on `7223509`, after CODE review r1 and r2 and the merge of main; the file count grew by the review records, not by source):
 
 ```
 security-quality: PASS (20 changed files, 1 security scope(s))
