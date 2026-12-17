@@ -51,7 +51,7 @@ Why two action endpoints and not `is_active` in the PATCH: deactivate has its ow
 | 409 | `CATEGORY_LIMIT_REACHED` | an add when 100 categories exist (BR8, AC17) | planned |
 | 409 | `CATEGORY_LAST_ACTIVE` | a deactivate of the last active category (BR6, AC13, AC14) | planned |
 | 413 | `PAYLOAD_TOO_LARGE` | a body over 32 KiB on POST or PATCH (S06) | planned |
-| 422 | `VALIDATION_ERROR` | a field fails the schema, an unknown key, an empty PATCH, a malformed id | planned |
+| 422 | `VALIDATION_ERROR` | a field fails the schema (a control character in `name`, L202), an unknown key, an empty PATCH, a malformed id | planned |
 | 429 | `TOO_MANY_REQUESTS` | the global limiter | implemented |
 
 ## Rate limit

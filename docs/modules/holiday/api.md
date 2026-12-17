@@ -57,7 +57,7 @@ Not in S8: a holiday read for the IT Staff or the Requester (S11 calendar), an i
 | 404 | `HOLIDAY_NOT_FOUND` | a rename or delete of a date that is not a holiday | planned |
 | 409 | `HOLIDAY_DATE_TAKEN` | an add names one or more dates that are holidays already. `details.dates` lists every such date, earliest first (BR4, AC7, AC8) | planned |
 | 413 | `PAYLOAD_TOO_LARGE` | a body over 32 KiB on POST or PATCH (S06) | planned |
-| 422 | `VALIDATION_ERROR` | a field fails the schema, an unknown key, a range over 14 dates, an end before the start, a date or a year outside the window. The detail names the field | planned |
+| 422 | `VALIDATION_ERROR` | a field fails the schema (a control character in `name`, L202), an unknown key, a range over 14 dates, an end before the start, a date or a year outside the window. The detail names the field | planned |
 | 429 | `TOO_MANY_REQUESTS` | the global limiter | implemented |
 
 ## Rate limit
