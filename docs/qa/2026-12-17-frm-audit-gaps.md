@@ -2,10 +2,10 @@
 
 Date: 2026-12-17 · Branch: `bugfix/frm-audit-gaps` (merged, PR #130) · Plan: [2026-12-17-frm-audit-gaps](../plans/2026-12-17-frm-audit-gaps.md)
 Modules: [ticket/automation](../modules/ticket/automation/README.md), [ticket/reply](../modules/ticket/reply/README.md), [auth](../modules/auth/README.md), [it-calendar](../modules/it-calendar/README.md)
-Head commit: `5798b1f` (merge of PR #130 into `main`; PR head `71c8369`) · Team mode: team · QA holder: Ragel Listiyono
-Result: FAIL (DRAFT, one medium finding open: Q1) · Sign-off: pending
+Head commit: `5798b1f` (merge of PR #130 into `main`; PR head `71c8369`) · Re-test commit: `15f8245` (`origin/main`, holds the fix of PR #136) · Team mode: team · QA holder: Ragel Listiyono
+Result: PASS · Sign-off: Ragel Listiyono, 2026-12-17
 
-> DRAFT. The QA holder has not signed this report. PR #130 was merged before this report existed (Q6).
+> First run on `5798b1f`: FAIL (Q1, medium). Re-test on `15f8245` after PR #136 (`bugfix/sso-callback-log-redaction`): PASS. See "Re-test on `15f8245`". PR #130 was merged before this report existed (Q6).
 
 ## Environment
 
@@ -84,12 +84,12 @@ Each request carried marker values in `code`, `state`, and `session_state`. The 
 
 | ID | AC | Type | Steps | Expected | Actual | Result | Evidence |
 |---|---|---|---|---|---|---|---|
-| BB32 | AC6 | main | `GET /api/auth/sso/callback?code=…&state=…&session_state=…&iss=https://erp.example` on A; read the `requestLogger` line | `[REDACTED]` for the three values; path and status present | `"query": {"code":"[REDACTED]","state":"[REDACTED]","session_state":"[REDACTED]","iss":"https://erp.example"}`, path `/api/auth/sso/callback`, status 302 | PASS | log excerpt |
-| BB33 | AC6 | negative | The same callback 40 times (rate limit) and with a 3,000-character `code` | The 429 and 400 lines are redacted too | 16 × 429 and 1 × 400 at level `warn`, each with `[REDACTED]` | PASS | log excerpt |
+| BB32 | AC6 | main | `GET /api/auth/sso/callback?code=…&state=…&session_state=…&iss=https://erp.example` on A; read the `requestLogger` line | `[REDACTED]` for the three values; path and status present | `"query": {"code":"[REDACTED]","state":"[REDACTED]","session_state":"[REDACTED]","iss":"https://erp.example"}`, path `/api/auth/sso/callback`, status 302 | PASS | log excerpt. Re-test on `15f8245`: PASS, the same line, and the `<--` line shows `code=[REDACTED]&state=[REDACTED]&session_state=[REDACTED]&iss=https://erp.example` |
+| BB33 | AC6 | negative | The same callback 40 times (rate limit) and with a 3,000-character `code` | The 429 and 400 lines are redacted too | 16 × 429 and 1 × 400 at level `warn`, each with `[REDACTED]` | PASS | log excerpt (first run on `5798b1f`). Re-test on `15f8245`: the 400 line is redacted; the 429 line was not seen again (120 callbacks, all 302) and is not re-verified |
 | BB34 | AC6 | boundary | `GET /api/app/it-calendar/entries?from=…&to=…` | Other query values stay readable | `from` and `to` are in the log | PASS | log excerpt |
 | BB35 | AC6 | main | Server with `LOG_LEVEL=info` (the default): 40 callbacks plus the long `code` | No marker in the whole log | 0 marker lines; 41 redacted `warn` lines | PASS | log search |
-| BB36 | AC6, BR10 | negative | Server with `LOG_LEVEL=http`: search the **whole** log after BB32 and BB33 | No marker in any line | **100 lines hold the values in clear text**: `<-- GET /api/auth/sso/callback?code=<marker>&state=<marker>&session_state=<marker>…` and the matching `-->` line, level `http` | **FAIL** | Q1; log excerpt |
-| BB37 | AC6 | boundary | `?CODE=…&State=…&SESSION_STATE=…` (other case) | Not an SSO value (the parameter names are case-sensitive); record the behavior | The `requestLogger` line shows the three values in clear text | PASS (note) | Q3 |
+| BB36 | AC6, BR10 | negative | Server with `LOG_LEVEL=http`: search the **whole** log after BB32 and BB33 | No marker in any line | First run (`5798b1f`): 100 lines held the values in clear text (`<--` and `-->` lines, level `http`). Re-test (`15f8245`): 0 marker lines in 1,965 log lines; 520 callback lines; 647 lines with `[REDACTED]` | PASS (re-test) | Q1 fixed; log search and excerpt in "Re-test on `15f8245`" |
+| BB37 | AC6 | boundary | `?CODE=…&State=…&SESSION_STATE=…` (other case) | Not an SSO value (the parameter names are case-sensitive); record the behavior | First run: the `requestLogger` line showed the three values. Re-test (`15f8245`): `"CODE": "[REDACTED]", "State": "[REDACTED]", "SESSION_STATE": "[REDACTED]"`, and the `<--` line is redacted too | PASS (re-test) | Q3 fixed |
 | BB38 | AC6 | permission | The callback has no session and no permission (S01 exception). Run it with no login cookie and with an unknown login cookie | 302 to `/auth/sso-error?reason=invalid_request`; no session | 302 to that target ×2 | PASS | status and `Location` |
 
 ## White box
@@ -112,7 +112,7 @@ Diff read: `git diff 6fa3c79 5798b1f` (22 files; 7 production files, 5 test file
 | WB12 | BR13, AB3 | `ticket.create.files.service.test.ts:85` | The test changed from a PNG named `virus.pdf` (accepted) to `foto.png` | The spoof case moved to `lib/document-file.test.ts:52` and `reply.post.service.test.ts:213` | PASS | Follows the rule change; not a weaker test (T05) |
 | WB13 | BR13, BR17 | `document-file.ts:62`, `:79-82` | The name is cut to 255 code points before the extension is read | No test for a longer name with a valid extension | PASS (note) | Q2 |
 | WB14 | BR10, AC6 | `apps/api/src/middleware/request.logger.ts:16-19`, `:49` | `redactQuery` on the validated and on the raw query; key in the set → `[REDACTED]`, else the value | `middleware/request.logger.test.ts:67` → "%s logs no code, state, or session_state value" (3 paths); `:77` → "keeps the other query values" | PASS | The message string holds only method, path, status, duration (`:43`) |
-| WB15 | BR10, AC6 | `apps/api/src/app.ts:74` (not in the diff) | `honoLogger((str) => logger.http(str))` writes the path **with the full query** for every request | No test reads the log of the whole app | **FAIL** | Q1. `SENSITIVE_KEY` (`lib/logger.ts:5`) redacts metadata keys, not the message string |
+| WB15 | BR10, AC6 | `apps/api/src/app.ts:74`; `apps/api/src/middleware/request.logger.ts:53` (both at `15f8245`) | First run: `honoLogger((str) => logger.http(str))` wrote the path with the full query. Now: `honoLogger((str) => logger.http(redactQueryInLine(str)))`; `redactQueryInLine` redacts each pair of the query text, key match in any case (`request.logger.ts:19`) | `app/log-redaction.test.ts:23` → "the incoming and the outgoing http lines hold no code, state, or session_state value"; `:42` → "a refused callback (400, too long a code) leaves no value in any line"; `:50` → "CODE, State, and SESSION_STATE are redacted in every line" | PASS (re-test) | Q1 fixed by PR #136. The test reads the log of the whole app |
 | WB16 | BR10 | `modules/auth/sso/sso.service.ts:139-147`, `sso.controller.ts:40-60`, `middleware/error.handler.ts:53-57` (unchanged) | Other log lines of the callback path hold a reason and a fixed detail only | Read by hand; BB32 shows `detail: "login record missing, used, or expired"` | PASS | |
 | WB17 | Error paths | – | The diff adds no `AppError`, no write, no transaction, no lock, no P2002/P2025 path | – | PASS | n/a for this change |
 
@@ -124,7 +124,7 @@ Diff read: `git diff 6fa3c79 5798b1f` (22 files; 7 production files, 5 test file
 | A08 | `lib/document-file.ts` imports `@ticketing/shared` only; `lib/clock.ts` imports `config/env` and `lib/logger` | PASS |
 | S01, S05 | No route, gate, or scope changed (BB12, BB13, BB31) | PASS |
 | S02 | No mutating handler changed | PASS |
-| S03, S26 | Query values redacted in `requestLogger`; the `honoLogger` line still holds them | FAIL (Q1) |
+| S03, S26 | Query values redacted in `requestLogger` and, at `15f8245`, in the `honoLogger` line (`app.ts:74`) | PASS (re-test; FAIL on `5798b1f`, Q1) |
 | S19 | Size limit, magic bytes, extension allowlist, random key | PASS |
 | D04, D09 | No query changed; no `await` in a new loop | PASS |
 | T02 | 5 of the 9 changed reads have a route case under the test clock | PASS (note, Q4) |
@@ -136,7 +136,7 @@ Diff read: `git diff 6fa3c79 5798b1f` (22 files; 7 production files, 5 test file
 
 | Track | Evidence file | High/medium open | Result |
 |---|---|---|---|
-| be | `docs/reviews/2026-12-17-frm-audit-gaps-be-security.md` (`Status: PASS`, one low note F1 accepted) | 1 (Q1, found by QA; the file says "the callback query no longer reaches a log line in clear text") | FAIL |
+| be | `docs/reviews/2026-12-17-frm-audit-gaps-be-security.md` (`Status: PASS`, one low note F1 accepted); fix of Q1: `docs/reviews/2026-12-17-sso-callback-log-redaction-security.md` | 0 (Q1 verified fixed on `15f8245`) | PASS |
 | fe | n/a (`FE=n/a`) | – | – |
 
 DESIGN+PLAN review: `codex:gpt-6-luna`, round 2, verdict APPROVED, records `docs/reviews/2026-12-17-frm-audit-gaps-design-r1.md` and `-design-r2.md`.
@@ -146,33 +146,75 @@ CODE review (another model family): `codex:gpt-6-luna`, round 2, verdict APPROVE
 
 | ID | Severity | Found in | Description | Owner position | Status |
 |---|---|---|---|---|---|
-| Q1 | medium | BB36, WB15 | With `LOG_LEVEL` `http` or more verbose, the request log still holds `code`, `state`, and `session_state` of the SSO callback in clear text. `apps/api/src/app.ts:74` (`honoLogger`) writes `<-- GET /api/auth/sso/callback?code=…` and the `-->` line. `requestLogger` redacts only its own line. With the default `LOG_LEVEL=info` no line holds the values (BB35). BR10 says "never"; the Rev.01 record says C3 is fixed. | BE | open |
-| Q2 | low | BB30, WB13 | A valid file whose name is longer than 255 characters is refused with "bukan PDF, JPG, PNG, atau TXT". BR17 says the name is cut to 255. The cut removes the extension before the check (`document-file.ts:62`, `:79`). Only a crafted request can send such a name. `docs/modules/ticket/reply/data.md:123` ("An empty result becomes `lampiran` …") also no longer matches the upload path. | BE (code), SA (BR17 or AC67 text) | open |
-| Q3 | low | BB37 | `REDACTED_QUERY_KEYS` matches the exact lower-case key (`request.logger.ts:16`, `:19`). `CODE`, `State`, and `SESSION_STATE` stay in clear text. A conforming provider never sends these names. | BE | open |
-| Q4 | low | WB3, WB5 | AC36 has no route case under the test clock for `priority-counts`, `category-counts`, `workload`, and `first-response`. A return to `new Date()` in those four handlers passes the suite. | BE | open |
-| Q5 | low | White box read | Ticket services outside the diff still read the real clock: `ticket/reply/reply.service.ts:97`, `:135` (`deleted_at`); `ticket/notification/notification.service.ts:143`, `:155` (`seen_at`, `read_at`); `ticket/notification/jobs/notification-retention.service.ts:16`; `ticket/attachment-cleanup/attachment-cleanup.service.ts:89`. BR22 says "every now that a ticket service or a ticket job writes or compares". Not in the scope of C1. The module docs or ADR 0021 must name them as exceptions, or a later branch must change them. | ARC | open |
-| Q6 | low (process) | Plan ledger, PR #130 | PR #130 was merged on 2026-12-17 11:48 WIB with no QA report and no T13 ledger row. `branch-finish` §1 and `docs/qa/README.md` require a PASS report before the end stop in team mode on Standard. Needs a lesson (`lessons-learned`). | ARC | open |
+| Q1 | medium | BB36, WB15 | With `LOG_LEVEL` `http` or more verbose, the request log still holds `code`, `state`, and `session_state` of the SSO callback in clear text. `apps/api/src/app.ts:74` (`honoLogger`) writes `<-- GET /api/auth/sso/callback?code=…` and the `-->` line. `requestLogger` redacts only its own line. With the default `LOG_LEVEL=info` no line holds the values (BB35). BR10 says "never"; the Rev.01 record says C3 is fixed. | BE Fixed by PR #136: `app.ts:74` passes each line through `redactQueryInLine`. | Verified Fixed on `15f8245` |
+| Q2 | low | BB30, WB13 | A valid file whose name is longer than 255 characters is refused with "bukan PDF, JPG, PNG, atau TXT". BR17 says the name is cut to 255. The cut removes the extension before the check (`document-file.ts:62`, `:79`). Only a crafted request can send such a name. `docs/modules/ticket/reply/data.md:123` ("An empty result becomes `lampiran` …") also no longer matches the upload path. | BE (code), SA (BR17 or AC67 text) At `15f8245` `baseFileName` cuts with `cutKeepingExtension`; QA did not re-test BB30. | open (low) |
+| Q3 | low | BB37 | `REDACTED_QUERY_KEYS` matches the exact lower-case key (`request.logger.ts:16`, `:19`). `CODE`, `State`, and `SESSION_STATE` stay in clear text. A conforming provider never sends these names. | BE | Verified Fixed on `15f8245` |
+| Q4 | low | WB3, WB5 | AC36 has no route case under the test clock for `priority-counts`, `category-counts`, `workload`, and `first-response`. A return to `new Date()` in those four handlers passes the suite. | BE At `15f8245` `clock-default.offset.test.ts:329`, `:337`, `:356` add route cases for the four reads; they ran in the suite. QA did not review them. | open (low) |
+| Q5 | low | White box read | Ticket services outside the diff still read the real clock: `ticket/reply/reply.service.ts:97`, `:135` (`deleted_at`); `ticket/notification/notification.service.ts:143`, `:155` (`seen_at`, `read_at`); `ticket/notification/jobs/notification-retention.service.ts:16`; `ticket/attachment-cleanup/attachment-cleanup.service.ts:89`. BR22 says "every now that a ticket service or a ticket job writes or compares". Not in the scope of C1. The module docs or ADR 0021 must name them as exceptions, or a later branch must change them. | ARC | open (low) |
+| Q6 | low (process) | Plan ledger, PR #130 | PR #130 was merged on 2026-12-17 11:48 WIB with no QA report and no T13 ledger row. `branch-finish` §1 and `docs/qa/README.md` require a PASS report before the end stop in team mode on Standard. Needs a lesson (`lessons-learned`). | ARC Lesson L182 is in `docs/lessons/README.md` at `15f8245`. | open (low) |
 
-A FAIL goes back to the owner position (`docs/team.md` → Hand-offs). QA changes no code. The fix of Q1 needs a new `bugfix/` branch, because `bugfix/frm-audit-gaps` is merged.
+The first run was a FAIL, so Q1 went back to BE (`docs/team.md` → Hand-offs). QA changed no code. BE fixed Q1 on `bugfix/sso-callback-log-redaction` (PR #136). The open findings are low and do not block PASS (`docs/qa/README.md` → Findings and result).
+
+## Re-test on `15f8245`
+
+Date: 2026-12-17. Commit: `15f8245` (`origin/main`, Merge PR #143). Postgres 16 and Redis 7 in disposable containers, env values of the CI job `backend-integration`. The containers were removed after the run.
+
+| Command | Exit | Output |
+|---|---|---|
+| `bun run check:bun` | 0 | `Bun 1.4.5: sesuai packageManager` |
+| `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/api gate` | 0 | conventions `0 error, 0 warn`; arch `15 pass, 0 fail`; `tsc --noEmit` clean |
+| `bun run --cwd apps/api test` | 0 | `2568 pass, 31 skip, 0 fail`, 2599 tests, 152 files. Only `clock-default.offset.test.ts` holds a skip; its parent test runs it in a child process |
+| `bun scripts/check-parity.ts --strict` | 0 | `enum-parity: 0 error`, `module-parity: 0 error` |
+
+Black box: API on `127.0.0.1:4100`, `LOG_LEVEL=http`, `DEPLOYMENT_STAGE=test`. Requests to `GET /api/auth/sso/callback` with marker values in `code`, `state`, and `session_state`: the full query with and without a login cookie (BB32), 120 callbacks and one 3,000-character `code` (BB33), upper-case names (BB37), a repeated key, `%63ode`, `code[]`, a `;` separator, a `POST`, and a 404 route with the same query. Then a search of the whole log for the markers.
+
+| Measure | Value |
+|---|---|
+| Log lines | 1,965 |
+| Lines that name `sso/callback` | 520 |
+| Lines with `[REDACTED]` | 647 |
+| Lines with a marker | 0 (first run: 100) |
+
+Log excerpt (test markers only):
+
+```text
+[http]: <-- GET /api/auth/sso/callback?code=[REDACTED]&state=[REDACTED]&session_state=[REDACTED]&iss=https://erp.example
+[http]: --> GET /api/auth/sso/callback?code=[REDACTED]&state=[REDACTED] 400 1ms
+[http]: <-- GET /api/auth/sso/callback?CODE=[REDACTED]&State=[REDACTED]&SESSION_STATE=[REDACTED]
+[http]: <-- GET /api/auth/sso/callback?%63ode=[REDACTED]&st%61te=[REDACTED]
+[http]: <-- GET /api/auth/sso/callback?x=1;code=[REDACTED];state=[REDACTED]
+[http]: --> GET /api/app/it-calendar/entries?from=2026-12-17&to=2026-12-17 401 1ms
+```
+
+Not re-verified on `15f8245`:
+
+- BB33, the 429 line: 120 callbacks all got 302, so no 429 line was written. The first run (`5798b1f`) showed 16 redacted 429 lines. The 429 line takes the same `redactQuery` and `redactQueryInLine` path as the 400 line, which is redacted.
+- The other black box cases (BB1–BB31, BB34, BB35, BB38) were not run again. The test suite covers their rules and passes on `15f8245`.
+- A successful SSO code exchange, the web screens, the worker process, and the production log format (JSON to a file).
+- `check:security` on `15f8245` (the fix has its own evidence file; CI ran the scan on PR #136).
 
 ## Self-review (QA)
 
 | Check | Result |
 |---|---|
 | Every changed AC (AC36, AC67, AC6) has a main case, a negative case, a boundary case, and a permission case | yes (BB1–BB38) |
-| Every changed BR (BR22, BR13, BR10) has a white box row with `path:line` and a named test | yes (WB1–WB16); BR10 has one FAIL row |
+| Every changed BR (BR22, BR13, BR10) has a white box row with `path:line` and a named test | yes (WB1–WB16); WB15 (BR10) failed on `5798b1f` and passes on `15f8245` |
 | Every command of the verification table was run in this session on `5798b1f` | yes |
 | The evidence holds no password, token, cookie, or link | yes; the callback values were markers made for this test |
+| Re-test on `15f8245`: gate, test suite, and parity run in this session; BB32, BB33, BB36, BB37 run again | yes; BB33 429 line not seen again (see "Re-test on `15f8245`") |
+| Every BB and WB row is PASS after the re-test; no high or medium finding is open | yes; Q2, Q4, Q5, Q6 stay open at low |
 | Not covered | A successful SSO code exchange; the web screens; the worker process; `test:migration` (no migration changed) |
 
-Proposed plan ledger row (not added; the plan is merged):
+Proposed plan ledger rows (not added; the plan is merged):
 
 `| qa | T13 | Ragel Listiyono + claude:claude-fable-5-2 | 5798b1f | gate; test; parity; check:security; black box BB1–BB38 | 0 (all) | docs/qa/2026-12-17-frm-audit-gaps.md: FAIL, Q1 medium open |`
 
+`| qa re-test | T13 | Ragel Listiyono + claude:claude-fable-5-2 | 15f8245 | gate; test; parity; black box BB32, BB33, BB36, BB37 | 0 (all) | docs/qa/2026-12-17-frm-audit-gaps.md: PASS, Q1 and Q3 verified fixed; sign-off Ragel Listiyono |`
+
 ## Sign-off
 
-- [ ] Every BB and WB row is PASS. (BB36 and WB15 are FAIL.)
-- [ ] No high or medium finding is open. (Q1 is open.)
+- [x] Every BB and WB row is PASS. (BB36 and WB15 failed on `5798b1f` and pass on `15f8245`.)
+- [x] No high or medium finding is open. (Q1 is verified fixed on `15f8245`.)
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
-QA sign-off: pending (Ragel Listiyono). Not signed while Q1 is open.
+QA sign-off: Ragel Listiyono, 2026-12-17.
