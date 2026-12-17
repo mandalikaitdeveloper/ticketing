@@ -27,6 +27,7 @@ let dani: TestPerson;
 let admin: TestPerson;
 let zPerson: TestPerson;
 let assignable: TestPerson;
+let ekaPerson: TestPerson;
 let category: Awaited<ReturnType<typeof seedCategory>>;
 
 const headers = (token?: string) => ({ ...(token ? { Authorization: `Bearer ${token}` } : {}), "Content-Type": "application/json" });
@@ -61,7 +62,7 @@ beforeAll(async () => {
     await make("admin", admin.sub, { permissions: [...PRESET_IT_ADMIN] });
     // The IT Staff and Eka have a person row too: a real session has one after the login (the categories read needs it).
     const staffPerson = await createPerson(PREFIX, "staff", { name: "Staff", keys: staffKeys });
-    const ekaPerson = await createPerson(PREFIX, "eka", { name: "Eka", keys: staffKeys });
+    ekaPerson = await createPerson(PREFIX, "eka", { name: "Eka", keys: staffKeys });
     await make("staff", staffPerson.sub, { permissions: [...PRESET_IT_STAFF] });
     await make("eka", ekaPerson.sub, { permissions: [...new Set([...PRESET_REQUESTER, ...PRESET_IT_STAFF])] });
     await make("z", zPerson.sub, { is_system: true, permissions: [] });
@@ -148,7 +149,11 @@ describe("the gate of the ticket endpoints", () => {
 
     // rbac BR7: the registry has no conflict rule. Eka holds the Requester keys and the IT Staff keys, so the Requester endpoints admit Eka.
     test("AC9: Eka (Requester and IT Staff keys) lists own tickets and creates a ticket: 200 and 201", async () => {
-        expect((await call("GET", "", tokens.eka)).status).toBe(200);
+        const own = await insertTicket(ekaPerson, category, { title: "Own of Eka" });
+        await insertTicket(rina, category, { title: "Of Rina" });
+        const list = await call("GET", "", tokens.eka);
+        expect(list.status).toBe(200);
+        expect((await dataOf(list)).items.map((item: { number: number }) => item.number)).toEqual([own.number]);
         const res = await createAs(tokens.eka)(createBody(category.id));
         expect(res.status).toBe(201);
     });
@@ -197,8 +202,15 @@ describe("the gate of the ticket endpoints", () => {
         },
     );
 
-    test("AC18: a person with no category key gets 403 on the categories read", async () => {
-        expect((await call("GET", "/categories", tokens.norole)).status).toBe(403);
+    // The person has a row, so only the key guard can refuse (L203).
+    test("AC18: a person with a person row and no category key gets 403 naming the key on the categories read", async () => {
+        const noa = await createPerson(PREFIX, "noa", { name: "Noa" });
+        const token = (await createSessionToken({ sub: noa.sub, email: emails("rina"), permissions: [PERMISSIONS.ticketing.ticketReadOwn] })).accessToken;
+
+        const res = await call("GET", "/categories", token);
+
+        expect(res.status).toBe(403);
+        expect(JSON.stringify(await res.json())).toContain("ticketing:category:read");
     });
 
     test.each([["the IT Admin", "admin"], ["Z (is_system, no key)", "z"]] as const)(
