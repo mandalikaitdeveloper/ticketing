@@ -33,14 +33,19 @@ export function CategoryPage() {
     // The server sends `limit`: the web keeps no copy of the number (FA01).
     const limitReached = data !== undefined && items.length >= data.limit;
     const busyId = deactivate.isPending ? deactivate.variables : activate.isPending ? activate.variables : undefined;
+    // `mutateAsync` keeps its identity, the mutation result object does not. With the result object in the deps the columns
+    // were rebuilt on every render, the row buttons were replaced, and the button that opened a dialog was gone when the
+    // dialog closed, so Escape left focus on body (QA r2 keyboard).
+    const deactivateAsync = deactivate.mutateAsync;
+    const activateAsync = activate.mutateAsync;
     const columns = useMemo(
         () => CategoryColumns({
             busyId,
             onEdit: setEditTarget,
-            onDeactivate: (category) => void deactivate.mutateAsync(category.id).catch(() => undefined),
-            onActivate: (category) => void activate.mutateAsync(category.id).catch(() => undefined),
+            onDeactivate: (category) => void deactivateAsync(category.id).catch(() => undefined),
+            onActivate: (category) => void activateAsync(category.id).catch(() => undefined),
         }),
-        [busyId, deactivate, activate],
+        [busyId, deactivateAsync, activateAsync],
     );
 
     return (

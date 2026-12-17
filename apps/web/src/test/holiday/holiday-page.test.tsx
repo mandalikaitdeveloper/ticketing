@@ -159,6 +159,28 @@ describe("HolidayPage accessible text is Indonesian (QA r2)", () => {
 });
 
 describe("HolidayPage dialog focus return", () => {
+    test("Escape on the delete confirmation returns focus to the Hapus button of the row (QA r2 keyboard)", async () => {
+        renderPage();
+        const trigger = await screen.findByRole("button", { name: "Hapus Jumat, 25 Des 2026" });
+        trigger.focus();
+        fireEvent.click(trigger);
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.keyDown(dialog, { key: "Escape" });
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        await waitFor(() => expect(document.activeElement).toBe(trigger));
+    });
+
+    test("Escape on the rename dialog returns focus to the Ubah Nama button of the row", async () => {
+        renderPage();
+        const trigger = await screen.findByRole("button", { name: "Ubah Nama Jumat, 25 Des 2026" });
+        trigger.focus();
+        fireEvent.click(trigger);
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.keyDown(dialog, { key: "Escape" });
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        await waitFor(() => expect(document.activeElement).toBe(trigger));
+    });
+
     test("Escape on the add dialog returns focus to the Tambah Hari Libur button (QA r2)", async () => {
         renderPage();
         const trigger = screen.getByRole("button", { name: /Tambah Hari Libur/ });

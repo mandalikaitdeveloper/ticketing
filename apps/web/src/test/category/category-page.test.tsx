@@ -165,6 +165,17 @@ describe("CategoryPage row actions", () => {
 });
 
 describe("CategoryPage dialog focus return", () => {
+    test("Escape on the Ubah Kategori dialog returns focus to the Ubah button of the row (QA r2 keyboard)", async () => {
+        renderPage();
+        const trigger = await screen.findByRole("button", { name: "Ubah Jaringan" });
+        trigger.focus();
+        fireEvent.click(trigger);
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.keyDown(dialog, { key: "Escape" });
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        await waitFor(() => expect(document.activeElement).toBe(trigger));
+    });
+
     test("Escape on the add dialog returns focus to the Tambah Kategori button (QA r2)", async () => {
         renderPage();
         const trigger = screen.getByRole("button", { name: /Tambah Kategori/ });
