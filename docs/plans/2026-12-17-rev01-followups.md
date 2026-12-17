@@ -101,3 +101,8 @@ The `be` and `fe` tracks share one worktree and run one after the other (BE firs
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| self-review SA | T2 | claude:claude-opus-5-5 | a781edf → 89bb1ef | re-read the delta rows | 0 | BR11/AC7, BR25/AC37, BR31/AC68 each with a negative or boundary case |
+| self-review ARC | T3 | claude:claude-opus-5-5 | 89bb1ef | plan checklist; writer list checked by grep (14 creates, 1 createMany, no raw insert) | 0 | ADR 0021 amendment added |
+| review-DESIGN+PLAN r1 | T3 | codex:gpt-6-luna medium | 89bb1ef | `codex exec -s read-only` | 0 | CHANGES REQUESTED, 2 high, 2 medium, 1 low; 4 accepted, 1 accepted in part (FK hold, evidence `schema.prisma:314,423`); `docs/reviews/2026-12-17-rev01-followups-design-r1.md` |
+| review-DESIGN+PLAN r2 | T3 | codex:gpt-6-luna medium | r1 fixes | `codex exec -s read-only` | 0 | CHANGES REQUESTED, 1 medium (C1 notes vs BR25), fixed in 68066fc |
+| review-DESIGN+PLAN r3 | T3 | codex:gpt-6-luna medium | 68066fc | `codex exec -s read-only` | 0 | APPROVED, 0 findings; `docs/reviews/2026-12-17-rev01-followups-design-r3.md` |
