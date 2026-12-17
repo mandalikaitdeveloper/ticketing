@@ -2,7 +2,7 @@
 
 Date: 2026-12-17 · Branch under test: `feature/ticket-fe` · QA branch: `qa/ticket-fe-report` · Plan: the slice plans [2026-12-16-ticketing-slices](../plans/2026-12-16-ticketing-slices.md) and `docs/plans/2026-12-16-ticket-*.md`, [2026-12-17-team-mikael-fe](../plans/2026-12-17-team-mikael-fe.md)
 Modules: [ticket](../modules/ticket/README.md) (assignment, work, reply, summary, dashboard, automation), [category](../modules/category/README.md), [department](../modules/department/README.md), [holiday](../modules/holiday/README.md), [it-calendar](../modules/it-calendar/README.md), [notification](../modules/notification/README.md), [rbac](../modules/rbac/README.md), [auth](../modules/auth/README.md)
-Head commit: `061e64a` (the browser run r3 and every test citation below use this commit) · Team mode: team · QA holder: Mikael Aditya N (tested with claude:claude-sonnet-5-5)
+Head commit: `fa3124f` (`origin/feature/ticket-fe`; every test citation below was re-checked at this head; the browser runs ran on earlier heads, see Environment) · Team mode: team · QA holder: Mikael Aditya N (tested with claude:claude-sonnet-5-5)
 Result: **FAIL** — two medium findings are open (Q1: the discard dialog has no test; Q2: the rejection reason has no test). See Result. · Sign-off: pending (the user signs)
 
 > The builders of the FE code were other agents. The QA final review of this report goes to codex (see Security review).
@@ -13,7 +13,7 @@ Result: **FAIL** — two medium findings are open (Q1: the discard dialog has no
 
 - Black box: 256 rows. 42 PASS, 190 PARTIAL, 24 GAP.
 - White box: 68 rows. 12 PASS, 52 PARTIAL, 4 GAP.
-- Findings: no high open. Two medium open (Q1, Q2). Low: Q3, R3-1, R3-2, N4, N7, N9 (see Findings).
+- Findings: no high open. Two medium open (Q1, Q2). Low: Q3. Fixed after the last browser run and not re-run in a browser: R4-1 to R4-5 (user decision, see Not covered).
 - Reason for FAIL: the rule is "PASS only if no high or medium is open and every Gap is low-risk". Three Gaps have risk **medium** in the Gaps table: AC57 and AC58 (the discard dialog of the create form is never rendered by a test; Q1, with WB ticket BR32) and AC63 (a rejection reason with markup is never rendered by a test; Q2, with WB ticket/assignment BR20). The other Gaps are low. QA does not write tests (`docs/team.md` → Position boundary). The report goes back to `FE`.
 - PARTIAL means: the cited proof covers part of the AC (or BR), and the Result cell or the Note names the clause that no cited test or case asserts. Often that clause is an API outcome (a status code, a stored row, an order) that the BE tests prove. A row is PASS only when every clause is asserted. A missing central clause is a GAP, not PARTIAL.
 
@@ -22,7 +22,7 @@ Result: **FAIL** — two medium findings are open (Q1: the discard dialog has no
 - API: `http://localhost:4000` (`bun --hot`, dev mode) · Web: `http://localhost:4001` (`vite dev`, not a production build) · Database: `ticketing_qa_e2e` (scratch, Redis DB 11, minio on 9100). Never a production database.
 - Accounts (mock ERP issuer on port 3900, fixed personas, no password): requester-a, requester-b, staff-a, staff-b, admin, system, nokeys, ctrl*.
 - Tools: Orca built-in browser (Chromium), mock OIDC issuer, Vitest 5 (`bun run --cwd apps/web test:logic` and `test:ui`). Raw run reports: r1 `/tmp/qa-e2e/report.md` (50 cases), r2 `/tmp/qa-e2e/report-r2.md` (70 cases), r3 below. Screenshots stay in `/tmp/qa-e2e/shots/` and are not part of the repo.
-- Browser runs: r1 on `f2411c1`, r2 on `9c9480c`, r3 on `061e64a`. r3 re-checked only the items of the table "Run r3". A browser case id in the Black box table has the form `r1-NN` or `r2-NN` (case number in that report) or `r3-<Finding column>` (the row of the table below with that Finding value; `r3-defaults` is row 7, `r3-smoke` is row 8).
+- Browser runs: r1 on `f2411c1`, r2 on `9c9480c`, r3 on `061e64a`, r4 on `367f638` (`/tmp/qa-e2e/report-r4.md`, 12 items). `/tmp/qa-e2e/report-r5.md` did not exist when this report was written; no case is cited from it. r3 re-checked only the items of the table "Run r3". A browser case id in the Black box table has the form `r1-NN`, `r2-NN`, or `r4-<item>` (case number or item in that report) or `r3-<Finding column>` (the row of the table below with that Finding value; `r3-defaults` is row 7, `r3-smoke` is row 8).
 
 ## Run r3 (browser, `061e64a`)
 
@@ -39,6 +39,21 @@ Result: **FAIL** — two medium findings are open (Q1: the discard dialog has no
 | 8 | smoke | requester-a creates TKT-121 in the UI (redirect to `/ticket/121`), admin assigns in the UI (POST `/assign` 200, status Ditugaskan), staff-a "Mulai Proses" (status Diproses). 0 console errors in the three pages. API log has 0 "error" lines | PASS | `r3-smoke-assigned.png`, `r3-smoke-started.png` |
 
 Note on item 8: my first assign attempt showed "Prioritas wajib dipilih" after I clicked the "Sedang" radio by selector. A click by script then worked. I could not reproduce a defect and did not log a finding [Menebak: a stale element ref of mine].
+
+## Run r4 (browser, `367f638`)
+
+Source: `/tmp/qa-e2e/report-r4.md`. The desktop viewport was 1706 px (the pane could not be set to 1280 px); 375 px was set with `viewport --mobile`. The run happened before the fixes `35178e5`, `67d310d`, and `d9c8b2e`.
+
+| Item | Check | Result |
+|---|---|---|
+| 1a, 1b | DS-F06 ticket detail sticky header, desktop and 375 px | FAIL (R4-1, R4-4); fixed in `35178e5`, not re-run |
+| 1c, 1d, 1e | `/ticket/new` and Target Bawaan footers at 375 px and desktop | PASS (a footer gap at 375 px is R4-2) |
+| 2 | R3-1 `/holiday?year=1900` and `99999` | PASS |
+| 3 | R3-2 `/ticket/abc` tab title | PASS |
+| 4a, 4b | Row menu, Esc returns focus (Antrean Saya, Penugasan Tiket) | PASS |
+| 4c | Tooltip after Esc | LOW (R4-3); fixed in `67d310d`, not re-run |
+| 5a | PR #160 empty submit of the create form | PASS |
+| 5b | PR #160 request-info with a control character | FAIL (R4-5); fixed in `d9c8b2e`, not re-run |
 
 ## Scope: which ACs the FE PR proves
 
@@ -147,7 +162,7 @@ Cases from the AC rows. Type: main, negative, boundary, permission, or state (`d
 | BB91 | ticket work AC9 | permission | ticket detail | Given T-8 is assigned to S2, when A1 opens it, then the answer is 200. | `ticket/ticket-route.test.ts` › opens the detail route with the read key %s | — | PARTIAL — Not shown: the 200 answer for T-8 assigned to S2; the route test opens a mocked detail with the read keys. The API outcome is proven by BE tests. |
 | BB92 | ticket work AC10 | main | ticket detail, start confirm | Given T-1 is `new` and assigned to S1 with version 2, when S1 starts it with version 2, then the status is `in_progress`, the version is 3, and the h… | `ticket/work/confirm-dialogs.test.tsx` › asks the question, names the ticket title, sends only the version, and toasts (AC10)<br>`ticket/work/work-detail.test.tsx` › shows 'Mulai Proses' as the primary action of a new assigned ticket, the Antrean Saya link, and opens the start confirm | r1-27, r3-smoke | PARTIAL — Not shown: version 3 and the history row with S1 as actor; the test checks the sent version and a toast, r3-smoke shows only the status. The API outcome is proven by BE tests. |
 | BB93 | ticket work AC16 | main | request info dialog, ticket detail | Given T-2 is `in_progress`, assigned to S1, when S1 requests info with no question or a question of only spaces, then 422 and the status stays. With… | `ticket/work/text-dialogs.test.tsx` › maps a blank text to the field and sends nothing (AC17, AC22)<br>`ticket/work/text-dialogs.test.tsx` › sends the body, the version, one key, and no file, then closes (AC16, AC19, AC21)<br>`ticket/work/work-detail.test.tsx` › tells the Requester about the drop, shows 'Kirim Tanggapan' on the composer, and marks the question (AC16, AC30, AC37) | r1-27 | PARTIAL — Not shown: the 422 answer and the unchanged status for a blank question; the status waiting_requester after send is a fixture, not a result. The API outcome is proven by BE tests. |
-| BB94 | ticket work AC17 | boundary | request info dialog | Given S1 sends a question of 2000 characters, then 200. With 2001 characters, then 422. | `ticket/work/work-form.schema.test.ts` › refuses a blank text and a text over 2000 characters with the shared message (AC17, AC22)<br>`ticket/work/work-form.schema.test.ts` › trims the text and accepts 1 and 2000 characters (AC16, AC17, AC22) | — | PARTIAL — Not shown: the 200 for 2000 and the 422 for 2001 characters; the tests check the schema only. The API outcome is proven by BE tests. |
+| BB94 | ticket work AC17 | boundary | request info dialog | Given S1 sends a question of 2000 characters, then 200. With 2001 characters, then 422. | `ticket/work/work-form.schema.test.ts` › names the field ${word} in every message, never the reply label (QA r4)<br>`ticket/work/work-form.schema.test.ts` › trims the text and accepts 1 and 2000 characters (AC16, AC17, AC22) | — | PARTIAL — Not shown: the 200 for 2000 and the 422 for 2001 characters; the tests check the schema only. The API outcome is proven by BE tests. |
 | BB95 | ticket work AC19 | main | resolve dialog, ticket detail | Given T-2 is `in_progress`, when S1 resolves it with no solution, then 422. With the solution "Driver printer dipasang ulang", then the status is `re… | `ticket/work/text-dialogs.test.tsx` › maps a blank text to the field and sends nothing (AC17, AC22)<br>`ticket/work/work-detail.test.tsx` › shows 'Masih Bermasalah' and the Solusi block, and opens the still broken dialog | r1-29 | PARTIAL — Not shown: the 422 answer for no solution, and that the solution shows above the description; the Solusi heading is asserted, not its position. The API outcome is proven by BE tests. |
 | BB96 | ticket work AC21 | main | still broken dialog, ticket detail | Given Rina's T-4 is `resolved`, when Rina chooses "Masih bermasalah" with the explanation "Printer masih tidak mencetak", then the status is `in_prog… | `ticket/work/text-dialogs.test.tsx` › sends the body, the version, one key, and no file, then closes (AC16, AC19, AC21)<br>`ticket/work/work-detail.test.tsx` › shows 'Masih Bermasalah' and the Solusi block, and opens the still broken dialog<br>`ticket/work/work-actions.test.ts` › shows 'Masih Bermasalah' to the Requester by the reopen key (AC21) | r1-30 | PARTIAL — Not shown: status in_progress, assignee still S1, and empty time of resolve after Masih Bermasalah; tests check the sent body and the button. The API outcome is proven by BE tests. |
 | BB97 | ticket work AC22 | negative | still broken dialog | Given T-4 of AC21, when Rina sends no explanation, then 422 and the status stays `resolved`. When Dani sends it on Rina's T-4, then 404. When S1 or A… | `ticket/work/text-dialogs.test.tsx` › maps a blank text to the field and sends nothing (AC17, AC22) | — | PARTIAL — Blank explanation: field message and no request. 404 for Dani and 403 for S1 or A1 are API rules; the FE hides the button without the reopen key (work-actions test). |
@@ -443,12 +458,12 @@ One row per BR that an FE screen or guard enforces (the `Enforced in` column of 
 
 ## Security review
 
-Command, run from the QA worktree on `061e64a` (merge base with `origin/main`: `b4140f0`):
+Command, run from the QA worktree after the merge of `origin/feature/ticket-fe` (`fa3124f`). The merge base with `origin/main` is `e05950a` (PR #160 is in `main` and in the FE head):
 
 ```text
 $ bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD
-$ bun scripts/check-security-quality.ts --base "b4140f07467a6ab21c7987e61de18e7629b594d3" --head HEAD
-security-quality: PASS (378 changed files, 1 security scope(s))
+$ bun scripts/check-security-quality.ts --base "e05950af37df3ef713b022c30a56053dfa48de3b" --head "fa3124f"
+security-quality: PASS (388 changed files, 1 security scope(s))
 ```
 
 FE security evidence files of this branch (`git diff --name-only origin/main...HEAD -- docs/reviews | grep security`). No BE security file is in this diff; the BE tracks merged earlier with their own records.
@@ -467,7 +482,7 @@ FE security evidence files of this branch (`git diff --name-only origin/main...H
 | `docs/reviews/2026-12-17-ticket-fe-integration-fe-security.md` | FE integration (menu, category key, F1–F9, r2 fixes, Indonesian defaults) | none open | 0 | PASS |
 | `docs/reviews/2026-12-17-ticket-fe-takeover-fe-security.md` | FE takeover (head evidence) | none | 0 | PASS |
 
-High or medium security finding open: **none**. The takeover file is the evidence file of this head. It was refreshed after review r5 (`7b22eb2`).
+High or medium security finding open: **none**. The takeover file is the evidence file of this head. It was refreshed for the QA r4 fixes in `fa4be3d`.
 
 CODE review (another model family: `codex gpt-6-luna`, effort medium, read-only). Records of this branch, with the verdict of the last round:
 
@@ -485,22 +500,24 @@ CODE review (another model family: `codex gpt-6-luna`, effort medium, read-only)
 | ticket-fe-e2e-fix-r1 | browser QA r1 fixes F1–F9 | APPROVED per slice (8 slices) |
 | ticket-fe-target-order-r1, r2 | target default order | r1 reviewed, r2 APPROVED |
 | ticket-fe-takeover-code-r1, r2 | takeover | r1 APPROVED (3 low), r2 CHANGES REQUESTED (1 low, fixed; no second round, no high or medium) |
+| ticket-fe-qa-r4-fix-r1, r2 | browser QA r4 fixes (DS-F06 sticky, tooltip focus, work text dialogs) | r1: S1 and S2 APPROVED, S3 REVISE (1 medium, 1 low, fixed); r2 APPROVED |
+| ticket-fe-sop-audit-r1, r2 | FE SOP audit (DS rules, R3-1, R3-2, R3-3) | r1: S1 to S3 APPROVED, S4 REVISE (1 medium, fixed); r2 APPROVED for S4 to S7 |
 | ticket-fe-qa-r2-fix-r1…r5 | browser QA r2 fixes N1–N10 | r1 to r4 APPROVED after fixes; r5: A-F1 and C-F1 accepted and fixed, round-3 A-F1 rejected with a passing test (record of the orchestrator check) |
 
 No CODE review finding of high or medium severity is open. Three medium findings of r5 were accepted and fixed (A-F1 rounds 1 and 2, C-F1). One medium finding (A-F1, round 3) was rejected with a test as proof. The orchestrator ran that test on `7b22eb2`: 6 of 6 pass.
 
-QA final review of this report (codex `gpt-6-luna`, effort medium, 3 rounds, cap 3): [r1](2026-12-17-ticket-fe-takeover-qa-final-r1.md) REVISE, [r2](2026-12-17-ticket-fe-takeover-qa-final-r2.md) REVISE, [r3](2026-12-17-ticket-fe-takeover-qa-final-r3.md) REVISE at the cap. Every accepted finding is fixed; no review finding is open. After r2 and r3, 161 rows moved from PASS to PARTIAL or GAP (215 BB and WB PASS rows became 54; see the r2 record, "Systematic fix").
+QA final review of this report (codex `gpt-6-luna`, effort medium, 3 rounds, cap 3): [r1](2026-12-17-ticket-fe-takeover-qa-final-r1.md) REVISE, [r2](2026-12-17-ticket-fe-takeover-qa-final-r2.md) REVISE, [r3](2026-12-17-ticket-fe-takeover-qa-final-r3.md) REVISE at the cap. Every accepted finding is fixed; no review finding is open. After r2 and r3, 161 rows moved from PASS to PARTIAL or GAP (215 BB and WB PASS rows became 54; see the r2 record, "Systematic fix"). After the rebase onto `fa3124f` (round cap reached), one citation changed (BB ticket work AC17 now cites the renamed test in `work-form.schema.test.ts`) and the Findings, Security, Run r4, and Not covered text changed. Codex did not review these edits.
 
 ## Findings
 
-Severity as in r1 and r2. Status is at `061e64a`, except where the cell says otherwise.
+Severity as in r1 and r2. Status is at `fa3124f`, except where the cell says otherwise.
 
 | ID | Severity | Found in | Description | Owner position | Status |
 |---|---|---|---|---|---|
 | F1 | high | r1-35 | Notification bell crashes the app (Invalid time value) | FE | fixed in `fb7c9a6`; r2-01, r2-02 |
 | F2 | medium | r1-42, r1-43 | U+0000 in text gives 500 | BE/ARC | fixed in `8e7e700`, `8aaf20a` (PR #157, merge `b4140f0`); 422 in r2-03 to r2-13 |
-| F3 | medium | r1-40 | Raw Zod JSON on invalid URL params | FE | fixed in `7c918de` (params) and `22a4bd1` (list filters); out-of-range holiday year remains (R3-1) |
-| F4 | low | r1-44 | Static tab title | FE | fixed in `eaec43f`; r2-21; residual N8 and R3-2 |
+| F3 | medium | r1-40 | Raw Zod JSON on invalid URL params | FE | fixed in `7c918de` (params), `22a4bd1` (list filters), `9b0c98d` (holiday year); r4-2 PASS |
+| F4 | low | r1-44 | Static tab title | FE | fixed in `eaec43f` (r2-21), `feaa118` (bad ticket number; r4-3 PASS) |
 | F5 | low | r1-45 | Stale breadcrumb | FE | fixed in `92cac8b`; r2-22 |
 | F5b | low | r1-46 | Stale sidebar counter | FE | fixed in `04f0aac`; r2-23 |
 | F6 | low | r1-11, r1-12 | Slow not-found state | FE | fixed in `1bf0039`; r2-24 |
@@ -509,27 +526,33 @@ Severity as in r1 and r2. Status is at `061e64a`, except where the cell says oth
 | F9 | low | r1-31 | Typed text lost after a 409 on edit | FE | fixed in `bd3ff10`; r2-26 |
 | F10 | low | r1 docs | Docs path `/ticket/assignments` | SA | not applicable: the route is `/ticket/assignment`; no commit |
 | N1 | medium | r2-57 | Select without search cannot be used with the keyboard | FE | fixed in `869fbb8`, `325d698`, `2ca3c92`; r3-N1 PASS |
-| N2 | medium | r2-15, r2-16, r2-19, r2-20 | Invalid filter values open an error page | FE | partly fixed: `22a4bd1`, `6c7b31c`, `41e9221` fix the 8 requested URLs (r3-N2 PASS); an out-of-range holiday year still fails (R3-1, low, open) |
+| N2 | medium | r2-15, r2-16, r2-19, r2-20 | Invalid filter values open an error page | FE | fixed in `22a4bd1`, `6c7b31c`, `41e9221` (r3-N2 PASS for 8 URLs) and `9b0c98d` (R3-1; r4-2 PASS) |
 | N3 | low | r2-59 | Focus lost after Escape on 4 dialogs | FE | fixed in `51ebf3e`; r3-N3 PASS (4 of 4) |
-| N4 | low | r2-61 | English message "Invalid option…" under Jenis Permintaan; "Kategori tidak valid" wording | FE/ARC | **open in this branch head** (`061e64a`); fixed on `main` in PR #160 (merge `e05950a`, code `d7c3b9a`), which is not an ancestor of `061e64a`. Not re-run in the browser. The fix arrives with the merge of `main` |
+| N4 | low | r2-61 | English message "Invalid option…" under Jenis Permintaan; "Kategori tidak valid" wording | FE/ARC | fixed on `main` (PR #160, merge `e05950a`, code `d7c3b9a`), merged into the FE head in `702b018`; r4-5a PASS ("Jenis permintaan wajib dipilih", "Kategori wajib dipilih") |
 | N5 | low | r2-62 | Assign dialog shows one message on an empty submit | FE | fixed in `13b5844`, `d1a5326`; r3-N5 PASS |
 | N6 | low | r2-54 | IT calendar overflows at 375 px | FE | fixed in `1083f5c`; r3-N6 PASS |
-| N7 | low | r2-65 | Titles accept control and bidi characters | ARC/BE | **open in this branch head**; fixed on `main` in PR #158 (merge `68f8dc0`, code `27c0612`), which is not an ancestor of `061e64a`. Not re-run in the browser. The fix arrives with the merge of `main` |
+| N7 | low | r2-65 | Titles accept control and bidi characters | ARC/BE | fixed on `main` (PR #158, merge `68f8dc0`, code `27c0612`), in the FE head via `702b018`. Not re-run in the browser (BE rule; BE QA report `docs/qa/2026-12-17-single-line-control-chars.md`) |
 | N8 | low | r2-21, r2-34 | Tab title for a bad param and nokeys; history row "Target X → X" | FE | nokeys title fixed in `eeb5aa6` (r3-N8 PASS); a target change inside one minute fixed in `a65095d` (component test, not re-run in the browser); the bad-param title is R3-2 |
-| N9 | low | r2-10 | "Isi balasan" wording on a question | ARC | **open in this branch head**; fixed on `main` in PR #160 (merge `e05950a`), not in `061e64a`. Not re-run in the browser |
+| N9 | low | r2-10 | "Isi balasan" wording on a question | ARC | wording changed on `main` (PR #160). r4-5b FAIL: the Minta Info message named "Isi balasan" (see R4-5). Fixed in `d9c8b2e`; not re-run in a browser |
 | N10 | low | r2-68, r2-69 | English sr-only "Close" and "Atur pin date" | FE | fixed in `5655243` and `dcb2ff7`; r3-N10 PASS, r3-defaults PASS |
-| R3-1 | low | r3-N2 | `/holiday?year=1900` and `?year=99999` show "Gagal Memuat Halaman / Validasi gagal" (number out of range, same class as N2) | FE | open; the fix is in progress on the FE branch |
-| R3-2 | low | r3-N8 | Tab title of `/ticket/abc` is "Ticketing — TKT-abc" (raw param; the body shows the 404 text) | FE | open; the fix is in progress on the FE branch |
-| R3-3 | info | r3-N1 | Arrow keys in the radio group "Jenis Permintaan" move focus but do not check the radio; Space checks. Seen with synthetic key events [Menebak: a real keyboard may check]. Operable with Tab and Space | FE | open, no action; confirm with a real keyboard |
+| R3-1 | low | r3-N2 | `/holiday?year=1900` and `?year=99999` show "Gagal Memuat Halaman / Validasi gagal" | FE | fixed in `9b0c98d`; r4-2 PASS (both redirect to `/holiday`, year 2026; `?year=2027` works) |
+| R3-2 | low | r3-N8 | Tab title of `/ticket/abc` is "Ticketing — TKT-abc" | FE | fixed in `feaa118`; r4-3 PASS ("Ticketing — Halaman Tidak Ditemukan") |
+| R3-3 | info | r3-N1 | Arrow keys in the radio group "Jenis Permintaan" move focus but do not check the radio. Seen with synthetic key events [Menebak: a real keyboard may check] | FE | the arrow keys are locked in `4b22d6d`, so the pattern no longer applies. Not re-run in a browser |
+| R4-1 | medium | r4-1a, r4-1b | DS-F06: the sticky header of the ticket detail stops 16 or 24 px below the topbar, and the scrolled content shows in the band | FE | fixed in `35178e5` (header sticky from md up, flush with the shell padding) and `ee06a4e` (class test `page-sticky.test.ts`). CODE review `ticket-fe-qa-r4-fix-r1`, `-r2` APPROVED. **Not re-run in a real browser** (user decision 2026-12-17) |
+| R4-2 | medium | r4-F2 | The sticky action footer of `/ticket/new` at 375 px stops 16 px above the screen bottom | FE | fixed in `35178e5`; same status as R4-1 |
+| R4-3 | low | r4-4c | The tooltip of a row-menu button stays open after Esc returns the focus | FE | fixed in `67d310d`; not re-run in a browser |
+| R4-4 | low | r4-1b | The sticky detail header takes 27 percent of a 375 px screen | FE | changed in `35178e5` (sticky from md up only); not re-run at 375 px (user decision) |
+| R4-5 | medium | r4-5b | The control-character message of the Minta Info dialog names "Isi balasan", not "Pertanyaan" (N9 again) | FE/ARC | fixed in `d9c8b2e` (each work text dialog validates with the schema of its own action; test `work-form.schema.test.ts` › names the field … never the reply label); not re-run in a browser |
 | Q1 | medium | BB24, BB25; WB ticket BR32 | The discard dialog of the create form ("Buang isian tiket?", Buang, Batal) is never rendered in a test or a browser case. `useBlocker` is mocked as idle. Only the blocking rule is tested | FE | open: add a test that renders the dialog and the Buang and Batal paths |
 | Q2 | medium | BB76; WB ticket/assignment BR20 | No test or case renders a rejected ticket whose reason holds markup (section "Alasan Penolakan"). The title, description, and request-info text are proven; the reason is not | FE | open: add a test with a reason such as `<script>` that asserts literal text |
 | Q3 | low | Gaps table | The other 21 gaps (copy, labels, empty states, viewer buttons). Each has a low risk and a reason in the Gaps table | FE | open; not blocking |
 
-Open at `061e64a`: 0 high, 2 medium (Q1, Q2). Low: Q3, R3-1, R3-2, N4, N7, N9. Info: R3-3.
-N4, N7, and N9 are open in the tested head and fixed on `main`. They wait for the merge of `main` into the FE branch. After that merge, run again in the browser: the empty submit of the create form, a title with a control character, and the request-info message.
+Open at `fa3124f`: 0 high, 2 medium (Q1, Q2). Low: Q3. R4-1, R4-2, R4-5 are medium and fixed, with a component test and an APPROVED CODE review, but no browser run confirms them (r4 ran before the fixes; r5 does not exist). I do not count them as closed by browser evidence; the user accepted the skipped mobile run.
+R5: if a `report-r5.md` appears, cite it for R4-1 to R4-5 and re-issue the Result.
 
 ## Not covered
 
+- **Mobile layout in a real browser after `fa4be3d`** (sticky header from md up, footer at 375 px). Not run. The user decided on 2026-12-17 to skip the mobile browser QA of this PR. The mobile layout rows cite only the component tests and the browser results of r2 and r3 (the IT calendar at 375 px, r3-N6). The fixes R4-1, R4-2, R4-4 rest on `page-sticky.test.ts`, the sticky class tests, and the CODE review.
 - Print: no requirement and no print screen exist (r2-66). The browser print of a ticket detail is cut at the viewport height. Not tested further.
 - Real ERP login: all runs use a mock OIDC issuer (ES256). The real ERP-FLAMBOYAN issuer, its consent and cookies, and back-channel logout against the real ERP were not run.
 - Production build in the browser: all runs use `vite dev` and `bun --hot`. The production build is a gate (`bun run --cwd apps/web build`), not a browser run. Production rate limits (429 handling) were not tested.
