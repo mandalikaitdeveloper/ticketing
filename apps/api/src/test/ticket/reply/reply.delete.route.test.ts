@@ -203,6 +203,48 @@ describe("DELETE /api/app/tickets/:number/attachments/:attachment_id", () => {
         expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).version).toBe(5);
     });
 
+    // Work BR17, AC41 (A5): the Requester deletes only the files of an own plain reply and of the create request.
+    test("BR17: a file of an own explanation gives 409 INVALID_STATUS_TRANSITION, stays live, and deletes no object", async () => {
+        const ticket = await insertTicket(world.rina, category, { status: "in_progress", version: 3 });
+        const explanation = await insertReply(ticket, world.rina, { kind: "explanation", body: "Masih bermasalah", version: 3 });
+        const file = await insertAttachment(ticket, { replyId: explanation.id });
+
+        const res = await del(filePath(ticket.number, file.id), world.tokens.rina, { version: 3 });
+
+        expect(res.status).toBe(409);
+        expect((await errorOf(res)).code).toBe("INVALID_STATUS_TRANSITION");
+        expect((await prisma.ticketAttachment.findUniqueOrThrow({ where: { id: file.id } })).deleted_at).toBeNull();
+        expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).version).toBe(3);
+        expect(await prisma.ticketChange.count({ where: { ticket_number: ticket.number, type: "attachment_deleted" } })).toBe(0);
+        expect(fake.deletes).toEqual([]);
+    });
+
+    test("BR17: an own plain reply file and a create-request file still give 200 on the same ticket", async () => {
+        const ticket = await insertTicket(world.rina, category, { status: "in_progress", version: 3 });
+        const plain = await insertReply(ticket, world.rina, { version: 3 });
+        await insertReply(ticket, world.rina, { kind: "explanation", body: "Masih bermasalah", version: 2 });
+        const plainFile = await insertAttachment(ticket, { replyId: plain.id });
+        const createFile = await insertAttachment(ticket, { position: 1 });
+
+        expect((await del(filePath(ticket.number, plainFile.id), world.tokens.rina, { version: 3 })).status).toBe(200);
+        expect((await del(filePath(ticket.number, createFile.id), world.tokens.rina, { version: 4 })).status).toBe(200);
+    });
+
+    test.each([["question", "it_staff"], ["solution", "it_staff"], ["reply", "it_staff"]] as const)(
+        "BR17: a file of an IT %s gives the 404 of a missing file, and nothing changes", async (kind, senderRole) => {
+            const ticket = await insertTicket(world.rina, category, { status: "in_progress", version: 3 });
+            const entry = await insertReply(ticket, world.dani, { kind, senderRole, version: 3 });
+            const file = await insertAttachment(ticket, { replyId: entry.id });
+
+            const res = await del(filePath(ticket.number, file.id), world.tokens.rina, { version: 3 });
+
+            expect(res.status).toBe(404);
+            expect((await errorOf(res)).code).toBe("ATTACHMENT_NOT_FOUND");
+            expect((await prisma.ticketAttachment.findUniqueOrThrow({ where: { id: file.id } })).deleted_at).toBeNull();
+            expect(fake.deletes).toEqual([]);
+        },
+    );
+
     test("AC48, AC49, AC50, AC53: the status and the version rules, through the route", async () => {
         const final = await setup("cancelled");
         const working = await setup("waiting_requester");

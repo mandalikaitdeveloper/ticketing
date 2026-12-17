@@ -130,6 +130,12 @@ export async function deleteAttachment(
         if (!file) throw attachmentNotFound();
         if (locked.version !== body.version) throw staleVersion();
         transition("remove", locked);
+        // Work BR17: only the files of a plain reply and of the create request are removable. A file of an own explanation stays
+        // (the same 409 as `deleteReply`). The reply is read in this transaction, under the ticket lock.
+        if (file.reply_id !== null) {
+            const holder = await tx.ticketReply.findUniqueOrThrow({ where: { id: file.reply_id }, select: { kind: true } });
+            if (holder.kind !== "reply") throw new ConflictError("Aksi tidak dapat dilakukan pada status tiket ini", "INVALID_STATUS_TRANSITION");
+        }
 
         const keys: string[] = [];
         if (file.deleted_at === null) {
