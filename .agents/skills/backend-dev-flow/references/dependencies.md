@@ -10,6 +10,8 @@ dependency change (S08). CI installs with `bun install --frozen-lockfile`, so co
 - Workspaces: `apps/*`, `packages/*`. Turbo runs the package tasks.
 - Root scripts: `gate` (check:bun + `turbo run gate`), `check`, `test`, `typecheck`, `build`,
   `check:parity`, `check:workflow`, `check:security`, `test:scripts`, `typecheck:scripts`.
+- Before an `overrides` entry crosses a major version, read each dependent's range and run its
+  gate (L162).
 
 ## `apps/api/package.json` — runtime dependencies
 
