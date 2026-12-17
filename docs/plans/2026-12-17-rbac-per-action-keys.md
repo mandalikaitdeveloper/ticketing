@@ -92,17 +92,18 @@ T7 and T11 touch the old migration tests under `apps/api/src/test/migration/`; o
 
 ## Execution Context
 
-- Execution mode: `PENDING`
-- Transport: `PENDING` (`inline` | `cli` | `orca`)
+- Plan approved: user, 2026-12-17 (start bundle in the tab of this track). Code tasks wait for the merge of wave 1.
+- Execution mode: 1 (Full execution; user, 2026-12-17)
+- Transport: `PENDING` (`inline` | `cli` | `orca`; the orchestrator of the code wave decides)
 - Orchestrator: `PENDING`
 - Doc author: claude:claude-sonnet-5-5 (Mikael)
 - Doc reviewer: codex:gpt-6-luna, effort medium, read-only (roster of wave 1, 2026-12-17)
-- Main executor (contract): `PENDING`
-- Parallel executors: `be = PENDING; fe = PENDING`
-- Code reviewer: `PENDING`
+- Main executor (contract): claude:claude-sonnet-5-5 (user, 2026-12-17)
+- Parallel executors: `be = claude:claude-sonnet-5-5; fe = claude:claude-sonnet-5-5` (user, 2026-12-17)
+- Code reviewer: codex:gpt-6-luna, effort medium (another model family than the executors; roster of wave 1)
 - Review cap: 5
 - Finish: push + draft PR, `gh pr ready`, poll `ci-ok`; the orchestrator merges (wave 1 rule)
-- GitHub tracking: `PENDING`
+- GitHub tracking: no (user, 2026-12-17)
 - Team mode: team (`origin/main`)
 - Positions: SA=Mikael; ARC=Mikael; BE=Mikael; FE=Mikael; QA=Ragel
 - QA report: `docs/qa/<YYYY-MM-DD>-rbac-per-action-keys.md` (black box AC1 to AC23, white box BR1 to BR18)
