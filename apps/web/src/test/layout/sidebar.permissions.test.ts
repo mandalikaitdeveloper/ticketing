@@ -39,7 +39,7 @@ const ALL_URLS = ["/", "/integration-client", "/activity-log", "/department"];
 
 describe("sidebar tree", () => {
     it("holds the ticket destinations alongside the foundation and department destinations", () => {
-        expect(titlesOf(SIDEBAR_GROUPS)).toEqual(["Dashboard", "Tiket Saya", "Penugasan Tiket", ...ALL_TITLES.slice(1), "Target Bawaan"]);
+        expect(titlesOf(SIDEBAR_GROUPS)).toEqual(["Dashboard", "Tiket Saya", "Penugasan Tiket", "Dasbor IT", ...ALL_TITLES.slice(1), "Target Bawaan"]);
     });
 
     it("has no Data master group: the catalog screens of the DRP foundation are removed (plan AC6)", () => {
@@ -49,7 +49,23 @@ describe("sidebar tree", () => {
 
     it("shows every destination to a person who holds every key", () => {
         const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom(getAllPermissionKeys()));
-        expect(titlesOf(groups)).toEqual(["Dashboard", "Tiket Saya", "Penugasan Tiket", ...ALL_TITLES.slice(1), "Target Bawaan"]);
+        expect(titlesOf(groups)).toEqual(["Dashboard", "Tiket Saya", "Penugasan Tiket", "Dasbor IT", ...ALL_TITLES.slice(1), "Target Bawaan"]);
+    });
+
+    it("shows Dasbor IT for dashboard:read only, after Penugasan Tiket (AC1, AC2)", () => {
+        const can = canFrom([PERMISSIONS.ticketing.dashboardRead]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dashboard", "Dasbor IT"]);
+        const both = canFrom([PERMISSIONS.ticketing.dashboardRead, PERMISSIONS.ticketing.ticketReadAll]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, both))).toEqual(["Dashboard", "Penugasan Tiket", "Dasbor IT"]);
+    });
+
+    it("names one counter on each entry that has one, and none on Dasbor IT (BR1)", () => {
+        const counters = Object.fromEntries(
+            SIDEBAR_GROUPS.flatMap((group) => group.items).filter((item) => item.title).map((item) => [item.title, item.counter]),
+        );
+        expect(counters["Tiket Saya"]).toBe("my_tickets");
+        expect(counters["Penugasan Tiket"]).toBe("assignment_queue");
+        expect(counters["Dasbor IT"]).toBeUndefined();
     });
 
     it("shows Tiket Saya for ticket:read-own only", () => {
@@ -99,7 +115,7 @@ describe("sidebar tree", () => {
 
     it("links each item to its route and gives it an icon for the collapsed rail", () => {
         const leaves = SIDEBAR_GROUPS.flatMap((group) => group.items);
-        expect(leaves.map((item) => item.url)).toEqual(["/", "/ticket", "/ticket/assignment", ...ALL_URLS.slice(1), "/ticket/target-default"]);
+        expect(leaves.map((item) => item.url)).toEqual(["/", "/ticket", "/ticket/assignment", "/ticket/dashboard", ...ALL_URLS.slice(1), "/ticket/target-default"]);
         for (const item of leaves) expect(item.icon).toBeDefined();
     });
 });

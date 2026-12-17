@@ -1,12 +1,18 @@
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Badge } from "@/components/ui/badge";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { usePermissions } from "@/features/auth/use.permissions";
+import { useTicketCounters } from "@/features/ticket/summary/use.summary";
+import { counterAccessibleName, counterLabel } from "@/features/ticket/summary/summary.utils";
 import { useNavigation } from "./use.navigation";
 import { navigationTarget } from "./navigation-target";
 import {
+    COUNTER_PERMISSIONS,
+    type SidebarCounterKey,
     type SidebarItemConfig,
     isActiveOnTarget,
     isPathActive,
@@ -24,6 +30,25 @@ const activeItemClass =
     "bg-sidebar-accent/15 text-sidebar-accent shadow-[inset_2px_0_0_var(--sidebar-accent)] font-semibold";
 const idleItemClass =
     "text-sidebar-foreground/65 hover:bg-card/[0.04] hover:text-sidebar-foreground hover:translate-x-[2px]";
+
+/** Counters of the viewer. A key that is missing or null shows no badge (ADR 0022 decision 2). */
+type SidebarCounters = Partial<Record<SidebarCounterKey, number | null>>;
+const CountersContext = createContext<SidebarCounters>({});
+
+function CounterBadge({ label, collapsed }: { label: string; collapsed?: boolean }) {
+    return (
+        <Badge
+            data-testid="counter-badge"
+            aria-hidden="true"
+            className={cn(
+                "border-transparent bg-sidebar-accent text-primary-foreground tabular-nums",
+                collapsed ? "absolute right-1 top-0.5 h-4 min-w-4 px-1 text-[10px] leading-none" : "ml-auto",
+            )}
+        >
+            {label}
+        </Badge>
+    );
+}
 
 function LeafItem({
     item,
@@ -43,11 +68,15 @@ function LeafItem({
     if (!target) return null;
     const active = isSidebarLeafActive(item, pathname, currentSearch);
     const Icon = item.icon;
+    const counters = useContext(CountersContext);
+    const count = item.counter ? (counters[item.counter] ?? null) : null;
+    const badge = counterLabel(count);
 
     return (
         <Link
             {...target}
             aria-current={active ? "page" : undefined}
+            aria-label={badge !== null && count !== null && item.title ? counterAccessibleName(item.title, count) : undefined}
             onClick={onNavigate}
             title={collapsed ? item.title : undefined}
             className={cn(
@@ -66,6 +95,7 @@ function LeafItem({
                 />
             )}
             {!collapsed && <span className="truncate">{item.title}</span>}
+            {badge !== null && <CounterBadge label={badge} collapsed={collapsed} />}
         </Link>
     );
 }
@@ -220,8 +250,12 @@ export function SidebarNav({
 }) {
     const pathname = useRouterState({ select: (s) => s.location.pathname });
     const { sidebarGroups: groups } = useNavigation();
+    const { hasAny } = usePermissions();
+    // On a failed load the query keeps its last data, so the badge keeps its last value (AC11).
+    const { data: counters } = useTicketCounters(hasAny(COUNTER_PERMISSIONS));
 
     return (
+        <CountersContext.Provider value={counters ?? {}}>
         <nav className="flex flex-1 flex-col gap-5 overflow-y-auto px-3 py-5">
             {groups.map((group, idx) => (
                 <div key={group.label ?? idx} className="flex flex-col gap-0.5">
@@ -240,5 +274,6 @@ export function SidebarNav({
                 </div>
             ))}
         </nav>
+        </CountersContext.Provider>
     );
 }

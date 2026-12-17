@@ -6,11 +6,25 @@ import {
   Ticket,
   ClipboardList,
   Timer,
+  LayoutDashboard,
   type LucideIcon,
 } from "lucide-react";
+import type { ResponseTicketCountersDTO } from "@ticketing/shared/ticket/summary/summary.schema";
 import { PERMISSIONS, type PermissionKey } from "@/shared/permissions";
 
+/** Key of a menu counter in the answer of `GET /api/app/tickets/counters`. */
+export type SidebarCounterKey = Exclude<keyof ResponseTicketCountersDTO, "generated_at">;
+
+/** Keys that let a person see at least one counter entry. No key, no counter request. */
+export const COUNTER_PERMISSIONS: PermissionKey[] = [
+  PERMISSIONS.ticketing.ticketReadOwn,
+  PERMISSIONS.ticketing.ticketReadAssigned,
+  PERMISSIONS.ticketing.ticketReadAll,
+];
+
 export type SidebarItemConfig = {
+  /** Counter shown as a badge on this entry. A null counter shows nothing (ADR 0022 decision 2). */
+  counter?: SidebarCounterKey;
   title?: string;
   /** Search aliases inherited by descendant destinations. */
   keywords?: readonly string[];
@@ -51,8 +65,9 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
   {
     items: [
       { title: "Dashboard", url: "/", icon: Home },
-      { title: "Tiket Saya", url: "/ticket", icon: Ticket, perm: PERMISSIONS.ticketing.ticketReadOwn },
-      { title: "Penugasan Tiket", url: "/ticket/assignment", icon: ClipboardList, perm: PERMISSIONS.ticketing.ticketReadAll },
+      { title: "Tiket Saya", url: "/ticket", icon: Ticket, perm: PERMISSIONS.ticketing.ticketReadOwn, counter: "my_tickets" },
+      { title: "Penugasan Tiket", url: "/ticket/assignment", icon: ClipboardList, perm: PERMISSIONS.ticketing.ticketReadAll, counter: "assignment_queue" },
+      { title: "Dasbor IT", url: "/ticket/dashboard", icon: LayoutDashboard, perm: PERMISSIONS.ticketing.dashboardRead },
     ],
   },
   {
