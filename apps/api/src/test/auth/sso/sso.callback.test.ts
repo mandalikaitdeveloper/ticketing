@@ -297,13 +297,15 @@ describe("GET /api/auth/sso/callback", () => {
             expect(res.headers.get("location")).toBe(errorUrl("invalid_request"));
         });
 
-        test("another provider error", async () => {
+        test("AC5: another provider error clears the cookie and removes the Redis record", async () => {
             const login = await startLogin();
 
             const res = await callback({ error: "server_error", state: login.state }, login.loginId);
 
             expect(res.headers.get("location")).toBe(errorUrl("invalid_request"));
             expectLoginCookieCleared(res);
+            // README AC5: the Redis record is gone, so the same cookie cannot start a second callback.
+            expect(await redisClient.get(`sso:login:${login.loginId}`)).toBeNull();
         });
 
         test("no code", async () => {
@@ -354,7 +356,7 @@ describe("GET /api/auth/sso/callback", () => {
             expect(await sessions()).toBe(0);
         });
 
-        test("ERP token endpoint down answers provider_error", async () => {
+        test("AC5: ERP token endpoint down answers provider_error, clears the cookie, and removes the Redis record", async () => {
             const login = await startLogin();
             const code = provider.issueCode({ nonce: login.nonce, codeChallenge: login.challenge });
             provider.state.tokenStatus = 503;
@@ -364,9 +366,10 @@ describe("GET /api/auth/sso/callback", () => {
             expect(res.headers.get("location")).toBe(errorUrl("provider_error"));
             expectLoginCookieCleared(res);
             expect(await sessions()).toBe(0);
+            expect(await redisClient.get(`sso:login:${login.loginId}`)).toBeNull();
         });
 
-        test("ERP unreachable at the callback answers provider_error", async () => {
+        test("AC5: ERP unreachable at the callback answers provider_error, clears the cookie, and removes the Redis record", async () => {
             const login = await startLogin();
             const code = provider.issueCode({ nonce: login.nonce, codeChallenge: login.challenge });
             provider.state.networkDown = true;
@@ -377,6 +380,7 @@ describe("GET /api/auth/sso/callback", () => {
 
             expect(res.headers.get("location")).toBe(errorUrl("provider_error"));
             expectLoginCookieCleared(res);
+            expect(await redisClient.get(`sso:login:${login.loginId}`)).toBeNull();
         });
     });
 });

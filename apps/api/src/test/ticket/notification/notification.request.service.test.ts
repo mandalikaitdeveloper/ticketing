@@ -3,7 +3,8 @@ import prisma from "../../../config/prisma.js";
 import { postReply } from "../../../modules/application/ticket/reply/reply.service.js";
 import { cancelTicket, createTicket, editTicket } from "../../../modules/application/ticket/ticket.service.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
-import { createBody, insertTicket, REQUESTER_SESSION, seedCategory } from "../ticket.fixture.js";
+import { PERMISSIONS } from "../../../lib/permissions.js";
+import { createBody, createPerson, insertTicket, REQUESTER_SESSION, seedCategory } from "../ticket.fixture.js";
 import {
     cleanupNotifications, clearTicketsOnly, createNotificationWorld, recipientsOf, withFailingNotificationInsert, type NotificationWorld,
 } from "./notification.fixture.js";
@@ -38,6 +39,15 @@ describe("ticket_created and ticket_cancelled (AC1, AC2, AC25)", () => {
         expect(await recipientsOf(result.number, "ticket_created", world)).toEqual({ a1: "it_admin", a2: "it_admin", a3: "it_admin" });
         const rows = await prisma.notification.findMany({ where: { ticket_number: result.number } });
         expect(rows.map((row) => row.dedupe_key)).toEqual([`ticket_created:${result.number}:v1`, `ticket_created:${result.number}:v1`, `ticket_created:${result.number}:v1`]);
+    });
+
+    test("rbac AC14: a holder of `ticket:read-all` without `ticket:assign` gets no `ticket_created`; the holders of `ticket:assign` do", async () => {
+        const reader = await createPerson(PREFIX, "reader", { name: "Reader", keys: {}, extraKeys: [PERMISSIONS.ticketing.ticketReadAll] });
+
+        const result = await createTicket(world.rina.sub, createBody(category.id), REQUESTER_SESSION);
+
+        expect(await prisma.notification.count({ where: { ticket_number: result.number, recipient_id: reader.person.id } })).toBe(0);
+        expect(await recipientsOf(result.number, "ticket_created", world)).toEqual({ a1: "it_admin", a2: "it_admin", a3: "it_admin" });
     });
 
     test("AC25: a replay of the create with the same key, by the read before the insert, writes no second row", async () => {

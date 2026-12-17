@@ -5,7 +5,8 @@ import {
     listNotifications, markNotificationRead, markNotificationsSeen,
 } from "../../../modules/application/ticket/notification/notification.service.js";
 import { ResponseNotificationListSchema, ResponseNotificationSchema } from "../../../modules/application/ticket/notification/notification.schema.js";
-import { insertTicket, seedCategory } from "../ticket.fixture.js";
+import { createTicket } from "../../../modules/application/ticket/ticket.service.js";
+import { createBody, insertTicket, REQUESTER_SESSION, seedCategory } from "../ticket.fixture.js";
 import { cleanupNotifications, clearTicketsOnly, createNotificationWorld, type NotificationWorld } from "./notification.fixture.js";
 
 // T12: the bell reads and marks (AC28 to AC33, AC37, AC38, AB1). Fixture prefix `ntb-`.
@@ -137,6 +138,18 @@ describe("markNotificationsSeen", () => {
         const answer = await markNotificationsSeen(world.rina.sub, { up_to_id: first.id });
         expect(answer).toEqual({ unseen_count: 1 });
         expect((await prisma.notification.findUniqueOrThrow({ where: { id: later.id } })).seen_at).toBeNull();
+    });
+
+    test("AC30: A1 opens the panel (everything seen, count 0); a new event for A1 follows; the next check shows 1", async () => {
+        await createTicket(world.rina.sub, createBody(category.id), REQUESTER_SESSION);
+        const opened = await listNotifications(world.a1.sub);
+        expect(opened.unseen_count).toBe(1);
+        await markNotificationsSeen(world.a1.sub, { up_to_id: Math.max(...opened.items.map((item) => item.id)) });
+        expect((await listNotifications(world.a1.sub)).unseen_count).toBe(0);
+
+        await createTicket(world.rina.sub, createBody(category.id), REQUESTER_SESSION);
+
+        expect((await listNotifications(world.a1.sub)).unseen_count).toBe(1);
     });
 
     test("an `up_to_id` above the largest id marks every own row", async () => {

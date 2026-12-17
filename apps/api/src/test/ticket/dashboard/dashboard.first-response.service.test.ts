@@ -3,7 +3,9 @@ import type { Ticket, TicketChangeType } from "@prisma/client";
 import prisma from "../../../config/prisma.js";
 import { ResponseTicketDashboardFirstResponseSchema } from "../../../modules/application/ticket/dashboard/dashboard.schema.js";
 import { readFirstResponse } from "../../../modules/application/ticket/dashboard/dashboard.service.js";
-import { cleanupTickets, insertTicket } from "../ticket.fixture.js";
+import { postReply } from "../../../modules/application/ticket/reply/reply.service.js";
+import { assignTicket } from "../../../modules/application/ticket/ticket.service.js";
+import { ADMIN_SESSION, cleanupTickets, createPerson, insertTicket, STAFF_SESSION } from "../ticket.fixture.js";
 import { jakarta, recordStatements, seedCast, ticketNumber, type Cast } from "./dashboard.fixture.js";
 
 // Fixture prefix `dfr-`: cleanup deletes only these rows. The numbers of the fixtures start at 880000 (dashboard.fixture.ts).
@@ -128,6 +130,23 @@ describe("readFirstResponse: the average and the count (BR8)", () => {
         await insertCase(619, { assignedAt: "2027-02-01T10:00", responseAt: "2027-02-01T11:31" });
 
         expect(await readFirstResponse(NOW)).toMatchObject({ average_minutes: 90, ticket_count: 3 });
+    });
+});
+
+describe("the test clock (automation AC37, BR25)", () => {
+    test("AC37: A1 assigns on Mon 18 Jan 10:00 and S1 replies at 12:00 (test time): the rows show the test times and the card counts 120 minutes", async () => {
+        const admin = await createPerson(PREFIX, "a1", { name: "A1", keys: { it_admin: true } });
+        const ticket = await insertTicket(cast.requester, cast.category, { number: ticketNumber(630), title: "TKT-630", status: "new" });
+        const assignedAt = jakarta("2027-01-18T10:00");
+        const repliedAt = jakarta("2027-01-18T12:00");
+
+        await assignTicket(admin.sub, ticket.number, { assignee_id: cast.s1.person.id, priority: "high", target_at: jakarta("2027-02-01T10:00"), version: 1 }, ADMIN_SESSION, assignedAt);
+        await postReply(cast.s1.sub, ticket.number, { body: "Kami cek", version: 2, idempotency_key: crypto.randomUUID() }, [], STAFF_SESSION, repliedAt);
+
+        const row = await prisma.ticketChange.findFirstOrThrow({ where: { ticket_number: ticket.number, type: "assigned" } });
+        expect(row.created_at).toEqual(assignedAt);
+        expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).first_responded_at).toEqual(repliedAt);
+        expect(await readFirstResponse(jakarta("2027-01-18T13:00"))).toMatchObject({ average_minutes: 120, ticket_count: 1 });
     });
 });
 

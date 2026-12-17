@@ -7,6 +7,7 @@ import {
 } from "../../modules/application/ticket/ticket.schema.js";
 import { getTicket, listCategories, listTicketChanges, listTickets } from "../../modules/application/ticket/ticket.service.js";
 import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
+import { startSession } from "../../modules/auth/auth.service.js";
 import {
     ADMIN_SESSION, cleanupTickets, createCategory, createPerson, insertAttachment, insertChange, insertReply, insertTicket, presetKeys,
     REQUESTER_SESSION, seedCategory, sessionOf, STAFF_SESSION, type TestPerson,
@@ -35,6 +36,29 @@ afterEach(async () => {
     await cleanupTickets(PREFIX);
     await prisma.notification.deleteMany({ where: { ticket_number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
     await prisma.ticket.deleteMany({ where: { number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
+});
+
+describe("getTicket: the assignee after a login (department AC20, BR13, A6)", () => {
+    test("department AC20: S1 lost the IT Staff key and was renamed by ERP; the ticket shows the old name until S1 logs in, then the new name", async () => {
+        const admin = await createPerson(PREFIX, "admin", { name: "Admin", keys: { it_admin: true } });
+        const staff = await createPerson(PREFIX, "staff", { name: "Rani Pratama", keys: { it_staff: true } });
+        const ticket = await insertTicket(rina, category, { assignee_id: staff.person.id, version: 2 });
+
+        // ERP removed the IT Staff key; the person row and its name stay (the keys of the last login are replaced at the next login).
+        await prisma.personPermission.deleteMany({ where: { person_id: staff.person.id } });
+        expect((await getTicket(admin.sub, ticket.number, ADMIN_SESSION)).assignee).toEqual({ id: staff.person.id, name: "Rani Pratama" });
+
+        // ERP renames S1 and S1 logs in with no Ticketing key: the person row is updated, not deleted.
+        await startSession({
+            sub: staff.sub, sid: `${PREFIX}sid-${crypto.randomUUID()}`, email: staff.person.email, name: "Rani P.", is_system: false,
+            division: null, position: "staff", permissions: [], id_token: "t",
+        }, { ip: "127.0.0.1", userAgent: "bun-test" });
+        const after = await getTicket(admin.sub, ticket.number, ADMIN_SESSION);
+        await prisma.ssoSession.deleteMany({ where: { sub: staff.sub } });
+
+        expect(after.assignee).toEqual({ id: staff.person.id, name: "Rani P." });
+        expect(await prisma.person.count({ where: { id: staff.person.id } })).toBe(1);
+    });
 });
 
 describe("listTickets", () => {
