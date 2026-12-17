@@ -20,12 +20,14 @@ const ipLimit = (namespace: string) =>
 const navigationLimit = (namespace: string): MiddlewareHandler => {
     const limit = ipLimit(namespace);
     return async (c, next) => {
+        // The `try` covers the limiter only: a 429 from a later handler keeps its normal answer.
         try {
-            return await limit(c, next);
+            await limit(c, async () => {});
         } catch (error) {
             if (error instanceof AppError && error.statusCode === 429) return c.redirect(errorRedirect(), 302);
             throw error;
         }
+        await next();
     };
 };
 

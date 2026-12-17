@@ -1,6 +1,8 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import app from "../../../app.js";
 import { env } from "../../../config/env.js";
+import { AppError } from "../../../lib/errors.js";
+import * as ssoService from "../../../modules/auth/sso/sso.service.js";
 import { redisClient } from "../../../config/redis.js";
 import prisma from "../../../config/prisma.js";
 import { callback, useFakeProvider } from "./helpers.js";
@@ -51,6 +53,19 @@ describe("SSO IP rate limit on browser navigations (C8)", () => {
         expect(res.headers.get("retry-after")).toBe("60");
         expect(res.headers.get("content-type") ?? "").not.toContain("json");
     }, 30_000);
+
+    // CODE r1 F1: only the limiter's own 429 becomes a redirect. A 429 thrown by the handler keeps its JSON answer.
+    test("GET /callback keeps a 429 that the handler throws as JSON", async () => {
+        const failing = spyOn(ssoService, "completeLogin").mockRejectedValue(new AppError("Handler limit", 429, "RATE_LIMIT_EXCEEDED"));
+        try {
+            const res = await callback({ code: "c", state: "s" }, "login-id");
+
+            expect(res.status).toBe(429);
+            expect(res.headers.get("content-type") ?? "").toContain("json");
+        } finally {
+            failing.mockRestore();
+        }
+    });
 
     test("POST /backchannel-logout over the limit keeps the JSON 429", async () => {
         const send = () => app.request("/api/auth/sso/backchannel-logout", { method: "POST" });
