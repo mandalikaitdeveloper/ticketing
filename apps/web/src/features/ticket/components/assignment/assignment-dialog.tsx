@@ -153,9 +153,9 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
                     <fieldset className="space-y-2">
                         <legend className="text-sm font-semibold">Target Selesai (WIB)</legend>
                         <div className="grid gap-2 sm:grid-cols-2">
-                            <DatePickerForm control={form.control} name="target_date" label="Tanggal target" required={action === "assign"}
+                            <DatePickerForm control={form.control} name="target_date" label="Tanggal Target" required={action === "assign"}
                                 disabled={busy || targetLocked} onChange={keepManualTarget} error={form.formState.errors.target_date} />
-                            <TimeFieldForm control={form.control} name="target_time" label="Jam target" required={action === "assign"}
+                            <TimeFieldForm control={form.control} name="target_time" label="Jam Target" required={action === "assign"}
                                 disabled={busy || targetLocked} onValueChange={keepManualTarget} />
                         </div>
                         {targetLocked && <p className="text-xs text-muted-foreground">Target tidak dapat diubah saat tiket menunggu pemohon.</p>}

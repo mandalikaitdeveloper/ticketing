@@ -58,7 +58,7 @@ describe("assignment form", () => {
         const onClose = setup("assign", makeTicket({ version: 7, allowed_actions: ["assign"] }));
         await chooseNina();
         fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
-        const time = screen.getByRole("textbox", { name: /Jam target/ });
+        const time = screen.getByRole("textbox", { name: /Jam Target/ });
         await waitFor(() => expect(time).toHaveProperty("value", "19:30"));
         fireEvent.change(time, { target: { value: "2005" } });
         expect(time).toHaveProperty("value", "20:05");
@@ -80,7 +80,8 @@ describe("assignment form", () => {
         });
         vi.mocked(service.reassign).mockResolvedValueOnce({ ...ticket, version: 8 });
         const onClose = setup("reassign", ticket);
-        expect(screen.getByRole("textbox", { name: /Jam target/ })).toHaveProperty("disabled", true);
+        expect(screen.getByRole("textbox", { name: /Jam Target/ })).toHaveProperty("disabled", true);
+        expect(screen.getByText("Tanggal Target")).toBeTruthy(); // DS-W02: a field label uses title case
         const staff = await screen.findByRole("combobox", { name: /Staf IT/ });
         await waitFor(() => expect(staff).toHaveProperty("disabled", false));
         fireEvent.click(staff);
