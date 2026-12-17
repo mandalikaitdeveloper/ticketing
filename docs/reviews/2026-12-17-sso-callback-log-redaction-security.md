@@ -74,5 +74,5 @@ Checklist walk on the final diff:
 `bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` (base `a781edf`), exit 0, run on the final commit after the review records and the plan were added (the first run, before them, printed 10 changed files):
 
 ```
-security-quality: PASS (12 changed files, 1 security scope(s))
+security-quality: PASS (13 changed files, 1 security scope(s))
 ```
