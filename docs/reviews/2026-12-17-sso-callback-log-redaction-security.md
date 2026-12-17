@@ -71,4 +71,8 @@ Checklist walk on the final diff:
 
 ## Scan
 
-Pending: the `bun run check:security` output goes here after the first commit of this file.
+`bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` (base `a781edf`), exit 0:
+
+```
+security-quality: PASS (10 changed files, 1 security scope(s))
+```
