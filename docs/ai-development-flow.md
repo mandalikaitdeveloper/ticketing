@@ -488,7 +488,9 @@ probe was in the wrong place. Verify the target before any delete.
 - When the string repeats in the file, anchor the replace on a nearby symbol or heading and
   assert the match sits after that anchor. Never replace the first match blindly.
 - In zsh, hold a file list in an array, not a string. zsh does not split an unquoted variable,
-  so `git diff -- $FILES` gets one path.
+  so `git diff -- $FILES` gets one path. Run a loop that splits a string into words in a bash
+  script, never in zsh (L168).
+- Under `set -o pipefail`, store the output in a variable, then grep the variable (L167).
 - Never send a tool call as a placeholder or an example: it runs.
 - Wait for a file or a process with one background `until` loop; never chain `sleep` calls (L011).
 - A script that imports a service closes Redis and Prisma before exit; run it with a time limit (L043).

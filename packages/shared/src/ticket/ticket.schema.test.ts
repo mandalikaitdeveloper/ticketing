@@ -195,7 +195,7 @@ describe("answers", () => {
     department: { slug: "gudang", display_name: null },
     requester: { id: "p1", name: "Rina" },
     assignee: null, reject_reason: null,
-    priority: null, target_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 1, allowed_actions: ["edit", "cancel", "reply", "remove"], attachments: [], created_at: at, updated_at: at,
+    priority: null, target_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 1, allowed_actions: ["edit", "cancel", "reply", "remove"], type_category_locked: false, attachments: [], created_at: at, updated_at: at,
   };
 
   test("the detail accepts a null department, priority, and target, and returns Dates", () => {
@@ -204,6 +204,13 @@ describe("answers", () => {
     expect(parsed.created_at).toBeInstanceOf(Date);
     expect(ResponseTicketSchema.safeParse({ ...detail, allowed_actions: [] }).success).toBe(true);
     expect(ResponseTicketSchema.safeParse({ ...detail, allowed_actions: ["delete"] }).success).toBe(false);
+  });
+
+  test("the detail holds type_category_locked as a required boolean (BR33)", () => {
+    expect(ResponseTicketSchema.safeParse({ ...detail, type_category_locked: true }).success).toBe(true);
+    expect(ResponseTicketSchema.safeParse({ ...detail, type_category_locked: "yes" }).success).toBe(false);
+    const { type_category_locked: _omitted, ...without } = detail;
+    expect(ResponseTicketSchema.safeParse(without).success).toBe(false);
   });
 
   test("the detail is strict and never names a secret field (H04)", () => {
@@ -321,7 +328,7 @@ describe("ResponseTicketAttachmentSchema", () => {
       category: { id: CATEGORY, name: "Aplikasi", is_active: true },
       department: null, requester: { id: "p1", name: "Rina" },
       assignee: null, reject_reason: null,
-      priority: null, target_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 1, allowed_actions: ["reply"], created_at: at, updated_at: at,
+      priority: null, target_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 1, allowed_actions: ["reply"], type_category_locked: false, created_at: at, updated_at: at,
     };
     expect(ResponseTicketSchema.safeParse({ ...detail, attachments: [live, live, live] }).success).toBe(true);
     expect(ResponseTicketSchema.safeParse({ ...detail, attachments: [live, live, live, live] }).success).toBe(false);
@@ -538,7 +545,7 @@ describe("assignment answers", () => {
       number: 1, title: "t", description: "d", status: "rejected", type: "incident",
       category: { id: CATEGORY, name: "Aplikasi", is_active: true }, department: null,
       requester: { id: "p1", name: "Rina" }, priority: "high", target_at: at, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 3,
-      allowed_actions: [], attachments: [], created_at: at, updated_at: at,
+      allowed_actions: [], type_category_locked: false, attachments: [], created_at: at, updated_at: at,
     };
     const full = { ...detail, assignee: { id: PERSON, name: "Dani" }, reject_reason: "Di luar lingkup" };
     expect(ResponseTicketSchema.parse(full).assignee).toEqual({ id: PERSON, name: "Dani" });

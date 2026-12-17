@@ -36,7 +36,7 @@ file; they are "files with one writer" (flow §6.3).
 | `check:conventions` | `bun scripts/check-conventions.ts` | F001–F008, FS1 (`--rule F00x` for one rule) |
 | `check:arch` | `vitest run --testTimeout 60000 src/test/arch/` | FL1–FL3, FN1, F005 contract, palette |
 | `check` | conventions + arch + typecheck | `frontend-verify` step 1 |
-| `gate` | `check` + `test:logic` | Turbo `gate` task, CI SOP Gate |
+| `gate` | `check` + `test:logic` | Turbo `gate` task, CI job `frontend-gate` |
 
 There is no `lint`, `format`, or E2E script.
 
@@ -154,5 +154,5 @@ it to the tokens (`frontend-ui` → `references/components.md`).
 Root `package.json`: Bun workspaces `apps/*`, `packages/*`; scripts `gate`
 (`check:bun` + `turbo run gate`), `check`, `test`, `typecheck`, `check:parity`,
 `check:security`, `check:workflow`. `turbo.json` tasks `typecheck`, `check`, `test`, `gate`,
-`build` depend on `^build`. CI: `.github/workflows/sop-gate.yml` (SOP Gate with Turbo `gate`,
+`build` depend on `^build`. CI: `.github/workflows/sop-gate.yml` (job `frontend-gate` runs the Turbo `gate` of `apps/web`,
 job `frontend-ui` runs `test:ui`).

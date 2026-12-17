@@ -21,10 +21,10 @@ read it with its history, edit it, and cancel it before work starts. Later slice
 - **Outcome.**
   1. A Requester creates a ticket of any of the four request types. It starts as `new`.
   2. A Requester sees own tickets in a list and opens one with its history.
-  3. A Requester edits or cancels an own ticket while it is `new`.
+  3. A Requester edits or cancels an own ticket while it is `new` and has no assignee (S5 BR17).
   4. One validator allows or refuses each status change. A version number stops two changes from overwriting each other. A key per form open stops a double submit.
 - **Success signal.** QA cases TK-01 (without "masuk daftar Admin IT"), TK-02, TK-03, TK-07 to TK-10, KM-01, KM-04, KM-05, and LG-09 of FRM-IT-03 §XXIII pass for the S2 part. TK-04 and TK-05 need attachments (S3). The "masuk daftar Admin IT" part of TK-01 is tested in S5 (Q2).
-- **Non-goals.** Attachments and replies (S3). Approval: removed from the product (`docs/modules/department/README.md` → Q11). Assignment, priority, target time, reassign, reject, change of type or category by the IT Admin (S5). Work, resolve, still broken, close (S6). Counters and dashboard (S7). Bell notifications (S9). Priority drop and automation (S10). Calendar and its title notice (S11). Any read of a ticket by the IT Admin (from S5) or the IT Staff (from S6). A business quota on tickets (Q9). Organization isolation between deployments (open decision S09).
+- **Non-goals.** Attachments and replies (S3: [reply/README.md](reply/README.md)). Approval: removed from the product (`docs/modules/department/README.md` → Q11). Assignment, priority, target time, reassign, reject, change of type or category by the IT Admin (S5: [assignment/README.md](assignment/README.md)). Work, resolve, still broken, close (S6: [work/README.md](work/README.md)). Counters and dashboard (S7). Bell notifications (S9: [notification](../notification/README.md)). Priority drop and automation (S10: [automation/README.md](automation/README.md)). Calendar and its title notice (S11). Any read of a ticket by the IT Admin (from S5) or the IT Staff (from S6). A business quota on tickets (Q9). Organization isolation between deployments (open decision S09).
 - **Affected modules and data.** New ticket data and history data. Reads `Person`, `Department`, and `Category` of S1. The web logout flow (a confirmation when the create form has text). `me` and the sidebar (a "Tiket saya" entry). The `@ticketing/shared` contract (new schemas, new enums). `docs/product-context.md` already lists the statuses and the vocabulary.
 
 ## Codebase findings
@@ -100,7 +100,7 @@ Still open or new:
 9. **The version check has a small effect in S2.** One actor writes a ticket: the Requester. A conflict needs two tabs of the same person, for example an edit in one tab and a cancel in the other (AC36). A second actor arrives in S5. A test must raise the version in the database for some cases.
 10. **Edit changes what the IT Admin may already have read (from S5).** The history keeps the old and the new value of each edit (BR29). Q8 limits edit to a `new` ticket that has no assignee, so the later cost is small. [Likely]
 11. **The visible number is guessable.** `TKT-<n>` grows by one (FRM-IT-03 §XIII, `docs/product-context.md`). Only the 404 rule protects the data (OWASP API1). The answer must not tell "exists but not yours" from "missing" (AB10).
-12. **Losing the Requester key hides the person's own tickets.** By Q1 and Q5 access follows the key ("selama dia punya RBAC"). A person who loses the key gets 403 on own tickets, and the tickets stay (BR11, BR27). Nobody can read them until S5 and S6 add the IT views.
+12. **Losing the Requester key hides the person's own tickets.** By Q1 and Q5 access follows the key ("selama dia punya RBAC"). A person who loses the key gets 403 on own tickets, and the tickets stay (BR11, BR27). From S5 the IT Admin reads them (S5 BR22).
 13. **Two refusal codes for one repeated key.** The IETF draft says 422 for the same key with another body. The repo rule S11 says 409 `IDEMPOTENCY_CONFLICT`. The repo rule is binding here (A2). The web client must not depend on the draft.
 14. **"Sub kanban" is an undefined term.** The user named it for the change path after assignment (Q8). It is not in `docs/product-context.md`. S5 must define it before it is used as a term (C12).
 15. **The FRM text still says "approval" in the create flow.** FRM-IT-03 §XVII says "Permintaan ini dikirim ke [nama penyetuju]..." and T1 ends in "Menunggu persetujuan" for Access and Project. Those parts are void (`docs/product-context.md` → Ticket Statuses). The design must not copy them.
@@ -119,7 +119,7 @@ Rows 1 to 4 were decided in S1 (`docs/modules/department/README.md` → Deviatio
 
 ## Forward notes (not S2 rules)
 
-- S5 (Q8). Edit and cancel by the Requester are allowed only while the ticket is `new` AND not yet assigned. After an assignment, a change goes through a "sub kanban" ("1 nanti melalui sub canban saja"). S5 clarifies the meaning. In S2 no assignment exists, so the S2 rule is "while `new`" (BR19, BR28).
+- S5 (Q8). Edit and cancel by the Requester are allowed only while the ticket is `new` AND not yet assigned. Resolved by S5 BR17, and BR19 and BR28 now say it. "Sub kanban" means a reply (S3) and a reject by the IT Admin (S5 Q1).
 - S5 and S6. The IT Admin reads tickets from S5 and the IT Staff from S6 (Q2).
 - S11. The note on the title field about the IT calendar belongs to the calendar slice.
 
@@ -129,11 +129,11 @@ Key names come from S1. S2 adds no key (BR11 of the department module). Scope fo
 
 | Actor | Can | Permission key | Scope (S05) | Status |
 |---|---|---|---|---|
-| Requester | Create a ticket, list own tickets, open own ticket, edit and cancel own `new` ticket | `ticketing:role:requester` and the derived role is Requester | own tickets | planned |
-| IT Staff | Nothing in S2. Every S2 ticket endpoint answers 403. Reads from S6 | `ticketing:role:it-staff` | none | planned |
-| IT Admin | Nothing in S2. Every S2 ticket endpoint answers 403. Reads from S5 | `ticketing:role:it-admin` | none in S2 | planned |
-| `is_system` account without a role key | Nothing in S2 (role IT Admin, S1 BR14). 403 on every S2 ticket endpoint | none (bypass of `requirePerm`) | none | planned |
-| Person with the Requester key and the IT Staff key | Role is IT Staff (S1 BR2), so 403 | both keys | none | planned |
+| Requester | Create a ticket, list own tickets, open own ticket, edit and cancel an own `new` ticket with no assignee | `ticketing:role:requester` and the derived role is Requester | own tickets | planned |
+| IT Staff | Open an assigned ticket and its history (S6 BR3). List, create, edit, and cancel give 403 | `ticketing:role:it-staff` | assigned tickets | planned |
+| IT Admin | Open any ticket and its history (S5 BR22). List, create, edit, and cancel give 403 | `ticketing:role:it-admin` | all tickets | planned |
+| `is_system` account without a role key | As the IT Admin (S1 BR14) | none (bypass of `requirePerm`) | all tickets | planned |
+| Person with the Requester key and the IT Staff key | As the IT Staff (S1 BR2) | both keys | assigned tickets | planned |
 | Person that lost the Requester key | 403 on own tickets (BR27). The tickets stay | none | none | planned |
 
 A system position passes every permission check. Do not use it to show a 403 or a hidden control.
@@ -144,13 +144,13 @@ In scope:
 - Create a ticket of type `incident`, `service`, `access`, or `project` (F-03, T1), with an idempotency key.
 - List own tickets with paging, filter, and search (F-04).
 - Ticket detail with the history of all actions (F-05).
-- Edit title, description, request type, and category while `new` (Q6).
-- Cancel an own `new` ticket (F-07, T4).
+- Edit title, description, request type, and category while `new` and not assigned (Q6, Q8).
+- Cancel an own `new` ticket with no assignee (F-07, T4, Q8).
 - No ticket draft: the form content is lost on reload or logout, and the logout asks for confirmation (F-02, Q4).
 - The status validator and the version of the ticket.
 
 Out of scope: see Non-goals. Other transitions are listed only to mark them as later:
-T5, T6, T8 (S5); T7, T9, T10, T12, T13, T14 (S6); T11, T15 (S10).
+T5, T6, T8 ([S5](assignment/README.md)); T7, T9, T10, T12, T13, T14 ([S6](work/README.md)); T11, T15 ([S10](automation/README.md)).
 
 ## Business rules
 
@@ -162,7 +162,7 @@ One rule per row. "A1" to "A6" are ASSUMPTION rows in `Clarifications`.
 | BR2 | A new ticket needs a title, a request type, a category, and a description. Title: 1 to 120 characters after trim. Description: 1 to 4000 characters after trim. The count is that of the shared schema (A5). | FRM-IT-03 §XVII, F-03; A5 | shared schema | planned |
 | BR3 | The request type is `incident`, `service`, `access`, or `project`. Every type starts as `new`. No type needs approval. | FRM-IT-03 §V; `docs/product-context.md`; S1 Q11 | shared schema + service | planned |
 | BR4 | The category must exist and be active when the ticket is created. An edit may keep the current category of the ticket, also when it is inactive (A7). An edit that picks another category needs an active one. | FRM-IT-03 §V, §XIII (`categories.is_active`) | service | planned |
-| BR5 | A create request carries the four fields of BR2 and the idempotency key (BR26). The server sets the number, the requester, the department, the status, the version, and the times. A request with any other field is refused. Priority is empty. | FRM-IT-03 §VIII (`K`); rule S10 | shared schema (strict) | planned |
+| BR5 | A create request carries the four fields of BR2, the idempotency key (BR26), and from S3 up to 3 files (S3 BR14). The server sets the number, the requester, the department, the status, the version, and the times. A request with any other field is refused. Priority is empty. | FRM-IT-03 §VIII (`K`); rule S10; S3 BR12, BR14 | shared schema (strict) | planned |
 | BR6 | The server gives each ticket a number, shown as `TKT-<number>` without padding. Numbers are unique and increase. A gap is allowed. The first number is 1 (A4). | FRM-IT-03 §XIII ("Ditampilkan sebagai TKT-1048"); PostgreSQL CREATE SEQUENCE; A4 | DB constraint | planned |
 | BR7 | The requester of a ticket is the logged-in person. It never comes from input. | rule S10; OWASP API1 | service | planned |
 | BR8 | The ticket stores the department of the requester at the time of creation. A later move of the person in ERP does not change it. The screens show the display name of that department (the slug when no name is set, S1 BR9). A requester without a department gives a ticket without a department, shown as "Tanpa departemen". Access never depends on the department. The name of a person stays the current name (S1 A6). | user Q1, Q5; FRM-IT-03 §XIII; S1 BR9, BR10 | service | planned |
@@ -170,30 +170,32 @@ One rule per row. "A1" to "A6" are ASSUMPTION rows in `Clarifications`.
 | BR10 | Title and description are plain text. A script or HTML tag shows as text and never runs. | FRM-IT-03 NF-03; OWASP XSS Cheat Sheet | web + shared schema | planned |
 | BR11 | No role deletes a ticket. A cancelled ticket stays in the list and is read only. Tickets are kept (A6). | FRM-IT-03 §VII (list of valid transitions); rule D11; A6 | scope | planned |
 | BR12 | A Requester lists and opens only own tickets. A ticket of another person gives 404, the same answer as a missing ticket. | FRM-IT-03 NF-02, KM-01; rule S05; OWASP API1; user Q5 ("biarkan user bisa lihat datanya sendiri") | service | planned |
-| BR13 | In S2 only the Requester role uses the ticket screens and endpoints (create, list, open, edit, cancel). The IT Staff, the IT Admin, and an `is_system` account get 403 on each of them. The IT Admin reads tickets from S5 and the IT Staff from S6. | user Q2 ("Hanya Pemohon"); FRM-IT-03 NF-02; `docs/prd/README.md` S5, S6 | guard + service | planned |
-| BR14 | The list is paged from the server: `page` from 1, `take` from 1 to 100 (default 20). The order is the latest change first, with the id as tie-break. | user Q3; FRM-IT-03 §XI no. 21, NF-08; rule D10 | shared schema + service | planned |
+| BR13 | Only the Requester role creates, lists, edits, and cancels a ticket through the S2 screens and endpoints. The IT Staff, the IT Admin, and an `is_system` account get 403 on these actions. From S5 the IT Admin also reads any ticket and its history, through the ticket reader gate (S5 BR22). From S6 the IT Staff reads the tickets assigned to that person, through the same gate (S6 BR3). Any other ticket gives 404 for the IT Staff. | user Q2 ("Hanya Pemohon"); FRM-IT-03 NF-02; `docs/prd/README.md` S5, S6; S5 BR22; S6 BR3 | guard + service | planned |
+| BR14 | The list is paged from the server: `page` from 1, `take` from 1 to 100 (default 20). The tickets with the status `waiting_requester` come first (S6 BR29). Inside each group the order is the latest change first, with the number as tie-break. | user Q3; FRM-IT-03 §XI no. 21, NF-08; rule D10; user Q4 of S6 (S6 BR29) | shared schema + service | planned |
 | BR15 | The list filters by status and by request type, and searches text of at most 100 characters. A search matches the title and the number (A3). Another parameter is refused. | FRM-IT-03 F-04, §XIV; rule S22; A3 | shared schema + service | planned |
-| BR16 | The detail shows the fields of the ticket and the history of all actions (created, edited, cancelled). Each history row has the actor, the time, and the change. The actor shows the current name (S1 A6). The detail says who acts next. | FRM-IT-03 F-05, NF-05, §XI no. 18, §XVII | service | planned |
+| BR16 | The detail shows the fields of the ticket and the history of all actions. S3, S5, S6, and S10 add their own actions to the same history. Each history row has the actor, the time, and the change. The actor shows the current name (S1 A6). A row that the system writes has no actor, and the screen shows "Sistem" (S10). The detail says who acts next. | FRM-IT-03 F-05, NF-05, §XI no. 18, §XVII | service | planned |
 | BR17 | Until S5, the priority reads "Belum ditetapkan" and the target time is empty, in the list and in the detail. | FRM-IT-03 §VIII (`K`), §XVII, TK-10 | web | planned |
 | BR18 | Times are stored in UTC and shown in Asia/Jakarta. | FRM-IT-03 §XIII | web + DB | planned |
-| BR19 | Only the requester of a ticket cancels it, and only when the status is `new`. The status becomes `cancelled`. | FRM-IT-03 §VII T4 (changed by S1 Q11), §IV; TK-08, TK-09; user Q8 (forward note for S5) | validator + service | planned |
+| BR19 | Only the requester of a ticket cancels it, and only when the status is `new` and the ticket has no assignee (S5 BR17). The status becomes `cancelled`. | FRM-IT-03 §VII T4 (changed by S1 Q11), §IV; TK-08, TK-09; user Q8; S5 BR17 | validator + service | planned |
 | BR20 | A cancel needs no reason. The history keeps who cancelled and when. | FRM-IT-03 §VII (T3, T5, and T15 name a reason; T4 does not) | schema | planned |
 | BR21 | `cancelled` is final. No action leaves it, and the ticket is read only. | FRM-IT-03 §VII; `docs/product-context.md` | validator | planned |
-| BR22 | One validator allows or refuses each status-bound action. S2 allows T1 (no ticket to `new`, by a Requester), edit (status `new`, by the requester of the ticket), and T4 (`new` to `cancelled`, by the requester of the ticket). Every other pair of status and action gets 409. | FRM-IT-03 NF-01, WB-01 (adapted); rule D12; user Q6 | validator | planned |
-| BR23 | A ticket has a version. It is 1 at creation and rises by 1 at each change (edit or cancel). Each edit and cancel request carries the version that the client read. A different version gives 409 `STALE_VERSION` and changes nothing. A missing version is refused with 422. | FRM-IT-03 NF-06, §XV; rule D12 | shared schema + service | planned |
+| BR22 | One validator allows or refuses each status-bound action. S2 allows T1 (no ticket to `new`, by a Requester), edit (status `new`, by the requester of the ticket), and T4 (`new` to `cancelled`, by the requester of the ticket). Every other pair of status and action gets 409. S5 adds T5, T6, T8, F-13, and F-14. The validator key is the pair status and assignment (ADR 0015). S6 adds T7, T9, T10, T12, T13, T14 and the actor kinds of ADR 0016. S10 adds T11 and T15. | FRM-IT-03 NF-01, WB-01 (adapted); rule D12; user Q6 | validator | planned |
+| BR23 | A ticket has a version. It is 1 at creation and rises by 1 at each change, in every slice. Each request that changes a ticket carries the version that the client read. A different version gives 409 `STALE_VERSION` and changes nothing. A missing version is refused with 422. | FRM-IT-03 NF-06, §XV; rule D12 | shared schema + service | planned |
 | BR24 | Two change requests for the same ticket at the same moment (two cancels, or an edit and a cancel) with the same version: one succeeds, the other gets 409. | FRM-IT-03 NF-06; rules D12, D14 | conditional write | planned |
 | BR25 | The create form keeps no draft. The text is lost when the page reloads or the person logs out. The logout asks for confirmation when the form has text. The page does not ask on a reload or a tab close. | user Q4; FRM-IT-03 F-02, NF-10, §XVI, LG-09 | web | planned |
 | BR26 | A create request carries an `idempotency_key` (UUID) made once per form open. A replay with the same key and the same body returns the ticket that the first request made, and creates no second ticket. The key is scoped per person. A missing key is refused with 422. The same key with another body is refused (A2). | user Q7 ("ada aturan idempotency"); rule S11, T08; IETF draft 09 | service + DB constraint | planned |
 | BR27 | The Requester role is checked at each request. A person that lost the Requester key gets 403 on own tickets, and the tickets stay. The department is never a condition. | user Q1 ("selama beliau punya rbac"), Q5; S1 BR1, BR3, BR15 | guard | planned |
-| BR28 | The requester of a ticket edits its title, description, request type, and category while the status is `new`. The limits and the category rule of create apply (BR2, BR4). No other field changes. | user Q6 (deviation from FRM-IT-03 §IV); user Q8 (S5 forward note) | service | planned |
+| BR28 | The requester of a ticket edits its title, description, request type, and category. The edit needs the status `new` and no assignee (S5 BR17). The limits and the category rule of create apply (BR2, BR4). No other field changes. After an IT Admin reclassified the ticket, BR33 locks type and category. | user Q6 (deviation from FRM-IT-03 §IV); user Q8; S5 BR17 | service | planned |
 | BR29 | Each edit that changes a value writes a history row with the old and the new value, in the same transaction as the change, and raises the version by 1. An edit that changes no value writes nothing and keeps the version (A1). | user Q6; FRM-IT-03 NF-05, §XV; A1 | service transaction | planned |
 | BR30 | The create form and the edit form warn the Requester not to write a password in the description. | FRM-IT-03 §XVII | web | planned |
 | BR31 | The ticket routes use the global rate limiter of the API only. S2 sets no quota per person. | user Q9; `apps/api/src/app.ts:78-90` | middleware | planned |
 | BR32 | When the create form has text, a press on Batal and a menu link ask for confirmation before the text is dropped. "Has text" means a character other than a space in the title or the description. With no text, the page leaves at once. Confirm drops the text and leaves. Cancel keeps the page and the text. | user D1; `docs/DESIGN.md` DS-O05; BR25 | web | planned |
+| BR33 | After an IT Admin changed the type or the category of a ticket (a `reclassified` history row exists), the Requester edit changes title and description only. A request with another type or category answers 409 `TYPE_CATEGORY_LOCKED` and writes nothing. A request that sends the stored type and category passes. The detail field `type_category_locked` is true from the first `reclassified` row. The answer is 409, not 422: the body is valid and the refusal depends on the ticket history, like `STALE_VERSION`. An IT Admin request that changes no value writes no row, so it does not lock. | user decision 2026-12-17 (Rev.01 gap C9); BR28 | service | implemented |
+| BR34 | The create form says under the title that every employee can read the title in the IT work calendar. The text is that of S11 BR19. | FRM-IT-03 §X (`R`), §XVII; user Q2 of S11; S11 BR19 | web | planned |
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC63, white box BR1 to BR32 (QA report in `docs/qa/`).
+QA scope: black box AC1 to AC66, white box BR1 to BR34 (QA report in `docs/qa/`).
 
 The `Screen` column uses the screen names of `ui.md` → Screens: ticket list, create ticket, ticket detail, edit ticket, cancel ticket, discard form, logout confirm. A `-` means that no screen is involved.
 
@@ -223,19 +225,19 @@ Example persons: Rina and Dani (Requester, department `gudang`, display name "Gu
 | AC20 | BR11 | Given Rina has a cancelled ticket, when a client sends a delete request for it, then no route exists and the answer is 404. The ticket stays in her list with the status "Dibatalkan". | ticket list | route test |
 | AC21 | BR12 | Given Rina has 2 tickets and Dani has 3, when Rina opens the list, then 2 rows show. | ticket list | route test |
 | AC22 | BR12 | Given Dani opens the ticket of Rina by its id, then the answer is 404. The answer for an id that does not exist is the same. | - | route test (KM-01) |
-| AC23 | BR13 | Given Rina has a ticket, when A1, S1, or Z sends a list, an open, an edit, or a cancel request for it, then each answer is 403 and the ticket does not change. | - | route test |
+| AC23 | BR13 | Given Rina has a ticket, when A1, S1, or Z sends a list, an edit, or a cancel request for it, then each answer is 403 and the ticket does not change. When A1 or Z opens it, then the answer is 200 (S5 BR22). When S1 opens it and is not its assignee, then the answer is 404 (S6 BR3). | - | route test |
 | AC24 | BR14 | Given Rina has 25 tickets, when she opens page 1 with the default `take`, then 20 rows show and the total is 25. Page 2 shows 5 rows. | ticket list | route test (TK-07) |
 | AC25 | BR14 | Given Rina sends `take=101` or `page=0`, then the answer is 422. | - | route test |
-| AC26 | BR14 | Given Rina changed ticket A on Monday and ticket B on Tuesday, then the list shows B above A. | ticket list | route test |
+| AC26 | BR14 | Given Rina changed ticket A on Monday and ticket B on Tuesday, and both are `new`, then the list shows B above A. Given ticket C waits for Rina since Sunday, then the list shows C above both (S6 BR29). | ticket list | route test |
 | AC27 | BR15 | Given Rina has an `access` ticket "Akses folder Gudang" and an `incident` ticket "Printer mati", when she filters by type `access`, then only the first shows. When she searches "printer" (any case), then only the second shows. When she searches the number of the first ticket, then only the first shows. | ticket list | route test (TK-07) |
 | AC28 | BR15 | Given Rina sends `owner=dani`, or a search of 101 characters, then the answer is 422. Given a search "%" or `'; --`, then the answer is 200 and the text is searched as typed. | - | route test (AB11) |
 | AC29 | BR16 | Given Rina created a ticket, edited its title, and cancelled it, when she opens it, then the history shows 3 rows: "created", "edited", and "cancelled", each with Rina as actor and a time, in time order. | ticket detail | QA black box (PR-10 part) |
 | AC30 | BR16 | Given Rina created a ticket, when she opens it, then the detail says that the IT team acts next, with the text "Menunggu ditinjau tim IT." | ticket detail | QA black box |
 | AC31 | BR17, BR18 | Given Rina creates a ticket at 2026-12-16 03:00 UTC, then the detail shows 16 Des 2026, 10.00 (UTC+7). | ticket detail | visual + service test |
 | AC32 | BR19, BR20 | Given Rina has a `new` ticket with version 1, when she cancels it with only the version, then the status is `cancelled`, the version is 2, the history has a "cancelled" row by Rina, and no reason was needed. | ticket detail, cancel ticket | route test (TK-08) |
-| AC33 | BR19 | Given Dani sends a cancel for the ticket of Rina, then 404. Given a ticket that a test sets to `in_progress`, when Rina cancels it, then 409 and the status stays. | - | route test (TK-09) |
+| AC33 | BR19 | Given Dani sends a cancel for the ticket of Rina, then 404. Given a ticket that a test sets to `in_progress`, when Rina cancels it, then 409 and the status stays. An assigned `new` ticket also gives 409 (S5 AC55). | - | route test (TK-09) |
 | AC34 | BR21, BR22 | Given Rina cancelled her ticket, when she sends a second cancel, then 409 and nothing changes. The detail shows no cancel button and no edit button. | ticket detail | route test + QA black box |
-| AC35 | BR22 | Given one ticket in each of the 7 statuses (set by test fixtures), when the requester sends an edit, then only the ticket in `new` changes and the 6 others give 409. The same holds for a cancel: 1 of 7 succeeds and 6 give 409. | - | service test (WB-01) |
+| AC35 | BR22 | Given one ticket with no assignee in each of the 7 statuses (set by test fixtures), when the requester sends an edit, then only the ticket in `new` changes and the 6 others give 409. The same holds for a cancel: 1 of 7 succeeds and 6 give 409. An assigned `new` ticket gives 409 on both (S5 AC54, AC55). | - | service test (WB-01) |
 | AC36 | BR23, BR24 | Given a new ticket has version 1, when Rina edits it with version 1, then the version is 2. When she then cancels with version 1, then 409 `STALE_VERSION` and the status stays `new`. When she cancels with version 2, then the status is `cancelled` and the version is 3. Given no version in the request, then 422. | - | service test (WB-11) |
 | AC37 | BR24 | Given Rina sends two cancel requests with version 1 at the same moment, then one gives 200 and the other 409, and the history has exactly 1 "cancelled" row. Given an edit and a cancel with version 1 at the same moment, then one gives 200 and the other 409. | - | service test (parallel) |
 | AC38 | BR25 | Given Rina typed a title and did not send it, when she reloads the page, then the form is empty. | create ticket | QA black box |
@@ -264,6 +266,9 @@ Example persons: Rina and Dani (Requester, department `gudang`, display name "Gu
 | AC61 | BR26 | Given Rina created a ticket with key K1, when she sends the same create request twice at the same moment and an edit of the title lands between the first insert and the replay, then both answers hold the same number, the replay answer has `replayed: true`, and it holds the current title. One ticket exists. | - | service test (parallel, forced order, T08) |
 | AC62 | BR4, BR28 | Given the category of Rina's `new` ticket is inactive (set by a test), when she edits the title and keeps that category, then the answer is 200. When she edits it to another inactive category, then the answer is 422 on the category and the ticket does not change. | edit ticket | service test |
 | AC63 | BR26, BR4 | Given Rina created a ticket with key K1 and category C, and C then became inactive (set by a test, S8), when she sends the same create request with key K1 again, then the answer is 200 with `replayed: true` and the same number, and no error shows. | - | service test (T08) |
+| AC64 | BR33, BR28 | Given the IT Admin changed the type of Rina's `new` ticket (a `reclassified` row exists), when Rina edits it with another type or another category, then the answer is 409 `TYPE_CATEGORY_LOCKED`, the ticket keeps its values and its version, and no history row is added. | edit ticket | service test + route test |
+| AC65 | BR33, BR29 | Given the same ticket, when Rina edits the title and the description and sends the stored type and category, then the answer is 200, the history row `edited` holds only the title and the description, and the detail has `type_category_locked: true`. Before any reclassify, the field is false. | edit ticket | service test |
+| AC66 | BR34 | Given Rina opens "Buat Tiket", then the text of S11 AC39 shows under "Judul". | create ticket | visual |
 
 ## Abuse cases
 
@@ -274,8 +279,8 @@ Permissions, scoped data, and a repeatable document create are in scope, so AB2 
 | AB1 | Tampered authority fields | A create or edit request carries `requester_id`, `status`, `priority`, `number`, `department_id`, or `version` where it does not belong | 422. The server sets all of them | BR5, BR7, BR28 | route test | planned |
 | AB2 | Cross-owner read | Dani opens or lists the ticket of Rina by id or by number | 404, same body as a missing ticket. Not in his list | BR12 | route test | planned |
 | AB3 | Cross-owner change | Dani edits or cancels the ticket of Rina | 404. The ticket does not change | BR12, BR19, BR28 | route test | planned |
-| AB4 | Wrong role | IT Admin, IT Staff, Eka, or Z creates, lists, opens, edits, or cancels | 403. No change | BR1, BR13 | route test | planned |
-| AB5 | Wrong state | Edit or cancel of a `cancelled` ticket, or of a ticket set to `in_progress` | 409. No change | BR22 | service test | planned |
+| AB4 | Wrong role | IT Admin, IT Staff, Eka, or Z creates, lists, edits, or cancels. An IT Staff opens a ticket of another assignee | 403 on the first four actions. 404 on the open. No change | BR1, BR13, S6 BR3 | route test | planned |
+| AB5 | Wrong state | Edit or cancel of a `cancelled` ticket, or of a ticket set to `in_progress`, or of a `new` ticket with an assignee (S5 BR17) | 409. No change | BR22 | service test | planned |
 | AB6 | Stale version | Edit or cancel with an old version | 409 `STALE_VERSION`. No change | BR23 | service test | planned |
 | AB7 | Parallel change | Two cancels, or an edit and a cancel, with the same version at the same moment | One 200, one 409. One history row per success | BR24 | service test (parallel) | planned |
 | AB8 | Double submit | The same create request (same key) sent twice or in parallel | One ticket. Both answers hold it | BR26 | service test (parallel) | planned |
@@ -326,7 +331,7 @@ Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 
 | C1 | Problem and outcome | Clear | `Problem and impact`; `docs/prd/README.md` → S2 |
 | C2 | Actors, permissions, scope | Clear | Requester only in S2: user Q2. Access by role key, not by department: user Q1, Q5. FRM-IT-03 §IV; BR1, BR12, BR13, BR27 |
 | C3 | Scope and non-goals | Clear | `Scope`, `Non-goals`, `Forward notes`; user Q2, Q6, Q8, Q9 |
-| C4 | Rules and examples | Clear | BR1 to BR32 each have an example in AC1 to AC63. The open details are ASSUMPTION rows A1 to A6 |
+| C4 | Rules and examples | Clear | BR1 to BR34 each have an example in AC1 to AC66. The open details are ASSUMPTION rows A1 to A6 |
 | C5 | Data, lifecycle, delete strategy | Clear | Department copy: user Q5. No delete: BR11. Retention: ASSUMPTION A6. Number: BR6, A4 |
 | C6 | States and transitions | Clear | T1, edit, and T4 only (FRM-IT-03 §VII; `docs/product-context.md` → Ticket Statuses; user Q6). All other transitions are out of scope |
 | C7 | UX flow and list mode | Clear | List mode: user Q3 (paged, 20). Draft: user Q4. The screens come in `ui.md` after Ready |
@@ -335,7 +340,7 @@ Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 
 | C10 | Non-functional, privacy, compliance | Clear | Limits, audit, and rate (BR2, BR9, BR14, BR31). Personal data in text: BR30, retention A6 (UU 27/2022, secondary source) |
 | C11 | Impact on modules and the contract | Clear | `Codebase findings` → Affected |
 | C12 | Terminology | Clear | Terms come from `docs/product-context.md`. "Draf" is only the object of the rule "no draft" (BR25). "Tanpa departemen" is UI text. "Sub kanban" is not used in any rule: it stays a forward note for S5 (weak point 14) |
-| C13 | Completion signal | Clear | AC1 to AC63 cover BR1 to BR32 (QA black box or an automated test per row) |
+| C13 | Completion signal | Clear | AC1 to AC66 cover BR1 to BR34 (QA black box or an automated test per row) |
 
 ## Clarifications
 

@@ -12,6 +12,9 @@ let provider: FakeProvider;
 beforeEach(async () => {
     await prisma.ssoSession.deleteMany();
     await prisma.loggingActivity.deleteMany();
+    // The login writes the directory for the fake account `acc-1` and the division `it`. Scoped cleanup, persons before departments.
+    await prisma.person.deleteMany({ where: { sub: { startsWith: "acc-" } } });
+    await prisma.department.deleteMany({ where: { slug: "it" } });
     await redisClient.flushdb();
     provider = await useFakeProvider();
 });
@@ -135,6 +138,36 @@ describe("GET /api/auth/sso/callback", () => {
         await loginWith({ claims: { erp_division: null, erp_position: null } });
 
         expect(await prisma.ssoSession.findFirstOrThrow()).toMatchObject({ division: null, position: null });
+    });
+
+    describe("person directory at login (department module BR4, BR8, BR10)", () => {
+        test("AC32, AC6: a non-system login without a key sets the session and writes no person and no department", async () => {
+            const { res } = await loginWith({ claims: { app_permissions: [], erp_is_system: false, erp_division: "it" } });
+
+            expect(res.status).toBe(302);
+            expect(res.headers.get("location")).toBe(`${env.WEB_APP_URL}/`);
+            expect(setCookieLine(res, env.REFRESH_COOKIE_NAME)).toContain("HttpOnly");
+            expect(await sessions()).toBe(1);
+            expect(await prisma.person.count({ where: { sub: "acc-1" } })).toBe(0);
+            expect(await prisma.department.count({ where: { slug: "it" } })).toBe(0);
+        });
+
+        test("a login with a ticket key writes the person, its key rows, and the department of the division", async () => {
+            await loginWith({ claims: { app_permissions: ["ticketing:ticket:create", "ticketing:role:it-admin"], erp_division: "it", erp_position: "lead" } });
+
+            const person = await prisma.person.findUniqueOrThrow({ where: { sub: "acc-1" }, include: { department: true, permissions: true } });
+            expect(person).toMatchObject({ is_system: false, position: "lead" });
+            expect(person.permissions.map((row) => row.permission_key)).toEqual(["ticketing:ticket:create"]);
+            expect(person.department?.slug).toBe("it");
+        });
+
+        test("AC22: an is_system login without a key writes one person and no key rows", async () => {
+            await loginWith({ claims: { app_permissions: [], erp_is_system: true } });
+
+            expect(await prisma.person.count({ where: { sub: "acc-1" } })).toBe(1);
+            expect(await prisma.person.findUniqueOrThrow({ where: { sub: "acc-1" } })).toMatchObject({ is_system: true });
+            expect(await prisma.personPermission.count({ where: { person: { sub: "acc-1" } } })).toBe(0);
+        });
     });
 
     describe("return_to (README AC1, AC4)", () => {
@@ -316,7 +349,7 @@ describe("env in production", () => {
     async function importEnv(overrides: Record<string, string>) {
         const child = Bun.spawn([process.execPath, "-e", SCRIPT], {
             cwd: API_DIR,
-            env: { ...process.env, NODE_ENV: "production", ERP_OIDC_CLIENT_SECRET: "prod-secret", ERP_OIDC_ISSUER: "https://erp.example/api/oidc", ERP_OIDC_REDIRECT_URI: "https://ticketing.example/api/auth/sso/callback", ERP_POST_LOGOUT_REDIRECT_URI: "https://ticketing.example/auth/signed-out", ERP_WEB_URL: "https://erp.example", WEB_APP_URL: "https://ticketing.example", ...overrides },
+            env: { ...process.env, NODE_ENV: "production", DEPLOYMENT_STAGE: "production", ERP_OIDC_CLIENT_SECRET: "prod-secret", ERP_OIDC_ISSUER: "https://erp.example/api/oidc", ERP_OIDC_REDIRECT_URI: "https://ticketing.example/api/auth/sso/callback", ERP_POST_LOGOUT_REDIRECT_URI: "https://ticketing.example/auth/signed-out", ERP_WEB_URL: "https://erp.example", WEB_APP_URL: "https://ticketing.example", S3_ENDPOINT: "https://storage.example", ...overrides },
             stdout: "pipe", stderr: "pipe",
         });
         const [stdout, stderr] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);

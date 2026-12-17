@@ -106,13 +106,14 @@ The user changed the rules below on 2026-12-16 (round 2 Q11, and Q16). A `K` rul
 | Line 526: head and backup approver must have logged in before they can be chosen | none | Void. |
 | Lines 527-528: the requester cannot approve own ticket; a head's ticket goes to the backup approver | `R` | Void. |
 | Lines 529-530: the IT Admin picks another approver when none is set; the IT Admin can still reject an approved request | `R` | The first part is void. The IT Admin still rejects a ticket (T5, `docs/product-context.md`). |
+| §XII (SSO data table): "Jika SSO tidak mengirim departemen, Admin IT mengisi departemen setiap pengguna di Pengaturan" | `R` | Void. A person without an ERP division signs in normally and has no department (Q7: "use RBAC only", BR3, BR10). The IT Admin fills no department per person. Recorded 2026-12-17 (`docs/prd/frm-it-03-rev01.md` section 2 item 9). |
 | §XII: a session lasts 8 hours | `R` | Kept at 12 hours, as for every ERP satellite app (`docs/modules/auth/README.md` → BR6). The user confirmed the deviation on 2026-12-16 (Q16). The limit is the env value `SSO_SESSION_MAX_AGE_SEC`. |
 
 Also affected, outside S1 (flagged in "For ARC"): FRM-IT-03 §IV (the role Penyetuju), §V (approval "Wajib K" for Access and Project), §VI step 2, §VII (status "Menunggu persetujuan", T1 to the status, T2, T3, T4 from it, T16), §XVII (Persetujuan screen), and §XXII (test accounts K1 and K2). The line numbers are those of `/tmp/ticket-roles-department/frm-it-03.txt`, the text of FRM-IT-03 §VII (Aturan persetujuan).
 
 ## Actors and permissions
 
-Key names are set by `ARC` in the design. The table describes each key by meaning. Scope follows S05: a Requester reads nothing about other persons.
+Key names are set by `ARC` in the design. The table describes each key by meaning. Scope follows S05: a Requester reads no person list. The names that a Requester sees are on own tickets and in the IT work calendar (S11 BR9).
 
 | Actor | Can | Permission key | Scope (S05) | Status |
 |---|---|---|---|---|
@@ -161,17 +162,18 @@ One rule per row. "Pending Qn" means a round-3 question can change the rule.
 | BR13 | Ticketing keeps the person while a ticket points to it. A ticket shows the CURRENT name of the person (A6). The row is kept, so the name never disappears from old tickets, also after the person loses every key. A later name change in ERP shows on old tickets too. The back-channel logout does not change the person. | user Q12; ERP `sso-session.service.ts:374` | service | planned |
 | BR14 | An ERP account with `is_system` and no Ticketing key gets the IT Admin role, menu, and home page. It never acts as a Requester. S2 adds an explicit block on ticket creation, because the `requirePerm` bypass stays. | user Q2 | service + web | planned |
 | BR15 | Ticketing makes no check on the ERP division when it gives a role. The role comes from the keys and the role order only. The ERP admin must not give the Requester key to an IT Jabatan. | user Q5 | operational rule for the ERP admin | planned |
-| BR16 | Only the IT Admin reads the person lists and edits the display name of a department. | FRM-IT-03 §IV (Admin IT only for settings); UU 27/2022 Pasal 16 ayat (2) | requirePerm | planned |
+| BR16 | Only the IT Admin reads the person lists and edits the display name of a department. One exception: the IT work calendar gives the name of the IT Staff of a shown ticket to every role (S11 BR9). | FRM-IT-03 §IV (Admin IT only for settings); UU 27/2022 Pasal 16 ayat (2); FRM-IT-03 §X (S11 BR9) | requirePerm | planned |
 | BR17 | Five categories exist at the start, all active: Akun dan akses, Aplikasi, Jaringan, Perangkat kerja, Lainnya. | FRM-IT-03 §V | migration | planned |
-| BR18 | S1 has no screen and no endpoint that changes a category. | `docs/prd/README.md` → S1 and S8 | scope | planned |
-| BR19 | The menu shows only screens that exist: the home page of the role, and Pengaturan → Departemen for the IT Admin. Other entries (Tiket saya, Antrean saya, Penugasan tiket, Kalender IT, Dasbor IT) come with their slice. | user Q10; FRM-IT-03 §XVI | web | planned |
+| BR18 | S1 has no screen and no endpoint that changes a category. S8 adds the category settings (category BR1 to BR11). | `docs/prd/README.md` → S1 and S8 | scope | planned |
+| BR19 | The menu shows only screens that exist. S1 has the home page of the role, and Pengaturan → Departemen for the IT Admin. Each later slice adds its entries ([ui.md](ui.md) → Menu). | user Q10; FRM-IT-03 §XVI | web | planned |
 | BR20 | The IT Staff and the IT Admin have no "Tiket saya" entry and no way to create a ticket. | FRM-IT-03 §IV, §XVI (`K`) | web + service | planned |
 | BR21 | The server checks the key on each request. A hidden menu entry is not access control. | OWASP Authorization Cheat Sheet; `AGENTS.md` (S01) | requirePerm | planned |
 | BR22 | A change of keys in ERP reaches Ticketing at the next login. ERP ends the Ticketing sessions of the Jabatan when its keys change. | `docs/modules/sso/README.md:292` (BR21 ERP); `docs/modules/auth/README.md` → BR4 | ERP + service | planned |
+| BR23 | `GET /api/app/me` field `division` holds the display name of the department of the person (BR9). A department without a display name shows the ERP slug of the session. A person with no division has no department, and the field is null. The wire shape does not change. | Rev.01 gap C5 | service | implemented |
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC32 except AC20 (verified in S2), white box BR1 to BR22 (QA report in `docs/qa/`).
+QA scope: black box AC1 to AC33 except AC20 (verified in S2), white box BR1 to BR23 (QA report in `docs/qa/`).
 
 Example persons: Rina, Dani (Requester, division `gudang`), Tono (Requester, `finance`), Dewi (Requester), Gita (Requester, no division).
 
@@ -203,12 +205,13 @@ Example persons: Rina, Dani (Requester, division `gudang`), Tono (Requester, `fi
 | AC24 | BR15 | Given Fira holds only the Requester key and her division is `it`, when Fira logs in, then Fira has the Requester role: Ticketing makes no division check. | home | service test |
 | AC25 | BR16 | Given S1 holds the IT Staff key only, when S1 sends a department name update, then the answer is 403. Given P1 requests the IT Staff list, the answer is 403; without a session it is 401. | - | route test |
 | AC26 | BR17 | Given the migration ran on an empty database, when A1 reads the categories, then exactly 5 exist, all active, with the names of BR17. | - | migration test |
-| AC27 | BR18 | Given A1 opens Pengaturan, then it shows Departemen and no Kategori section. | menu | QA black box |
-| AC28 | BR19 | Given P1, S1, and A1 log in, when each opens the menu, then P1 and S1 see only their home page, and A1 sees the home page and Pengaturan → Departemen. | menu | QA black box |
+| AC27 | BR18 | Given A1 opens Pengaturan, then it shows Departemen. From S8 it also shows Kategori (category AC1). | menu | QA black box |
+| AC28 | BR19 | Given P1, S1, and A1 log in, when each opens the menu, then each sees only the entries of the own role in [ui.md](ui.md) → Menu. P1 and S1 see no Pengaturan. | menu | QA black box |
 | AC29 | BR20 | Given S1 or A1 is logged in, then the menu has no "Tiket saya" and no create-ticket entry. | menu | QA black box (LG-02) |
 | AC30 | BR21 | Given the web menu hides Pengaturan from P1, when P1 calls the department endpoint directly, then the answer is 403. | - | route test |
 | AC31 | BR22 | Given S1 holds an open session, and ERP removes the IT Staff key from the Jabatan at 09:00, when S1 sends a request at 09:01, then the answer is 401 and the next login shows the new keys. | - | QA black box (needs ERP) |
 | AC32 | BR4 | Given an account without any Ticketing key and without `is_system` logs in for the first time, when the callback ends, then the callback completes and sets the session, `/me` answers 200 with `role: null`, the web shows the Akses Ditolak page, every role endpoint answers 403 (AC6), and no person record and no department exists (BR4). | Akses Ditolak page | service test |
+| AC33 | BR23, BR9 | Given the department `gudang` has the display name "Gudang Pusat", when a person of that department reads `/me`, then `division` is "Gudang Pusat". When the department has no display name, then `division` is `gudang`. When the session has no division, then `division` is null. | profile page "Divisi" | route test |
 
 ## Abuse cases
 

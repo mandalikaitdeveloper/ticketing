@@ -9,6 +9,9 @@ has no entry file any more: its rule now lives in that file (`lessons-learned` �
 L001 to L011 were adopted from an earlier project and keep only the rules that apply to this
 stack. They describe this repo only; ignore any other project.
 
+L171 and L172 are not used. Skills copied from the DRP foundation cited those DRP ids when L173
+was written, so Ticketing skipped them (2026-12-17). `check` warns on the two missing ids.
+
 Find: `bun .agents/skills/lessons-learned/scripts/lessons.ts find <keyword> ...`
 Check: `bun .agents/skills/lessons-learned/scripts/lessons.ts check`
 Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts audit`
@@ -171,9 +174,29 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L156 | 2026-11-13 | process | Start the first task edit only after the baseline run has ended; a baseline reads the working tree. | baseline, background, working-tree, edit, typecheck, feature-execute, L115 | folded → .agents/skills/feature-execute/SKILL.md |
 | L157 | 2026-11-13 | frontend | Focus and select the prefilled quantity when a dialog opens for fast entry in one editable numeric field. | dialog, quantity, autofocus, selection, leading-zero, keyboard, enter, fiori | folded → .agents/skills/frontend-design/references/object-and-form.md |
 | L158 | 2026-11-13 | security | Commit the source and evidence, scan the branch range, then commit the recorded result. | check:security, commit, origin/main, diff, evidence | folded → .agents/skills/backend-security-review/SKILL.md |
-| L159 | 2026-12-16 | tooling | Run lsof on a port before you start a local service; a wildcard listener can share the port. | redis, port, lsof, bind, local-service, isolation | active |
-| L160 | 2026-12-16 | process | In a rename, run the final whole-tree name scan before the first CODE review, not only per-task token greps. | rename, scan, grep, token, ac1, code-review | active |
-| L161 | 2026-12-16 | process | Put the type check in the Verification of every task that edits a .ts file, docs tracks included. | typecheck, verification, plan, docs-track, tsc | active |
-| L162 | 2026-12-16 | tooling | Before an override crosses a major version, read each dependent's range and run its gate. | overrides, audit, minimatch, archunit, major, bun-audit | active |
-| L163 | 2026-12-16 | tooling | Pass the git identity env to every git spawn in a test; CI runners have no git identity. | git, identity, ci, spawnSync, merge, MERGE_MSG, runner | active |
-| L164 | 2026-12-16 | backend | Before a contract schema types a field that another schema carries, copy that schema's type. | contract, schema, number, type, ticket number, shared, lock, worker | active |
+| L159 | 2026-12-16 | tooling | Run lsof on a port before you start a local service; a wildcard listener can share the port. | redis, port, lsof, bind, local-service, isolation | folded → .agents/skills/backend-testing/SKILL.md |
+| L160 | 2026-12-16 | process | In a rename, run the final whole-tree name scan before the first CODE review, not only per-task token greps. | rename, scan, grep, token, ac1, code-review | folded → .agents/skills/feature-plan/SKILL.md |
+| L161 | 2026-12-16 | process | Put the type check in the Verification of every task that edits a .ts file, docs tracks included. | typecheck, verification, plan, docs-track, tsc | folded → .agents/skills/feature-plan/SKILL.md |
+| L162 | 2026-12-16 | tooling | Before an override crosses a major version, read each dependent's range and run its gate. | overrides, audit, minimatch, archunit, major, bun-audit | folded → .agents/skills/backend-dev-flow/references/dependencies.md |
+| L163 | 2026-12-16 | tooling | Pass the git identity env to every git spawn in a test; CI runners have no git identity. | git, identity, ci, spawnSync, merge, MERGE_MSG, runner | folded → .agents/skills/backend-testing/SKILL.md |
+| L164 | 2026-12-16 | backend | Before a contract schema types a field that another schema carries, copy that schema's type. | contract, schema, number, type, ticket number, shared, lock, worker | folded → .agents/skills/backend-module/SKILL.md |
+| L165 | 2026-12-16 | tooling | Pull CI service images from public.ecr.aws/docker/library, not Docker Hub, which refuses runner pulls. | docker, ci, postgres, redis, toomanyrequests, service, image, ecr | folded → docs/testing/ci.md |
+| L166 | 2026-12-16 | backend | Assert an absent name with a value that cannot occur in a random hex key. | flake, toContain, uuid, key, random, test, attachment | folded → .agents/skills/backend-testing/SKILL.md |
+| L167 | 2026-12-16 | shell | Under set -o pipefail, store the output in a variable, then grep the variable. | pipefail, grep, sigpipe, 141, bash, script, gh | folded → docs/ai-development-flow.md |
+| L168 | 2026-12-16 | shell | Run loops that split a string into words in a bash script, never in a zsh command. | zsh, word | folded → docs/ai-development-flow.md |
+| L169 | 2026-12-16 | process | Run git in an agent's worktree only when the agent state is not working. | orca, worktree, git, index, merge, agent, unable | folded → .agents/skills/orchestrator/SKILL.md |
+| L170 | 2026-12-16 | tooling | Mark the PR ready with gh pr ready before you wait for ci-ok; drafts run no job. | draft, ci-ok, pr, ready, gh, sop-gate | folded → .agents/skills/branch-finish/SKILL.md |
+| L173 | 2026-12-17 | tooling | Give each side its own CI gate job, so a red check names the side that failed. | ci, sop-gate, backend-gate, frontend-gate, shared-gate, turbo, filter, check name | folded → docs/testing/ci.md |
+| L174 | 2026-12-17 | process | Before you fix a file that another position owns, list that position's open PRs that change the same file. | ownership, position, open pr, fixture, duplicate fix, gh pr list, FE, contract lock | folded → .agents/skills/bug-fix/SKILL.md |
+| L175 | 2026-12-17 | process | Before a question option cites a neighbor's behavior, read that code path and cite its path:line. | question, default, neighbor, source, claim, discovery, imported DRP L170 | folded → .agents/skills/feature-discovery/SKILL.md |
+| L176 | 2026-12-17 | backend | In a `mock.module` factory, copy the real exports first. Never close a shared module singleton in a test file. | bun test, mock.module, singleton, afterAll, queue.close, BullMQ, imported DRP L176 | folded → .agents/skills/backend-testing/SKILL.md |
+| L177 | 2026-12-17 | tooling | In an env validation test, spawn the child bun with cwd apps/api so Bun loads apps/api/.env.test. | env.test, Bun.spawn, cwd, child, envalid, imported DRP L171 | folded → .agents/skills/backend-testing/SKILL.md |
+| L178 | 2026-12-17 | tooling | In claude --allowedTools, write an absolute path rule with //; a single / is project-relative. | allowedTools, Edit, permission, absolute, path, imported DRP L172 | folded → .agents/skills/orchestrator/references/transports.md |
+| L179 | 2026-12-17 | tooling | Before the first apps/web commit, run the web typecheck once; it also checks apps/api imports. | typecheck, web, apps/api, noUnusedLocals, verbatimModuleSyntax, frontend-gate | active |
+| L180 | 2026-12-17 | tooling | When you set up a be worktree, add the CI dummy S3_* values to its .env.test. | worktree, env.test, S3, envalid, setup, dummy, orchestrator | active |
+| L181 | 2026-12-17 | process | Before a fan-out, list the open PRs, unmerged branches, and worktrees that change the same scope. | fan-out, orchestrator, duplicate, open pr, worktree, branch, no-merged, scope | active |
+| L182 | 2026-12-17 | process | In team mode, merge a Standard or Full PR only after QA PASS, or record the user override. | merge, QA, sign-off, team mode, Standard, POLICY, override | active |
+| L183 | 2026-12-17 | tooling | Run bunx prisma only with apps/api as the working directory; elsewhere it fetches another Prisma version. | prisma, bunx, cwd, apps/api, version, migrate, generate | active |
+| L184 | 2026-12-17 | process | When a Verification cites an existing test, name its file and open it before you write the line. | verification, plan, existing test, test file, missing test, origin guard | active |
+| L185 | 2026-12-17 | backend | When a mutation answer holds a field derived from history rows, read the record after the history write. | response, mutation, history, ticket_changes, _count, stale, reclassified, DETAIL_SELECT | active |
+| L186 | 2026-12-17 | process | On a blanket start bundle, still write the self-review rows and a DESIGN and PLAN review record before code. | self-review, ledger, blanket, start bundle, design review, plan review, orchestrator, Standard | active |

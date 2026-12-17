@@ -6,6 +6,15 @@ import { bootstrapActivityLogCleanup, createActivityLogWorker } from './queues/a
 import { ACTIVITY_LOG_QUEUE, releaseCleanLock } from './queues/activity-log.queue.js';
 import { createSessionCleanupWorker } from './modules/auth/cleanup/cleanup.worker.js';
 import { bootstrapSessionCleanup } from './modules/auth/cleanup/cleanup.queue.js';
+import { bootstrapTicketAttachmentCleanup } from './modules/application/ticket/attachment-cleanup/attachment-cleanup.queue.js';
+import { createTicketAttachmentCleanupWorker } from './modules/application/ticket/attachment-cleanup/attachment-cleanup.worker.js';
+
+import { bootstrapTargetMissed } from './modules/application/ticket/notification/jobs/target-missed.queue.js';
+import { createTargetMissedWorker } from './modules/application/ticket/notification/jobs/target-missed.worker.js';
+import { bootstrapTicketWaiting } from './modules/application/ticket/work/jobs/ticket-waiting.queue.js';
+import { createTicketWaitingWorker } from './modules/application/ticket/work/jobs/ticket-waiting.worker.js';
+import { bootstrapNotificationRetention } from './modules/application/ticket/notification/jobs/notification-retention.queue.js';
+import { createNotificationRetentionWorker } from './modules/application/ticket/notification/jobs/notification-retention.worker.js';
 
 const workers: Worker[] = [];
 
@@ -42,6 +51,34 @@ attachWorkerLogging(ACTIVITY_LOG_QUEUE, activityLogWorker);
 attachWorkerLogging(QUEUES.SESSION_CLEANUP, createSessionCleanupWorker());
 bootstrapSessionCleanup().catch((error: unknown) =>
   logger.error('Session cleanup bootstrap failed', {
+    error: error instanceof Error ? error.message : String(error),
+  }),
+);
+
+attachWorkerLogging(QUEUES.TICKET_ATTACHMENT_CLEANUP, createTicketAttachmentCleanupWorker());
+bootstrapTicketAttachmentCleanup().catch((error: unknown) =>
+  logger.error('Ticket attachment cleanup bootstrap failed', {
+    error: error instanceof Error ? error.message : String(error),
+  }),
+);
+
+attachWorkerLogging(QUEUES.NOTIFICATION_TARGET_MISSED, createTargetMissedWorker());
+bootstrapTargetMissed().catch((error: unknown) =>
+  logger.error('Target missed notification bootstrap failed', {
+    error: error instanceof Error ? error.message : String(error),
+  }),
+);
+
+attachWorkerLogging(QUEUES.TICKET_WAITING, createTicketWaitingWorker());
+bootstrapTicketWaiting().catch((error: unknown) =>
+  logger.error('Ticket waiting bootstrap failed', {
+    error: error instanceof Error ? error.message : String(error),
+  }),
+);
+
+attachWorkerLogging(QUEUES.NOTIFICATION_RETENTION, createNotificationRetentionWorker());
+bootstrapNotificationRetention().catch((error: unknown) =>
+  logger.error('Notification retention bootstrap failed', {
     error: error instanceof Error ? error.message : String(error),
   }),
 );

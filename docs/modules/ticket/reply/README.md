@@ -1,6 +1,6 @@
 # Ticket reply and attachment
 
-Status: contract-locked (2026-12-16, contract `bead0f3`, [plan](../../../plans/2026-12-16-ticket-reply-attachment.md)).
+Status: contract-locked (2026-12-16, contract `bead0f3`, [plan](../../../plans/2026-12-16-ticket-reply-attachment.md)). Backend built and merged to `main` (`a7aae26`, 2026-12-17). Frontend not built (`apps/web` has no ticket feature).
 Feature folder of the module `ticket`. This feature: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Module docs of S2: [README](../README.md), [ui.md](../ui.md), [api.md](../api.md), [data.md](../data.md), [flow.md](../flow.md). Decision records: `docs/architecture/0013-ticket-change-contract.md` and `docs/architecture/0014-attachment-storage-and-delivery.md`.
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Plans: none yet
@@ -137,15 +137,15 @@ Status after round 1:
 
 ## Actors and permissions
 
-S3 adds no permission key (S1 BR11). The gate is the S2 Requester gate (S2 `flow.md` → Access gate). Scope follows S05.
+S3 adds no permission key (S1 BR11). BR23 names the gate of each route. Scope follows S05. This table holds the rules after S6.
 
 | Actor | Can | Permission key | Scope (S05) | Status |
 |---|---|---|---|---|
 | Requester | Reply on an own ticket, attach files on create and on reply, view and download the attachments of an own ticket, delete an own reply or attachment | `ticketing:role:requester` and the derived role is Requester | own tickets | planned |
-| IT Staff | Nothing in S3. 403 on every S3 endpoint. Reads and replies from S6 | `ticketing:role:it-staff` | none | planned |
-| IT Admin | Nothing in S3. 403 on every S3 endpoint. Reads from S5, replies from S6 | `ticketing:role:it-admin` | none in S3 | planned |
-| `is_system` account without a role key | Nothing in S3 (role IT Admin, S1 BR14). 403 | none (bypass of `requirePerm`) | none | planned |
-| Person with the Requester key and the IT Staff key | Role is IT Staff (S1 BR2), so 403 | both keys | none | planned |
+| IT Staff | Read the thread and the files, and reply, on an assigned ticket. No delete (S6 BR3, BR10, BR17) | `ticketing:role:it-staff` | assigned tickets | planned |
+| IT Admin | Read the thread and the files, and reply, on any ticket. No delete (S6 BR3, BR10, BR17) | `ticketing:role:it-admin` | all tickets | planned |
+| `is_system` account without a role key | As the IT Admin (S1 BR14) | none (bypass of `requirePerm`) | all tickets | planned |
+| Person with the Requester key and the IT Staff key | As the IT Staff (S1 BR2) | both keys | assigned tickets | planned |
 | Person that lost the Requester key | 403 on replies, views, and deletes. The data stays (S2 BR27) | none | none | planned |
 
 A system position passes every permission check. Do not use it to show a 403 or a hidden control.
@@ -153,7 +153,7 @@ A system position passes every permission check. Do not use it to show a 403 or 
 ## Scope
 
 In scope:
-- A Requester posts a text reply on an own ticket in status `new` (BR1 to BR6).
+- A Requester posts a text reply on an own ticket (BR1 to BR6). S6 adds the replies of IT and two more statuses.
 - Each reply shows the sender, the role, and the time (BR6).
 - Attachments on create and on reply, with the FRM limits (BR12 to BR17).
 - A view and a download of an attachment with a check of the right to read (BR18, BR19).
@@ -168,40 +168,41 @@ One rule per row. "A1" to "A15" are ASSUMPTION rows in `Clarifications`. No rule
 
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
-| BR1 | Only a person whose derived role is Requester posts a reply or deletes a reply or an attachment. IT Staff, IT Admin, an `is_system` account without a key, and a person with two role keys get 403. | S2 BR1, BR13, BR27; user Q2 | guard | planned |
+| BR1 | The Requester, the assigned IT Staff, and every IT Admin post a reply (S6 BR10). Only a person whose derived role is Requester deletes a reply or an attachment. The role of an `is_system` account and of a person with two role keys follows S1 BR2 and BR14. | S2 BR1, BR13, BR27; user Q2; S6 BR10, BR17 (replaces "only a Requester replies") | guard | planned |
 | BR2 | A Requester acts only on an own ticket. A ticket of another person gives 404, the same answer as a missing ticket. | S2 BR12; rule S05; OWASP API1; FRM NF-02 | service | planned |
 | BR3 | A reply has a text of 1 to 2000 characters after trim. The count is that of the shared schema (as in S2 A5). The text is plain text. | FRM-IT-03 §XIII (`body varchar(2000)`), §VII T10 ("Isi balasan wajib"); S2 A5 | shared schema | planned |
-| BR4 | A reply is allowed only while the ticket status is `new`. Any other status gives 409 `INVALID_STATUS_TRANSITION`, also `cancelled` (final, S2 BR21). The reply rows for `in_progress` and `waiting_requester` come with S6, which owns T10. | FRM-IT-03 §VII (T10, T13), TP-07; ADR 0013 decision 1; `docs/prd/README.md` S6 | validator | planned |
-| BR5 | A reply never changes the ticket status or the priority. The status effects (T10, T13) belong to S6. | `docs/prd/README.md` (S3 has no transition; S6 has T10, T13); FRM §VII | service | planned |
+| BR4 | A reply is allowed while the ticket status is `new`, `in_progress`, or `waiting_requester`. Any other status gives 409 `INVALID_STATUS_TRANSITION`, also `cancelled` (final, S2 BR21). In `resolved` the Requester has "Masih Bermasalah" and no reply (S6 BR11). | FRM-IT-03 §VII (T10, T13), TP-07; ADR 0013 decision 1; `docs/prd/README.md` S6; S6 BR10, BR11 (replace "only while `new`") | validator | planned |
+| BR5 | A reply never changes the priority. It changes the status in one case only. The answer of the Requester on a `waiting_requester` ticket (T10) sets `in_progress` and moves the target (S6 BR12, BR13). A reply of IT changes no status. "Masih Bermasalah" (T13) is a separate action of S6. | `docs/prd/README.md` (S3 has no transition; S6 has T10, T13); FRM §VII; S6 BR12, BR13 | service | planned |
 | BR6 | The server sets the sender (the logged-in person), the ticket, the time, and the role label of the sender at that time. They never come from input. The screen shows the current name of the sender (S1 A6) and the stored role label. | FRM-IT-03 §XI no. 13; rule S10; S1 A6; `docs/modules/ticket/data.md` (a history row records what the user saw); A8 | service | planned |
 | BR7 | Nobody edits a reply. A wrong reply is deleted (BR25) and posted again. | user Q5 (the answer names delete only); A11 | scope | planned |
-| BR8 | Every reply is visible to each person who may read the ticket. No reply type is hidden from the Requester. In S3 the readers are the Requester only. | FRM-IT-03 §XXV (no internal IT notes); S2 BR13 | service | planned |
+| BR8 | Every reply is visible to each person who may read the ticket. No reply type is hidden from the Requester. The readers are the Requester of the ticket, the assigned IT Staff, and every IT Admin (S6 BR3). | FRM-IT-03 §XXV (no internal IT notes); S2 BR13; S6 BR3, BR15 | service | planned |
 | BR9 | The ticket detail shows the replies in time order, oldest first, paged from the server, 20 rows a page. Each row shows sender, role, time, text, and attachments, or the mark of BR26. | FRM-IT-03 F-06, §XVII; S2 D3 (history paged, 20 rows); A7 | service + web | planned |
 | BR10 | A post (a create with files, or a reply) carries an `idempotency_key` (UUID) made once per form open. The same key and the same content return the first result (200) and create nothing new. The key is scoped per person. Another content gives 409 `IDEMPOTENCY_CONFLICT`. A missing key gives 422. The replay check runs before the version check (BR11). | Rule S11, T08; ADR 0013 decision 4 and Consequences; S2 BR26, A2 | service + DB constraint | planned |
-| BR11 | A reply and a delete follow the S2 write shape. The request carries the `version` that the client read. A different version gives 409 `STALE_VERSION` and changes nothing. A missing version gives 422. A success raises the ticket version by 1, moves the ticket to the top of the list (S2 BR14), and writes one history row with the actor, the time, and the kind. The history row holds no text of the reply. | FRM-IT-03 §XV, NF-05, NF-06; ADR 0013 decisions 2 and 3; S2 BR23, BR29; A4 | service transaction | planned |
+| BR11 | A reply and a delete follow the S2 write shape. The request carries the `version` that the client read. A different version gives 409 `STALE_VERSION` and changes nothing. A missing version gives 422. A success raises the ticket version by 1, sets the time of the latest change (the list order is S2 BR14), and writes one history row with the actor, the time, and the kind. The history row holds no text of the reply. | FRM-IT-03 §XV, NF-05, NF-06; ADR 0013 decisions 2 and 3; S2 BR23, BR29; A4 | service transaction | planned |
 | BR12 | A post (a create or a reply) and its files are stored together or not at all. A refused file refuses the whole post: no ticket, no reply, no attachment row. The checks run before any object is put, so a refused file puts nothing in storage. The Requester fixes the post and sends it again. A failed write keeps no ticket, reply, or attachment row, and its uploaded objects are deleted at once. When that delete fails or the process stops, the cleanup job (`storage_cleanup`) or the daily sweep removes them later. No row ever points to such an object, so it cannot be opened. | user Q3; FRM-IT-03 §XIV, §XV (one transaction), TK-05; `file-upload` SKILL.md §7 | service transaction | planned |
-| BR13 | An attachment is a PDF, JPG, PNG, or TXT file. The server decides the type from the content, never from the extension or the declared type. Any other file is refused with a reason. | FRM-IT-03 NF-04, §XV; OWASP File Upload; rule S19; A10 | service | planned |
+| BR13 | An attachment is a PDF, JPG, PNG, or TXT file. The server decides the type from the content, never from the declared type. The extension of the name must be `.pdf`, `.jpg`, `.jpeg`, `.png`, or `.txt` (any case), and it must match the type of the content. Any other file is refused with a reason. | FRM-IT-03 NF-04, §XV ("bukan hanya ekstensinya"), TK-05; OWASP File Upload (extension allowlist); rule S19; A10; user decision 2026-12-17 (`bugfix/frm-audit-gaps`) | service | implemented |
 | BR14 | One post carries at most 3 files. A fourth file is refused. | FRM-IT-03 NF-04, TK-05 | shared schema + service | planned |
 | BR15 | A file has 1 byte or more and at most 5 MiB (5,242,880 bytes). A larger file gives 413. An empty file is refused. | FRM-IT-03 NF-04, WB-10, §XIV (413); A1 | service + body limit | planned |
 | BR16 | Attachments are optional on create and on reply. A reply with files still needs its text (BR3). The ticket edit of S2 carries no file. | FRM-IT-03 F-03, §XI no. 12, §XVII, T10; S2 BR28 | shared schema | planned |
 | BR17 | The storage name is random. The original name is data only: it is cut to 255 characters, shown as text, and never used as a path. | FRM-IT-03 §XV; rule S19; MDN | service | planned |
-| BR18 | A view or a download needs the right to read the ticket. A person without it, or an attachment that is not of that ticket, gives 404, the same answer as a missing attachment. In S3 only the Requester of the ticket reads. The IT roles get 403 until S5 and S6. | FRM-IT-03 KM-01, NF-02, §XIV (`GET /api/attachments/{id}`); S2 BR12, BR13; rule S05; OWASP API1 | service | planned |
+| BR18 | A view or a download needs the right to read the ticket. A person without it, or an attachment that is not of that ticket, gives 404, the same answer as a missing attachment. The readers are those of BR8. An IT Staff who is not the assignee gets 404 (S6 BR3). | FRM-IT-03 KM-01, NF-02, §XIV (`GET /api/attachments/{id}`); S2 BR12, BR13; rule S05; OWASP API1; S6 BR3 | service | planned |
 | BR19 | A person who may read the ticket views a file in the browser and downloads it. The API checks the right to read (BR18) first and then returns a presigned S3 link that is valid for about 5 minutes (A16: 300 seconds). A request of a person without the right gets 404 and no link is made. The link forces the response type from the detected content (BR13), never from the declared one. PNG, JPG, and PDF are sent with `inline`. TXT is sent with `attachment` only. The link also forces `response-cache-control` to `private, no-store`, so the browser does not keep the object after the link expires. Every link carries the safe file name (BR17). The link is not stored. | user Q4, Q4b (option 1); AWS presigned URL docs and GetObject `response-*` parameters (Practice lines); `file-upload` SKILL.md §3 | route + service | planned |
 | BR20 | Files live in private S3-type object storage. No public address exists for a stored file. | user Q1 (option 1); FRM-IT-03 §XII ("lokasi privat"); rule S19 | storage config | planned |
 | BR21 | A log line never holds the content of a file, the text of a reply, or a link that gives access to a file. | FRM-IT-03 §XV (Keamanan); rule S03; AWS presigned URL auditing | logger | planned |
 | BR22 | The text of a reply and the name of a file show as text. A tag or a script never runs. | FRM-IT-03 NF-03, KM-04; S2 BR10; OWASP XSS Cheat Sheet (cited in S2) | web + shared schema | planned |
-| BR23 | The reply, delete, and file routes use the S2 Requester gate and the global rate limiter. The route body limit is set to fit 3 files of 5 MiB plus the text. S3 sets no quota per person. | S2 BR31, Q9; `apps/api/src/app.ts:78-90`; A3 | middleware | planned |
+| BR23 | The reply, thread, and file routes use the ticket reader gate (S6). The two delete routes use the S2 Requester gate. All of them use the global rate limiter. The route body limit is set to fit 3 files of 5 MiB plus the text. S3 sets no quota per person. | S2 BR31, Q9; `apps/api/src/app.ts:78-90`; A3 | middleware | planned |
 | BR24 | Times are stored in UTC and shown in Asia/Jakarta. | FRM-IT-03 §XIII; S2 BR18 | web + DB | planned |
-| BR25 | A Requester deletes an own reply or an own attachment while the ticket status is `new`, `in_progress`, or `waiting_requester`. In `resolved`, `closed`, `rejected`, or `cancelled` the delete gives 409 `INVALID_STATUS_TRANSITION`. An attachment of the create request counts as an own attachment. | user Q5 (while the ticket is not `resolved`, `closed`, `rejected`, or `cancelled`); S2 BR21 | validator + service | planned |
+| BR25 | A Requester deletes an own plain reply or an own attachment while the ticket status is `new`, `in_progress`, or `waiting_requester`. In `resolved`, `closed`, `rejected`, or `cancelled` the delete gives 409 `INVALID_STATUS_TRANSITION`. An attachment of the create request counts as an own attachment. An explanation of "Masih Bermasalah" and its files stay: their delete gives 409 (S6 BR17). | user Q5 (while the ticket is not `resolved`, `closed`, `rejected`, or `cancelled`); S2 BR21; S6 BR17 | validator + service | planned |
 | BR26 | After a delete, everyone who may read the ticket sees the mark "Balasan dihapus" (for a file: "Lampiran dihapus") with the time of the delete. The item reads as deleted at once and no new link is issued. The text shows nowhere, and no copy stays in the history or in a log. The object leaves storage in the delete itself or, when that fails, through the cleanup job (A14). A link issued before the delete works at most until the object is erased (AB19). The mark, the actor, and the time stay. | user Q5 (option 1 of the follow-up); BR11; BR21; A14 | service | planned |
 | BR27 | A delete of a reply or an attachment of another person gives 404, the same answer as a missing item. A delete in a final status gives 409 (BR25). A delete of an item that is already deleted gives 200 with no change (A12). | user Q5; S2 BR12, A1; A12 | service | planned |
 | BR28 | A delete of a reply deletes its attachments too. A delete of one attachment leaves the reply text. | A13 | service | planned |
 | BR29 | A view or a download of a deleted attachment gives 404. | BR26; BR18 | service | planned |
 | BR30 | Each issued link writes one log row with the person, the file, and the time (and the expiry). The row holds no link and no query string. | user Q4b; AWS "Auditing presigned URLs" (record the issuance, never the link); BR21 | service + logger | planned |
+| BR31 | Each attachment stores its uploader (`uploader_id`, the person who sent the post). Old rows get the sender of the reply, or the requester of the ticket when the file belongs to the ticket create. A file delete checks the stored uploader | FRM-IT-03 §XIII `ticket_attachments.uploader_id`; `docs/prd/frm-it-03-rev01.md` section 2 item 2 (user, 2026-12-17) | migration + service | implemented |
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC66, white box BR1 to BR30 (QA report in `docs/qa/`).
+QA scope: black box AC1 to AC68, white box BR1 to BR31 (QA report in `docs/qa/`).
 
 The `Screen` column uses the screen names of [ui.md](ui.md) → Screens: create ticket, ticket detail, photo viewer (dialog), delete reply (dialog), and delete attachment (dialog). A `-` means that no screen is involved. The reply form is a part of ticket detail.
 
@@ -210,13 +211,13 @@ Example persons as in S2: Rina and Dani (Requester), Gita (Requester, no departm
 | ID | Rule | Given / when / then | Screen | Covered by |
 |---|---|---|---|---|
 | AC1 | BR1, BR3, BR5, BR6 | Given ticket 7 is at version 1, when Rina replies with a new key, version 1, and the text "Sudah saya restart, printer tetap mati", then the answer is 201, the reply holds the text, Rina as sender, and the role Pemohon, and the ticket status stays `new`. | ticket detail | route test + QA black box |
-| AC2 | BR1 | Given A1 (IT Admin), S1 (IT Staff), Eka (Requester and IT Staff keys), or Z (`is_system`) is logged in, when the person replies on ticket 7 or deletes a reply of Rina, then the answer is 403 and nothing changes. | - | route test |
+| AC2 | BR1 | Given ticket 7 of Rina is `new` with no assignee, when A1 (IT Admin) or Z (`is_system`) replies, then the reply is stored (S6 BR10). When S1 (IT Staff) or Eka (Requester and IT Staff keys) replies, then the answer is 404. When A1, S1, Eka, or Z deletes a reply of Rina, then the answer is 403 and nothing changes. | - | route test |
 | AC3 | BR1 | Given no session, when a request posts a reply, then the answer is 401. | - | route test |
 | AC4 | BR2 | Given Dani is a Requester, when he replies on ticket 7 (a ticket of Rina), then the answer is 404 with the body of a missing ticket, and no reply exists. | - | route test (KM-01) |
 | AC5 | BR3 | Given Rina sends a text of 2000 "a", then the reply is stored. With a text of 2000 "a" followed by 2 spaces (2002 characters), the reply is stored too: the count is after trim (2000). | ticket detail | service test |
 | AC6 | BR3 | Given Rina sends a text of 2001 "a", an empty text, or a text of only spaces, then the answer is 422 with a message on the text, and no reply exists. | ticket detail | route test |
 | AC7 | BR4 | Given ticket 8 is `cancelled`, when Rina replies on it, then the answer is 409 `INVALID_STATUS_TRANSITION` and no reply exists. | ticket detail | route test (TP-07) |
-| AC8 | BR4 | Given a fixture ticket of Rina in each status `in_progress`, `waiting_requester`, `resolved`, `closed`, and `rejected`, when Rina replies on each, then each answer is 409 `INVALID_STATUS_TRANSITION` and no reply exists. | - | service test |
+| AC8 | BR4 | Given a fixture ticket of Rina in each status `resolved`, `closed`, `rejected`, and `cancelled`, when Rina replies on each, then each answer is 409 `INVALID_STATUS_TRANSITION` and no reply exists. The replies on `in_progress` and `waiting_requester` are S6 AC29 and AC30. | - | service test |
 | AC9 | BR5 | Given ticket 7 is `new` with an empty priority, when Rina has posted a reply, then the status is still `new` and the priority is still empty. | ticket detail | service test |
 | AC10 | BR6 | Given Rina sends a reply request that also holds `sender_id`, `role`, `created_at`, or `status`, then the answer is 422 and no reply exists. | - | route test |
 | AC11 | BR7 | Given Rina owns a reply on ticket 7, when she sends a PATCH request for the reply, then the answer is 404 (no route exists) and the text does not change. | - | route test |
@@ -244,7 +245,7 @@ Example persons as in S2: Rina and Dani (Requester), Gita (Requester, no departm
 | AC33 | BR18 | Given Rina owns an attachment of ticket 7, when she views or downloads it, then the answer gives access to the bytes of the original file. | ticket detail | route test |
 | AC34 | BR18 | Given Dani is a Requester, when he views or downloads the attachment of Rina, by address or by the API, then the answer is 404 with the body of a missing attachment (KM-01). | - | route test |
 | AC35 | BR18 | Given Dani asks for ticket 9 (his own) with the attachment id of Rina's file, then the answer is 404. | - | route test |
-| AC36 | BR18 | Given A1, S1, or Z asks for any attachment in S3, then the answer is 403. | - | route test |
+| AC36 | BR18 | Given ticket 7 of Rina has an attachment and S1 is its assignee, when S1, A1, or Z asks for it, then the answer holds a link. When an IT Staff who is not the assignee asks for it, then the answer is 404. | - | route test |
 | AC37 | BR19 | Given Rina owns `foto.png` and `scan.pdf` on ticket 7, when she opens each from the ticket detail, then the API returns a link whose `response-content-disposition` is `inline`, whose `response-content-type` is `image/png` and `application/pdf`, and whose `response-cache-control` is `private, no-store`, and each file shows in the browser. She can save each file as well. | ticket detail, photo viewer (dialog) | service test (spy on the presign helper) + QA black box |
 | AC38 | BR20 | Given a stored file, when a person opens the storage address of the file without a valid link or the application, then the access is refused. | - | white box |
 | AC39 | BR21 | Given Rina posts a reply with `foto.png` and then views it, when QA reads the application log, then the log has no file content, no reply text, and no link that gives access to the file. | - | white box |
@@ -275,6 +276,8 @@ Example persons as in S2: Rina and Dani (Requester), Gita (Requester, no departm
 | AC64 | BR12, BR26 | Given the storage fails to delete an object (after a lost parallel replay, or after a delete of `foto.png`), when the request ends, then one `storage_cleanup` row holds the key, with no name and no link. When the cleanup run starts with a working storage, then it deletes the object and the row. With a still failing storage the row stays, `attempts` rises, and after 10 attempts the run logs an error and keeps the row. | - | service test (failing then working double) |
 | AC65 | BR12 | Given a stable listing: the prefix holds 2,500 old keys with no row, the page size of the test is 1,000 keys, and each job reads at most 2 pages, when the daily sweep starts, then the first job saves a cursor and enqueues the second job, the second job resumes from the cursor, clears it at the end of the listing, and enqueues nothing, and together the two chained jobs check every key once in one cycle. Each key without a row gets one `storage_cleanup` row. If the enqueue of the second job fails after 5 attempts, the job logs an error with the saved cursor. A saved cursor with no running sweep (the lock is free) is resumed by the next 15-minute run, which enqueues the next job from the cursor. Page size and page count are tuning values. A second sweep job that starts while the first holds the lock ends and changes nothing. | - | service test (fake listing, fake queue) |
 | AC66 | BR10, BR2 | Given Rina owns tickets 7 and 10 and posted a reply on ticket 7 with key K and the text "tes", when she sends the same key K and the same text on ticket 10, then the answer is 409 `IDEMPOTENCY_CONFLICT`, ticket 10 has no new reply, and the reply of ticket 7 is unchanged. Given Dani sends key K on ticket 7 of Rina, then the answer is 404 and nothing is read by the key. | - | service test |
+| AC67 | BR13 | Given Rina posts `laporan.html` (UTF-8 text), `foto.pdf` (bytes of a PNG), `catatan` (text, no extension), a name of only `../` (text), or `scan.PDF` (bytes of a PDF), then the first four are refused with a reason and the post is not stored. `scan.PDF` alone is accepted as PDF, and `a.pdf.txt` (text) is accepted as TXT: only the last extension counts. | ticket detail | service test (TK-05) |
+| AC68 | BR31 | Given Rina creates a ticket with `scan.pdf` and S1 replies with `foto.png`, then the rows store Rina and S1 as uploaders. Given the migration runs on a file row without an uploader, then it gets the reply sender, or the ticket requester when `reply_id` is null, and no row stays empty | – | service test + migration test |
 
 ## Abuse cases
 
@@ -284,15 +287,15 @@ Uploads, scoped data, deletes, and a repeatable document post are in scope. AB4 
 |---|---|---|---|---|---|---|
 | AB1 | Attachment id guessing | Dani tries attachment ids 1, 2, 3 and so on | 404 for each id that is not of an own ticket. No difference between "missing" and "not yours" | BR18 | route test | planned |
 | AB2 | Mismatched pair | Dani sends the number of his own ticket with the attachment id of Rina | 404 | BR18 | route test | planned |
-| AB3 | Type spoof | An `.exe` renamed `.pdf`, a PNG with a declared type `application/pdf`, a script with a `.txt` extension and a NUL byte | Refused by content. Nothing stored | BR13 | service test | planned |
+| AB3 | Type spoof | An `.exe` renamed `.pdf`, a PNG renamed `.pdf`, a script with a `.txt` extension and a NUL byte. A real PNG named `foto.png` with the declared type `application/pdf` | The first three are refused and nothing is stored. The fourth is stored as PNG: the server never reads the declared type | BR13 | service test | planned |
 | AB4 | Oversize and count | A file of 5,242,881 bytes, a fourth file, a body of 100 MB | 413 or a refusal before the data is stored. The body is cut by the route limit | BR14, BR15 | route test | planned |
 | AB5 | Double submit | The same reply post (same key) sent twice or in parallel, with or without files | One reply. Both answers hold it. One set of stored files | BR10 | service test (parallel) | planned |
 | AB6 | Key misuse | The same key with another text or another file set, a key of another person, or a missing key | One replay rule on every path (flow.md → Replay rule): same hash and ticket gives 200, otherwise 409 `IDEMPOTENCY_CONFLICT`, with the losing request's objects deleted. A key of another person gives an own new reply. A missing key gives 422 | BR10 | service test | planned |
 | AB7 | Stored script | HTML or script in a reply text or in a file name | Shown as text in the thread and in any file name header | BR22 | UI test + QA black box | planned |
 | AB8 | Header and path injection | A file name with CR or LF, a quote, or `../` | The stored name is random. A header holds a safe name. No header split | BR17, BR19 | service test | planned |
 | AB9 | Tampered authority fields | A reply or delete request carries `sender_id`, `status`, `created_at`, or a ticket number in the body | 422. The server sets them | BR6 | route test | planned |
-| AB10 | Wrong role | IT Admin, IT Staff, Eka, or Z posts a reply, deletes, or views a file | 403. No change | BR1, BR18 | route test | planned |
-| AB11 | Wrong state | A reply on `cancelled` or on any status but `new`. A delete in a final status | 409. No change | BR4, BR25 | service test | planned |
+| AB10 | Wrong role | IT Admin, IT Staff, Eka, or Z deletes a reply or a file. An IT Staff who is not the assignee replies or views a file | 403 on the delete. 404 on the reply and the view. No change | BR1, BR18 | route test | planned |
+| AB11 | Wrong state | A reply on a `resolved`, `closed`, `rejected`, or `cancelled` ticket. A delete in one of these statuses | 409. No change | BR4, BR25 | service test | planned |
 | AB12 | Partial failure | The storage fails after one file, or the database fails after the files reach the storage | No reply row, no ticket row, and no attachment row. No row points to the orphan object, so it cannot be opened. The orphan object is deleted at once. If that delete fails, one `storage_cleanup` row holds its key, and the scheduler removes it. A crash before the transaction leaves an object that the daily sweep finds | BR12 | service test with a failing double | planned |
 | AB13 | Upload cut | The network drops or the 60-second timeout ends the upload | No reply row and no attachment row. A cut during the receive puts nothing in storage. A timeout after the objects were put follows AB12: the objects are deleted at once, or the cleanup job or the sweep removes them later. The form keeps its content (TK-06) | BR12 | QA black box + service test | planned |
 | AB14 | Upload flood | One Requester sends 100 posts of 3 files of 5,242,880 bytes in 15 seconds (1,572,864,000 bytes) | The global limiter answers 429 above 100 requests. The byte cost has no other limit (A3, accepted risk) | BR23 | existing limiter tests | accepted (A3) |
@@ -378,7 +381,7 @@ Slices S3 and S5 run at the same time. This feature writes only inside `docs/mod
 | C1 | Problem and outcome | Clear | `Problem and impact`; FRM-IT-03 §XI no. 12 and 13; `docs/prd/README.md` S3 |
 | C2 | Actors, permissions, scope | Clear | Requester only in S3: user Q2 and S2 Q2. IT replies in S6: Forward notes. BR1, BR2, BR18 |
 | C3 | Scope and non-goals | Clear | `Scope`, `Non-goals`, `Forward notes`; user Q2 to Q5 |
-| C4 | Rules and examples | Clear | BR1 to BR30 each have an example in AC1 to AC66. The open details are ASSUMPTION rows A1 to A16 |
+| C4 | Rules and examples | Clear | BR1 to BR31 each have an example in AC1 to AC68. The open details are ASSUMPTION rows A1 to A16 |
 | C5 | Data, lifecycle, delete strategy | Clear | Storage: user Q1. Delete with a mark and removed content: user Q5 (BR25 to BR29). No edit: A11. Retention: A5 |
 | C6 | States and transitions | Clear | Reply from `new` only (BR4), no status effect (BR5). Delete from `new`, `in_progress`, `waiting_requester` (BR25). T10 and T13 are S6 |
 | C7 | UX flow and list mode | Clear | List mode: A7 (paged, 20). Viewer: user Q4b (PNG, JPG, PDF inline; TXT download). Screens come in `ui.md` after Ready |
@@ -387,7 +390,7 @@ Slices S3 and S5 run at the same time. This feature writes only inside `docs/mod
 | C10 | Non-functional, privacy, compliance | Clear | Limits: BR14, BR15, A1. Encryption at rest is default in S3 (AWS source). Retention: A5. Password warning: A6. Personal data: UU 27/2022 (secondary source), Q5 |
 | C11 | Impact on modules and the contract | Clear | `Codebase findings` → Affected. The create contract change: Deviations (user Q3) |
 | C12 | Terminology | Clear | New terms "Reply (Balasan)" and "Attachment (Lampiran)" and the marks "Balasan dihapus" and "Lampiran dihapus" (A15, user Q5 for the marks) |
-| C13 | Completion signal | Clear | AC1 to AC66 are the signal. Each is a test or a QA black box or white box case |
+| C13 | Completion signal | Clear | AC1 to AC68 are the signal. Each is a test or a QA black box or white box case |
 
 ## Clarifications
 

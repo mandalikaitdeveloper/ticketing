@@ -8,7 +8,12 @@ const queueModule = join(import.meta.dir, "../../config/queue.ts");
 const redisModule = join(import.meta.dir, "../../config/redis.ts");
 const controllerModule = join(import.meta.dir, "../../modules/auth/sso/sso.controller.ts");
 const examplePath = join(import.meta.dir, "../../../.env.example");
-const BASE_ENV = { NODE_ENV: "test", DATABASE_URL: "postgresql://local@localhost/ticketing_test", PASETO_LOCAL_KEY: "0".repeat(64) };
+// The five storage variables have no default (S3 T9), so a clean child needs dummy values.
+const S3_DUMMY = {
+    S3_ENDPOINT: "http://127.0.0.1:9000", S3_REGION: "us-east-1", S3_BUCKET: "ticketing-attachments-test",
+    S3_ACCESS_KEY_ID: "dummy-access-key", S3_SECRET_ACCESS_KEY: "dummy-secret-key",
+};
+const BASE_ENV = { NODE_ENV: "test", DATABASE_URL: "postgresql://local@localhost/ticketing_test", PASETO_LOCAL_KEY: "0".repeat(64), ...S3_DUMMY };
 
 // A child process with a clean environment and a clean cwd, so no .env file or inherited variable hides a default.
 async function runChild(script: string, env: Record<string, string>): Promise<{ code: number; out: string; err: string }> {
@@ -56,6 +61,28 @@ describe("env defaults", () => {
         expect(err).toContain("REDIS_DB");
     });
 
+    test("AC7: the start fails without NODE_ENV and names it (no default, auth BR11)", async () => {
+        const script = `await import(${JSON.stringify(envModule)}); console.log("started");`;
+        const { NODE_ENV: _omitted, ...withoutNodeEnv } = BASE_ENV;
+        // The two values below have only a `devDefault`. They stay set, so the only missing value is NODE_ENV.
+        const others = { DEPLOYMENT_STAGE: "local", ERP_OIDC_CLIENT_SECRET: "dummy-secret", REDIS_DB: "3" };
+
+        const { code, out, err } = await runChild(script, { ...withoutNodeEnv, ...others });
+
+        expect(code).not.toBe(0);
+        expect(out).not.toBe("started");
+        expect(err).toContain("NODE_ENV");
+    });
+
+    test("AC7: the start works with NODE_ENV=development", async () => {
+        const script = `const { env } = await import(${JSON.stringify(envModule)}); console.log(env.NODE_ENV);`;
+
+        const { code, out } = await runChild(script, { ...BASE_ENV, NODE_ENV: "development", REDIS_DB: "3" });
+
+        expect(code).toBe(0);
+        expect(out).toBe("development");
+    });
+
     for (const value of ["", "-1", "1.5", "0 # comment"]) {
         test(`the start fails for REDIS_DB=${JSON.stringify(value)}`, async () => {
             const script = `await import(${JSON.stringify(envModule)}); console.log("started");`;
@@ -82,6 +109,15 @@ describe("env defaults", () => {
         const { out } = await runChild(script, { ...BASE_ENV, REDIS_DB: "7" });
 
         expect(JSON.parse(out)).toEqual({ db: 7, prefix: "ticketing" });
+    });
+
+    test(".env.example warns that a production host must set NODE_ENV=production (QA Q3, auth BR11)", () => {
+        const lines = readFileSync(examplePath, "utf8").split("\n");
+        const at = lines.indexOf("NODE_ENV=development");
+
+        expect(at).toBeGreaterThan(0);
+        // The comment is the two lines above the value.
+        expect(lines.slice(at - 2, at).join("\n")).toContain("NODE_ENV=production");
     });
 
     test(".env.example uses the same values", () => {

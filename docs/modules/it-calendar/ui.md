@@ -132,8 +132,8 @@ Tutup @muted
 | filter by Keterangan | allow | allow | allow | deny |
 | filter by Jenis Permintaan | deny | allow | allow | deny |
 | filter "Tiket Saya" | allow | deny | deny | deny |
-| Buka Tiket on an own ticket | allow | follows S6 (A1) | allow | deny |
-| Buka Tiket on another person's ticket | deny | follows S6 (A1) | allow | deny |
+| Buka Tiket on an own ticket | allow | allow when assigned (S6 BR3), else deny | allow | deny |
+| Buka Tiket on another person's ticket | deny | allow when assigned (S6 BR3), else deny | allow | deny |
 | change a ticket from the calendar | deny | deny | deny | deny |
 
 An `is_system` account without a role key has the IT Admin column (S1 BR14).

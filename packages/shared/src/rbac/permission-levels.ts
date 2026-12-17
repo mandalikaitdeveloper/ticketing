@@ -15,20 +15,57 @@ export function defaultPermissionLevel(key: string): PermissionLevel {
   return "full";
 }
 
+const READ_SCOPE = "A read key with a scope suffix only views rows.";
+const DAILY_WORK = "A daily work action on own or assigned tickets, not an administrator action.";
+
 /** Keys whose level differs from the default, each with its reason. */
 export const PERMISSION_LEVEL_OVERRIDES: Partial<Record<PermissionKey, { level: PermissionLevel; reason: string }>> = {
-  "ticketing:role:requester": { level: "manage", reason: "A daily work role, not an administrator." },
-  "ticketing:role:it-staff": { level: "manage", reason: "A daily work role, not an administrator." },
+  "ticketing:ticket:read-own": { level: "view", reason: READ_SCOPE },
+  "ticketing:ticket:read-assigned": { level: "view", reason: READ_SCOPE },
+  "ticketing:ticket:read-all": { level: "view", reason: READ_SCOPE },
+  "ticketing:ticket:update-own": { level: "manage", reason: DAILY_WORK },
+  "ticketing:ticket:cancel-own": { level: "manage", reason: DAILY_WORK },
+  "ticketing:ticket:reopen-own": { level: "manage", reason: DAILY_WORK },
+  "ticketing:ticket:reply-own": { level: "manage", reason: DAILY_WORK },
+  "ticketing:ticket:reply-assigned": { level: "manage", reason: DAILY_WORK },
+  "ticketing:ticket:reply-all": { level: "manage", reason: "A reply is a daily work action, even on any ticket." },
+  "ticketing:ticket:work": { level: "manage", reason: DAILY_WORK },
+  "ticketing:ticket:close-assigned": { level: "manage", reason: DAILY_WORK },
 };
 
 export const PERMISSION_LEVELS = {
+  "ticketing:ticket:create": "manage",
+  "ticketing:ticket:read-own": "view",
+  "ticketing:ticket:update-own": "manage",
+  "ticketing:ticket:cancel-own": "manage",
+  "ticketing:ticket:reopen-own": "manage",
+  "ticketing:ticket:reply-own": "manage",
+  "ticketing:ticket:read-assigned": "view",
+  "ticketing:ticket:reply-assigned": "manage",
+  "ticketing:ticket:work": "manage",
+  "ticketing:ticket:close-assigned": "manage",
+  "ticketing:ticket:read-all": "view",
+  "ticketing:ticket:reply-all": "manage",
+  "ticketing:ticket:close-all": "full",
+  "ticketing:ticket:assign": "full",
+  "ticketing:ticket:reject": "full",
+  "ticketing:ticket:reclassify": "full",
+  "ticketing:dashboard:read": "view",
+  "ticketing:calendar:read": "view",
+  "ticketing:notification:read": "view",
+  "ticketing:category:read": "view",
+  "ticketing:category:manage": "full",
+  "ticketing:holiday:read": "view",
+  "ticketing:holiday:manage": "full",
+  "ticketing:target-default:read": "view",
+  "ticketing:target-default:manage": "full",
+  "ticketing:department:read": "view",
+  "ticketing:department:manage": "full",
+  "ticketing:person:read": "view",
   "ticketing:activity-log:read": "view",
   "ticketing:activity-log:clean": "full",
   "ticketing:integration:read": "view",
   "ticketing:integration:manage": "full",
-  "ticketing:role:requester": "manage",
-  "ticketing:role:it-staff": "manage",
-  "ticketing:role:it-admin": "full",
 } as const satisfies Record<PermissionKey, PermissionLevel>;
 
 export function permissionLevel(key: string): PermissionLevel {

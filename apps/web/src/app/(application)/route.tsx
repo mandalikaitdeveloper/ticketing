@@ -1,13 +1,14 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
 import { useAtomValue } from "jotai";
+import { useCallback, useEffect, useState } from "react";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { MenuSearch } from "@/components/layout/menu-search";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { bootstrapSession } from "@/features/auth/auth.guard";
 import { currentUserAtom } from "@/features/auth/auth.store";
-import { AccessDeniedPage } from "@/features/me/components/access-denied-page";
+import { AccessDeniedPage } from "@/features/auth/components";
+import { homeFor } from "@/features/auth/home-page";
 import { cn } from "@/lib/utils";
 import { isEditableTarget } from "@/lib/keyboard";
 
@@ -20,15 +21,20 @@ export const Route = createFileRoute("/(application)")({
   ssr: false,
   beforeLoad: ({ context, location }) =>
     bootstrapSession({ store: context.store, queryClient: context.queryClient, returnTo: location.href }),
-  component: AppLayout,
+  component: AppShellGate,
 });
 
-function AppLayout() {
-    const session = useAtomValue(currentUserAtom);
-    return session?.role === null ? <AccessDeniedPage /> : <AppShell />;
+/**
+ * A person with a session and no Ticketing key sees Akses Ditolak, without the shell (BR12, AC17).
+ * A hint only: the backend answers every guarded route with 403 (S01).
+ */
+function AppShellGate() {
+    const user = useAtomValue(currentUserAtom);
+    if (user && homeFor(user.permissions, user.is_system).kind === "denied") return <AccessDeniedPage />;
+    return <AppLayout />;
 }
 
-function AppShell() {
+function AppLayout() {
     const [mobileOpen, setMobileOpen] = useState(false);
     const [collapsed, setCollapsed] = useState<boolean>(() => {
         try {

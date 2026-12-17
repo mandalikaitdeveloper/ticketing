@@ -14,7 +14,7 @@ integration client screens keep their layout; only their permission keys change 
 flowchart LR
   any["Any Ticketing route, no session"] -->|"guard"| erp["ERP login / authorize (ERP web)"]
   erp -->|"code"| cb["/api/auth/sso/callback"]
-  cb -->|"session started"| dash["/ Dashboard"]
+  cb -->|"session started"| dash["/ → home page of the role"]
   cb -->|"refused or invalid"| err["/auth/sso-error"]
   err -->|"Coba lagi"| erp
   dash -->|"user menu: Profil"| me["/me Profil"]
@@ -24,14 +24,14 @@ flowchart LR
   out -->|"Masuk lagi"| erp
 ```
 
-Entry point: every user enters through the guard. There are no local roles; ERP decides who may
-enter (plan BR13).
+Entry point: every user enters through the guard. ERP decides who may
+enter (plan BR13). Ticketing derives the role from the ERP keys (S1 BR1, BR2).
 
 ## Screens
 
 | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|
-| `/` (`app/(application)/index.tsx`) | Dashboard greeting | session | – | implemented |
+| `/` (`app/(application)/index.tsx`) | Goes to the home page of the role; without a role, Akses Ditolak ([department/ui.md](../department/ui.md) → Screen flow). The foundation page is the greeting below | session | – | implemented |
 | `/me` (`app/(application)/me/index.tsx`) | Profile, read-only | session | open the ERP profile | implemented |
 | `/auth/signed-out` (`app/(auth)/signed-out.tsx`) | Message after logout | none | Masuk lagi | implemented |
 | `/auth/sso-error` (`app/(auth)/sso-error.tsx`) | Message after a refused or failed SSO login | none | Coba lagi | implemented |
@@ -42,8 +42,8 @@ enter (plan BR13).
 
 ### Dashboard `/`
 
-Floorplan: initial page (one greeting, no list, no KPI; plan BR9). Task: every Ticketing user lands
-here after login, many times a day.
+Floorplan: initial page (one greeting, no list, no KPI; plan BR9). From S2, S5, and S6 each
+role lands on its own home page instead ([department/ui.md](../department/ui.md) → Screen flow).
 
 ```wireframe
 Sidebar @sidebar | Dashboard @primary
@@ -103,8 +103,10 @@ Masuk lagi @primary
 
 ### SSO error `/auth/sso-error`
 
-Floorplan: message page. The `reason` search param picks the text; an unknown value shows the
-generic text.
+Floorplan: message page. The `reason` search param picks the text. A missing or unknown value
+shows the generic text "Proses masuk tidak berhasil. Coba lagi." The API redirects here with no
+`reason` when the IP rate limit refuses a login or callback navigation (auth BR12). "Coba lagi"
+always starts a new login.
 
 ```wireframe
 Card: Tidak bisa masuk ke Ticketing
@@ -114,17 +116,18 @@ Coba lagi @primary
 
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Message | `reason`: `access_denied` → "Akun Anda tidak punya akses ke Ticketing. Hubungi admin ERP."; `invalid_request` → "Permintaan masuk tidak valid atau sudah kedaluwarsa. Coba lagi."; `provider_error` → "ERP tidak bisa dihubungi. Coba lagi beberapa saat lagi." | – | none | AC12, AC13, AC14, AC15, AC18 |
-| Coba lagi | – | browser to `GET /api/auth/sso/login` | none | AC12 |
+| Message | `reason`: `access_denied` → "Akun Anda tidak punya akses ke Ticketing. Hubungi admin ERP."; `invalid_request` → "Permintaan masuk tidak valid atau sudah kedaluwarsa. Coba lagi."; `provider_error` → "ERP tidak dapat dihubungi. Coba lagi beberapa saat lagi." (FRM §XII, LG-07; `docs/prd/frm-it-03-rev01.md` section 2 item 8); a missing or unknown `reason` → "Proses masuk tidak berhasil. Coba lagi." (never renders the value) | – | none | AC8, AC12, AC13, AC14, AC15, AC18 |
+| Coba lagi | – | starts a new login: browser to `GET /api/auth/sso/login` | none | AC12 |
 
 ## Permission matrix
 
-Ticketing has no local roles. The columns are ERP Jabatan by the Ticketing keys they hold. An `is_system`
+Ticketing assigns no role: it derives the role from the ERP keys ([department](../department/README.md) BR1 to BR3). The columns are ERP Jabatan by the Ticketing keys they hold. An `is_system`
 Jabatan passes every check and is not listed.
 
 | Action (permission) | Ticketing user (`sso:ticketing:access` only) | Integration admin (`ticketing:integration:*`) | Auditor (`ticketing:activity-log:read`) |
 |---|---|---|---|
-| open Dashboard and Profil (session) | allow | allow | allow |
+| open the home page of a role (one role key) | deny (Akses Ditolak) | only with a role key | only with a role key |
+| open Profil (session) | allow | allow | allow |
 | Keluar (session) | allow | allow | allow |
 | read activity log (`ticketing:activity-log:read`) | deny | deny | allow |
 | clean activity log (`ticketing:activity-log:clean`) | deny | deny | deny |

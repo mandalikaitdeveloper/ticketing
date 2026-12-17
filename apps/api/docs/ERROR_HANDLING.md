@@ -39,6 +39,24 @@ type ApiError = { success: false; error: string; message: string; code: string; 
 | `422` | `ValidationError` | `VALIDATION_ERROR` | Zod gagal di route validator (`validate`), dengan `details` per field |
 | `429` | `TooManyRequestsError` | `TOO_MANY_REQUESTS` | Rate limit terlampaui |
 
+### Kode `409` domain tiket
+
+Semua memakai `ConflictError` dengan `code` stabil. Urutan yang menang: `STALE_VERSION`, lalu `INVALID_STATUS_TRANSITION`, lalu `GRACE_PERIOD_ACTIVE` atau `RESPONSE_WAIT_ACTIVE` (masing-masing milik endpoint tutupnya sendiri).
+
+| Code | Trigger | `details` |
+|---|---|---|
+| `STALE_VERSION` | `version` request tidak sama dengan versi tiket | – |
+| `INVALID_STATUS_TRANSITION` | Aksi tidak berlaku untuk status, penugasan, atau jenis pelaku tiket | – |
+| `IDEMPOTENCY_CONFLICT` | `idempotency_key` yang sama dipakai untuk isi, berkas, tiket, atau jenis entri lain | – |
+| `GRACE_PERIOD_ACTIVE` | `POST /api/app/tickets/:number/close` sebelum `close_allowed_at` (S6) | `{ close_allowed_at }` ISO 8601 UTC |
+| `RESPONSE_WAIT_ACTIVE` | `POST /api/app/tickets/:number/close-without-response` sebelum `no_response_close_at`, atau saat tiket menunggu belum punya waktu tutup (S10) | `{ no_response_close_at }` ISO 8601 UTC; tanpa `details` bila waktu tutup belum ada |
+
+### Kode `404` domain notifikasi
+
+| Code | Trigger | `details` |
+|---|---|---|
+| `NOTIFICATION_NOT_FOUND` | `POST /api/app/notifications/:id/read` untuk id yang tidak ada atau milik orang lain (S9). Isi respons sama untuk kedua kasus | – |
+
 ---
 
 ## Error Classes (`src/lib/errors.ts`)

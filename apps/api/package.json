@@ -28,9 +28,11 @@
         "integration:seed-client": "bun scripts/seed-integration-client.ts"
     },
     "dependencies": {
-        "@ticketing/shared": "workspace:*",
+        "@aws-sdk/client-s3": "^3.1191.0",
+        "@aws-sdk/s3-request-presigner": "^3.1191.0",
         "@prisma/adapter-pg": "7.10.1",
         "@prisma/client": "7.10.1",
+        "@ticketing/shared": "workspace:*",
         "bullmq": "6.7.15",
         "envalid": "9.0.0",
         "hono": "^4.13.16",

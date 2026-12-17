@@ -5,9 +5,10 @@ import {
   clearSessionAtom,
   currentUserAtom,
   isAuthenticatedAtom,
-  isSuperAdminAtom,
+  permissionsAtom,
   setTokensAtom,
 } from "@/features/auth/auth.store";
+import { PERMISSIONS } from "@/shared/permissions";
 import type { ResponseRefreshDTO } from "@ticketing/shared/auth/auth.schema";
 import { makeSession } from "./session.fixture";
 
@@ -45,19 +46,20 @@ describe("auth.store", () => {
     expect(store.get(currentUserAtom)).toEqual(makeSession());
   });
 
-  it("isSuperAdminAtom is true for an is_system account regardless of permissions (AC16)", () => {
+  it("permissionsAtom is empty without a user", () => {
+    expect(store.get(permissionsAtom)).toEqual([]);
+  });
+
+  it("permissionsAtom holds the session keys of a plain account", () => {
+    store.set(currentUserAtom, makeSession({ permissions: [PERMISSIONS.ticketing.ticketReadOwn] }));
+    expect(store.get(permissionsAtom)).toEqual([PERMISSIONS.ticketing.ticketReadOwn]);
+  });
+
+  it("permissionsAtom adds every non-actor key and no actor key for an is_system account (BR8, AC16)", () => {
     store.set(currentUserAtom, makeSession({ is_system: true, permissions: [] }));
-    expect(store.get(isSuperAdminAtom)).toBe(true);
-  });
-
-  it("isSuperAdminAtom is true for the wildcard permission", () => {
-    store.set(currentUserAtom, makeSession({ permissions: ["*"] }));
-    expect(store.get(isSuperAdminAtom)).toBe(true);
-  });
-
-  it("isSuperAdminAtom stays false for a plain account", () => {
-    store.set(currentUserAtom, makeSession());
-    expect(store.get(isSuperAdminAtom)).toBe(false);
+    const keys = store.get(permissionsAtom);
+    expect(keys).toContain(PERMISSIONS.ticketing.ticketAssign);
+    expect(keys).not.toContain(PERMISSIONS.ticketing.ticketReadOwn);
   });
 
   it("clearSessionAtom wipes user and token", () => {

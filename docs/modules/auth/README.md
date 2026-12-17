@@ -27,11 +27,11 @@ second account list, and an account that ERP suspends must lose Ticketing access
 
 | Actor | Can | Permission key | Scope (S05) | Status |
 |---|---|---|---|---|
-| ERP account with `sso:ticketing:access` | Start a Ticketing session; open Dashboard and Profil; Keluar | session (ERP checks the key) | own session | implemented |
-| ERP account with an `is_system` Jabatan | Everything in Ticketing (`is_system` from the ID token, plan Q11) | none (bypass, as `requirePerm`) | own session | implemented |
+| ERP account with `sso:ticketing:access` | Start a Ticketing session; open Profil; Keluar. `/` shows the home page of the role, or the Akses Ditolak page without a role (S1 BR3) | session (ERP checks the key) | own session | implemented |
+| ERP account with an `is_system` Jabatan | Passes each key check (`is_system` from the ID token, plan Q11). Without a role key its role is IT Admin, and it never acts as a Requester (S1 BR14) | none (bypass, as `requirePerm`) | own session | implemented |
 | ERP (provider) | End Ticketing sessions | signed logout token | sessions of the token's `sid` or `sub` | implemented |
 
-Ticketing defines its keys (`ticketing:activity-log:*`, `ticketing:integration:*`) in
+Ticketing defines its keys (`ticketing:role:*`, `ticketing:activity-log:*`, `ticketing:integration:*`) in
 `packages/shared/src/rbac/permissions.ts`. `bun run --cwd packages/shared manifest` writes them to
 `docs/integration/ticketing-permissions.json`; the ERP admin uploads that file (ADR 0011 item 2).
 
@@ -39,7 +39,7 @@ Ticketing defines its keys (`ticketing:activity-log:*`, `ticketing:integration:*
 
 - In: SSO login, callback, refresh, logout to Ticketing and ERP, back-channel logout, 12 h session
   limit, session cleanup, `GET /api/app/me`, the dashboard greeting, the read-only profile.
-- Out: password login, local accounts, local roles, profile edit, a session list screen.
+- Out: password login, local accounts, roles that Ticketing assigns (see [department](../department/README.md) BR1, BR2), profile edit, a session list screen.
 
 ## Business rules
 
@@ -56,6 +56,14 @@ The plan IDs are the source; this table keeps the rules of this module.
 | BR7 | `return_to` is kept only when it is a same-origin path: it starts with `/`, its second character is not `/` or `\`, it has no `\`, no control character, and no scheme after percent-decoding, and `new URL(return_to, WEB_APP_URL).origin` equals the `WEB_APP_URL` origin; anything else becomes `/` | S26; OWASP Unvalidated Redirects | service | implemented |
 | BR8 | Every SSO login writes `LOGIN`; every logout by the user (Keluar) or by ERP (back-channel) writes `LOGOUT`. A session that ends by refresh-token reuse or by its 12 h limit writes no row (no actor action) | plan BR6; QA Q2 | service | implemented |
 | BR9 | Session rows are deleted 30 days after the session ends or expires | UU 27/2022; ADR 0007 | job | implemented |
+| BR10 | The request log never holds the SSO protocol values of a callback (`code`, `state`, `session_state`). The log line keeps the path and the status, and shows each such value as `[REDACTED]` | FRM-IT-03 §XV "Log tidak memuat cookie, data SSO"; audit C3 (2026-12-17) | request logger | implemented |
+| BR12 | The IP rate limit on `GET /api/auth/sso/login` and `GET /api/auth/sso/callback` answers a browser navigation, not an API call: a 429 becomes a 302 to `${WEB_APP_URL}/auth/sso-error` with no `reason` (the page shows its generic text) and keeps the `Retry-After` header. `POST /api/auth/sso/backchannel-logout` is server-to-server and keeps the JSON 429 | `docs/prd/frm-it-03-rev01.md` section 3.4 gap C8 (user choice, 2026-12-17: no new `reason`, no contract change); S15 | route | implemented |
+| BR11 | The API and the worker refuse to start when `NODE_ENV` is not set. No default exists, so a server never runs as `development` by mistake. `development` turns off the origin guard and accepts any CORS origin with credentials | OWASP CSRF Prevention Cheat Sheet (Origin check); ASVS 5.0 V3.5; `docs/prd/frm-it-03-rev01.md` section 2 item 7 (user, 2026-12-17) | config | implemented |
+
+Deploy note (BR11): a production host must set `NODE_ENV=production`. The repo has no deploy document, so this line is the
+only place that states it. `apps/api/.env.example` sets `NODE_ENV=development` for local work. A host that copies the template
+unchanged starts without error, with the origin guard off and CORS open to any origin with credentials. The start also needs
+`DEPLOYMENT_STAGE=production` and `https` URLs (`flow.md` → Configuration).
 
 ## Acceptance criteria
 
@@ -76,6 +84,10 @@ The plan ACs are the source. Screen per AC:
 | AC4 | BR7 | Given `return_to=/integration-client?status=ACTIVE`, when the callback succeeds, then the browser goes to that path | – | route test |
 | AC2 | BR8 | Given a successful callback for `dev@erp`, when the session starts, then one `LoggingActivity` row `LOGIN` for `dev@erp` exists | – | route test |
 | AC3 | BR9 | Given a session ended 31 days ago and one ended 29 days ago, when the cleanup job runs, then only the first is deleted | – | job test |
+| AC6 | BR10 | Given a callback `GET /api/auth/sso/callback?code=abc&state=xyz&session_state=s1&iss=https://erp`, when the request log line is written, then it holds no `abc`, `xyz`, or `s1`, and it holds the path and the status | – | middleware test |
+| AC8 | BR12 | Given one IP has used the limit of `GET /api/auth/sso/login` (or of `/callback`), when the next navigation arrives, in the window that sets the block and after the block is set, then the answer is a 302 to `${WEB_APP_URL}/auth/sso-error` with no `reason`, `Retry-After` is set (the window, then the rest of the block TTL), and the body is not JSON | `/auth/sso-error` | route test |
+| AC9 | BR12 | Given one IP has used the limit of `POST /api/auth/sso/backchannel-logout`, when the next request arrives, then the answer is the JSON 429. A 429 that a handler throws also stays JSON | – | route test |
+| AC7 | BR11 | Given `NODE_ENV` is not set, when the env module loads, then it throws an error that names `NODE_ENV`. Given `NODE_ENV=production`, then the origin guard refuses a refresh from an origin outside `CORS_ORIGINS` with 403 | – | config test + route test |
 
 ## Abuse cases
 

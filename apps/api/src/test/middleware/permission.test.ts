@@ -2,9 +2,13 @@ import { describe, test, expect } from "bun:test";
 import { Hono } from "hono";
 import type { PermissionKey } from "@ticketing/shared/rbac/permissions";
 import { requirePerm, requireAnyPerm } from "../../middleware/permission.js";
+import * as permissionModule from "../../middleware/permission.js";
+import { hasPerm } from "../../lib/validator.js";
 
 // @ts-expect-error permission middleware must reject keys outside the shared registry
 requirePerm("ticketing:integration:mange");
+// @ts-expect-error the three role keys left the registry (AB6)
+requirePerm("ticketing:role:it-admin");
 import { errorHandler } from "../../middleware/error.handler.js";
 import type { RequestUser } from "../../types/index.js";
 
@@ -60,10 +64,7 @@ describe("requirePerm", () => {
         expect(res.status).toBe(403);
     });
 
-    test("200 for is_system user even with empty perms (bypass)", async () => {
-        // System positions (superadmin/developer) must not depend on the seed
-        // enumerating every key — a new permission key deployed without re-seeding
-        // would otherwise 403 the superadmin.
+    test("200 for is_system user even with empty perms on a non-actor key (bypass)", async () => {
         const res = await appWith({ ...baseUser, is_system: true, perms: [] }).request("/guarded");
         expect(res.status).toBe(200);
     });
@@ -71,6 +72,34 @@ describe("requirePerm", () => {
     test("403 for non-system user with empty perms (no accidental bypass)", async () => {
         const res = await appWith({ ...baseUser, is_system: false, perms: [] }).request("/guarded");
         expect(res.status).toBe(403);
+    });
+
+    test("AC10, AB3: 403 for Z (is_system, no key) on an actor key", async () => {
+        for (const key of ["ticketing:ticket:create", "ticketing:ticket:work", "ticketing:ticket:reply-all", "ticketing:ticket:read-own"] as const) {
+            const res = await appWith({ ...baseUser, is_system: true, perms: [] }, key).request("/guarded");
+            expect(res.status).toBe(403);
+        }
+    });
+
+    test("AC10: 200 for Z on a non-actor key (read-all)", async () => {
+        const res = await appWith({ ...baseUser, is_system: true, perms: [] }, "ticketing:ticket:read-all").request("/guarded");
+        expect(res.status).toBe(200);
+    });
+
+    test("AC11: 200 for Y (is_system, holds ticket:create) on that actor key", async () => {
+        const res = await appWith({ ...baseUser, is_system: true, perms: ["ticketing:ticket:create"] }, "ticketing:ticket:create").request("/guarded");
+        expect(res.status).toBe(200);
+    });
+
+    test("AC22: a key that ERP removed answers 403 on the next login", async () => {
+        const before = await appWith({ ...baseUser, perms: ["ticketing:ticket:assign"] }, "ticketing:ticket:assign").request("/guarded");
+        const after = await appWith({ ...baseUser, perms: [] }, "ticketing:ticket:assign").request("/guarded");
+        expect([before.status, after.status]).toEqual([200, 403]);
+    });
+
+    test("the message names the key", async () => {
+        const res = await appWith({ ...baseUser, perms: [] }, "ticketing:ticket:assign").request("/guarded");
+        expect(JSON.stringify(await res.json())).toContain("Permission required: ticketing:ticket:assign");
     });
 });
 
@@ -99,7 +128,7 @@ describe("requireAnyPerm", () => {
         expect(res.status).toBe(403);
     });
 
-    test("200 for is_system user even with empty perms (bypass)", async () => {
+    test("200 for is_system user even with empty perms on non-actor keys (bypass)", async () => {
         const res = await appWithAny({ ...baseUser, is_system: true, perms: [] }, ...keys).request("/guarded");
         expect(res.status).toBe(200);
     });
@@ -107,5 +136,42 @@ describe("requireAnyPerm", () => {
     test("403 for non-system user with empty perms (no accidental bypass)", async () => {
         const res = await appWithAny({ ...baseUser, is_system: false, perms: [] }, ...keys).request("/guarded");
         expect(res.status).toBe(403);
+    });
+
+    test("AB3: 403 for Z when every key of the call is an actor key", async () => {
+        const res = await appWithAny(
+            { ...baseUser, is_system: true, perms: [] },
+            "ticketing:ticket:reply-own", "ticketing:ticket:reply-assigned", "ticketing:ticket:reply-all",
+        ).request("/guarded");
+        expect(res.status).toBe(403);
+    });
+
+    test("AC5: 200 when the person holds one reply key of the call", async () => {
+        const res = await appWithAny(
+            { ...baseUser, perms: ["ticketing:ticket:reply-all"] },
+            "ticketing:ticket:reply-own", "ticketing:ticket:reply-assigned", "ticketing:ticket:reply-all",
+        ).request("/guarded");
+        expect(res.status).toBe(200);
+    });
+
+    test("200 for Z on a call that mixes an actor key and a non-actor key (close keys are non-actor)", async () => {
+        const res = await appWithAny({ ...baseUser, is_system: true, perms: [] }, "ticketing:ticket:close-assigned", "ticketing:ticket:close-all").request("/guarded");
+        expect(res.status).toBe(200);
+    });
+});
+
+describe("hasPerm (field gating)", () => {
+    const ctx = (user: RequestUser) => ({ get: () => user }) as unknown as Parameters<typeof hasPerm>[0];
+
+    test("follows the same effective keys as requirePerm", () => {
+        expect(hasPerm(ctx({ ...baseUser, is_system: true, perms: [] }), "ticketing:ticket:read-all")).toBe(true);
+        expect(hasPerm(ctx({ ...baseUser, is_system: true, perms: [] }), "ticketing:ticket:create")).toBe(false);
+        expect(hasPerm(ctx({ ...baseUser, perms: ["ticketing:ticket:create"] }), "ticketing:ticket:create")).toBe(true);
+    });
+});
+
+describe("removed role guards (README BR1)", () => {
+    test("the module exports no requireRole and no holdsItStaffKey", () => {
+        expect(Object.keys(permissionModule).sort()).toEqual(["requireAnyPerm", "requirePerm"]);
     });
 });

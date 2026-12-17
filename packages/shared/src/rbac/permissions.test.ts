@@ -2,45 +2,104 @@ import { expect, test } from "bun:test";
 import { PERMISSIONS, getAllPermissionKeys, getAllPermissions, isValidPermissionKey } from "./permissions.ts";
 import { permissionPrerequisites } from "./permission-dependencies.ts";
 
-const TICKETING_KEYS = [
+const FOUNDATION_KEYS = [
   "ticketing:activity-log:clean",
   "ticketing:activity-log:read",
   "ticketing:integration:manage",
   "ticketing:integration:read",
-  "ticketing:role:it-admin",
-  "ticketing:role:it-staff",
-  "ticketing:role:requester",
 ] as const;
 
-test("the catalog lists exactly the four foundation keys and the three role keys (ADR 0011 item 2, BR11)", () => {
-  expect([...getAllPermissionKeys()].sort()).toEqual([...TICKETING_KEYS]);
+const ACTION_KEYS = [
+  "ticketing:ticket:create",
+  "ticketing:ticket:read-own",
+  "ticketing:ticket:update-own",
+  "ticketing:ticket:cancel-own",
+  "ticketing:ticket:reopen-own",
+  "ticketing:ticket:reply-own",
+  "ticketing:ticket:read-assigned",
+  "ticketing:ticket:reply-assigned",
+  "ticketing:ticket:work",
+  "ticketing:ticket:close-assigned",
+  "ticketing:ticket:read-all",
+  "ticketing:ticket:reply-all",
+  "ticketing:ticket:close-all",
+  "ticketing:ticket:assign",
+  "ticketing:ticket:reject",
+  "ticketing:ticket:reclassify",
+  "ticketing:calendar:read",
+  "ticketing:notification:read",
+  "ticketing:category:read",
+  "ticketing:category:manage",
+  "ticketing:dashboard:read",
+  "ticketing:holiday:read",
+  "ticketing:holiday:manage",
+  "ticketing:target-default:read",
+  "ticketing:target-default:manage",
+  "ticketing:department:read",
+  "ticketing:department:manage",
+  "ticketing:person:read",
+] as const;
+
+test("the catalog lists the four foundation keys and the 28 per-action keys, and no role key (BR2)", () => {
+  expect(ACTION_KEYS).toHaveLength(28);
+  expect([...getAllPermissionKeys()].sort()).toEqual([...FOUNDATION_KEYS, ...ACTION_KEYS].sort());
+  expect(getAllPermissionKeys().some((key) => key.startsWith("ticketing:role:"))).toBe(false);
 });
 
-test("every key has a group, because the ERP manifest requires one", () => {
-  expect(getAllPermissions()).toEqual([
-    { key: "ticketing:activity-log:read", description: "Lihat log aktivitas", module: "ticketing", group: "Log Aktivitas" },
-    { key: "ticketing:activity-log:clean", description: "Bersihkan log aktivitas lama", module: "ticketing", group: "Log Aktivitas" },
-    { key: "ticketing:integration:read", description: "Lihat client & API key integrasi", module: "ticketing", group: "Integrasi" },
-    { key: "ticketing:integration:manage", description: "Kelola client & API key integrasi", module: "ticketing", group: "Integrasi" },
-    { key: "ticketing:role:requester", description: "Peran Pemohon: membuat dan memantau tiket sendiri", module: "ticketing", group: "Peran" },
-    { key: "ticketing:role:it-staff", description: "Peran Staf IT: mengerjakan tiket yang ditugaskan", module: "ticketing", group: "Peran" },
-    { key: "ticketing:role:it-admin", description: "Peran Admin IT: menilai, menugaskan, dan memantau semua tiket, serta mengubah pengaturan", module: "ticketing", group: "Peran" },
-  ]);
+test("every key has a group of at most 50 characters and a description of at most 100, because the ERP manifest requires them", () => {
+  for (const p of getAllPermissions()) {
+    expect(p.group.length, p.key).toBeGreaterThanOrEqual(1);
+    expect(p.group.length, p.key).toBeLessThanOrEqual(50);
+    expect(p.description.length, p.key).toBeGreaterThanOrEqual(1);
+    expect(p.description.length, p.key).toBeLessThanOrEqual(100);
+  }
 });
 
-test("PERMISSIONS exposes the seven keys as flat string leaves", () => {
+test("the foundation keys keep their description and group", () => {
+  const byKey = new Map(getAllPermissions().map((p) => [p.key, p]));
+  expect(byKey.get("ticketing:activity-log:read")).toEqual({ key: "ticketing:activity-log:read", description: "Lihat log aktivitas", module: "ticketing", group: "Log Aktivitas", actor: false });
+  expect(byKey.get("ticketing:integration:manage")).toEqual({ key: "ticketing:integration:manage", description: "Kelola client & API key integrasi", module: "ticketing", group: "Integrasi", actor: false });
+});
+
+test("exactly ten keys are actor keys (BR8, flow.md → Effective keys)", () => {
+  expect(getAllPermissions().filter((p) => p.actor).map((p) => p.key).sort()).toEqual(
+    [
+      "ticketing:ticket:create",
+      "ticketing:ticket:read-own",
+      "ticketing:ticket:read-assigned",
+      "ticketing:ticket:update-own",
+      "ticketing:ticket:cancel-own",
+      "ticketing:ticket:reopen-own",
+      "ticketing:ticket:reply-own",
+      "ticketing:ticket:reply-assigned",
+      "ticketing:ticket:reply-all",
+      "ticketing:ticket:work",
+    ].sort(),
+  );
+});
+
+test("PERMISSIONS exposes the keys as flat string leaves", () => {
   expect(PERMISSIONS.ticketing.activityLogRead).toBe("ticketing:activity-log:read");
-  expect(PERMISSIONS.ticketing.activityLogClean).toBe("ticketing:activity-log:clean");
-  expect(PERMISSIONS.ticketing.integrationRead).toBe("ticketing:integration:read");
   expect(PERMISSIONS.ticketing.integrationManage).toBe("ticketing:integration:manage");
-  expect(PERMISSIONS.ticketing.roleRequester).toBe("ticketing:role:requester");
-  expect(PERMISSIONS.ticketing.roleItStaff).toBe("ticketing:role:it-staff");
-  expect(PERMISSIONS.ticketing.roleItAdmin).toBe("ticketing:role:it-admin");
+  expect(PERMISSIONS.ticketing.ticketCreate).toBe("ticketing:ticket:create");
+  expect(PERMISSIONS.ticketing.ticketReadAssigned).toBe("ticketing:ticket:read-assigned");
+  expect(PERMISSIONS.ticketing.ticketAssign).toBe("ticketing:ticket:assign");
+  expect(PERMISSIONS.ticketing.targetDefaultManage).toBe("ticketing:target-default:manage");
+  expect(PERMISSIONS.ticketing.personRead).toBe("ticketing:person:read");
 });
 
-test("isValidPermissionKey accepts the ticketing keys and rejects removed and foreign keys", () => {
-  for (const key of TICKETING_KEYS) expect(isValidPermissionKey(key)).toBe(true);
-  for (const key of ["ticketing:warehouse:read", "ticketing:outlet:read", "system:integration:read", "activity_log:read", "sso:ticketing:access", "user:read"]) {
+test("isValidPermissionKey accepts the registry keys and rejects retired and foreign keys (AB6)", () => {
+  for (const key of [...FOUNDATION_KEYS, ...ACTION_KEYS]) expect(isValidPermissionKey(key)).toBe(true);
+  for (const key of [
+    "ticketing:role:requester",
+    "ticketing:role:it-staff",
+    "ticketing:role:it-admin",
+    "ticketing:warehouse:read",
+    "system:integration:read",
+    "activity_log:read",
+    "sso:ticketing:access",
+    "user:read",
+  ]) {
     expect(isValidPermissionKey(key)).toBe(false);
   }
 });
@@ -49,10 +108,4 @@ test("clean and manage each need their read key", () => {
   expect(permissionPrerequisites("ticketing:activity-log:clean")).toEqual(["ticketing:activity-log:read"]);
   expect(permissionPrerequisites("ticketing:integration:manage")).toEqual(["ticketing:integration:read"]);
   expect(permissionPrerequisites("ticketing:activity-log:read")).toEqual([]);
-});
-
-test("a role key needs no other key (BR2 orders the roles)", () => {
-  for (const key of ["ticketing:role:requester", "ticketing:role:it-staff", "ticketing:role:it-admin"]) {
-    expect(permissionPrerequisites(key)).toEqual([]);
-  }
 });

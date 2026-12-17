@@ -75,6 +75,8 @@ If the doc author is not the orchestrator, launch it with the worker spec in doc
 execution mode in the start bundle: `Execution mode? 1 = Full execution, 2 = Step-by-step.`
 In team mode the `SA` holder writes discovery, README, and `ui.md`; the `ARC` holder writes
 `api.md`, `data.md`, `flow.md`, and the plan (`docs/team.md`).
+A blanket user instruction ("finish everything") can stand for the start bundle. It does not skip
+the `self-review` ledger rows or one DESIGN and PLAN review record before code (L186).
 
 **O3 — readiness.** Every roster row needs a passing smoke test in `references/transports.md`
 for the same agent, transport, model, and CLI version. Run the missing probes now. A failed
@@ -152,6 +154,8 @@ the **fork SHA**: the contract SHA when O4 ran, otherwise the plan branch HEAD a
 it in the plan as `Fork SHA`. Tracks: `<branch>-be`, `<branch>-fe` (and `<branch>-be-<module>`
 for a second backend module). Each worker gets its own test slot (`docs/ai-development-flow.md`
 §6.4). Set up each `be` worktree with the steps below, then launch the tracks in parallel.
+Before you create a track, run `git worktree list`, `git fetch origin --prune`, and
+`git branch -r --no-merged origin/main`. Read each match that changes the same scope (L181).
 
 Worktree environment (each `be` worktree here; the feature worktree before O4 with the
 `contract` databases):
@@ -167,6 +171,7 @@ Worktree environment (each `be` worktree here; the feature worktree before O4 wi
    port, and database as `.env` (`assertTestEnvironment` (`apps/api/src/test/test-environment.ts`)). The API reads
    Redis from `REDIS_HOST`, `REDIS_PORT`, and `REDIS_DB` (`apps/api/src/config/env.ts`); it has
    no `REDIS_URL`. Give `.env` and `.env.test` different `REDIS_DB` indexes; the test guard refuses equal ones (L123).
+   Add the dummy `S3_*` values of the CI job `backend-integration` to `.env.test` (L180).
 4. An exported variable wins over the `.env` files. So also set the values on each command:
    `env DATABASE_URL=<track test db> REDIS_DB=<n> <command>` for the worker launch
    (`references/transports.md` §1).
@@ -192,7 +197,8 @@ workers never call GitHub.
 Check the content of the test files in each report, not only the pass count. A test that only
 checks `typeof` or that mocks the unit under test is a finding (ERP pipeline, 2026-10-19).
 
-**O7 — integration.** Merge each settled track branch into `<branch>` with
+**O7 — integration.** Before a git command in an agent's worktree, wait until `orca agent list`
+shows it not `working` (L169). Merge each settled track branch into `<branch>` with
 `git merge --no-ff <track-branch>`, without `-m`. Git writes its default subject
 `Merge branch '<track-branch>'`, which `scripts/check-commit-msg.ts:27` skips. A custom subject
 such as `merge: be track` is not a Conventional Commits type and fails `branch-finish` §1. A

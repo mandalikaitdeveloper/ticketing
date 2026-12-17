@@ -10,6 +10,8 @@ dependency change (S08). CI installs with `bun install --frozen-lockfile`, so co
 - Workspaces: `apps/*`, `packages/*`. Turbo runs the package tasks.
 - Root scripts: `gate` (check:bun + `turbo run gate`), `check`, `test`, `typecheck`, `build`,
   `check:parity`, `check:workflow`, `check:security`, `test:scripts`, `typecheck:scripts`.
+- Before an `overrides` entry crosses a major version, read each dependent's range and run its
+  gate (L162).
 
 ## `apps/api/package.json` — runtime dependencies
 
@@ -69,7 +71,10 @@ The API test task is never cached: it depends on the database.
 
 | Job | Runs |
 |---|---|
-| `sop-gate` | `bun install --frozen-lockfile`, `bunx prisma generate`, `check:workflow`, `test:scripts`, `typecheck:scripts`, `bunx turbo run gate`, `check-parity.ts --strict` |
+| `workflow` | `check:workflow`, `test:scripts`, `typecheck:scripts` |
+| `backend-gate` | `bunx prisma generate`, `bunx turbo run gate --filter=@ticketing/api` |
+| `frontend-gate` | `bunx prisma generate`, `bunx turbo run gate --filter=@ticketing/web`, frontend canonical greps |
+| `shared-gate` | `bunx turbo run gate --filter=@ticketing/shared`, `check-parity.ts --strict` |
 | `SECURITY QUALITY` | `bun run check:security` against the PR base |
 | `backend-integration` | Postgres 16 + Redis 7 services, `test:setup`, `bun run test` in `apps/api` |
 | `frontend-ui` | `bun run test:ui` in `apps/web` |

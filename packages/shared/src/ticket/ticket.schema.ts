@@ -243,6 +243,9 @@ export const ResponseTicketSchema = z.object({
   solution: z.object({ body: z.string(), sender: z.object({ name: z.string() }).strict(), created_at: zDate }).strict().nullable(),
   version: z.number().int().positive(),
   allowed_actions: z.array(TicketActionEnumSchema),
+  // True once an IT Admin changed the type or the category (a `reclassified` history row, BR33). The Requester edit then keeps
+  // title and description only: a form locks the two fields. The server answers 409 TYPE_CATEGORY_LOCKED to a change.
+  type_category_locked: z.boolean(),
   attachments: z.array(ResponseTicketAttachmentSchema).max(TICKET_ATTACHMENT_MAX_FILES),
   created_at: zDate,
   updated_at: zDate,

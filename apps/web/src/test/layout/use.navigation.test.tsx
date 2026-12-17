@@ -41,20 +41,14 @@ describe("shared navigation visibility", () => {
         expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url)).toEqual(["/"]);
     });
 
-    it("updates the ticket entry when the same requester key has a different derived role", () => {
-        const requester = PERMISSIONS.ticketing.roleRequester;
-        const { result, store } = setup(user([requester]));
-        expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url)).toEqual(["/", "/ticket"]);
-        act(() => store.set(currentUserAtom, user([requester, PERMISSIONS.ticketing.roleItStaff])));
-        expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url)).toEqual(["/"]);
+    it("shows every non-actor destination to an is_system account (BR8)", () => {
+        const { result } = setup(user([], { is_system: true }));
+        expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url))
+            .toEqual(["/", "/integration-client", "/activity-log"]);
     });
 
-    it.each([
-        { account: user([], { is_system: true }), urls: ["/", "/ticket/assignment", "/integration-client", "/activity-log", "/department", "/ticket/target-default"] },
-        { account: user(["*"]), urls: ["/", "/integration-client", "/activity-log", "/department"] },
-    ])("preserves bypass permissions and filters by the derived role $account.role", ({ account, urls }) => {
-        const { result } = setup(account);
-        expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url))
-            .toEqual(urls);
+    it("gives the wildcard string no bypass", () => {
+        const { result } = setup(user(["*"]));
+        expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url)).toEqual(["/"]);
     });
 });

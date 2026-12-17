@@ -1,0 +1,34 @@
+import { Prisma } from "@prisma/client";
+import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
+import prisma from "../../../../../config/prisma.js";
+import { businessNow } from "../../../../../lib/clock.js";
+import { holdsKeySql } from "../../../../../lib/persons-holding.js";
+
+/**
+ * Write `target_missed` for every active ticket that is late: `target_at < now`, and a target equal to `now` is not late (BR26, ADR 0020
+ * decision 3, `isTicketLate`; flow.md → Target job). One set-based statement (D04, D09):
+ * the assignee first, then every IT Admin that is not the assignee (BR3, BR4), one row for each person. The unique key
+ * `(recipient_id, dedupe_key)` with `ON CONFLICT DO NOTHING` makes a second run, a retry, and a parallel run write nothing new
+ * (BR7, J03). `waiting_requester` is not selected: the target stops while the ticket waits (AC17).
+ *
+ * `now` is an argument so a test passes a fixed value. The default is the business clock (S10 BR22). Times are UTC `timestamp`
+ * values, so the value goes in as an ISO text cast to `timestamp`, which keeps the zone out of the compare.
+ * Returns the number of rows written.
+ */
+export async function notifyTargetMissed(now: Date = businessNow()): Promise<number> {
+    const nowSql = Prisma.sql`${now.toISOString()}::timestamp`;
+    return prisma.$executeRaw`
+        INSERT INTO notifications (recipient_id, ticket_number, type, audience, dedupe_key)
+        SELECT r.recipient_id, t.number, 'target_missed'::"NotificationType", r.audience::"NotificationAudience",
+               'target_missed:' || t.number || ':t' || round(extract(epoch FROM t.target_at) * 1000)::bigint
+        FROM tickets t
+        CROSS JOIN LATERAL (
+            SELECT t.assignee_id AS recipient_id, 'assignee' AS audience
+            UNION ALL
+            SELECT p.id, 'it_admin' FROM persons p WHERE ${holdsKeySql(PERMISSIONS.ticketing.ticketAssign, Prisma.sql`p.id`)} AND p.id <> t.assignee_id
+        ) r
+        WHERE t.status IN ('new'::"TicketStatus", 'in_progress'::"TicketStatus")
+          AND t.assignee_id IS NOT NULL
+          AND t.target_at < ${nowSql}
+        ON CONFLICT (recipient_id, dedupe_key) DO NOTHING`;
+}

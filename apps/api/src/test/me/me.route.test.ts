@@ -1,10 +1,13 @@
-import { describe, test, expect } from "bun:test";
+import { afterAll, describe, test, expect } from "bun:test";
 import app from "../../app.js";
 import { env } from "../../config/env.js";
+import prisma from "../../config/prisma.js";
 import { encryptAccess } from "../../lib/paseto.js";
+import { PRESET_REQUESTER } from "@ticketing/shared/rbac/permission-presets";
 import { ResponseMeSessionSchema } from "../../modules/application/me/me.schema.js";
 import { erpProfileUrl } from "../../modules/application/me/me.service.js";
 import { createSessionToken } from "../helpers/session.js";
+import { cleanupTickets, createPerson } from "../ticket/ticket.fixture.js";
 
 const get = (token?: string) =>
     app.request("/api/app/me", { headers: token ? { Authorization: `Bearer ${token}` } : {} });
@@ -27,6 +30,84 @@ describe("GET /api/app/me", () => {
             sub: session.sub, email: "dev@erp.local", name: "Dev", is_system: true,
             division: "it", position: "lead", permissions: ["ticketing:integration:read"],
             erp_profile_url: erpProfileUrl(env.ERP_WEB_URL), erp_web_url: env.ERP_WEB_URL,
+        });
+    });
+
+    test("AC16: Rina (Requester preset) gets the key list and no role field", async () => {
+        const { accessToken } = await createSessionToken({ is_system: false, permissions: [...PRESET_REQUESTER] });
+
+        const res = await get(accessToken);
+
+        expect(res.status).toBe(200);
+        const data = (await res.json()).data;
+        expect("role" in data).toBe(false);
+        expect([...data.permissions].sort()).toEqual([...PRESET_REQUESTER].sort());
+    });
+
+    test("AC17: Noa (no Ticketing key) gets 200 with an empty key list", async () => {
+        const { accessToken } = await createSessionToken({ is_system: false, permissions: [] });
+
+        const res = await get(accessToken);
+
+        expect(res.status).toBe(200);
+        const data = ResponseMeSessionSchema.parse((await res.json()).data);
+        expect(data.permissions).toEqual([]);
+    });
+
+    test("AC17: Noa gets 403 on a guarded route", async () => {
+        const { accessToken } = await createSessionToken({ is_system: false, permissions: [] });
+
+        const res = await app.request("/api/app/tickets", { headers: { Authorization: `Bearer ${accessToken}` } });
+
+        expect(res.status).toBe(403);
+    });
+
+    test("the strict contract refuses a `role` field", () => {
+        const base = {
+            sub: "s", email: "e", name: "n", is_system: false, division: null, position: null, permissions: [],
+            erp_profile_url: "http://x/me", erp_web_url: "http://x",
+        };
+        expect(ResponseMeSessionSchema.safeParse(base).success).toBe(true);
+        expect(ResponseMeSessionSchema.safeParse({ ...base, role: "it_admin" }).success).toBe(false);
+    });
+
+    describe("AC33: division is the department display name (C5, department BR23)", () => {
+        const PREFIX = "mec5-";
+        afterAll(async () => {
+            await cleanupTickets(PREFIX);
+        });
+
+        const divisionOf = async (departmentSlug: string | null, displayName: string | null | undefined, sessionDivision: string | null) => {
+            const owner = await createPerson(PREFIX, "p", { departmentSlug });
+            // `createPerson` creates a department named "Gudang". The test sets the name it needs.
+            if (departmentSlug !== null && displayName !== undefined) await prisma.department.update({ where: { slug: departmentSlug }, data: { display_name: displayName } });
+            const { accessToken } = await createSessionToken({ sub: owner.sub, division: sessionDivision });
+            return (await (await get(accessToken)).json()).data.division;
+        };
+
+        test("a named department gives its display name, not the slug", async () => {
+            expect(await divisionOf(`${PREFIX}gudang`, "Gudang Pusat", `${PREFIX}gudang`)).toBe("Gudang Pusat");
+        });
+
+        test("a department without a display name falls back to the slug", async () => {
+            expect(await divisionOf(`${PREFIX}ops`, null, `${PREFIX}ops`)).toBe(`${PREFIX}ops`);
+        });
+
+        test("no person row falls back to the session division", async () => {
+            const { accessToken } = await createSessionToken({ division: "no-person-row" });
+            expect((await (await get(accessToken)).json()).data.division).toBe("no-person-row");
+        });
+
+        test("a person without a department and a session without a division give null", async () => {
+            expect(await divisionOf(null, undefined, null)).toBeNull();
+        });
+
+        test("a session without a division gives null even when the person links to a named department (Q2)", async () => {
+            expect(await divisionOf(`${PREFIX}hr`, "Sumber Daya", null)).toBeNull();
+        });
+
+        test("a padded display name is trimmed (Q2)", async () => {
+            expect(await divisionOf(`${PREFIX}pad`, "  Gudang Besar  ", `${PREFIX}pad`)).toBe("Gudang Besar");
         });
     });
 

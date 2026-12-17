@@ -23,8 +23,8 @@ The IT Admin sees in one place which tickets are late, how many open tickets eac
   3. The card Beban Kerja Staf shows, for each IT Staff, the count of open tickets and the count of late tickets.
   4. The card Rata-rata Respons Pertama shows the average time from the first assignment to the first response, over the last 30 days.
 - **Success signal.** QA case DB-03 of FRM-IT-03 §XXIII ("Periksa Lewat target, Beban kerja staf, dan Rata-rata respons pertama → Sama dengan data uji", L, V2) passes. The access part of DB-04 ("Buka dasbor sebagai P1 dan S1 → Akses ditolak", W) passes for the S12 page. KPI-03 and KPI-04 of the SA draft (§2.3) become visible.
-- **Non-goals.** The existing dashboard cards of F-25: counts by status, priority, and category, and the average resolution time (DB-01, DB-02). They belong to S7 and S7 adds them to the page of S12 (Q2). The follow-up counters in the menu (F-22, S7). Bell notifications (S9). An export of the numbers (SA draft §3: "Ekspor laporan" is out of scope). A per-staff average of the first response (A8). A new filter in the queue of S5 (Q4). Any write action on the dashboard.
-- **Affected modules and data.** Reads only. The ticket data of S2 and S5 (`status`, `target_at`, `assignee_id`), the history of S5 (the first `assigned` row), the person directory of S1 (the IT Staff key flag), and the first-response fact of S6 (not designed yet). The sidebar gets one IT Admin entry. The `@ticketing/shared` contract grows by the dashboard answer.
+- **Non-goals.** The existing dashboard cards of F-25: counts by status, priority, and category, and the average resolution time (DB-01, DB-02). They belong to S7 ([summary](../summary/README.md)), which puts them on the same page (Q2). The follow-up counters in the menu (F-22, S7). Bell notifications (S9). An export of the numbers (SA draft §3: "Ekspor laporan" is out of scope). A per-staff average of the first response (A8). A new filter in the queue of S5 (Q4). Any write action on the dashboard.
+- **Affected modules and data.** Reads only. The ticket data of S2 and S5 (`status`, `target_at`, `assignee_id`), the history of S5 (the first `assigned` row), the person directory of S1 (the IT Staff key flag), and the first-response fact of S6 (S6 BR18, BR19). The sidebar gets one IT Admin entry. The `@ticketing/shared` contract grows by the dashboard answer.
 
 ## Decided before S12 (binding, not asked again)
 
@@ -40,7 +40,7 @@ The IT Admin sees in one place which tickets are late, how many open tickets eac
 | S5 D4 | An open ticket has the status `new`, `in_progress`, or `waiting_requester` (`TICKET_OPEN_STATUSES`). |
 | S5 Q2, ADR 0015 | The target time is counted in calendar hours. The IT Admin may change it. The stored target is the authority. |
 | S5 BR19, data.md | An assigned ticket keeps an assignee, a priority, and a target together (CHECK `tickets_assignment_complete`). |
-| PRD → Delivery slices | S12 holds F-26. It depends on the V1 release. S6 holds the overdue and on-time flags and the first response (F-19). S7 holds the existing dashboard (F-25). |
+| PRD → Delivery slices | S12 holds F-26. It builds in wave W5, after S6 (PRD → Build order, D11). S6 holds the overdue and on-time flags and the first response (F-19). S7 holds the existing dashboard (F-25). |
 
 ## Actors and permissions
 
@@ -113,7 +113,7 @@ Conflicts with S1, S2, or S5 decisions: none found. S5 D1 (home page) stands (Q8
 
 | FRM-IT-03 text | Mark | S12 rule |
 |---|---|---|
-| §XVII Dasbor IT: "Pertahankan kartu yang ada, lalu tambahkan …" | none | S12 creates the page with only the three new cards. S7 adds the existing cards to the same page later (user Q2). The page is incomplete until S7 merges |
+| §XVII Dasbor IT: "Pertahankan kartu yang ada, lalu tambahkan …" | none | S12 creates the page with only the three new cards. S7 adds the existing cards to the same page, above these three (user Q2; S7 BR10) |
 
 ## Business rules
 
@@ -122,7 +122,7 @@ Status `draft` means the rule rests on the FRM or on a decision. Status `assumpt
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
 | BR1 | The page "Dasbor IT" and its data are for the derived role IT Admin. An `is_system` account passes as IT Admin. The IT Staff, the Requester, and a person with the Requester key and the IT Staff key get 403. The menu entry "Dasbor IT" shows only to the IT Admin. The home page of the IT Admin stays the queue. | FRM-IT-03 §IV, §XVI, DB-04; S1 BR2, BR14; S5 BR1, D1; OWASP API5; user Q8 | guard + web | clear |
-| BR2 | S12 creates the page "Dasbor IT" with three cards in this order: Lewat Target, Beban Kerja Staf, Rata-rata Respons Pertama. Each card shows a number at the top (a KPI tile). The cards Lewat Target and Beban Kerja Staf also show their list below the tiles. S7 adds its cards to the same page later. | user Q2, D2; FRM-IT-03 §XVII | web | clear |
+| BR2 | S12 creates the page "Dasbor IT" with three cards in this order: Lewat Target, Beban Kerja Staf, Rata-rata Respons Pertama. Each card shows a number at the top (a KPI tile). The cards Lewat Target and Beban Kerja Staf also show their list below the tiles. S7 puts its four cards above these three (S7 BR10). | user Q2, D2; FRM-IT-03 §XVII | web | clear |
 | BR3 | A ticket is late when its status is `new` or `in_progress` and the time now is later than its target time. A ticket with the status `waiting_requester`, `resolved`, `closed`, `rejected`, or `cancelled` is never late on the dashboard. A ticket without a target is never late. A target equal to the time now is not late. | FRM-IT-03 §VIII "Penanda keterlambatan", WB-08; SA draft BR-09 | service | draft |
 | BR4 | The card Lewat Target shows the count of all late tickets and at most five of them: the earliest target first, then the lower ticket number. Each row shows the ticket number, the title, the assigned IT Staff, the target time, and the late time. A click on a row opens the ticket detail. | FRM-IT-03 §XVII; user Q4 | service + web | clear |
 | BR5 | The late time is the time now minus the target time, in calendar time. It is shown in days and hours, or in minutes when it is less than one hour. | S5 Q2 (calendar hours); A1 | web | assumption (A1) |

@@ -23,7 +23,7 @@ between deployments needs its own approved spec.
 
 | Document | Owns |
 | --- | --- |
-| FRM-IT-03 Rev.00 (Dokumentasi Web Ticketing IT, 15 Dec 2026) | Flow, roles, statuses T1–T16, priority and target rules, notification events, IT work calendar, QA test cases. Part B (architecture) is input only, not a decision. |
+| FRM-IT-03 Rev.00 (Dokumentasi Web Ticketing IT, 15 Dec 2026) | Flow, roles, statuses T1–T16, priority and target rules, notification events, IT work calendar, QA test cases. Part B (architecture) is input only, not a decision. The changes against Rev.00 and the QA case map are in [`docs/prd/frm-it-03-rev01.md`](prd/frm-it-03-rev01.md). |
 | FRM-IT-02 (Sprint Plan) | Schedule and effort. It needs a revision: FRM-IT-03 §III lists the differences. |
 
 Each rule in FRM-IT-03 has a mark. `K` is a company decision and binding. `R` is a

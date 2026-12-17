@@ -8,6 +8,7 @@ import {
 } from "../../lib/paseto.js";
 import { UnauthorizedError } from "../../lib/errors.js";
 import { logger } from "../../lib/logger.js";
+import { recordLogin } from "../../lib/person-directory.js";
 import { forgetSessions } from "../../lib/session-cache.js";
 import type { DeviceMeta } from "./auth.schema.js";
 import type { RefreshClaims } from "../../lib/paseto.js";
@@ -64,20 +65,37 @@ export async function startSession(identity: SessionIdentity, device: DeviceMeta
     const sessionExpiresAt = new Date(now.getTime() + env.SSO_SESSION_MAX_AGE_SEC * 1000);
     const refreshExpiresAt = new Date(Math.min(now.getTime() + env.REFRESH_TOKEN_TTL_SEC * 1000, sessionExpiresAt.getTime()));
 
-    const session = await prisma.ssoSession.create({
-        data: {
-            ...identity,
-            started_at: now,
-            expires_at: sessionExpiresAt,
-            refresh_tokens: {
-                create: {
-                    jti,
-                    expires_at: refreshExpiresAt,
-                    user_agent: device.userAgent.slice(0, 500),
-                    ip: device.ip,
+    // One transaction: the directory rows, the session, and the first refresh token commit or roll back together
+    // (flow.md → Login write, N1). The lock order is `departments`, then `persons` (lib/person-directory.ts).
+    const session = await prisma.$transaction(async (tx) => {
+        // BR4: a login with any Ticketing key writes the person; an `is_system` account always does (Q14). Else no row.
+        if (identity.permissions.length > 0 || identity.is_system) {
+            await recordLogin(tx, {
+                sub: identity.sub,
+                email: identity.email,
+                name: identity.name,
+                is_system: identity.is_system,
+                division: identity.division,
+                position: identity.position,
+                keys: identity.permissions,
+                started_at: now,
+            });
+        }
+        return tx.ssoSession.create({
+            data: {
+                ...identity,
+                started_at: now,
+                expires_at: sessionExpiresAt,
+                refresh_tokens: {
+                    create: {
+                        jti,
+                        expires_at: refreshExpiresAt,
+                        user_agent: device.userAgent.slice(0, 500),
+                        ip: device.ip,
+                    },
                 },
             },
-        },
+        });
     });
     return { session, ...(await issueTokens(session, jti, refreshExpiresAt, now)) };
 }
