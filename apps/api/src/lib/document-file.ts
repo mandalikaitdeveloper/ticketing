@@ -42,7 +42,7 @@ const MAX_NAME_CHARACTERS = 255;
 
 /**
  * The name that is stored and shown as text (BR17, BR22). It drops control characters (CR, LF, NUL), every path part
- * (all text up to the last `/` or `\`), and the spaces at both ends, then cuts to 255 characters.
+ * (all text up to the last `/` or `\`), and the spaces at both ends, then cuts to 255 characters and keeps the extension.
  * An empty result becomes `lampiran` plus the extension of the kind. Markup stays as it is: the web shows text.
  */
 export function cleanFileName(name: string, kind: DocumentKind): string {
@@ -51,15 +51,30 @@ export function cleanFileName(name: string, kind: DocumentKind): string {
 }
 
 /**
- * The cleaned name before the kind is known: no control characters, no path part, trimmed, at most 255 characters.
+ * The cleaned name before the kind is known: no control characters, no path part, trimmed, at most 255 characters, extension kept.
  * It can be empty. The request hash uses it, because the hash is made before the content check.
  */
 export function baseFileName(name: string): string {
     const lastPart = name.replace(CONTROL_CHARACTERS, "").split(/[/\\]/).pop() ?? "";
     const trimmed = lastPart.trim();
     if (trimmed === "." || trimmed === "..") return "";
-    // Cut by code point, so a surrogate pair is never split. The column counts code points.
-    return Array.from(trimmed).slice(0, MAX_NAME_CHARACTERS).join("");
+    return cutKeepingExtension(trimmed);
+}
+
+/** The dot plus the extension: a longer tail is no extension, so the cut ignores it. */
+const MAX_EXTENSION_CHARACTERS = 10;
+
+/**
+ * Cuts a name to 255 characters and keeps the extension (BR17): the text before the last dot is shortened.
+ * It cuts by code point, so a surrogate pair is never split. The column counts code points.
+ */
+function cutKeepingExtension(name: string): string {
+    const points = Array.from(name);
+    if (points.length <= MAX_NAME_CHARACTERS) return name;
+    const dot = points.lastIndexOf(".");
+    const extensionLength = points.length - dot;
+    if (dot < 1 || extensionLength > MAX_EXTENSION_CHARACTERS) return points.slice(0, MAX_NAME_CHARACTERS).join("");
+    return [...points.slice(0, MAX_NAME_CHARACTERS - extensionLength), ...points.slice(dot)].join("");
 }
 
 export type DocumentFileCheck =

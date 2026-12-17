@@ -140,6 +140,7 @@ export async function markNotificationsSeen(sub: string, body: RequestNotificati
     const recipientId = await requireRecipient(sub);
     await prisma.notification.updateMany({
         where: { recipient_id: recipientId, seen_at: null, id: { lte: body.up_to_id } },
+        // Real clock on purpose (ADR 0021, Amendment 2026-12-17, exceptions): the marks stay on the clock of `created_at`.
         data: { seen_at: new Date() },
     });
     return { unseen_count: await countUnseen(recipientId) };
@@ -152,6 +153,7 @@ export async function markNotificationsSeen(sub: string, body: RequestNotificati
  */
 export async function markNotificationRead(sub: string, id: number): Promise<ResponseNotificationDTO> {
     const recipientId = await requireRecipient(sub);
+    // Real clock on purpose (ADR 0021, Amendment 2026-12-17, exceptions): the marks stay on the clock of `created_at`.
     const now = new Date();
     await prisma.$transaction([
         prisma.notification.updateMany({ where: { id, recipient_id: recipientId, seen_at: null }, data: { seen_at: now } }),

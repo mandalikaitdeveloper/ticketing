@@ -94,6 +94,7 @@ export async function deleteReply(
 
         const keys: string[] = [];
         if (reply.deleted_at === null) {
+            // Real clock on purpose (ADR 0021, Amendment 2026-12-17, exceptions): an audit mark beside `created_at`, compared with nothing.
             const now = new Date();
             const files = await tx.ticketAttachment.findMany({ where: { reply_id: reply.id, deleted_at: null }, select: { id: true, object_key: true } });
             await tx.ticketReply.updateMany({ where: { id: reply.id, deleted_at: null }, data: { body: null, deleted_at: now } });
@@ -132,6 +133,7 @@ export async function deleteAttachment(
 
         const keys: string[] = [];
         if (file.deleted_at === null) {
+            // Real clock on purpose (ADR 0021, Amendment 2026-12-17, exceptions): an audit mark beside `created_at`, compared with nothing.
             await tx.ticketAttachment.updateMany({ where: { id: file.id, deleted_at: null }, data: { original_name: null, deleted_at: new Date() } });
             keys.push(file.object_key);
             await bumpVersionWithChange(tx, {
@@ -169,6 +171,7 @@ export async function issueAttachmentLink(
             select: { id: true, kind: true, original_name: true, object_key: true },
         });
         if (!found || found.original_name === null) throw attachmentNotFound();
+        // Real clock on purpose (ADR 0021, Amendment 2026-12-17, exceptions): the S3 signature of the link counts real time.
         await tx.ticketAttachmentLink.create({
             data: { attachment_id: found.id, person_id: person.id, expires_at: new Date(Date.now() + ttlSec * 1000) },
             select: { id: true },

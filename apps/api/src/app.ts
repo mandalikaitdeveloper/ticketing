@@ -10,7 +10,7 @@ import { getConnInfo } from "hono/bun";
 import { errorHandler } from "./middleware/error.handler.js";
 import { requestId } from "./middleware/request.js";
 import { sanitizer } from "./middleware/sanitizer.js";
-import { requestLogger } from "./middleware/request.logger.js";
+import { redactQueryInLine, requestLogger } from "./middleware/request.logger.js";
 import { rateLimiter } from "./middleware/rate.limit.js";
 import { isVerifiedIntegrationRequest } from "./middleware/integration-auth.js";
 import { logger } from "./lib/logger.js";
@@ -71,7 +71,7 @@ app.use("*", compress());
 app.use("*", requestLogger);
 app.use(
     "*",
-    honoLogger((str) => logger.http(str)),
+    honoLogger((str) => logger.http(redactQueryInLine(str))),
 );
 app.use("*", timeout(60000));
 app.use("*", sanitizer);

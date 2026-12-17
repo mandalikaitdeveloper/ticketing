@@ -91,10 +91,14 @@ const rejectReason = (row: TicketDetailRow): string | null => (row.status === "r
 /** The reason of a close without a response (S10 BR14). Null unless the status is `closed` and the row exists. */
 const closeReason = (row: TicketDetailRow): string | null => (row.status === "closed" ? reasonOf(row, "closed_no_response") : null);
 
-/** The solution block (S6 BR16, A4): the latest `solution` entry while the status is `resolved` or `closed`, else null. */
+/**
+ * The solution block (S6 BR16, A4, C4): the latest `solution` entry while the status is `resolved` or `closed` and the ticket holds a
+ * resolution (`resolved_at` set), else null. Reopen clears `resolved_at`, and a close without response follows a reopen, so that
+ * close never shows the refused solution. A normal close keeps `resolved_at`, so it still shows it.
+ */
 function solutionOf(row: TicketDetailRow): ResponseTicketDTO["solution"] {
     const entry = row.replies[0];
-    if ((row.status !== "resolved" && row.status !== "closed") || entry === undefined || entry.body === null) return null;
+    if ((row.status !== "resolved" && row.status !== "closed") || row.resolved_at === null || entry === undefined || entry.body === null) return null;
     return { body: entry.body, sender: { name: entry.sender.name }, created_at: entry.created_at };
 }
 
