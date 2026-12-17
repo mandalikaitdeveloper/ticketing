@@ -1,6 +1,6 @@
 # RBAC per-action and data-scope keys — UI
 
-Status: implemented (same as the [README](README.md); QA PASS in [`rbac-per-action-keys`](../../qa/2026-12-17-rbac-per-action-keys.md) and [`ticket-fe-takeover`](../../qa/2026-12-17-ticket-fe-takeover.md); FE merged in PR #162, `52b6c74`).
+Status: implemented (same as the [README](README.md); QA PASS in [`rbac-per-action-keys`](../../qa/2026-12-17-rbac-per-action-keys.md) and [`ticket-fe-takeover`](../../qa/2026-12-17-ticket-fe-takeover.md)).
 
 Design rules: `docs/DESIGN.md`. Feature code: `apps/web/src/features/auth/`, `apps/web/src/components/layout/`, `apps/web/src/components/auth/`.
 QA report (black box per AC): `docs/qa/2026-12-17-rbac-per-action-keys.md`.

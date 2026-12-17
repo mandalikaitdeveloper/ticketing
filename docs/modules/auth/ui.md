@@ -1,6 +1,6 @@
 # Auth (SSO session) — UI
 
-Status: implemented (same as the [README](README.md); QA PASS in [`ticket-fe-takeover`](../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18; FE merged in PR #162, `52b6c74`).
+Status: implemented (same as the [README](README.md); QA PASS in [`ticket-fe-takeover`](../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18).
 
 Design rules: `docs/DESIGN.md`. Feature code: `apps/web/src/features/auth/`, `apps/web/src/features/me/`.
 Routes: `apps/web/src/app/(auth)/`, `apps/web/src/app/(application)/index.tsx`,

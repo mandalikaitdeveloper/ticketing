@@ -1,6 +1,6 @@
 # Ticket work and close — UI
 
-Status: implemented (same as the [README](README.md); QA PASS in [`ticket-fe-takeover`](../../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18; FE merged in PR #162, `52b6c74`).
+Status: implemented (same as the [README](README.md); QA PASS in [`ticket-fe-takeover`](../../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18).
 
 Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Base screens: [`../ui.md`](../ui.md) (S2), [`../reply/ui.md`](../reply/ui.md) (S3), [`../assignment/ui.md`](../assignment/ui.md) (S5). Feature code: `apps/web/src/features/ticket/` (provisional). Routes: `apps/web/src/app/(application)/ticket/` (provisional). QA report (black box per AC): `docs/qa/2026-12-17-ticket-fe-takeover.md`.
 

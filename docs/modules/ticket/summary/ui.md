@@ -1,6 +1,6 @@
 # Ticket summary — UI
 
-Status: implemented (same as the [README](README.md); QA PASS in [`ticket-fe-takeover`](../../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18; FE merged in PR #162, `52b6c74`).
+Status: implemented (same as the [README](README.md); QA PASS in [`ticket-fe-takeover`](../../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18).
 
 Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Feature code: `apps/web/src/features/ticket/summary/` (provisional). The sidebar: `apps/web/src/components/layout/`. Route of the page: `apps/web/src/app/(application)/ticket/dashboard.tsx` (owned by S12; S7 adds its blocks, S12 plan N11). QA report (black box per AC): `docs/qa/2026-12-17-ticket-fe-takeover.md`.
 
