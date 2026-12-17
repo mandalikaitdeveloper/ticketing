@@ -36,6 +36,10 @@ Modules: `auth` (web test fixture only)
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| RED | T1 | claude:claude-opus-5-5 | 3ae94df | `bunx turbo run typecheck --filter=@ticketing/web` | 1 | `session.fixture.ts(4,3) TS2322` |
+| T1 | T1 | claude:sonnet | 238786e → 4c47ddd | `turbo run typecheck --filter=@ticketing/web`; `test:logic`; `test:ui` | 0; 0; 0 | 253 pass; 167 pass |
+| verify T1 | T1 | claude:claude-opus-5-5 | 4c47ddd | `turbo run typecheck --filter=@ticketing/web --force`; `check:security` | 0; 0 | 2 of 2 tasks; PASS, 0 security scope |
+| review-CODE r1 | T1 | codex:gpt-6-luna medium | 709e817 | `codex exec -s read-only` | 0 | APPROVED, 0 findings; `docs/reviews/2026-12-17-web-session-fixture-role-code-branch-r1.md` |
 
 ## Record
 
