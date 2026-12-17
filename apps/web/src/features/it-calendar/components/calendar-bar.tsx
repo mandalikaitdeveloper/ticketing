@@ -28,7 +28,8 @@ export function CalendarBar({ segment, onOpen, block = false }: CalendarBarProps
             aria-hidden={continuesFromPrev ? true : undefined}
             onClick={() => onOpen(entry)}
             className={cn(
-                "h-6 w-full justify-start gap-1 border px-1.5 text-xs font-medium hover:bg-transparent hover:text-current",
+                // `min-w-0 max-w-full`: the button is `whitespace-nowrap`, so without them a long title sets the width of the bar.
+                "h-6 w-full min-w-0 max-w-full justify-start gap-1 border px-1.5 text-xs font-medium hover:bg-transparent hover:text-current",
                 CALENDAR_LABEL_CLASS[entry.label],
                 block ? "h-8 rounded-md" : cn(continuesFromPrev ? "rounded-l-none border-l-0" : "rounded-l-sm", continuesToNext ? "rounded-r-none border-r-0" : "rounded-r-sm"),
             )}

@@ -31,7 +31,7 @@ export function CalendarDayDialog({ date, entries, holidays, onOpenEntry, onClos
                                 {holiday ? `Hari libur: ${holiday.name}` : "Pekerjaan IT pada hari ini."}
                             </DialogDescription>
                         </DialogHeader>
-                        <ul className="grid gap-1.5">
+                        <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
                             {entriesOnDay(entries, date).map((entry, index) => (
                                 <li key={`${entry.detail?.number ?? "x"}-${entry.start_date}-${index}`}>
                                     <CalendarBar segment={{ entry, continuesFromPrev: false, continuesToNext: false }} onOpen={onOpenEntry} block />

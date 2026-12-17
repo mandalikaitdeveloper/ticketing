@@ -8,18 +8,20 @@ import type { CalendarGridProps } from "./calendar-week-grid";
 export function CalendarWeekAgenda({ entries, holidays, window, today, onOpenEntry }: CalendarGridProps) {
     const days = Array.from({ length: 7 }, (_, index) => addDays(window.from, index));
     return (
-        <div className="grid gap-3" data-view="agenda">
+        // `grid-cols-[minmax(0,1fr)]`: an `auto` track grows to the min-content of a long title (the buttons do not wrap) and
+        // pushes the cards out of the viewport (QA r2, 375 px). The same track rule is on the bar list and in the day dialog.
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-3" data-view="agenda">
             {days.map((date) => {
                 const holiday = holidays.find((item) => item.date === date);
                 const bars = entriesOnDay(entries, date);
                 const titleId = `agenda-${date}`;
                 return (
-                    <section key={date} aria-labelledby={titleId} className={cn("rounded-md border p-3", holiday && "bg-muted")}>
+                    <section key={date} aria-labelledby={titleId} className={cn("min-w-0 rounded-md border p-3", holiday && "bg-muted")}>
                         <h3 id={titleId} className={cn("text-sm font-semibold", date === today && "text-primary")}>
                             {formatDayTitle(date)}
                         </h3>
                         {holiday ? <p className="text-xs text-muted-foreground">{holiday.name}</p> : null}
-                        <div className="mt-2 grid gap-1.5">
+                        <div className="mt-2 grid grid-cols-[minmax(0,1fr)] gap-1.5">
                             {bars.length === 0 ? (
                                 <p className="text-sm text-muted-foreground">Tidak ada pekerjaan.</p>
                             ) : (
