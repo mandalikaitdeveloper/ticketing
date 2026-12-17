@@ -699,12 +699,12 @@ async function holidaysForRise(number: number, next: TicketPriorityDTO | undefin
  * `tickets_drop_priority`). A rise from `low` sets them from `now`. Any other change keeps them. The close moment and the flag never change here.
  */
 async function waitSchedulePatch(
-    current: LockedTicket, next: TicketPriorityDTO, now: Date, preloaded: WorkingDayPredicate | null,
+    tx: Prisma.TransactionClient, current: LockedTicket, next: TicketPriorityDTO, now: Date, preloaded: WorkingDayPredicate | null,
 ): Promise<Partial<DropPair>> {
     if (current.status !== "waiting_requester") return {};
     if (next === "low") return { priority_reminder_at: null, next_priority_drop_at: null };
     if (current.priority !== "low") return {};
-    return dropPairFrom(next, now, preloaded ?? workingDayPredicate(await loadHolidayDates(now)));
+    return dropPairFrom(next, now, preloaded ?? workingDayPredicate(await loadHolidayDates(now, tx)));
 }
 
 /**
@@ -787,7 +787,7 @@ export async function reassignTicket(
             where: { number },
             data: {
                 assignee_id: staff.id,
-                ...(priorityChanged && body.priority !== undefined ? { priority: body.priority, ...(await waitSchedulePatch(current, body.priority, now, holidays)) } : {}),
+                ...(priorityChanged && body.priority !== undefined ? { priority: body.priority, ...(await waitSchedulePatch(tx, current, body.priority, now, holidays)) } : {}),
                 ...(targetChanged ? { target_at: nextTarget } : {}),
                 version: { increment: 1 },
             },
@@ -928,7 +928,7 @@ export async function changeTicketPriority(
         const updated = await tx.ticket.update({
             where: { number },
             data: {
-                ...(priorityChanged && nextPriority !== undefined ? { priority: nextPriority, ...(await waitSchedulePatch(current, nextPriority, now, holidays)) } : {}),
+                ...(priorityChanged && nextPriority !== undefined ? { priority: nextPriority, ...(await waitSchedulePatch(tx, current, nextPriority, now, holidays)) } : {}),
                 ...(targetChanged ? { target_at: nextTarget } : {}),
                 version: { increment: 1 },
             },
