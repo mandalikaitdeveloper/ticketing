@@ -24,6 +24,12 @@ function setup() {
 }
 
 describe("Ubah Nama Departemen", () => {
+    it("puts focus on the Nama Departemen field when it opens (department ui.md)", async () => {
+        setup();
+        const field = screen.getByRole("textbox", { name: /Nama Departemen/ });
+        await waitFor(() => expect(document.activeElement).toBe(field));
+    });
+
     it("closes after sending just the trimmed name", async () => {
         const { close } = setup();
         const field = screen.getByRole("textbox", { name: /Nama Departemen/ });

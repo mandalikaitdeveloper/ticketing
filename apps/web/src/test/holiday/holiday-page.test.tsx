@@ -113,6 +113,22 @@ describe("HolidayPage list", () => {
     });
 });
 
+describe("HolidayPage dialog focus (holiday ui.md: focus starts in the first field)", () => {
+    test("the add dialog puts focus on Tanggal Mulai", async () => {
+        renderPage();
+        fireEvent.click(screen.getByRole("button", { name: /Tambah Hari Libur/ }));
+        const dialog = await screen.findByRole("dialog");
+        await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole("button", { name: "Tanggal Mulai" })));
+    });
+
+    test("the rename dialog puts focus on the name field", async () => {
+        renderPage();
+        fireEvent.click(await screen.findByRole("button", { name: "Ubah Nama Jumat, 25 Des 2026" }));
+        const dialog = await screen.findByRole("dialog");
+        await waitFor(() => expect(document.activeElement).toBe(within(dialog).getByRole("textbox")));
+    });
+});
+
 describe("HolidayPage add dialog", () => {
     async function openAndFill() {
         renderPage();
