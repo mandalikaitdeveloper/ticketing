@@ -3,6 +3,7 @@ import type { TicketingRole } from "@ticketing/shared/rbac/roles";
 import { canOpenTicketDetail } from "@ticketing/shared/ticket/ticket-access";
 import prisma from "../../../config/prisma.js";
 import { addCalendarDays, fromCalendarDate, toCalendarDate } from "../../../lib/calendar-date.js";
+import { businessNow } from "../../../lib/clock.js";
 import { ForbiddenError, ValidationError } from "../../../lib/errors.js";
 import { logger } from "../../../lib/logger.js";
 import { jakartaDayStart, jakartaToday } from "../../../lib/working-time.js";
@@ -151,7 +152,7 @@ export async function listEntries(
     sub: string,
     role: TicketingRole,
     query: QueryCalendarEntriesDTO,
-    now: Date = new Date(),
+    now: Date = businessNow(),
 ): Promise<ResponseCalendarEntriesDTO> {
     const person = await requirePerson(sub);
     assertFilterAllowed(role, query);

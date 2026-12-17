@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { TICKET_PRIORITY, TICKET_STATUS, type TicketPriorityDTO, type TicketStatusDTO } from "@ticketing/shared/enums";
 import prisma from "../../../../config/prisma.js";
+import { businessNow } from "../../../../lib/clock.js";
 import { requirePerson } from "../ticket.service.js";
 import type { SessionActor } from "../ticket.utils.js";
 import type {
@@ -31,7 +32,7 @@ type CounterRule = { key: CounterKey; filter: Prisma.Sql; column: Prisma.Sql };
  * A counter that does not apply is null and is not read (flow.md → Counter scope). The rules equal the entry rules of the menu (ADR 0022 decision 2):
  * "Tiket Saya" for the derived role Requester, "Antrean Saya" for a real IT Staff key, "Penugasan Tiket" for the derived role IT Admin.
  */
-export async function getTicketCounters(sub: string, session: SessionActor, now: Date = new Date()): Promise<ResponseTicketCountersDTO> {
+export async function getTicketCounters(sub: string, session: SessionActor, now: Date = businessNow()): Promise<ResponseTicketCountersDTO> {
     const person = await requirePerson(sub);
     const rules: CounterRule[] = [];
     if (session.role === "requester") {
@@ -73,7 +74,7 @@ type ResolutionRow = { priority: TicketPriorityDTO | null; is_total: boolean; ti
  * One statement. A waiting period is an `info_requested` row and the next `answered` row by `version`; both rows lie at or before `resolved_at`.
  * A negative time per ticket counts as 0. `round` runs on numeric, so a tie rounds up (AC30).
  */
-export async function getResolutionTime(now: Date = new Date()): Promise<ResponseTicketResolutionTimeDTO> {
+export async function getResolutionTime(now: Date = businessNow()): Promise<ResponseTicketResolutionTimeDTO> {
     const periodStart = new Date(now.getTime() - RESOLUTION_WINDOW_MS);
     const rows = await prisma.$queryRaw<ResolutionRow[]>`
         WITH eligible AS (
@@ -130,7 +131,7 @@ type CountRow = { count: bigint };
  * Jumlah per Status (BR11): every ticket, no period. One row for each of the 7 statuses in the order of `TICKET_STATUS`, 0 for a missing one.
  * The total is the sum of the rows, so the card always adds up (AC14, AC15).
  */
-export async function getStatusCounts(now: Date = new Date()): Promise<ResponseTicketStatusCountsDTO> {
+export async function getStatusCounts(now: Date = businessNow()): Promise<ResponseTicketStatusCountsDTO> {
     const rows = await prisma.$queryRaw<Array<CountRow & { status: TicketStatusDTO }>>`
         SELECT status::text AS status, count(*) AS count FROM tickets GROUP BY status`;
     const counts = new Map(rows.map((row) => [row.status, Number(row.count)]));
@@ -142,7 +143,7 @@ export async function getStatusCounts(now: Date = new Date()): Promise<ResponseT
  * Jumlah per Prioritas (BR12): the rows `high`, `medium`, `low`, and "no priority" (null), 0 for a missing one.
  * A ticket has no priority until an IT Admin assigns it (S5), so the null row is real data.
  */
-export async function getPriorityCounts(now: Date = new Date()): Promise<ResponseTicketPriorityCountsDTO> {
+export async function getPriorityCounts(now: Date = businessNow()): Promise<ResponseTicketPriorityCountsDTO> {
     const rows = await prisma.$queryRaw<Array<CountRow & { priority: TicketPriorityDTO | null }>>`
         SELECT priority::text AS priority, count(*) AS count FROM tickets GROUP BY priority`;
     const counts = new Map(rows.map((row) => [row.priority, Number(row.count)]));
@@ -155,7 +156,7 @@ export async function getPriorityCounts(now: Date = new Date()): Promise<Respons
  * An inactive category with tickets stays, with `is_active` false. The order is the S8 order: `sort_order`, `name`, `id` (api.md → Order of rows).
  * Every ticket has a category (required FK), so the sum of the rows is the total of all tickets.
  */
-export async function getCategoryCounts(now: Date = new Date()): Promise<ResponseTicketCategoryCountsDTO> {
+export async function getCategoryCounts(now: Date = businessNow()): Promise<ResponseTicketCategoryCountsDTO> {
     const rows = await prisma.$queryRaw<Array<CountRow & { id: string; name: string; is_active: boolean }>>`
         SELECT c.id, c.name, c.is_active, count(t.number) AS count
         FROM categories c

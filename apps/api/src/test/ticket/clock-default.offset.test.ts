@@ -1,5 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import app from "../../app.js";
 import prisma from "../../config/prisma.js";
+import { addCalendarDays } from "../../lib/calendar-date.js";
+import { PERMISSIONS } from "../../lib/permissions.js";
+import { jakartaToday } from "../../lib/working-time.js";
 import { addHolidays } from "../../modules/application/holiday/holiday.service.js";
 import { notifyTargetMissed } from "../../modules/application/ticket/notification/jobs/target-missed.service.js";
 import { postReply } from "../../modules/application/ticket/reply/reply.service.js";
@@ -8,6 +12,8 @@ import {
 } from "../../modules/application/ticket/ticket.service.js";
 import { runTicketWaiting } from "../../modules/application/ticket/work/jobs/ticket-waiting.service.js";
 import { closeTicket, closeWithoutResponse, requestInfo, resolveTicket, type WorkSession } from "../../modules/application/ticket/work/work.service.js";
+import { createSessionToken } from "../helpers/session.js";
+import { insertCalendarTicket } from "../it-calendar/it-calendar.fixture.js";
 import { cleanupTickets, createPerson, insertTicket, seedCategory, type TestPerson } from "./ticket.fixture.js";
 
 // T10 (BR22): every ticket service reads the business clock when the caller passes no `now`.
@@ -238,5 +244,57 @@ suite("S8 and S9 read the business clock", () => {
         await notifyTargetMissed();
 
         expect(await prisma.notification.count({ where: { ticket_number: ticket.number, type: "target_missed" } })).toBeGreaterThan(0);
+    });
+});
+
+// C1 (AC36): the routes of S7, S11, and S12 read the business clock too. Each case goes through `app.request` with an access token.
+suite("the summary, dashboard, and calendar routes read the business clock (C1, AC36)", () => {
+    const P = PERMISSIONS.ticketing;
+    const get = async (path: string, who: TestPerson, permissions: string[]) => {
+        const { accessToken } = await createSessionToken({ sub: who.sub, email: who.person.email, permissions });
+        const res = await app.request(path, { headers: { Authorization: `Bearer ${accessToken}` } });
+        expect(res.status).toBe(200);
+        return (await res.json()).data as Record<string, unknown>;
+    };
+
+    test("the menu counters count a closable resolved ticket whose grace period ends between the two times", async () => {
+        await insertTicket(rina, category, {
+            number: BASE_NUMBER + 21, status: "resolved", assignee_id: s1.person.id, resolved_at: new Date(), close_allowed_at: between(),
+        });
+
+        const data = await get("/api/app/tickets/counters", s1, [P.roleItStaff]);
+
+        // On the real clock the grace period is still open and the counter is 0.
+        expect(data["worklist"]).toBe(1);
+        expect(Math.abs(Date.parse(data["generated_at"] as string) - testTime())).toBeLessThan(120_000);
+    });
+
+    test("a summary card is stamped with the test time", async () => {
+        const data = await get("/api/app/tickets/dashboard/status-counts", a1, [P.roleItAdmin]);
+
+        expect(Math.abs(Date.parse(data["generated_at"] as string) - testTime())).toBeLessThan(120_000);
+    });
+
+    test("the late card of the dashboard lists a ticket whose target lies between the two times", async () => {
+        const ticket = await insertTicket(rina, category, { number: BASE_NUMBER + 22, status: "in_progress", assignee_id: s1.person.id, target_at: between() });
+
+        const data = await get("/api/app/tickets/dashboard/late", a1, [P.roleItAdmin]);
+
+        const numbers = (data["items"] as Array<{ number: number }>).map((item) => item.number);
+        expect(numbers).toContain(ticket.number);
+        expect(Math.abs(Date.parse(data["generated_at"] as string) - testTime())).toBeLessThan(120_000);
+    });
+
+    test("the calendar marks a ticket whose target lies between the two times as overdue", async () => {
+        const ticket = await insertCalendarTicket(rina, category, {
+            title: `${PREFIX}overdue`, status: "in_progress", assignee: s1, priority: "high",
+            assigned_at: new Date(Date.now() - 2 * DAY), started_at: new Date(Date.now() - DAY), target_at: between(),
+        });
+        const today = jakartaToday(new Date());
+
+        const data = await get(`/api/app/it-calendar/entries?from=${addCalendarDays(today, -5)}&to=${addCalendarDays(today, 5)}`, rina, [P.roleRequester]);
+
+        const entry = (data["entries"] as Array<{ detail: { number: number; is_overdue: boolean } | null }>).find((item) => item.detail?.number === ticket.number);
+        expect(entry?.detail?.is_overdue).toBe(true);
     });
 });
