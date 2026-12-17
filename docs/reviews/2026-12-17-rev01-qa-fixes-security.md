@@ -24,6 +24,10 @@ None.
 2. `notifyTicketEvent` now throws for `priority_dropped`. No route or caller sends that type through it today (WB8), so no request path changes. A future caller fails in its own transaction and rolls back, so no notice with a NULL priority is written (A08, A10). The error text names no data.
 3. `src/modules/application/me/me.service.ts` has no change. The `/me` work is two tests. Each test was shown to fail under a mutation of the service.
 
+### Scan
+
+`bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` printed: `security-quality: PASS (8 changed files, 1 security scope(s))` (base 15f8245, head `93a572c`, source and evidence committed before the scan, L158).
+
 ### Coverage (owasp.md)
 - Idempotency: n/a: no create or post endpoint changed.
 - Race conditions: found none. The read after the write runs in the same transaction that holds the ticket row lock (`lockTicketForAdmin`).
