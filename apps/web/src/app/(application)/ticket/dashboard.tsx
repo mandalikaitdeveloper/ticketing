@@ -6,7 +6,7 @@ import { PERMISSIONS } from "@/shared/permissions";
 
 // Each card loads on its own inside the page, so the loader prefetches nothing and one failure hides no other card.
 export const Route = createFileRoute("/(application)/ticket/dashboard")({
-    head: () => pageHead("Dasbor IT"),
+    head: ({ match }) => pageHead("Dasbor IT", match.context),
     beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.dashboardRead),
     component: DashboardPage,
 });

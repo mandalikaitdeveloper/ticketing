@@ -10,12 +10,12 @@ import { searchOrDefaults } from "@/lib/route-input";
 import { PERMISSIONS } from "@/shared/permissions";
 
 export const Route = createFileRoute("/(application)/activity-log/")({
-    head: () => pageHead("Log Aktivitas"),
     validateSearch: (search) => searchOrDefaults(QueryActivityLogSchema, search),
     loaderDeps: ({ search }) => ({ search: searchOrDefaults(QueryActivityLogSchema, search) }),
     loader: ({ context, deps }) =>
         context.queryClient.ensureQueryData(activityLogQueries.list(deps.search)),
     beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.activityLogRead),
+    head: ({ match }) => pageHead("Log Aktivitas", match.context),
     component: ActivityLogPage,
     pendingComponent: () => (
         <div className="p-8 text-center text-muted-foreground">Memuat log aktivitas…</div>

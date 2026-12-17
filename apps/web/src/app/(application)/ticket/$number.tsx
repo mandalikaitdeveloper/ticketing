@@ -14,7 +14,7 @@ const DetailSearchSchema = QueryTicketChangeSchema.pick({ page: true })
     .extend({ reply_page: QueryTicketReplySchema.shape.page });
 
 export const Route = createFileRoute("/(application)/ticket/$number")({
-    head: ({ params }) => pageHead(`TKT-${params.number}`),
+    head: ({ params, match }) => pageHead(`TKT-${params.number}`, match.context),
     beforeLoad: ({ context }) => requirePermission(context.store, [
         PERMISSIONS.ticketing.ticketReadOwn, PERMISSIONS.ticketing.ticketReadAssigned, PERMISSIONS.ticketing.ticketReadAll,
     ]),

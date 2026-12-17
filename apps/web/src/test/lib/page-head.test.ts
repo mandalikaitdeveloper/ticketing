@@ -18,6 +18,12 @@ describe("pageHead (F4)", () => {
         expect(pageHead("Tiket Saya")).toEqual({ meta: [{ title: "Ticketing — Tiket Saya" }] });
     });
 
+    it("names the tab Akses Ditolak when the shell shows that page", () => {
+        expect(pageHead("Dashboard", { accessDenied: true }).meta[0]).toEqual({ title: "Ticketing — Akses Ditolak" });
+        expect(pageHead("Dashboard", { accessDenied: false }).meta[0]).toEqual({ title: "Ticketing — Dashboard" });
+        expect(pageHead("Dashboard", {}).meta[0]).toEqual({ title: "Ticketing — Dashboard" });
+    });
+
     it("keeps the page name as plain text for a ticket number", () => {
         expect(pageHead("TKT-1087").meta[0]).toEqual({ title: "Ticketing — TKT-1087" });
     });

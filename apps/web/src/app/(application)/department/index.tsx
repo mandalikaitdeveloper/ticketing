@@ -16,7 +16,6 @@ export function requireDepartmentPermission(store: typeof jotaiStore) {
 
 export const Route = createFileRoute("/(application)/department/")({
     beforeLoad: ({ context }) => requireDepartmentPermission(context.store),
-    head: () => pageHead("Departemen"),
     validateSearch: (search): QueryDepartmentDTO => searchOrDefaults(QueryDepartmentSchema, search),
     loaderDeps: ({ search }): { search: QueryDepartmentDTO } => ({ search: searchOrDefaults(QueryDepartmentSchema, search) }),
     loader: async ({ context, deps }): Promise<void> => {
@@ -27,5 +26,7 @@ export const Route = createFileRoute("/(application)/department/")({
         }
     },
     pendingComponent: TableSkeleton,
+    // `head` stays after `validateSearch` and the loader: an earlier `match.context` read breaks the type inference of `search`.
+    head: ({ match }) => pageHead("Departemen", match.context),
     component: DepartmentList,
 });

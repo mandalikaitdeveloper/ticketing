@@ -9,9 +9,9 @@ import { searchOrDefaults } from "@/lib/route-input";
 
 export const Route = createFileRoute("/(application)/integration-client/")({
     beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.integrationRead),
-    head: () => pageHead("Integrasi API"),
     validateSearch: (search) => searchOrDefaults(QueryIntegrationClientSchema, search),
     loaderDeps: ({ search }) => ({ search: searchOrDefaults(QueryIntegrationClientSchema, search) }),
     loader: ({ context, deps }) => context.queryClient.ensureQueryData(integrationClientQueries.list(deps.search)),
+    head: ({ match }) => pageHead("Integrasi API", match.context),
     component: IntegrationClientList,
 });

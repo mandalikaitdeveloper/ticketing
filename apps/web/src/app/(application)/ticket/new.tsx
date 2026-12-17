@@ -5,7 +5,7 @@ import { pageHead } from "@/lib/page-head";
 import { PERMISSIONS } from "@/shared/permissions";
 
 export const Route = createFileRoute("/(application)/ticket/new")({
-    head: () => pageHead("Buat Tiket"),
+    head: ({ match }) => pageHead("Buat Tiket", match.context),
     beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.ticketCreate),
     component: TicketCreatePage,
 });

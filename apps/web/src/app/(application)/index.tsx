@@ -9,7 +9,7 @@ import { brand } from "@/lib/brand";
 import { pageHead } from "@/lib/page-head";
 
 export const Route = createFileRoute("/(application)/")({
-    head: () => pageHead("Dashboard"),
+    head: ({ match }) => pageHead("Dashboard", match.context),
     component: Home,
 });
 

@@ -8,7 +8,7 @@ import { pageHead } from "@/lib/page-head";
 import { PERMISSIONS } from "@/shared/permissions";
 
 export const Route = createFileRoute("/(application)/ticket/target-default/")({
-    head: () => pageHead("Target Bawaan"),
+    head: ({ match }) => pageHead("Target Bawaan", match.context),
     beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.targetDefaultRead),
     loader: async ({ context }): Promise<void> => {
         try {

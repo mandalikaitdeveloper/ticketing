@@ -9,7 +9,7 @@ import { searchOrDefaults } from "@/lib/route-input";
 
 export const Route = createFileRoute("/(application)/category/")({
     beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.categoryManage),
-    head: () => pageHead("Kategori"),
+    head: ({ match }) => pageHead("Kategori", match.context),
     validateSearch: (search) => searchOrDefaults(CategorySearchSchema, search),
     component: CategoryPage,
     loader: ({ context }) => context.queryClient.query({ ...categoryQueries.list(), staleTime: "static" }),

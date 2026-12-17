@@ -9,9 +9,9 @@ import { searchOrDefaults } from "@/lib/route-input";
 
 export const Route = createFileRoute("/(application)/holiday/")({
     beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.holidayRead),
-    head: () => pageHead("Hari Libur"),
     validateSearch: (search) => searchOrDefaults(QueryHolidayListSchema, search),
     loaderDeps: ({ search }) => ({ search: searchOrDefaults(QueryHolidayListSchema, search) }),
     loader: ({ context, deps }) => context.queryClient.query({ ...holidayQueries.list(deps.search), staleTime: "static" }),
+    head: ({ match }) => pageHead("Hari Libur", match.context),
     component: HolidayPage,
 });

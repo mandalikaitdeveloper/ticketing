@@ -9,7 +9,6 @@ import { PERMISSIONS } from "@/shared/permissions";
 
 export const Route = createFileRoute("/(application)/it-calendar/")({
     beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.calendarRead),
-    head: () => pageHead("Kalender IT"),
     validateSearch: (search) => parseCalendarSearch(search),
     loaderDeps: ({ search }) => ({ search }),
     // A failed read is not a route error: the page shows its own error state with "Coba Lagi" (AC38).
@@ -20,5 +19,6 @@ export const Route = createFileRoute("/(application)/it-calendar/")({
             context.queryClient.query({ ...calendarQueries.itStaff(), staleTime: "static" }),
         ]);
     },
+    head: ({ match }) => pageHead("Kalender IT", match.context),
     component: ItCalendarPage,
 });

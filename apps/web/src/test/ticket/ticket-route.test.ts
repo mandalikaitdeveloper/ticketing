@@ -149,6 +149,20 @@ describe("S2 ticket routes", () => {
         expect(list.state.matches.at(-1)?.meta).toContainEqual({ title: "Ticketing — Tiket Saya" });
     });
 
+    // QA r2: a person with a session and no Ticketing key sees Akses Ditolak, and the tab said "Dashboard".
+    it("names the tab Akses Ditolak for a person with no Ticketing key", async () => {
+        const router = setup("/", []);
+        await router.load();
+        expect(router.state.matches.at(-1)?.meta).toContainEqual({ title: "Ticketing — Akses Ditolak" });
+        expect(router.state.matches.at(-1)?.meta).not.toContainEqual({ title: "Ticketing — Dashboard" });
+    });
+
+    it("keeps the page title for a person who holds a key", async () => {
+        const router = setup("/", [], true); // an is_system account lands on the Dashboard
+        await router.load();
+        expect(router.state.matches.at(-1)?.meta).toContainEqual({ title: "Ticketing — Dashboard" });
+    });
+
     it("opens the ticket list with the defaults for a typed bad search (F3)", async () => {
         vi.mocked(service.list).mockResolvedValue({ items: [], total: 0, page: 1, take: 20, query: { page: 1, take: 20 } });
         const router = setup("/ticket?page=0&take=abc&status=hack&search=4", [K.ticketReadOwn]);

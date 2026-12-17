@@ -8,7 +8,7 @@ import { IntegrationClientDetail } from "@/features/integration-client/component
 
 export const Route = createFileRoute("/(application)/integration-client/$code")({
     beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.integrationRead),
-    head: () => pageHead("Integrasi API"),
+    head: ({ match }) => pageHead("Integrasi API", match.context),
     loader: ({ context, params }) => context.queryClient.ensureQueryData(integrationClientQueries.detail(params.code)),
     errorComponent: IntegrationClientError,
     component: IntegrationClientDetailPage,

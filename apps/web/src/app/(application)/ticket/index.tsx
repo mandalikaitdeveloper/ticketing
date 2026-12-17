@@ -10,7 +10,6 @@ import { searchOrDefaults } from "@/lib/route-input";
 import { PERMISSIONS } from "@/shared/permissions";
 
 export const Route = createFileRoute("/(application)/ticket/")({
-    head: () => pageHead("Tiket Saya"),
     beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.ticketReadOwn),
     validateSearch: (search): QueryTicketDTO => searchOrDefaults(QueryTicketSchema, search),
     loaderDeps: ({ search }): QueryTicketDTO => searchOrDefaults(QueryTicketSchema, search),
@@ -22,5 +21,6 @@ export const Route = createFileRoute("/(application)/ticket/")({
         }
     },
     pendingComponent: TableSkeleton,
+    head: ({ match }) => pageHead("Tiket Saya", match.context),
     component: TicketList,
 });
