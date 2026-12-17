@@ -36,7 +36,12 @@ export async function bootstrapTicketAttachmentCleanup(): Promise<void> {
         {
             name: "retry",
             data: {},
-            opts: { removeOnComplete: { age: 24 * 3600, count: 100 }, removeOnFail: { age: 7 * 24 * 3600, count: 100 } },
+            opts: {
+                attempts: 3,
+                backoff: { type: "exponential", delay: 60_000 },
+                removeOnComplete: { age: 24 * 3600, count: 100 },
+                removeOnFail: { age: 7 * 24 * 3600, count: 100 },
+            },
         },
     );
     await q.upsertJobScheduler(

@@ -1,6 +1,7 @@
 import { Worker, type Job } from "bullmq";
 import { BULL_PREFIX, bullConnection } from "../config/queue.js";
 import { logActivityFor } from "../lib/activity-logger.js";
+import { logger } from "../lib/logger.js";
 import {
   pruneActivityLogs,
   wipeAllActivityLogs,
@@ -40,7 +41,13 @@ export const activityLogProcessor = async (
 
   const lockToken = job.id;
   const renewInterval = setInterval(() => {
-    void refreshCleanLock(lockToken).catch(() => {});
+    // Fire and forget: the interval cannot await. A failed renewal is logged; the lock then expires by its TTL.
+    void refreshCleanLock(lockToken).catch((error: unknown) => {
+      logger.error("Activity log clean lock renewal failed", {
+        jobId: lockToken,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    });
   }, (600 * 1000) / 2);
 
   try {
@@ -60,10 +67,20 @@ export async function bootstrapActivityLogCleanup(): Promise<void> {
   await getCleanupQueue().upsertJobScheduler(
     "activity-log-cleanup-cron",
     { pattern: "0 3 1 1,7 *", tz: "Asia/Jakarta" }, // 03:00 WIB, 1 Jan & 1 Jul
-    { name: "wipe", data: {} },
+    {
+      name: "wipe",
+      data: {},
+      // The wipe runs twice a year: a failed run must retry, not wait six months.
+      opts: { attempts: 3, backoff: { type: "exponential", delay: 60_000 } },
+    },
   );
 }
 
 export function createActivityLogWorker(): Worker<CleanJobData> {
-  return new Worker<CleanJobData>(ACTIVITY_LOG_QUEUE, activityLogProcessor, { connection: bullConnection, prefix: BULL_PREFIX });
+  return new Worker<CleanJobData>(ACTIVITY_LOG_QUEUE, activityLogProcessor, {
+    connection: bullConnection,
+    prefix: BULL_PREFIX,
+    concurrency: 1,
+    lockDuration: 600_000,
+  });
 }

@@ -40,12 +40,20 @@ function attachWorkerLogging(name: string, worker: Worker) {
 }
 
 const activityLogWorker = createActivityLogWorker();
-activityLogWorker.on('completed', async (job) => {
-  if (job.name === 'clean' && job.id) await releaseCleanLock(job.id);
-});
-activityLogWorker.on('failed', async (job) => {
-  if (job?.name === 'clean' && job.id) await releaseCleanLock(job.id);
-});
+// An async listener has no caller to catch its rejection, so a Redis failure is logged here.
+const releaseCleanLockSafely = async (job: { name: string; id?: string } | undefined): Promise<void> => {
+  if (job?.name !== 'clean' || !job.id) return;
+  try {
+    await releaseCleanLock(job.id);
+  } catch (error) {
+    logger.error('Activity log clean lock release failed', {
+      jobId: job.id,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+};
+activityLogWorker.on('completed', releaseCleanLockSafely);
+activityLogWorker.on('failed', releaseCleanLockSafely);
 attachWorkerLogging(ACTIVITY_LOG_QUEUE, activityLogWorker);
 
 attachWorkerLogging(QUEUES.SESSION_CLEANUP, createSessionCleanupWorker());
