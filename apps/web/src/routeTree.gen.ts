@@ -15,6 +15,7 @@ import { Route as applicationActivityLogIndexRouteImport } from './app/(applicat
 import { Route as applicationDepartmentIndexRouteImport } from './app/(application)/department/index'
 import { Route as applicationIntegrationClientIndexRouteImport } from './app/(application)/integration-client/index'
 import { Route as applicationIntegrationClientCodeRouteImport } from './app/(application)/integration-client/$code'
+import { Route as applicationItCalendarIndexRouteImport } from './app/(application)/it-calendar/index'
 import { Route as applicationMeIndexRouteImport } from './app/(application)/me/index'
 import { Route as applicationTicketIndexRouteImport } from './app/(application)/ticket/index'
 import { Route as applicationTicketNumberRouteImport } from './app/(application)/ticket/$number'
@@ -57,6 +58,12 @@ const applicationIntegrationClientCodeRoute =
   applicationIntegrationClientCodeRouteImport.update({
     id: '/integration-client/$code',
     path: '/integration-client/$code',
+    getParentRoute: () => applicationRouteRoute,
+  } as any)
+const applicationItCalendarIndexRoute =
+  applicationItCalendarIndexRouteImport.update({
+    id: '/it-calendar/',
+    path: '/it-calendar/',
     getParentRoute: () => applicationRouteRoute,
   } as any)
 const applicationMeIndexRoute = applicationMeIndexRouteImport.update({
@@ -127,6 +134,7 @@ export interface FileRoutesByFullPath {
   '/activity-log/': typeof applicationActivityLogIndexRoute
   '/department/': typeof applicationDepartmentIndexRoute
   '/integration-client/': typeof applicationIntegrationClientIndexRoute
+  '/it-calendar/': typeof applicationItCalendarIndexRoute
   '/me/': typeof applicationMeIndexRoute
   '/ticket/': typeof applicationTicketIndexRoute
   '/ticket/target-default/': typeof applicationTicketTargetDefaultIndexRoute
@@ -144,6 +152,7 @@ export interface FileRoutesByTo {
   '/activity-log': typeof applicationActivityLogIndexRoute
   '/department': typeof applicationDepartmentIndexRoute
   '/integration-client': typeof applicationIntegrationClientIndexRoute
+  '/it-calendar': typeof applicationItCalendarIndexRoute
   '/me': typeof applicationMeIndexRoute
   '/ticket': typeof applicationTicketIndexRoute
   '/ticket/target-default': typeof applicationTicketTargetDefaultIndexRoute
@@ -163,6 +172,7 @@ export interface FileRoutesById {
   '/(application)/activity-log/': typeof applicationActivityLogIndexRoute
   '/(application)/department/': typeof applicationDepartmentIndexRoute
   '/(application)/integration-client/': typeof applicationIntegrationClientIndexRoute
+  '/(application)/it-calendar/': typeof applicationItCalendarIndexRoute
   '/(application)/me/': typeof applicationMeIndexRoute
   '/(application)/ticket/': typeof applicationTicketIndexRoute
   '/(application)/ticket/target-default/': typeof applicationTicketTargetDefaultIndexRoute
@@ -182,6 +192,7 @@ export interface FileRouteTypes {
     | '/activity-log/'
     | '/department/'
     | '/integration-client/'
+    | '/it-calendar/'
     | '/me/'
     | '/ticket/'
     | '/ticket/target-default/'
@@ -199,6 +210,7 @@ export interface FileRouteTypes {
     | '/activity-log'
     | '/department'
     | '/integration-client'
+    | '/it-calendar'
     | '/me'
     | '/ticket'
     | '/ticket/target-default'
@@ -217,6 +229,7 @@ export interface FileRouteTypes {
     | '/(application)/activity-log/'
     | '/(application)/department/'
     | '/(application)/integration-client/'
+    | '/(application)/it-calendar/'
     | '/(application)/me/'
     | '/(application)/ticket/'
     | '/(application)/ticket/target-default/'
@@ -270,6 +283,13 @@ declare module '@tanstack/react-router' {
       path: '/integration-client/$code'
       fullPath: '/integration-client/$code'
       preLoaderRoute: typeof applicationIntegrationClientCodeRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
+    '/(application)/it-calendar/': {
+      id: '/(application)/it-calendar/'
+      path: '/it-calendar'
+      fullPath: '/it-calendar/'
+      preLoaderRoute: typeof applicationItCalendarIndexRouteImport
       parentRoute: typeof applicationRouteRoute
     }
     '/(application)/me/': {
@@ -356,6 +376,7 @@ interface applicationRouteRouteChildren {
   applicationActivityLogIndexRoute: typeof applicationActivityLogIndexRoute
   applicationDepartmentIndexRoute: typeof applicationDepartmentIndexRoute
   applicationIntegrationClientIndexRoute: typeof applicationIntegrationClientIndexRoute
+  applicationItCalendarIndexRoute: typeof applicationItCalendarIndexRoute
   applicationMeIndexRoute: typeof applicationMeIndexRoute
   applicationTicketIndexRoute: typeof applicationTicketIndexRoute
   applicationTicketTargetDefaultIndexRoute: typeof applicationTicketTargetDefaultIndexRoute
@@ -373,6 +394,7 @@ const applicationRouteRouteChildren: applicationRouteRouteChildren = {
   applicationDepartmentIndexRoute: applicationDepartmentIndexRoute,
   applicationIntegrationClientIndexRoute:
     applicationIntegrationClientIndexRoute,
+  applicationItCalendarIndexRoute: applicationItCalendarIndexRoute,
   applicationMeIndexRoute: applicationMeIndexRoute,
   applicationTicketIndexRoute: applicationTicketIndexRoute,
   applicationTicketTargetDefaultIndexRoute:
