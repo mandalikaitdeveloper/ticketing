@@ -31,9 +31,9 @@ Hand-off order: SA → ARC → BE → ARC (records) → QA (`docs/team.md` → H
 | Position | Holder | Tasks | Done when | Hand-off to |
 |---|---|---|---|---|
 | SA | Mikael | T1–T3 | Docs delta committed; SA note with the self-review | ARC (Mikael) |
-| ARC | Mikael | T4–T5, T11–T12 | Start bundle approved, `self-review ARC` row; records: status lines of the touched rules | BE (Mikael); after T11: QA |
+| ARC | Mikael | T4–T5, T11–T12 | Start bundle approved, `self-review ARC` row; records: status lines of the touched rules; `branch-finish` | BE (Mikael); after T12: user (end stop) |
 | BE | Mikael | T6–T10 | `be` tasks in the ledger, affected tests and API type check green, security evidence, CODE review `APPROVED` | ARC (Mikael) |
-| QA | PENDING | T13–T14 | Final review `APPROVED`. Mikael built the BE track, so Mikael does not run it (`docs/team.md` → Review rules item 4) | User (end stop) |
+| QA | n/a (user, 2026-12-17) | – | Mikael built the BE track, so Mikael does not run the final review (`docs/team.md` → Review rules item 4). The CODE review by codex (T10) is the final review | – |
 
 The full gate (`backend-verify`) runs once on the final commit in `branch-finish` §2.
 
@@ -52,9 +52,7 @@ The full gate (`backend-verify`) runs once on the final commit in `branch-finish
 | T9 | be | BE | self-review | – | `backend-security-review` | – | `bun run --cwd apps/api typecheck`; affected tests green; security evidence file and `bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` PASS; ledger row `self-review BE` | T6, T7, T8 |
 | T10 | be | BE | hand-off | – | none (hand-off) | – | CODE branch review by codex (`.agents/prompt-review.md`, stage CODE, cap 5) `APPROVED`, records in `docs/reviews/2026-12-17-frm-audit-gaps-code-branch-r<n>.md`; next ARC (Mikael) | T9 |
 | T11 | docs | ARC | records | `docs/modules/ticket/reply/README.md`, `docs/modules/ticket/automation/README.md`, `docs/modules/auth/README.md` (status of the touched rows), `docs/prd/frm-it-03-rev01.md` (C1–C3 marked fixed; TK-05 note) | `module-documentation` | – | Links resolve; `bun run check:workflow` exit 0 | T10 |
-| T12 | docs | ARC | hand-off | – | none (hand-off) | – | Records commit; next QA (holder from the start bundle). ARC stops | T11 |
-| T13 | qa | QA | final review | `docs/qa/2026-12-17-frm-audit-gaps.md` or the review record | per the QA answer of the start bundle | – | Final review `APPROVED`; no open high or medium finding | T12 |
-| T14 | qa | QA | hand-off | – | none (hand-off) | – | `branch-finish`: full gate, push, draft PR, CI check; end stop | T13 |
+| T12 | docs | ARC | finish | – | `branch-finish` | – | Full gate (`backend-verify`) on the final commit, push, draft PR, CI check; end stop to the user | T11 |
 
 Notes:
 - N1: C1 changes the default `now` and the controller argument only. No query, no rule of "late" (C10) changes.
@@ -74,7 +72,7 @@ Notes:
 - Transport: inline
 - Orchestrator: none
 - Doc author: claude:claude-opus-5-5
-- Doc reviewer: `PENDING`
+- Doc reviewer: codex:gpt-6-luna, effort medium (read-only), stage DESIGN+PLAN (user, 2026-12-17)
 - Main executor (contract): n/a (no contract lock)
 - Parallel executors: `be = claude:sonnet` (user, start-feature step 4, 2026-12-17); `fe = none`
 - Code reviewer: codex:gpt-6-luna, effort medium (read-only), stage CODE
@@ -82,8 +80,8 @@ Notes:
 - Finish: push + draft PR + CI check
 - GitHub tracking: no
 - Team mode: team (`origin/main`)
-- Positions: `SA=Mikael; ARC=Mikael; BE=Mikael; FE=n/a; QA=PENDING`
-- QA report: `PENDING`
+- Positions: `SA=Mikael; ARC=Mikael; BE=Mikael; FE=n/a; QA=n/a`
+- QA report: n/a — user decision 2026-12-17: the builder holds QA, so the codex CODE review is the final review (`docs/team.md` → Review rules item 4)
 - Contract SHA: n/a
 - Fork SHA: n/a (one worktree)
 - Base commit: `PENDING`
