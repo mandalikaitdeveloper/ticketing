@@ -176,7 +176,7 @@ export async function startTicket(
         const updated = await tx.ticket.update({ where: { number }, data: { status, version: { increment: 1 } }, select: DETAIL_SELECT });
         await tx.ticketChange.create({
             data: {
-                ticket_number: number, type: "started", version: updated.version, actor_id: person.id,
+                created_at: now, ticket_number: number, type: "started", version: updated.version, actor_id: person.id,
                 before: { status: current.status }, after: { status },
             },
         });
@@ -221,7 +221,7 @@ export async function closeTicket(
         const updated = await tx.ticket.update({ where: { number }, data: { status, version: { increment: 1 } }, select: DETAIL_SELECT });
         await tx.ticketChange.create({
             data: {
-                ticket_number: number, type: "closed", version: updated.version, actor_id: person.id,
+                created_at: now, ticket_number: number, type: "closed", version: updated.version, actor_id: person.id,
                 before: { status: current.status }, after: { status },
             },
         });
@@ -274,7 +274,7 @@ export async function closeWithoutResponse(
         // The reason is stored as typed (BR14). The row is read back with the detail: `close_reason` comes from this row.
         const change = await tx.ticketChange.create({
             data: {
-                ticket_number: number, type: "closed_no_response", version: updated.version, actor_id: person.id,
+                created_at: now, ticket_number: number, type: "closed_no_response", version: updated.version, actor_id: person.id,
                 before: { status: current.status }, after: { status, reason: body.reason },
             },
             select: { type: true, after: true },
@@ -409,7 +409,7 @@ async function postTextAction(
             });
             await tx.ticketChange.create({
                 data: {
-                    ticket_number: number, type: spec.change, version: nextVersion, actor_id: person.id,
+                    created_at: now, ticket_number: number, type: spec.change, version: nextVersion, actor_id: person.id,
                     before: { status: current.status },
                     after: {
                         status, reply_id: created.id, attachments: uploaded.length,

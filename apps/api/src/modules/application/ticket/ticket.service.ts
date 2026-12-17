@@ -547,7 +547,7 @@ export async function editTicket(
             select: DETAIL_SELECT,
         });
         await tx.ticketChange.create({
-            data: { ticket_number: number, type: "edited", version: updated.version, actor_id: person.id, before, after },
+            data: { created_at: businessNow(), ticket_number: number, type: "edited", version: updated.version, actor_id: person.id, before, after },
         });
         return { ticket: toTicketDetail(updated, "requester"), changed: true };
     }, TX_OPTIONS);
@@ -569,7 +569,7 @@ export async function cancelTicket(sub: string, number: number, body: RequestTic
         });
         await tx.ticketChange.create({
             data: {
-                ticket_number: number, type: "cancelled", version: updated.version, actor_id: person.id,
+                created_at: businessNow(), ticket_number: number, type: "cancelled", version: updated.version, actor_id: person.id,
                 before: { status: current.status }, after: { status },
             },
         });
@@ -674,7 +674,7 @@ export async function assignTicket(
         });
         await tx.ticketChange.create({
             data: {
-                ticket_number: number, type: "assigned", version: updated.version, actor_id: person.id,
+                created_at: now, ticket_number: number, type: "assigned", version: updated.version, actor_id: person.id,
                 before: { assignee: null, priority: null, target_at: null },
                 after: { assignee: { id: staff.id, name: staff.name }, priority: body.priority, target_at: body.target_at.toISOString() },
             },
@@ -732,7 +732,7 @@ export async function reassignTicket(
             select: DETAIL_SELECT,
         });
         await tx.ticketChange.create({
-            data: { ticket_number: number, type: "reassigned", version: updated.version, actor_id: person.id, before, after },
+            data: { created_at: now, ticket_number: number, type: "reassigned", version: updated.version, actor_id: person.id, before, after },
         });
         await notifyTicketEvent(tx, {
             type: "ticket_reassigned", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: "it_admin",
@@ -761,7 +761,7 @@ export async function rejectTicket(sub: string, number: number, body: ParsedTick
         });
         await tx.ticketChange.create({
             data: {
-                ticket_number: number, type: "rejected", version: updated.version, actor_id: person.id,
+                created_at: businessNow(), ticket_number: number, type: "rejected", version: updated.version, actor_id: person.id,
                 before: { status: current.status }, after: { status, reason: body.reason },
             },
         });
@@ -819,7 +819,7 @@ export async function changeTicketType(
             select: DETAIL_SELECT,
         });
         await tx.ticketChange.create({
-            data: { ticket_number: number, type: "reclassified", version: updated.version, actor_id: person.id, before, after },
+            data: { created_at: businessNow(), ticket_number: number, type: "reclassified", version: updated.version, actor_id: person.id, before, after },
         });
         return { ticket: toTicketDetail(updated, "it_admin"), changed: true };
     }, TX_OPTIONS);
@@ -868,7 +868,7 @@ export async function changeTicketPriority(
             select: DETAIL_SELECT,
         });
         await tx.ticketChange.create({
-            data: { ticket_number: number, type: "reprioritized", version: updated.version, actor_id: person.id, before, after },
+            data: { created_at: now, ticket_number: number, type: "reprioritized", version: updated.version, actor_id: person.id, before, after },
         });
         return { ticket: toTicketDetail(updated, "it_admin"), changed: true };
     }, TX_OPTIONS);
@@ -919,7 +919,7 @@ export async function createTicket(sub: string, body: RequestTicketCreateDTO, fi
                 select: { number: true, version: true, status: true },
             });
             await tx.ticketChange.create({
-                data: { ticket_number: ticket.number, type: "created", version: ticket.version, actor_id: person.id, after: { status: ticket.status } },
+                data: { created_at: businessNow(), ticket_number: ticket.number, type: "created", version: ticket.version, actor_id: person.id, after: { status: ticket.status } },
             });
             await notifyTicketEvent(tx, {
                 type: "ticket_created", ticket_number: ticket.number, version: ticket.version, actor_id: person.id, actor_role: "requester",

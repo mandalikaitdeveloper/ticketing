@@ -190,7 +190,7 @@ async function bumpVersionWithChange(
 ): Promise<void> {
     await tx.ticket.update({ where: { number: input.number }, data: { version: { increment: 1 } }, select: { number: true } });
     await tx.ticketChange.create({
-        data: { ticket_number: input.number, type: input.type, version: input.version, actor_id: input.actorId, after: input.after },
+        data: { created_at: businessNow(), ticket_number: input.number, type: input.type, version: input.version, actor_id: input.actorId, after: input.after },
     });
 }
 
@@ -313,12 +313,12 @@ export async function postReply(
             await tx.ticketChange.create({
                 data: answer
                     ? {
-                        ticket_number: number, type: "answered", version: nextVersion, actor_id: person.id,
+                        created_at: now, ticket_number: number, type: "answered", version: nextVersion, actor_id: person.id,
                         before: { status: locked.status, target_at: locked.target_at!.toISOString() },
                         after: { status: "in_progress", target_at: target!.toISOString(), reply_id: created.id, attachments: uploaded.length },
                     }
                     : {
-                        ticket_number: number, type: "replied", version: nextVersion, actor_id: person.id,
+                        created_at: now, ticket_number: number, type: "replied", version: nextVersion, actor_id: person.id,
                         after: { reply_id: created.id, attachments: uploaded.length },
                     },
             });
