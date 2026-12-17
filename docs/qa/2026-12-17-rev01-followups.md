@@ -130,7 +130,7 @@ Diff read: `git diff eae88bf^1 eae88bf` (41 files; 9 production files under `src
 
 DESIGN+PLAN review: `codex:gpt-6-luna`, round 3, verdict APPROVED (`docs/reviews/2026-12-17-rev01-followups-design-r1.md`, `-r2.md`, `-r3.md`).
 CODE review (another model family): `codex:gpt-6-luna`, round 2, `CHANGES_REQUESTED` with two low findings, both fixed on `bugfix/ticket-history-clock-uploader` (`docs/reviews/2026-12-17-rev01-followups-code-branch-r1.md` and `-r2.md`). Round 1 was APPROVED with 0 findings. Neither reviewer ran a test. Neither saw that AC7 clause 2 has no test.
-QA final review (another model family): pending when this draft was written. The record goes to `docs/reviews/2026-12-17-rev01-followups-qa-final-r1.md`.
+QA final review (another model family): `codex:gpt-6-luna`, effort medium, round 3, verdict APPROVED, 0 findings. Records: `docs/reviews/2026-12-17-rev01-followups-qa-final-r1.md` (REVISE: confirmed Q1; fixed the Q2 count, BB24, the Q3 claim, and long sentences), `-r2.md` (BLOCKED: the row-by-row WB check was not finished), `-r3.md` (APPROVED: WB1 to WB15 checked one by one). The same reviewer checked the re-test section of `docs/qa/2026-12-17-frm-audit-gaps.md` in rounds 1 and 2 and found no defect.
 
 ## Findings
 
