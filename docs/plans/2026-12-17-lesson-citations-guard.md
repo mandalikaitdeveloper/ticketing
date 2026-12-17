@@ -31,11 +31,11 @@ Modules: `-`
 
 ## Execution Context
 
-- Plan approved: PENDING
-- Execution mode: PENDING
+- Plan approved: user, 2026-12-17 (Plan stop answer: "Setuju, 1 = Full execution")
+- Execution mode: 1
 - Transport: inline
 - Main executor: claude:claude-opus-5-5 (ARC holder Mikael)
-- Code reviewer: PENDING
+- Code reviewer: codex:gpt-6-luna, effort medium (read-only), stage DESIGN
 - Review cap: 2
 - Finish: push + ready PR + CI check; the user merges
 - Team mode: team (`origin/main`)
@@ -50,4 +50,4 @@ Modules: `-`
 
 QA report: n/a — lessons and skill text only
 
-Lessons: L175–L178 imported from DRP; L174 guard
+Lessons: L175–L178 imported from DRP; L174 guard. Fold due: 18 active lessons (threshold 15), a separate `lessons-learned` → Fold job.
