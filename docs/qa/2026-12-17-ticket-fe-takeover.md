@@ -489,7 +489,7 @@ CODE review (another model family: `codex gpt-6-luna`, effort medium, read-only)
 
 No CODE review finding of high or medium severity is open. Three medium findings of r5 were accepted and fixed (A-F1 rounds 1 and 2, C-F1). One medium finding (A-F1, round 3) was rejected with a test as proof. The orchestrator ran that test on `7b22eb2`: 6 of 6 pass.
 
-QA final review of this report (codex `gpt-6-luna`, effort medium, 3 rounds, cap 3): [r1](2026-12-17-ticket-fe-takeover-qa-final-r1.md) REVISE, [r2](2026-12-17-ticket-fe-takeover-qa-final-r2.md) REVISE, [r3](2026-12-17-ticket-fe-takeover-qa-final-r3.md) REVISE at the cap. Every accepted finding is fixed; no review finding is open. The three rounds moved 214 rows from PASS to PARTIAL or GAP (see the r2 record, "Systematic fix").
+QA final review of this report (codex `gpt-6-luna`, effort medium, 3 rounds, cap 3): [r1](2026-12-17-ticket-fe-takeover-qa-final-r1.md) REVISE, [r2](2026-12-17-ticket-fe-takeover-qa-final-r2.md) REVISE, [r3](2026-12-17-ticket-fe-takeover-qa-final-r3.md) REVISE at the cap. Every accepted finding is fixed; no review finding is open. After r2 and r3, 161 rows moved from PASS to PARTIAL or GAP (215 BB and WB PASS rows became 54; see the r2 record, "Systematic fix").
 
 ## Findings
 
