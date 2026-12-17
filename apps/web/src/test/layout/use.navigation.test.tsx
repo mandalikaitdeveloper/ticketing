@@ -67,6 +67,8 @@ describe("AC24: the entry Dashboard shows only when the home page is the greetin
         ["Admin IT preset", PRESET_IT_ADMIN],
         ["Pemohon and Staf IT", [...PRESET_REQUESTER, ...PRESET_IT_STAFF]],
         ["Staf IT and Admin IT", [...PRESET_IT_STAFF, ...PRESET_IT_ADMIN]],
+        ["Pemohon and Admin IT", [...PRESET_REQUESTER, ...PRESET_IT_ADMIN]],
+        ["all three presets", [...PRESET_REQUESTER, ...PRESET_IT_STAFF, ...PRESET_IT_ADMIN]],
         ["only ticket:read-own", [PERMISSIONS.ticketing.ticketReadOwn]],
     ])("hides Dashboard for %s", (_name, keys) => {
         const { result } = setup(user([...keys]));
