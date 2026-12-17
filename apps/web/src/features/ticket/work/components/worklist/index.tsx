@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TableSkeleton } from "@/components/ui/usage/table.skeleton";
 import { isAuthError, normalizeSearchInput, outOfRangePage } from "@/lib/list-page";
+import { searchOrDefaults } from "@/lib/route-input";
 import { formatNumber } from "@/lib/utils";
 import { useDebouncedUrlInput } from "@/shared/hooks";
 import { TICKET_WORKLIST_TAB_LABELS } from "../../../ticket.labels";
@@ -25,7 +26,7 @@ const emptyTitle: Record<QueryTicketWorklistDTO["tab"], { headline: string; text
 
 export function TicketWorklistPage() {
     usePageTitle("Antrean Saya");
-    const query = QueryTicketWorklistSchema.parse(useSearch({ from: "/(application)/ticket/worklist" }));
+    const query = searchOrDefaults(QueryTicketWorklistSchema, useSearch({ from: "/(application)/ticket/worklist" }));
     const navigate = useNavigate({ from: "/ticket/worklist" });
     const list = useTicketWorklist(query);
     const [selection, setSelection] = useState<{ action: WorkAction; row: ResponseTicketWorklistItemDTO } | null>(null);

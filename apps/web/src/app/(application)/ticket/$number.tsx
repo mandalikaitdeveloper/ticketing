@@ -35,7 +35,7 @@ export const Route = createFileRoute("/(application)/ticket/$number")({
 
 function TicketDetailRoute() {
     const { number } = Route.useParams();
-    const { page, reply_page: replyPage } = DetailSearchSchema.parse(Route.useSearch());
+    const { page, reply_page: replyPage } = searchOrDefaults(DetailSearchSchema, Route.useSearch());
     const navigate = Route.useNavigate();
     return <TicketDetailPage key={number} number={Number(number)} page={page} replyPage={replyPage}
         onHistoryPageChange={(next) => { void navigate({ search: { page: next, reply_page: replyPage } }); }}

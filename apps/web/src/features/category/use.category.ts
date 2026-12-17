@@ -4,6 +4,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useSetAtom } from "jotai";
 import { errorAtom, notificationAtom } from "@/shared/store";
 import { apiErrorCode, type ApiClientError } from "@/lib/api";
+import { searchOrDefaults } from "@/lib/route-input";
 import type {
     RequestCategoryCreateDTO, RequestCategoryUpdateDTO, ResponseCategoryItemDTO,
 } from "@ticketing/shared/category/category.schema";
@@ -28,7 +29,7 @@ const ROUTE_PATH = "/category/";
 // The URL holds the tab (FD04). No status in the URL means the tab "Semua".
 export function useCategoryTableState() {
     const navigate = useNavigate({ from: ROUTE_PATH });
-    const search = CategorySearchSchema.parse(useSearch({ from: ROUTE_ID }));
+    const search = searchOrDefaults(CategorySearchSchema, useSearch({ from: ROUTE_ID }));
     const setStatus = useCallback(
         (status: CategoryStatusTab) => navigate({ from: ROUTE_PATH, search: (prev: CategorySearch) => ({ ...prev, status }) }),
         [navigate],

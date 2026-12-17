@@ -11,6 +11,7 @@ import {
 } from "@ticketing/shared/ticket/ticket.schema";
 import { apiErrorCode, ApiClientError } from "@/lib/api";
 import { normalizeSearchInput } from "@/lib/list-page";
+import { searchOrDefaults } from "@/lib/route-input";
 import { useDebouncedUrlInput } from "@/shared/hooks";
 import { errorAtom, notificationAtom } from "@/shared/store";
 import { ticketNumber, TYPE_CATEGORY_LOCKED_CODE } from "./ticket.labels";
@@ -112,7 +113,7 @@ export function useActionTicketCancel(number: number) {
 
 export function useTicketTableState() {
     const navigate = useNavigate({ from: "/ticket/" });
-    const query = QueryTicketSchema.parse(useSearch({ from: "/(application)/ticket/" }));
+    const query = searchOrDefaults(QueryTicketSchema, useSearch({ from: "/(application)/ticket/" }));
     const patch = useCallback((next: Partial<QueryTicketDTO>) =>
         navigate({ search: (previous) => ({ ...previous, ...next }) }), [navigate]);
     const commitSearch = useCallback((value: string) => {

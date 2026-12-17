@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TableSkeleton } from "@/components/ui/usage/table.skeleton";
 import { isAuthError, normalizeSearchInput, outOfRangePage } from "@/lib/list-page";
+import { searchOrDefaults } from "@/lib/route-input";
 import { formatNumber } from "@/lib/utils";
 import { useDebouncedUrlInput } from "@/shared/hooks";
 import { useTicketAssignments } from "../../use.ticket";
@@ -19,7 +20,7 @@ import { QueueRows, type QueueAction } from "./queue-rows";
 
 export function TicketAssignmentPage() {
     usePageTitle("Penugasan Tiket");
-    const query = QueryTicketAssignmentSchema.parse(useSearch({ from: "/(application)/ticket/assignment" }));
+    const query = searchOrDefaults(QueryTicketAssignmentSchema, useSearch({ from: "/(application)/ticket/assignment" }));
     const navigate = useNavigate({ from: "/ticket/assignment" });
     const list = useTicketAssignments(query);
     const [selection, setSelection] = useState<{ action: QueueAction; row: ResponseTicketAssignmentItemDTO } | null>(null);

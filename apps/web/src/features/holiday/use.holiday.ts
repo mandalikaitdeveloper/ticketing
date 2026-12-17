@@ -4,6 +4,7 @@ import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useSetAtom } from "jotai";
 import { errorAtom, notificationAtom } from "@/shared/store";
 import type { ApiClientError } from "@/lib/api";
+import { searchOrDefaults } from "@/lib/route-input";
 import {
     QueryHolidayListSchema,
     type QueryHolidayListDTO, type RequestHolidayCreateDTO, type RequestHolidayRenameDTO,
@@ -26,7 +27,7 @@ const ROUTE_PATH = "/holiday/";
 // The URL holds the year (FD04). No year in the URL: the query sends none and the server answers the current year.
 export function useHolidayTableState() {
     const navigate = useNavigate({ from: ROUTE_PATH });
-    const search = QueryHolidayListSchema.parse(useSearch({ from: ROUTE_ID }));
+    const search = searchOrDefaults(QueryHolidayListSchema, useSearch({ from: ROUTE_ID }));
     const queryParams = useMemo<QueryHolidayListDTO>(() => (search.year === undefined ? {} : { year: search.year }), [search.year]);
     const setYear = useCallback(
         (year: number) => navigate({ from: ROUTE_PATH, search: (prev: QueryHolidayListDTO) => ({ ...prev, year }) }),

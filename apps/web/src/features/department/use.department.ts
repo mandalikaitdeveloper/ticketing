@@ -6,6 +6,7 @@ import { useDebouncedUrlInput } from "@/shared/hooks";
 import { notificationAtom } from "@/shared/store";
 import type { ApiClientError } from "@/lib/api";
 import { normalizeSearchInput } from "@/lib/list-page";
+import { searchOrDefaults } from "@/lib/route-input";
 import {
     QueryDepartmentSchema,
     type QueryDepartmentDTO, type RequestDepartmentDTO, type ResponseDepartmentDTO, type ResponseDepartmentListDTO,
@@ -42,7 +43,7 @@ export function useFormDepartment(slug: string) {
 
 export function useDepartmentTableState() {
     const navigate = useNavigate({ from: "/department/" });
-    const queryParams = QueryDepartmentSchema.parse(useSearch({ from: "/(application)/department/" }));
+    const queryParams = searchOrDefaults(QueryDepartmentSchema, useSearch({ from: "/(application)/department/" }));
     const patch = useCallback((next: Partial<QueryDepartmentDTO>) =>
         navigate({ search: (prev) => ({ ...prev, ...next }) }), [navigate]);
     const commitSearch = useCallback((value: string) => {
