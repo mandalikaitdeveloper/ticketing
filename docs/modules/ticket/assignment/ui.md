@@ -247,7 +247,7 @@ Batal @muted | Simpan @primary
 |---|---|---|---|---|
 | Title block | fixed text "Target Bawaan" and "Dipakai sebagai usulan. Tiket lama tidak berubah." | – | IT Admin | AC27, AC28 |
 | Page data | the three default values, prefilled in the fields | load → `GET /api/app/target-defaults` | IT Admin | AC27 |
-| Tinggi, Sedang, Rendah (number fields, required) | `high_hours`, `medium_hours`, `low_hours`: a whole number of hours from 1 to 720, and the order Tinggi ≤ Sedang ≤ Rendah (BR24). The message of a broken order shows under the field that is too big (Tinggi or Sedang). The unit "jam" sits beside each number | – | IT Admin | AC27, AC29, AC72, AC73 |
+| Tinggi, Sedang, Rendah (number fields, required) | `high_hours`, `medium_hours`, `low_hours`: a whole number of hours from 1 to 720, and the order Tinggi ≤ Sedang ≤ Rendah (BR24). The message of a broken order shows under the field that is too big (Tinggi or Sedang), from the shared schema in the form and from the 422 details of the server. After the first save, a change in any of the three fields revalidates all three, so a fix in Rendah clears the message under Sedang. The unit "jam" sits beside each number | – | IT Admin | AC27, AC29, AC72, AC73 |
 | Simpan (primary, footer) | sends the three values. Busy text "Menyimpan...". The toast says "Target bawaan disimpan" | submit → `PUT /api/app/target-defaults` | IT Admin | AC28, AC29 |
 | Batal | – | puts the saved values back in the fields. No request and no dialog. Batal and Simpan stay disabled until a value changes (`isDirty`, `target-default/components/index.tsx`) | IT Admin | – |
 
@@ -315,7 +315,7 @@ A switch of the tab drops `status`, `priority`, `assignee_id`, and `page`, and k
 | reject | `reason`, and the hidden `version` | 422 → the field "Alasan"; 409 → the toast and a reload; 404 → the not-found state | planned |
 | edit priority | optional `priority` and `target_at`, and the hidden `version` | 422 → the fields; 409 → the toast and a reload | planned |
 | change type | `type`, `category_id`, and the hidden `version` | 422 → the fields; 409 → the toast and a reload | planned |
-| target default | `high_hours`, `medium_hours`, `low_hours` | 422 → the fields, for example "Isi jam antara 1 dan 720." | planned |
+| target default | `high_hours`, `medium_hours`, `low_hours` | 422 → the fields, for example "Isi jam antara 1 dan 720."; a broken order → "Jam prioritas tinggi tidak boleh lebih besar dari prioritas sedang" under Tinggi and "Jam prioritas sedang tidak boleh lebih besar dari prioritas rendah" under Sedang (BR24) | planned |
 
 Success toasts: "Tiket TKT-<number> ditugaskan", "Tiket TKT-<number> dialihkan", "Tiket TKT-<number> ditolak", "Perubahan disimpan", "Target bawaan disimpan". The detail and the queue show the new values at once. A double click on "Tugaskan" sends one request, because the button stays busy (AC50).
 

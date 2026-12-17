@@ -47,7 +47,10 @@ function TargetDefaultForm({ saved }: { saved: ResponseTargetDefaultDTO }) {
                 {fieldNames.map((name) => (
                     <InputForm key={name} name={name} control={form.control} label={fields[name]} type="number"
                         min={TARGET_DEFAULT_MIN_HOURS} max={TARGET_DEFAULT_MAX_HOURS} step={1}
-                        required readOnly={busy} suffix={<span className="text-xs text-muted-foreground">jam</span>} />
+                        required readOnly={busy} suffix={<span className="text-xs text-muted-foreground">jam</span>}
+                        // The order rule links the fields (BR24): a fix in one field can clear the message of another.
+                        // react-hook-form revalidates only the field that changed, so revalidate all three after a first submit.
+                        onChange={() => { if (form.formState.isSubmitted) void form.trigger(); }} />
                 ))}
             </div>
             {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}

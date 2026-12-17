@@ -65,6 +65,83 @@ it("maps a 422 detail with a field path onto that field", async () => {
     expect(screen.queryByText("Target bawaan tidak dapat disimpan. Coba lagi.")).toBeNull();
 });
 
+// BR24, AC72 to AC76 (docs/modules/ticket/assignment/README.md): the order message shows under the field that is too big.
+const HIGH_OVER_MEDIUM = "Jam prioritas tinggi tidak boleh lebih besar dari prioritas sedang";
+const MEDIUM_OVER_LOW = "Jam prioritas sedang tidak boleh lebih besar dari prioritas rendah";
+
+const field = (name: RegExp) => screen.getByRole("spinbutton", { name });
+/** The message sits in the wrapper of its own field and in no other wrapper. */
+function expectUnder(message: string, own: HTMLElement, others: HTMLElement[]) {
+    const wrapper = screen.getByText(message).closest("div.w-full");
+    expect(wrapper?.contains(own)).toBe(true);
+    for (const other of others) expect(wrapper?.contains(other)).toBe(false);
+}
+const type = (input: HTMLElement, value: string) => fireEvent.change(input, { target: { value } });
+
+it("AC72: shows the order message under Tinggi and under Sedang, and saves nothing", async () => {
+    await setup(manage);
+    type(field(/Tinggi/), "100"); type(field(/Sedang/), "48"); type(field(/Rendah/), "24");
+    fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+    expect(await screen.findByText(HIGH_OVER_MEDIUM)).toBeTruthy();
+    expectUnder(HIGH_OVER_MEDIUM, field(/Tinggi/), [field(/Sedang/), field(/Rendah/)]);
+    expectUnder(MEDIUM_OVER_LOW, field(/Sedang/), [field(/Tinggi/), field(/Rendah/)]);
+    expect(service.save).not.toHaveBeenCalled();
+});
+
+it("AC73: high over medium shows one message, under Tinggi", async () => {
+    await setup(manage);
+    type(field(/Tinggi/), "30"); type(field(/Sedang/), "24"); type(field(/Rendah/), "48");
+    fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+    expect(await screen.findByText(HIGH_OVER_MEDIUM)).toBeTruthy();
+    expectUnder(HIGH_OVER_MEDIUM, field(/Tinggi/), [field(/Sedang/)]);
+    expect(screen.queryByText(MEDIUM_OVER_LOW)).toBeNull();
+});
+
+it("AC73: medium over low shows one message, under Sedang", async () => {
+    await setup(manage);
+    type(field(/Sedang/), "60");
+    fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+    expect(await screen.findByText(MEDIUM_OVER_LOW)).toBeTruthy();
+    expectUnder(MEDIUM_OVER_LOW, field(/Sedang/), [field(/Tinggi/), field(/Rendah/)]);
+    expect(screen.queryByText(HIGH_OVER_MEDIUM)).toBeNull();
+});
+
+it("AC74: equal values save", async () => {
+    await setup(manage);
+    vi.mocked(service.save).mockResolvedValue({ high_hours: 24, medium_hours: 24, low_hours: 24 });
+    type(field(/Tinggi/), "24"); type(field(/Rendah/), "24");
+    fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+    await waitFor(() => expect(service.save).toHaveBeenCalledExactlyOnceWith({ high_hours: 24, medium_hours: 24, low_hours: 24 }));
+    expect(screen.queryByText(HIGH_OVER_MEDIUM)).toBeNull();
+    expect(screen.queryByText(MEDIUM_OVER_LOW)).toBeNull();
+});
+
+it("shows the two details of a server 422 under their own fields", async () => {
+    await setup(manage);
+    vi.mocked(service.save).mockRejectedValue(new ApiClientError(422, "Unprocessable", {
+        details: [
+            { path: ["high_hours"], message: HIGH_OVER_MEDIUM },
+            { path: ["medium_hours"], message: MEDIUM_OVER_LOW },
+        ],
+    }));
+    type(field(/Tinggi/), "12");
+    fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+    expect(await screen.findByText(HIGH_OVER_MEDIUM)).toBeTruthy();
+    expectUnder(HIGH_OVER_MEDIUM, field(/Tinggi/), [field(/Sedang/), field(/Rendah/)]);
+    expectUnder(MEDIUM_OVER_LOW, field(/Sedang/), [field(/Tinggi/), field(/Rendah/)]);
+    expect(screen.queryByText("Target bawaan tidak dapat disimpan. Coba lagi.")).toBeNull();
+});
+
+it("clears the message under a field once the other field that caused it is corrected", async () => {
+    await setup(manage);
+    // 8, 60, 48: medium is over low. The fix may be on Rendah: the message under Sedang must go.
+    type(field(/Sedang/), "60");
+    fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+    expect(await screen.findByText(MEDIUM_OVER_LOW)).toBeTruthy();
+    type(field(/Rendah/), "72");
+    await waitFor(() => expect(screen.queryByText(MEDIUM_OVER_LOW)).toBeNull());
+});
+
 it("shows the root alert when the save fails without field details", async () => {
     const { high } = await setup(manage);
     vi.mocked(service.save).mockRejectedValue(new ApiClientError(500, "Server error"));
