@@ -4,8 +4,8 @@ Date: 2026-12-18 · Reviewer: claude:claude-sonnet-5-5 (the builder, self-review
 
 Scope: apps/api (activity-log service, controller, and processor; integration-client service; worker, server, and integration-auth middleware; attachment-cleanup queue; lib comments; tests)
 Skill: backend-security-review
-Findings: none of severity high or medium; one low note F1 (accepted, see Findings)
-Remediation: none needed for the note
+Findings: one medium finding F1 (fixed, see Findings); none open
+Remediation: F1 fixed in the lock release of `clean` retries
 Re-review: the checklist and the walk below were run on `git diff 0b1dc0e..HEAD -- apps/api`; the `bun run check:security` output is in the Scan section
 
 Status: PASS
@@ -28,9 +28,9 @@ now calls the service for the clean job. `requirePerm(activityLogClean)` still r
 
 ## Findings
 
-- **F1 (low, accepted):** `clean` now has 3 attempts. The worker releases the clean lock in `finally` after each attempt, so a retry can run without the lock while a new request takes the lock. Both runs call `deleteMany` with the same filter, which is idempotent, and each run writes its own audit row. No data is lost or duplicated. Disposition: accepted.
+- **F1 (medium, fixed in code review round 1):** `clean` now has 3 attempts. The first design released the clean lock after each attempt, so a retry could run beside a new clean request. Fix: the processor releases the lock only on success, and the worker releases it only after the last failed attempt (`isFinalAttempt`). Tests: `processor.test.ts` (`clean lock across retries`).
 
-No finding of severity high or medium.
+No finding of severity high or medium is open.
 
 ## Remediation
 
@@ -59,4 +59,4 @@ Checklist walk on the final diff:
 ### Coverage (owasp.md)
 
 - Idempotency: found. A repeat clean request is 409 while the lock holds.
-- Race conditions: found, low (F1): accepted.
+- Race conditions: found (F1): fixed.

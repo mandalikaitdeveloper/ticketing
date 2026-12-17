@@ -3,7 +3,7 @@ import { logger } from './lib/logger.js';
 import { QUEUES } from './config/queue.js';
 import { redisClient } from './config/redis.js';
 import { bootstrapActivityLogCleanup, createActivityLogWorker } from './queues/activity-log.processor.js';
-import { ACTIVITY_LOG_QUEUE, releaseCleanLock } from './queues/activity-log.queue.js';
+import { ACTIVITY_LOG_QUEUE, isFinalAttempt, releaseCleanLock } from './queues/activity-log.queue.js';
 import { createSessionCleanupWorker } from './modules/auth/cleanup/cleanup.worker.js';
 import { bootstrapSessionCleanup } from './modules/auth/cleanup/cleanup.queue.js';
 import { bootstrapTicketAttachmentCleanup } from './modules/application/ticket/attachment-cleanup/attachment-cleanup.queue.js';
@@ -53,7 +53,8 @@ const releaseCleanLockSafely = async (job: { name: string; id?: string } | undef
   }
 };
 activityLogWorker.on('completed', releaseCleanLockSafely);
-activityLogWorker.on('failed', releaseCleanLockSafely);
+// A failed attempt that BullMQ will retry keeps the lock; only the last failure releases it.
+activityLogWorker.on('failed', (job) => (job && !isFinalAttempt(job) ? Promise.resolve() : releaseCleanLockSafely(job)));
 attachWorkerLogging(ACTIVITY_LOG_QUEUE, activityLogWorker);
 
 attachWorkerLogging(QUEUES.SESSION_CLEANUP, createSessionCleanupWorker());

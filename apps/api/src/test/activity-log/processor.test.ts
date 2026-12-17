@@ -1,7 +1,10 @@
-import { describe, test, expect, beforeEach } from "bun:test";
+import { describe, test, expect, beforeEach, afterEach, spyOn } from "bun:test";
 import type { Job } from "bullmq";
 import prisma from "../../config/prisma.js";
+import { redisClient } from "../../config/redis.js";
+import * as activityLogService from "../../modules/application/activity-log/activity-log.service.js";
 import { activityLogProcessor } from "../../queues/activity-log.processor.js";
+import { CLEAN_LOCK_KEY, acquireCleanLock, isFinalAttempt } from "../../queues/activity-log.queue.js";
 import type { CleanJobData } from "../../queues/activity-log.queue.js";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -37,6 +40,42 @@ describe("activityLogProcessor", () => {
     expect(all.length).toBe(1); // only the system CLEAN breadcrumb written after truncate
     expect(all[0]?.email).toBe("system@system.local");
     expect(all[0]?.activity).toBe("CLEAN");
+  });
+
+  describe("clean lock across retries (A06)", () => {
+    beforeEach(async () => {
+      await redisClient.del(CLEAN_LOCK_KEY);
+    });
+    afterEach(async () => {
+      await redisClient.del(CLEAN_LOCK_KEY);
+    });
+
+    test("a successful clean releases its lock", async () => {
+      await acquireCleanLock("processor-job");
+      await activityLogProcessor(fakeJob("clean", { mode: "olderThan", days: 30, actorEmail: EMAIL }));
+      expect(await redisClient.get(CLEAN_LOCK_KEY)).toBeNull();
+    });
+
+    test("a failed attempt keeps the lock, so a retry cannot overlap with a new clean request", async () => {
+      await acquireCleanLock("processor-job");
+      const failing = spyOn(activityLogService, "pruneActivityLogs").mockRejectedValueOnce(new Error("db down"));
+      try {
+        await expect(
+          activityLogProcessor(fakeJob("clean", { mode: "olderThan", days: 30, actorEmail: EMAIL })),
+        ).rejects.toThrow("db down");
+      } finally {
+        failing.mockRestore();
+      }
+      expect(await redisClient.get(CLEAN_LOCK_KEY)).toBe("processor-job");
+      expect(await acquireCleanLock("another-job")).toBe(false);
+    });
+  });
+
+  test("isFinalAttempt is true only when no attempt is left", () => {
+    expect(isFinalAttempt({ attemptsMade: 1, opts: { attempts: 3 } })).toBe(false);
+    expect(isFinalAttempt({ attemptsMade: 2, opts: { attempts: 3 } })).toBe(false);
+    expect(isFinalAttempt({ attemptsMade: 3, opts: { attempts: 3 } })).toBe(true);
+    expect(isFinalAttempt({ attemptsMade: 1, opts: {} })).toBe(true);
   });
 
   test("rejects malformed clean payload before deleting", async () => {

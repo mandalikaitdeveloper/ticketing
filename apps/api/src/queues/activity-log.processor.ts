@@ -50,16 +50,20 @@ export const activityLogProcessor = async (
     });
   }, (600 * 1000) / 2);
 
+  let succeeded = false;
   try {
     const { deleted } = await pruneActivityLogs(
       data.mode === "olderThan" ? { mode: "olderThan", days: data.days } : { mode: "all" },
     );
     const scope = data.mode === "olderThan" ? `lebih tua dari ${data.days} hari` : "semua";
     await logActivityFor(data.actorEmail, "CLEAN", `Bersihkan ${deleted} log aktivitas (${scope})`);
+    succeeded = true;
     return { deleted };
   } finally {
     clearInterval(renewInterval);
-    await releaseCleanLock(lockToken);
+    // A failed attempt keeps the lock: BullMQ retries the job, and a new request must not run beside the retry.
+    // The worker releases the lock when the last attempt fails (worker.ts).
+    if (succeeded) await releaseCleanLock(lockToken);
   }
 };
 
