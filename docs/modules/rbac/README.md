@@ -234,7 +234,7 @@ Noa (no Ticketing key).
 | AC20 | BR15 | Given the new manifest, when the shared test runs, then it lists no `ticketing:role:*` key, and the file equals the generated output. | - | shared test |
 | AC21 | BR16 | Given a person row with `holds_it_staff_key` true before the migration, when the migration runs, then the key snapshot holds the Staf IT preset. | - | migration test |
 | AC22 | BR17 | Given ERP removes `ticket:assign` from the Admin IT Jabatan, when A1 logs in again, then `ticket:assign` calls answer 403. | - | route test |
-| AC23 | BR18 | Given any route of the 17 files, when the route table test runs, then the route is in the table with a key and a scope, and a 401, 403, and scope case exists. | - | arch test |
+| AC23 | BR18 | Given any route of the 17 files, when the route table test runs, then the route is in the table with a key and a scope, and a 401, 403, and scope case exists. | - | route test (`route-keys.route.test.ts`, `route-keys.scope.route.test.ts`) |
 | AC24 | BR12 | Given Rina (Pemohon preset), S1 (Staf IT preset), and A1 (Admin IT preset), when each opens the menu, then no entry "Dashboard" shows. Given Z (`is_system`, no key), or a person who holds only `activity-log:read`, then the entry shows and opens `/`. | menu | web test (implemented: `use.navigation.test.tsx`, `sidebar-nav.test.tsx`) |
 
 QA scope: black box AC1 to AC24 (position `QA`, holder Ragel, outside this branch); white box BR1 to BR18. The QA report goes to `docs/qa/`.

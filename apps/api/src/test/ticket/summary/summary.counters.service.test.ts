@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import prisma from "../../../config/prisma.js";
 import { ResponseTicketCountersSchema } from "../../../modules/application/ticket/summary/summary.schema.js";
 import { getTicketCounters } from "../../../modules/application/ticket/summary/summary.service.js";
 import { resetDatabase } from "../../setup.js";
@@ -22,6 +23,50 @@ const read = async (who: keyof FixtureC["people"], now: Date = NOW_C) => {
     const person = fx.people[who];
     return getTicketCounters(person.sub, sessionOfC(who), now);
 };
+
+/**
+ * The tickets that one counter holds, by README label (AC1 to AC6). A counter returns a number, so membership is found by leaving one
+ * ticket out: the ticket becomes `cancelled` (no counter reads that status), the viewer reads again, and the ticket is
+ * put back. A ticket is a member when the counter drops by one without it.
+ */
+async function membersOf(who: keyof FixtureC["people"], counter: "my_tickets" | "worklist" | "assignment_queue", now: Date = NOW_C): Promise<string[]> {
+    const total = (await read(who, now))[counter] as number;
+    const members: string[] = [];
+    for (const [label, ticket] of Object.entries(fx.tickets)) {
+        // The CHECK constraints tie `waiting_since`, `resolved_at`, and `close_allowed_at` to the status, so they move with it.
+        await prisma.ticket.update({ where: { number: ticket.number }, data: { status: "cancelled", waiting_since: null, resolved_at: null, close_allowed_at: null } });
+        const without = (await read(who, now))[counter] as number;
+        await prisma.ticket.update({
+            where: { number: ticket.number },
+            data: { status: ticket.status, waiting_since: ticket.waiting_since, resolved_at: ticket.resolved_at, close_allowed_at: ticket.close_allowed_at },
+        });
+        if (without === total - 1) members.push(label);
+    }
+    expect((await read(who, now))[counter]).toBe(total);
+    return members.sort((a, b) => Number(a.slice(4)) - Number(b.slice(4)));
+}
+
+describe("getTicketCounters: the tickets of each counter (AC1, AC2, AC3, AC5, AC6)", () => {
+    test("AC1: Rina's Tiket Saya holds TKT-5 and TKT-6; TKT-1, TKT-3, TKT-4, TKT-8, and TKT-10 do not count", async () => {
+        expect(await membersOf("rina", "my_tickets")).toEqual(["TKT-5", "TKT-6"]);
+    });
+
+    test("AC2: Dani's Tiket Saya holds TKT-7; TKT-2, TKT-9, TKT-11, and TKT-12 do not count", async () => {
+        expect(await membersOf("dani", "my_tickets")).toEqual(["TKT-7"]);
+    });
+
+    test("AC3: S1's Antrean Saya holds TKT-3, TKT-4, and TKT-6; TKT-5, TKT-7, and TKT-8 do not count", async () => {
+        expect(await membersOf("s1", "worklist")).toEqual(["TKT-3", "TKT-4", "TKT-6"]);
+    });
+
+    test("AC5: S2's Antrean Saya holds TKT-9 only, and no ticket of S1", async () => {
+        expect(await membersOf("s2", "worklist")).toEqual(["TKT-9"]);
+    });
+
+    test("AC6: A1's Penugasan Tiket holds TKT-1 and TKT-2; TKT-3, TKT-10, and TKT-11 do not count", async () => {
+        expect(await membersOf("a1", "assignment_queue")).toEqual(["TKT-1", "TKT-2"]);
+    });
+});
 
 describe("getTicketCounters: the count of each entry", () => {
     test("AC1: Rina has 2 in Tiket Saya (TKT-5 waiting, TKT-6 resolved)", async () => {

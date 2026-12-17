@@ -162,6 +162,23 @@ describe("putObject (AC32, BR17)", () => {
         expect(url).not.toBe(`${link.origin}${link.pathname}`);
     });
 
+    // reply AC55, BR19: S3 refuses a link once `X-Amz-Date + X-Amz-Expires` has passed. This test proves the signed window: 299 seconds
+    // after the issue lies inside it, 301 seconds lies outside it. The refusal itself is S3 behavior (manual, real bucket).
+    test("AC55: the signed window of a link is the issue time plus 300 seconds, so 10:04:59 is inside and 10:05:01 is outside", async () => {
+        const storage = createStorage(config());
+
+        const { url } = await storage.presignGetUrl({ key: "ticket-attachments/abc.png", contentType: "image/png", disposition: "inline", filename: "a.png" });
+
+        const link = parse(url);
+        const stamp = link.searchParams.get("X-Amz-Date") ?? "";
+        const issuedAt = Date.parse(`${stamp.slice(0, 4)}-${stamp.slice(4, 6)}-${stamp.slice(6, 8)}T${stamp.slice(9, 11)}:${stamp.slice(11, 13)}:${stamp.slice(13, 15)}Z`);
+        const validUntil = issuedAt + Number(link.searchParams.get("X-Amz-Expires")) * 1000;
+        expect(Math.abs(Date.now() - issuedAt)).toBeLessThan(5_000);
+        expect(validUntil - issuedAt).toBe(300_000);
+        expect(issuedAt + 299_000 <= validUntil).toBe(true);
+        expect(issuedAt + 301_000 <= validUntil).toBe(false);
+    });
+
     test("a refused put gives a StorageError with no provider text", async () => {
         respond = () => new Response("<Error><Code>AccessDenied</Code><Message>secret detail</Message></Error>", { status: 403 });
 

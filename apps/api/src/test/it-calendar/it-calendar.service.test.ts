@@ -5,6 +5,7 @@ import { logger } from "../../lib/logger.js";
 import { PERMISSIONS } from "../../lib/permissions.js";
 import { ResponseCalendarEntriesSchema, ResponseCalendarItStaffSchema, type QueryCalendarEntriesDTO } from "../../modules/application/it-calendar/it-calendar.schema.js";
 import { listEntries, listItStaff } from "../../modules/application/it-calendar/it-calendar.service.js";
+import { startSession } from "../../modules/auth/auth.service.js";
 import {
     NOW, cleanupCalendar, createPerson, freeHolidayYear, insertAssignedTickets, insertCalendarTicket, seedCategory, wib, type TestPerson,
 } from "./it-calendar.fixture.js";
@@ -53,6 +54,7 @@ beforeEach(async () => {
     a1 = await createPerson(PREFIX, "a1", { name: "Admin Satu", departmentSlug: null, keys: { it_admin: true } });
 });
 afterEach(async () => {
+    await prisma.ssoSession.deleteMany({ where: { sub: { startsWith: PREFIX } } });
     await cleanupCalendar(PREFIX);
 });
 
@@ -90,6 +92,40 @@ describe("listEntries: labels, bars, and the window (BR3 to BR8)", () => {
         expect(byTitle.get("TKT-1")?.assignee).toEqual({ id: s1.person.id, name: "Rani P." });
         expect(byTitle.get("TKT-1")?.department).toEqual({ slug: `${PREFIX}gudang`, display_name: "Gudang" });
         expect(byTitle.get("TKT-5")?.department).toBeNull();
+    });
+
+    test("AC13: a reopened and resolved-again ticket is `done` with the bar 4 to 8 Jan", async () => {
+        const ticket = await insertCalendarTicket(rina, category, {
+            title: "TKT-13", status: "resolved", assignee: s1, assigned_at: wib("2027-01-04T09:00:00"), started_at: wib("2027-01-04T10:00:00"),
+            resolved_at: wib("2027-01-08T16:00:00"),
+        });
+        const later: Array<{ type: "resolved" | "reopened" | "started"; at: string }> = [
+            { type: "resolved", at: "2027-01-05T11:00:00" }, { type: "reopened", at: "2027-01-07T09:00:00" },
+            { type: "started", at: "2027-01-07T09:30:00" }, { type: "resolved", at: "2027-01-08T16:00:00" },
+        ];
+        let version = 10;
+        for (const row of later) {
+            version += 1;
+            await prisma.ticketChange.create({ data: { ticket_number: ticket.number, type: row.type, version, actor_id: s1.person.id, after: {}, created_at: wib(row.at) } });
+        }
+
+        const result = await listEntries(a1.sub, KEYS.it_admin, query(), NOW);
+
+        const entry = result.entries.find((item) => item.title === "TKT-13");
+        expect(entry).toMatchObject({ label: "done", start_date: "2027-01-04", end_date: "2027-01-08" });
+    });
+
+    test("AC44: S1 is renamed in ERP and logs in again: the bar of TKT-1 shows the new name", async () => {
+        await seedFixtures();
+        await startSession({
+            sub: s1.sub, sid: `${PREFIX}sid-${crypto.randomUUID()}`, email: s1.person.email, name: "Rani P.", is_system: false,
+            division: `${PREFIX}gudang`, position: "staff", permissions: [PERMISSIONS.ticketing.ticketWork], id_token: "t",
+        }, { ip: "127.0.0.1", userAgent: "bun-test" });
+
+        const result = await listEntries(a1.sub, KEYS.it_admin, query(), NOW);
+
+        const entry = result.entries.find((item) => item.title === "TKT-1");
+        expect(entry?.assignee).toEqual({ id: s1.person.id, name: "Rani P." });
     });
 
     test("AC7: a reassign moves the start of a scheduled bar to the latest assignment and shows the new name", async () => {

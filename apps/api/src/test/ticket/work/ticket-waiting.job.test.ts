@@ -287,6 +287,17 @@ describe("drops (AC8, AC9, BR5 to BR8, BR19)", () => {
         expect(await moments(ticket.number)).toMatchObject({ reminder: iso("2027-01-25T10:00:00"), drop: iso("2027-01-26T10:00:00") });
     });
 
+    test("AC17: A1 raises `medium` to `high` on Wed 13 Jan; the drop at Mon 18 Jan 10:05 makes it `medium`", async () => {
+        const ticket = await waiting(18, { priority: "medium" });
+
+        await changeTicketPriority(world.a1.sub, ticket.number, { priority: "high", version: 4 }, ADMIN_SESSION, wib("2027-01-13T10:00:00"));
+        expect(await moments(ticket.number)).toMatchObject({ priority: "high", reminder: iso("2027-01-15T10:00:00"), drop: iso("2027-01-18T10:00:00") });
+        const result = await runTicketWaiting(wib("2027-01-18T10:05:00"));
+
+        expect(result).toMatchObject({ dropped: 1 });
+        expect(await moments(ticket.number)).toMatchObject({ priority: "medium", dropped: true });
+    });
+
     test("a run drops at most 500 tickets; the next run takes the rest", async () => {
         const base = await waiting(100);
         const rows = Array.from({ length: 500 }, (_, index) => ({

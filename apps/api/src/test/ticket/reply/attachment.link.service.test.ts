@@ -174,6 +174,21 @@ describe("issueAttachmentLink: access (AC35, AC52, AC56, AB24)", () => {
         expect(fake.presigns).toHaveLength(1);
     });
 
+    // AC59 (BR19, BR29): the old link names the object by its key. After the delete that key is gone from the storage, so S3 answers
+    // "no such object" for the old link. The answer of a real bucket is manual (QA white box).
+    test("AC59: the key that the old link names is gone from the storage after the delete, and a new link gives 404", async () => {
+        const { ticket, file } = await setup();
+        const { url } = await issueAttachmentLink(rina.sub, ticket.number, file.id);
+        const keyOf = (link: string) => decodeURIComponent(new URL(link).pathname.slice(1));
+        expect(fake.objects.has(keyOf(url))).toBe(true);
+
+        await deleteAttachment(rina.sub, ticket.number, file.id, { version: 3 });
+
+        expect(keyOf(url)).toBe(file.object_key);
+        expect(fake.objects.has(keyOf(url))).toBe(false);
+        expect(await refused(issueAttachmentLink(rina.sub, ticket.number, file.id))).toMatchObject({ statusCode: 404, code: "ATTACHMENT_NOT_FOUND" });
+    });
+
     test("AB21: a delete whose object delete failed still gives 404 on a link", async () => {
         const { ticket, file } = await setup();
         fake.failDelete = true;
