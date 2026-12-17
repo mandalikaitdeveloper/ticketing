@@ -33,6 +33,8 @@ Modules: `-`
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| T1 | T1 | claude:claude-opus-5-5 | 0ff5d71 → 4dcebe6 | `bun run check:workflow`; `bun run check:positions`; `git diff --check` | 0; 0; 0 | FE row: Mikael, Kujangga; holder note with the source of the row |
+| review-DESIGN r1 | T1 | codex:gpt-6-luna medium | 4dcebe6 | `codex exec -s read-only` | 0 | APPROVED, 0 findings; parser `scripts/team-config.ts` checked; `docs/reviews/2026-12-17-team-mikael-fe-design-r1.md` |
 
 ## Record
 
