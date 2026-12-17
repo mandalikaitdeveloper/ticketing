@@ -215,7 +215,7 @@ C5, C6, C8, C9, and C10 touch no case of §XXIII. Their source is the audit file
 | TP-02 | W | V1 | changed, test clock | Same rule for the IT Admin. | T14. Q1. |
 | TP-03 | W | V1 | as written | - | 404. |
 | TP-04 | W | V2 | as written, test clock | - | V2 case. |
-| TP-05 | W | V1 | as written | - | The assigned IT Staff and every IT Admin are notified. |
+| TP-05 | W | V1 | as written | - | The assigned IT Staff and every IT Admin are notified. Bell is V2: check the notification part in V2 (FRM §XXV). |
 | TP-06 | W | V1 | as written | - | 409. |
 | TP-07 | L | V1 | FE | - | BE: `allowed_actions` is empty. |
 
