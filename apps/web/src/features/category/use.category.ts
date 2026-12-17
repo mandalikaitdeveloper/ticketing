@@ -1,11 +1,13 @@
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useSetAtom } from "jotai";
 import { errorAtom, notificationAtom } from "@/shared/store";
 import { apiErrorCode, type ApiClientError } from "@/lib/api";
 import type {
     RequestCategoryCreateDTO, RequestCategoryUpdateDTO, ResponseCategoryItemDTO,
 } from "@ticketing/shared/category/category.schema";
+import { CategorySearchSchema, type CategorySearch, type CategoryStatusTab } from "./category.labels";
 import * as categoryService from "./category.service";
 import { CATEGORY_KEY, TICKET_CATEGORY_OPTIONS_KEY, categoryQueries } from "./category.queries";
 
@@ -17,6 +19,20 @@ const LIMIT_MESSAGE = "Batas 100 kategori tercapai.";
 export function useCategories() {
     const query = useQuery(categoryQueries.list());
     return { data: query.data, isLoading: query.isLoading, isFetching: query.isFetching, isError: query.isError, refetch: query.refetch };
+}
+
+const ROUTE_ID = "/(application)/category/";
+const ROUTE_PATH = "/category/";
+
+// The URL holds the tab (FD04). No status in the URL means the tab "Semua".
+export function useCategoryTableState() {
+    const navigate = useNavigate({ from: ROUTE_PATH });
+    const search = CategorySearchSchema.parse(useSearch({ from: ROUTE_ID }));
+    const setStatus = useCallback(
+        (status: CategoryStatusTab) => navigate({ from: ROUTE_PATH, search: (prev: CategorySearch) => ({ ...prev, status }) }),
+        [navigate],
+    );
+    return { status: search.status ?? "all", setStatus };
 }
 
 // A change here also changes the options of the ticket forms (BR6, BR7).
@@ -35,7 +51,7 @@ function useInvalidateCategories() {
 function useCategoryErrorToast() {
     const setError = useSetAtom(errorAtom);
     const invalidate = useInvalidateCategories();
-    return (err: ApiClientError) => {
+    return (err: ApiClientError): boolean => {
         const code = apiErrorCode(err);
         if (err.status === 404) {
             setError({ message: NOT_FOUND_MESSAGE });
@@ -45,7 +61,10 @@ function useCategoryErrorToast() {
         } else if (code === "CATEGORY_LIMIT_REACHED") {
             setError({ message: LIMIT_MESSAGE });
             void invalidate();
+        } else {
+            return false;
         }
+        return true;
     };
 }
 
@@ -64,13 +83,20 @@ export function useFormCategory() {
         onSuccess: () => { setNotif({ title: TITLE, message: "Perubahan disimpan" }); void invalidate(); },
         onError,
     });
-    return { create, update };
+    // A save with no change sends no request but tells the user the same thing (ui.md → Ubah Kategori).
+    const notifyUnchanged = useCallback(() => setNotif({ title: TITLE, message: "Perubahan disimpan" }), [setNotif]);
+    return { create, update, notifyUnchanged };
 }
 
 export function useActionCategory() {
     const setNotif = useSetAtom(notificationAtom);
+    const setError = useSetAtom(errorAtom);
     const invalidate = useInvalidateCategories();
-    const onError = useCategoryErrorToast();
+    const toastKnownError = useCategoryErrorToast();
+    // A row button has no field to show an error at, so any other failure gets a toast too.
+    const onError = (err: ApiClientError) => {
+        if (!toastKnownError(err)) setError({ message: err.message || "Terjadi kesalahan. Coba lagi." });
+    };
 
     const deactivate = useMutation<ResponseCategoryItemDTO, ApiClientError, string>({
         mutationFn: (id) => categoryService.deactivate(id),

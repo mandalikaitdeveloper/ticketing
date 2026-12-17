@@ -85,6 +85,15 @@ describe("useFormCategory", () => {
         expect(setAtomMock).toHaveBeenCalledWith(expect.objectContaining({ message: "Perubahan disimpan" }));
     });
 
+    test("notifyUnchanged tells the user without a request or a reload", () => {
+        const { invalidate, wrapper } = setup();
+        const { result } = renderHook(() => useFormCategory(), { wrapper });
+        act(() => result.current.notifyUnchanged());
+        expect(setAtomMock).toHaveBeenCalledWith(expect.objectContaining({ message: "Perubahan disimpan" }));
+        expect(updateMock).not.toHaveBeenCalled();
+        expect(invalidate).not.toHaveBeenCalled();
+    });
+
     test("a 404 on update shows the toast and reloads", async () => {
         updateMock.mockRejectedValue(apiError(404, "CATEGORY_NOT_FOUND"));
         const { invalidate, wrapper } = setup();
@@ -123,6 +132,14 @@ describe("useActionCategory", () => {
         const { result } = renderHook(() => useActionCategory(), { wrapper });
         await act(async () => { await result.current.deactivate.mutateAsync(ID).catch(() => undefined); });
         expect(setAtomMock).toHaveBeenCalledWith({ message: "Minimal satu kategori harus aktif." });
+    });
+
+    test("any other failure of a row button shows its message as a toast", async () => {
+        deactivateMock.mockRejectedValue(new ApiClientError(500, "Server error", { code: "INTERNAL" }));
+        const { wrapper } = setup();
+        const { result } = renderHook(() => useActionCategory(), { wrapper });
+        await act(async () => { await result.current.deactivate.mutateAsync(ID).catch(() => undefined); });
+        expect(setAtomMock).toHaveBeenCalledWith({ message: "Server error" });
     });
 
     test("a 404 shows the not found toast and reloads", async () => {
