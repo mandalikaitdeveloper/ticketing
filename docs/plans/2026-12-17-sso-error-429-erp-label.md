@@ -52,6 +52,7 @@ its hand-off.
 | build | T1 | claude:sonnet-5.5 | a781edf → 02e8173 | `bun run --cwd apps/web test:ui src/test/auth/sso-result-pages.test.tsx` | 1 → 0 | RED then GREEN; no lesson |
 | build | T2 | claude:sonnet-5.5 | 02e8173 → 85b3ebf | `bun run --cwd apps/api test src/test/auth/sso/sso.rate-limit.route.test.ts` | 1 → 0 | RED then GREEN; env gap: `S3_*` missing in the slot env (reported, no lesson file) |
 | security | T3 | claude:sonnet-5.5 | 85b3ebf → 8698f7e | `bun run check:security -- --base a781edf --head HEAD` | 0 | `docs/reviews/2026-12-17-sso-error-429-security.md` |
+| code review | CODE | codex:gpt-6-luna medium | 338bb6f → 5b05a85 | `codex exec -s read-only` r1 (BLOCKED, then REVISE F1), r2 | 0 | APPROVED at 5b05a85; `docs/reviews/2026-12-17-sso-error-429-code-r2.md` |
 | self-review BE, FE | T1–T3 | claude:sonnet-5.5 | 8698f7e | security checklist | 0 | no open finding |
 
 ## Record
@@ -64,6 +65,6 @@ Fix: label text changed (02e8173). `navigationLimit` wrapper in `sso.route.ts` r
 Test: `sso-result-pages.test.tsx` (provider_error text) and `sso.rate-limit.route.test.ts` (login 429, callback 429, back-channel stays 429 JSON) — failed before, pass after (`t1-red.log`, `t2-red.log`; `t1-green.log`, `t2-green2.log`).
 Verification: `bun run --cwd apps/web test:ui src/test/auth/sso-result-pages.test.tsx` exit 0; `bun run --cwd apps/api test src/test/auth/sso` exit 0 (with dummy `S3_*` passed on the command line: the slot env files lack them); `apps/api gate` conventions 0 error, arch 15 pass, typecheck exit 0 after one test-type fix. The full gate follows in `branch-finish`.
 Security: none blocking — checked: redirect target, limiter order, error catch scope, frontend label (`docs/reviews/2026-12-17-sso-error-429-security.md`; `check:security` PASS).
-Review: PENDING
+Review: codex:gpt-6-luna medium. r1 attempt 1 BLOCKED (reviewer ran `git`; rerun by user choice with a no-git rule), attempt 2 REVISE (F1 medium, accepted as hardening, commit 5b05a85), r2 APPROVED at 5b05a85 (`docs/reviews/2026-12-17-sso-error-429-code-r1.md`, `-r2.md`).
 Related risks: during a production block (300 s) the retry button gets the redirect again; the page has no wait text (option D, no new `reason`). A `rate_limited` reason is the follow-up. The slot `.env`/`.env.test` miss `S3_*` variables.
 Lessons: candidate — a slot env file made before an `env.ts` change can miss new required variables; report to the orchestrator.

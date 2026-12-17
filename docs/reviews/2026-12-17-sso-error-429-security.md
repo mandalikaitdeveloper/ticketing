@@ -6,7 +6,7 @@ Scope: apps/api (modules/auth/sso: sso.route.ts, sso.controller.ts), apps/web (f
 Skill: backend-security-review, frontend-security-review
 Findings: none blocking. One informational note (I1).
 Remediation: none needed.
-Re-review: `bun run check:security -- --base a781edf --head HEAD` printed `security-quality: PASS (9 changed files, 2 security scope(s))`. No source changed after the review.
+Re-review: `bun run check:security -- --base a781edf --head HEAD` printed `security-quality: PASS (9 changed files, 2 security scope(s))`. CODE r1 F1 later narrowed the `try/catch` in `sso.route.ts` to the limiter call (5b05a85). Re-checked: the redirect target is unchanged, the limiter still runs first, and a handler 429 stays JSON (guard test). The scan runs again on the final commit.
 Status: PASS
 
 ## Security Review — SSO login and callback 429 redirect
