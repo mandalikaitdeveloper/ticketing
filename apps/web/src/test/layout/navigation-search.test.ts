@@ -32,6 +32,7 @@ describe("navigation catalog", () => {
             "/ticket",
             "/ticket/worklist",
             "/ticket/assignment",
+            "/ticket/dashboard",
             "/integration-client",
             "/activity-log",
             "/department",

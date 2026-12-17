@@ -19,6 +19,7 @@ import { Route as applicationMeIndexRouteImport } from './app/(application)/me/i
 import { Route as applicationTicketIndexRouteImport } from './app/(application)/ticket/index'
 import { Route as applicationTicketNumberRouteImport } from './app/(application)/ticket/$number'
 import { Route as applicationTicketAssignmentRouteImport } from './app/(application)/ticket/assignment'
+import { Route as applicationTicketDashboardRouteImport } from './app/(application)/ticket/dashboard'
 import { Route as applicationTicketNewRouteImport } from './app/(application)/ticket/new'
 import { Route as applicationTicketWorklistRouteImport } from './app/(application)/ticket/worklist'
 import { Route as authAuthSignedOutRouteImport } from './app/(auth)/auth/signed-out'
@@ -79,6 +80,12 @@ const applicationTicketAssignmentRoute =
     path: '/ticket/assignment',
     getParentRoute: () => applicationRouteRoute,
   } as any)
+const applicationTicketDashboardRoute =
+  applicationTicketDashboardRouteImport.update({
+    id: '/ticket/dashboard',
+    path: '/ticket/dashboard',
+    getParentRoute: () => applicationRouteRoute,
+  } as any)
 const applicationTicketNewRoute = applicationTicketNewRouteImport.update({
   id: '/ticket/new',
   path: '/ticket/new',
@@ -112,6 +119,7 @@ export interface FileRoutesByFullPath {
   '/integration-client/$code': typeof applicationIntegrationClientCodeRoute
   '/ticket/$number': typeof applicationTicketNumberRoute
   '/ticket/assignment': typeof applicationTicketAssignmentRoute
+  '/ticket/dashboard': typeof applicationTicketDashboardRoute
   '/ticket/new': typeof applicationTicketNewRoute
   '/ticket/worklist': typeof applicationTicketWorklistRoute
   '/auth/signed-out': typeof authAuthSignedOutRoute
@@ -128,6 +136,7 @@ export interface FileRoutesByTo {
   '/integration-client/$code': typeof applicationIntegrationClientCodeRoute
   '/ticket/$number': typeof applicationTicketNumberRoute
   '/ticket/assignment': typeof applicationTicketAssignmentRoute
+  '/ticket/dashboard': typeof applicationTicketDashboardRoute
   '/ticket/new': typeof applicationTicketNewRoute
   '/ticket/worklist': typeof applicationTicketWorklistRoute
   '/auth/signed-out': typeof authAuthSignedOutRoute
@@ -146,6 +155,7 @@ export interface FileRoutesById {
   '/(application)/integration-client/$code': typeof applicationIntegrationClientCodeRoute
   '/(application)/ticket/$number': typeof applicationTicketNumberRoute
   '/(application)/ticket/assignment': typeof applicationTicketAssignmentRoute
+  '/(application)/ticket/dashboard': typeof applicationTicketDashboardRoute
   '/(application)/ticket/new': typeof applicationTicketNewRoute
   '/(application)/ticket/worklist': typeof applicationTicketWorklistRoute
   '/(auth)/auth/signed-out': typeof authAuthSignedOutRoute
@@ -164,6 +174,7 @@ export interface FileRouteTypes {
     | '/integration-client/$code'
     | '/ticket/$number'
     | '/ticket/assignment'
+    | '/ticket/dashboard'
     | '/ticket/new'
     | '/ticket/worklist'
     | '/auth/signed-out'
@@ -180,6 +191,7 @@ export interface FileRouteTypes {
     | '/integration-client/$code'
     | '/ticket/$number'
     | '/ticket/assignment'
+    | '/ticket/dashboard'
     | '/ticket/new'
     | '/ticket/worklist'
     | '/auth/signed-out'
@@ -197,6 +209,7 @@ export interface FileRouteTypes {
     | '/(application)/integration-client/$code'
     | '/(application)/ticket/$number'
     | '/(application)/ticket/assignment'
+    | '/(application)/ticket/dashboard'
     | '/(application)/ticket/new'
     | '/(application)/ticket/worklist'
     | '/(auth)/auth/signed-out'
@@ -287,6 +300,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof applicationTicketAssignmentRouteImport
       parentRoute: typeof applicationRouteRoute
     }
+    '/(application)/ticket/dashboard': {
+      id: '/(application)/ticket/dashboard'
+      path: '/ticket/dashboard'
+      fullPath: '/ticket/dashboard'
+      preLoaderRoute: typeof applicationTicketDashboardRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
     '/(application)/ticket/new': {
       id: '/(application)/ticket/new'
       path: '/ticket/new'
@@ -330,6 +350,7 @@ interface applicationRouteRouteChildren {
   applicationIntegrationClientCodeRoute: typeof applicationIntegrationClientCodeRoute
   applicationTicketNumberRoute: typeof applicationTicketNumberRoute
   applicationTicketAssignmentRoute: typeof applicationTicketAssignmentRoute
+  applicationTicketDashboardRoute: typeof applicationTicketDashboardRoute
   applicationTicketNewRoute: typeof applicationTicketNewRoute
   applicationTicketWorklistRoute: typeof applicationTicketWorklistRoute
   applicationActivityLogIndexRoute: typeof applicationActivityLogIndexRoute
@@ -345,6 +366,7 @@ const applicationRouteRouteChildren: applicationRouteRouteChildren = {
   applicationIntegrationClientCodeRoute: applicationIntegrationClientCodeRoute,
   applicationTicketNumberRoute: applicationTicketNumberRoute,
   applicationTicketAssignmentRoute: applicationTicketAssignmentRoute,
+  applicationTicketDashboardRoute: applicationTicketDashboardRoute,
   applicationTicketNewRoute: applicationTicketNewRoute,
   applicationTicketWorklistRoute: applicationTicketWorklistRoute,
   applicationActivityLogIndexRoute: applicationActivityLogIndexRoute,

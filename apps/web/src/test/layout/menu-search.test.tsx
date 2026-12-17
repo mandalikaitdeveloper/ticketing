@@ -161,6 +161,7 @@ describe("menu search dialog", () => {
         expect(screen.getByRole("option", { name: "Tiket Saya Umum" })).toBeTruthy();
         expect(screen.getByRole("option", { name: "Antrean Saya Umum" })).toBeTruthy();
         expect(screen.getByRole("option", { name: "Penugasan Tiket Umum" })).toBeTruthy();
+        expect(screen.getByRole("option", { name: "Dasbor IT Umum" })).toBeTruthy();
         expect(screen.getByRole("option", { name: "Target Bawaan Pengaturan" })).toBeTruthy();
         expect(screen.getByRole("option", { name: "Profil Akun Saya" })).toBeTruthy();
         expect(screen.queryByRole("option", { name: /Data master/ })).toBeNull();
