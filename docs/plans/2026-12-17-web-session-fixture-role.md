@@ -38,3 +38,13 @@ Modules: `auth` (web test fixture only)
 |---|---|---|---|---|---|---|
 
 ## Record
+
+Bug: CI `frontend-gate` (before it `sop-gate`) red on every run since `e68cf73`: `session.fixture.ts(4,3) TS2322`, `role` missing.
+Root cause: contract lock `e68cf73` made `ResponseMeSessionDTO.role` required (`packages/shared/src/me/me.schema.ts:16`); the web fixture `makeSession()` (`apps/web/src/test/auth/session.fixture.ts:4-14`) was not updated — evidence: run 49956646868, local `turbo run typecheck --filter=@ticketing/web` exit 1.
+Fix: `makeSession()` returns `role: null` by default (no role, BR3); tests pass a role through `overrides` (4c47ddd).
+Test: web typecheck — exit 1 with TS2322 before, exit 0 after (`turbo run typecheck --filter=@ticketing/web --force`, 2 of 2 tasks successful).
+Verification: `test:logic` 253 pass (44 files); `test:ui` 167 pass (33 files); uncached web typecheck exit 0; `check:security` PASS (2 changed files, 0 security scope). The full `frontend-verify` gate follows on the final commit.
+Security: none — checked: the diff changes one test fixture under `apps/web/src/test/`; no production source, route guard, token, redirect, env, or API call changed; `check:security` reports 0 security scope.
+Review: see `docs/reviews/2026-12-17-web-session-fixture-role-code-branch-r1.md`
+Related risks: none found; no test that uses `makeSession()` expected `role` to be absent.
+Lessons: none — a contract lock leaves its known red items for the BE and FE tracks (`docs/ai-development-flow.md` §6.2 step 4), and L055 already covers the grep for affected tests; the gap was that the merges went on with the item open.
