@@ -6,7 +6,7 @@ Scope: apps/api (`config/env.ts`, `middleware/origin.ts`, tests, `.env.example`)
 Skill: backend-security-review
 Findings: none that block (one residual risk and two notes below)
 Remediation: none needed beyond the change itself (the change is the remediation of FRM Rev.01 decision 7)
-Re-review: PENDING scan output
+Re-review: `bun run check:security -- --base a781edf --head HEAD` printed `security-quality: PASS (9 changed files, 1 security scope(s))`
 Status: PASS
 
 ## Routes reviewed
