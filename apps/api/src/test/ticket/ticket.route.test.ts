@@ -2,6 +2,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } fr
 import { PRESET_IT_ADMIN, PRESET_IT_STAFF, PRESET_REQUESTER } from "@ticketing/shared/rbac/permission-presets";
 import app from "../../app.js";
 import prisma from "../../config/prisma.js";
+import { fileStart } from "../helpers/scope.js";
+const FILE_START = fileStart();
 import { PERMISSIONS } from "../../lib/permissions.js";
 import {
     ResponseTicketAssignmentListSchema, ResponseTicketCategoryListSchema, ResponseTicketChangeListSchema, ResponseTicketCreateSchema,
@@ -81,7 +83,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
     fake.restore();
-    await prisma.storageCleanup.deleteMany();
+    await prisma.storageCleanup.deleteMany({ where: { created_at: { gte: FILE_START } } });
     await prisma.ticketAttachment.deleteMany({ where: { ticket: { requester: { sub: { startsWith: PREFIX } } } } });
     await prisma.ticketReply.deleteMany({ where: { ticket: { requester: { sub: { startsWith: PREFIX } } } } });
     await prisma.ticketChange.deleteMany({ where: { ticket: { requester: { sub: { startsWith: PREFIX } } } } });

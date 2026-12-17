@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import prisma from "../../../config/prisma.js";
+import { fileStart } from "../../helpers/scope.js";
+const FILE_START = fileStart();
 import { redisClient } from "../../../config/redis.js";
 import { MAX_RESPONSE_BYTES, oidcHttp } from "../../../modules/auth/sso/sso.shared.js";
 import { errorUrl, startLogin, useFakeProvider } from "./helpers.js";
@@ -9,7 +11,7 @@ const OVER = MAX_RESPONSE_BYTES + 1;
 let healthy: typeof oidcHttp.fetch;
 
 beforeEach(async () => {
-    await prisma.ssoSession.deleteMany();
+    await prisma.ssoSession.deleteMany({ where: { started_at: { gte: FILE_START } } });
     await redisClient.flushdb();
     await useFakeProvider();
     healthy = oidcHttp.fetch;

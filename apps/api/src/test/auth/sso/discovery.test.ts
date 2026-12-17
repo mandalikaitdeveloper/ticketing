@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, setSystemTime, test, afterEach } from "bun:test";
 import prisma from "../../../config/prisma.js";
+import { fileStart } from "../../helpers/scope.js";
+const FILE_START = fileStart();
 import { redisClient } from "../../../config/redis.js";
 import { DISCOVERY_FAILURE_TTL_MS, oidcHttp } from "../../../modules/auth/sso/sso.shared.js";
 import { errorUrl, startLogin, useFakeProvider } from "./helpers.js";
@@ -10,7 +12,7 @@ let provider: FakeProvider;
 let fetches = 0;
 
 beforeEach(async () => {
-    await prisma.ssoSession.deleteMany();
+    await prisma.ssoSession.deleteMany({ where: { started_at: { gte: FILE_START } } });
     await redisClient.flushdb();
     provider = await useFakeProvider();
     fetches = 0;

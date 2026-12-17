@@ -1,6 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { Hono } from "hono";
 import prisma from "../../config/prisma.js";
+import { fileStart } from "../helpers/scope.js";
+const FILE_START = fileStart();
 import { env } from "../../config/env.js";
 import { redisClient } from "../../config/redis.js";
 import { AppError } from "../../lib/errors.js";
@@ -57,7 +59,7 @@ afterEach(async () => {
         const keys = await redisClient.keys(`ratelimit:*:${namespace}:*`);
         if (keys.length) await redisClient.del(...keys);
     }
-    await prisma.storageCleanup.deleteMany();
+    await prisma.storageCleanup.deleteMany({ where: { created_at: { gte: FILE_START } } });
     await prisma.loggingActivity.deleteMany({ where: { email: { startsWith: PREFIX } } });
     await prisma.ticketReply.deleteMany({ where: { ticket: { requester: { sub: { startsWith: PREFIX } } } } });
     await prisma.ticketChange.deleteMany({ where: { ticket: { requester: { sub: { startsWith: PREFIX } } } } });

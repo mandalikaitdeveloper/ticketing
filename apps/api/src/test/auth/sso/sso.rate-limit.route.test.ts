@@ -8,6 +8,8 @@ import { rateLimitBlockKey } from "../../../middleware/rate.limit.js";
 import * as ssoService from "../../../modules/auth/sso/sso.service.js";
 import { redisClient } from "../../../config/redis.js";
 import prisma from "../../../config/prisma.js";
+import { fileStart } from "../../helpers/scope.js";
+const FILE_START = fileStart();
 import { callback, useFakeProvider } from "./helpers.js";
 
 // C8: login and callback are browser navigations. An IP limit answers with a redirect to the web error page, not JSON.
@@ -17,7 +19,7 @@ const ERROR_PAGE = `${env.WEB_APP_URL}/auth/sso-error`;
 const previousNodeEnv = env.NODE_ENV;
 
 beforeEach(async () => {
-    await prisma.ssoSession.deleteMany();
+    await prisma.ssoSession.deleteMany({ where: { started_at: { gte: FILE_START } } });
     await redisClient.flushdb();
     await useFakeProvider();
     env.NODE_ENV = "production";

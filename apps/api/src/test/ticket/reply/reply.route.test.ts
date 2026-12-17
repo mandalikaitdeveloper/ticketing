@@ -1,6 +1,8 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import app from "../../../app.js";
 import prisma from "../../../config/prisma.js";
+import { fileStart } from "../../helpers/scope.js";
+const FILE_START = fileStart();
 import { PERMISSIONS } from "../../../lib/permissions.js";
 import { ResponseTicketReplyCreateSchema, ResponseTicketReplyListSchema } from "../../../modules/application/ticket/reply/reply.schema.js";
 import { createSessionToken } from "../../helpers/session.js";
@@ -56,7 +58,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
     fake.restore();
-    await prisma.storageCleanup.deleteMany();
+    await prisma.storageCleanup.deleteMany({ where: { created_at: { gte: FILE_START } } });
     await prisma.loggingActivity.deleteMany({ where: { email: { startsWith: PREFIX } } });
     // The persons and their tokens stay for the whole file (as in ticket.route.test.ts): delete the tickets and what restricts them.
     const ofPrefix = { ticket: { requester: { sub: { startsWith: PREFIX } } } };
