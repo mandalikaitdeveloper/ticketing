@@ -15,7 +15,7 @@ import { loadHolidayDates } from "../internal/holiday-window.shared.js";
 import { decideStored, findReplyByKey } from "../internal/reply-record.shared.js";
 import { notifyTicketEvent } from "../notification/notification.service.js";
 import type { RequestTicketReplyDTO } from "../reply/reply.schema.js";
-import { DETAIL_SELECT, TX_OPTIONS, requirePerson, scopeSql, scopeWhere, searchFilter, staleVersion, ticketNotFound, viewerGrants, toTicketDetail } from "../ticket.service.js";
+import { DETAIL_SELECT, TX_OPTIONS, assertTicketNumber, requirePerson, scopeSql, scopeWhere, searchFilter, staleVersion, ticketNotFound, viewerGrants, toTicketDetail } from "../ticket.service.js";
 import { allowedActions, canAct, closeOpenFlags, grantsOf, replyRequestHash, targetMark, transition, waitScheduleFrom, type SessionActor, type SenderRole, type TransitionAction, type WorkAction } from "../ticket.utils.js";
 import type { ResponseTicketDTO } from "../ticket.schema.js";
 import type {
@@ -151,6 +151,7 @@ const closeRoleOf = (grants: ReadonlySet<string>): SenderRole => (grants.has(K.t
  * After the wait for a lock, the read sees the committed version.
  */
 async function lockForWork(tx: Prisma.TransactionClient, number: number, scope: Prisma.Sql) {
+    assertTicketNumber(number);
     const locked = await tx.$queryRaw<{ number: number }[]>`SELECT number FROM tickets WHERE number = ${number} ${scope} FOR UPDATE`;
     if (locked.length === 0) throw ticketNotFound();
     return tx.ticket.findUniqueOrThrow({
@@ -364,6 +365,7 @@ async function postTextAction(
     };
 
     // Fast path: no write and no lock. The transaction below decides.
+    assertTicketNumber(number);
     const ticket = await prisma.ticket.findFirst({
         where: { number, ...scope.where }, select: { version: true, status: true, assignee_id: true, requester_id: true },
     });

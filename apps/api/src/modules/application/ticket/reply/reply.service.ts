@@ -16,7 +16,7 @@ import {
 import { loadHolidayDates } from "../internal/holiday-window.shared.js";
 import { REPLY_SELECT, applyReplayRule, findReplyByKey, stateOfRow, toReplyItem } from "../internal/reply-record.shared.js";
 import { notifyTicketEvent } from "../notification/notification.service.js";
-import { TX_OPTIONS, requirePerson, scopeSql, scopeWhere, staleVersion, ticketNotFound } from "../ticket.service.js";
+import { TX_OPTIONS, assertTicketNumber, requirePerson, scopeSql, scopeWhere, staleVersion, ticketNotFound } from "../ticket.service.js";
 import { canAct, grantsOf, replyRequestHash, replySenderRole, transition, type SessionActor, type TicketState } from "../ticket.utils.js";
 import type {
     QueryTicketReplyDTO, RequestTicketAttachmentDeleteDTO, RequestTicketReplyDeleteDTO, RequestTicketReplyDTO,
@@ -36,6 +36,7 @@ import type {
 async function lockOwnTicket(
     tx: Prisma.TransactionClient, number: number, requesterId: string, notFound: () => NotFoundError = ticketNotFound,
 ): Promise<TicketState & { version: number }> {
+    assertTicketNumber(number, notFound);
     const [locked] = await tx.$queryRaw<{ version: number; status: TicketState["status"]; assigned: boolean }[]>`
         SELECT version, status::text AS status, (assignee_id IS NOT NULL) AS assigned
         FROM tickets WHERE number = ${number} AND requester_id = ${requesterId} FOR UPDATE`;
@@ -58,6 +59,7 @@ const waitOf = (waitingSince: Date, now: Date): number => Math.max(0, now.getTim
  * reply keys (rbac BR4); it never reads a read key (BR3). No row, or a ticket out of scope: 404 `TICKET_NOT_FOUND`.
  */
 async function lockForReply(tx: Prisma.TransactionClient, number: number, personId: string, session: SessionActor) {
+    assertTicketNumber(number);
     const scope = scopeSql(session, "reply", personId);
     const [locked] = await tx.$queryRaw<{
         version: number; status: TicketState["status"]; assignee_id: string | null; requester_id: string;
@@ -169,6 +171,7 @@ export async function issueAttachmentLink(
     const ttlSec = env.S3_PRESIGNED_TTL_SEC;
     // The read scope of the keys (rbac BR4): the same rule as `readerScope`, as a tagged fragment for the locked read.
     const scope = scopeSql(session, "read", person.id);
+    assertTicketNumber(number, attachmentNotFound);
     const file = await prisma.$transaction(async (tx) => {
         const locked = await tx.$queryRaw<{ number: number }[]>`
             SELECT number FROM tickets WHERE number = ${number} ${scope} FOR SHARE`;
@@ -213,6 +216,7 @@ export async function listReplies(
     sub: string, number: number, query: QueryTicketReplyDTO, session: SessionActor,
 ): Promise<ResponseTicketReplyListDTO> {
     const person = await requirePerson(sub);
+    assertTicketNumber(number);
     const ticket = await prisma.ticket.findFirst({
         where: { number, ...scopeWhere(session, "read", person.id) }, select: { status: true, assignee_id: true, requester_id: true },
     });
@@ -253,6 +257,7 @@ export async function postReply(
 
     // Fast path: no write and no lock. The transaction below decides. The scope is the union of the reply keys (rbac BR4):
     // a ticket outside it answers 404 (BR5), also when the person can read it.
+    assertTicketNumber(number);
     const ticket = await prisma.ticket.findFirst({
         where: { number, ...scopeWhere(session, "reply", person.id) },
         select: { version: true, status: true, assignee_id: true, requester_id: true, target_at: true, waiting_since: true },
