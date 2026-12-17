@@ -215,7 +215,7 @@ Noa (no Ticketing key).
 | AC1 | BR3 | Given Rina (Requester preset), when she creates a ticket, then 201. Given S1, when S1 creates a ticket, then 403 and no ticket exists. | - | route test (LG-02) |
 | AC2 | BR3 | Given S1 (only `ticket:read-assigned`, `ticket:work`), when S1 opens `GET /tickets/assignments`, then 403. | - | route test |
 | AC3 | BR3 | Given A1 holds `ticket:assign` without `ticket:work`, when A1 starts ticket TKT-5 assigned to A1, then 403. | - | route test |
-| AC4 | BR4 | Given Eka holds `ticket:read-own` and `ticket:read-assigned`, when Eka lists tickets, then the list has her own tickets and the tickets assigned to her. | - | service test |
+| AC4 | BR4 | Given Eka holds `ticket:read-own` and `ticket:read-assigned`, when Eka lists tickets, then `GET /tickets` lists her own tickets and the worklist (`GET /tickets/worklist`) lists the tickets assigned to her. | - | service test |
 | AC5 | BR4 | Given a person holds `ticket:reply-own` and `ticket:reply-all`, when the person replies on a ticket of Rina, then 201. Given only `ticket:reply-own`, then 404 on the ticket of Rina. | - | route test |
 | AC6 | BR5 | Given Dani owns TKT-3, when Rina (Requester preset) reads TKT-3, then 404. Given Noa (no key), when Noa reads TKT-3, then 403. | - | route test (KM-01, KM-02) |
 | AC7 | BR6 | Given the three presets, when the matrix test runs, then each of the 15 actions of §IV maps to the keys of the actors that have "Ya", "Miliknya", "Tugasnya", or "Semua", and to no other actor. | - | shared test |
