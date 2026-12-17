@@ -488,6 +488,20 @@ describe("PATCH /api/app/tickets/:number", () => {
         expect(await prisma.loggingActivity.count({ where: { email: emails("rina"), activity: "UPDATE" } })).toBe(1);
     });
 
+    test("AC64: after the IT Admin changed the type, a new type gives 409 TYPE_CATEGORY_LOCKED and the detail says locked; a title edit gives 200", async () => {
+        const ticket = await insertTicket(rina, category);
+        const other = await prisma.category.findFirstOrThrow({ where: { is_active: true, id: { not: category.id } }, orderBy: { sort_order: "asc" } });
+        await call("POST", `/${ticket.number}/change-type`, tokens.admin, { type: "service", category_id: other.id, version: 1 });
+
+        const refused = await call("PATCH", `/${ticket.number}`, tokens.rina, { ...edit(2), type: "incident", category_id: category.id });
+        const titleOnly = await call("PATCH", `/${ticket.number}`, tokens.rina, { ...edit(2), type: "service", category_id: other.id });
+
+        expect(refused.status).toBe(409);
+        expect(await refused.json()).toMatchObject({ code: "TYPE_CATEGORY_LOCKED" });
+        expect(titleOnly.status).toBe(200);
+        expect(ResponseTicketSchema.parse(await dataOf(titleOnly))).toMatchObject({ title: "Printer lt 2 rusak", type: "service", type_category_locked: true, version: 3 });
+    });
+
     test("AC54, S02: an edit with no change gives 200, keeps the version, and writes no activity row", async () => {
         const ticket = await insertTicket(rina, category);
 

@@ -63,6 +63,8 @@ export const DETAIL_SELECT = {
     // The latest `rejected` or `closed_no_response` history row: the source of `reject_reason` and `close_reason` (data.md → Normalization).
     // A ticket never has both: a reject needs `new`, the close without a response needs `waiting_requester`. One row, in the same query.
     changes: { where: { type: { in: ["rejected", "closed_no_response"] } }, orderBy: { version: "desc" }, take: 1, select: { type: true, after: true } },
+    // The count of `reclassified` rows: above 0 locks type and category for the Requester edit (BR33). Same query, no extra read.
+    _count: { select: { changes: { where: { type: "reclassified" } } } },
     // The latest `solution` entry (S6 BR16): one row, in the same query. It shows only while the status is `resolved` or `closed`.
     replies: {
         where: { kind: "solution" },
@@ -128,6 +130,7 @@ export function toTicketDetail(row: TicketDetailRow, viewer: readonly ActorKind[
         version: row.version,
         // The S2, S3, and S5 actions of the viewer role. Later slices add the actions of their endpoints.
         allowed_actions: actions,
+        type_category_locked: row._count.changes > 0,
         // The files of the create request, in the order of the post. A live file is removable while the validator allows
         // `remove` to the viewer for this state (S3 BR25, BR27): only the Requester of the ticket, never the IT Admin.
         attachments: row.attachments.map((item) => toAttachmentItem(item, item.deleted_at === null && actions.includes("remove"))),
@@ -472,6 +475,10 @@ export async function listCategories(sub: string): Promise<ResponseTicketCategor
 
 export const staleVersion = () => new ConflictError("Tiket sudah berubah. Muat ulang data.", "STALE_VERSION");
 
+/** 409, not 422: the body is valid, and the refusal depends on the history of the ticket, like `STALE_VERSION` (BR33). */
+const typeCategoryLocked = () =>
+    new ConflictError("Jenis dan kategori sudah ditetapkan oleh Admin IT dan tidak dapat diubah.", "TYPE_CATEGORY_LOCKED");
+
 /**
  * Lock the own ticket row and read what the checks need (N4, flow.md → Edit and cancel). Runs inside the transaction.
  * The tagged `FOR UPDATE` selects the number only (D04, D14). No row, or a ticket of another person: 404.
@@ -513,8 +520,15 @@ export async function editTicket(
         if (current.version !== body.version) throw staleVersion();
         transition("edit", { status: current.status, assigned: current.assignee_id !== null });
 
-        // The category may stay as it is, also when it is inactive now (A7). Another category must be active.
+        // After an IT Admin reclassified the ticket, the Requester keeps title and description only (BR33). A request that
+        // sends the stored type and category passes, so a form can send all four fields. The lock is read only for a change.
         const categoryChanged = next.category_id !== current.category.id;
+        if (categoryChanged || next.type !== current.type) {
+            const reclassified = await tx.ticketChange.findFirst({ where: { ticket_number: number, type: "reclassified" }, select: { id: true } });
+            if (reclassified) throw typeCategoryLocked();
+        }
+
+        // The category may stay as it is, also when it is inactive now (A7). Another category must be active.
         const category = categoryChanged
             ? await tx.category.findFirst({ where: { id: next.category_id, is_active: true }, select: { id: true, name: true } })
             : current.category;
