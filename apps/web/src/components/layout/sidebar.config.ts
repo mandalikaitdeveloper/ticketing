@@ -13,6 +13,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ResponseTicketCountersDTO } from "@ticketing/shared/ticket/summary/summary.schema";
+import type { HomeKind } from "@/features/auth/home-page";
 import { PERMISSIONS, type PermissionKey } from "@/shared/permissions";
 
 /** Key of a menu counter in the answer of `GET /api/app/tickets/counters`. */
@@ -52,6 +53,11 @@ export type SidebarItemConfig = {
   perm?: PermissionKey | PermissionKey[];
   /** Every listed permission is required in addition to the existing any-of `perm` gate. */
   allOf?: readonly PermissionKey[];
+  /**
+   * Home gate (D4, rbac BR12). The item shows only to a person whose home page is of this kind
+   * (`homeFor`). The kind is the third argument of the filter; without it the item is hidden.
+   */
+  home?: HomeKind;
   items?: SidebarItemConfig[];
 };
 
@@ -69,7 +75,7 @@ export type SidebarGroupConfig = {
 export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
   {
     items: [
-      { title: "Dashboard", url: "/", icon: Home },
+      { title: "Dashboard", url: "/", icon: Home, home: "dashboard" },
       {
         title: "Tiket Saya",
         url: "/ticket",
@@ -144,8 +150,9 @@ export function isSidebarLeafActive(item: SidebarItemConfig, pathname: string, s
 /** Predicate supplied by the caller (wraps `usePermissions().hasAny`). */
 export type PermPredicate = (perm: PermissionKey | PermissionKey[]) => boolean;
 
-function isItemAllowed(item: SidebarItemConfig, can: PermPredicate): boolean {
+function isItemAllowed(item: SidebarItemConfig, can: PermPredicate, home?: HomeKind): boolean {
   return (
+    (item.home === undefined || item.home === home) &&
     (item.perm === undefined || can(item.perm)) &&
     (item.allOf === undefined || item.allOf.every((key) => can(key)))
   );
@@ -172,6 +179,7 @@ function pruneOrphanLabels(items: SidebarItemConfig[]): SidebarItemConfig[] {
 export function filterSidebarItems(
   items: SidebarItemConfig[],
   can: PermPredicate,
+  home?: HomeKind,
 ): SidebarItemConfig[] {
   const kept: SidebarItemConfig[] = [];
 
@@ -180,10 +188,10 @@ export function filterSidebarItems(
       kept.push(item);
       continue;
     }
-    if (!isItemAllowed(item, can)) continue;
+    if (!isItemAllowed(item, can, home)) continue;
 
     if (item.items?.length) {
-      const children = filterSidebarItems(item.items, can);
+      const children = filterSidebarItems(item.items, can, home);
       if (children.some((c) => c.url || c.items?.length)) {
         kept.push({ ...item, items: children });
       }
@@ -199,11 +207,12 @@ export function filterSidebarItems(
 export function filterSidebarGroups(
   groups: SidebarGroupConfig[],
   can: PermPredicate,
+  home?: HomeKind,
 ): SidebarGroupConfig[] {
   return groups
     .map((group) => ({
       ...group,
-      items: filterSidebarItems(group.items, can),
+      items: filterSidebarItems(group.items, can, home),
     }))
     .filter((group) => group.items.some((i) => i.url || i.items?.length));
 }

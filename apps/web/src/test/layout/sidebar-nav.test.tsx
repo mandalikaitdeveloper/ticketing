@@ -2,7 +2,10 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AnchorHTMLAttributes } from "react";
+import { getDefaultStore } from "jotai";
 import { SidebarNav } from "@/components/layout/sidebar-nav";
+import { currentUserAtom } from "@/features/auth/auth.store";
+import { makeSession } from "@/test/auth/session.fixture";
 import { PERMISSIONS } from "@/shared/permissions";
 
 type CounterAnswer = { my_tickets: number | null; worklist: number | null; assignment_queue: number | null };
@@ -28,10 +31,19 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/features/auth/use.permissions", () => ({
     usePermissions: () => ({ hasAny: (keys: string[]) => keys.some(key => state.permissions.includes(key)) }),
 }));
+/**
+ * Session for the home rule of the entry Dashboard (D4): it shows for the greeting home page.
+ * `state.permissions` mocks the effective keys; this sets the keys of the session. A foundation key
+ * stands in for "no ticket read key" so the greeting page is the home page.
+ */
+function signIn(keys: string[], isSystem = false) {
+    getDefaultStore().set(currentUserAtom, makeSession({ permissions: keys, is_system: isSystem }));
+}
 afterEach(cleanup);
 beforeEach(() => {
     state.location = { pathname: "/", search: {} };
     state.permissions = [];
+    signIn([PERMISSIONS.ticketing.activityLogRead]);
     state.counters = undefined;
     state.counterError = false;
     state.counterEnabled = [];
@@ -40,7 +52,20 @@ beforeEach(() => {
 const linkNames = () => screen.getAllByRole("link").map((link) => link.textContent);
 
 describe("sidebar navigation", () => {
-    it("shows only Dashboard to a user without permissions", () => {
+    it("shows only Dashboard to a user whose home page is the greeting page and who may open nothing else", () => {
+        render(<SidebarNav />);
+        expect(linkNames()).toEqual(["Dashboard"]);
+    });
+
+    it("hides Dashboard from a person whose home page is a ticket page (AC24)", () => {
+        signIn([PERMISSIONS.ticketing.ticketReadOwn]);
+        state.permissions = [PERMISSIONS.ticketing.ticketReadOwn];
+        render(<SidebarNav />);
+        expect(linkNames()).toEqual(["Tiket Saya"]);
+    });
+
+    it("shows Dashboard to an is_system account without a ticket key (AC24)", () => {
+        signIn([], true);
         render(<SidebarNav />);
         expect(linkNames()).toEqual(["Dashboard"]);
     });

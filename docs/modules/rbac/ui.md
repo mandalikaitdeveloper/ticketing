@@ -45,7 +45,7 @@ Each entry shows when the person holds the key. An entry with two keys shows whe
 
 | Entry | Route | Key |
 |---|---|---|
-| Dashboard | `/` | no key: shows only when row 4 of "Home page by keys" matches (README BR12) |
+| Dashboard | `/` | no key: shows only when row 4 of "Home page by keys" matches (README BR12). Implemented (D4): the `home` gate of the entry, from `homeFor` |
 | Tiket saya | `/ticket` | `ticket:read-own` |
 | Antrean saya | `/ticket/worklist` | `ticket:read-assigned` |
 | Penugasan tiket | `/ticket/assignment` | `ticket:read-all` |

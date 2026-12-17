@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { getDefaultStore } from "jotai";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MenuSearchTrigger } from "@/components/layout/menu-search-trigger";
 import { MenuSearch } from "@/components/layout/menu-search";
+import { currentUserAtom } from "@/features/auth/auth.store";
+import { makeSession } from "@/test/auth/session.fixture";
 import { PERMISSIONS } from "@/shared/permissions";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
@@ -28,6 +31,8 @@ vi.mock("@/features/auth/use.permissions", () => ({ usePermissions: () => ({
 
 beforeEach(() => {
     vi.clearAllMocks();
+    // The entry Dashboard shows only for the greeting home page (D4): a person with one foundation key.
+    getDefaultStore().set(currentUserAtom, makeSession({ permissions: [PERMISSIONS.ticketing.activityLogRead] }));
     state.permissions = null;
     state.location = { pathname: "/", search: {} };
 });

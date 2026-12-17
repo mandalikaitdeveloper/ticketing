@@ -1,13 +1,22 @@
 import { describe, expect, it } from "vitest";
 import {
     SIDEBAR_GROUPS,
-    filterSidebarGroups,
+    filterSidebarGroups as filterGroupsByHome,
     filterSidebarItems,
     type SidebarGroupConfig,
     type SidebarItemConfig,
     type PermPredicate,
 } from "@/components/layout/sidebar.config";
+import type { HomeKind } from "@/features/auth/home-page";
 import { PERMISSIONS, getAllPermissionKeys } from "@/shared/permissions";
+
+/**
+ * Key gating tests assume the greeting home page, where the entry Dashboard shows (D4).
+ * The "home gate" tests below pass the kind of home page on purpose.
+ */
+function filterSidebarGroups(groups: SidebarGroupConfig[], can: PermPredicate, home: HomeKind | undefined = "dashboard") {
+    return filterGroupsByHome(groups, can, home);
+}
 
 /** Any-of semantics, like `usePermissions().hasAny`; `isSystem` stands for an `is_system` account that passes every key (BR8) in these fixtures. */
 function canFrom(perms: string[], isSystem = false): PermPredicate {
@@ -169,6 +178,23 @@ describe("sidebar tree", () => {
         const leaves = SIDEBAR_GROUPS.flatMap((group) => group.items);
         expect(leaves.map((item) => item.url)).toEqual(ALL_URLS);
         for (const item of leaves) expect(item.icon).toBeDefined();
+    });
+});
+
+describe("home gate of the entry Dashboard (D4, BR12)", () => {
+    const everything = canFrom(getAllPermissionKeys());
+
+    it.each<HomeKind>(["assignments", "worklist", "mine", "denied"])("hides Dashboard when the home page is %s", (home) => {
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, everything, home))).not.toContain("Dashboard");
+    });
+
+    it("hides Dashboard when the home kind is unknown, whatever keys the person holds", () => {
+        expect(titlesOf(filterGroupsByHome(SIDEBAR_GROUPS, everything, undefined))).not.toContain("Dashboard");
+        expect(titlesOf(filterGroupsByHome(SIDEBAR_GROUPS, everything))).not.toContain("Dashboard");
+    });
+
+    it("shows Dashboard when the home page is the greeting page, first in the menu", () => {
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([]), "dashboard"))).toEqual(["Dashboard"]);
     });
 });
 
