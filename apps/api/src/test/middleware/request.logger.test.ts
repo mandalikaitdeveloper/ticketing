@@ -9,6 +9,9 @@ const app = new Hono();
 app.use("*", requestLogger);
 app.post("/refused", (c) => c.json({ status: "error" }, 422));
 app.post("/too-large", (c) => c.json({ status: "error" }, 413));
+app.get("/api/auth/sso/callback", (c) => c.json({ status: "error" }, 401));
+app.get("/api/auth/sso/callback-ok", (c) => c.json({ status: "success" }, 200));
+app.get("/api/auth/sso/callback-validated", validate("query", z.object({ code: z.string(), state: z.string(), session_state: z.string(), iss: z.string() })), (c) => c.json({ status: "success" }, 200));
 app.post("/valid", validate("json", z.object({ name: z.string() })), (c) => c.json({ status: "success" }, 200));
 
 const warn = spyOn(logger, "warn");
@@ -50,5 +53,30 @@ describe("requestLogger — request body (N6)", () => {
         await post("/valid", JSON.stringify({ name: "a", extra: 1 }));
 
         expect(metaOf(http)?.body).toEqual({ name: "a" });
+    });
+});
+
+describe("requestLogger — SSO callback query (C3, AC6)", () => {
+    const QUERY = "code=abc&state=xyz&session_state=s1&iss=https://erp";
+    const lineOf = (spy: typeof warn) => JSON.stringify((spy.mock.calls as unknown[][])[0]);
+
+    test.each([
+        ["a refused callback", "/api/auth/sso/callback", () => warn],
+        ["an accepted callback", "/api/auth/sso/callback-ok", () => http],
+        ["a validated callback", "/api/auth/sso/callback-validated", () => http],
+    ])("%s logs no code, state, or session_state value", async (_label, path, spy) => {
+        const res = await app.request(`${path}?${QUERY}`);
+
+        const line = lineOf(spy() as typeof warn);
+        for (const secret of ["abc", "xyz", "s1"]) expect(line).not.toContain(secret);
+        expect(line).toContain(path);
+        expect(line).toContain(String(res.status));
+        expect(metaOf(spy() as typeof warn)?.query).toEqual({ code: "[REDACTED]", state: "[REDACTED]", session_state: "[REDACTED]", iss: "https://erp" });
+    });
+
+    test("keeps the other query values", async () => {
+        await app.request("/api/auth/sso/callback?page=2");
+
+        expect(metaOf(warn)?.query).toEqual({ page: "2" });
     });
 });
