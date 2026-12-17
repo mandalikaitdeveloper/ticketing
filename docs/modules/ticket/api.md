@@ -63,6 +63,7 @@ The route file mounts `/categories` before `/:number`. The `:number` param is a 
 | `POST /tickets/:number/cancel` | `version` | the detail of the ticket |
 
 - Every request schema is strict. A key that the schema does not name gives 422 (BR5, BR28, AB1). `version` and `idempotency_key` are required where the table names them (BR23, BR26).
+- A NUL byte (U+0000) in `title`, `description`, a reply `body`, or a `reason` gives 422 on that field, never 500 (`noNul`, [CONVENTIONS](../../../apps/api/docs/CONVENTIONS.md)).
 - Every answer is a DTO mapped from rows (H04). It never names `idempotency_key`, `request_hash`, `requester_id`, `category_id` of the row, or `sub`.
 - `priority` and `target_at` are always null in S2 (BR17). S5 fills them without a contract change.
 - The detail and the create answer share one schema. The create answer adds `replayed`.

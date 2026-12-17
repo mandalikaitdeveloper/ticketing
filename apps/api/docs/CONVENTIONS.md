@@ -77,6 +77,17 @@ Kolom yang boleh di-sort di-whitelist via `z.enum` di schema — tidak menerima 
 
 ---
 
+## Typed text and the NUL byte
+
+Postgres refuses a NUL byte (U+0000) in a text column. Without a check the write gives 500.
+
+- Every free-text field of a request body and every text path param carries `.check(noNul("<label>"))` from `@ticketing/shared/lib/text`. A NUL gives 422 `VALIDATION_ERROR` on that field, with the message "`<label>` tidak boleh memuat karakter NUL."
+- A one-line name (category, holiday) uses `noControlCharacters("<label>")`. It refuses every control character, so no newline can forge a line in the activity log.
+- A query param needs no check. The `sanitizer` middleware refuses a NUL there with 400 `INVALID_INPUT`.
+- Tests: `apps/api/src/test/ticket/ticket.text-nul.route.test.ts` (one case per field) and `packages/shared/src/lib/text.test.ts`.
+
+---
+
 ## `null` vs Field Absent vs Empty String
 
 | Value | Makna |

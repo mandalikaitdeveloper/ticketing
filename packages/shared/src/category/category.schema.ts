@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { noControlCharacters } from "../lib/text.js";
+
 const rejectUnknownField = (issue: { code: string }): string | undefined =>
   issue.code === "unrecognized_keys" ? "Field tidak dikenal" : undefined;
 
@@ -13,7 +15,8 @@ const NameSchema = z
   .string({ message: "Nama Kategori wajib diisi." })
   .trim()
   .min(1, "Nama Kategori wajib diisi.")
-  .max(CATEGORY_NAME_MAX, `Nama Kategori paling banyak ${CATEGORY_NAME_MAX} karakter.`);
+  .max(CATEGORY_NAME_MAX, `Nama Kategori paling banyak ${CATEGORY_NAME_MAX} karakter.`)
+  .check(noControlCharacters("Nama Kategori"));
 
 const SortOrderSchema = z
   .number({ message: `Isi Urutan antara ${CATEGORY_SORT_ORDER_MIN} dan ${CATEGORY_SORT_ORDER_MAX}.` })
