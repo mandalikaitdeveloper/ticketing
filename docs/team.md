@@ -23,10 +23,10 @@ the plans already written.
 | `SA` | System Analyst | Mikael, Kujangga | mikaeladityan.99@gmail.com, kujanggumelar@gmail.com, 77563399+kujangga@users.noreply.github.com | mikaeladityan, kujangga |
 | `ARC` | System Architect | Mikael | mikaeladityan.99@gmail.com | mikaeladityan |
 | `BE` | Backend developer | Mikael | mikaeladityan.99@gmail.com | mikaeladityan |
-| `FE` | Frontend developer | Kujangga | kujanggumelar@gmail.com, 77563399+kujangga@users.noreply.github.com | kujangga |
+| `FE` | Frontend developer | Mikael, Kujangga | mikaeladityan.99@gmail.com, kujanggumelar@gmail.com, 77563399+kujangga@users.noreply.github.com | mikaeladityan, kujangga |
 | `QA` | QA Security | Ragel Listiyono | 143491291+ragellistiyono@users.noreply.github.com | ragellistiyono |
 
-- Mikael is the project lead and holds `SA`, `ARC`, and `BE`.
+- Mikael is the project lead and holds `SA`, `ARC`, `BE`, and `FE`.
 - Kujangga holds `SA` and `FE`.
 - Ragel Listiyono holds `QA`.
 - The identities come from `ERP-FLAMBOYAN/docs/team.md` (2026-12-16). Each holder sets
