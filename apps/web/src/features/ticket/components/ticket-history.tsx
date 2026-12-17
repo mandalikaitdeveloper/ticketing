@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isAuthError, outOfRangePage } from "@/lib/list-page";
-import { ParseDate } from "@/lib/utils";
+import { ParseDate, ParseDateSeconds } from "@/lib/utils";
 import { TICKET_CHANGE_LABELS, TICKET_PRIORITY_LABELS, TICKET_STATUS_LABELS, TICKET_TYPE_LABELS } from "../ticket.labels";
 import { useTicketChanges } from "../use.ticket";
 
@@ -38,15 +38,35 @@ function valueLabel(field: keyof typeof fields, value: unknown): string {
     return typeof value === "string" ? value : "–";
 }
 
+const isMoment = (value: unknown): value is string => typeof value === "string" && !Number.isNaN(Date.parse(value));
+
+/**
+ * The two texts of one changed field, or null when nothing changed. The API compares a target by the millisecond and
+ * the screen shows the minute, so two targets inside one minute would read "10.00 → 10.00": show the seconds then
+ * (QA r2). The same instant on both sides is no change: hide the line.
+ */
+function fieldTexts(field: keyof typeof fields, before: unknown, after: unknown): [string, string] | null {
+    if (field === "target_at" && isMoment(before) && isMoment(after)) {
+        if (Date.parse(before) === Date.parse(after)) return null;
+        if (ParseDate(before) === ParseDate(after)) return [ParseDateSeconds(before), ParseDateSeconds(after)];
+    }
+    return [valueLabel(field, before), valueLabel(field, after)];
+}
+
 function ChangedFields({ change }: { change: ResponseTicketChangeDTO }) {
     if (!displayedChanges.has(change.type)) return null;
-    const fieldsShown = (Object.keys(fields) as (keyof typeof fields)[]).filter((field) => Object.hasOwn(change.after, field));
+    const lines = (Object.keys(fields) as (keyof typeof fields)[])
+        .filter((field) => Object.hasOwn(change.after, field))
+        .flatMap((field) => {
+            const texts = fieldTexts(field, change.before?.[field], change.after[field]);
+            return texts ? [{ field, texts }] : [];
+        });
     return (
         <ul className="mt-1 space-y-1 text-xs text-muted-foreground">
-            {fieldsShown.map((field) => (
+            {lines.map(({ field, texts }) => (
                 <li key={field} className="whitespace-normal break-words">
                     <span className="font-medium">{fields[field]} </span>
-                    <span>{valueLabel(field, change.before?.[field])} → {valueLabel(field, change.after[field])}</span>
+                    <span>{texts[0]} → {texts[1]}</span>
                 </li>
             ))}
         </ul>

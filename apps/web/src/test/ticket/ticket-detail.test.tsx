@@ -90,6 +90,49 @@ describe("ticket detail", () => {
         expect(screen.queryByRole("button", { name: "Ubah" })).toBeNull();
     });
 
+    // QA r2: the API compares the target by the millisecond, the screen shows the minute. A change inside one minute
+    // read "Target 16 Des 2026, 10.00 → 16 Des 2026, 10.00".
+    describe("history rows of a target change", () => {
+        const row = (before: Record<string, unknown>, after: Record<string, unknown>) => ({
+            items: [{ type: "reprioritized" as const, version: 3, created_at: createdAt, actor: { name: "Dimas" }, before, after }],
+            total: 1, page: 1, take: 20, query: { page: 1, take: 20 },
+        });
+
+        it("shows the seconds when the two targets differ inside one minute", async () => {
+            vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: [] }));
+            vi.mocked(service.changes).mockResolvedValueOnce(row(
+                { priority: "low", target_at: "2026-12-16T03:00:10.000Z" },
+                { priority: "high", target_at: "2026-12-16T03:00:40.000Z" },
+            ));
+            setup();
+            expect(await screen.findByText(/10\.00\.10 → .*10\.00\.40/)).toBeTruthy();
+        });
+
+        it("hides a target line whose two values are the same instant", async () => {
+            vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: [] }));
+            vi.mocked(service.changes).mockResolvedValueOnce(row(
+                { priority: "low", target_at: "2026-12-16T03:00:00.000Z" },
+                { priority: "high", target_at: "2026-12-16T03:00:00.000Z" },
+            ));
+            setup();
+            expect(await screen.findByText("Rendah → Tinggi")).toBeTruthy();
+            // The key facts of the page also have a "Target" label: look in the history section only.
+            const history = screen.getByRole("heading", { name: "Riwayat" }).closest("section") as HTMLElement;
+            expect(within(history).queryByText(/^Target/)).toBeNull();
+        });
+
+        it("keeps the minute format when the targets differ by a minute or more", async () => {
+            vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: [] }));
+            vi.mocked(service.changes).mockResolvedValueOnce(row(
+                { priority: "low", target_at: "2026-12-16T03:00:00.000Z" },
+                { priority: "high", target_at: "2026-12-17T03:00:00.000Z" },
+            ));
+            setup();
+            const line = await screen.findByText(/16 Des 2026.* → .*17 Des 2026/);
+            expect(line.textContent).not.toMatch(/\d{2}\.\d{2}\.\d{2}/);
+        });
+    });
+
     it("shows history and fallback values and honors the server action list", async () => {
         vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: [] }));
         setup();
