@@ -224,7 +224,7 @@ Diff read: `git diff 35e68c2..67e3659` (214 files; 54 production source files, t
 
 QA's own security read found one medium: Q2 (a person without a key stays assignable and stays a notification recipient). It is a directory integrity gap, not an access gap: the same person cannot call a guarded route.
 
-CODE review (another model family): `codex:gpt-6-luna`. Track reviews: be r1 (REVISE, 1 medium fixed) and r2 (APPROVED) at `fd90aa5`; fe r1 (APPROVED, 1 low fixed) and r2 (APPROVED) at `8d96224`. The ledger has no CODE review of the integrated branch. The QA final review round (stage CODE on `<base>..HEAD`) is that review: record `docs/reviews/2026-12-17-rbac-per-action-keys-qa-final-r1.md` (see below).
+CODE review (another model family): `codex:gpt-6-luna`. Track reviews: be r1 (REVISE, 1 medium fixed) and r2 (APPROVED) at `fd90aa5`; fe r1 (APPROVED, 1 low fixed) and r2 (APPROVED) at `8d96224`. The ledger has no CODE review of the integrated branch. The QA final review round (stage CODE on `<base>..HEAD`) is that review. Round 1 (`docs/reviews/2026-12-17-rbac-per-action-keys-qa-final-r1.md`, `codex:gpt-6-luna`, medium) answered BLOCKED: the spec named "file-view tools" and Codex has a shell only. Round 2 (`docs/reviews/2026-12-17-rbac-per-action-keys-qa-final-r2.md`) answered REVISE at `f51e0dc`: it confirms Q2 as medium, repeats Q1 and Q3 to Q6 as low, and adds no finding. The reviewer read only part of the 3513-line production diff. The approval round on the final commit after the Q2 fix must split the diff into slices of at most 10 files. Ledger rows: `qa black box + white box`, `self-review QA`, `review-QA-final r1`, `review-QA-final r2`, `qa checkpoint`.
 
 ## Findings
 
