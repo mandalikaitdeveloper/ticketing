@@ -65,8 +65,8 @@ async function insertAttachment(ticket: number, values: AttachmentValues = {}): 
     const name = "name" in values ? values.name : "foto.png";
     const deleted = values.deleted ?? false;
     const { rows } = await client.query<{ id: string }>(
-        `INSERT INTO ticket_attachments (id, ticket_number, reply_id, position, object_key, kind, original_name, size_bytes, created_at, deleted_at)
-         VALUES ($1, $2, $3, $4, $5, 'png', $6, $7, ${NOW}, ${deleted ? NOW : "NULL"}) RETURNING id`,
+        `INSERT INTO ticket_attachments (id, ticket_number, reply_id, position, object_key, kind, original_name, size_bytes, uploader_id, created_at, deleted_at)
+         VALUES ($1, $2, $3, $4, $5, 'png', $6, $7, (SELECT requester_id FROM tickets WHERE number = $2), ${NOW}, ${deleted ? NOW : "NULL"}) RETURNING id`,
         [
             crypto.randomUUID(), ticket, values.reply ?? null, values.position ?? 1,
             values.key ?? `ticket-attachments/${crypto.randomUUID()}.png`, name, values.size ?? 1024,

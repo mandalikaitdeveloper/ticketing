@@ -11,7 +11,7 @@ import {
     assignTicket, changeTicketPriority, getTicket, reassignTicket, suggestTarget,
 } from "../../modules/application/ticket/ticket.service.js";
 import { runTicketWaiting } from "../../modules/application/ticket/work/jobs/ticket-waiting.service.js";
-import { closeTicket, closeWithoutResponse, requestInfo, resolveTicket, type WorkSession } from "../../modules/application/ticket/work/work.service.js";
+import { closeTicket, closeWithoutResponse, requestInfo, resolveTicket, startTicket, type WorkSession } from "../../modules/application/ticket/work/work.service.js";
 import { createSessionToken } from "../helpers/session.js";
 import { insertCalendarTicket } from "../it-calendar/it-calendar.fixture.js";
 import { cleanupTickets, createPerson, insertTicket, seedCategory, type TestPerson } from "./ticket.fixture.js";
@@ -282,7 +282,7 @@ suite("the summary, dashboard, and calendar routes read the business clock (C1, 
             number: BASE_NUMBER + 23, status: "resolved", assignee_id: s1.person.id, priority: "high",
             resolved_at: resolvedAt, close_allowed_at: new Date(resolvedAt.getTime() + 5 * DAY),
         });
-        // History rows take the real clock by default (ADR 0021), so the `assigned` row gets an explicit time.
+        // This row is written by hand, so it gets an explicit time.
         await prisma.ticketChange.create({
             data: { ticket_number: ticket.number, type: "assigned", version: 2, actor_id: a1.person.id, after: {}, created_at: new Date(resolvedAt.getTime() - 3 * 3_600_000) },
         });
@@ -314,5 +314,77 @@ suite("the summary, dashboard, and calendar routes read the business clock (C1, 
 
         const entry = (data["entries"] as Array<{ detail: { number: number; is_overdue: boolean } | null }>).find((item) => item.detail?.number === ticket.number);
         expect(entry?.detail?.is_overdue).toBe(true);
+    });
+});
+
+// AC37 (BR25): a history row takes the business clock, so the readers of S7 and S12 never mix two clocks.
+suite("history rows read the business clock (AC37, BR25)", () => {
+    const P = PERMISSIONS.ticketing;
+    const get = async (path: string) => {
+        const { accessToken } = await createSessionToken({ sub: a1.sub, email: a1.person.email, permissions: [P.roleItAdmin] });
+        const res = await app.request(path, { headers: { Authorization: `Bearer ${accessToken}` } });
+        expect(res.status).toBe(200);
+        return (await res.json()).data as Record<string, unknown>;
+    };
+    const rowTime = async (number: number, type: "assigned" | "started") =>
+        (await prisma.ticketChange.findFirstOrThrow({ where: { ticket_number: number, type } })).created_at.getTime();
+    // The ticket goes through the services, with no `now` and no clock mock: new, assigned, started.
+    const assignedAndStarted = async (number: number) => {
+        const ticket = await insertTicket(rina, category, { number, status: "new" });
+        await assignTicket(a1.sub, ticket.number, { assignee_id: s1.person.id, priority: "high", target_at: new Date(testTime() + 3 * DAY), version: 1 });
+        await startTicket(s1.sub, ticket.number, { version: 2 }, STAFF);
+        return ticket;
+    };
+
+    test("the `assigned` and `started` rows carry the test time", async () => {
+        const ticket = await assignedAndStarted(BASE_NUMBER + 31);
+
+        expect(Math.abs((await rowTime(ticket.number, "assigned")) - testTime())).toBeLessThan(120_000);
+        expect(Math.abs((await rowTime(ticket.number, "started")) - testTime())).toBeLessThan(120_000);
+    });
+
+    test("the first-response card measures the wait on one clock", async () => {
+        const ticket = await assignedAndStarted(BASE_NUMBER + 32);
+        await requestInfo(s1.sub, ticket.number, input(3), [], STAFF);
+
+        const data = await get("/api/app/tickets/dashboard/first-response");
+
+        // The `assigned` row and `first_responded_at` both lie at the test time. With two clocks the answer is about 576 000 minutes.
+        expect(data["ticket_count"]).toBe(1);
+        expect(data["average_minutes"] as number).toBeLessThan(5);
+    });
+
+    test("a calendar bar starts on the day of the test time", async () => {
+        const ticket = await insertTicket(rina, category, { number: BASE_NUMBER + 33, status: "new" });
+        await assignTicket(a1.sub, ticket.number, { assignee_id: s1.person.id, priority: "high", target_at: new Date(testTime() + 3 * DAY), version: 1 });
+        const day = jakartaToday(new Date(testTime()));
+
+        const data = await get(`/api/app/it-calendar/entries?from=${addCalendarDays(day, -5)}&to=${addCalendarDays(day, 5)}`);
+
+        const entry = (data["entries"] as Array<{ start_date: string; detail: { number: number } | null }>).find((item) => item.detail?.number === ticket.number);
+        expect(entry?.start_date).toBe(day);
+    });
+
+    // N4: a row written on the real clock before the test time stays valid for the readers. It is old, not wrong.
+    test("N4: an old `assigned` row on the real clock gives a valid card result and a valid bar", async () => {
+        const first = new Date(testTime() - 3_600_000);
+        const ticket = await insertTicket(rina, category, {
+            number: BASE_NUMBER + 34, status: "resolved", assignee_id: s1.person.id, priority: "high", first_responded_at: first,
+            resolved_at: first, close_allowed_at: new Date(testTime() + 5 * DAY),
+        });
+        // Default `created_at`: the real clock, 400 days before the test time.
+        await prisma.ticketChange.create({ data: { ticket_number: ticket.number, type: "assigned", version: 2, actor_id: a1.person.id, after: {} } });
+        const day = jakartaToday(new Date(testTime()));
+
+        const card = await get("/api/app/tickets/dashboard/first-response");
+        const calendar = await get(`/api/app/it-calendar/entries?from=${addCalendarDays(day, -5)}&to=${addCalendarDays(day, 5)}`);
+
+        expect(card["ticket_count"]).toBe(1);
+        expect(card["average_minutes"] as number).toBeGreaterThanOrEqual(0);
+        expect(Number.isFinite(card["average_minutes"])).toBe(true);
+        const entry = (calendar["entries"] as Array<{ start_date: string; end_date: string; detail: { number: number } | null }>).find((item) => item.detail?.number === ticket.number);
+        expect(entry).toBeDefined();
+        expect(entry!.start_date <= entry!.end_date).toBe(true);
+        expect(entry!.end_date >= addCalendarDays(day, -5)).toBe(true);
     });
 });

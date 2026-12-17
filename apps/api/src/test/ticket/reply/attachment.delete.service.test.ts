@@ -150,6 +150,18 @@ describe("deleteAttachment: access (AC63, AB20, AB22, AB26)", () => {
         expect(fake.deletes).toEqual([]);
     });
 
+    test("AC68: the stored uploader decides, a file of another uploader gives the 404 of a missing file", async () => {
+        const ticket = await insertTicket(rina, category, { version: 3 });
+        const file = await insertAttachment(ticket, { uploaderId: dani.person.id });
+        putObject(file.object_key);
+
+        const failure = await refused(deleteAttachment(rina.sub, ticket.number, file.id, { version: 3 }));
+
+        expect(failure).toMatchObject({ statusCode: 404, code: "ATTACHMENT_NOT_FOUND" });
+        expect(await versionOf(ticket.number)).toBe(3);
+        expect(fake.deletes).toEqual([]);
+    });
+
     test("AB20: another Requester gets 404 on my file, also with a real file id", async () => {
         const { ticket, replyFile, createFile } = await setup();
 

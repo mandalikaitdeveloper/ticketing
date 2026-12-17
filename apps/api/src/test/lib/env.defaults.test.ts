@@ -61,6 +61,28 @@ describe("env defaults", () => {
         expect(err).toContain("REDIS_DB");
     });
 
+    test("AC7: the start fails without NODE_ENV and names it (no default, auth BR11)", async () => {
+        const script = `await import(${JSON.stringify(envModule)}); console.log("started");`;
+        const { NODE_ENV: _omitted, ...withoutNodeEnv } = BASE_ENV;
+        // The two values below have only a `devDefault`. They stay set, so the only missing value is NODE_ENV.
+        const others = { DEPLOYMENT_STAGE: "local", ERP_OIDC_CLIENT_SECRET: "dummy-secret", REDIS_DB: "3" };
+
+        const { code, out, err } = await runChild(script, { ...withoutNodeEnv, ...others });
+
+        expect(code).not.toBe(0);
+        expect(out).not.toBe("started");
+        expect(err).toContain("NODE_ENV");
+    });
+
+    test("AC7: the start works with NODE_ENV=development", async () => {
+        const script = `const { env } = await import(${JSON.stringify(envModule)}); console.log(env.NODE_ENV);`;
+
+        const { code, out } = await runChild(script, { ...BASE_ENV, NODE_ENV: "development", REDIS_DB: "3" });
+
+        expect(code).toBe(0);
+        expect(out).toBe("development");
+    });
+
     for (const value of ["", "-1", "1.5", "0 # comment"]) {
         test(`the start fails for REDIS_DB=${JSON.stringify(value)}`, async () => {
             const script = `await import(${JSON.stringify(envModule)}); console.log("started");`;

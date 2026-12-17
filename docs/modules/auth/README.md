@@ -57,6 +57,7 @@ The plan IDs are the source; this table keeps the rules of this module.
 | BR8 | Every SSO login writes `LOGIN`; every logout by the user (Keluar) or by ERP (back-channel) writes `LOGOUT`. A session that ends by refresh-token reuse or by its 12 h limit writes no row (no actor action) | plan BR6; QA Q2 | service | implemented |
 | BR9 | Session rows are deleted 30 days after the session ends or expires | UU 27/2022; ADR 0007 | job | implemented |
 | BR10 | The request log never holds the SSO protocol values of a callback (`code`, `state`, `session_state`). The log line keeps the path and the status, and shows each such value as `[REDACTED]` | FRM-IT-03 §XV "Log tidak memuat cookie, data SSO"; audit C3 (2026-12-17) | request logger | implemented |
+| BR11 | The API and the worker refuse to start when `NODE_ENV` is not set. No default exists, so a server never runs as `development` by mistake. `development` turns off the origin guard and accepts any CORS origin with credentials | OWASP CSRF Prevention Cheat Sheet (Origin check); ASVS 5.0 V3.5; `docs/prd/frm-it-03-rev01.md` section 2 item 7 (user, 2026-12-17) | config | implemented |
 
 ## Acceptance criteria
 
@@ -78,6 +79,7 @@ The plan ACs are the source. Screen per AC:
 | AC2 | BR8 | Given a successful callback for `dev@erp`, when the session starts, then one `LoggingActivity` row `LOGIN` for `dev@erp` exists | – | route test |
 | AC3 | BR9 | Given a session ended 31 days ago and one ended 29 days ago, when the cleanup job runs, then only the first is deleted | – | job test |
 | AC6 | BR10 | Given a callback `GET /api/auth/sso/callback?code=abc&state=xyz&session_state=s1&iss=https://erp`, when the request log line is written, then it holds no `abc`, `xyz`, or `s1`, and it holds the path and the status | – | middleware test |
+| AC7 | BR11 | Given `NODE_ENV` is not set, when the env module loads, then it throws an error that names `NODE_ENV`. Given `NODE_ENV=production`, then the origin guard refuses a refresh from an origin outside `CORS_ORIGINS` with 403 | – | config test + route test |
 
 ## Abuse cases
 
