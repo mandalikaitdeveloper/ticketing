@@ -49,10 +49,11 @@ describe("suggestTarget: the default hours and the working-time function", () =>
         expect(result).toEqual({ priority: "medium", hours: 24, suggested_at: null });
     });
 
-    test("AC23: Friday 10.00 with medium and low both give Monday 10.00", async () => {
+    test("AC23: Friday 10.00 with medium and low both give Monday 10.00, and high gives Friday 18.00", async () => {
         const ticket = await insertTicket(rina, category);
         const now = wib("2027-01-15T10:00:00");
 
+        expect((await suggestTarget(admin.sub, ticket.number, { priority: "high" }, now)).suggested_at).toEqual(wib("2027-01-15T18:00:00"));
         expect((await suggestTarget(admin.sub, ticket.number, { priority: "medium" }, now)).suggested_at).toEqual(wib("2027-01-18T10:00:00"));
         expect((await suggestTarget(admin.sub, ticket.number, { priority: "low" }, now)).suggested_at).toEqual(wib("2027-01-18T10:00:00"));
     });
