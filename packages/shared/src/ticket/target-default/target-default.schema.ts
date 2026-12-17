@@ -1,7 +1,5 @@
 import { z } from "zod";
-
-const rejectUnknownField = (issue: { code: string }): string | undefined =>
-  issue.code === "unrecognized_keys" ? "Field tidak dikenal" : undefined;
+import { rejectUnknownField } from "../../lib/list-query.js";
 
 // Whole hours from 1 to 720 (A12). The database CHECK ticket_target_defaults_hours_range holds the same range.
 export const TARGET_DEFAULT_MIN_HOURS = 1;

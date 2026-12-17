@@ -28,7 +28,7 @@ const refusedOn = async (res: Response, field: string) => {
     expect(res.status).toBe(422);
     expect(body.code).toBe("VALIDATION_ERROR");
     const issue = body.details?.find((item) => item.path[0] === field);
-    expect(issue?.message).toMatch(/karakter NUL/);
+    expect(issue?.message).toMatch(/karakter kontrol/);
 };
 
 beforeAll(async () => {

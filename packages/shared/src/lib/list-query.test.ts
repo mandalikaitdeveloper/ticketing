@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import { numberInput, rejectUnknownKey } from "./list-query.ts";
+import { numberInput, queryPage, queryTake, rejectUnknownField, rejectUnknownKey } from "./list-query.ts";
 
 const messageOf = (result: { success: boolean; error?: { issues: Array<{ message: string }> } }) =>
   result.error?.issues.map((i) => i.message).join("|") ?? "";
@@ -43,13 +43,44 @@ describe("rejectUnknownKey", () => {
     expect(messageOf(result)).toBe("Parameter tidak dikenal");
   });
 
+  test("maps a whole input of the wrong type to the Indonesian message", () => {
+    expect(rejectUnknownKey({ code: "invalid_type" })).toBe("Parameter tidak valid");
+    expect(messageOf(strict.safeParse("text"))).toBe("Parameter tidak valid");
+  });
+
   test("returns undefined for every other issue code", () => {
-    expect(rejectUnknownKey({ code: "invalid_type" })).toBeUndefined();
     expect(rejectUnknownKey({ code: "custom" })).toBeUndefined();
     expect(rejectUnknownKey({ code: "unrecognized_keys" })).toBe("Parameter tidak dikenal");
   });
 
-  test("leaves the default message for a wrong value type", () => {
+  test("leaves the message of a field to the field", () => {
     expect(messageOf(strict.safeParse({ page: "x" }))).not.toBe("Parameter tidak dikenal");
+    expect(messageOf(strict.safeParse({ page: "x" }))).not.toBe("Parameter tidak valid");
+  });
+});
+
+describe("rejectUnknownField", () => {
+  const strict = z.strictObject({ name: z.string() }, { error: rejectUnknownField });
+
+  test("maps an unknown key and a body of the wrong type", () => {
+    expect(messageOf(strict.safeParse({ name: "a", trash: 1 }))).toBe("Field tidak dikenal");
+    expect(messageOf(strict.safeParse(null))).toBe("Isi permintaan tidak valid");
+    expect(messageOf(strict.safeParse([]))).toBe("Isi permintaan tidak valid");
+  });
+});
+
+describe("queryPage and queryTake", () => {
+  const schema = z.object({ page: queryPage, take: queryTake(50) });
+
+  test("accept numeric strings", () => {
+    expect(schema.parse({ page: "2", take: "50" })).toEqual({ page: 2, take: 50 });
+  });
+
+  test("name the field in every message", () => {
+    expect(messageOf(schema.safeParse({ page: "0", take: "10" }))).toBe("Halaman minimal 1");
+    expect(messageOf(schema.safeParse({ page: "1.5", take: "10" }))).toBe("Halaman harus bilangan bulat");
+    expect(messageOf(schema.safeParse({ page: "abc", take: "10" }))).toBe("Harus berupa angka");
+    expect(messageOf(schema.safeParse({ page: "1", take: "0" }))).toBe("Jumlah data minimal 1");
+    expect(messageOf(schema.safeParse({ page: "1", take: "51" }))).toBe("Jumlah data maksimal 50");
   });
 });

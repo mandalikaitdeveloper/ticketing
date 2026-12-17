@@ -77,14 +77,39 @@ Kolom yang boleh di-sort di-whitelist via `z.enum` di schema — tidak menerima 
 
 ---
 
-## Typed text and the NUL byte
+## Typed text and control characters
 
-Postgres refuses a NUL byte (U+0000) in a text column. Without a check the write gives 500.
+Postgres refuses a NUL byte (U+0000) in a text column. Without a check the write gives 500. Other control characters forge a log line, hide text, or reverse the display order.
 
-- Every free-text field of a request body and every text path param carries `.check(noNul("<label>"))` from `@ticketing/shared/lib/text`. A NUL gives 422 `VALIDATION_ERROR` on that field, with the message "`<label>` tidak boleh memuat karakter NUL."
-- A one-line name (category, holiday) uses `noControlCharacters("<label>")`. It refuses every control character, so no newline can forge a line in the activity log.
+The forbidden set has one definition, in `packages/shared/src/lib/text.ts`:
+
+- C0 controls U+0000 to U+001F, DEL U+007F, and C1 controls U+0080 to U+009F;
+- bidi controls U+200E, U+200F, U+202A to U+202E, and U+2066 to U+2069.
+
+Rules:
+
+- Every free-text field of a request body and every text path param carries one check from `@ticketing/shared/lib/text`. A forbidden character gives 422 `VALIDATION_ERROR` on that field.
+- A one-line field (an `<input>`: ticket title, department name and slug, category and holiday name, integration client name and domain, key label) uses `noControlCharacters("<label>")`. The message is "`<label>` tidak boleh memuat karakter kontrol."
+- A multi-line field (a `<textarea>`: ticket description, reply body, reject and close reason, integration client description) uses `noControlCharactersMultiline("<label>")`. It allows tab, LF, and CR. The message is "`<label>` tidak boleh memuat karakter kontrol selain baris baru dan tab."
+- The check runs after `.trim()`. A newline or tab at the edge of a one-line value is trimmed, not refused.
+- U+0085 draws nothing, so a stored U+0085 looks like a stripped character. No request schema strips it: a request schema now refuses it. Only the ID token display claims are stripped.
+- The ID token display claims (`name`, `erp_division`, `erp_position`) lose the whole set through `stripControlCharacters` (auth BR13).
 - A query param needs no check. The `sanitizer` middleware refuses a NUL there with 400 `INVALID_INPUT`.
-- Tests: `apps/api/src/test/ticket/ticket.text-nul.route.test.ts` (one case per field) and `packages/shared/src/lib/text.test.ts`.
+- Tests: `apps/api/src/test/ticket/ticket.text-nul.route.test.ts`, `ticket.text-control.route.test.ts`, and `packages/shared/src/lib/text.test.ts`.
+
+## Validation messages
+
+No Zod default (English) message may reach a user. Each request, query, and param schema in `@ticketing/shared` gives an Indonesian message. This holds for every failure of every field.
+
+- A required typed field that is missing, empty, or of the wrong type gives "`<Field>` wajib diisi".
+- A required pick that is empty gives "`<Field>` wajib dipilih". A malformed value of a pick gives "`<Field>` tidak valid".
+- A choice from a list uses `zChoice(values, label)` from `enums.ts`. It gives "wajib dipilih" for an empty value. It gives "tidak valid" for a value outside the list.
+- A list query takes `queryPage`, `queryTake(max)`, and `querySearch` from `lib/list-query.ts`.
+- A body schema takes `rejectUnknownField` as its object error. A query or param schema takes `rejectUnknownKey`. Both map an unknown key and an input of the wrong root type.
+- The label is the name the user sees on the screen. A schema that several endpoints share builds its messages from a label.
+- Example: `ticketTextRequest(label)` builds the messages with "Isi balasan", "Pertanyaan", "Solusi", or "Penjelasan".
+- Guard: `packages/shared/src/test/request-messages.test.ts` sends bad input to every request schema. It fails on a Zod default message.
+- The guard covers a new schema when its export name starts with `Request`, `Query`, or `Param`.
 
 ---
 
