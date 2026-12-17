@@ -4,7 +4,8 @@ import { corsConfig } from '../config/env.js';
 import { ForbiddenError } from '../lib/errors.js';
 
 export const originGuard: MiddlewareHandler = async (c, next) => {
-  if (env.isDevelopment || process.env.NODE_ENV === 'test') {
+  // Only the two known local modes skip the guard. Any other value enforces it (fail closed); env.ts refuses a missing NODE_ENV.
+  if (env.NODE_ENV === 'development' || env.NODE_ENV === 'test') {
     await next();
     return;
   }
