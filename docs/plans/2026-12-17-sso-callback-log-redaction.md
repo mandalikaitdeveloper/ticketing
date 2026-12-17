@@ -60,6 +60,10 @@ Format: `docs/ai-development-flow.md` §7.
 | security | T1–T3 | claude:claude-sonnet-5-5 | bb5784e | `bun run check:security -- --base a781edf --head HEAD` | 0 | PASS (10 changed files, 1 security scope); `docs/reviews/2026-12-17-sso-callback-log-redaction-security.md` |
 | review-CODE r1 | T1–T3 | codex:gpt-6-luna medium | f19bfd4 | `codex exec -s read-only` | 0 | BLOCKED (unread) |
 | review-CODE r2 | T1–T3 | codex:gpt-6-luna medium | f19bfd4 | `codex exec -s read-only` | 0 | APPROVED, 0 findings |
+| RED (self-check F1) | T1 | claude:claude-sonnet-5-5 | f4b267f | `bun run --cwd apps/api test src/test/app/log-redaction.test.ts` | 1 | 6 fail, 6 pass (`;` pairs, bracket keys) |
+| fix (self-check F1) | T1 | claude:claude-sonnet-5-5 | f4b267f → 7ffa002 | same file plus `request.logger.test.ts` | 0 | 22 pass, 0 fail |
+| verify (delta) | T1 | claude:claude-sonnet-5-5 | 7ffa002 | `bun run --cwd apps/api gate`; affected tests (`src/test/app`, `middleware`, `lib/document-file`, `ticket/reply`) | 0; 0 | conventions, arch, `tsc` clean; 369 pass, 0 fail |
+| review-CODE r3 (delta) | T1 | codex:gpt-6-luna medium | 7ffa002 | `codex exec -s read-only` | 0 | APPROVED, 0 findings; self-check F1 accepted and fixed, F2 rejected with evidence (`…-code-branch-r3.md`) |
 
 ## Record
 
@@ -69,7 +73,7 @@ Fix: `redactQueryInLine` and a case-insensitive `isRedactedQueryKey` in `middlew
 Test: `test/app/log-redaction.test.ts` (new, whole app, spies on every logger level), `test/middleware/request.logger.test.ts`, `test/lib/document-file.test.ts`, `test/ticket/reply/reply.post.service.test.ts` — 13 failed before (`/tmp/frm-wave1/log/red.txt`), 113 pass after (`/tmp/frm-wave1/log/green.txt`).
 Verification: the four files above, exit 0; `bun run check:security` PASS (10 changed files, 1 security scope). The full gate follows in `branch-finish` §2.
 Security: none of high or medium; low F1 accepted (other query values stay readable by design) — `docs/reviews/2026-12-17-sso-callback-log-redaction-security.md`.
-Review: codex:gpt-6-luna medium, APPROVED, 0 findings (`docs/reviews/2026-12-17-sso-callback-log-redaction-code-branch-r2.md`). Round 1 returned BLOCKED (unread; the reviewer ran `pwd` only; `…-r1.md`); the user chose a rerun with a fixed spec.
+Review: codex:gpt-6-luna medium, APPROVED, 0 findings (`docs/reviews/2026-12-17-sso-callback-log-redaction-code-branch-r2.md`). Round 1 returned BLOCKED (unread; the reviewer ran `pwd` only; `…-r1.md`); the user chose a rerun with a fixed spec. Round 3 (delta `7ffa002`, after the orchestrator's self-check F1 fix): APPROVED, 0 findings (`…-code-branch-r3.md`); F2 of the self-check rejected with evidence there.
 Related risks: Q4, Q5, Q6 of the QA report stay open (other tracks). A query value under a key other than the three SSO keys stays readable in the log by design (BR10).
 
 QA report: n/a — the QA holder (Ragel) re-tests BB30, BB36, BB37, WB13, WB15 after the merge; QA is out of scope of this track.
