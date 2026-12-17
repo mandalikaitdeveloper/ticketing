@@ -13,7 +13,7 @@ import { isAuthError } from "@/lib/list-page";
 import { STICKY_PAGE_HEADER } from "@/lib/page-sticky";
 import { cn, ParseDate } from "@/lib/utils";
 import { PERMISSIONS } from "@/shared/permissions";
-import { ticketNote, ticketNumber, TICKET_PRIORITY_LABELS, TICKET_TYPE_LABELS } from "../ticket.labels";
+import { formatWaitMoment, ticketNote, ticketNumber, TICKET_PRIORITY_LABELS, TICKET_TYPE_LABELS } from "../ticket.labels";
 import { defaultAssignmentSearch } from "../ticket.queries";
 import { useTicket } from "../use.ticket";
 import { RequestInfoDialog } from "../work/components/request-info-dialog";
@@ -184,7 +184,7 @@ export function TicketDetailPage({ number, page, onHistoryPageChange, replyPage 
                     <Fact label="Prioritas">{ticket.priority ? TICKET_PRIORITY_LABELS[ticket.priority] : "Belum ditetapkan"}</Fact>
                     <Fact label="Target">
                         <span className="flex flex-wrap items-center gap-2">
-                            {ticket.target_at ? ParseDate(ticket.target_at) : "–"}
+                            {ticket.target_at ? formatWaitMoment(ticket.target_at) : "–"}
                             <TargetMarkPill mark={ticket.target_mark} />
                         </span>
                     </Fact>
