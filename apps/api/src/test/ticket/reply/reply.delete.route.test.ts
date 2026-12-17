@@ -228,6 +228,13 @@ describe("DELETE /api/app/tickets/:number/attachments/:attachment_id", () => {
 
         expect((await del(filePath(ticket.number, plainFile.id), world.tokens.rina, { version: 3 })).status).toBe(200);
         expect((await del(filePath(ticket.number, createFile.id), world.tokens.rina, { version: 4 })).status).toBe(200);
+
+        // AC50: a repeat of a plain-reply file delete answers 200 and writes nothing (R4-1 of the CODE review r4).
+        const deletesBefore = fake.deletes.length;
+        expect((await del(filePath(ticket.number, plainFile.id), world.tokens.rina, { version: 5 })).status).toBe(200);
+        expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).version).toBe(5);
+        expect(await prisma.ticketChange.count({ where: { ticket_number: ticket.number, type: "attachment_deleted" } })).toBe(2);
+        expect(fake.deletes).toHaveLength(deletesBefore);
     });
 
     test.each([["question", "it_staff"], ["solution", "it_staff"], ["reply", "it_staff"]] as const)(

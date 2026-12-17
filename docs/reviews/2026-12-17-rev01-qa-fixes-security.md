@@ -47,15 +47,15 @@ Continuation 3 scan: head `ada0237`, same command, printed `security-quality: PA
 
 ### Coverage (owasp.md)
 - Idempotency: n/a: no create or post endpoint changed.
-- Race conditions: found none. The read after the write runs in the same transaction that holds the ticket row lock (`lockTicketForAdmin`).
+- Race conditions: found none. The read after the write in `changeTicketType` runs in the transaction that holds the ticket row lock (`lockTicketForAdmin`). The kind check of `deleteAttachment` runs under `lockOwnTicket`, the lock of that action.
 - N+1: not found: one added read, not in a loop.
 - A01 Access control / API1 / API5 / API7: n/a: no route, gate, or scope changed.
 - A02 Misconfiguration / API8: n/a.
 - A03 Supply chain: n/a: no dependency change.
 - A04 Cryptography: n/a.
 - A05 Injection: n/a: Prisma calls only, no raw SQL.
-- A06 Insecure design / API6: not found. The guard closes a path that could write a notice that breaks BR23.
+- A06 Insecure design / API6: found one and fixed it. `deleteAttachment` let a Requester delete the files of an own explanation, against work BR17 (item 8). The `priority_dropped` guard also closes a path that could write a notice that breaks BR23.
 - A07 Authentication / API2: n/a.
-- A08 Data integrity: found none. The answer of the action now agrees with the stored history (BR33). The guard keeps `notifications_priority_by_type` data valid.
+- A08 Data integrity: found none in the new code. The reported gap of item 8 is fixed (the explanation evidence file now stays). The answer of the action now agrees with the stored history (BR33). The guard keeps `notifications_priority_by_type` data valid.
 - A09 Logging and alerting: n/a: the activity log of the endpoint is unchanged.
 - A10 Exceptional conditions: found none. The guard throws a plain `Error` that `errorHandler` maps to 500 without detail. It is unreachable from a request today.
