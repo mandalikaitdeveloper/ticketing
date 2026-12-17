@@ -129,7 +129,8 @@ export function TicketDetailPage({ number, page, onHistoryPageChange, replyPage 
 
     return (
         <div className="flex min-w-0 flex-col gap-4">
-            <header className="space-y-3">
+            {/* DS-F06: the title, the status, and the page actions stay visible during scroll. */}
+            <header className="sticky top-0 z-10 space-y-3 bg-background pb-3">
                 <TicketBackLink target={back} />
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 space-y-2">

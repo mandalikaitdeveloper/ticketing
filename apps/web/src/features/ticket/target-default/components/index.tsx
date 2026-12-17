@@ -59,7 +59,8 @@ function TargetDefaultForm({ saved }: { saved: ResponseTargetDefaultDTO }) {
             </div>
             {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
             <Can perm={PERMISSIONS.ticketing.targetDefaultManage}>
-                <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+                {/* DS-F06: the page actions stay visible during scroll. */}
+                <div className="sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 border-t bg-card pt-4">
                     <Button type="button" variant="outline" disabled={busy || !form.formState.isDirty} onClick={() => form.reset(saved)}>Batal</Button>
                     <Button type="submit" variant="success" disabled={busy || !form.formState.isDirty}>{busy ? "Menyimpan..." : "Simpan"}</Button>
                 </div>

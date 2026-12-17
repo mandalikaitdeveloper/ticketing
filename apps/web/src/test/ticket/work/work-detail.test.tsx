@@ -101,6 +101,14 @@ describe("detail header actions for the worker (AC10, AC16, AC19, AC47)", () => 
         expect(screen.getByText("Prioritas turun pada")).toBeTruthy();
     });
 
+    it("keeps the title, the status, and the page actions visible during scroll with a sticky header (DS-F06)", async () => {
+        show({ status: "in_progress", assignee: sari, allowed_actions: ["resolve"] });
+        setup(worker);
+        const heading = await screen.findByRole("heading", { level: 1, name: "TKT-1087 VPN gudang" });
+        const header = heading.closest("header") as HTMLElement;
+        for (const name of ["sticky", "top-0", "bg-background"]) expect(header.className).toContain(name);
+    });
+
     it("keeps at most 5 facts in every key-fact group while it waits for the requester (DS-F03)", async () => {
         show({ status: "waiting_requester", assignee: sari, allowed_actions: ["reply"], no_response_close_at: target, priority_drop_at: target });
         setup(worker);

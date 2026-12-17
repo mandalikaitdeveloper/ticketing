@@ -59,6 +59,14 @@ it("keeps the fields read-only when the person cannot manage (DS-O03)", async ()
     expect(high).toHaveProperty("readOnly", true);
 });
 
+it("keeps the action footer sticky at the bottom of the scroll area (DS-F06)", async () => {
+    await setup(manage);
+    const footer = screen.getByRole("button", { name: "Simpan" }).parentElement as HTMLElement;
+    expect(footer.className).toContain("sticky");
+    expect(footer.className).toContain("bottom-0");
+    expect(footer.className).toContain("bg-card");
+});
+
 it("keeps the fields editable when the person can manage", async () => {
     const { high } = await setup(manage);
     expect(high).toHaveProperty("readOnly", false);
