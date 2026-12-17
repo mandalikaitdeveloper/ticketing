@@ -33,6 +33,20 @@ afk". That is the Plan stop approval. Mode 1 (Full execution).
 | 5 | G14 JSDoc + English comments | backend-dev-flow | gate |
 | 6 | T06 scoped deletes | backend-testing | affected test files, then full suite |
 
+7. Review fix: a retried `clean` job keeps its lock until the last attempt (code review r1, `c325fa5`).
+
 ## Item ledger
 
-Filled at the end of the track (commit or "already fixed").
+| Item | Result | Commit |
+|---|---|---|
+| A04 | done | `e03d97e` |
+| A05 | done | `fd12302` |
+| A06 | done (clean, wipe, retry scheduler; lock fix) | `fd12302`, `0125faa`, `c325fa5` |
+| A07 | done | `0125faa` |
+| A08 | done | `0125faa` |
+| A10 | done | `fd12302` |
+| A11 (setStatus 404) | done | `fd12302` |
+| A11 (auth refresh expired, me.service) | done | `516573e` |
+| G14 | done | `db80776` |
+| T06 (storageCleanup, ssoSession, loggingActivity) | done | `872b64e`, `d466989` |
+| A15 | not a code change (T4 records the OIDC exception) | none |
