@@ -4,6 +4,8 @@ Skill: frontend-security-review
 Scope: apps/web/src/features/holiday, apps/web/src/features/category, apps/web/src/app/(application)/holiday, apps/web/src/app/(application)/category, apps/web/src/components/layout/sidebar.config.ts
 Findings: none
 Remediation: not needed
+Re-review: not needed; the only later change is the FD05 loader fix (`queryClient.query`), which adds no security surface. Codex CODE review r2 approved it.
+Status: PASS
 
 Date: 2026-12-17. Branch: `feature/ticket-holiday-category-fe`. Reviewer: the building session (self-review of the FE position).
 
