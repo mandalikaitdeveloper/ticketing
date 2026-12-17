@@ -6,12 +6,16 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { DatePickerForm, DateRangePickerFilter } from "@/components/ui/form/date-picker";
 
 vi.mock("@/components/ui/calendar", () => ({
-    Calendar: ({ selected, mode, onSelect }: {
+    Calendar: ({ selected, mode, onSelect, defaultMonth }: {
         selected?: Date;
         mode?: string;
+        defaultMonth?: Date;
         onSelect?: (value: Date | { from?: Date; to?: Date }) => void;
     }) => (
         <>
+            <output data-testid="default-month">
+                {defaultMonth instanceof Date ? `${defaultMonth.getFullYear()}-${defaultMonth.getMonth() + 1}` : "undefined"}
+            </output>
             <output data-testid="selected-date">
                 {selected instanceof Date
                     ? `${selected.getFullYear()}-${selected.getMonth() + 1}-${selected.getDate()}`
@@ -72,6 +76,36 @@ function RangeHarness() {
     const [range, setRange] = useState<{ from?: string; to?: string }>({});
     return <DateRangePickerFilter {...range} autoClose={false} onChange={setRange} />;
 }
+
+function MonthHarness({ value, defaultMonth }: { value?: string; defaultMonth?: Date }) {
+    const form = useForm<FormValues>({ defaultValues: { date: value } });
+    return (
+        <FormProvider {...form}>
+            <DatePickerForm name="date" control={form.control} label="Tanggal" defaultMonth={defaultMonth} />
+        </FormProvider>
+    );
+}
+
+describe("DatePickerForm defaultMonth", () => {
+    it("passes defaultMonth to the calendar of an empty field", () => {
+        render(<MonthHarness defaultMonth={new Date(2027, 0, 1)} />);
+        fireEvent.click(screen.getByRole("button", { name: "Tanggal" }));
+        expect(screen.getByTestId("default-month").textContent).toBe("2027-1");
+    });
+
+    it("changes nothing when defaultMonth is absent", () => {
+        render(<MonthHarness />);
+        fireEvent.click(screen.getByRole("button", { name: "Tanggal" }));
+        expect(screen.getByTestId("default-month").textContent).toBe("undefined");
+    });
+
+    it("lets the selected date win: a field with a value opens at its own month", () => {
+        render(<MonthHarness value="2026-08-27" defaultMonth={new Date(2027, 0, 1)} />);
+        fireEvent.click(screen.getByRole("button", { name: "Tanggal" }));
+        expect(screen.getByTestId("default-month").textContent).toBe("undefined");
+        expect(screen.getByTestId("selected-date").textContent).toBe("2026-8-27");
+    });
+});
 
 describe("DatePickerForm", () => {
     it("round-trips a date-only value as the same local calendar day west of UTC", () => {

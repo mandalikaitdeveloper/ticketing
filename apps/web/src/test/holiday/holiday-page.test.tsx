@@ -140,6 +140,30 @@ describe("HolidayPage dialog focus (holiday ui.md: focus starts in the first fie
     });
 });
 
+describe("HolidayPage add dialog picker month (holiday ui.md: the picker opens at the selected year)", () => {
+    afterEach(() => { vi.useRealTimers(); });
+
+    async function openStartPicker(year: number) {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date(2026, 11, 17, 10));
+        mocks.useHolidays.mockReturnValue(listOf({ year }));
+        renderPage();
+        fireEvent.click(screen.getByRole("button", { name: /Tambah Hari Libur/ }));
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.click(within(dialog).getByRole("button", { name: "Tanggal Mulai" }));
+    }
+
+    test("a year that is not the current year opens at its first month", async () => {
+        await openStartPicker(2027);
+        expect(await screen.findByText(/Januari 2027/)).toBeTruthy();
+    });
+
+    test("the current year opens at the current month", async () => {
+        await openStartPicker(2026);
+        expect(await screen.findByText(/Desember 2026/)).toBeTruthy();
+    });
+});
+
 describe("HolidayPage add dialog", () => {
     async function openAndFill() {
         renderPage();

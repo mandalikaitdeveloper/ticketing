@@ -1,8 +1,21 @@
 import { describe, expect, test } from "vitest";
 import { ApiClientError } from "@/lib/api";
 import {
-    HolidayCreateFormSchema, holidayConflictMessage, toHolidayCreateRequest, toHolidayCreateFormValues,
+    HolidayCreateFormSchema, holidayConflictMessage, holidayPickerMonth, toHolidayCreateRequest, toHolidayCreateFormValues,
 } from "@/features/holiday/holiday-form.schema";
+
+describe("holidayPickerMonth", () => {
+    const now = new Date(2026, 11, 17);
+
+    test("opens at January of a selected year that is not the current year", () => {
+        expect(holidayPickerMonth(2027, now)).toEqual(new Date(2027, 0, 1));
+        expect(holidayPickerMonth(2025, now)).toEqual(new Date(2025, 0, 1));
+    });
+
+    test("opens at the current month for the current year", () => {
+        expect(holidayPickerMonth(2026, now)).toEqual(new Date(2026, 11, 1));
+    });
+});
 
 const messageAt = (result: ReturnType<typeof HolidayCreateFormSchema.safeParse>, path: string): string | undefined =>
     result.success ? undefined : result.error.issues.find((issue) => issue.path.join(".") === path)?.message;

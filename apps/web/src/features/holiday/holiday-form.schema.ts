@@ -14,6 +14,13 @@ export type HolidayCreateFormValues = z.input<typeof HolidayCreateFormSchema>;
 
 export const toHolidayCreateFormValues = (): HolidayCreateFormValues => ({ start_date: "", end_date: undefined, name: "" });
 
+/**
+ * The month where the date pickers of the add dialog open (holiday ui.md → Tanggal Mulai). The first month of the
+ * selected year of the list, or the current month when that year is the current year.
+ */
+export const holidayPickerMonth = (year: number, now: Date = new Date()): Date =>
+    year === now.getFullYear() ? new Date(year, now.getMonth(), 1) : new Date(year, 0, 1);
+
 // The picker sends date-only strings. An empty end date means one date, so the request carries none.
 export function toHolidayCreateRequest(values: z.output<typeof HolidayCreateFormSchema>): RequestHolidayCreateDTO {
     return {

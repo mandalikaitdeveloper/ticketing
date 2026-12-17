@@ -8,18 +8,21 @@ import { InputForm } from "@/components/ui/form/input";
 import { DatePickerForm } from "@/components/ui/form/date-picker";
 import { handleApiFormError } from "@/lib/utils/error";
 import {
-    HolidayCreateFormSchema, formErrorMessage, holidayConflictMessage, toHolidayCreateFormValues, toHolidayCreateRequest,
+    HolidayCreateFormSchema, formErrorMessage, holidayConflictMessage, holidayPickerMonth, toHolidayCreateFormValues, toHolidayCreateRequest,
     type HolidayCreateFormValues,
 } from "../holiday-form.schema";
 import { useFormHoliday } from "../use.holiday";
 
 interface Props {
+    /** The year of the list. The pickers open at its first month; without a year they open at today. */
+    year?: number;
     onOpenChange: (open: boolean) => void;
 }
 
 // The parent mounts this dialog only while it is open, so each open starts with an empty form.
-export function HolidayAddDialog({ onOpenChange }: Props) {
+export function HolidayAddDialog({ year, onOpenChange }: Props) {
     const { create } = useFormHoliday();
+    const defaultMonth = year === undefined ? undefined : holidayPickerMonth(year);
     const form = useForm<HolidayCreateFormValues>({
         resolver: zodResolver(HolidayCreateFormSchema),
         defaultValues: toHolidayCreateFormValues(),
@@ -51,8 +54,9 @@ export function HolidayAddDialog({ onOpenChange }: Props) {
                     </div>
                 </DialogHeader>
                 <Form methods={form} onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
-                    <DatePickerForm name="start_date" control={form.control} label="Tanggal Mulai" required error={form.formState.errors.start_date} />
-                    <DatePickerForm name="end_date" control={form.control} label="Tanggal Selesai (opsional)" clearable
+                    <DatePickerForm name="start_date" control={form.control} label="Tanggal Mulai" required defaultMonth={defaultMonth}
+                        error={form.formState.errors.start_date} />
+                    <DatePickerForm name="end_date" control={form.control} label="Tanggal Selesai (opsional)" clearable defaultMonth={defaultMonth}
                         description="Satu tanggal atau rentang sampai 14 hari." error={form.formState.errors.end_date} />
                     <InputForm name="name" control={form.control} label="Nama Hari Libur" placeholder="Hari Raya Natal" error={form.formState.errors.name} />
                     {form.formState.errors.root?.message && <p role="alert" className="text-[11px] text-destructive">{form.formState.errors.root.message}</p>}

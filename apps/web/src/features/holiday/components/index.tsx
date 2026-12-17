@@ -113,7 +113,7 @@ export function HolidayPage() {
                 </CardContent>
             </Card>
 
-            {addOpen && <HolidayAddDialog onOpenChange={setAddOpen} />}
+            {addOpen && <HolidayAddDialog year={year} onOpenChange={setAddOpen} />}
             {renameTarget && <HolidayRenameDialog holiday={renameTarget} onOpenChange={(open) => { if (!open) setRenameTarget(null); }} />}
             {deleteTarget && <HolidayDeleteDialog holiday={deleteTarget} onOpenChange={(open) => { if (!open) setDeleteTarget(null); }} />}
         </div>

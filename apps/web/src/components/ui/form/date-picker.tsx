@@ -31,6 +31,8 @@ interface DatePickerFormProps<
     onChange?: (date: string) => void;
     /** Fired when a clearable field is emptied by its inline clear button. */
     onClear?: () => void;
+    /** Month where the calendar opens while the field is empty. A selected date wins. Absent: the calendar opens at today. */
+    defaultMonth?: Date;
 }
 
 export function DatePickerForm<
@@ -49,6 +51,7 @@ export function DatePickerForm<
     className,
     onChange,
     onClear,
+    defaultMonth,
 }: DatePickerFormProps<TFieldValues, TName>) {
     const [open, setOpen] = React.useState(false);
     return (
@@ -116,6 +119,7 @@ export function DatePickerForm<
                                 <Calendar
                                     mode="single"
                                     selected={field.value ? parseISO(field.value) : undefined}
+                                    defaultMonth={field.value ? undefined : defaultMonth}
                                     onSelect={(date) => {
                                         if (date) {
                                             // Simpan dalam format string YYYY-MM-DD untuk kompatibilitas form
