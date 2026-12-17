@@ -152,6 +152,8 @@ the **fork SHA**: the contract SHA when O4 ran, otherwise the plan branch HEAD a
 it in the plan as `Fork SHA`. Tracks: `<branch>-be`, `<branch>-fe` (and `<branch>-be-<module>`
 for a second backend module). Each worker gets its own test slot (`docs/ai-development-flow.md`
 §6.4). Set up each `be` worktree with the steps below, then launch the tracks in parallel.
+Before you create a track, run `git worktree list`, `git fetch origin --prune`, and
+`git branch -r --no-merged origin/main`. Read each match that changes the same scope (L181).
 
 Worktree environment (each `be` worktree here; the feature worktree before O4 with the
 `contract` databases):
@@ -167,6 +169,7 @@ Worktree environment (each `be` worktree here; the feature worktree before O4 wi
    port, and database as `.env` (`assertTestEnvironment` (`apps/api/src/test/test-environment.ts`)). The API reads
    Redis from `REDIS_HOST`, `REDIS_PORT`, and `REDIS_DB` (`apps/api/src/config/env.ts`); it has
    no `REDIS_URL`. Give `.env` and `.env.test` different `REDIS_DB` indexes; the test guard refuses equal ones (L123).
+   Add the dummy `S3_*` values of the CI job `backend-integration` to `.env.test` (L180).
 4. An exported variable wins over the `.env` files. So also set the values on each command:
    `env DATABASE_URL=<track test db> REDIS_DB=<n> <command>` for the worker launch
    (`references/transports.md` §1).
