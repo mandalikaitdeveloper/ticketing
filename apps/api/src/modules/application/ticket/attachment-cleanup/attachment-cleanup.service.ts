@@ -35,6 +35,8 @@ export async function runCleanupRetry(): Promise<CleanupRetryResult> {
     });
     const result: CleanupRetryResult = { processed: rows.length, deleted: 0, failed: 0, exhausted: 0 };
 
+    // D09 (accepted): one S3 delete and one row write per object. The S3 call has no batch form that reports each failure, and the
+    // outcome decides the row write (delete the row, or count the attempt). The work is bounded by CLEANUP_BATCH and CLEANUP_CONCURRENCY.
     await forEachChunk(rows, CLEANUP_CONCURRENCY, (chunk) =>
         Promise.all(chunk.map(async (row) => {
             try {

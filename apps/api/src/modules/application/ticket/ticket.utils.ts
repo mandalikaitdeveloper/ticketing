@@ -124,7 +124,10 @@ export function transition(action: TransitionAction, state: TicketState | null, 
     const allowed = row !== undefined && (row.from === null ? state === null : state !== null && startsFrom(row, state));
     if (!row || !allowed || (grants !== undefined && !grantedBy(row, grants))) throw refused();
     // `to: null` is a self-loop: the status stays (S3 reply and remove, S5 reassign and the change actions).
-    return row.to ?? state!.status;
+    if (row.to !== null) return row.to;
+    // A self-loop has a status to keep. A create row has no state and always names its end status.
+    if (state === null) throw refused();
+    return state.status;
 }
 
 /** What a service reads of the session: the effective keys (`effectiveKeys`, README BR8). A body never names a key. */
