@@ -55,6 +55,15 @@ its hand-off.
 
 ## Record
 
-QA report: n/a — QA holder Ragel; out of scope for wave 1 track A1.
+Bug: a host without `NODE_ENV` runs in `development`: the origin guard is off, CORS is open to every origin, limiter blocking and the cookie `secure` flag are off.
+Root cause: `NODE_ENV: str({ choices, default: "development" })` — evidence: `apps/api/src/config/env.ts:49` (base a781edf). `origin.ts:7` also read `process.env.NODE_ENV` raw.
+Fix: remove the default so a missing value stops the start (`aac6330`); the origin guard reads `env.NODE_ENV` and relaxes only for `development` and `test` (`1e2d6c9`); docs and `.env.example` (`1ae68b6`).
+Test: `env.defaults.test.ts` (missing, `""`, `staging`, `Production`: exit non-zero and name `NODE_ENV`) and `middleware/origin.test.ts` (production: no Origin 403, unlisted Origin 403, listed Origin 200; test and development: pass) — both failed before, pass after (`/tmp/frm-wave1/a1/t1-red.log`, `t2-red.log`, `t1-green.log`, `t2-green.log`).
+Verification: affected tests green (see ledger); the full gate runs once on the final commit in `branch-finish`.
+Security: `docs/reviews/2026-12-17-node-env-fail-open-security.md`: no must-fix finding; one residual risk (an explicit `NODE_ENV=development` on a production host). `check:security` PASS at `210f131`.
+Review: PENDING
+Related risks: explicit `NODE_ENV=development` on production (ARC decision); `server.ts:16` is dead code; ERP-FLAMBOYAN has the same default (report in `/tmp/frm-wave1/a1/erp-report.md`).
+
+QA report: n/a — QA is out of scope for wave 1 track A1 (QA holder per the spec: Ragel).
 
 Lessons: PENDING
