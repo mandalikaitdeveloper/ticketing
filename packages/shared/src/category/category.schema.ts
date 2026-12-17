@@ -1,9 +1,7 @@
 import { z } from "zod";
 
+import { rejectUnknownField } from "../lib/list-query.js";
 import { noControlCharacters } from "../lib/text.js";
-
-const rejectUnknownField = (issue: { code: string }): string | undefined =>
-  issue.code === "unrecognized_keys" ? "Field tidak dikenal" : undefined;
 
 // At most 100 categories (BR8). The order is a whole number from 1 to 999 (BR4). The database CHECK categories_sort_order_range holds the same range.
 export const CATEGORY_LIMIT = 100;

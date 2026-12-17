@@ -19,12 +19,19 @@ export const TICKET_REPLY_KIND = ["reply", "question", "solution", "explanation"
 export const NOTIFICATION_TYPE = ["ticket_created", "ticket_cancelled", "ticket_rejected", "ticket_assigned", "ticket_reassigned", "work_started", "info_requested", "requester_replied", "it_replied", "target_missed", "ticket_resolved", "ticket_reopened", "ticket_closed", "priority_reminder", "priority_dropped", "ticket_closed_no_response"] as const;
 export const NOTIFICATION_AUDIENCE = ["requester", "assignee", "previous_assignee", "it_admin"] as const;
 
-export const IntegrationClientStatusEnumSchema = z.enum(INTEGRATION_CLIENT_STATUS);
+// An enum a request can carry names its field in the message: "<label> wajib dipilih" for an empty value,
+// "<label> tidak valid" for a value outside the list. No Zod default (English) message reaches a user.
+export const zChoice = <const T extends readonly [string, ...string[]]>(values: T, label: string) =>
+  z.enum(values, {
+    error: (issue) => (issue.input === undefined || issue.input === "" || issue.input === null ? `${label} wajib dipilih` : `${label} tidak valid`),
+  });
+
+export const IntegrationClientStatusEnumSchema = zChoice(INTEGRATION_CLIENT_STATUS, "Status");
 export const SsoSessionEndReasonEnumSchema = z.enum(SSO_SESSION_END_REASON);
-export const LogActivitiesEnumSchema = z.enum(LogActivities);
-export const TicketStatusEnumSchema = z.enum(TICKET_STATUS);
-export const TicketTypeEnumSchema = z.enum(TICKET_TYPE);
-export const TicketPriorityEnumSchema = z.enum(TICKET_PRIORITY);
+export const LogActivitiesEnumSchema = zChoice(LogActivities, "Aktivitas");
+export const TicketStatusEnumSchema = zChoice(TICKET_STATUS, "Status");
+export const TicketTypeEnumSchema = zChoice(TICKET_TYPE, "Jenis permintaan");
+export const TicketPriorityEnumSchema = zChoice(TICKET_PRIORITY, "Prioritas");
 export const TicketChangeTypeEnumSchema = z.enum(TICKET_CHANGE_TYPE);
 export const TicketAttachmentKindEnumSchema = z.enum(TICKET_ATTACHMENT_KIND);
 export const TicketSenderRoleEnumSchema = z.enum(TICKET_SENDER_ROLE);

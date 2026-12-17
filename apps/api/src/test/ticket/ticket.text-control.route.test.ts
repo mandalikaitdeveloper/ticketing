@@ -23,6 +23,8 @@ const MULTI_LINE_REFUSED = [["BEL", "\u0007"], ["ESC", "\u001b"], ["DEL", "\u007
 
 const oneLine = (label: string) => `${label} tidak boleh memuat karakter kontrol.`;
 const multiLine = (label: string) => `${label} tidak boleh memuat karakter kontrol selain baris baru dan tab.`;
+// The message names the field of the dialog the user sees (N9).
+const BODY_LABEL = { replies: "Isi balasan", "request-info": "Pertanyaan", resolve: "Solusi", reopen: "Penjelasan" } as const;
 
 let world: RouteWorld;
 let category: Awaited<ReturnType<typeof seedCategory>>;
@@ -144,7 +146,7 @@ describe("a multi-line field refuses control characters except tab, LF, and CR",
         expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).status).toBe(ticket.status);
     });
 
-    test.each(MULTI_LINE_REFUSED.flatMap(([label, character]) => ["replies", "request-info", "resolve", "reopen"].map((action) => [action, label, character] as const)))(
+    test.each(MULTI_LINE_REFUSED.flatMap(([label, character]) => (["replies", "request-info", "resolve", "reopen"] as const).map((action) => [action, label, character] as const)))(
         "%s: %s in the body gives 422 on body and writes no reply",
         async (action, _label, character) => {
             const ticket = await insertTicket(world.rina, category);
@@ -153,7 +155,7 @@ describe("a multi-line field refuses control characters except tab, LF, and CR",
             // request-info and resolve need the `ticket:work` key; the others are Requester actions.
             const who = action === "request-info" || action === "resolve" ? "staff" : "rina";
 
-            await refusedOn(await form(path, world.tokens[who], fields), "body", multiLine("Isi balasan"));
+            await refusedOn(await form(path, world.tokens[who], fields), "body", multiLine(BODY_LABEL[action]));
             expect(await prisma.ticketReply.count({ where: { ticket: { number: ticket.number } } })).toBe(0);
         },
     );
