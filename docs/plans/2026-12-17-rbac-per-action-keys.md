@@ -118,3 +118,6 @@ T7 and T11 touch the old migration tests under `apps/api/src/test/migration/`; o
 | self-review SA | T2 | claude:claude-sonnet-5-5 | 4be93b9 → 9f62a5a | SA checklist of `feature-design` part A | 0 | Every answer in the docs; A1 to A6 are rows in Clarifications; each AC testable; no empty matrix cell (copied from the SA hand-off note) |
 | design review r1 | – | codex:gpt-6-luna (medium) | 9f62a5a | `codex exec -s read-only` | 0 | REVISE: F1 medium (rollback), F2 low (ERP BR number); both accepted and fixed in 4a328fc |
 | design review r2 | – | codex:gpt-6-luna (medium) | 4a328fc | `codex exec -s read-only` (delta) | 0 | APPROVED, no findings |
+| plan review r1 | – | codex:gpt-6-luna (medium) | ed9ff1b | `codex exec -s read-only` | 0 | REVISE: F1 medium (T7 ran no migration test; script `test` ignores `migration/**`); accepted, fixed in 08688e4 |
+| plan review r2 | – | codex:gpt-6-luna (medium) | 08688e4 | `codex exec -s read-only` (delta) | 0 | APPROVED, no findings |
+| self-review ARC | T5 | claude:claude-sonnet-5-5 | 08688e4 → this commit | plan checklist of `feature-plan`: every task has Owner, REQUIRED SKILL, Rules, Verification; groups in hand-off order; every BR and AC maps to a task; no two tracks share a file | 0 | 25 tasks; AC1 to AC23 map to T4 and T7 to T15; BR18 and AB1 to AB9 map to T12 and T13; `bun run check:workflow` 0 error |

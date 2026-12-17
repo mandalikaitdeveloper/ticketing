@@ -51,7 +51,7 @@ names are provisional until `feature-design` creates the module folder.
 | Area | Feature | Module | Status | Next | Plan |
 |---|---|---|---|---|---|
 | Platform | SSO session with ERP-FLAMBOYAN: login, callback, refresh, logout, back-channel logout, session cleanup, session identity (`GET /api/app/me`), profile | `auth` | qa | `QA` | DRP foundation copy ([`docs/modules/auth/`](../modules/auth/README.md)) |
-| Platform | RBAC per-action and data-scope keys: replace the three role keys, ERP Jabatan presets equal FRM-IT-03 §IV (Rev.01 §2 row 6, gap C6) | `rbac` | designed | `ARC` | [`2026-12-17-rbac-per-action-keys`](../plans/2026-12-17-rbac-per-action-keys.md) |
+| Platform | RBAC per-action and data-scope keys: replace the three role keys, ERP Jabatan presets equal FRM-IT-03 §IV (Rev.01 §2 row 6, gap C6) | `rbac` | designed | `USER` | [`2026-12-17-rbac-per-action-keys`](../plans/2026-12-17-rbac-per-action-keys.md) |
 | Platform | Activity log: list, filter, clean | `activity-log` | qa | `QA` | DRP foundation copy (no module docs) |
 | Platform | Integration clients and API keys; integration API auth (no resource route) | `integration-client` | qa | `QA` | DRP foundation copy (no module docs) |
 | Platform | Dashboard: greeting screen (V1 keeps the existing dashboard; V2 adds the Lewat target and Beban kerja staf cards) | `dashboard` | qa | `QA` | DRP foundation copy (no module docs) |
