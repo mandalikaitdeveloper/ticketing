@@ -134,7 +134,7 @@ describe("POST /api/auth/sso/backchannel-logout", () => {
                 expect(res.status).toBe(400);
                 expect(res.headers.get("cache-control")).toContain("no-store");
                 expect((await active(live.session.id)).ended_at).toBeNull();
-                expect(await prisma.loggingActivity.count({ where: { activity: "LOGOUT" } })).toBe(0);
+                expect(await prisma.loggingActivity.count({ where: { activity: "LOGOUT", created_at: { gte: FILE_START } } })).toBe(0);
             });
         }
 

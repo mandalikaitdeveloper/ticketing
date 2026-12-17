@@ -21,7 +21,7 @@ beforeEach(async () => {
     provider = await useFakeProvider();
 });
 
-const sessions = () => prisma.ssoSession.count();
+const sessions = () => prisma.ssoSession.count({ where: { started_at: { gte: FILE_START } } });
 
 function expectLoginCookieCleared(res: Response): void {
     const line = setCookieLine(res, LOGIN_COOKIE);
@@ -102,7 +102,7 @@ describe("GET /api/auth/sso/callback", () => {
         expect(refresh).toContain("SameSite=Strict");
         expect(refresh).toContain("Path=/api/auth");
         expectLoginCookieCleared(res);
-        const session = await prisma.ssoSession.findFirstOrThrow();
+        const session = await prisma.ssoSession.findFirstOrThrow({ where: { started_at: { gte: FILE_START } } });
         expect(session).toMatchObject({ sub: "acc-1", sid: "sid-1", email: "dev@erp.local", name: "Dev", is_system: true, division: "it", position: "lead" });
         expect(session.expires_at.getTime() - session.started_at.getTime()).toBe(env.SSO_SESSION_MAX_AGE_SEC * 1000);
         expect(await prisma.loggingActivity.count({ where: { email: "dev@erp.local", activity: "LOGIN" } })).toBe(1);
@@ -115,7 +115,7 @@ describe("GET /api/auth/sso/callback", () => {
 
         expect(res.status).toBe(302);
         expect(res.headers.get("location")).toBe(`${env.WEB_APP_URL}/`);
-        expect(await prisma.ssoSession.findFirstOrThrow()).toMatchObject({ name: "DevX", division: "it", position: "lead" });
+        expect(await prisma.ssoSession.findFirstOrThrow({ where: { started_at: { gte: FILE_START } } })).toMatchObject({ name: "DevX", division: "it", position: "lead" });
         expect(await prisma.person.findFirstOrThrow({ where: { sub: "acc-1" } })).toMatchObject({ name: "DevX" });
     });
 
@@ -124,7 +124,7 @@ describe("GET /api/auth/sso/callback", () => {
         const { res } = await loginWith({ claims: { name: "De\u0085v‮X⁦", erp_division: "i\u0085t‏", erp_position: "le‪ad⁩", app_permissions: ["ticketing:ticket:create"] } });
 
         expect(res.status).toBe(302);
-        expect(await prisma.ssoSession.findFirstOrThrow()).toMatchObject({ name: "DevX", division: "it", position: "lead" });
+        expect(await prisma.ssoSession.findFirstOrThrow({ where: { started_at: { gte: FILE_START } } })).toMatchObject({ name: "DevX", division: "it", position: "lead" });
         expect(await prisma.person.findFirstOrThrow({ where: { sub: "acc-1" } })).toMatchObject({ name: "DevX" });
     });
 
@@ -132,20 +132,20 @@ describe("GET /api/auth/sso/callback", () => {
         const { res } = await loginWith({ claims: { erp_division: "\u0085‮", erp_position: "⁦\u009f" } });
 
         expect(res.status).toBe(302);
-        expect(await prisma.ssoSession.findFirstOrThrow()).toMatchObject({ division: null, position: null });
+        expect(await prisma.ssoSession.findFirstOrThrow({ where: { started_at: { gte: FILE_START } } })).toMatchObject({ division: null, position: null });
     });
 
     test("a division or position of control characters only becomes null", async () => {
         const { res } = await loginWith({ claims: { erp_division: "\u0000", erp_position: "\n\u0000" } });
 
         expect(res.status).toBe(302);
-        expect(await prisma.ssoSession.findFirstOrThrow()).toMatchObject({ division: null, position: null });
+        expect(await prisma.ssoSession.findFirstOrThrow({ where: { started_at: { gte: FILE_START } } })).toMatchObject({ division: null, position: null });
     });
 
     test("never returns the ID token", async () => {
         const { res } = await loginWith();
 
-        const session = await prisma.ssoSession.findFirstOrThrow();
+        const session = await prisma.ssoSession.findFirstOrThrow({ where: { started_at: { gte: FILE_START } } });
         expect(session.id_token.split(".")).toHaveLength(3);
         expect(await res.text()).not.toContain(session.id_token);
         expect(res.headers.get("location") ?? "").not.toContain(session.id_token);
@@ -172,7 +172,7 @@ describe("GET /api/auth/sso/callback", () => {
     test("stores no division or position when ERP sends none", async () => {
         await loginWith({ claims: { erp_division: null, erp_position: null } });
 
-        expect(await prisma.ssoSession.findFirstOrThrow()).toMatchObject({ division: null, position: null });
+        expect(await prisma.ssoSession.findFirstOrThrow({ where: { started_at: { gte: FILE_START } } })).toMatchObject({ division: null, position: null });
     });
 
     describe("person directory at login (department module BR4, BR8, BR10)", () => {
