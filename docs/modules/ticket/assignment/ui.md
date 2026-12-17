@@ -10,7 +10,7 @@ The user answered the design choices D1 to D4 (README → Clarifications).
 
 ## Screen flow
 
-The IT Admin enters through the menu entry "Penugasan Tiket". The home page `/` also leads there: after the login the IT Admin lands on `/ticket/assignment`. An `is_system` account without a role key has the role IT Admin and uses the same entries. The IT Staff and the Requester have no entry and get 403 on a typed URL. The Requester keeps the S2 screens.
+A person who holds `ticketing:ticket:read-all` (the IT Admin preset) enters through the menu entry "Penugasan Tiket". The home page `/` also leads there: after the login that person lands on `/ticket/assignment`. An `is_system` account passes the non-actor keys of these screens and uses the same entries (BR8). The IT Staff and the Requester have no entry and get 403 on a typed URL. The Requester keeps the S2 screens.
 
 ```mermaid
 flowchart LR

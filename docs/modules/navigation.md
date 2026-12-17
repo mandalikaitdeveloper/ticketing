@@ -1,12 +1,13 @@
 # Navigation and menu search
 
-Status: implemented on the Ticketing web app (`feature/ticket-fe`). The first version came with the DRP foundation (task T22) and was renamed by ADR 0011. The ticket, calendar, and settings entries come from the slices S1 to S11. The keys come from ADR 0023 (per-action keys).
+Status: implemented on the Ticketing web app (`feature/ticket-fe`).
+History: the first version came with the DRP foundation (task T22), and ADR 0011 renamed it. The slices S1 to S11 added the ticket, calendar, and settings entries. The keys come from ADR 0023 (per-action keys).
 Code: `apps/web/src/components/layout/`. Tests: `apps/web/src/test/layout/`.
-Binding rows: the tables "Destinations", "Counters", and "Home page" fix what the code does. Each row names its code path. The route paths of other modules live in their own `ui.md`.
+Binding rows: the tables "Destinations", "Counters", and "Home page" fix what the code does. Each table cites its code path. The route paths of other modules live in their own `ui.md`.
 
 ## Purpose and scope
 
-A person finds every destination in the sidebar, the user menu, or the menu search. The shell shows only the destinations that the keys of the session allow. Menu search does not search business records, run actions, or store search history. The feature adds no API, permission key, or database model of its own.
+A person finds every destination in the sidebar, the user menu, or the menu search. The shell shows only the destinations that the keys of the session allow. Menu search does not search business records or run actions. It does not store search history. The feature adds no API, permission key, or database model.
 
 ## Destinations
 
@@ -95,9 +96,11 @@ Opening focuses the search input and clears the previous query. Closing restores
 
 ## Visibility
 
-`useNavigation` (`use.navigation.ts`) applies the sidebar permission rules to the sidebar and the user menu with one snapshot of the effective keys (`usePermissions().hasAny`). The catalog of the menu search includes only the permitted entries. An `is_system` account passes every key except an actor key (BR8, `docs/modules/rbac/README.md`), so it sees every entry of the table above except "Tiket Saya" and "Antrean Saya", which need actor keys.
+`useNavigation` (`use.navigation.ts`) applies the permission rules to the sidebar and the user menu. It uses one snapshot of the effective keys (`usePermissions().hasAny`). The catalog of the menu search includes only the permitted entries.
 
-These rules are navigation UX only. The route guards (`requirePermission`) and the backend `requirePerm` stay the authorization boundary.
+An `is_system` account passes every key except an actor key (BR8, `docs/modules/rbac/README.md`). In the sidebar it sees every entry of the table except "Tiket Saya" and "Antrean Saya", which need actor keys. The user menu does not depend on a key: "Profil" and "Keluar" always show. "Buka ERP" shows when `erp_web_url` is a valid http or https URL.
+
+These rules are navigation UX only. The route guards (`requirePermission`) and the backend `requirePerm` are the authorization boundary.
 
 ## Matching
 

@@ -14,7 +14,7 @@ integration client screens keep their layout; only their permission keys change 
 flowchart LR
   any["Any Ticketing route, no session"] -->|"guard"| erp["ERP login / authorize (ERP web)"]
   erp -->|"code"| cb["/api/auth/sso/callback"]
-  cb -->|"session started"| dash["/ → home page of the role"]
+  cb -->|"session started"| dash["/ → home page of the keys"]
   cb -->|"refused or invalid"| err["/auth/sso-error"]
   err -->|"Coba lagi"| erp
   dash -->|"user menu: Profil"| me["/me Profil"]
@@ -25,7 +25,7 @@ flowchart LR
 ```
 
 Entry point: every user enters through the guard. ERP decides who may
-enter (plan BR13). Ticketing derives the role from the ERP keys (S1 BR1, BR2).
+enter (plan BR13). Ticketing reads the permission keys of the ERP token (ADR 0023). The first matching key decides the home page (`docs/modules/navigation.md` → Home page).
 
 ## Screens
 
@@ -126,7 +126,7 @@ Jabatan passes every check and is not listed.
 
 | Action (permission) | Ticketing user (`sso:ticketing:access` only) | Integration admin (`ticketing:integration:*`) | Auditor (`ticketing:activity-log:read`) |
 |---|---|---|---|
-| open the home page of a role (one role key) | deny (Akses Ditolak) | only with a role key | only with a role key |
+| open the home page of the keys (one `ticketing:` key) | deny (Akses Ditolak) | allow (holds `ticketing:` keys) | allow (holds `ticketing:` keys) |
 | open Profil (session) | allow | allow | allow |
 | Keluar (session) | allow | allow | allow |
 | read activity log (`ticketing:activity-log:read`) | deny | deny | allow |
