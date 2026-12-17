@@ -122,10 +122,63 @@ describe("PUT /api/app/target-defaults", () => {
     });
 
     test("AC29: 1 and 720 hours are accepted", async () => {
-        const res = await call("PUT", tokens.admin, { high_hours: 1, medium_hours: 720, low_hours: 48 });
+        const res = await call("PUT", tokens.admin, { high_hours: 1, medium_hours: 720, low_hours: 720 });
 
         expect(res.status).toBe(200);
-        expect(await rows()).toEqual({ high: 1, medium: 720, low: 48 });
+        expect(await rows()).toEqual({ high: 1, medium: 720, low: 720 });
+    });
+
+    test("AC72: 422 with a detail on high_hours and one on medium_hours for 100, 48, 24, and nothing changes", async () => {
+        const res = await call("PUT", tokens.admin, { high_hours: 100, medium_hours: 48, low_hours: 24 });
+
+        expect(res.status).toBe(422);
+        const body = JSON.stringify(await res.json());
+        expect(body).toContain("Jam prioritas tinggi tidak boleh lebih besar dari prioritas sedang");
+        expect(body).toContain("Jam prioritas sedang tidak boleh lebih besar dari prioritas rendah");
+        expect(await rows()).toEqual({ high: 8, medium: 24, low: 48 });
+        expect(await updateRows()).toHaveLength(0);
+    });
+
+    test.each([
+        ["high above medium", { high_hours: 30, medium_hours: 24, low_hours: 48 }, "Jam prioritas tinggi tidak boleh", "Jam prioritas sedang tidak boleh"],
+        ["medium above low", { high_hours: 8, medium_hours: 60, low_hours: 48 }, "Jam prioritas sedang tidak boleh", "Jam prioritas tinggi tidak boleh"],
+    ])("AC73: 422 for %s names only that pair, and nothing changes", async (_label, body, present, absent) => {
+        const res = await call("PUT", tokens.admin, body);
+
+        expect(res.status).toBe(422);
+        const text = JSON.stringify(await res.json());
+        expect(text).toContain(present);
+        expect(text).not.toContain(absent);
+        expect(await rows()).toEqual({ high: 8, medium: 24, low: 48 });
+        expect(await updateRows()).toHaveLength(0);
+    });
+
+    test("AC74: equal values are accepted", async () => {
+        const res = await call("PUT", tokens.admin, { high_hours: 24, medium_hours: 24, low_hours: 24 });
+
+        expect(res.status).toBe(200);
+        expect(await rows()).toEqual({ high: 24, medium: 24, low: 24 });
+    });
+
+    test("AC75: a valid order is accepted, and a broken order gives 401 without a token and 403 for a Requester", async () => {
+        expect((await call("PUT", tokens.admin, { high_hours: 6, medium_hours: 24, low_hours: 720 })).status).toBe(200);
+        const broken = { high_hours: 100, medium_hours: 48, low_hours: 24 };
+        expect((await call("PUT", undefined, broken)).status).toBe(401);
+        expect((await call("PUT", tokens.rina, broken)).status).toBe(403);
+    });
+
+    test("AC76: a stored broken order (a save before BR24) is read as stored, and one valid save repairs it", async () => {
+        await prisma.ticketTargetDefault.update({ where: { priority: "high" }, data: { resolution_hours: 100 } });
+        await prisma.ticketTargetDefault.update({ where: { priority: "medium" }, data: { resolution_hours: 48 } });
+        await prisma.ticketTargetDefault.update({ where: { priority: "low" }, data: { resolution_hours: 24 } });
+
+        const read = await call("GET", tokens.admin);
+        expect(read.status).toBe(200);
+        expect(await dataOf(read)).toEqual({ high_hours: 100, medium_hours: 48, low_hours: 24 });
+        expect((await call("PUT", tokens.admin, { high_hours: 100, medium_hours: 48, low_hours: 24 })).status).toBe(422);
+
+        expect((await call("PUT", tokens.admin, DEFAULTS)).status).toBe(200);
+        expect(await rows()).toEqual({ high: 8, medium: 24, low: 48 });
     });
 
     test("S06: 413 above 32 KiB, and nothing changes", async () => {
