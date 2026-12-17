@@ -89,7 +89,7 @@ A case can have two values, for example `changed, test clock`. Status `FE` alone
 3. Jobs run every 5 real minutes. After a restart, wait up to 5 minutes for a job result.
 4. The clock moves business time only. It does not move session time.
 5. `DEPLOYMENT_STAGE=production` refuses a set `TEST_CLOCK_AT` at start.
-6. The DB cases and the KL cases read the test clock after `bugfix/frm-audit-gaps` (C1). History times (`ticket_changes.created_at`) keep the real clock (ADR 0021 decision 4).
+6. The DB cases and the KL cases read the test clock after `bugfix/frm-audit-gaps` (C1). After `bugfix/rev01-followups`, new history rows use the test clock too (automation BR25). Set `TEST_CLOCK_AT` later than the newest stored data, or start from fresh test data.
 
 ### 3.4 Known gaps
 
