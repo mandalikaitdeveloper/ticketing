@@ -19,6 +19,14 @@ vi.mock("@/features/it-calendar/use.it-calendar", async (importOriginal) => {
     return { ...actual, ...mocks };
 });
 
+// The page has no router in this test: a stand-in for the router `Link` of the summary dialog.
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+    Link: ({ to, params, children }: { to: string; params?: Record<string, string>; children: React.ReactNode }) => (
+        <a href={to.replace("$number", params?.number ?? "")}>{children}</a>
+    ),
+}));
+
 import { ItCalendarPage } from "@/features/it-calendar/components/it-calendar-page";
 import { PageTitleProvider, useCurrentPageTitle } from "@/components/providers/page-title";
 

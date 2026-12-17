@@ -7,6 +7,15 @@ import { CalendarDayDialog } from "@/features/it-calendar/components/calendar-da
 import { CalendarSummaryDialog } from "@/features/it-calendar/components/calendar-summary-dialog";
 import { CalendarEmpty, CalendarError, CalendarSkeleton, CalendarTooMany } from "@/features/it-calendar/components/calendar-states";
 
+// The dialog has no router in this test. A stand-in for the router `Link` marks the anchor, so a plain `<a href>`
+// (a full page load) fails the test.
+vi.mock("@tanstack/react-router", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@tanstack/react-router")>()),
+    Link: ({ to, params, children }: { to: string; params?: Record<string, string>; children: React.ReactNode }) => (
+        <a data-router-link="true" href={to.replace("$number", params?.number ?? "")}>{children}</a>
+    ),
+}));
+
 const STAFF = { id: "11111111-1111-4111-8111-111111111111", name: "Rani Pratama" };
 
 const entry = (over: Partial<ResponseCalendarEntryDTO> = {}): ResponseCalendarEntryDTO => ({
@@ -63,7 +72,10 @@ describe("CalendarSummaryDialog", () => {
 
     test("AC23: Buka Tiket links to /ticket/<number> when can_open", () => {
         render(<CalendarSummaryDialog entry={entry({ can_open: true, detail: { number: 1, priority: "low", is_overdue: false } })} onClose={vi.fn()} />);
-        expect(screen.getByRole("link", { name: "Buka Tiket" }).getAttribute("href")).toBe("/ticket/1");
+        const link = screen.getByRole("link", { name: "Buka Tiket" });
+        expect(link.getAttribute("href")).toBe("/ticket/1");
+        // Router navigation, not a full page load (docs/modules/navigation.md; a plain anchor reloads the app).
+        expect(link.getAttribute("data-router-link")).toBe("true");
     });
 
     test("AC24: no Buka Tiket when can_open is false", () => {

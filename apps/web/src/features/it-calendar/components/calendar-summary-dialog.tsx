@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import type { ResponseCalendarEntryDTO } from "@ticketing/shared/it-calendar/it-calendar.schema";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -67,7 +68,7 @@ export function CalendarSummaryDialog({ entry, onClose, returnFocusFallback }: C
                             </Button>
                             {entry.can_open && detail ? (
                                 <Button asChild>
-                                    <a href={`/ticket/${detail.number}`}>Buka Tiket</a>
+                                    <Link to="/ticket/$number" params={{ number: String(detail.number) }}>Buka Tiket</Link>
                                 </Button>
                             ) : null}
                         </DialogFooter>
