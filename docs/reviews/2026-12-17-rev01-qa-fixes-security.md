@@ -24,6 +24,15 @@ None.
 2. `notifyTicketEvent` now throws for `priority_dropped`. No route or caller sends that type through it today (WB8), so no request path changes. A future caller fails in its own transaction and rolls back, so no notice with a NULL priority is written (A08, A10). The error text names no data.
 3. `src/modules/application/me/me.service.ts` has no change. The `/me` work is two tests. Each test was shown to fail under a mutation of the service.
 
+### Continuation: followups Q1, Q2, Q3
+
+Scope added: `src/test/middleware/origin.production.test.ts`, `src/test/ticket/clock-default.offset.test.ts`, `src/test/lib/env.defaults.test.ts`, `apps/api/.env.example`, `docs/modules/auth/README.md`. No change to `origin.ts`, `app.ts`, or any service in `src/` (the mutation runs changed them and `git checkout` restored them; the diff shows none).
+
+4. The new origin test is a security regression guard for auth BR11 and AC7: it proves 403 without `Origin`, 403 for an unlisted `Origin`, a pass for a listed one, and that CORS gives no allow header to an unknown origin. It failed under three mutations (the missing-`Origin` check dropped, a guard list that accepts any origin, CORS that accepts any origin). The first run of the first mutation survived, so the test now also reads the error message.
+5. The child process of that test gets a clean `env` with dummy secrets (`PASETO_LOCAL_KEY` zeros, a dummy ERP secret, dummy S3 keys) and the `DATABASE_URL` and Redis values that the test run already holds, so it touches only the test database and the isolated test Redis. The child prints no env value. A child failure prints its `stderr`, which holds no secret (the env module names a variable, not its value).
+6. `.env.example` gets a comment only: no value changes, no secret. The deploy line names `NODE_ENV=production`, `DEPLOYMENT_STAGE=production`, and https. It adds no credential.
+7. The history-clock table calls the real services with the fake storage double. It adds no route and no gate. Rows it creates sit under the `tcd-` prefix and are cleaned in `afterEach`.
+
 ### Scan
 
 `bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` printed: `security-quality: PASS (8 changed files, 1 security scope(s))` (base 15f8245, head `93a572c`, source and evidence committed before the scan, L158). The scan reads the whole diff `base..head`. Its 8 files are 5 under `apps/api/src/` (`ticket.service.ts`, `notification.service.ts`, three test files) plus 3 docs files (the plan mini, the edited plan of `rev01-gaps-c5-c10`, this record). The docs files hold no code, so the security scope is the 5 API files.
