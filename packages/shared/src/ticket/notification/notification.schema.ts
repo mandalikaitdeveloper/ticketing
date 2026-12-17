@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { NotificationAudienceEnumSchema, NotificationTypeEnumSchema } from "../../enums.js";
+import { NotificationAudienceEnumSchema, NotificationTypeEnumSchema, TicketPriorityEnumSchema } from "../../enums.js";
 import { zDate, zQueryNumber } from "../../lib/boundary.js";
 import { rejectUnknownKey } from "../../lib/list-query.js";
 
@@ -23,6 +23,8 @@ export const ResponseNotificationSchema = z.object({
   audience: NotificationAudienceEnumSchema,
   ticket: z.object({ number: z.number().int().min(1), title: z.string() }).strict(),
   staff: z.object({ id: z.string(), name: z.string() }).strict().nullable(),
+  // The new level of a `priority_dropped` item, for the text "turun menjadi Sedang" (BR23). Null for every other type.
+  priority: TicketPriorityEnumSchema.nullable(),
   created_at: zDate,
   seen_at: zDate.nullable(),
   read_at: zDate.nullable(),

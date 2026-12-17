@@ -32,7 +32,7 @@ Why `up_to_id` on seen: the panel shows a list that the web read a moment before
 
 | Endpoint | Request | Answer |
 |---|---|---|
-| `GET /notifications` | no query | `items` (0 to 20, newest first) and `unseen_count` (whole number, 0 or more). An item names `id`, `type`, `audience`, `ticket` (`number`, `title`), `staff` (`id`, `name`) or null, `created_at`, `seen_at` or null, `read_at` or null |
+| `GET /notifications` | no query | `items` (0 to 20, newest first) and `unseen_count` (whole number, 0 or more). An item names `id`, `type`, `audience`, `ticket` (`number`, `title`), `staff` (`id`, `name`) or null, `priority` (`high`, `medium`, `low`; the new level of a `priority_dropped` item, else null: BR23), `created_at`, `seen_at` or null, `read_at` or null |
 | `POST /notifications/seen` | `up_to_id` (whole number, 1 or more) | `unseen_count` after the update |
 | `POST /notifications/:id/read` | param `id` (whole number, 1 or more). No body | the item, in the shape of the list item |
 

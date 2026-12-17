@@ -166,6 +166,7 @@ Status `clear` means the user or a binding source decided it. `assumption (An)` 
 | BR20 | A daily job deletes the notifications that are older than 90 days, seen or not. Nobody else deletes a notification. | user Q5; UU 27/2022 Pasal 16 ayat (2) | job | clear |
 | BR21 | A notification of a ticket that the recipient can no longer open stays in the panel. Its click shows the standard 403 or 404 page of that ticket. | A3; S2 BR12, BR27 | web | assumption (A3) |
 | BR22 | A reply of the Requester notifies the assigned IT Staff. When the ticket has no assignee, it notifies every IT Admin. S10 adds the case "prioritas pernah turun". | FRM-IT-03 §IX; user Q8 | recipient resolver | clear |
+| BR23 | A `priority_dropped` item carries `priority`: the new level of the drop. The waiting job writes it with the row. The item can then say "turun menjadi Sedang". Every other type has `priority` null. An old row with no history keeps null and the web uses the fallback line. | Rev.01 gap C7 | job + service | implemented |
 
 ### Events and recipients
 
@@ -191,7 +192,7 @@ One action is one event. T9 is event 7 only, not also event 9. T10 is event 8 on
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC40, white box BR1 to BR22 (QA report in `docs/qa/`).
+QA scope: black box AC1 to AC41, white box BR1 to BR23 (QA report in `docs/qa/`).
 
 Persons: Rina and Dani are Requesters. A1 and A2 are IT Admins. S1 (name "Budi") and S2 are IT Staff. A3 holds the IT Admin key and the IT Staff key. Z is `is_system` with no role key. Nia holds the IT Admin key and never logged in. Oki has no role key and is not `is_system`. All persons except Nia logged in once. Times are Asia/Jakarta (UTC+7). Rows that rest on an ASSUMPTION say so in the last column.
 
@@ -237,6 +238,7 @@ Persons: Rina and Dani are Requesters. A1 and A2 are IT Admins. S1 (name "Budi")
 | AC38 | BR19 | Given Rina created TKT-16 with the title `<script>alert(1)</script>`, when A1 opens the panel, then the title shows as typed and no script runs. | notification panel | UI test + QA black box (KM-04) |
 | AC39 | BR20 | Given a notification created 91 days ago and one created 89 days ago, when the retention job runs, then the first is gone and the second stays. | - | job test |
 | AC40 | BR21 | Given A1 got "Ticket created" for TKT-17, and ERP then removes the IT Admin key of A1 and gives the Requester key, when A1 logs in again and clicks the item, then the standard 404 page of the ticket shows. | notification panel | QA black box (A3) |
+| AC41 | BR23 | Given a ticket at priority `high` waits and the waiting job drops it twice, when the Requester reads the bell, then the first drop item has `priority` `medium` and the second has `low`. A `work_started` item has `priority` null. A reminder item has `priority` null. | bell | job test + service test |
 
 ## Abuse cases
 

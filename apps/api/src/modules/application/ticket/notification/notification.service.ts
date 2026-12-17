@@ -113,13 +113,13 @@ const notificationNotFound = () => new NotFoundError("Notifikasi tidak ditemukan
 
 /** The ticket title and the staff name are the current values, read in the same query (BR15, H04: no `recipient_id`, no `dedupe_key`). */
 const ITEM_SELECT = {
-    id: true, type: true, audience: true, created_at: true, seen_at: true, read_at: true,
+    id: true, type: true, audience: true, priority: true, created_at: true, seen_at: true, read_at: true,
     ticket: { select: { number: true, title: true } },
     staff: { select: { id: true, name: true } },
 } satisfies Prisma.NotificationSelect;
 
 const toItem = (row: Prisma.NotificationGetPayload<{ select: typeof ITEM_SELECT }>): ResponseNotificationDTO => ({
-    id: row.id, type: row.type, audience: row.audience, ticket: row.ticket, staff: row.staff,
+    id: row.id, type: row.type, audience: row.audience, ticket: row.ticket, staff: row.staff, priority: row.priority,
     created_at: row.created_at, seen_at: row.seen_at, read_at: row.read_at,
 });
 

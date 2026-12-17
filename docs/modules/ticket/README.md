@@ -185,15 +185,16 @@ One rule per row. "A1" to "A6" are ASSUMPTION rows in `Clarifications`.
 | BR25 | The create form keeps no draft. The text is lost when the page reloads or the person logs out. The logout asks for confirmation when the form has text. The page does not ask on a reload or a tab close. | user Q4; FRM-IT-03 F-02, NF-10, §XVI, LG-09 | web | planned |
 | BR26 | A create request carries an `idempotency_key` (UUID) made once per form open. A replay with the same key and the same body returns the ticket that the first request made, and creates no second ticket. The key is scoped per person. A missing key is refused with 422. The same key with another body is refused (A2). | user Q7 ("ada aturan idempotency"); rule S11, T08; IETF draft 09 | service + DB constraint | planned |
 | BR27 | The Requester role is checked at each request. A person that lost the Requester key gets 403 on own tickets, and the tickets stay. The department is never a condition. | user Q1 ("selama beliau punya rbac"), Q5; S1 BR1, BR3, BR15 | guard | planned |
-| BR28 | The requester of a ticket edits its title, description, request type, and category while the status is `new`. The limits and the category rule of create apply (BR2, BR4). No other field changes. | user Q6 (deviation from FRM-IT-03 §IV); user Q8 (S5 forward note) | service | planned |
+| BR28 | The requester of a ticket edits its title, description, request type, and category while the status is `new`. The limits and the category rule of create apply (BR2, BR4). No other field changes. After an IT Admin reclassified the ticket, BR33 locks type and category. | user Q6 (deviation from FRM-IT-03 §IV); user Q8 (S5 forward note) | service | planned |
 | BR29 | Each edit that changes a value writes a history row with the old and the new value, in the same transaction as the change, and raises the version by 1. An edit that changes no value writes nothing and keeps the version (A1). | user Q6; FRM-IT-03 NF-05, §XV; A1 | service transaction | planned |
 | BR30 | The create form and the edit form warn the Requester not to write a password in the description. | FRM-IT-03 §XVII | web | planned |
 | BR31 | The ticket routes use the global rate limiter of the API only. S2 sets no quota per person. | user Q9; `apps/api/src/app.ts:78-90` | middleware | planned |
 | BR32 | When the create form has text, a press on Batal and a menu link ask for confirmation before the text is dropped. "Has text" means a character other than a space in the title or the description. With no text, the page leaves at once. Confirm drops the text and leaves. Cancel keeps the page and the text. | user D1; `docs/DESIGN.md` DS-O05; BR25 | web | planned |
+| BR33 | After an IT Admin changed the type or the category of a ticket (a `reclassified` history row exists), the Requester edit changes title and description only. A request with another type or category answers 409 `TYPE_CATEGORY_LOCKED` and writes nothing. A request that sends the stored type and category passes. The detail field `type_category_locked` is true from the first `reclassified` row. The answer is 409, not 422: the body is valid and the refusal depends on the ticket history, like `STALE_VERSION`. An IT Admin request that changes no value writes no row, so it does not lock. | user decision 2026-12-17 (Rev.01 gap C9); BR28 | service | implemented |
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC63, white box BR1 to BR32 (QA report in `docs/qa/`).
+QA scope: black box AC1 to AC65, white box BR1 to BR33 (QA report in `docs/qa/`).
 
 The `Screen` column uses the screen names of `ui.md` → Screens: ticket list, create ticket, ticket detail, edit ticket, cancel ticket, discard form, logout confirm. A `-` means that no screen is involved.
 
@@ -264,6 +265,8 @@ Example persons: Rina and Dani (Requester, department `gudang`, display name "Gu
 | AC61 | BR26 | Given Rina created a ticket with key K1, when she sends the same create request twice at the same moment and an edit of the title lands between the first insert and the replay, then both answers hold the same number, the replay answer has `replayed: true`, and it holds the current title. One ticket exists. | - | service test (parallel, forced order, T08) |
 | AC62 | BR4, BR28 | Given the category of Rina's `new` ticket is inactive (set by a test), when she edits the title and keeps that category, then the answer is 200. When she edits it to another inactive category, then the answer is 422 on the category and the ticket does not change. | edit ticket | service test |
 | AC63 | BR26, BR4 | Given Rina created a ticket with key K1 and category C, and C then became inactive (set by a test, S8), when she sends the same create request with key K1 again, then the answer is 200 with `replayed: true` and the same number, and no error shows. | - | service test (T08) |
+| AC64 | BR33, BR28 | Given the IT Admin changed the type of Rina's `new` ticket (a `reclassified` row exists), when Rina edits it with another type or another category, then the answer is 409 `TYPE_CATEGORY_LOCKED`, the ticket keeps its values and its version, and no history row is added. | edit ticket | service test + route test |
+| AC65 | BR33, BR29 | Given the same ticket, when Rina edits the title and the description and sends the stored type and category, then the answer is 200, the history row `edited` holds only the title and the description, and the detail has `type_category_locked: true`. Before any reclassify, the field is false. | edit ticket | service test |
 
 ## Abuse cases
 

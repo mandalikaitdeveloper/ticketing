@@ -16,7 +16,7 @@ const iso = (value: Date | null): string | null => (value === null ? null : valu
 const NEXT_LOWER: Record<"high" | "medium", TicketPriorityDTO> = { high: "medium", medium: "low" };
 
 type DropRow = { number: number; priority: "high" | "medium"; next_priority_drop_at: Date };
-type DroppedRow = { number: number; version: number; requester_id: string; assignee_id: string | null; old_priority: string; new_priority: string; drop_at: string | null };
+type DroppedRow = { number: number; version: number; requester_id: string; assignee_id: string | null; old_priority: string; new_priority: TicketPriorityDTO; drop_at: string | null };
 
 /**
  * Step 1, release adoption (BR21): a `waiting_requester` ticket without a close moment gets its moments from the time of the run.
@@ -78,6 +78,8 @@ async function drop(rows: readonly DropRow[], now: Date, isWorkingDay: WorkingDa
                     adminIds,
                 ).map((recipient) => ({
                     recipient_id: recipient.recipient_id, ticket_number: row.number, type: "priority_dropped" as const, audience: recipient.audience,
+                    // The new level (notification BR23): the item text says "turun menjadi ...".
+                    priority: row.new_priority,
                     dedupe_key: `priority_dropped:${row.number}:v${row.version}`,
                 }))),
             skipDuplicates: true,

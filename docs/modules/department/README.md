@@ -169,10 +169,11 @@ One rule per row. "Pending Qn" means a round-3 question can change the rule.
 | BR20 | The IT Staff and the IT Admin have no "Tiket saya" entry and no way to create a ticket. | FRM-IT-03 §IV, §XVI (`K`) | web + service | planned |
 | BR21 | The server checks the key on each request. A hidden menu entry is not access control. | OWASP Authorization Cheat Sheet; `AGENTS.md` (S01) | requirePerm | planned |
 | BR22 | A change of keys in ERP reaches Ticketing at the next login. ERP ends the Ticketing sessions of the Jabatan when its keys change. | `docs/modules/sso/README.md:292` (BR21 ERP); `docs/modules/auth/README.md` → BR4 | ERP + service | planned |
+| BR23 | `GET /api/app/me` field `division` holds the display name of the department of the person (BR9). A department without a display name shows the ERP slug of the session. A person with no division has no department, and the field is null. The wire shape does not change. | Rev.01 gap C5 | service | implemented |
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC32 except AC20 (verified in S2), white box BR1 to BR22 (QA report in `docs/qa/`).
+QA scope: black box AC1 to AC33 except AC20 (verified in S2), white box BR1 to BR23 (QA report in `docs/qa/`).
 
 Example persons: Rina, Dani (Requester, division `gudang`), Tono (Requester, `finance`), Dewi (Requester), Gita (Requester, no division).
 
@@ -210,6 +211,7 @@ Example persons: Rina, Dani (Requester, division `gudang`), Tono (Requester, `fi
 | AC30 | BR21 | Given the web menu hides Pengaturan from P1, when P1 calls the department endpoint directly, then the answer is 403. | - | route test |
 | AC31 | BR22 | Given S1 holds an open session, and ERP removes the IT Staff key from the Jabatan at 09:00, when S1 sends a request at 09:01, then the answer is 401 and the next login shows the new keys. | - | QA black box (needs ERP) |
 | AC32 | BR4 | Given an account without any Ticketing key and without `is_system` logs in for the first time, when the callback ends, then the callback completes and sets the session, `/me` answers 200 with `role: null`, the web shows the Akses Ditolak page, every role endpoint answers 403 (AC6), and no person record and no department exists (BR4). | Akses Ditolak page | service test |
+| AC33 | BR23, BR9 | Given the department `gudang` has the display name "Gudang Pusat", when a person of that department reads `/me`, then `division` is "Gudang Pusat". When the department has no display name, then `division` is `gudang`. When the session has no division, then `division` is null. | profile page "Divisi" | route test |
 
 ## Abuse cases
 

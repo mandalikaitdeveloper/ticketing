@@ -16,6 +16,7 @@ const item = {
   audience: "assignee",
   ticket: { number: 7, title: "Printer rusak" },
   staff: { id: "p1", name: "Nia" },
+  priority: null,
   created_at: at,
   seen_at: null,
   read_at: null,
@@ -33,6 +34,15 @@ describe("enums", () => {
 
   test("NOTIFICATION_AUDIENCE holds the 4 values in order", () => {
     expect([...NOTIFICATION_AUDIENCE]).toEqual(["requester", "assignee", "previous_assignee", "it_admin"]);
+  });
+});
+
+describe("ResponseNotificationSchema priority (BR23)", () => {
+  test("holds a ticket priority or null, and is required", () => {
+    for (const priority of ["high", "medium", "low", null]) expect(ResponseNotificationSchema.safeParse({ ...item, priority }).success).toBe(true);
+    expect(ResponseNotificationSchema.safeParse({ ...item, priority: "urgent" }).success).toBe(false);
+    const { priority: _omitted, ...without } = item;
+    expect(ResponseNotificationSchema.safeParse(without).success).toBe(false);
   });
 });
 

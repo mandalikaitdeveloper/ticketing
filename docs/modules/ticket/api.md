@@ -27,7 +27,7 @@ permission key (S1 BR11). The service scopes each read and write by the requeste
 | GET | `/api/app/tickets/categories` | The active categories for the form fields. It stays active-only. The edit dialog adds the current inactive category of the ticket from the detail answer (ui.md → create ticket: Kategori; edit ticket: four fields) | Requester gate | 200 | 401, 403 | AC11 | planned |
 | GET | `/api/app/tickets/:number` | One own ticket with `allowed_actions` (ui.md → ticket detail: page data, title, header actions, key facts, Deskripsi; also the reload after a 409) | Requester gate | 200 | 401, 403, 404, 422 | AC13, AC16, AC17, AC19, AC22, AC30, AC31, AC34 | planned |
 | GET | `/api/app/tickets/:number/changes` | The history of one own ticket, paged, oldest first (ui.md → ticket detail: Riwayat section) | Requester gate | 200 | 401, 403, 404, 422 | AC19, AC29 | planned |
-| PATCH | `/api/app/tickets/:number` | Edit the four fields while the status is `new` (ui.md → edit ticket: Simpan). Writes the activity log `UPDATE` when a value changed. The category must be the current one of the ticket or an active one (A7) | Requester gate | 200 | 401, 403, 404, 409, 413, 422 | AC46 to AC54, AC62 | planned |
+| PATCH | `/api/app/tickets/:number` | Edit the four fields while the status is `new` (ui.md → edit ticket: Simpan). Writes the activity log `UPDATE` when a value changed. The category must be the current one of the ticket or an active one (A7). After an IT Admin reclassify, type and category stay as stored (BR33) | Requester gate | 200 | 401, 403, 404, 409, 413, 422 | AC46 to AC54, AC62, AC64, AC65 | planned |
 | POST | `/api/app/tickets/:number/cancel` | Cancel an own `new` ticket (ui.md → cancel ticket: Batalkan Tiket). Writes the activity log `UPDATE` | Requester gate | 200 | 401, 403, 404, 409, 413, 422 | AC32 to AC37 | planned |
 
 Not in S2: any delete route (BR11; a delete request gets 404 from the router, AC20), any
@@ -82,6 +82,7 @@ Codes for the whole module. The envelope is `ApiResponse` (`apps/api/src/types/i
 | 404 | `TICKET_NOT_FOUND` | no ticket with this number for this person. The same answer for a ticket of another person (BR12, AB10) | planned |
 | 409 | `STALE_VERSION` | the request `version` differs from the stored version | planned |
 | 409 | `INVALID_STATUS_TRANSITION` | the validator refuses the action from the stored status | planned |
+| 409 | `TYPE_CATEGORY_LOCKED` | `PATCH /tickets/:number` names another type or category after an IT Admin reclassified the ticket (BR33, AC64) | implemented |
 | 409 | `IDEMPOTENCY_CONFLICT` | the same key with another body (A2) | planned |
 | 413 | `PAYLOAD_TOO_LARGE` | a body over 32 KiB on `POST /tickets`, `PATCH /tickets/:number`, or `POST /tickets/:number/cancel` (S06) | planned |
 | 422 | `VALIDATION_ERROR` | a field fails the schema, an unknown key, a missing `version` or key, or an inactive or unknown category (the detail names `category_id`) | planned |

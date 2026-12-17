@@ -89,6 +89,9 @@ UI text is Indonesian. `{n}` is the ticket number. `{staf}` is the current name 
 | `ticket_resolved` | `requester` | TKT-{n} selesai. Periksa hasilnya |
 | `ticket_reopened` | `assignee`, `it_admin` | TKT-{n} dibuka kembali: masih bermasalah |
 | `ticket_closed` | `requester`, `assignee` | TKT-{n} ditutup |
+| `priority_dropped` | `requester`, `assignee`, `it_admin` | Prioritas TKT-{n} turun menjadi {prioritas} |
+
+`{prioritas}` is the label of the item field `priority` (nullable `high`, `medium`, `low`; the new level; `ResponseNotificationDTO` of `@ticketing/shared`). The map is: `high` is "Tinggi", `medium` is "Sedang", `low` is "Rendah" (BR23, AC41). When `priority` is null (an old item with no history row) or holds an unknown value, the web shows the fallback line "Ada pembaruan pada TKT-{n}". The other types always have `priority` null and ignore the field.
 
 A pair that the table does not list never exists (BR1). The web renders an unknown pair with the fallback "Ada pembaruan pada TKT-{n}", so a new type of S10 never breaks an older web build.
 

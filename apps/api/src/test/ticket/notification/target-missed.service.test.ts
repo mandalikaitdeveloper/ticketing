@@ -60,10 +60,11 @@ describe("notifyTargetMissed", () => {
         expect(await recipientsOf(ticket.number, "target_missed", world)).toEqual(ADMINS);
     });
 
-    test("a target equal to `now` counts as passed", async () => {
+    test("a target equal to `now` is not late; one millisecond later it is (BR26, WB-08)", async () => {
         const ticket = await insertTicket(world.rina, category, { status: "in_progress", assignee_id: world.s1.person.id, target_at: NOW });
-        await notifyTargetMissed(NOW);
-        expect(await rowCount(ticket.number)).toBe(4);
+        expect(await notifyTargetMissed(NOW)).toBe(0);
+        expect(await rowCount(ticket.number)).toBe(0);
+        expect(await notifyTargetMissed(new Date(NOW.getTime() + 1))).toBe(4);
     });
 
     test("AC19: a new target value that passes gives a second row for each person", async () => {

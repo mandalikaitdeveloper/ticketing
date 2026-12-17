@@ -366,6 +366,9 @@ model Notification {
   type          NotificationType
   audience      NotificationAudience
   staff_id      String?
+  /// The new level of a `priority_dropped` notice (notification BR23). Null for every other type.
+  /// Hand SQL (migration notification_drop_priority): backfill from ticket_changes, CHECK notifications_priority_by_type.
+  priority      TicketPriority?
   dedupe_key    String               @db.VarChar(64)
   created_at    DateTime             @default(now())
   seen_at       DateTime?

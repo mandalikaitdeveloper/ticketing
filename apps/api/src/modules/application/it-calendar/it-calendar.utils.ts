@@ -1,5 +1,6 @@
-import { TICKET_LATE_STATUSES, type TICKET_STATUS } from "@ticketing/shared/enums";
+import type { TICKET_STATUS } from "@ticketing/shared/enums";
 import type { CalendarLabelDTO } from "@ticketing/shared/it-calendar/it-calendar.schema";
+import { isTicketLate } from "@ticketing/shared/ticket/ticket-late";
 import { jakartaToday } from "../../../lib/working-time.js";
 
 /**
@@ -23,8 +24,6 @@ export type CalendarBar = {
     /** The "Lewat target" mark of S6: an open ticket past its target, or a resolve after the target (BR7, A3). */
     is_overdue: boolean;
 };
-
-const isLateStatus = (status: CalendarFacts["status"]): boolean => (TICKET_LATE_STATUSES as readonly string[]).includes(status);
 
 /**
  * The label and the two days of one ticket, or `null` when the ticket does not show (flow.md → Bar dates, BR3 to BR7). Pure: `now` is
@@ -56,7 +55,7 @@ export function calendarBar(facts: CalendarFacts, now: Date): CalendarBar | null
 function openBar(label: CalendarLabelDTO, startInstant: Date | null, facts: CalendarFacts, today: string, now: Date): CalendarBar | null {
     if (startInstant === null) return null;
     const start = jakartaToday(startInstant);
-    const overdue = isLateStatus(facts.status) && facts.target_at !== null && facts.target_at.getTime() < now.getTime();
+    const overdue = isTicketLate(facts.status, facts.target_at, now);
     const target = facts.target_at === null ? start : jakartaToday(facts.target_at);
     const end = overdue ? today : target;
     // A bar covers at least one day (flow.md → Bar dates, step 4).

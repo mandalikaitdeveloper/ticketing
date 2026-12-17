@@ -68,6 +68,20 @@ describe("listNotifications", () => {
         await prisma.person.update({ where: { id: world.s1.person.id }, data: { name: "Staf Satu" } });
     });
 
+    test("AC41: a priority_dropped item names the new level; any other item has null", async () => {
+        await give(world.rina);
+        await give(world.rina);
+        sequence += 1;
+        await prisma.notification.create({
+            data: { recipient_id: world.rina.person.id, ticket_number: ticketNumber, type: "priority_dropped", audience: "requester", dedupe_key: `priority_dropped:${ticketNumber}:v${sequence}`, priority: "medium" },
+        });
+
+        const answer = await listNotifications(world.rina.sub);
+
+        expect(answer.items.map((item) => [item.type, item.priority])).toEqual([["priority_dropped", "medium"], ["work_started", null], ["work_started", null]]);
+        expect(ResponseNotificationListSchema.safeParse(JSON.parse(JSON.stringify(answer))).success).toBe(true);
+    });
+
     test("AC38: a `<script>` title returns as typed", async () => {
         await give(world.rina);
         await prisma.ticket.update({ where: { number: ticketNumber }, data: { title: "<script>alert(1)</script>" } });
