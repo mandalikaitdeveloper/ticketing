@@ -14,6 +14,7 @@ import { Route as applicationIndexRouteImport } from './app/(application)/index'
 import { Route as applicationActivityLogIndexRouteImport } from './app/(application)/activity-log/index'
 import { Route as applicationIntegrationClientIndexRouteImport } from './app/(application)/integration-client/index'
 import { Route as applicationIntegrationClientCodeRouteImport } from './app/(application)/integration-client/$code'
+import { Route as applicationItCalendarIndexRouteImport } from './app/(application)/it-calendar/index'
 import { Route as applicationMeIndexRouteImport } from './app/(application)/me/index'
 import { Route as authAuthSignedOutRouteImport } from './app/(auth)/auth/signed-out'
 import { Route as authAuthSsoErrorRouteImport } from './app/(auth)/auth/sso-error'
@@ -45,6 +46,12 @@ const applicationIntegrationClientCodeRoute =
     path: '/integration-client/$code',
     getParentRoute: () => applicationRouteRoute,
   } as any)
+const applicationItCalendarIndexRoute =
+  applicationItCalendarIndexRouteImport.update({
+    id: '/it-calendar/',
+    path: '/it-calendar/',
+    getParentRoute: () => applicationRouteRoute,
+  } as any)
 const applicationMeIndexRoute = applicationMeIndexRouteImport.update({
   id: '/me/',
   path: '/me/',
@@ -68,6 +75,7 @@ export interface FileRoutesByFullPath {
   '/auth/sso-error': typeof authAuthSsoErrorRoute
   '/activity-log/': typeof applicationActivityLogIndexRoute
   '/integration-client/': typeof applicationIntegrationClientIndexRoute
+  '/it-calendar/': typeof applicationItCalendarIndexRoute
   '/me/': typeof applicationMeIndexRoute
 }
 export interface FileRoutesByTo {
@@ -77,6 +85,7 @@ export interface FileRoutesByTo {
   '/auth/sso-error': typeof authAuthSsoErrorRoute
   '/activity-log': typeof applicationActivityLogIndexRoute
   '/integration-client': typeof applicationIntegrationClientIndexRoute
+  '/it-calendar': typeof applicationItCalendarIndexRoute
   '/me': typeof applicationMeIndexRoute
 }
 export interface FileRoutesById {
@@ -88,6 +97,7 @@ export interface FileRoutesById {
   '/(auth)/auth/sso-error': typeof authAuthSsoErrorRoute
   '/(application)/activity-log/': typeof applicationActivityLogIndexRoute
   '/(application)/integration-client/': typeof applicationIntegrationClientIndexRoute
+  '/(application)/it-calendar/': typeof applicationItCalendarIndexRoute
   '/(application)/me/': typeof applicationMeIndexRoute
 }
 export interface FileRouteTypes {
@@ -99,6 +109,7 @@ export interface FileRouteTypes {
     | '/auth/sso-error'
     | '/activity-log/'
     | '/integration-client/'
+    | '/it-calendar/'
     | '/me/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -108,6 +119,7 @@ export interface FileRouteTypes {
     | '/auth/sso-error'
     | '/activity-log'
     | '/integration-client'
+    | '/it-calendar'
     | '/me'
   id:
     | '__root__'
@@ -118,6 +130,7 @@ export interface FileRouteTypes {
     | '/(auth)/auth/sso-error'
     | '/(application)/activity-log/'
     | '/(application)/integration-client/'
+    | '/(application)/it-calendar/'
     | '/(application)/me/'
   fileRoutesById: FileRoutesById
 }
@@ -164,6 +177,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof applicationIntegrationClientCodeRouteImport
       parentRoute: typeof applicationRouteRoute
     }
+    '/(application)/it-calendar/': {
+      id: '/(application)/it-calendar/'
+      path: '/it-calendar'
+      fullPath: '/it-calendar/'
+      preLoaderRoute: typeof applicationItCalendarIndexRouteImport
+      parentRoute: typeof applicationRouteRoute
+    }
     '/(application)/me/': {
       id: '/(application)/me/'
       path: '/me'
@@ -193,6 +213,7 @@ interface applicationRouteRouteChildren {
   applicationIntegrationClientCodeRoute: typeof applicationIntegrationClientCodeRoute
   applicationActivityLogIndexRoute: typeof applicationActivityLogIndexRoute
   applicationIntegrationClientIndexRoute: typeof applicationIntegrationClientIndexRoute
+  applicationItCalendarIndexRoute: typeof applicationItCalendarIndexRoute
   applicationMeIndexRoute: typeof applicationMeIndexRoute
 }
 
@@ -202,6 +223,7 @@ const applicationRouteRouteChildren: applicationRouteRouteChildren = {
   applicationActivityLogIndexRoute: applicationActivityLogIndexRoute,
   applicationIntegrationClientIndexRoute:
     applicationIntegrationClientIndexRoute,
+  applicationItCalendarIndexRoute: applicationItCalendarIndexRoute,
   applicationMeIndexRoute: applicationMeIndexRoute,
 }
 
