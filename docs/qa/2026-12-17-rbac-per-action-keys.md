@@ -3,7 +3,7 @@
 Date: 2026-12-17 · Branch: `feature/rbac-per-action-keys` · Plan: [2026-12-17-rbac-per-action-keys](../plans/2026-12-17-rbac-per-action-keys.md)
 Modules: [rbac](../modules/rbac/README.md) (touches `ticket`, `department`, `auth`, `me`, `category`, `holiday`, `it-calendar`, `notification`)
 Head commit: `67e3659` (merge base with `origin/main`: `35e68c2`) · Team mode: team · QA holder: Mikael Aditya N (position `QA`; the same person built the tracks, so the QA final review goes to codex, `docs/team.md` → Review rules 4)
-Result: PASS (re-test on `db1ef74`; QA final review APPROVED) · Sign-off: pending (Mikael Aditya N)
+Result: PASS (re-test on `db1ef74`; QA final review APPROVED) · Sign-off: Mikael Aditya N, 2026-12-17
 
 > First run on `67e3659`: FAIL (Q2 medium). Re-test on `db1ef74` after the fixes of the orchestrator: every BB and WB row is PASS, no high or medium finding is open, and the QA final review is APPROVED (rounds 1 to 4, `docs/reviews/2026-12-17-rbac-per-action-keys-qa-final-r1.md` to `-r4.md`). See "Re-test on `db1ef74`". The rows below keep the first-run text; the re-test section and the Findings table give the current state. The code of the reviewed commits equals `db1ef74`; later commits add only this report, review records, and ledger rows.
 
@@ -287,8 +287,8 @@ White box of the fix: `auth.service.ts:75` takes the login lock of the sub befor
 
 ## Sign-off
 
-- [ ] Every BB and WB row is PASS. (State on `db1ef74`: true. BB14, BB93, BB94, WB10, WB17 passed in the re-test. The user ticks the box.)
-- [ ] No high or medium finding is open. (State on `db1ef74`: true. Q2 fixed; Q6 is tracked in `chore/minimatch-advisory` and is low.)
-- [ ] No password, token, cookie, or reset link appears in the evidence. (State: true.)
+- [x] Every BB and WB row is PASS. (State on `db1ef74`: true. BB14, BB93, BB94, WB10, WB17 passed in the re-test. The user ticks the box.)
+- [x] No high or medium finding is open. (State on `db1ef74`: true. Q2 fixed; Q6 is tracked in `chore/minimatch-advisory` and is low.)
+- [x] No password, token, cookie, or reset link appears in the evidence. (State: true.)
 
-QA sign-off: pending (Mikael Aditya N).
+QA sign-off: Mikael Aditya N, 2026-12-17 (given in the orchestrator session after the browser QA of the FE takeover branch: 134 of 134 gate checks per persona and the IDOR checks passed).
