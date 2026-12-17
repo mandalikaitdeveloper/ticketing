@@ -1,12 +1,16 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
+import type { ResponseCalendarEntryDTO } from "@ticketing/shared/it-calendar/it-calendar.schema";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatPeriod, shiftCalendarDate, todayJakarta } from "../it-calendar.dates";
 import { CALENDAR_VIEWS, type CalendarViewDTO } from "../it-calendar.schema";
 import { useCalendarEntries, useCalendarState, useIsPhone } from "../use.it-calendar";
+import { CalendarDayDialog } from "./calendar-day-dialog";
 import { CalendarMonthGrid } from "./calendar-month-grid";
+import { CalendarEmpty, CalendarError, CalendarSkeleton, CalendarTooMany } from "./calendar-states";
+import { CalendarSummaryDialog } from "./calendar-summary-dialog";
 import { CalendarWeekGrid } from "./calendar-week-grid";
 
 const VIEW_TEXT: Record<CalendarViewDTO, string> = { month: "Bulan", week: "Minggu" };
@@ -19,13 +23,17 @@ export function ItCalendarPage() {
     const search = useMemo(() => ({ ...state.search, view }), [state.search, view]);
     const data = useCalendarEntries(search);
     const today = todayJakarta();
+    const [selected, setSelected] = useState<ResponseCalendarEntryDTO | null>(null);
+    const [dayDate, setDayDate] = useState<string | null>(null);
+    const entries = data.entries ?? [];
+    const holidays = data.holidays ?? [];
     const gridProps = {
-        entries: data.entries ?? [],
-        holidays: data.holidays ?? [],
+        entries,
+        holidays,
         window: data.window,
         today,
-        onOpenEntry: () => undefined,
-        onOpenDay: () => undefined,
+        onOpenEntry: setSelected,
+        onOpenDay: setDayDate,
     };
 
     return (
@@ -71,7 +79,31 @@ export function ItCalendarPage() {
                 )}
             </div>
 
-            {view === "month" ? <CalendarMonthGrid {...gridProps} date={search.date} /> : <CalendarWeekGrid {...gridProps} />}
+            {data.isLoading ? (
+                <CalendarSkeleton />
+            ) : data.isTooMany ? (
+                <CalendarTooMany />
+            ) : data.isError ? (
+                <CalendarError onRetry={() => void data.refetch()} />
+            ) : entries.length === 0 ? (
+                <CalendarEmpty hasFilter={state.hasFilter} onReset={state.resetFilters} />
+            ) : view === "month" ? (
+                <CalendarMonthGrid {...gridProps} date={search.date} />
+            ) : (
+                <CalendarWeekGrid {...gridProps} />
+            )}
+
+            <CalendarDayDialog
+                date={dayDate}
+                entries={entries}
+                holidays={holidays}
+                onOpenEntry={(entry) => {
+                    setDayDate(null);
+                    setSelected(entry);
+                }}
+                onClose={() => setDayDate(null)}
+            />
+            <CalendarSummaryDialog entry={selected} onClose={() => setSelected(null)} />
         </div>
     );
 }

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { useCallback, useMemo, useRef, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { usePermissions } from "@/features/auth/use.permissions";
@@ -29,7 +29,24 @@ export function useCalendarItStaff() {
     return { staff: query.data?.items, isLoading: query.isLoading };
 }
 
-const PHONE_QUERY = "(max-width: 767px)";
+/**
+ * Radix returns focus only to a `DialogTrigger`. The bars are plain buttons, so the dialog keeps the element that held focus when it
+ * opened and focuses it again on close (FRM §XVIII, AC35). Spread the result on `DialogContent`.
+ */
+export function useReturnFocus() {
+    const opener = useRef<HTMLElement | null>(null);
+    return {
+        onOpenAutoFocus: () => {
+            opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        },
+        onCloseAutoFocus: (event: Event) => {
+            event.preventDefault();
+            opener.current?.focus();
+        },
+    };
+}
+
+const PHONE_QUERY ="(max-width: 767px)";
 
 function subscribePhone(onChange: () => void): () => void {
     if (typeof window === "undefined" || typeof window.matchMedia !== "function") return () => undefined;
