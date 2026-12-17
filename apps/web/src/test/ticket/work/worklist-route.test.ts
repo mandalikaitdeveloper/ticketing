@@ -60,13 +60,17 @@ describe("worklist route (AC3, AC5, AC70)", () => {
         expect(work.worklist).not.toHaveBeenCalled();
     });
 
-    it("refuses an unknown search key and a status that its tab does not take (AC5, D3)", async () => {
+    it("never sends an unknown search key or a status that its tab does not take, and still opens (AC5, D3, F3)", async () => {
         const router = setup("/ticket/worklist?tab=to_close&status=new", [K.ticketReadAssigned]);
         await router.load();
-        expect(work.worklist).not.toHaveBeenCalled();
+        expect(router.state.matches.at(-1)?.status).toBe("success");
+        expect(work.worklist).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(work.worklist).mock.calls[0]?.[0]).toEqual({ page: 1, tab: "to_close", take: 20 });
+        vi.mocked(work.worklist).mockClear();
         const unknown = setup("/ticket/worklist?sort=title", [K.ticketReadAssigned]);
         await unknown.load();
-        expect(work.worklist).not.toHaveBeenCalled();
+        expect(unknown.state.matches.at(-1)?.status).toBe("success");
+        expect(vi.mocked(work.worklist).mock.calls[0]?.[0]).not.toHaveProperty("sort");
     });
 
     it("lets the assignee read the detail route with read-assigned alone (AC7, AC8)", async () => {

@@ -6,6 +6,7 @@ import { requirePermission } from "@/features/auth/require-permission";
 import { TicketDetailPage } from "@/features/ticket/components/ticket-detail-page";
 import { ticketQueries } from "@/features/ticket/ticket.queries";
 import { isAuthError } from "@/lib/list-page";
+import { paramsOrNotFound, searchOrDefaults } from "@/lib/route-input";
 import { PERMISSIONS } from "@/shared/permissions";
 
 const DetailSearchSchema = QueryTicketChangeSchema.pick({ page: true })
@@ -16,9 +17,9 @@ export const Route = createFileRoute("/(application)/ticket/$number")({
         PERMISSIONS.ticketing.ticketReadOwn, PERMISSIONS.ticketing.ticketReadAssigned, PERMISSIONS.ticketing.ticketReadAll,
     ]),
     params: {
-        parse: (params) => ({ number: String(ParamTicketSchema.parse(params).number) }),
+        parse: (params) => ({ number: String(paramsOrNotFound(ParamTicketSchema, params).number) }),
     },
-    validateSearch: (search): { page: number; reply_page: number } => DetailSearchSchema.parse(search),
+    validateSearch: (search): { page: number; reply_page: number } => searchOrDefaults(DetailSearchSchema, search),
     loader: async ({ context, params }): Promise<void> => {
         try {
             await context.queryClient.query({ ...ticketQueries.detail(Number(params.number)), staleTime: "static" });

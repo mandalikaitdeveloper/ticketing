@@ -42,15 +42,16 @@ describe("S5 assignment routes", () => {
     });
 
     it.each([
-        ["take=10000"],
-        ["view=bogus"],
-        ["page=0"],
-    ])("rejects the invalid search %s and does not call the service", async (search) => {
+        ["take=10000", "take", 10000],
+        ["view=bogus", "view", "bogus"],
+        ["page=0", "page", 0],
+    ] as const)("opens with the default for the invalid search %s and never sends the bad value (F3)", async (search, key, bad) => {
+        vi.mocked(service.assignments).mockResolvedValue({ items: [], total: 0, page: 1, take: 20, query: {} });
         const router = setup(`/ticket/assignment?${search}`, [admin]);
         await router.load();
-        expect(router.state.matches.at(-1)?.status).toBe("error");
-        expect(router.state.matches.at(-1)?.error).toBeDefined();
-        expect(service.assignments).not.toHaveBeenCalled();
+        expect(router.state.matches.at(-1)?.status).toBe("success");
+        expect(service.assignments).toHaveBeenCalledTimes(1);
+        expect(vi.mocked(service.assignments).mock.calls[0]?.[0][key]).not.toBe(bad);
     });
 
     it("keeps the route open when the loader fails with a non-auth error", async () => {
@@ -127,6 +128,22 @@ describe("S2 ticket routes", () => {
         await router.load();
         expect(service.list).toHaveBeenCalledExactlyOnceWith(query);
         expect(router.state.matches.at(-1)?.status).toBe("success");
+    });
+
+    it.each(["/ticket/abc", "/ticket/0", "/ticket/1e3"])("shows the not-found state for the bad ticket number in %s, without an API call (F3)", async (path) => {
+        const router = setup(path, [K.ticketReadOwn]);
+        await router.load();
+        expect(router.state.matches.some((match) => match.status === "notFound")).toBe(true);
+        expect(router.state.matches.some((match) => match.status === "error")).toBe(false);
+        expect(service.detail).not.toHaveBeenCalled();
+    });
+
+    it("opens the ticket list with the defaults for a typed bad search (F3)", async () => {
+        vi.mocked(service.list).mockResolvedValue({ items: [], total: 0, page: 1, take: 20, query: {} });
+        const router = setup("/ticket?page=0&take=abc&status=hack&search=4", [K.ticketReadOwn]);
+        await router.load();
+        expect(router.state.matches.at(-1)?.status).toBe("success");
+        expect(vi.mocked(service.list).mock.calls[0]?.[0]).toMatchObject({ page: 1 });
     });
 
     it("keeps the create route distinct from the numeric detail route", async () => {

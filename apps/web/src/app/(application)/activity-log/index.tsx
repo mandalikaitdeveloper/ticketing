@@ -5,11 +5,12 @@ import {
 import { QueryActivityLogSchema } from "@ticketing/shared/activity-log/activity-log.schema";
 import { ActivityLogPage } from "@/features/activity-log/components";
 import { requirePermission } from "@/features/auth/require-permission";
+import { searchOrDefaults } from "@/lib/route-input";
 import { PERMISSIONS } from "@/shared/permissions";
 
 export const Route = createFileRoute("/(application)/activity-log/")({
-    validateSearch: (search) => QueryActivityLogSchema.parse(search),
-    loaderDeps: ({ search }) => ({ search }),
+    validateSearch: (search) => searchOrDefaults(QueryActivityLogSchema, search),
+    loaderDeps: ({ search }) => ({ search: searchOrDefaults(QueryActivityLogSchema, search) }),
     loader: ({ context, deps }) =>
         context.queryClient.ensureQueryData(activityLogQueries.list(deps.search)),
     beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.activityLogRead),

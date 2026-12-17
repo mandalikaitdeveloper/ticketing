@@ -6,6 +6,7 @@ import { requirePermission } from "@/features/auth/require-permission";
 import { TableSkeleton } from "@/components/ui/usage/table.skeleton";
 import { isAuthError } from "@/lib/list-page";
 import type { jotaiStore } from "@/lib/store";
+import { searchOrDefaults } from "@/lib/route-input";
 import { PERMISSIONS } from "@/shared/permissions";
 
 export function requireDepartmentPermission(store: typeof jotaiStore) {
@@ -14,8 +15,8 @@ export function requireDepartmentPermission(store: typeof jotaiStore) {
 
 export const Route = createFileRoute("/(application)/department/")({
     beforeLoad: ({ context }) => requireDepartmentPermission(context.store),
-    validateSearch: (search): QueryDepartmentDTO => QueryDepartmentSchema.parse(search),
-    loaderDeps: ({ search }): { search: QueryDepartmentDTO } => ({ search: QueryDepartmentSchema.parse(search) }),
+    validateSearch: (search): QueryDepartmentDTO => searchOrDefaults(QueryDepartmentSchema, search),
+    loaderDeps: ({ search }): { search: QueryDepartmentDTO } => ({ search: searchOrDefaults(QueryDepartmentSchema, search) }),
     loader: async ({ context, deps }): Promise<void> => {
         try {
             await context.queryClient.query({ ...departmentQueries.list(deps.search), staleTime: "static" });

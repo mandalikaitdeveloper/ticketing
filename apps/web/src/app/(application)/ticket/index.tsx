@@ -5,12 +5,13 @@ import { requirePermission } from "@/features/auth/require-permission";
 import { TicketList } from "@/features/ticket/components";
 import { ticketQueries } from "@/features/ticket/ticket.queries";
 import { isAuthError } from "@/lib/list-page";
+import { searchOrDefaults } from "@/lib/route-input";
 import { PERMISSIONS } from "@/shared/permissions";
 
 export const Route = createFileRoute("/(application)/ticket/")({
     beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.ticketReadOwn),
-    validateSearch: (search): QueryTicketDTO => QueryTicketSchema.parse(search),
-    loaderDeps: ({ search }): QueryTicketDTO => QueryTicketSchema.parse(search),
+    validateSearch: (search): QueryTicketDTO => searchOrDefaults(QueryTicketSchema, search),
+    loaderDeps: ({ search }): QueryTicketDTO => searchOrDefaults(QueryTicketSchema, search),
     loader: async ({ context, deps }): Promise<void> => {
         try {
             await context.queryClient.query({ ...ticketQueries.list(deps), staleTime: "static" });

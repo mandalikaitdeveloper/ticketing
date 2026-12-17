@@ -4,11 +4,12 @@ import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
 import { QueryHolidayListSchema } from "@ticketing/shared/holiday/holiday.schema";
 import { holidayQueries } from "@/features/holiday/holiday.queries";
 import { HolidayPage } from "@/features/holiday/components";
+import { searchOrDefaults } from "@/lib/route-input";
 
 export const Route = createFileRoute("/(application)/holiday/")({
     beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.holidayRead),
-    validateSearch: (search) => QueryHolidayListSchema.parse(search),
-    loaderDeps: ({ search }) => ({ search }),
+    validateSearch: (search) => searchOrDefaults(QueryHolidayListSchema, search),
+    loaderDeps: ({ search }) => ({ search: searchOrDefaults(QueryHolidayListSchema, search) }),
     loader: ({ context, deps }) => context.queryClient.query({ ...holidayQueries.list(deps.search), staleTime: "static" }),
     component: HolidayPage,
 });

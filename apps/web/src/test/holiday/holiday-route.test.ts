@@ -32,9 +32,9 @@ describe("holiday route", () => {
         expect(options.validateSearch({})).toEqual({});
     });
 
-    test("validateSearch refuses a year that is not a whole number", () => {
-        expect(() => options.validateSearch({ year: "2027.5" })).toThrow();
-        expect(() => options.validateSearch({ year: "abc" })).toThrow();
+    test("validateSearch drops a year that is not a whole number instead of failing the page (F3)", () => {
+        expect(options.validateSearch({ year: "2027.5" })).toEqual({});
+        expect(options.validateSearch({ year: "abc" })).toEqual({});
     });
 
     test("the loader reads the list of the year in the URL", () => {
