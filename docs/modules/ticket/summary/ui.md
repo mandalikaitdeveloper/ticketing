@@ -1,6 +1,8 @@
 # Ticket summary — UI
 
-Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Feature code: `apps/web/src/features/ticket/summary/` (provisional). The sidebar: `apps/web/src/components/layout/`. Route of the page: `apps/web/src/app/(application)/ticket/dashboard.tsx` (owned by S12; S7 adds its blocks, S12 plan N11). QA report (black box per AC): `docs/qa/2026-12-16-ticket-dashboard.md` (provisional).
+Status: implemented (same as the [README](README.md); QA PASS in [`ticket-fe-takeover`](../../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18).
+
+Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Feature code: `apps/web/src/features/ticket/summary/` (provisional). The sidebar: `apps/web/src/components/layout/`. Route of the page: `apps/web/src/app/(application)/ticket/dashboard.tsx` (owned by S12; S7 adds its blocks, S12 plan N11). QA report (black box per AC): `docs/qa/2026-12-17-ticket-fe-takeover.md`.
 
 This file holds the SA requirements for slice S7: the Screen flow, the Elements, and the Permission matrix. `ARC` fills the endpoint cells and derives [api.md](api.md) from them. Data names are the names of the wire fields. `@ticketing/shared` is their source after the contract lock.
 

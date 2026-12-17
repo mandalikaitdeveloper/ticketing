@@ -1,6 +1,8 @@
 # Holiday — UI
 
-Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Feature code: `apps/web/src/features/holiday/` (provisional). Route: `apps/web/src/app/(application)/holiday/` (provisional). QA report (black box per AC): `docs/qa/2026-12-16-ticket-holiday-category.md` (provisional).
+Status: implemented (same as the [README](README.md); QA PASS in [`ticket-fe-takeover`](../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18).
+
+Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Feature code: `apps/web/src/features/holiday/` (provisional). Route: `apps/web/src/app/(application)/holiday/` (provisional). QA report (black box per AC): `docs/qa/2026-12-17-ticket-fe-takeover.md`.
 
 This file holds the SA requirements for the holiday screens of slice S8: the Screen flow, the Elements, and the Permission matrix. `ARC` fills the endpoint cells and derives [api.md](api.md) from them. Data names are the names of the wire fields. `@ticketing/shared` is their source after the contract lock.
 

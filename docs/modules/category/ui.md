@@ -1,6 +1,8 @@
 # Category — UI
 
-Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Feature code: `apps/web/src/features/category/` (provisional). Route: `apps/web/src/app/(application)/category/` (provisional). QA report: the one report of slice S8, `docs/qa/2026-12-16-ticket-holiday-category.md` (provisional).
+Status: implemented (same as the [README](README.md); QA PASS in [`ticket-fe-takeover`](../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18).
+
+Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Feature code: `apps/web/src/features/category/` (provisional). Route: `apps/web/src/app/(application)/category/` (provisional). QA report: the one report of slice S8, `docs/qa/2026-12-17-ticket-fe-takeover.md`.
 
 This file holds the SA requirements for the category settings screen of slice S8: the Screen flow, the Elements, and the Permission matrix. `ARC` fills the endpoint cells and derives [api.md](api.md) from them. Data names are the names of the wire fields.
 

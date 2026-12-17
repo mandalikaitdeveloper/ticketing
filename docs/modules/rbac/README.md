@@ -1,6 +1,6 @@
 # RBAC per-action and data-scope keys
 
-Status: implemented ([2026-12-17-rbac-per-action-keys](../../plans/2026-12-17-rbac-per-action-keys.md))
+Status: implemented ([2026-12-17-rbac-per-action-keys](../../plans/2026-12-17-rbac-per-action-keys.md); merged in PR #154, `8180f11`; QA PASS in [`rbac-per-action-keys`](../../qa/2026-12-17-rbac-per-action-keys.md), signed 2026-12-17, and [`ticket-fe-takeover`](../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18)
 Owner modules: backend `apps/api/src/middleware/permission.ts` and the route files of every module, contract `packages/shared/src/rbac/`, frontend `apps/web/src/features/auth/`
 Base path: none (no new endpoint)
 Plans: [2026-12-17-rbac-per-action-keys](../../plans/2026-12-17-rbac-per-action-keys.md)

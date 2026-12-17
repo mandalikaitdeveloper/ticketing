@@ -1,6 +1,6 @@
 # Ticket assignment
 
-Status: contract-locked (2026-12-16, contract `401871c`, [plan](../../../plans/2026-12-16-ticket-assignment.md)).
+Status: implemented (contract `401871c`, [plan](../../../plans/2026-12-16-ticket-assignment.md); BE merged in PR #109, FE in PR #162 `52b6c74`; QA PASS in [`ticket-fe-takeover`](../../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18).
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Base path: `/api/app/tickets` and `/api/app/target-defaults` (web routes `/ticket/assignment`, `/ticket/$number`, `/ticket/target-default`)
 Decision record: [ADR 0015](../../../architecture/0015-working-time-and-assignment-validator.md)
