@@ -49,9 +49,21 @@ its hand-off.
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| build | T1 | claude:sonnet-5.5 | a781edf → 02e8173 | `bun run --cwd apps/web test:ui src/test/auth/sso-result-pages.test.tsx` | 1 → 0 | RED then GREEN; no lesson |
+| build | T2 | claude:sonnet-5.5 | 02e8173 → 85b3ebf | `bun run --cwd apps/api test src/test/auth/sso/sso.rate-limit.route.test.ts` | 1 → 0 | RED then GREEN; env gap: `S3_*` missing in the slot env (reported, no lesson file) |
+| security | T3 | claude:sonnet-5.5 | 85b3ebf → 8698f7e | `bun run check:security -- --base a781edf --head HEAD` | 0 | `docs/reviews/2026-12-17-sso-error-429-security.md` |
+| self-review BE, FE | T1–T3 | claude:sonnet-5.5 | 8698f7e | security checklist | 0 | no open finding |
 
 ## Record
 
 QA report: n/a — QA (Ragel) is out of scope for wave 1.
 
-Lessons: none yet
+Bug: (a) FRM LG-07 label reads "ERP tidak bisa dihubungi", the FRM text is "ERP tidak dapat dihubungi" (decision #8). (b) C8: an IP limit 429 on `GET /api/auth/sso/login` and `/callback` answers a JSON envelope to a browser navigation.
+Root cause: (a) `auth.labels.ts:7` held the old text. (b) `ipLimit` in `sso.route.ts` throws `AppError` 429; `errorHandler` maps it to JSON, and the routes have no redirect for it — evidence: `/tmp/frm-wave1/sso/t2-red.log` (`Expected: 302, Received: 429`).
+Fix: label text changed (02e8173). `navigationLimit` wrapper in `sso.route.ts` redirects a 429 to `${WEB_APP_URL}/auth/sso-error` with no `reason`; `errorRedirect` is exported from the controller (85b3ebf). `/backchannel-logout` keeps the JSON 429.
+Test: `sso-result-pages.test.tsx` (provider_error text) and `sso.rate-limit.route.test.ts` (login 429, callback 429, back-channel stays 429 JSON) — failed before, pass after (`t1-red.log`, `t2-red.log`; `t1-green.log`, `t2-green2.log`).
+Verification: `bun run --cwd apps/web test:ui src/test/auth/sso-result-pages.test.tsx` exit 0; `bun run --cwd apps/api test src/test/auth/sso` exit 0 (with dummy `S3_*` passed on the command line: the slot env files lack them); `apps/api gate` conventions 0 error, arch 15 pass, typecheck exit 0 after one test-type fix. The full gate follows in `branch-finish`.
+Security: none blocking — checked: redirect target, limiter order, error catch scope, frontend label (`docs/reviews/2026-12-17-sso-error-429-security.md`; `check:security` PASS).
+Review: PENDING
+Related risks: during a production block (300 s) the retry button gets the redirect again; the page has no wait text (option D, no new `reason`). A `rate_limited` reason is the follow-up. The slot `.env`/`.env.test` miss `S3_*` variables.
+Lessons: candidate — a slot env file made before an `env.ts` change can miss new required variables; report to the orchestrator.

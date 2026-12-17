@@ -6,7 +6,7 @@ Scope: apps/api (modules/auth/sso: sso.route.ts, sso.controller.ts), apps/web (f
 Skill: backend-security-review, frontend-security-review
 Findings: none blocking. One informational note (I1).
 Remediation: none needed.
-Re-review: PENDING (the `check:security` output goes here after the scan).
+Re-review: `bun run check:security -- --base a781edf --head HEAD` printed `security-quality: PASS (9 changed files, 2 security scope(s))`. No source changed after the review.
 Status: PASS
 
 ## Security Review — SSO login and callback 429 redirect
