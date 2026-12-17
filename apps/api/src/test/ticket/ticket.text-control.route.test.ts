@@ -11,6 +11,7 @@ import { clearTickets, createRouteWorld, type RouteWorld } from "./reply/reply.r
 // controls (U+202E). U+0085 looked "stripped" only because it draws nothing: the API stored it. L202 sets the rule:
 // - one-line field (an input): refuses C0, DEL, C1, and the bidi controls;
 // - multi-line field (a textarea): refuses the same set except tab, LF, and CR.
+// The `trim()` of a schema runs first, so a tab or newline at the edge of a one-line value is trimmed. Each case puts the character inside the value.
 const PREFIX = "tctl-";
 const BASE = "/api/app";
 
@@ -19,6 +20,9 @@ const ONE_LINE_REFUSED = [
     ["C1 U+0085", "\u0085"], ["bidi U+202E", "‮"], ["bidi U+2066", "⁦"],
 ] as const;
 const MULTI_LINE_REFUSED = [["BEL", "\u0007"], ["ESC", "\u001b"], ["DEL", "\u007f"], ["C1 U+0085", "\u0085"], ["bidi U+202E", "‮"], ["bidi U+200F", "‏"]] as const;
+
+const oneLine = (label: string) => `${label} tidak boleh memuat karakter kontrol.`;
+const multiLine = (label: string) => `${label} tidak boleh memuat karakter kontrol selain baris baru dan tab.`;
 
 let world: RouteWorld;
 let category: Awaited<ReturnType<typeof seedCategory>>;
@@ -29,13 +33,15 @@ const json = (method: string, path: string, token: string, body: unknown) =>
     app.request(`${BASE}${path}`, { method, headers: { ...auth(token), "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const form = (path: string, token: string, fields: Record<string, string | number>) =>
     app.request(`${BASE}${path}`, { method: "POST", headers: auth(token), body: multipartBody(fields) });
-const refusedOn = async (res: Response, field: string) => {
+// The status, the error code, and the exact message of the issue on `field`.
+const refusedOn = async (res: Response, field: string, message: string) => {
     const body = (await res.json()) as { code: string; details?: { path: unknown[]; message: string }[] };
     expect(res.status).toBe(422);
     expect(body.code).toBe("VALIDATION_ERROR");
-    expect(body.details?.find((item) => item.path[0] === field)?.message).toMatch(/karakter kontrol/);
+    expect(body.details?.find((item) => item.path[0] === field)?.message).toBe(message);
 };
-const manager = async () => (await createSessionToken({ sub: `${PREFIX}integration-sub`, email: `${PREFIX}integration@test.local`, permissions: [PERMISSIONS.ticketing.integrationManage] })).accessToken;
+const tokenOf = async (suffix: string, permission: string) =>
+    (await createSessionToken({ sub: `${PREFIX}${suffix}-sub`, email: `${PREFIX}${suffix}@test.local`, permissions: [permission] })).accessToken;
 
 beforeAll(async () => {
     world = await createRouteWorld(PREFIX);
@@ -57,7 +63,7 @@ describe("a one-line field refuses control characters", () => {
     test.each(ONE_LINE_REFUSED)("ticket create: %s in the title gives 422 on title and writes no ticket", async (_label, character) => {
         const res = await form("/tickets", world.tokens.rina, createBody(category.id, { title: `Judul${character}x` }) as Record<string, string | number>);
 
-        await refusedOn(res, "title");
+        await refusedOn(res, "title", oneLine("Judul"));
         expect(await prisma.ticket.count({ where: { requester: { sub: { startsWith: PREFIX } } } })).toBe(0);
     });
 
@@ -65,7 +71,7 @@ describe("a one-line field refuses control characters", () => {
         const ticket = await insertTicket(world.rina, category);
         const body = { title: `Baru${character}x`, type: "incident", category_id: category.id, description: "Baru", version: 1 };
 
-        await refusedOn(await json("PATCH", `/tickets/${ticket.number}`, world.tokens.rina, body), "title");
+        await refusedOn(await json("PATCH", `/tickets/${ticket.number}`, world.tokens.rina, body), "title", oneLine("Judul"));
         expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).title).toBe(ticket.title);
     });
 
@@ -74,22 +80,36 @@ describe("a one-line field refuses control characters", () => {
         await prisma.department.upsert({ where: { slug }, create: { slug }, update: {} });
         const before = (await prisma.department.findUniqueOrThrow({ where: { slug } })).display_name;
 
-        await refusedOn(await json("PATCH", `/departments/${slug}`, world.tokens.admin, { display_name: `Gu${character}dang` }), "display_name");
+        await refusedOn(await json("PATCH", `/departments/${slug}`, world.tokens.admin, { display_name: `Gu${character}dang` }), "display_name", oneLine("Nama tampilan"));
         expect((await prisma.department.findUniqueOrThrow({ where: { slug } })).display_name).toBe(before);
     });
 
     test.each(ONE_LINE_REFUSED)("integration client: %s in name, domain, and key label gives 422", async (_label, character) => {
-        const token = await manager();
+        const token = await tokenOf("integration", PERMISSIONS.ticketing.integrationManage);
         const add = { code: "tctl_client", name: "Klien", domain: null, description: null, scopes: [] };
 
-        await refusedOn(await json("POST", "/integration-clients", token, { ...add, name: `Klien${character}x` }), "name");
-        await refusedOn(await json("POST", "/integration-clients", token, { ...add, domain: `a${character}.test` }), "domain");
-        await refusedOn(await json("POST", "/integration-clients/tctl_none/keys", token, { label: `Kunci${character}x` }), "label");
+        await refusedOn(await json("POST", "/integration-clients", token, { ...add, name: `Klien${character}x` }), "name", oneLine("Nama"));
+        await refusedOn(await json("POST", "/integration-clients", token, { ...add, domain: `a${character}.test` }), "domain", oneLine("Domain"));
+        await refusedOn(await json("POST", "/integration-clients/tctl_none/keys", token, { label: `Kunci${character}x` }), "label", oneLine("Label"));
         expect(await prisma.integrationClient.count({ where: { code: "tctl_client" } })).toBe(0);
     });
 
+    test.each(ONE_LINE_REFUSED)("category add: %s in the name gives 422 on name and writes no category", async (_label, character) => {
+        const token = await tokenOf("category", PERMISSIONS.ticketing.categoryManage);
+        const name = `Kat${character}egori`;
+
+        await refusedOn(await json("POST", "/categories", token, { name }), "name", oneLine("Nama Kategori"));
+        expect(await prisma.category.count({ where: { name } })).toBe(0);
+    });
+
+    test.each(ONE_LINE_REFUSED)("holiday add: %s in the name gives 422 on name", async (_label, character) => {
+        const token = await tokenOf("holiday", PERMISSIONS.ticketing.holidayManage);
+
+        await refusedOn(await json("POST", "/holidays", token, { start_date: "2027-01-05", name: `Libur${character}x` }), "name", oneLine("Nama Hari Libur"));
+    });
+
     test.each([["a newline", "%0A"], ["C1 U+0085", "%C2%85"], ["bidi U+202E", "%E2%80%AE"]])("department slug path: %s gives 422 on slug", async (_label, encoded) => {
-        await refusedOn(await json("PATCH", `/departments/a${encoded}b`, world.tokens.admin, { display_name: "X" }), "slug");
+        await refusedOn(await json("PATCH", `/departments/a${encoded}b`, world.tokens.admin, { display_name: "X" }), "slug", oneLine("Slug"));
     });
 });
 
@@ -97,7 +117,7 @@ describe("a multi-line field refuses control characters except tab, LF, and CR",
     test.each(MULTI_LINE_REFUSED)("ticket create: %s in the description gives 422 on description", async (_label, character) => {
         const res = await form("/tickets", world.tokens.rina, createBody(category.id, { description: `Isi${character}x` }) as Record<string, string | number>);
 
-        await refusedOn(res, "description");
+        await refusedOn(res, "description", multiLine("Deskripsi"));
         expect(await prisma.ticket.count({ where: { requester: { sub: { startsWith: PREFIX } } } })).toBe(0);
     });
 
@@ -113,23 +133,36 @@ describe("a multi-line field refuses control characters except tab, LF, and CR",
     test.each(MULTI_LINE_REFUSED)("reject: %s in the reason gives 422 on reason and keeps the status", async (_label, character) => {
         const ticket = await insertTicket(world.rina, category);
 
-        await refusedOn(await json("POST", `/tickets/${ticket.number}/reject`, world.tokens.admin, { reason: `Duplikat${character}`, version: 1 }), "reason");
+        await refusedOn(await json("POST", `/tickets/${ticket.number}/reject`, world.tokens.admin, { reason: `Duplikat${character}`, version: 1 }), "reason", multiLine("Alasan penolakan"));
         expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).status).toBe(ticket.status);
     });
 
-    test.each(MULTI_LINE_REFUSED)("reply: %s in the body gives 422 on body and writes no reply", async (_label, character) => {
+    test.each(MULTI_LINE_REFUSED)("close without response: %s in the reason gives 422 on reason and keeps the status", async (_label, character) => {
         const ticket = await insertTicket(world.rina, category);
-        const fields = { body: `Isi${character}x`, version: 1, idempotency_key: crypto.randomUUID() };
 
-        await refusedOn(await form(`/tickets/${ticket.number}/replies`, world.tokens.rina, fields), "body");
-        expect(await prisma.ticketReply.count({ where: { ticket: { number: ticket.number } } })).toBe(0);
+        await refusedOn(await json("POST", `/tickets/${ticket.number}/close-without-response`, world.tokens.admin, { reason: `Selesai${character}`, version: 1 }), "reason", multiLine("Alasan"));
+        expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).status).toBe(ticket.status);
     });
 
+    test.each(MULTI_LINE_REFUSED.flatMap(([label, character]) => ["replies", "request-info", "resolve", "reopen"].map((action) => [action, label, character] as const)))(
+        "%s: %s in the body gives 422 on body and writes no reply",
+        async (action, _label, character) => {
+            const ticket = await insertTicket(world.rina, category);
+            const path = action === "replies" ? `/tickets/${ticket.number}/replies` : `/tickets/${ticket.number}/${action}`;
+            const fields = { body: `Isi${character}x`, version: 1, idempotency_key: crypto.randomUUID() };
+            // request-info and resolve need the `ticket:work` key; the others are Requester actions.
+            const who = action === "request-info" || action === "resolve" ? "staff" : "rina";
+
+            await refusedOn(await form(path, world.tokens[who], fields), "body", multiLine("Isi balasan"));
+            expect(await prisma.ticketReply.count({ where: { ticket: { number: ticket.number } } })).toBe(0);
+        },
+    );
+
     test("integration client add: a newline in the description is accepted, ESC is refused", async () => {
-        const token = await manager();
+        const token = await tokenOf("integration", PERMISSIONS.ticketing.integrationManage);
         const add = { code: "tctl_client", name: "Klien", domain: null, scopes: [] };
 
-        await refusedOn(await json("POST", "/integration-clients", token, { ...add, description: "a\u001bb" }), "description");
+        await refusedOn(await json("POST", "/integration-clients", token, { ...add, description: "a\u001bb" }), "description", multiLine("Deskripsi"));
         expect((await json("POST", "/integration-clients", token, { ...add, description: "a\nb" })).status).not.toBe(422);
         await prisma.integrationClient.deleteMany({ where: { code: "tctl_client" } });
     });

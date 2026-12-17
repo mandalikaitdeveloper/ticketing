@@ -92,7 +92,7 @@ Rules:
 - A one-line field (an `<input>`: ticket title, department name and slug, category and holiday name, integration client name and domain, key label) uses `noControlCharacters("<label>")`. The message is "`<label>` tidak boleh memuat karakter kontrol."
 - A multi-line field (a `<textarea>`: ticket description, reply body, reject and close reason, integration client description) uses `noControlCharactersMultiline("<label>")`. It allows tab, LF, and CR. The message is "`<label>` tidak boleh memuat karakter kontrol selain baris baru dan tab."
 - The check runs after `.trim()`. A newline or tab at the edge of a one-line value is trimmed, not refused.
-- U+0085 draws nothing, so a stored U+0085 looks like a stripped character. No server code strips it: the schema now refuses it.
+- U+0085 draws nothing, so a stored U+0085 looks like a stripped character. No request schema strips it: a request schema now refuses it. Only the ID token display claims are stripped.
 - The ID token display claims (`name`, `erp_division`, `erp_position`) lose the whole set through `stripControlCharacters` (auth BR13).
 - A query param needs no check. The `sanitizer` middleware refuses a NUL there with 400 `INVALID_INPUT`.
 - Tests: `apps/api/src/test/ticket/ticket.text-nul.route.test.ts`, `ticket.text-control.route.test.ts`, and `packages/shared/src/lib/text.test.ts`.

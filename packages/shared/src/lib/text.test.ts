@@ -14,10 +14,10 @@ describe("stripControlCharacters", () => {
     expect(stripControlCharacters("a\u0000b\nc\td\re\u007ff é 日本")).toBe("abcdef é 日本");
   });
 
-  test.each([["C1 U+0085", "\u0085"], ["C1 U+009F", "\u009f"], ["bidi U+202E", "‮"], ["bidi U+2066", "⁦"], ["bidi U+200F", "‏"]])(
-    "removes %s",
+  test.each([...C0_ALL, ...DEL_AND_C1, ...BIDI].map((character) => [`U+${character.charCodeAt(0).toString(16).padStart(4, "0")}`, character]))(
+    "removes %s and keeps the text around it",
     (_label, character) => {
-      expect(stripControlCharacters(`a${character}b`)).toBe("ab");
+      expect(stripControlCharacters(`a${character}b é`)).toBe("ab é");
     },
   );
 
