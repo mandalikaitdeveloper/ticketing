@@ -116,4 +116,10 @@ describe("formatNotificationTime", () => {
   it("uses Jakarta time across midnight UTC", () => {
     expect(formatNotificationTime(new Date("2026-12-15T17:05:00Z"))).toBe("16 Des 2026, 00.05");
   });
+
+  it("formats the ISO string that the API sends: apiFetch returns JSON text, not a Date", () => {
+    const wire = JSON.parse(JSON.stringify({ created_at: new Date("2026-12-16T03:00:00Z") })).created_at;
+    expect(typeof wire).toBe("string");
+    expect(formatNotificationTime(wire)).toBe("16 Des 2026, 10.00");
+  });
 });

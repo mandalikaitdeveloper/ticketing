@@ -39,6 +39,16 @@ beforeEach(() => {
     markRead.mockImplementation(async (id: number) => item(id, { seen_at: new Date(), read_at: new Date() }));
 });
 
+describe("notification bell with the wire shape of the API", () => {
+    it("opens the panel when the dates are ISO strings, as apiFetch returns them", async () => {
+        const wire = JSON.parse(JSON.stringify({ items: [item(1)], unseen_count: 1 })) as ResponseNotificationListDTO;
+        expect(typeof wire.items[0]?.created_at).toBe("string");
+        renderBell(wire);
+        fireEvent.click(await screen.findByRole("button", { name: /^Notifikasi/ }));
+        expect(await screen.findByText("16 Des 2026, 10.00")).toBeTruthy();
+    });
+});
+
 describe("notification bell count (AC28)", () => {
     it("shows no number at 0 and a plain aria-label", async () => {
         renderBell({ items: [], unseen_count: 0 });

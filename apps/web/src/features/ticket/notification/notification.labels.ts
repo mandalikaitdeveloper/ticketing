@@ -89,7 +89,8 @@ const TIME_FORMAT = new Intl.DateTimeFormat("id-ID", {
 });
 
 /** "16 Des 2026, 10.00" in Asia/Jakarta (ui.md → Item line 3). */
-export function formatNotificationTime(value: Date): string {
-    const parts = Object.fromEntries(TIME_FORMAT.formatToParts(value).map((p) => [p.type, p.value]));
+export function formatNotificationTime(value: Date | string): string {
+    // apiFetch returns JSON text: a date arrives as an ISO string although the DTO type says Date.
+    const parts = Object.fromEntries(TIME_FORMAT.formatToParts(new Date(value)).map((p) => [p.type, p.value]));
     return `${parts.day} ${parts.month} ${parts.year}, ${parts.hour}.${parts.minute}`;
 }
