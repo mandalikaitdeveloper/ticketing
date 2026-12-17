@@ -23,7 +23,7 @@ No high finding. The S3 reviewer found no defect in the counts, the Gaps table, 
 
 ## Loop closure
 
-- Every accepted finding is fixed in the commit `docs(qa): fix the rows that review r3 found unsupported`. After the fix: BB 256 rows with 40 PASS, 190 PARTIAL, 24 GAP; WB 68 rows with 12 PASS, 52 PARTIAL, 4 GAP.
-- The cap of 3 rounds is reached with the verdict REVISE. No finding is open: the reviewers read all 50 PASS rows of the BB table and all 13 PASS rows of the WB table in this round, and every finding names a row that the fix downgraded. The 40 BB and 12 WB PASS rows that remain were read in full and had no finding.
+- Every accepted finding is fixed in the commit `docs(qa): fix the rows that review r3 found unsupported`. After the fix: BB 256 rows with 42 PASS, 190 PARTIAL, 24 GAP; WB 68 rows with 12 PASS, 52 PARTIAL, 4 GAP.
+- The cap of 3 rounds is reached with the verdict REVISE. No finding is open: the reviewers read all 50 PASS rows of the BB table and all 13 PASS rows of the WB table in this round, and every finding names a row that the fix downgraded. The 42 BB and 12 WB PASS rows that remain were read in full and had no finding.
 - No round 4 runs (the cap). The remaining risk: the PARTIAL rows were sampled, not read in full. A PARTIAL row can still hide a missing central clause that would make it a GAP. A wrong PARTIAL does not make the Result less strict, because the Result is FAIL for the three medium Gaps.
 - The Result of the report stays **FAIL** (Q1 and Q2). This is not a reviewer finding; it follows from the rule.
