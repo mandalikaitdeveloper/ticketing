@@ -26,7 +26,8 @@ describe("pageHead (F4)", () => {
 describe("route titles (F4)", () => {
     it("every page route of the application shell sets its own tab title", () => {
         const missing = routeFiles(APPLICATION_ROUTES)
-            .filter((file) => !readFileSync(file, "utf8").includes("head: "))
+            // A line that starts with the option, so a comment or a string that holds "head:" does not count.
+            .filter((file) => !/^\s*head: /m.test(readFileSync(file, "utf8")))
             .map((file) => file.slice(APPLICATION_ROUTES.length + 1));
         expect(missing).toEqual([]);
     });

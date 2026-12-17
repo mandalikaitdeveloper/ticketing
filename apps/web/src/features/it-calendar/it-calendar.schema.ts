@@ -1,5 +1,4 @@
 import type { z } from "zod";
-import { searchOrDefaults } from "@/lib/route-input";
 import { PERMISSIONS } from "@/shared/permissions";
 import { todayJakarta } from "./it-calendar.dates";
 import { CalendarSearchSchema, type CalendarViewDTO } from "./it-calendar.labels";
@@ -11,7 +10,7 @@ export type CalendarSearch = Omit<z.infer<typeof CalendarSearchSchema>, "view" |
 
 /** Parse the URL search and fill the defaults: `view=month`, `date` = today in Asia/Jakarta (Q11). `mine=false` is no filter. */
 export function parseCalendarSearch(input: unknown, now: Date = new Date()): CalendarSearch {
-    const parsed = searchOrDefaults(CalendarSearchSchema, input);
+    const parsed = CalendarSearchSchema.parse(input);
     return {
         ...parsed,
         view: parsed.view ?? "month",

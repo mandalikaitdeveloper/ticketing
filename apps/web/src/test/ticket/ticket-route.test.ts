@@ -157,6 +157,15 @@ describe("S2 ticket routes", () => {
         expect(vi.mocked(service.list).mock.calls[0]?.[0]).toMatchObject({ page: 1 });
     });
 
+    it("opens the ticket list for a repeated page key and sends one valid page (F3)", async () => {
+        vi.mocked(service.list).mockResolvedValue({ items: [], total: 0, page: 1, take: 20, query: { page: 1, take: 20 } });
+        const router = setup("/ticket?page=1&page=2", [K.ticketReadOwn]);
+        await router.load();
+        expect(router.state.matches.at(-1)?.status).toBe("success");
+        const sent = vi.mocked(service.list).mock.calls[0]?.[0];
+        expect(Number.isInteger(sent?.page) && (sent?.page ?? 0) >= 1).toBe(true);
+    });
+
     it("keeps the create route distinct from the numeric detail route", async () => {
         const permissions = [K.ticketCreate, K.ticketReadOwn];
         const create = setup("/ticket/new", permissions);
