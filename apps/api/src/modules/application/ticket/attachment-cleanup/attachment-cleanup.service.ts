@@ -2,7 +2,6 @@ import prisma from "../../../../config/prisma.js";
 import { forEachChunk } from "../../../../lib/chunk.js";
 import { ATTACHMENT_KEY_PREFIX } from "../../../../lib/document-file.js";
 import { logger } from "../../../../lib/logger.js";
-import { isPrismaNotFoundError } from "../../../../lib/prisma-errors.js";
 import * as s3 from "../../../../lib/s3.js";
 
 /**
@@ -35,45 +34,53 @@ export async function runCleanupRetry(): Promise<CleanupRetryResult> {
     });
     const result: CleanupRetryResult = { processed: rows.length, deleted: 0, failed: 0, exhausted: 0 };
 
-    // D09 (accepted): one S3 delete and one row write per object. The S3 call has no batch form that reports each failure, and the
-    // outcome decides the row write (delete the row, or count the attempt). The work is bounded by CLEANUP_BATCH and CLEANUP_CONCURRENCY.
-    await forEachChunk(rows, CLEANUP_CONCURRENCY, (chunk) =>
-        Promise.all(chunk.map(async (row) => {
-            try {
-                await s3.deleteObject(row.object_key);
-            } catch (error) {
-                const attempts = await recordFailedAttempt(row.id, error);
-                result.failed += 1;
-                if (attempts !== null && attempts >= CLEANUP_MAX_ATTEMPTS) {
-                    result.exhausted += 1;
-                    logger.error("Storage cleanup gave up on an object", { object_key: row.object_key, attempts });
-                }
-                return;
-            }
-            await removeCleanupRow(row.id);
-            result.deleted += 1;
-        })),
-    );
+    // The S3 deletes run 5 at a time. The row writes run once after them (D09): one `deleteMany` and one `UPDATE ... FROM unnest`.
+    // A crash between the two steps leaves the row, and the next run deletes the same object again (J03).
+    const outcomes: CleanupOutcome[] = [];
+    await forEachChunk(rows, CLEANUP_CONCURRENCY, async (chunk) => {
+        outcomes.push(...await Promise.all(chunk.map(deleteOneObject)));
+    });
+
+    const deletedIds = outcomes.filter((outcome) => outcome.error === null).map((outcome) => outcome.id);
+    // `deleteMany` makes a second delete of the same row a no-op (J03).
+    if (deletedIds.length > 0) await prisma.storageCleanup.deleteMany({ where: { id: { in: deletedIds } } });
+    result.deleted = deletedIds.length;
+
+    const failures = outcomes.filter((outcome) => outcome.error !== null);
+    result.failed = failures.length;
+    for (const row of await recordFailedAttempts(failures)) {
+        if (row.attempts >= CLEANUP_MAX_ATTEMPTS) {
+            result.exhausted += 1;
+            logger.error("Storage cleanup gave up on an object", { object_key: row.object_key, attempts: row.attempts });
+        }
+    }
     return result;
 }
 
-/** Add 1 to `attempts` and keep the error text. Returns the new count, or `null` when another run already deleted the row. */
-async function recordFailedAttempt(id: string, error: unknown): Promise<number | null> {
-    const lastError = (error instanceof Error ? error.message : "Unknown error").slice(0, LAST_ERROR_MAX);
+type CleanupOutcome = { id: string; object_key: string; error: string | null };
+
+/** Delete one object. The answer holds the error text (cut to the column size) or `null`. It never throws. */
+async function deleteOneObject(row: { id: string; object_key: string }): Promise<CleanupOutcome> {
     try {
-        const updated = await prisma.storageCleanup.update({
-            where: { id }, data: { attempts: { increment: 1 }, last_error: lastError }, select: { attempts: true },
-        });
-        return updated.attempts;
-    } catch (updateError) {
-        if (isPrismaNotFoundError(updateError)) return null;
-        throw updateError;
+        await s3.deleteObject(row.object_key);
+        return { ...row, error: null };
+    } catch (error) {
+        return { ...row, error: (error instanceof Error ? error.message : "Unknown error").slice(0, LAST_ERROR_MAX) };
     }
 }
 
-/** The object is gone, so the row goes. `deleteMany` makes a second delete of the same row a no-op (J03). */
-async function removeCleanupRow(id: string): Promise<void> {
-    await prisma.storageCleanup.deleteMany({ where: { id } });
+/**
+ * Add 1 to `attempts` and keep the error text, for all failed rows in one statement. Returns the new counts.
+ * A row that another run already deleted is not returned.
+ */
+async function recordFailedAttempts(failures: readonly CleanupOutcome[]): Promise<{ object_key: string; attempts: number }[]> {
+    if (failures.length === 0) return [];
+    return prisma.$queryRaw<{ object_key: string; attempts: number }[]>`
+        UPDATE storage_cleanup t
+        SET attempts = t.attempts + 1, last_error = v.last_error
+        FROM unnest(${failures.map((item) => item.id)}::text[], ${failures.map((item) => item.error)}::text[]) AS v(id, last_error)
+        WHERE t.id = v.id
+        RETURNING t.object_key, t.attempts`;
 }
 
 export type SweepOptions = { pageSize?: number; pagesPerJob?: number; now?: Date };

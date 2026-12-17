@@ -2,7 +2,7 @@
 
 Date: 2026-12-18 · Reviewer: claude:claude-sonnet-5-5 (the builder, self-review of position BE) · Base: `0b1dc0e`, head: the branch `bugfix/audit-148-ticket`.
 
-Scope: apps/api (`ticket/ticket.service.ts`, `ticket/ticket.utils.ts`, `ticket/internal/holiday-window.shared.ts`, `ticket/work/jobs/ticket-waiting.service.ts`, `ticket/reply/reply.service.ts`, `ticket/attachment-cleanup/attachment-cleanup.service.ts`, `it-calendar/it-calendar.service.ts`; tests only elsewhere)
+Scope: apps/api (`ticket/ticket.service.ts`, `ticket/ticket.utils.ts`, `ticket/internal/holiday-window.shared.ts`, `ticket/work/jobs/ticket-waiting.service.ts`, `ticket/reply/reply.service.ts`, `ticket/attachment-cleanup/attachment-cleanup.service.ts` (batch), `it-calendar/it-calendar.service.ts`; tests only elsewhere)
 Skill: backend-security-review
 Findings: none of severity high or medium
 Remediation: none needed
@@ -23,6 +23,7 @@ No route is new, removed, or regated. No `requirePerm`, `validate(...)`, or wire
 | notification BR13 (own rows only; a session with no person gets 403) | `notification.bell.service.test.ts` → "A11: a session with no person row gives 403" |
 | holiday AC5, AC6 (the service guards keep a direct caller honest) | `holiday.service.test.ts` → the two `guard:` cases |
 | it-calendar AC28 and the window rules | `it-calendar.service.test.ts` and the route test (71 pass) |
+| ticket BR21 and the cleanup job (J03: a second run is a no-op; a failed delete counts one attempt) | `attachment-cleanup.service.test.ts` (25 pass, with two statement-count cases) |
 | ticket BR22 (business clock) | `clock-default.test.ts` runs the child suite; no skip |
 
 RED evidence: the `markNotificationsSeen` and holiday guard tests pass on the first run because the service code already held the guards; they close a coverage gap (A11), not a behavior defect. The A02 and A03 edits were made before their tests; the ledger of the plan says so.
@@ -40,7 +41,7 @@ None needed.
 Checklist walk on the final diff:
 
 - Authorization (S01, S05): no gate changed. The scope checks and the row locks are unchanged.
-- SQL (D02, D04, D09): `it-calendar.service.ts` still uses tagged templates only. Statuses and the type are bound parameters with an enum cast. The status list comes from the fixed `OPEN_STATUSES` and `DONE_STATUSES` lists; the type comes from `TicketTypeEnumSchema`. A value outside the enum cannot reach the cast, so no new 500 path exists. `loadHolidayDates` keeps its bounded read (400 days, `take` 400).
+- SQL (D02, D04, D09): `attachment-cleanup.service.ts` adds one tagged-template `UPDATE ... FROM unnest` with bound arrays; the error text is cut to 500 characters before the write, as before. `it-calendar.service.ts` still uses tagged templates only. Statuses and the type are bound parameters with an enum cast. The status list comes from the fixed `OPEN_STATUSES` and `DONE_STATUSES` lists; the type comes from `TicketTypeEnumSchema`. A value outside the enum cannot reach the cast, so no new 500 path exists. `loadHolidayDates` keeps its bounded read (400 days, `take` 400).
 - Input (S06): no schema changed. `transition` throws the same 409 for a state that cannot be read.
 - Data exposure and logs (S03, S26): no new field and no new log line.
 - Configuration: no variable, no dependency, no CORS change. `bun audit` is not needed.
@@ -60,7 +61,7 @@ Checklist walk on the final diff:
 
 - Idempotency: not found. No write path changed.
 - Race conditions: not found. The change moves a read inside the lock; the locks and guarded updates are unchanged.
-- N+1: not found. The D09 comment records the accepted per-object cleanup; it is bounded by batch and concurrency.
+- N+1: found and fixed. `runCleanupRetry` wrote one row statement for each object. It now writes two statements for the whole batch. The raw SQL is a tagged template with array parameters (`unnest(...::text[])`), no interpolation.
 - A01 Access control / API1 / API5 / API7: not found. No route or scope changed.
 - A02 Misconfiguration / API8: not found.
 - A03 Supply chain: n/a. No dependency changed.
