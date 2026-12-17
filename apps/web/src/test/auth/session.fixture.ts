@@ -11,7 +11,6 @@ export function makeSession(overrides: Partial<ResponseMeSessionDTO> = {}): Resp
     permissions: [],
     erp_profile_url: "https://erp.example/me",
     erp_web_url: "https://erp.example",
-    role: null,
     ...overrides,
   };
 }

@@ -1,6 +1,6 @@
 // app/src/features/auth/auth.store.ts
 import { atom } from "jotai";
-import { WILDCARD_PERMISSION } from "@/shared/permissions";
+import { effectiveKeys } from "@ticketing/shared/rbac/scope";
 import type { ResponseRefreshDTO } from "@ticketing/shared/auth/auth.schema";
 import type { ResponseMeSessionDTO } from "./auth.schema";
 
@@ -10,14 +10,13 @@ export const currentUserAtom = atom<ResponseMeSessionDTO | null>(null);
 
 export const isAuthenticatedAtom = atom((get) => !!get(accessTokenAtom));
 
-/** Permission keys held by the current user (empty when unauthenticated). */
-export const permissionsAtom = atom((get) => get(currentUserAtom)?.permissions ?? []);
-
-/** True when the user bypasses every permission check (`is_system` or the wildcard permission). */
-export const isSuperAdminAtom = atom((get) => {
+/**
+ * Effective permission keys of the current user (empty when unauthenticated). An `is_system` account also
+ * counts every non-actor key, never an actor key (BR8). The check is a UX hint; the server decides (S01).
+ */
+export const permissionsAtom = atom((get) => {
   const user = get(currentUserAtom);
-  if (!user) return false;
-  return user.is_system || user.permissions.includes(WILDCARD_PERMISSION);
+  return user ? effectiveKeys({ is_system: user.is_system, keys: user.permissions }) : [];
 });
 
 /** Rotate access token after /api/auth/refresh — user unchanged. */
