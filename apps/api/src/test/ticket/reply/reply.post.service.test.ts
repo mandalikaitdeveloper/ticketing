@@ -94,6 +94,15 @@ describe("postReply: the happy path (AC1, AC5, AC9, AC19, AC32)", () => {
         expect(file?.object_key).toMatch(/^ticket-attachments\/[0-9a-f-]{36}\.pdf$/);
         expect((await changesOf(ticket.number))[0]?.after).toMatchObject({ attachments: 1 });
     });
+
+    test("AC68: a reply file stores the sender as uploader", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        await postReply(rina.sub, ticket.number, input(1), [upload("laporan.pdf", pdfBytes(120))]);
+
+        const [file] = await prisma.ticketAttachment.findMany();
+        expect(file?.uploader_id).toBe(rina.person.id);
+    });
 });
 
 describe("postReply: access and status (AC4, AC7, AC8, AB11)", () => {

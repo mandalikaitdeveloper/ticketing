@@ -180,6 +180,14 @@ describe("resolveTicket (AC19, AC20, AC24, AC44, AC45, AC53, AC54)", () => {
         expect(result.status).toBe("resolved");
     });
 
+    test("AC68: an IT reply file stores the staff sender as uploader", async () => {
+        const ticket = await inProgress(35);
+
+        await resolveTicket(s1.sub, ticket.number, input(3), [upload("a.png", pngBytes())], STAFF, MON);
+
+        expect((await files(ticket.number)).map((row) => row.uploader_id)).toEqual([s1.person.id]);
+    });
+
     test("AC24: a fourth file, an oversized file, and a renamed .exe are refused before any storage put", async () => {
         const ticket = await inProgress(34);
         const four = [1, 2, 3, 4].map((index) => upload(`f${index}.png`, pngBytes()));

@@ -121,9 +121,9 @@ export async function deleteAttachment(
     const person = await requirePerson(sub);
     const outcome = await prisma.$transaction(async (tx): Promise<DeleteOutcome<ResponseTicketAttachmentDTO>> => {
         const locked = await lockOwnTicket(tx, number, person.id, attachmentNotFound);
-        // The uploader is the sender of the reply, or the requester of the ticket for a create file. The ticket is the caller's already.
+        // The stored uploader must be the caller (BR31). The ticket is the caller's already.
         const file = await tx.ticketAttachment.findFirst({
-            where: { id: attachmentId, ticket_number: number, OR: [{ reply_id: null }, { reply: { sender_id: person.id } }] },
+            where: { id: attachmentId, ticket_number: number, uploader_id: person.id },
             select: { id: true, object_key: true, reply_id: true, deleted_at: true },
         });
         if (!file) throw attachmentNotFound();
@@ -190,7 +190,7 @@ async function bumpVersionWithChange(
 ): Promise<void> {
     await tx.ticket.update({ where: { number: input.number }, data: { version: { increment: 1 } }, select: { number: true } });
     await tx.ticketChange.create({
-        data: { ticket_number: input.number, type: input.type, version: input.version, actor_id: input.actorId, after: input.after },
+        data: { created_at: businessNow(), ticket_number: input.number, type: input.type, version: input.version, actor_id: input.actorId, after: input.after },
     });
 }
 
@@ -285,7 +285,7 @@ export async function postReply(
                 },
                 select: { id: true },
             });
-            if (uploaded.length > 0) await tx.ticketAttachment.createMany({ data: attachmentRows(number, created.id, uploaded) });
+            if (uploaded.length > 0) await tx.ticketAttachment.createMany({ data: attachmentRows(number, created.id, person.id, uploaded) });
 
             const answer = role === "requester" && locked.status === "waiting_requester";
             // The status is `waiting_requester`, so the CHECKs give a wait start and a target. Null is a data fault.
@@ -313,12 +313,12 @@ export async function postReply(
             await tx.ticketChange.create({
                 data: answer
                     ? {
-                        ticket_number: number, type: "answered", version: nextVersion, actor_id: person.id,
+                        created_at: now, ticket_number: number, type: "answered", version: nextVersion, actor_id: person.id,
                         before: { status: locked.status, target_at: locked.target_at!.toISOString() },
                         after: { status: "in_progress", target_at: target!.toISOString(), reply_id: created.id, attachments: uploaded.length },
                     }
                     : {
-                        ticket_number: number, type: "replied", version: nextVersion, actor_id: person.id,
+                        created_at: now, ticket_number: number, type: "replied", version: nextVersion, actor_id: person.id,
                         after: { reply_id: created.id, attachments: uploaded.length },
                     },
             });

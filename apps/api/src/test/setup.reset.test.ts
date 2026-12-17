@@ -95,7 +95,7 @@ describe("resetDatabase", () => {
         });
         const attachment = await prisma.ticketAttachment.create({
             data: {
-                ticket_number: ticket.number, reply_id: reply.id, position: 1, object_key: `ticket-attachments/${crypto.randomUUID()}.png`,
+                uploader_id: person.id, ticket_number: ticket.number, reply_id: reply.id, position: 1, object_key: `ticket-attachments/${crypto.randomUUID()}.png`,
                 kind: "png", original_name: "foto.png", size_bytes: 10,
             },
         });

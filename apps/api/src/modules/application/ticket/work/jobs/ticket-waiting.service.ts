@@ -42,7 +42,7 @@ async function adopt(rows: readonly { number: number; priority: TicketPriorityDT
  * unmatched (BR9). PostgreSQL rechecks the `WHERE` of an `UPDATE` after a wait for a row lock. The next moments count from the
  * old drop moment, not from `now` (A1). No statement runs per row (D09).
  */
-async function drop(rows: readonly DropRow[], isWorkingDay: WorkingDayPredicate): Promise<number> {
+async function drop(rows: readonly DropRow[], now: Date, isWorkingDay: WorkingDayPredicate): Promise<number> {
     if (rows.length === 0) return 0;
     const plan = rows.map((row) => {
         const next = NEXT_LOWER[row.priority];
@@ -65,7 +65,7 @@ async function drop(rows: readonly DropRow[], isWorkingDay: WorkingDayPredicate)
 
         await tx.ticketChange.createMany({
             data: updated.map((row) => ({
-                ticket_number: row.number, type: "priority_dropped" as const, version: row.version, actor_id: null,
+                created_at: now, ticket_number: row.number, type: "priority_dropped" as const, version: row.version, actor_id: null,
                 before: { priority: row.old_priority }, after: { priority: row.new_priority, next_priority_drop_at: row.drop_at },
             })),
         });
@@ -145,7 +145,7 @@ export async function runTicketWaiting(now: Date = businessNow()): Promise<Ticke
     const predicate = isWorkingDay;
 
     result.adopted = await step("adopt", async () => (predicate === null ? 0 : adopt(adoptRows, now, predicate)));
-    result.dropped = await step("drop", async () => (predicate === null ? 0 : drop(dropRows, predicate)));
+    result.dropped = await step("drop", async () => (predicate === null ? 0 : drop(dropRows, now, predicate)));
     result.reminded = await step("remind", () => remind(now));
     if (errors.length > 0) throw errors[0];
     return result;

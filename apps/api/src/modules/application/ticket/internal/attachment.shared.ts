@@ -109,9 +109,12 @@ export function toAttachmentItem(row: AttachmentRow, removable: boolean): Respon
     };
 }
 
-/** The `ticket_attachments` rows of one post: positions 1 to 3 in the order of the files (data.md → Data rules). */
-export function attachmentRows(ticketNumber: number, replyId: string | null, files: readonly StoredFile[]): Prisma.TicketAttachmentCreateManyInput[] {
+/** The `ticket_attachments` rows of one post: positions 1 to 3 in the order of the files (data.md → Data rules). The uploader sends the post (BR31). */
+export function attachmentRows(
+    ticketNumber: number, replyId: string | null, uploaderId: string, files: readonly StoredFile[],
+): Prisma.TicketAttachmentCreateManyInput[] {
     return files.map((file, index) => ({
+        uploader_id: uploaderId,
         ticket_number: ticketNumber,
         reply_id: replyId,
         position: index + 1,
