@@ -8,15 +8,15 @@ Slice S1 has three screens and one dialog. It has no person list screen: see "No
 
 ## Screen flow
 
-Entry point for every role: the home page `/` after the ERP login. The IT Admin reaches the department list from the menu. A person without a role key enters the Akses Ditolak page (BR3).
+Entry point for every person: the home page `/` after the ERP login. A person who holds `ticketing:department:read` reaches the department list from the menu. A person without a Ticketing key enters the Akses Ditolak page (BR3).
 
 ```mermaid
 flowchart LR
-  login["ERP login (SSO)"] -->|"a role key (BR1, BR2)"| home["/ Dashboard by role"]
-  login -->|"no role key (BR3)"| deny["Akses Ditolak page"]
+  login["ERP login (SSO)"] -->|"a Ticketing key (BR1, BR2)"| home["/ home page of the keys"]
+  login -->|"no Ticketing key (BR3)"| deny["Akses Ditolak page"]
   deny -->|"Keluar"| out["/auth/signed-out"]
   home -->|"user menu: Keluar"| out
-  home -->|"menu: Pengaturan → Departemen (IT Admin)"| list["/settings/departments"]
+  home -->|"menu: Pengaturan → Departemen (department:read)"| list["/settings/departments"]
   list -->|"Ubah Nama"| edit{{"Ubah Nama Departemen dialog"}}
   edit -->|"Simpan"| list
   edit -->|"Batal"| list
@@ -28,8 +28,8 @@ Each role has its own home page after the login, and `/` goes there (FRM-IT-03 �
 
 | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|
-| `/` (`app/(application)/index.tsx`, exists) | S1: greeting with the role of the person. After S2, S5, and S6: goes to the home page of the role | session and one role key | – | planned |
-| Akses Ditolak page (the shell shows it; no own route) | Tell a person without a role key to ask the ERP admin | session | Keluar (session) | planned |
+| `/` (`app/(application)/index.tsx`, exists) | a greeting; a person with a ticket read key goes to the home page of that key (`homeFor`) | session and one `ticketing:` key | – | implemented |
+| Akses Ditolak page (the shell shows it; no own route) | Tell a person without a Ticketing key to ask the ERP admin | session | Keluar (session) | implemented |
 | `/settings/departments` (provisional) | Department list for the IT Admin | IT Admin key | Ubah Nama (IT Admin key) | planned |
 
 ### No person list screen
@@ -42,7 +42,7 @@ The S1 menu shows only screens that exist (user, Q10). The foundation entries ke
 
 | Entry | Shown to | Permission | AC |
 |---|---|---|---|
-| Dashboard | every person with a role | session and one role key | AC1, AC2, AC3, AC28 |
+| Dashboard | every person with a Ticketing key and no ticket read key | session and one `ticketing:` key | AC1, AC2, AC3, AC28 |
 | Pengaturan → Departemen | IT Admin, and any `is_system` account: the `requirePerm` bypass passes the IT Admin key check (`apps/api/src/middleware/permission.ts:12`, BR14, Q2) | IT Admin key | AC3, AC22, AC28 |
 | Administrasi → Integrasi API, Log Aktivitas (exist) | persons with their foundation keys | `ticketing:integration:read`, `ticketing:activity-log:read` | – |
 | Tiket Saya (S2) | Requester | [ticket/ui.md](../ticket/ui.md) → Menu and home | AC29 |
@@ -54,32 +54,30 @@ The S1 menu shows only screens that exist (user, Q10). The foundation entries ke
 
 ## Elements
 
-### Dashboard `/` (one page, three role variants)
+### Dashboard `/` (one page)
 
-Floorplan: initial page, as the existing dashboard (`docs/modules/auth/ui.md`). One greeting, no list, no card. S1 shows a role greeting and no ticket data. After S2, S5, and S6 each role lands on its own home page (Screen flow).
+Floorplan: initial page, as the existing dashboard (`docs/modules/auth/ui.md`). One greeting, no list, no card. The page shows no ticket data. A person with a ticket read key lands on the ticket home page of that key instead (`docs/modules/navigation.md` → Home page).
 
 ```wireframe
 Sidebar @sidebar | Dashboard @primary
 Ringkasan @muted
-Selamat datang di Ticketing
-Anda masuk sebagai <peran> @muted
+Selamat datang di Ticketing · per <tanggal> @muted
 ```
 
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Title block | `brand.name`, today's date (client clock) | – (no data request) | session | AC1 |
-| Role line | the role of the person: "Pemohon", "Staf IT", or "Admin IT" | `GET /api/app/me` (exists; the answer gains `role`, see `api.md`) | session and one role key | AC1, AC2, AC3, AC4, AC5, AC22 |
-| Menu | per role (see "Menu") | – | per entry | AC28, AC29 |
+| Menu | per key (see "Menu") | – | per entry | AC28, AC29 |
 
-Rules for the role line: an account with `is_system` and no key shows "Admin IT" (BR14). The page shows no "Tiket saya" entry and no create-ticket control for the IT Staff and the IT Admin (BR20, AC23, AC29).
+Superseded by ADR 0023 (per-action keys): the page has no role line, because `GET /api/app/me` carries no `role` field. The page is only a title block, and a person lands on it only when no ticket read key sends them elsewhere (`docs/modules/navigation.md` → Home page). The rows AC1 to AC5 and AC22 of the README that name the role line need an update by the owner of that README. The page shows no "Tiket saya" entry and no create-ticket control for a person without the key of the entry (BR20, AC23, AC29).
 
 ### Akses Ditolak page
 
-Floorplan: message page (centered card, no sidebar, as `/auth/sso-error`). The shell shows it for a person who has a session but no role key (BR3). The person sees no menu.
+Floorplan: message page (centered card, no sidebar, as `/auth/sso-error`). The shell shows it for a person who has a session but no Ticketing key (BR3). The person sees no menu.
 
 ```wireframe
 Card: Akses Ditolak
-Akun Anda belum punya peran di Ticketing. Hubungi admin ERP untuk meminta izin. @muted
+Anda belum memiliki hak akses Ticketing. Hubungi admin ERP. @muted
 Keluar @primary
 ```
 

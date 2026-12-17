@@ -59,13 +59,13 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 
 ### Antrean Saya `/ticket/worklist`
 
-Floorplan: worklist with three view tabs (DS-F02). Task: the assignee picks the next ticket and works on it, many times a day. The list has no primary action: nobody creates a ticket here. The list is paged (user Q3).
+Floorplan: worklist with three view tabs (DS-F02). **Known deviation from DS-F02:** the screen has a filter row (search, Status, Prioritas) and its tabs show no counts, because the user asked for these filters (README BR2, Q3, D3). `docs/DESIGN.md` → Known Deviations lists it. Task: the assignee picks the next ticket and works on it, many times a day. The list has no primary action: nobody creates a ticket here. The list is paged (user Q3).
 
 ```wireframe
 Sidebar @sidebar | Antrean Saya @primary
 Aktif | Perlu Ditutup | Riwayat
 Cari tiket | Status | Prioritas | Atur Ulang @muted
-Tiket (n) | Muat ulang @muted
+Tiket (n) | Muat Ulang @muted
 Table @table
 < 1 2 3 > @muted
 ```
@@ -123,7 +123,7 @@ Riwayat @table
 | Thread row (changed) | adds the kind label from `kind`: "Balasan", "Pertanyaan", "Solusi", or "Penjelasan Masih Bermasalah". `sender_role` shows "Pemohon", "Staf IT", or "Admin IT". A question row has an emphasis border so the Requester finds it | load and page → `GET /api/app/tickets/:number/replies?page&take` | all | AC26, AC37, AC38 |
 | Hapus Balasan, Hapus (per item, S3) | unchanged: shown only when `removable`. IT items and the entries of kind question, solution, and explanation are never `removable` | S3 dialogs | Requester | AC40, AC41 |
 | Composer (S3, changed) | shown when `allowed_actions` holds `reply`: for the Requester in `new`, `in_progress`, and `waiting_requester`; for the worker and the IT Admin in the same statuses. For the Requester in `waiting_requester` the button reads "Kirim Tanggapan". The button is not primary while the header has a primary action (DS-B01) | submit → `POST /api/app/tickets/:number/replies` (multipart) | all | AC26, AC27, AC29, AC30, AC31 |
-| Riwayat section (changed) | the new row types: "Mulai Diproses", "Info Diminta", "Dijawab Pemohon" (with the old and the new target), "Ditandai Selesai", "Masih Bermasalah", "Ditutup". Each row names the `actor` and the time | load and page → `GET /api/app/tickets/:number/changes?page&take` | all | AC65 |
+| Riwayat section (changed) | the new row types: "Mulai diproses", "Informasi diminta", "Informasi diterima" (with the old and the new target), "Selesai", "Dibuka kembali", "Ditutup" (`TICKET_CHANGE_LABELS` in `ticket.labels.ts`). Each row names the `actor` and the time | load and page → `GET /api/app/tickets/:number/changes?page&take` | all | AC65 |
 
 The header holds at most three actions: the S5 actions of the IT Admin, or the work actions of the worker. An IT Admin who is the assignee sees both sets; the header then puts the S5 actions in a "Lainnya" menu, and keeps the work action and "Tutup Tiket" visible. The page has one primary action at most (DS-B01). The buttons are a UX control: the backend decides (BR4, BR20, BR21).
 
@@ -292,9 +292,9 @@ Success toasts: "Tiket TKT-<number> mulai diproses", "Pertanyaan terkirim", "Tik
 
 | Screen | Loading | Empty | Error | No permission |
 |---|---|---|---|---|
-| Antrean Saya, "Aktif", no filter | `TableSkeleton` in the table region only | headline "Tidak ada tiket aktif"; text "Tiket yang ditugaskan kepada Anda muncul di sini." | headline "Antrean tidak dapat dimuat"; action "Coba lagi" | the standard 403 page; the menu hides the entry |
-| Antrean Saya, "Perlu Ditutup", no filter | the same | headline "Tidak ada tiket yang perlu ditutup" | the same | the same |
-| Antrean Saya, "Riwayat", no filter | the same | headline "Belum ada riwayat" | the same | the same |
+| Antrean Saya, "Aktif", no filter | `TableSkeleton` in the table region only | headline "Tidak ada tiket aktif"; text "Tiket yang ditugaskan kepada Anda muncul di sini." | headline "Antrean tidak dapat dimuat"; action "Coba Lagi" | the standard 403 page; the menu hides the entry |
+| Antrean Saya, "Perlu Ditutup", no filter | the same | headline "Tidak ada tiket yang perlu ditutup"; text "Tiket yang sudah selesai dan siap ditutup muncul di sini." | the same | the same |
+| Antrean Saya, "Riwayat", no filter | the same | headline "Belum ada riwayat"; text "Tiket yang sudah Anda tutup muncul di sini." | the same | the same |
 | Antrean Saya, search or filter finds nothing | – | headline "Tiket tidak ditemukan"; text "Ubah pencarian atau filter." | – | – |
 | ticket detail (IT Staff), number missing or not assigned | – | headline "Tiket tidak ditemukan"; text "Periksa nomor tiket atau kembali ke Antrean Saya."; action "Antrean Saya" | – | – |
 | start, request info, resolve, still broken, close | the button shows its busy text | – | field message or toast (see Forms) | – |

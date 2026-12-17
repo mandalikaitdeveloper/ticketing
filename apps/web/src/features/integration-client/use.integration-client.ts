@@ -5,6 +5,7 @@ import { useSetAtom } from "jotai";
 import { useDebouncedUrlInput } from "@/shared/hooks";
 import { errorAtom, notificationAtom } from "@/shared/store";
 import type { ApiClientError } from "@/lib/api";
+import { searchOrDefaults } from "@/lib/route-input";
 import {
     QueryIntegrationClientSchema,
     type QueryIntegrationClientDTO, type RequestIntegrationApiKeyDTO,
@@ -82,7 +83,7 @@ const ROUTE_PATH = "/integration-client/";
 
 export function useIntegrationClientTableState() {
     const navigate = useNavigate({ from: ROUTE_PATH });
-    const search = QueryIntegrationClientSchema.parse(useSearch({ from: ROUTE_ID }));
+    const search = searchOrDefaults(QueryIntegrationClientSchema, useSearch({ from: ROUTE_ID }));
     const patch = useCallback(
         (next: Partial<QueryIntegrationClientDTO>) =>
             navigate({ from: ROUTE_PATH, search: (prev: QueryIntegrationClientDTO) => ({ ...prev, ...next }) }),

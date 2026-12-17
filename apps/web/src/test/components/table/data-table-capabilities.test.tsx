@@ -24,8 +24,8 @@ const view = (options: Options = {}, cols: DataTableColumnDef<Row>[] = columns) 
         onPageChange={() => {}} onPageSizeChange={() => {}} getRowId={(row) => row.code} virtualize={false}
         {...options} />
 );
-const selectAll = () => screen.getByRole("checkbox", { name: "Select all" });
-const rowBoxes = () => screen.getAllByRole("checkbox", { name: "Select row" });
+const selectAll = () => screen.getByRole("checkbox", { name: "Pilih semua" });
+const rowBoxes = () => screen.getAllByRole("checkbox", { name: "Pilih baris" });
 
 describe("DataTable optional capabilities", () => {
     beforeEach(() => localStorage.clear());

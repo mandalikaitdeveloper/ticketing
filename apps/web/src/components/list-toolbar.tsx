@@ -14,7 +14,7 @@ type Props = {
 /** Toolbar above a list result: title and total on the left, Muat Ulang on the right (DS-B02). */
 export function ListToolbar({ title, total, busy, onReload }: Props) {
     return (
-        <div role="group" aria-label={`Toolbar ${title}`} className="flex items-center justify-between gap-4">
+        <div role="group" aria-label={`Bilah alat ${title}`} className="flex items-center justify-between gap-4">
             <h2 className="text-sm font-semibold text-foreground">
                 {title}
                 <span aria-live="polite" className="ml-2 font-normal tabular-nums text-muted-foreground">

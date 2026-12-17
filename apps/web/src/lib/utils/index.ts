@@ -16,6 +16,19 @@ export function ParseDate(data: Date | string) {
     }).format(new Date(data));
 }
 
+/** Same as `ParseDate`, with the seconds. For two moments that differ by less than a minute. */
+export function ParseDateSeconds(data: Date | string) {
+    return new Intl.DateTimeFormat("id-ID", {
+        timeZone: "Asia/Jakarta",
+        day: "2-digit",
+        month: "short",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+    }).format(new Date(data));
+}
+
 export function formatWib(data: Date | string) {
     return `${ParseDate(data)} WIB`;
 }

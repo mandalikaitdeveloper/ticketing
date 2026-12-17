@@ -6,7 +6,7 @@ export function SsoErrorPage({ reason }: { reason: string | undefined }) {
     <AuthMessageCard
       title="Tidak bisa masuk ke Ticketing"
       message={ssoErrorMessage(reason)}
-      actionLabel="Coba lagi"
+      actionLabel="Coba Lagi"
     />
   );
 }

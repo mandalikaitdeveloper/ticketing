@@ -19,10 +19,17 @@ export const Route = createFileRoute("/(application)")({
   // SSR di-skip karena cookie TICKETING-REFRESH-TOKEN (path /api/auth) tak ikut di request halaman → refresh server pasti gagal.
   // Tanpa sesi (refresh 401) → browser pindah ke SSO login ERP; lihat `bootstrapSession`.
   ssr: false,
-  beforeLoad: ({ context, location }) =>
-    bootstrapSession({ store: context.store, queryClient: context.queryClient, returnTo: location.href }),
+  beforeLoad: async ({ context, location }) => {
+    await bootstrapSession({ store: context.store, queryClient: context.queryClient, returnTo: location.href });
+    // The same rule as `AppShellGate`. Child routes read it for the tab title (`pageHead`).
+    return { accessDenied: isAccessDenied(context.store.get(currentUserAtom)) };
+  },
   component: AppShellGate,
 });
+
+function isAccessDenied(user: { permissions: readonly string[]; is_system: boolean } | null): boolean {
+    return user !== null && homeFor(user.permissions, user.is_system).kind === "denied";
+}
 
 /**
  * A person with a session and no Ticketing key sees Akses Ditolak, without the shell (BR12, AC17).
@@ -30,7 +37,7 @@ export const Route = createFileRoute("/(application)")({
  */
 function AppShellGate() {
     const user = useAtomValue(currentUserAtom);
-    if (user && homeFor(user.permissions, user.is_system).kind === "denied") return <AccessDeniedPage />;
+    if (isAccessDenied(user)) return <AccessDeniedPage />;
     return <AppLayout />;
 }
 

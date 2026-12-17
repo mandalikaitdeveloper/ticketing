@@ -22,7 +22,7 @@ The detail route `/ticket/$number` is shared by the roles (S5 ui.md → Screens)
 
 | Place | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|
-| bell (top bar) | Show the count of unseen notifications | any of the three role keys, or `is_system` | open the panel (same) | planned |
+| bell (top bar) | Show the count of unseen notifications | `ticketing:notification:read` | open the panel (same) | implemented |
 | notification panel (popover) | Show the 20 latest notifications and open one | same | mark all seen on open, mark one read on click (same) | planned |
 
 ## Elements
@@ -37,10 +37,10 @@ Sidebar @sidebar | Page title | Bell (3) @primary | Avatar
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Bell button | icon only. `aria-label` "Notifikasi" plus the count, for example "Notifikasi, 3 belum dilihat". `Tooltip` "Notifikasi" (DS-B05) | open → notification panel | Requester, IT Staff, IT Admin | AC27 |
+| Bell button | icon only. `aria-label` "Notifikasi" plus the count, for example "Notifikasi, 3 belum dilihat". `Tooltip` "Notifikasi" (DS-B05) | open → notification panel | `notification:read` | AC27 |
 | Count badge | `unseen_count`. Hidden at 0. "99+" above 99 | load and poll → `GET /api/app/notifications` every 60 seconds while the tab is visible, and at once when the tab is visible again | same | AC28, AC30, AC36 |
 
-The bell shows for every person whose session has one of the three role keys or `is_system` (BR10). A person without a role sees the S1 "Akses Ditolak" page and has no app shell, so no bell shows. A failed poll keeps the last count and shows no message. The next poll tries again.
+The bell shows for every person who holds `ticketing:notification:read` (BR10; `<Can anyOf>` in `apps/web/src/components/layout/topbar.tsx`). A person without a Ticketing key sees the "Akses Ditolak" page and has no app shell, so no bell shows. A failed poll keeps the last count and shows no message. The next poll tries again.
 
 ### Notification panel
 
@@ -55,7 +55,7 @@ Notifikasi @primary
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Panel header | the title "Notifikasi" | – | Requester, IT Staff, IT Admin | – |
+| Panel header | the title "Notifikasi" | – | `notification:read` | – |
 | Panel open | the newest notification id in the list | open → `GET /api/app/notifications` (refetch), then `POST /api/app/notifications/seen` with `up_to_id` = the largest `id` in the list. Skipped when `unseen_count` is 0 | same | AC29, AC30 |
 | Item | `type`, `audience`, `ticket` (`number`, `title`), `staff` (`name`) or null, `created_at`, `read_at`. Line 1: the event text of the table "Event text" below. Line 2: the current title, one line, cut with an ellipsis. Line 3: the time in Asia/Jakarta, format "16 Des 2026, 10.00". An unread item has a dot and a bold line 1 | click → `POST /api/app/notifications/:id/read` (skipped when `read_at` is set), then the link of BR16, then the panel closes | same | AC31, AC33, AC34, AC35, AC38 |
 | Item list | up to 20 items, newest first. No pager, no "load more", no link to a full page | – | same | AC32 |

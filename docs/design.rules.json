@@ -570,6 +570,14 @@
       "scope": ["apps/web/src/features/**", "apps/web/src/app/**"],
       "enforcement": "review",
       "message": "A headline that names the business object, one short description, and an action when the user may act."
+    },
+    {
+      "id": "DS-W06",
+      "title": "Event and history label casing",
+      "severity": "warning",
+      "scope": ["apps/web/src/features/**"],
+      "enforcement": "review",
+      "message": "Event and history labels use sentence case: only the first word is capitalized. A quoted button or status name keeps its case. Statuses, types, and tab names keep title case (DS-W02)."
     }
   ]
 }

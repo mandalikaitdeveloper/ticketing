@@ -38,12 +38,12 @@ describe("SsoErrorPage", () => {
     expect(screen.queryByText(/hack/)).toBeNull();
   });
 
-  it("sends the browser to the SSO login when the user clicks 'Coba lagi'", () => {
+  it("sends the browser to the SSO login when the user clicks 'Coba Lagi'", () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { assign });
     render(<SsoErrorPage reason="invalid_request" />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Coba lagi" }));
+    fireEvent.click(screen.getByRole("button", { name: "Coba Lagi" }));
 
     expect(assign.mock.calls).toEqual([[SSO_LOGIN]]);
   });

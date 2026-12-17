@@ -27,12 +27,35 @@ beforeAll(() => {
 
 const optionNames = () => screen.queryAllByRole("option").map((node) => node.textContent);
 
+describe("SelectForm default texts are Indonesian (dispatch 12)", () => {
+    function DefaultsHarness({ canSearching }: { canSearching?: boolean }) {
+        const form = useForm<{ officer: string }>({ defaultValues: { officer: "" } });
+        return (
+            <FormProvider {...form}>
+                <SelectForm name="officer" control={form.control} label="Petugas" options={options} canSearching={canSearching} />
+            </FormProvider>
+        );
+    }
+
+    test("the trigger asks to pick an option", () => {
+        render(<DefaultsHarness />);
+        expect(screen.getByRole("combobox").textContent).toContain("Pilih salah satu");
+    });
+
+    test("the search box says Cari... and a search with no match says Tidak ada hasil", () => {
+        render(<DefaultsHarness canSearching />);
+        fireEvent.click(screen.getByRole("combobox"));
+        fireEvent.change(screen.getByPlaceholderText("Cari..."), { target: { value: "zzzz" } });
+        expect(screen.getByText("Tidak ada hasil")).toBeTruthy();
+    });
+});
+
 describe("SelectForm search", () => {
     test("filters the options locally by label without onSearchChange", () => {
         render(<SelectHarness />);
 
         fireEvent.click(screen.getByRole("combobox"));
-        fireEvent.change(screen.getByPlaceholderText("Search..."), { target: { value: "zed" } });
+        fireEvent.change(screen.getByPlaceholderText("Cari..."), { target: { value: "zed" } });
 
         expect(optionNames()).toEqual([]);
     });
@@ -42,7 +65,7 @@ describe("SelectForm search", () => {
         render(<SelectHarness onSearchChange={onSearchChange} />);
 
         fireEvent.click(screen.getByRole("combobox"));
-        fireEvent.change(screen.getByPlaceholderText("Search..."), { target: { value: "zed" } });
+        fireEvent.change(screen.getByPlaceholderText("Cari..."), { target: { value: "zed" } });
 
         expect(onSearchChange).toHaveBeenLastCalledWith("zed");
         // The server matched "zed" on the e-mail address; a local label filter would hide it.
@@ -54,7 +77,7 @@ describe("SelectForm search", () => {
         render(<SelectHarness onSearchChange={onSearchChange} />);
 
         fireEvent.click(screen.getByRole("combobox"));
-        fireEvent.change(screen.getByPlaceholderText("Search..."), { target: { value: "zed" } });
+        fireEvent.change(screen.getByPlaceholderText("Cari..."), { target: { value: "zed" } });
         fireEvent.click(screen.getByRole("option", { name: /Eka/ }));
 
         expect(onSearchChange).toHaveBeenLastCalledWith("");

@@ -3,7 +3,9 @@ import { skipToken, useMutation, useQuery, useQueryClient } from "@tanstack/reac
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useSetAtom } from "jotai";
 import { errorAtom } from "@/shared/store";
+import { QueryActivityLogSchema } from "@ticketing/shared/activity-log/activity-log.schema";
 import { ApiClientError } from "@/lib/api";
+import { searchOrDefaults } from "@/lib/route-input";
 import { useDebouncedUrlInput } from "@/shared/hooks";
 import { activityLogKeys, activityLogQueries } from "./activity-log.queries";
 import * as activityLogService from "./activity-log.service";
@@ -27,7 +29,7 @@ const toDateInput = (value?: Date): string | undefined =>
 
 export function useActivityLogTableState() {
     const navigate = useNavigate({ from: NAV_ROUTE });
-    const search = useSearch({ from: ROUTE_ID });
+    const search = searchOrDefaults(QueryActivityLogSchema, useSearch({ from: ROUTE_ID }));
     const patch = useCallback(
         (next: Partial<QueryActivityLogDTO>) =>
             navigate({ replace: true, search: (previous) => ({ ...previous, ...next }) }),

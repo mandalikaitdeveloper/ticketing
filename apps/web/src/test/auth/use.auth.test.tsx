@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api";
 import { accessTokenAtom, currentUserAtom } from "@/features/auth/auth.store";
 import * as authService from "@/features/auth/auth.service";
+import { cancelEndSession } from "@/features/auth/auth.sso";
 import { useActionAuth } from "@/features/auth/use.auth";
 import { errorAtom } from "@/shared/store";
 import { makeSession } from "./session.fixture";
@@ -34,6 +35,7 @@ function setup() {
 }
 
 afterEach(() => {
+  cancelEndSession(); // the flag lives in the module, like the page that never reloads in a test
   document.body.innerHTML = "";
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -61,6 +63,22 @@ describe("useActionAuth.logout", () => {
     expect(store.get(accessTokenAtom)).toBeNull();
     expect(store.get(currentUserAtom)).toBeNull();
     expect(qc.getQueryData(["me", "session"])).toBeUndefined();
+  });
+
+  it("ends at the ERP end-session form when a 401 of another request arrives during the logout (F8)", async () => {
+    let finish: (value: { end_session_url: string }) => void = () => {};
+    vi.spyOn(authService, "logout").mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    vi.spyOn(authService, "refresh").mockRejectedValue(new ApiClientError(401, "Unauthorized"));
+    const { assign, submit, hook } = setup();
+
+    await act(async () => { hook.result.current.logout.mutate(); });
+    // A poll or a query still in flight gets 401 after the server ended the session: its refresh fails.
+    await act(async () => { hook.result.current.refresh.mutate(); });
+    await waitFor(() => expect(authService.refresh).toHaveBeenCalledTimes(1));
+    await act(async () => { finish({ end_session_url: END_SESSION_URL }); });
+
+    await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    expect(assign).not.toHaveBeenCalled(); // no SSO login race: the end-session POST is the one navigation
   });
 
   it("keeps the session and reports the error when logout fails", async () => {
