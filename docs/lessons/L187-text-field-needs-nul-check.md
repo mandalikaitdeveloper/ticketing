@@ -13,7 +13,7 @@ Postgres refuses a NUL byte in a text column. The shared request schemas only tr
 
 ## Rule
 
-Add .check(noNul(label)) from @ticketing/shared/lib/text to every free-text field of a request body and text path param; Postgres refuses U+0000 and the write gives 500. Query params are covered by the sanitizer middleware.
+Add .check(noNul(label)) to every free-text request field; Postgres refuses U+0000 and the write gives 500.
 
 ## Guard
 
