@@ -32,13 +32,32 @@ describe("navigation catalog", () => {
             "/ticket",
             "/ticket/worklist",
             "/ticket/assignment",
+            "/it-calendar",
             "/ticket/dashboard",
             "/integration-client",
             "/activity-log",
             "/department",
             "/ticket/target-default",
+            "/holiday",
+            "/category",
             "/me",
         ]);
+    });
+
+    it("finds Kalender IT by its title and keeps it out of the catalog without calendar:read", () => {
+        const results = searchNavigation(catalog(), "kalender");
+        expect(results.map(entry => [entry.title, entry.item.url])).toEqual([["Kalender IT", "/it-calendar"]]);
+        const without = buildNavigationCatalog(filterSidebarGroups(SIDEBAR_GROUPS, () => false), []);
+        expect(searchNavigation(without, "kalender")).toEqual([]);
+    });
+
+    it("finds Hari Libur and Kategori under Pengaturan, each gated by its own key", () => {
+        const results = searchNavigation(catalog(), "pengaturan").map(entry => entry.item.url);
+        expect(results).toEqual(["/department", "/ticket/target-default", "/holiday", "/category"]);
+        const can = (keys: string | string[]) => (Array.isArray(keys) ? keys : [keys]).includes(PERMISSIONS.ticketing.holidayRead);
+        const only = buildNavigationCatalog(filterSidebarGroups(SIDEBAR_GROUPS, can), []);
+        expect(searchNavigation(only, "kategori")).toEqual([]);
+        expect(searchNavigation(only, "libur").map(entry => entry.item.url)).toEqual(["/holiday"]);
     });
 
     it("builds only from permission-filtered inputs", () => {

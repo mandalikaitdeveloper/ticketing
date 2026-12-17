@@ -8,6 +8,8 @@ import {
   ListChecks,
   Timer,
   LayoutDashboard,
+  CalendarDays,
+  Tags,
   type LucideIcon,
 } from "lucide-react";
 import type { ResponseTicketCountersDTO } from "@ticketing/shared/ticket/summary/summary.schema";
@@ -79,6 +81,7 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
       },
       { title: "Antrean Saya", url: "/ticket/worklist", icon: ListChecks, perm: PERMISSIONS.ticketing.ticketReadAssigned, counter: "worklist" },
       { title: "Penugasan Tiket", url: "/ticket/assignment", icon: ClipboardList, perm: PERMISSIONS.ticketing.ticketReadAll, counter: "assignment_queue" },
+      { title: "Kalender IT", url: "/it-calendar", icon: CalendarDays, perm: PERMISSIONS.ticketing.calendarRead },
       { title: "Dasbor IT", url: "/ticket/dashboard", icon: LayoutDashboard, perm: PERMISSIONS.ticketing.dashboardRead },
     ],
   },
@@ -109,6 +112,8 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
         perm: PERMISSIONS.ticketing.departmentRead,
       },
       { title: "Target Bawaan", url: "/ticket/target-default", icon: Timer, perm: PERMISSIONS.ticketing.targetDefaultRead },
+      { title: "Hari Libur", url: "/holiday", icon: CalendarDays, perm: PERMISSIONS.ticketing.holidayRead },
+      { title: "Kategori", url: "/category", icon: Tags, perm: PERMISSIONS.ticketing.categoryManage },
     ],
   },
 ];

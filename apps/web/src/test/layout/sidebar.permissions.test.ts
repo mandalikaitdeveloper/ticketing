@@ -34,12 +34,24 @@ function labelsOf(groups: SidebarGroupConfig[]): Array<string | undefined> {
     return groups.map((group) => group.label);
 }
 
-const ALL_TITLES = ["Dashboard", "Integrasi API", "Log Aktivitas", "Departemen"];
-const ALL_URLS = ["/", "/integration-client", "/activity-log", "/department"];
+const ALL_TITLES = [
+    "Dashboard", "Tiket Saya", "Antrean Saya", "Penugasan Tiket", "Kalender IT", "Dasbor IT",
+    "Integrasi API", "Log Aktivitas", "Departemen", "Target Bawaan", "Hari Libur", "Kategori",
+];
+const ALL_URLS = [
+    "/", "/ticket", "/ticket/worklist", "/ticket/assignment", "/it-calendar", "/ticket/dashboard",
+    "/integration-client", "/activity-log", "/department", "/ticket/target-default", "/holiday", "/category",
+];
 
 describe("sidebar tree", () => {
-    it("holds the ticket destinations alongside the foundation and department destinations", () => {
-        expect(titlesOf(SIDEBAR_GROUPS)).toEqual(["Dashboard", "Tiket Saya", "Antrean Saya", "Penugasan Tiket", "Dasbor IT", ...ALL_TITLES.slice(1), "Target Bawaan"]);
+    it("holds the ticket, calendar, administration, and settings destinations in one order", () => {
+        expect(titlesOf(SIDEBAR_GROUPS)).toEqual(ALL_TITLES);
+    });
+
+    it("has one Pengaturan group: Departemen, Target Bawaan, Hari Libur, Kategori", () => {
+        const settings = SIDEBAR_GROUPS.filter((group) => group.label === "Pengaturan");
+        expect(settings).toHaveLength(1);
+        expect(titlesOf(settings)).toEqual(["Departemen", "Target Bawaan", "Hari Libur", "Kategori"]);
     });
 
     it("has no Data master group: the catalog screens of the DRP foundation are removed (plan AC6)", () => {
@@ -49,7 +61,34 @@ describe("sidebar tree", () => {
 
     it("shows every destination to a person who holds every key", () => {
         const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom(getAllPermissionKeys()));
-        expect(titlesOf(groups)).toEqual(["Dashboard", "Tiket Saya", "Antrean Saya", "Penugasan Tiket", "Dasbor IT", ...ALL_TITLES.slice(1), "Target Bawaan"]);
+        expect(titlesOf(groups)).toEqual(ALL_TITLES);
+    });
+
+    it("AC40: shows Kalender IT for calendar:read, whatever other key the person holds", () => {
+        const requester = [PERMISSIONS.ticketing.calendarRead, PERMISSIONS.ticketing.ticketReadOwn];
+        const staff = [PERMISSIONS.ticketing.calendarRead, PERMISSIONS.ticketing.ticketReadAssigned];
+        const admin = [PERMISSIONS.ticketing.calendarRead, PERMISSIONS.ticketing.ticketReadAll];
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom(requester)))).toEqual(["Dashboard", "Tiket Saya", "Kalender IT"]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom(staff)))).toEqual(["Dashboard", "Antrean Saya", "Kalender IT"]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom(admin)))).toEqual(["Dashboard", "Penugasan Tiket", "Kalender IT"]);
+    });
+
+    it("AC40: hides Kalender IT for a person without calendar:read", () => {
+        const noKey = canFrom([PERMISSIONS.ticketing.ticketReadOwn, PERMISSIONS.ticketing.categoryRead]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, noKey))).toEqual(["Dashboard", "Tiket Saya"]);
+    });
+
+    it("shows Hari Libur for holiday:read and Kategori for category:manage, each alone", () => {
+        const holiday = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.holidayRead]));
+        expect(titlesOf(holiday)).toEqual(["Dashboard", "Hari Libur"]);
+        expect(labelsOf(holiday)).toEqual([undefined, "Pengaturan"]);
+        const category = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.categoryManage]));
+        expect(titlesOf(category)).toEqual(["Dashboard", "Kategori"]);
+    });
+
+    it("keeps Kategori hidden for category:read alone", () => {
+        const can = canFrom([PERMISSIONS.ticketing.categoryRead]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dashboard"]);
     });
 
     it("shows Antrean Saya for ticket:read-assigned only, and reads the key, not a role (AC70)", () => {
@@ -123,7 +162,7 @@ describe("sidebar tree", () => {
 
     it("links each item to its route and gives it an icon for the collapsed rail", () => {
         const leaves = SIDEBAR_GROUPS.flatMap((group) => group.items);
-        expect(leaves.map((item) => item.url)).toEqual(["/", "/ticket", "/ticket/worklist", "/ticket/assignment", "/ticket/dashboard", ...ALL_URLS.slice(1), "/ticket/target-default"]);
+        expect(leaves.map((item) => item.url)).toEqual(ALL_URLS);
         for (const item of leaves) expect(item.icon).toBeDefined();
     });
 });

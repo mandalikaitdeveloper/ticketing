@@ -45,7 +45,10 @@ describe("shared navigation visibility", () => {
         const { result } = setup(user([], { is_system: true }));
         // Tiket Saya needs ticket:read-own, an actor key: the system account never gets it.
         expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url))
-            .toEqual(["/", "/ticket/assignment", "/ticket/dashboard", "/integration-client", "/activity-log", "/department", "/ticket/target-default"]);
+            .toEqual([
+                "/", "/ticket/assignment", "/it-calendar", "/ticket/dashboard", "/integration-client", "/activity-log",
+                "/department", "/ticket/target-default", "/holiday", "/category",
+            ]);
     });
 
     it("gives the wildcard string no bypass", () => {
