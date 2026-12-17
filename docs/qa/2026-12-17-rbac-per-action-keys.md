@@ -3,9 +3,9 @@
 Date: 2026-12-17 · Branch: `feature/rbac-per-action-keys` · Plan: [2026-12-17-rbac-per-action-keys](../plans/2026-12-17-rbac-per-action-keys.md)
 Modules: [rbac](../modules/rbac/README.md) (touches `ticket`, `department`, `auth`, `me`, `category`, `holiday`, `it-calendar`, `notification`)
 Head commit: `67e3659` (merge base with `origin/main`: `35e68c2`) · Team mode: team · QA holder: Mikael Aditya N (position `QA`; the same person built the tracks, so the QA final review goes to codex, `docs/team.md` → Review rules 4)
-Result: PENDING (re-test PASS on `db1ef74`; QA final review round open) · Sign-off: pending (Mikael Aditya N)
+Result: PASS (re-test on `db1ef74`; QA final review APPROVED) · Sign-off: pending (Mikael Aditya N)
 
-> First run on `67e3659`: FAIL (Q2 medium). Re-test on `db1ef74` after the fixes of the orchestrator: every BB and WB row is PASS and no high or medium finding is open. See "Re-test on `db1ef74`". The rows below keep the first-run text; the re-test section and the Findings table give the current state.
+> First run on `67e3659`: FAIL (Q2 medium). Re-test on `db1ef74` after the fixes of the orchestrator: every BB and WB row is PASS, no high or medium finding is open, and the QA final review is APPROVED (rounds 1 to 4, `docs/reviews/2026-12-17-rbac-per-action-keys-qa-final-r1.md` to `-r4.md`). See "Re-test on `db1ef74`". The rows below keep the first-run text; the re-test section and the Findings table give the current state. The code of the reviewed commits equals `db1ef74`; later commits add only this report, review records, and ledger rows.
 
 ## Environment
 
@@ -226,6 +226,8 @@ QA's own security read found one medium: Q2 (a person without a key stays assign
 
 CODE review (another model family): `codex:gpt-6-luna`. Track reviews: be r1 (REVISE, 1 medium fixed) and r2 (APPROVED) at `fd90aa5`; fe r1 (APPROVED, 1 low fixed) and r2 (APPROVED) at `8d96224`. The ledger has no CODE review of the integrated branch. The QA final review round (stage CODE on `<base>..HEAD`) is that review. Round 1 (`docs/reviews/2026-12-17-rbac-per-action-keys-qa-final-r1.md`, `codex:gpt-6-luna`, medium) answered BLOCKED: the spec named "file-view tools" and Codex has a shell only. Round 2 (`docs/reviews/2026-12-17-rbac-per-action-keys-qa-final-r2.md`) answered REVISE at `f51e0dc`: it confirms Q2 as medium, repeats Q1 and Q3 to Q6 as low, and adds no finding. The reviewer read only part of the 3513-line production diff. The approval round on the final commit after the Q2 fix must split the diff into slices of at most 10 files. Ledger rows: `qa black box + white box`, `self-review QA`, `review-QA-final r1`, `review-QA-final r2`, `qa checkpoint`.
 
+Final state after the fixes: round 3 reviewed the 54 production files in 6 slices of at most 10 files at `74522ae`: s1, s2, s3, s5 APPROVED; s4 BLOCKED (the reviewer ran out of context); s6 REVISE with one medium finding (`homeFor` sends a person with only a foundation key to the dashboard). QA rejected that finding with evidence (`ui.md` lines 13, 14, 39, 40: the foundation keys are Ticketing keys, and only a person with no Ticketing key sees Akses Ditolak). Round 4 reviewed s4 in four smaller slices (s4a to s4d) and s6 again with the disposition: all APPROVED, no finding. Records: `docs/reviews/2026-12-17-rbac-per-action-keys-qa-final-r3.md` and `-r4.md`. Verdict of the QA final review: APPROVED.
+
 ## Findings
 
 | ID | Severity | Found in | Description | Owner position | Status |
@@ -285,8 +287,8 @@ White box of the fix: `auth.service.ts:75` takes the login lock of the sub befor
 
 ## Sign-off
 
-- [ ] Every BB and WB row is PASS. (BB14, BB93, BB94, WB10, WB17 are FAIL.)
-- [ ] No high or medium finding is open. (Q2 is open.)
-- [x] No password, token, cookie, or reset link appears in the evidence.
+- [ ] Every BB and WB row is PASS. (State on `db1ef74`: true. BB14, BB93, BB94, WB10, WB17 passed in the re-test. The user ticks the box.)
+- [ ] No high or medium finding is open. (State on `db1ef74`: true. Q2 fixed; Q6 is tracked in `chore/minimatch-advisory` and is low.)
+- [ ] No password, token, cookie, or reset link appears in the evidence. (State: true.)
 
 QA sign-off: pending (Mikael Aditya N).
