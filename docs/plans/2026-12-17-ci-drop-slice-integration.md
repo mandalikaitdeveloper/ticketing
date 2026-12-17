@@ -39,6 +39,8 @@ Modules: `-`
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| T1 | T1 | claude:claude-sonnet-5-5 | 578109d → 24c538d | YAML parse; `bun run check:workflow`; `bun run test:scripts`; `git diff --check` | 0; 0; 0; 0 | `["main"]`; 0 error; 227 pass, 0 fail |
+| review-CODE r1 | T1 | codex:gpt-6-luna medium | 24c538d | `codex exec -s read-only` | 0 | APPROVED, 0 findings; `docs/reviews/2026-12-17-ci-drop-slice-integration-r1.md` |
 
 ## Record
 
