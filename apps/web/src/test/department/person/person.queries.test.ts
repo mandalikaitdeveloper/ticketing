@@ -17,7 +17,7 @@ describe("person query options", () => {
         const response = { items: [], total: 0, page: 1, take: 100 };
         vi.mocked(service.list).mockResolvedValueOnce(response as never);
 
-        const data = await new QueryClient().fetchQuery(personQueries.staff(true));
+        const data = await new QueryClient().query(personQueries.staff(true));
 
         expect(data).toBe(response);
         expect(service.list).toHaveBeenCalledExactlyOnceWith({ it_staff: true, take: 100 });
@@ -25,7 +25,7 @@ describe("person query options", () => {
 
     it("does not call the service when inactive", async () => {
         const client = new QueryClient();
-        await client.prefetchQuery(personQueries.staff(false));
+        await client.query(personQueries.staff(false)).catch(() => undefined);
 
         expect(service.list).not.toHaveBeenCalled();
         expect(client.getQueryData(STAFF_OPTIONS_KEY)).toBeUndefined();

@@ -23,7 +23,7 @@ describe("reply query options", () => {
         const response = { items: [], total: 0, page: 2, take: 20, query };
         vi.mocked(service.list).mockResolvedValueOnce(response as never);
 
-        const data = await new QueryClient().fetchQuery(replyQueries.list(12, query));
+        const data = await new QueryClient().query(replyQueries.list(12, query));
 
         expect(data).toBe(response);
         expect(service.list).toHaveBeenCalledExactlyOnceWith(12, query);

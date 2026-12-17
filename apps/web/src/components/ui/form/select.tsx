@@ -12,6 +12,7 @@ import {
     CommandEmpty,
     CommandList,
 } from "@/components/ui/command";
+import { ListKeyboardInput } from "@/components/ui/form/list-keyboard-input";
 import { Check, ChevronDown, Loader2, X } from "lucide-react";
 
 export type Option = {
@@ -20,31 +21,6 @@ export type Option = {
     description?: string; // Tambah ini untuk info detail di bawah label
     disabled?: boolean;
 };
-
-/**
- * A list without search still needs a focus target inside it. Without one, focus stays on the popover content and
- * cmdk never sees the keys (QA r2). This input is hidden from the eye, not from the keyboard: it takes focus when the
- * list opens, cmdk reads ArrowUp, ArrowDown, Home, End, and Enter from it, and Space picks the active option.
- * Its name comes from the `label` of the surrounding `Command` (cmdk points `aria-labelledby` there, and that wins
- * over `aria-label`); the same label names the list, which cmdk would call "Suggestions".
- */
-function ListKeyboardInput() {
-    return (
-        <div className="sr-only">
-            <CommandInput
-                readOnly
-                autoFocus
-                value=""
-                onValueChange={() => undefined}
-                onKeyDown={(event) => {
-                    if (event.key !== " ") return;
-                    event.preventDefault();
-                    event.currentTarget.closest("[cmdk-root]")?.querySelector<HTMLElement>("[cmdk-item][aria-selected=true]")?.click();
-                }}
-            />
-        </div>
-    );
-}
 
 type SelectFormProps = {
     name: string;
