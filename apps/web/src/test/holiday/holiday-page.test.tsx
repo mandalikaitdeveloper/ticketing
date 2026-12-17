@@ -140,6 +140,37 @@ describe("HolidayPage dialog focus (holiday ui.md: focus starts in the first fie
     });
 });
 
+describe("HolidayPage accessible text is Indonesian (QA r2)", () => {
+    test("the column pin buttons use the label of the column, not its English id", async () => {
+        renderPage();
+        await screen.findByText("Hari Raya Natal");
+        const names = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? "");
+        expect(names.filter((name) => /^Atur pin (date|name|actions)$/.test(name))).toEqual([]);
+        expect(names).toContain("Atur pin NAMA");
+    });
+
+    test("the close button of a dialog says Tutup", async () => {
+        renderPage();
+        fireEvent.click(screen.getByRole("button", { name: /Tambah Hari Libur/ }));
+        const dialog = await screen.findByRole("dialog");
+        expect(within(dialog).getByText("Tutup", { selector: ".sr-only" })).toBeTruthy();
+        expect(within(dialog).queryByText("Close")).toBeNull();
+    });
+});
+
+describe("HolidayPage dialog focus return", () => {
+    test("Escape on the add dialog returns focus to the Tambah Hari Libur button (QA r2)", async () => {
+        renderPage();
+        const trigger = screen.getByRole("button", { name: /Tambah Hari Libur/ });
+        trigger.focus();
+        fireEvent.click(trigger);
+        const dialog = await screen.findByRole("dialog");
+        fireEvent.keyDown(dialog, { key: "Escape" });
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        await waitFor(() => expect(document.activeElement).toBe(trigger));
+    });
+});
+
 describe("HolidayPage add dialog picker month (holiday ui.md: the picker opens at the selected year)", () => {
     afterEach(() => { vi.useRealTimers(); });
 

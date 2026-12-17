@@ -58,7 +58,7 @@ export function Topbar({ onMenuClick, onToggleSidebar, sidebarCollapsed = false 
                     </button>
                 )}
 
-                <nav className="flex min-w-0 items-center gap-1.5 text-sm" aria-label="Breadcrumb">
+                <nav className="flex min-w-0 items-center gap-1.5 text-sm" aria-label="Jejak halaman">
                     <span className="hidden text-muted-foreground sm:inline">{brand.name}</span>
                     <ChevronRight className="hidden size-3.5 text-muted-foreground/50 sm:inline" />
                     <span className="truncate font-semibold tracking-tight text-foreground">{title}</span>
