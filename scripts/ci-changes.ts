@@ -4,8 +4,8 @@
 import { appendFileSync } from "node:fs";
 
 export type CiJobs = {
-    gate: boolean; // sop-gate: turbo gate, parity, canonical greps
-    api: boolean; // backend-integration
+    gate: boolean; // frontend-gate and shared-gate (any code change)
+    api: boolean; // backend-gate and backend-integration
     web: boolean; // frontend-ui
     migration: boolean; // backend-migration
 };

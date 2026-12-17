@@ -29,7 +29,7 @@ None yet — add here (mirroring `apps/api`'s `R002_EXEMPT` pattern) if a rule n
 
 Same mechanism as backend (`check-conventions.md` → Gates). The repo installs no Git hooks.
 `apps/web`'s `gate` script runs in `frontend-verify` before a push and in
-`.github/workflows/sop-gate.yml` through `bunx turbo run gate`; the `frontend-ui` CI job runs
+the `frontend-gate` job of `.github/workflows/sop-gate.yml` (`bunx turbo run gate --filter=@ticketing/web`); the `frontend-ui` CI job runs
 `test:ui`.
 
 Run the same gate locally in one shot:

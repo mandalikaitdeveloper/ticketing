@@ -69,7 +69,10 @@ The API test task is never cached: it depends on the database.
 
 | Job | Runs |
 |---|---|
-| `sop-gate` | `bun install --frozen-lockfile`, `bunx prisma generate`, `check:workflow`, `test:scripts`, `typecheck:scripts`, `bunx turbo run gate`, `check-parity.ts --strict` |
+| `workflow` | `check:workflow`, `test:scripts`, `typecheck:scripts` |
+| `backend-gate` | `bunx prisma generate`, `bunx turbo run gate --filter=@ticketing/api` |
+| `frontend-gate` | `bunx prisma generate`, `bunx turbo run gate --filter=@ticketing/web`, frontend canonical greps |
+| `shared-gate` | `bunx turbo run gate --filter=@ticketing/shared`, `check-parity.ts --strict` |
 | `SECURITY QUALITY` | `bun run check:security` against the PR base |
 | `backend-integration` | Postgres 16 + Redis 7 services, `test:setup`, `bun run test` in `apps/api` |
 | `frontend-ui` | `bun run test:ui` in `apps/web` |
