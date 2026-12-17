@@ -2,6 +2,7 @@
 
 Skill: frontend-security-review
 Scope: apps/web/src/components/layout/sidebar.config.ts, apps/web/src/features/category/use.category.ts, apps/web/src/features/category/category.queries.ts, apps/web/src/features/ticket/components/ticket-fields.tsx, apps/web/src/features/ticket/ticket.labels.ts, apps/web/src/routeTree.gen.ts (generated), and the tests under apps/web/src/test/layout, apps/web/src/test/category, apps/web/src/test/ticket
+Scope (browser QA fixes, F1 to F9): apps/web/src/features/ticket/notification/notification.labels.ts, apps/web/src/lib/route-input.ts, apps/web/src/lib/page-head.ts, apps/web/src/lib/query.ts, apps/web/src/components/route-error.tsx, apps/web/src/components/providers/page-title.tsx, apps/web/src/features/auth/auth.sso.ts, apps/web/src/features/auth/use.auth.ts, apps/web/src/features/ticket/use.ticket.ts, apps/web/src/features/ticket/reply/use.reply.ts, apps/web/src/features/ticket/summary/summary.queries.ts, apps/web/src/features/ticket/components/ticket-edit-dialog.tsx, the `head`, `validateSearch`, `loaderDeps`, and `params.parse` options of the route files under apps/web/src/app/(application)
 Findings: none open.
 Remediation: not needed. Checked items:
 
@@ -17,5 +18,16 @@ Remediation: not needed. Checked items:
 - FS11: no new URL state; no personal data in a URL.
 - Generated route tree: the build regenerated it from the existing route files. The five checked routes (`/holiday`, `/category`, `/it-calendar`, `/ticket/worklist`, `/ticket/dashboard`) keep the `beforeLoad` guards of their own route files.
 
-Re-review: `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/web gate` (109 files, 675 logic tests pass; conventions 0 error, 0 warn), `bun run --cwd apps/web test:ui` (67 files, 499 tests pass), `bun run --cwd apps/web build` (exit 0), `bun scripts/check-parity.ts --strict` (exit 0). The `check:security` scan output is recorded in the FE report after this commit.
+Browser QA fixes (F1 to F9), checked items:
+
+- FS06 error leakage: `RouteError` shows a fixed Indonesian text for a `SearchParamError`, a `ZodError`, or an error whose cause is a `ZodError`. The validation JSON with internal field names no longer reaches the screen (F3). The test feeds the three error shapes and asserts that no field name shows.
+- FS04 redirects and FS02 tokens: `beginEndSession` and `cancelEndSession` keep one boolean in module memory. No token, no path, and no storage write. `autoSsoLogin` still builds its URL through `ssoLoginUrl` and `isSafeReturnTo`; the new guard only returns early while the logout runs (F8). The failed-logout path clears the flag, so a real expiry still starts the SSO login.
+- FS11 URL state: `searchOrDefaults` only drops invalid keys and fills schema defaults. It adds no key and reads no value as authority; the loader sends the parsed result, never the raw search. `paramsOrNotFound` throws `notFound()` before any API call (test: `service.detail` not called).
+- FA02: no new API call. The counters refresh (F5b) invalidates a query key; the request still goes through `summary.service.ts`.
+- FS09 client trust: the edit dialog (F9) sends the `version` of the reloaded detail, not a value that the user typed. The server still decides the 409.
+- F1 date fix: the formatter parses a date string with `new Date(value)` and formats it as text. No HTML and no `dangerouslySetInnerHTML`.
+- F4 tab title: `pageHead` builds a plain string from a fixed page name. The ticket number comes from the validated route param (`ParamTicketSchema`), so no markup reaches `<title>`.
+- F6 retry policy: a 4xx is no longer retried except 408; 429 keeps its no-retry rule. This lowers the repeat load on a rate-limited API.
+
+Re-review: browser QA fixes: `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/web gate` (113 files, 709 logic tests pass; conventions 0 error, 0 warn), `bun run --cwd apps/web test:ui` (69 files, 509 tests pass), `bun run --cwd apps/web build` (exit 0, `routeTree.gen.ts` unchanged), `bun scripts/check-parity.ts --strict` (exit 0). Earlier integration run: `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/web gate` (109 files, 675 logic tests pass; conventions 0 error, 0 warn), `bun run --cwd apps/web test:ui` (67 files, 499 tests pass), `bun run --cwd apps/web build` (exit 0), `bun scripts/check-parity.ts --strict` (exit 0). The `check:security` scan output is recorded in the FE report after this commit.
 Status: PASS
