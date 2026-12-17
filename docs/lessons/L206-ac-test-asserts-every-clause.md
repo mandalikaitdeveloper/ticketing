@@ -13,7 +13,7 @@ The title named the AC, so the QA report counted the row as proven. The assertio
 
 ## Rule
 
-A test titled with an AC id asserts every clause of the row, or its title names only the proven part.
+A test titled with an AC id asserts every clause of its row, or names only the proven part.
 
 ## Guard
 
