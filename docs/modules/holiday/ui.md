@@ -10,7 +10,7 @@ No design choice was open after the Ready stop. The floorplan, the dialogs, and 
 
 ## Screen flow
 
-The IT Admin enters through "Pengaturan → Hari Libur". An `is_system` account without a role key has the role IT Admin and uses the same entry. The IT Staff and the Requester have no entry and get 403 on a typed URL.
+The IT Admin enters through "Pengaturan → Hari Libur". An `is_system` account uses the same entry, because the holiday keys are not actor keys. The IT Staff and the Requester have no entry and get 403 on a typed URL.
 
 ```mermaid
 flowchart LR
@@ -27,13 +27,13 @@ Each dialog returns to the list after "Tambah", "Simpan", or "Hapus". "Batal" cl
 
 | Screen (README name) | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|---|
-| holiday list | `/holiday` (`app/(application)/holiday/index.tsx`) | The IT Admin reads and keeps the holidays of one year | IT Admin key and role IT Admin | Tambah Hari Libur, Ubah Nama, Hapus (same) | planned |
-| add dialog | on `/holiday` | Add one date or a range with one name | IT Admin key and role IT Admin | Tambah (same) | planned |
-| rename dialog | on `/holiday` | Change the name of one holiday | IT Admin key and role IT Admin | Simpan (same) | planned |
-| delete confirm | on `/holiday` | Remove one holiday | IT Admin key and role IT Admin | Hapus (same) | planned |
-| assign dialog (S5 screen, no layout change) | on the S5 queue and on `/ticket/$number` | Shows the proposal of the server, which now skips holidays | IT Admin key and role IT Admin | as in S5 | planned |
+| holiday list | `/holiday` (`app/(application)/holiday/index.tsx`) | The IT Admin reads and keeps the holidays of one year | `holiday:read` | Tambah Hari Libur, Ubah Nama, Hapus (`holiday:manage`) | planned |
+| add dialog | on `/holiday` | Add one date or a range with one name | `holiday:manage` | Tambah (same) | planned |
+| rename dialog | on `/holiday` | Change the name of one holiday | `holiday:manage` | Simpan (same) | planned |
+| delete confirm | on `/holiday` | Remove one holiday | `holiday:manage` | Hapus (same) | planned |
+| assign dialog (S5 screen, no layout change) | on the S5 queue and on `/ticket/$number` | Shows the proposal of the server, which now skips holidays | `ticket:assign` | as in S5 | planned |
 
-"IT Admin key" means the key of the action: `ticket:assign` for the assign dialog, `holiday:read` and `holiday:manage` for the holiday screen. History: it meant `ticketing:role:it-admin` plus a derived role; replaced (rbac, 2026-12-17).
+History: each row needed `ticketing:role:it-admin` plus a derived role; replaced (rbac, 2026-12-17).
 
 ### Menu (BR1)
 
@@ -129,12 +129,12 @@ Batal @muted | Hapus @danger
 
 ## Permission matrix
 
-The `is_system` column is an account with `is_system` and no role key: its derived role is IT Admin (S1 BR14). A person with the Requester key and the IT Staff key has the role IT Staff, so the IT Staff column covers that person. The code in brackets is the answer of the server.
+The columns name the three Jabatan presets ([rbac README](../rbac/README.md)). A person with keys of several presets gets the union (rbac BR7). The `is_system` column is an account with `is_system` and no key: it passes the holiday keys, because they are not actor keys (rbac BR8). The code in brackets is the answer of the server.
 
 | Action (permission) | Requester | IT Staff | IT Admin | `is_system` |
 |---|---|---|---|---|
 | see the entry "Hari Libur" and open the list (`holiday:read`) | deny (403) | deny (403) | allow | allow |
-| add holidays (same) | deny (403) | deny (403) | allow | allow |
+| add holidays (`holiday:manage`) | deny (403) | deny (403) | allow | allow |
 | rename a holiday (same) | deny (403) | deny (403) | allow | allow |
 | delete a holiday (same) | deny (403) | deny (403) | allow | allow |
 

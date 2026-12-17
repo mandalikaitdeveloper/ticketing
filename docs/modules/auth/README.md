@@ -27,8 +27,8 @@ second account list, and an account that ERP suspends must lose Ticketing access
 
 | Actor | Can | Permission key | Scope (S05) | Status |
 |---|---|---|---|---|
-| ERP account with `sso:ticketing:access` | Start a Ticketing session; open Profil; Keluar. `/` shows the home page of the role, or the Akses Ditolak page without a role (S1 BR3) | session (ERP checks the key) | own session | implemented |
-| ERP account with an `is_system` Jabatan | Passes each key check (`is_system` from the ID token, plan Q11). Without a role key its role is IT Admin, and it never acts as a Requester (S1 BR14) | none (bypass, as `requirePerm`) | own session | implemented |
+| ERP account with `sso:ticketing:access` | Start a Ticketing session; open Profil; Keluar. `/` goes to the home page by keys, or shows the Akses Ditolak page without a Ticketing key (S1 BR3, rbac BR12) | session (ERP checks the key) | own session | implemented |
+| ERP account with an `is_system` Jabatan | Passes each key check except an actor key (`is_system` from the ID token, plan Q11; rbac BR8). It never acts as a Requester (S1 BR14) | none (bypass of non-actor keys) | own session | implemented |
 | ERP (provider) | End Ticketing sessions | signed logout token | sessions of the token's `sid` or `sub` | implemented |
 
 Ticketing defines its keys (one key per action, such as `ticketing:ticket:*` and `ticketing:category:*`; plus `ticketing:activity-log:*` and `ticketing:integration:*`; the `ticketing:role:*` keys are replaced by rbac, 2026-12-17) in

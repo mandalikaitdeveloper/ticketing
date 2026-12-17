@@ -34,11 +34,11 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 
 | Screen (README name) | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|---|
-| create ticket (changed) | `/ticket/new` | Create one ticket, with up to 3 files | Requester key and role Requester | Buat Tiket, Batal (same) | planned |
-| ticket detail (changed) | `/ticket/$number` | Read the files and the replies of a ticket, and reply | Ticket reader gate: Requester (own), IT Staff (assigned), IT Admin (any) | Balas (each reader, by status), Buka, Unduh (each reader), Hapus (Requester, by status) | planned |
-| photo viewer (dialog) | on `/ticket/$number` | Show a PNG or JPG file of an own ticket | Requester key and role Requester | Tutup, Coba lagi (same) | planned |
-| delete reply (dialog) | on `/ticket/$number` | Confirm the delete of an own reply | Requester key and role Requester | Hapus (same, status `new`, `in_progress`, or `waiting_requester`) | planned |
-| delete attachment (dialog) | on `/ticket/$number` | Confirm the delete of an own file | Requester key and role Requester | Hapus (same, same statuses) | planned |
+| create ticket (changed) | `/ticket/new` | Create one ticket, with up to 3 files | `ticket:create` | Buat Tiket, Batal (same) | planned |
+| ticket detail (changed) | `/ticket/$number` | Read the files and the replies of a ticket, and reply | Ticket reader gate: Requester (own), IT Staff (assigned), IT Admin (any) | Balas (a reply key by scope: `ticketing:ticket:reply-own`, `-assigned`, or `-all`; by status), Buka, Unduh (each reader), Hapus (Requester, by status) | planned |
+| photo viewer (dialog) | on `/ticket/$number` | Show a PNG or JPG file of a ticket in the read scope | Ticket reader gate | Tutup, Coba lagi (same) | planned |
+| delete reply (dialog) | on `/ticket/$number` | Confirm the delete of an own reply | `ticket:reply-own` | Hapus (same, status `new`, `in_progress`, or `waiting_requester`) | planned |
+| delete attachment (dialog) | on `/ticket/$number` | Confirm the delete of an own file | `ticket:reply-own` | Hapus (same, same statuses) | planned |
 
 The server checks the per-action key of each row (`ticket:create`, `ticket:reply-own`, `ticket:read-*`) and the key scope. No role exists (rbac BR1; history: replaced `ticketing:role:requester`, rbac 2026-12-17). A missing key answers 403 before any row read; a ticket outside the key scope answers 404.
 
@@ -179,17 +179,17 @@ The link lives about 5 minutes (BR19). The screen never stores it, never shows i
 
 ## Permission matrix
 
-Roles come from `README.md` → Actors and permissions. The `is_system` column is an account with `is_system` and no role key: its derived role is IT Admin (S1 BR14). A person with the Requester key and the IT Staff key has the role IT Staff, so the IT Staff column covers that person. The cell says `deny` for each refusal. The code in brackets is the answer of the server: 403 for a wrong role, 404 for another person's item, 409 for a wrong status.
+The columns name the three Jabatan presets ([rbac README](../../rbac/README.md)). A person with keys of several presets gets the union (rbac BR7). The `is_system` column is an account with `is_system` and no actor key: it reads any ticket and never replies (rbac BR8). The cell says `deny` for each refusal. The code in brackets is the answer of the server: 403 for a missing key, 404 for another person's item, 409 for a wrong status.
 
 | Action (permission) | Requester | IT Staff | IT Admin | `is_system` |
 |---|---|---|---|---|
 | read the files and the replies of an own ticket (ticket reader gate) | allow | allow when assigned, else deny (404) | allow | allow |
 | read the files and the replies of the ticket of another person (same) | deny (404) | allow when assigned, else deny (404) | allow | allow |
 | attach files to a new ticket (`ticket:create`) | allow | deny (403) | deny (403) | deny (403) |
-| reply on an own ticket in status `new`, `in_progress`, or `waiting_requester` (ticket reader gate) | allow | allow when assigned, else deny (404) | allow | allow |
-| reply on an own ticket in another status (same) | deny (409) | deny (409 when assigned, else 404) | deny (409) | deny (409) |
-| reply on the ticket of another person (same) | deny (404) | allow when assigned, else deny (404) | allow | allow |
-| open or download a file of an own ticket (same) | allow | allow when assigned, else deny (404) | allow | allow |
+| reply on an own ticket in status `new`, `in_progress`, or `waiting_requester` (the reply key of the scope) | allow | allow when assigned, else deny (404) | allow | deny (403) |
+| reply on an own ticket in another status (same) | deny (409) | deny (409 when assigned, else 404) | deny (409) | deny (403) |
+| reply on the ticket of another person (same) | deny (404) | allow when assigned, else deny (404) | allow | deny (403) |
+| open or download a file of an own ticket (ticket reader gate) | allow | allow when assigned, else deny (404) | allow | allow |
 | open or download a file of the ticket of another person (same) | deny (404) | allow when assigned, else deny (404) | allow | allow |
 | delete an own plain reply or file in status `new`, `in_progress`, or `waiting_requester` (`ticket:reply-own`) | allow | deny (403) | deny (403) | deny (403) |
 | delete an own reply or file in status `resolved`, `closed`, `rejected`, or `cancelled` (same) | deny (409) | deny (403) | deny (403) | deny (403) |

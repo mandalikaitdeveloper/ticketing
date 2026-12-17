@@ -1,6 +1,7 @@
 # Ticket summary: menu counters and dashboard counts
 
 Status: planned ([plan](../../../plans/2026-12-16-ticket-dashboard.md), approved 2026-12-16)
+Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 Owner modules: backend `apps/api/src/modules/application/ticket/summary/`, contract `packages/shared/src/ticket/summary/`, frontend `apps/web/src/features/ticket/summary/` and the sidebar in `apps/web/src/components/layout/`
 Base path: `/api/app/tickets` (`/counters`, `/dashboard/status-counts`, `/dashboard/priority-counts`, `/dashboard/category-counts`, `/dashboard/resolution-time`); web route `/ticket/dashboard` (S12)
 Decision record: [ADR 0022](../../../architecture/0022-menu-counters-and-resolution-time.md)
@@ -151,7 +152,7 @@ Status `draft` means the rule rests on the FRM or on a decision. Status `assumpt
 
 ### Fixture C (counters and counts)
 
-"Now" for the counter examples: Monday 18 Jan 2027 10:00 Asia/Jakarta. Persons: Rina and Dani (Requester), Staf S1 and Staf S2 (IT Staff), A1 (IT Admin), A2 (IT Admin with the IT Staff key), Z (`is_system`, no role key), Eka (Requester key and IT Staff key, derived role IT Staff). Categories: Akun dan akses, Aplikasi, Jaringan, Perangkat kerja, Lainnya, Email (active, no ticket), Printer lama (inactive), Faks (inactive, no ticket).
+"Now" for the counter examples: Monday 18 Jan 2027 10:00 Asia/Jakarta. Persons: Rina and Dani (Requester), Staf S1 and Staf S2 (IT Staff), A1 (IT Admin), A2 (IT Admin with the IT Staff key), Z (`is_system`, no Ticketing key), Eka (Requester keys and IT Staff keys). Categories: Akun dan akses, Aplikasi, Jaringan, Perangkat kerja, Lainnya, Email (active, no ticket), Printer lama (inactive), Faks (inactive, no ticket).
 
 | Ticket | Requester | Status | Assignee | Priority | Category | `close_allowed_at` (Asia/Jakarta) |
 |---|---|---|---|---|---|---|
@@ -188,7 +189,7 @@ Status `draft` means the rule rests on the FRM or on a decision. Status `assumpt
 | AC16 | BR12 | Given fixture C, when A1 reads Jumlah per Prioritas, then the rows are Tinggi 3, Sedang 3, Rendah 2, Belum Ditetapkan 4, and they add up to 12 | `/ticket/dashboard` | service test + QA black box (DB-01) |
 | AC17 | BR13 | Given fixture C, when A1 reads Jumlah per Kategori, then the rows are Jaringan 4, Aplikasi 4, Perangkat kerja 1, Akun dan akses 1, Lainnya 1, Printer lama 1 with the mark "Nonaktif", and Email 0. Faks does not show. The rows add up to 12 | `/ticket/dashboard` | service test + QA black box (DB-01) |
 | AC18 | BR9 | Given Rina, Staf S1, and Eka, when each opens `/ticket/dashboard` or calls an S7 card API, then the screen shows "Akses Ditolak" and the API answers 403 (DB-04) | `/ticket/dashboard` | route test + QA black box |
-| AC19 | BR9 | Given Z (`is_system`, no role key), when Z calls the S7 card APIs, then each answers 200 | - | route test |
+| AC19 | BR9 | Given Z (`is_system`, no Ticketing key), when Z calls the S7 card APIs, then each answers 200 | - | route test |
 | AC20 | BR10 | Given A1 opens "Dasbor IT" with S12 merged, when the page shows, then the four S7 cards come first in the order of BR10, then the S12 cards. Without S12 the page shows only the four S7 cards and no empty place | `/ticket/dashboard` | UI test + visual |
 | AC21 | BR17 | Given any S7 card answer, when it is read, then it holds no person, no ticket title, no requester, and no email | - | route test (exact keys) |
 | AC22 | BR18 | Given the page is open, when A1 presses "Muat Ulang", then the S7 cards load again and each data time changes. When one S7 card API fails, then that card shows its error and the other cards keep their data | `/ticket/dashboard` | UI test |

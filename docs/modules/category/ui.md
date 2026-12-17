@@ -10,7 +10,7 @@ No design choice was open after the Ready stop.
 
 ## Screen flow
 
-The IT Admin enters through "Pengaturan → Kategori". An `is_system` account without a role key uses the same entry. The IT Staff and the Requester have no entry and get 403 on a typed URL.
+The IT Admin enters through "Pengaturan → Kategori". An `is_system` account uses the same entry, because `category:manage` is not an actor key. The IT Staff and the Requester have no entry and get 403 on a typed URL.
 
 ```mermaid
 flowchart LR
@@ -27,11 +27,11 @@ Each dialog returns to the list after "Tambah" or "Simpan". "Batal" closes a dia
 
 | Screen (README name) | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|---|
-| category list | `/category` (`app/(application)/category/index.tsx`) | The IT Admin keeps the categories of the ticket form | IT Admin key and role IT Admin | Tambah Kategori, Ubah, Nonaktifkan, Aktifkan (same) | planned |
-| add dialog | on `/category` | Add a category with a name and an order number | IT Admin key and role IT Admin | Tambah (same) | planned |
-| edit dialog | on `/category` | Change the name and the order number | IT Admin key and role IT Admin | Simpan (same) | planned |
-| create ticket (S2 screen, no change) | `/ticket/new` | Shows the active categories in form order | Requester key and role Requester | as in S2 | planned |
-| change type dialog (S5 screen, no change) | on `/ticket/$number` | Shows the active categories in form order | IT Admin key and role IT Admin | as in S5 | planned |
+| category list | `/category` (`app/(application)/category/index.tsx`) | The IT Admin keeps the categories of the ticket form | `category:manage` | Tambah Kategori, Ubah, Nonaktifkan, Aktifkan (same) | planned |
+| add dialog | on `/category` | Add a category with a name and an order number | `category:manage` | Tambah (same) | planned |
+| edit dialog | on `/category` | Change the name and the order number | `category:manage` | Simpan (same) | planned |
+| create ticket (S2 screen, no change) | `/ticket/new` | Shows the active categories in form order | `ticket:create` and `category:read` | as in S2 | planned |
+| change type dialog (S5 screen, no change) | on `/ticket/$number` | Shows the active categories in form order | `ticket:reclassify` and `category:read` | as in S5 | planned |
 
 ### Menu (BR1)
 
@@ -105,7 +105,7 @@ Batal @muted | Simpan @primary
 
 ## Permission matrix
 
-The `is_system` column is an account with `is_system` and no role key: its derived role is IT Admin (S1 BR14). A person with the Requester key and the IT Staff key has the role IT Staff.
+The columns name the three Jabatan presets ([rbac README](../rbac/README.md)). A person with keys of several presets gets the union (rbac BR7). The `is_system` column is an account with `is_system` and no key: it passes `category:manage` and `category:read`, because they are not actor keys (rbac BR8).
 
 | Action (permission) | Requester | IT Staff | IT Admin | `is_system` |
 |---|---|---|---|---|
@@ -117,7 +117,7 @@ The `is_system` column is an account with `is_system` and no role key: its deriv
 | deactivate the last active category (same) | deny (403) | deny (403) | deny (409) | deny (409) |
 | reactivate a category (same) | deny (403) | deny (403) | allow | allow |
 | delete a category (no route) | deny (404) | deny (404) | deny (404) | deny (404) |
-| read the form options (S2 gate, unchanged) | allow | deny (403) | allow | allow |
+| read the form options (`category:read`) | allow | allow | allow | allow |
 
 The web guard is a UX control. The backend is the authority (BR1).
 

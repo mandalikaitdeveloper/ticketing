@@ -58,9 +58,9 @@ Dasbor IT
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Counter load | – | load on a page change, on the window focus, and every 60 seconds while the tab is visible; no load while the tab is hidden → `GET /api/app/tickets/counters` | any role key, or an `is_system` account (every viewer who sees at least one of the three entries) | AC8, AC11, AC12 |
-| Counter on "Tiket Saya" | `my_tickets`. Hidden when 0 or null. "99+" above 99 | – (same request) | Requester key and role Requester | AC1, AC2, AC10 |
-| Counter on "Antrean Saya" | `worklist`. Hidden when 0 or null. "99+" above 99 | – (same request) | real IT Staff key | AC3 to AC5, AC7, AC10 |
+| Counter load | – | load on a page change, on the window focus, and every 60 seconds while the tab is visible; no load while the tab is hidden → `GET /api/app/tickets/counters` | `ticket:read-own`, `ticket:read-assigned`, or `ticket:read-all`, or an `is_system` account (every viewer who sees at least one of the three entries) | AC8, AC11, AC12 |
+| Counter on "Tiket Saya" | `my_tickets`. Hidden when 0 or null. "99+" above 99 | – (same request) | `ticket:read-own` | AC1, AC2, AC10 |
+| Counter on "Antrean Saya" | `worklist`. Hidden when 0 or null. "99+" above 99 | – (same request) | `ticket:read-assigned` | AC3 to AC5, AC7, AC10 |
 | Counter on "Penugasan Tiket" | `assignment_queue`. Hidden when 0 or null. "99+" above 99 | – (same request) | `ticket:read-all` | AC6 to AC8, AC10 |
 | Counter, accessible name | the entry name and the count, for example "Antrean Saya, 3 perlu ditindaklanjuti"; for "99+": "lebih dari 99 perlu ditindaklanjuti" | – | as the entry | AC10 |
 | Counter failure | the counter keeps its last value; with no last value it shows nothing. No toast, no `Alert` | retry at the next load | as the entry | AC11 |
@@ -107,7 +107,7 @@ The duration format is the one formatter of S12 (`ui.md` → Build notes), exten
 
 | Action (permission) | IT Admin | `is_system` without a role key | IT Staff | Requester | Requester key + IT Staff key | IT Admin + IT Staff key |
 |---|---|---|---|---|---|---|
-| see the counter on "Tiket Saya" | deny | deny | deny | allow | deny | deny |
+| see the counter on "Tiket Saya" | deny | deny | deny | allow | allow | deny |
 | see the counter on "Antrean Saya" | deny | deny | allow | deny | allow | allow |
 | see the counter on "Penugasan Tiket" | allow | allow | deny | deny | deny | allow |
 | read the four S7 cards on `/ticket/dashboard` | allow | allow | deny | deny | deny | allow |

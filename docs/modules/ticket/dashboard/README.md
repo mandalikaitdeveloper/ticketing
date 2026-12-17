@@ -1,6 +1,7 @@
 # Ticket dashboard cards
 
 Status: contract-locked (2026-12-16, contract `0834487`, [plan](../../../plans/2026-12-16-ticket-dashboard-cards.md))
+Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 Owner modules: backend `apps/api/src/modules/application/ticket/dashboard/`, contract `packages/shared/src/ticket/dashboard/`, frontend `apps/web/src/features/ticket/dashboard/`
 Base path: `/api/app/tickets/dashboard` (web route `/ticket/dashboard`)
 Decision record: [ADR 0020](../../../architecture/0020-dashboard-read-model-and-late-predicate.md)
@@ -44,7 +45,7 @@ The IT Admin sees in one place which tickets are late, how many open tickets eac
 
 ## Actors and permissions
 
-S12 adds no permission key (S1 BR11). The role is the derived role, not a single key.
+S12 added no permission key. The page now needs `dashboard:read` (rbac BR2, 2026-12-17). History: the gate was the derived role.
 
 | Actor | Can | Key | Scope (S05) | Status |
 |---|---|---|---|---|
@@ -121,14 +122,14 @@ Status `draft` means the rule rests on the FRM or on a decision. Status `assumpt
 
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
-| BR1 | The page "Dasbor IT" and its data are for the derived role IT Admin. An `is_system` account passes as IT Admin. The IT Staff, the Requester, and a person with the Requester key and the IT Staff key get 403. The menu entry "Dasbor IT" shows only to the IT Admin. The home page of the IT Admin stays the queue. | FRM-IT-03 §IV, §XVI, DB-04; S1 BR2, BR14; S5 BR1, D1; OWASP API5; user Q8 | guard + web | clear |
+| BR1 | The page "Dasbor IT" and its data need `dashboard:read`. The IT Admin preset holds it. An `is_system` account passes, because it is not an actor key. A person without the key gets 403, whatever other keys the person holds. The menu entry "Dasbor IT" follows the same key. The home page of the IT Admin stays the queue. | FRM-IT-03 §IV, §XVI, DB-04; S1 BR2, BR14; S5 BR1, D1; rbac BR7, BR8; OWASP API5; user Q8 | guard + web | clear |
 | BR2 | S12 creates the page "Dasbor IT" with three cards in this order: Lewat Target, Beban Kerja Staf, Rata-rata Respons Pertama. Each card shows a number at the top (a KPI tile). The cards Lewat Target and Beban Kerja Staf also show their list below the tiles. S7 puts its four cards above these three (S7 BR10). | user Q2, D2; FRM-IT-03 §XVII | web | clear |
 | BR3 | A ticket is late when its status is `new` or `in_progress` and the time now is later than its target time. A ticket with the status `waiting_requester`, `resolved`, `closed`, `rejected`, or `cancelled` is never late on the dashboard. A ticket without a target is never late. A target equal to the time now is not late. | FRM-IT-03 §VIII "Penanda keterlambatan", WB-08; SA draft BR-09 | service | draft |
 | BR4 | The card Lewat Target shows the count of all late tickets and at most five of them: the earliest target first, then the lower ticket number. Each row shows the ticket number, the title, the assigned IT Staff, the target time, and the late time. A click on a row opens the ticket detail. | FRM-IT-03 §XVII; user Q4 | service + web | clear |
 | BR5 | The late time is the time now minus the target time, in calendar time. It is shown in days and hours, or in minutes when it is less than one hour. | S5 Q2 (calendar hours); A1 | web | assumption (A1) |
 | BR6 | The card Beban Kerja Staf has one row for each person who holds the IT Staff key at the last login. It also has one row for each other person who is the assignee of an open ticket, with the mark "Bukan Staf IT lagi". A person without the IT Staff key and without an open ticket has no row. | user Q3, Q7; S1 BR7 | service | clear |
 | BR7 | Each workload row shows the count of open tickets of the person (status `new`, `in_progress`, or `waiting_requester`) and the count of the late tickets of the person (BR3). Rows are ordered by the open count, highest first, then the late count, highest first, then the name. A click on the name opens the queue "Sudah Ditugaskan" filtered by that person. | user Q3, Q4; S5 D4; A2 | service + web | clear (order A2) |
-| BR8 | The card Rata-rata Respons Pertama shows the average of (first response time minus first assignment time) over the tickets whose first response time is in the last 30 days, the start included. It also shows the count of those tickets. The first assignment is the first assignment of the ticket, not a later reassign. A first response before the first assignment counts as 0 minutes, so no time is negative. A ticket that was never assigned is not in the average. With no such ticket the card shows "Belum ada data", not zero. | user Q1, Q5, Q6, Q9; SA draft KPI-04 | service + web | clear |
+| BR8 | The card Rata-rata Respons Pertama shows the average of (first response time minus first assignment time) over the tickets whose first response time is in the last 30 days, the start included. It also shows the count of those tickets. The first assignment is the first assignment of the ticket, not a later reassign. A first response before the first assignment counts as 0 minutes, so no time is negative. A ticket that was never assigned is not in the average. The status is no condition: a rejected ticket with a first response counts. With no such ticket the card shows "Belum ada data", not zero. | user Q1, Q5, Q6, Q9, Q10; SA draft KPI-04 | service + web | clear |
 | BR9 | The first response time of a ticket is the fact that S6 records (FRM-IT-03 WB-09: the first IT reply; a resolve without a reply uses the time of the solution). S12 does not define it. The S12 contract lock follows the S6 contract lock. | user Q1; PRD → S6 scope; FRM-IT-03 WB-09 | design + plan | clear |
 | BR10 | Every number is computed from the current data at the moment of the read. S12 stores no counter, no flag, and no snapshot. | A3 | service | assumption (A3) |
 | BR11 | The page loads its data when it opens, again when the browser window gets the focus, and when the IT Admin presses "Muat Ulang". It shows the time of its data. It has no timer. Times show in Asia/Jakarta. | S2 BR18; A4 | web | assumption (A4) |
@@ -172,7 +173,7 @@ Staf S1, Staf S2, and Staf S3 hold the IT Staff key. Staf S3 has no ticket.
 | AC14 | BR8 | Given now 10 Feb 2027 10:00, ticket C first assigned 1 Feb 2027 10:00 to Staf S1, reassigned at 11:00 to Staf S2, with the first response by Staf S2 at 12:00, when the card holds only ticket C, then it shows "2 jam" from 1 ticket | `/ticket/dashboard` | service test |
 | AC15 | BR8 | Given now Wednesday 10 Feb 2027 10:00, when a first response is at 11 Jan 2027 10:00 (exactly 30 days before), then it counts. When it is at 11 Jan 2027 09:59, then it does not count | `/ticket/dashboard` | service test |
 | AC16 | BR8 | Given no first response in the last 30 days, when the card is read, then it shows "Belum ada data" and no zero | `/ticket/dashboard` | UI test |
-| AC17 | BR8, BR9 | Given a ticket assigned but with no first response yet, or rejected after the assignment, when the card is read, then the ticket is not in the average and not in the count | `/ticket/dashboard` | service test |
+| AC17 | BR8, BR9 | Given a ticket assigned but with no first response, also when it is `rejected` after the assignment, when the card is read, then the ticket is not in the average and not in the count | `/ticket/dashboard` | service test |
 | AC18 | BR10 | Given the fixtures and the count 2 at 10:00, when the IT Admin reads the card again at 10:02 with no change of data, then TKT-105 and TKT-106 are late too and the count is 4 | `/ticket/dashboard` | service test |
 | AC19 | BR11 | Given the page is open, when the IT Admin presses "Muat Ulang", then the data loads again and the time of the data changes. Times show in Asia/Jakarta | `/ticket/dashboard` | UI test |
 | AC20 | BR12 | Given an IT Admin uses the page, when any card loads, then the page sends only GET requests and no history row or activity log row of type write appears | `/ticket/dashboard` | route test |
@@ -182,8 +183,9 @@ Staf S1, Staf S2, and Staf S3 hold the IT Staff key. Staf S3 has no ticket.
 | AC24 | BR1 | Given a person with the Requester key and the IT Staff key, when the person calls the API, then it answers 403 | - | route test |
 | AC25 | BR2 | Given S7 is not merged, when the IT Admin opens the page, then the page shows only the three S12 cards and no empty place for S7 cards | `/ticket/dashboard` | visual |
 | AC26 | BR8 | Given now 10 Feb 2027 10:00, ticket D with an IT Admin reply at Monday 1 Feb 2027 09:00 and the first assignment at 09:30, and ticket E with the first assignment at 1 Feb 2027 10:00 and the first response at 11:00, when the card holds only D and E, then D counts as 0 minutes and the card shows "30 menit" from 2 tickets ((0 + 60) / 2) | `/ticket/dashboard` | service test |
+| AC27 | BR8 | Given now 10 Feb 2027 10:00, ticket F first assigned Monday 1 Feb 2027 10:00 with the first response at 12:00, and F is then `rejected`, when the card holds only F, then it shows "2 jam" from 1 ticket | `/ticket/dashboard` | service test |
 
-QA scope: report needed: black box AC1 to AC26 (DB-03, DB-04 part), white box BR1 to BR15. `feature-plan` copies this line into `Execution Context`.
+QA scope: report needed: black box AC1 to AC27 (DB-03, DB-04 part), white box BR1 to BR15. `feature-plan` copies this line into `Execution Context`.
 
 ## Abuse cases
 
@@ -285,6 +287,10 @@ Round 2 (user, AskUserQuestion):
 Round 3 (user, AskUserQuestion, asked by the design session; Q9 changes BR8, so the Ready stop is asked again):
 
 - Q9 (a first IT response before the first assignment, possible because the IT Admin may reply on a `new` ticket in S6) → A: it counts as 0 minutes. The ticket stays in the count. No time is negative. (user) Applied to BR8, AC26.
+
+Round 4 (2026-12-17, user, SA Epheyy; the open question of the S12 CODE review r1, F1):
+
+- Q10 (does a rejected ticket count in the first-response average) → A: yes, when it holds a first response. The card measures how fast IT answers. A rejected ticket without a first response does not count. (user) Applied to BR8, AC17, AC27.
 
 Design choices (asked by the design session, 2026-12-16):
 

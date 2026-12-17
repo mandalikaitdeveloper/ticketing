@@ -4,7 +4,7 @@ Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Technic
 
 ## Screen flow
 
-The bell is in the top bar of every page of the app shell. Every role enters the same way. The panel is a popover, not a page (Q4).
+The bell is in the top bar of every page of the app shell. Every holder of `ticketing:notification:read` enters the same way. The panel is a popover, not a page (Q4).
 
 ```mermaid
 flowchart LR
@@ -16,7 +16,7 @@ flowchart LR
   panel -->|"Esc or click outside"| shell
 ```
 
-The detail route `/ticket/$number` is shared by the roles (S5 ui.md → Screens). The menu entry that shows as active follows the role of the reader. "Antrean Saya" is the IT Staff queue of S6. Its path comes from the S6 design. S9 builds in wave W5, after S6 (PRD → Build order, D11), so the route exists (BR16).
+Every reader of the ticket uses the same detail route `/ticket/$number` (S5 ui.md → Screens). The menu entry that shows as active follows the keys of the reader (`docs/modules/navigation.md` → Active entry). "Antrean Saya" is the IT Staff queue of S6. Its path comes from the S6 design. S9 builds in wave W5, after S6 (PRD → Build order, D11), so the route exists (BR16).
 
 ## Screens
 
@@ -37,7 +37,7 @@ Sidebar @sidebar | Page title | Bell (3) @primary | Avatar
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Bell button | icon only. `aria-label` "Notifikasi" plus the count, for example "Notifikasi, 3 belum dilihat". `Tooltip` "Notifikasi" (DS-B05) | open → notification panel | `notification:read` | AC27 |
+| Bell button | icon only. `aria-label` "Notifikasi" plus the count, for example "Notifikasi, 3 belum dilihat". `Tooltip` "Notifikasi" (DS-B05) | open → notification panel | `ticketing:notification:read` | AC27 |
 | Count badge | `unseen_count`. Hidden at 0. "99+" above 99 | load and poll → `GET /api/app/notifications` every 60 seconds while the tab is visible, and at once when the tab is visible again | same | AC28, AC30, AC36 |
 
 The bell shows for every person who holds `ticketing:notification:read` (BR10; `<Can anyOf>` in `apps/web/src/components/layout/topbar.tsx`). A person without a Ticketing key sees the "Akses Ditolak" page and has no app shell, so no bell shows. A failed poll keeps the last count and shows no message. The next poll tries again.
@@ -55,7 +55,7 @@ Notifikasi @primary
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Panel header | the title "Notifikasi" | – | `notification:read` | – |
+| Panel header | the title "Notifikasi" | – | `ticketing:notification:read` | – |
 | Panel open | the newest notification id in the list | open → `GET /api/app/notifications` (refetch), then `POST /api/app/notifications/seen` with `up_to_id` = the largest `id` in the list. Skipped when `unseen_count` is 0 | same | AC29, AC30 |
 | Item | `type`, `audience`, `ticket` (`number`, `title`), `staff` (`name`) or null, `created_at`, `read_at`. Line 1: the event text of the table "Event text" below. Line 2: the current title, one line, cut with an ellipsis. Line 3: the time in Asia/Jakarta, format "16 Des 2026, 10.00". An unread item has a dot and a bold line 1 | click → `POST /api/app/notifications/:id/read` (skipped when `read_at` is set), then the link of BR16, then the panel closes | same | AC31, AC33, AC34, AC35, AC38 |
 | Item list | up to 20 items, newest first. No pager, no "load more", no link to a full page | – | same | AC32 |
@@ -106,11 +106,11 @@ A pair that the table does not list never exists (BR1). The web renders an unkno
 | `it_admin` | `/ticket/{n}` | Penugasan Tiket |
 | `previous_assignee` | the route of Antrean Saya (S6) | Antrean Saya (S6) |
 
-The active menu entry comes from the role of the reader, as on every ticket detail. The `audience` changes only the target of `previous_assignee` (BR16, user Q6).
+The active menu entry comes from the keys of the reader, as on every ticket detail (`docs/modules/navigation.md` → Active entry). The `audience` changes only the target of `previous_assignee` (BR16, user Q6).
 
 ## Permission matrix
 
-| Action | Requester | IT Staff | IT Admin | No role key |
+| Action | Requester | IT Staff | IT Admin | No `ticketing:notification:read` |
 |---|---|---|---|---|
 | see the bell and the count | allow | allow | allow | deny |
 | open the panel (list own) | allow | allow | allow | deny |
@@ -118,7 +118,7 @@ The active menu entry comes from the role of the reader, as on every ticket deta
 | mark own read | allow | allow | allow | deny |
 | read or mark a notification of another person | deny | deny | deny | deny |
 
-An `is_system` account passes the key check and acts like any role on its own notifications (README → Actors). It gets no IT Admin notification (BR4), so its panel shows the empty state.
+An `is_system` account passes the key check and acts on its own notifications (README → Actors). It gets no IT Admin notification (BR4), so its panel shows the empty state.
 
 ## List loading mode (user decision, FD04)
 

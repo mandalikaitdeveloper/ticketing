@@ -12,17 +12,17 @@ Entry point for every person: the home page `/` after the ERP login. A person wh
 
 ```mermaid
 flowchart LR
-  login["ERP login (SSO)"] -->|"a Ticketing key (BR1, BR2)"| home["/ home page of the keys"]
+  login["ERP login (SSO)"] -->|"a Ticketing key (BR1, BR2), or is_system (BR14)"| home["/ home page of the keys"]
   login -->|"no Ticketing key (BR3)"| deny["Akses Ditolak page"]
   deny -->|"Keluar"| out["/auth/signed-out"]
   home -->|"user menu: Keluar"| out
-  home -->|"menu: Pengaturan → Departemen (department:read)"| list["/settings/departments"]
+  home -->|"menu: Pengaturan → Departemen (ticketing:department:read)"| list["/department"]
   list -->|"Ubah Nama"| edit{{"Ubah Nama Departemen dialog"}}
   edit -->|"Simpan"| list
   edit -->|"Batal"| list
 ```
 
-Each role has its own home page after the login, and `/` goes there (FRM-IT-03 §XVI). The Requester lands on `/ticket` (S2 D2). The IT Staff lands on `/ticket/worklist` (S6 BR31). The IT Admin, and an `is_system` account (BR14), lands on `/ticket/assignment` (S5 D1). The greeting below is the S1 home page. Only the IT Admin uses `list`.
+The keys decide the home page after the login, and `/` goes there (FRM-IT-03 §XVI; [rbac/ui.md](../rbac/ui.md) → Home page by keys). The Requester lands on `/ticket` (S2 D2). The IT Staff lands on `/ticket/worklist` (S6 BR31). The IT Admin lands on `/ticket/assignment` (S5 D1). The greeting below stays the home page of an `is_system` account without a ticket key, and of a person with other keys only. Only a holder of `ticketing:department:read` uses `list`.
 
 ## Screens
 
@@ -30,7 +30,7 @@ Each role has its own home page after the login, and `/` goes there (FRM-IT-03 �
 |---|---|---|---|---|
 | `/` (`app/(application)/index.tsx`, exists) | a greeting; a person with a ticket read key goes to the home page of that key (`homeFor`) | session and one `ticketing:` key | – | implemented |
 | Akses Ditolak page (the shell shows it; no own route) | Tell a person without a Ticketing key to ask the ERP admin | session | Keluar (session) | implemented |
-| `/settings/departments` (provisional) | Department list for the IT Admin | IT Admin key | Ubah Nama (IT Admin key) | planned |
+| `/department` (`app/(application)/department/`) | Department list | `ticketing:department:read` | Ubah Nama (`ticketing:department:manage`) | implemented |
 
 ### No person list screen
 
@@ -42,14 +42,14 @@ The S1 menu shows only screens that exist (user, Q10). The foundation entries ke
 
 | Entry | Shown to | Permission | AC |
 |---|---|---|---|
-| Dashboard | every person with a Ticketing key and no ticket read key | session and one `ticketing:` key | AC1, AC2, AC3, AC28 |
-| Pengaturan → Departemen | IT Admin, and any `is_system` account: the `requirePerm` bypass passes the IT Admin key check (`apps/api/src/middleware/permission.ts:12`, BR14, Q2) | IT Admin key | AC3, AC22, AC28 |
+| Dashboard | planned (decision D4, user, 2026-12-17; rbac BR12; today `sidebar.config.ts` shows the entry to every person): a person whose home page is the greeting page: a Ticketing key and no ticket read key, or `is_system` without a ticket key. The three presets do not see it | no key of its own: shows when rows 1 to 3 of Home page by keys do not match ([rbac/ui.md](../rbac/ui.md) → Menu) | AC1, AC2, AC3, AC28, rbac AC24 |
+| Pengaturan → Departemen | a holder of `ticketing:department:read` (the IT Admin preset), and any `is_system` account: the `requirePerm` bypass passes this non-actor key (`apps/api/src/middleware/permission.ts:12`, BR14, Q2) | `ticketing:department:read` | AC3, AC22, AC28 |
 | Administrasi → Integrasi API, Log Aktivitas (exist) | persons with their foundation keys | `ticketing:integration:read`, `ticketing:activity-log:read` | – |
 | Tiket Saya (S2) | Requester | [ticket/ui.md](../ticket/ui.md) → Menu and home | AC29 |
-| Penugasan Tiket, Pengaturan → Target Bawaan (S5) | IT Admin | [assignment/ui.md](../ticket/assignment/ui.md) → Menu and home | – |
-| Antrean Saya (S6) | IT Staff, and an IT Admin who holds the IT Staff key | [work/ui.md](../ticket/work/ui.md) → Menu and home | – |
+| Penugasan Tiket, Pengaturan → Target Bawaan (S5) | a holder of `ticketing:ticket:read-all` (the IT Admin preset) | [assignment/ui.md](../ticket/assignment/ui.md) → Menu and home | – |
+| Antrean Saya (S6) | a holder of `ticketing:ticket:read-assigned` | [work/ui.md](../ticket/work/ui.md) → Menu and home | – |
 | Pengaturan → Hari Libur, Pengaturan → Kategori (S8, after Target Bawaan) | IT Admin | [holiday/ui.md](../holiday/ui.md), [category/ui.md](../category/ui.md) → Menu | – |
-| Kalender IT (S11) | every role | [it-calendar/ui.md](../it-calendar/ui.md) | – |
+| Kalender IT (S11) | a holder of `ticketing:calendar:read` | [it-calendar/ui.md](../it-calendar/ui.md) | – |
 | Dasbor IT (S7, S12, after Penugasan Tiket) | IT Admin | [dashboard/ui.md](../ticket/dashboard/ui.md) → Menu | – |
 
 ## Elements
@@ -69,7 +69,7 @@ Selamat datang di Ticketing · per <tanggal> @muted
 | Title block | `brand.name`, today's date (client clock) | – (no data request) | session | AC1 |
 | Menu | per key (see "Menu") | – | per entry | AC28, AC29 |
 
-Superseded by ADR 0023 (per-action keys): the page has no role line, because `GET /api/app/me` carries no `role` field. The page is only a title block, and a person lands on it only when no ticket read key sends them elsewhere (`docs/modules/navigation.md` → Home page). The rows AC1 to AC5 and AC22 of the README that name the role line need an update by the owner of that README. The page shows no "Tiket saya" entry and no create-ticket control for a person without the key of the entry (BR20, AC23, AC29).
+The page names no role: Ticketing has none, and `GET /api/app/me` carries no `role` field (BR1, rbac BR12; ADR 0023). The page is only a title block. A person lands on it only when no ticket read key sends them elsewhere (`docs/modules/navigation.md` → Home page). The page shows no "Tiket saya" entry and no create-ticket control for a person without the key of the entry (BR20, AC23, AC29).
 
 ### Akses Ditolak page
 
@@ -86,7 +86,7 @@ Keluar @primary
 | Message | fixed text, no API data | – | session | AC6 |
 | Keluar | – | `POST /api/auth/logout` (exists) → browser to `end_session_url` | session | AC6 |
 
-### Department list `/settings/departments`
+### Department list `/department`
 
 Floorplan: list report. Task: the IT Admin gives a readable name to each department, a few times in total. The list has no create action: Ticketing creates a department at the first login of a person with a new ERP division slug (BR8). It has no delete action. The page has no primary action (DS-B01).
 
@@ -101,13 +101,13 @@ Table @table
 
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Title and description | fixed text | – | IT Admin key | AC18 |
-| Search | `search` (the typed text) | filter → `GET /api/app/departments?search&page&take` | IT Admin key | AC13 |
-| Table toolbar | count of departments (`total`) | reload → `GET /api/app/departments` (same request) | IT Admin key | AC12 |
-| Row: Departemen (first data column, bold) | `display_name`, or the `slug` when no name is set; the `slug` below it when a name is set | – | IT Admin key | AC12, AC13 |
-| Row: Status | pill "Belum Diberi Nama" when `display_name` is empty | – | IT Admin key | AC13 |
-| Row: Ubah Nama (button, last column) | – | → Ubah Nama Departemen dialog | IT Admin key | AC13 |
-| Pager | `page`, `take`, `total` | – | IT Admin key | AC12 |
+| Title and description | fixed text | – | `ticketing:department:read` | AC18 |
+| Search | `search` (the typed text) | filter → `GET /api/app/departments?search&page&take` | `ticketing:department:read` | AC13 |
+| Table toolbar | count of departments (`total`) | reload → `GET /api/app/departments` (same request) | `ticketing:department:read` | AC12 |
+| Row: Departemen (first data column, bold) | `display_name`, or the `slug` when no name is set; the `slug` below it when a name is set | – | `ticketing:department:read` | AC12, AC13 |
+| Row: Status | pill "Belum Diberi Nama" when `display_name` is empty | – | `ticketing:department:read` | AC13 |
+| Row: Ubah Nama (button, last column) | – | → Ubah Nama Departemen dialog | `ticketing:department:manage` | AC13 |
+| Pager | `page`, `take`, `total` | – | `ticketing:department:read` | AC12 |
 
 The department list has no column for head or backup (BR12, AC18). Every row has one action, so the row uses a direct button, not a menu (DS-G04).
 
@@ -124,26 +124,27 @@ Batal @muted | Simpan @primary
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Kode (read only) | `slug` | – | IT Admin key | AC13 |
-| Nama Departemen (input, required) | `display_name` (the current name; empty when none; maximum 200 characters) | – | IT Admin key | AC13, AC14 |
-| Simpan (primary) | `display_name` | `PATCH /api/app/departments/:slug` | IT Admin key | AC13, AC14, AC25, AC30 |
-| Batal | – | closes the dialog; changes nothing | IT Admin key | – |
+| Kode (read only) | `slug` | – | `ticketing:department:manage` | AC13 |
+| Nama Departemen (input, required) | `display_name` (the current name; empty when none; maximum 200 characters) | – | `ticketing:department:manage` | AC13, AC14 |
+| Simpan (primary) | `display_name` | `PATCH /api/app/departments/:slug` | `ticketing:department:manage` | AC13, AC14, AC25, AC30 |
+| Batal | – | closes the dialog; changes nothing | `ticketing:department:manage` | – |
 
 Focus starts in the Nama Departemen field. Closing the dialog changes nothing. The dialog has one primary action (DS-B01).
 
 ## Permission matrix
 
-Roles come from `README.md` → Actors and permissions. The `is_system` column is an account with an `is_system` Jabatan (with or without keys). The `requirePerm` bypass passes every key check, so it reads and updates departments and reads persons exactly like the IT Admin (Q2, BR14). The Akses Ditolak column is a person with a session, no role key, and no `is_system`.
+The columns name the three Jabatan presets ([rbac README](../rbac/README.md)). A person with keys of several presets gets the union (rbac BR7). The `is_system` column is an account with `is_system` and no key: it passes every non-actor key, so it reads and updates departments and reads persons like the IT Admin (Q2, BR14). The last column is a person with a session, no Ticketing key, and no `is_system`.
 
-| Action (permission) | Requester | IT Staff | IT Admin | `is_system` | No role key |
+| Action (permission) | Requester | IT Staff | IT Admin | `is_system` | No Ticketing key |
 |---|---|---|---|---|---|
-| open Dashboard (session and one role key, or `is_system`) | allow | allow | allow | allow | deny |
-| see the Akses Ditolak page (session, no role key, no `is_system`) | deny | deny | deny | deny | allow |
+| see the entry "Dashboard" (rbac BR12) | deny | deny | deny | allow | deny |
+| open `/` (session and one Ticketing key, or `is_system`) | allow (goes to `/ticket`) | allow (goes to `/ticket/worklist`) | allow (goes to `/ticket/assignment`) | allow (greeting) | deny |
+| see the Akses Ditolak page (session, no Ticketing key, no `is_system`) | deny | deny | deny | deny | allow |
 | Keluar (session) | allow | allow | allow | allow | allow |
-| open the department list (IT Admin key) | deny | deny | allow | allow | deny |
-| change the display name of a department (IT Admin key) | deny | deny | allow | allow | deny |
-| read the person lists, API only (IT Admin key) | deny | deny | allow | allow | deny |
-| create a ticket (S2 note: no screen or endpoint in S1; the Requester key; S2 adds an explicit block for `is_system`) | allow in S2 | deny | deny | deny | deny |
+| open the department list (`ticketing:department:read`) | deny | deny | allow | allow | deny |
+| change the display name of a department (`ticketing:department:manage`) | deny | deny | allow | allow | deny |
+| read the person lists, API only (`ticketing:person:read`) | deny | deny | allow | allow | deny |
+| create a ticket (S2 note: no screen or endpoint in S1; `ticketing:ticket:create`, an actor key, so `is_system` does not pass it) | allow in S2 | deny | deny | deny | deny |
 
 The web guard is a UX control. The backend `requirePerm` is the authority (BR21, AC30).
 

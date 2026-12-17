@@ -1,6 +1,7 @@
 # Holiday
 
 Status: contract-locked (2026-12-16, contract `6986cff`, [plan](../../plans/2026-12-16-ticket-holiday-category.md); slice S8)
+Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 Owner modules: backend `apps/api/src/modules/application/holiday/`, contract `packages/shared/src/holiday/`, frontend `apps/web/src/features/holiday/` 
 Base path: `/api/app/holidays` (web route `/holiday`). Design: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md)
 Decision records: [ADR 0015](../../architecture/0015-working-time-and-assignment-validator.md) (working time), [ADR 0017](../../architecture/0017-holiday-calendar-date.md) (calendar date, predicate, today)
@@ -102,7 +103,7 @@ Status `clear` means the user or a source decided it. Status `assumption (An)` m
 
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
-| BR1 | Only the derived role IT Admin reads and changes the holiday list. An `is_system` account passes every RBAC check, so it has the same access. The IT Staff, the Requester, and a person with both keys get 403. The role is read at each request. | FRM-IT-03 §IV, §XIV (`/api/settings/holidays`: Admin IT); S1 BR2, BR14; S5 BR1; OWASP API5 | guard | clear |
+| BR1 | A person reads the holiday list with `holiday:read` and changes it with `holiday:manage`. The IT Admin preset holds both. An `is_system` account has the same access, because they are not actor keys. A person without the key gets 403, whatever other keys the person holds. The keys are read at each request. | FRM-IT-03 §IV, §XIV (`/api/settings/holidays`: Admin IT); S1 BR2, BR14; S5 BR1; rbac BR1, BR8; OWASP API5 | guard | clear |
 | BR2 | A holiday is one calendar date in Asia/Jakarta with a name. One date holds at most one holiday. | FRM-IT-03 §XIII (`date` PK); S2 BR18 | DB + service | clear |
 | BR3 | The IT Admin adds holidays with a start date, an optional end date, and one name. Each date from the start to the end, both included, becomes one holiday with that name. Without an end date, only the start date is added. The end date is not before the start date. A range holds at most 14 dates. | user Q2 | shared schema + service | clear |
 | BR4 | When one date of an add is already a holiday, the whole add is refused and the answer names every such date. No date of that add is saved. | user Q2 | service + DB | clear |
