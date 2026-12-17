@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { PRESET_IT_ADMIN, PRESET_IT_STAFF, PRESET_REQUESTER } from "@ticketing/shared/rbac/permission-presets";
 import app from "../../app.js";
 import prisma from "../../config/prisma.js";
 import { PERMISSIONS } from "../../lib/permissions.js";
@@ -51,21 +52,21 @@ beforeAll(async () => {
     rina = await createPerson(PREFIX, "rina", { name: "Rina", departmentSlug: `${PREFIX}gudang` });
     dani = await createPerson(PREFIX, "dani", { name: "Dani", departmentSlug: `${PREFIX}gudang` });
     const lost = await createPerson(PREFIX, "lost", { name: "Lost" });
-    await make("rina", rina.sub, { permissions: [PERMISSIONS.ticketing.roleRequester] });
-    await make("dani", dani.sub, { permissions: [PERMISSIONS.ticketing.roleRequester] });
+    await make("rina", rina.sub, { permissions: [...PRESET_REQUESTER] });
+    await make("dani", dani.sub, { permissions: [...PRESET_REQUESTER] });
     // The IT Admin and Z act through the person row of their session (S5 N6, AB15): both have one.
     admin = await createPerson(PREFIX, "admin", { name: "Admin", keys: { it_admin: true } });
     zPerson = await createPerson(PREFIX, "z", { name: "Z", isSystem: true, keys: {} });
     assignable = await createPerson(PREFIX, "assignable", { name: "Staff One", keys: staffKeys });
-    await make("admin", admin.sub, { permissions: [PERMISSIONS.ticketing.roleItAdmin] });
-    await make("staff", `${PREFIX}staff-sub`, { permissions: [PERMISSIONS.ticketing.roleItStaff] });
-    await make("eka", `${PREFIX}eka-sub`, { permissions: [PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff] });
+    await make("admin", admin.sub, { permissions: [...PRESET_IT_ADMIN] });
+    await make("staff", `${PREFIX}staff-sub`, { permissions: [...PRESET_IT_STAFF] });
+    await make("eka", `${PREFIX}eka-sub`, { permissions: [...new Set([...PRESET_REQUESTER, ...PRESET_IT_STAFF])] });
     await make("z", zPerson.sub, { is_system: true, permissions: [] });
     await make("norole", `${PREFIX}norole-sub`, { permissions: [PERMISSIONS.ticketing.activityLogRead] });
     // A person that lost the Requester key in ERP: the person row and the tickets stay, the new session has no key (BR27).
     await make("lost", lost.sub, { permissions: [] });
     // A Requester key with no person row (a session from before the directory existed).
-    await make("ghost", `${PREFIX}ghost-sub`, { permissions: [PERMISSIONS.ticketing.roleRequester] });
+    await make("ghost", `${PREFIX}ghost-sub`, { permissions: [...PRESET_REQUESTER] });
 });
 
 let fake: FakeStorage;
@@ -199,12 +200,16 @@ describe("the gate of the ticket endpoints", () => {
 
     test("AB16: the tickets of a person that lost the key stay and do not change", async () => {
         const ticket = await insertTicket(rina, category);
-        await prisma.person.update({ where: { id: rina.person.id }, data: { holds_requester_key: false } });
+        await prisma.personPermission.deleteMany({ where: { person_id: rina.person.id } });
         const staleRina = (await createSessionToken({ sub: rina.sub, email: emails("rina"), permissions: [] })).accessToken;
 
-        expect((await call("GET", `/${ticket.number}`, staleRina)).status).toBe(403);
-        expect((await call("POST", `/${ticket.number}/cancel`, staleRina, { version: 1 })).status).toBe(403);
-        expect(await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).toMatchObject({ status: "new", version: 1 });
+        try {
+            expect((await call("GET", `/${ticket.number}`, staleRina)).status).toBe(403);
+            expect((await call("POST", `/${ticket.number}/cancel`, staleRina, { version: 1 })).status).toBe(403);
+            expect(await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).toMatchObject({ status: "new", version: 1 });
+        } finally {
+            await prisma.personPermission.createMany({ data: PRESET_REQUESTER.map((permission_key) => ({ person_id: rina.person.id, permission_key })) });
+        }
     });
 
     test("AC20: a delete request gets 404 from the router", async () => {
@@ -1118,5 +1123,35 @@ describe("the reader gate scope and the missing routes", () => {
 
         expect(res.status).toBe(413);
         expect(await stored(ticket.number)).toMatchObject({ assignee_id: null, version: 1 });
+    });
+});
+
+// ---- RBAC: one person holds the keys of several presets (README BR7, AC9, AB2) ----
+
+describe("the union of keys of one person (BR7)", () => {
+    const tokenFor = async (person: TestPerson, permissions: string[]) =>
+        (await createSessionToken({ sub: person.sub, email: emails("rina"), permissions })).accessToken;
+
+    test("AC9: a person that holds ticket:create and ticket:work creates a ticket with 201", async () => {
+        const eka = await createPerson(PREFIX, "eka-union", { name: "Eka", keys: { requester: true, it_staff: true } });
+        const token = await tokenFor(eka, [...new Set([...PRESET_REQUESTER, ...PRESET_IT_STAFF])]);
+
+        const res = await createAs(token)(createBody(category.id));
+
+        expect(res.status).toBe(201);
+        expect(await prisma.ticket.count({ where: { requester_id: eka.person.id } })).toBe(1);
+    });
+
+    test("AB2: a person that holds the Requester and the IT Admin preset creates a ticket and assigns another ticket", async () => {
+        const mix = await createPerson(PREFIX, "mix", { name: "Mix", keys: { requester: true, it_admin: true } });
+        const token = await tokenFor(mix, [...new Set([...PRESET_REQUESTER, ...PRESET_IT_ADMIN])]);
+        const other = await insertTicket(rina, category);
+
+        const created = await createAs(token)(createBody(category.id));
+        const assigned = await call("POST", `/${other.number}/assign`, token, assignBody());
+
+        expect(created.status).toBe(201);
+        expect(assigned.status).toBe(200);
+        expect(await stored(other.number)).toMatchObject({ assignee_id: assignable.person.id, version: 2 });
     });
 });

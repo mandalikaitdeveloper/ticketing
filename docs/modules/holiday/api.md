@@ -6,7 +6,7 @@ Base path: `/api/app/holidays`. Boundary names are `snake_case`. A holiday date 
 
 ## Gate
 
-S8 adds no permission key (S1 BR11). Every holiday endpoint runs the IT Admin gate of S5 (`docs/modules/ticket/assignment/api.md` → Gates): `authenticate`, `requirePerm(ticketing:role:it-admin)`, `requireRole("it_admin")`, `bodyLimit` (routes with a body), `validate(...)`, then the service. The role check runs before any holiday lookup (AB1). An `is_system` account without a role key passes it (BR1).
+Every holiday endpoint runs the gate: `authenticate`, `requirePerm(holiday:read)` for the list or `requirePerm(holiday:manage)` for add, rename, and delete, `bodyLimit` (routes with a body), `validate(...)`, then the service. The key check runs before any holiday lookup (AB1). An `is_system` account passes it (neither key is an actor key; BR1). In the table below, "IT Admin gate" means that key guard. History: the gate was `requirePerm(ticketing:role:it-admin)` plus `requireRole`; replaced by `holiday:read` and `holiday:manage` (rbac, 2026-12-17).
 
 ## Endpoints
 

@@ -5,7 +5,7 @@ import { resolveRecipients } from "../../../modules/application/ticket/notificat
 import { postReply } from "../../../modules/application/ticket/reply/reply.service.js";
 import { closeWithoutResponse, requestInfo, type WorkSession } from "../../../modules/application/ticket/work/work.service.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
-import { insertTicket, seedCategory, withFailingChangeInsert } from "../ticket.fixture.js";
+import { ADMIN_SESSION, insertTicket, REQUESTER_SESSION, seedCategory, STAFF_SESSION, withFailingChangeInsert } from "../ticket.fixture.js";
 import {
     cleanupNotifications, clearTicketsOnly, createNotificationWorld, recipientsOf, withFailingNotificationInsert, type NotificationWorld,
 } from "./notification.fixture.js";
@@ -20,8 +20,8 @@ let world: NotificationWorld;
 let category: Awaited<ReturnType<typeof seedCategory>>;
 let fake: FakeStorage;
 
-const STAFF: WorkSession = { role: "it_staff", holdsItStaffKey: true };
-const ADMIN: WorkSession = { role: "it_admin", holdsItStaffKey: false };
+const STAFF: WorkSession = STAFF_SESSION;
+const ADMIN: WorkSession = ADMIN_SESSION;
 
 beforeAll(async () => {
     world = await createNotificationWorld(PREFIX);
@@ -107,7 +107,7 @@ describe("the answer notifies (AC13 to AC15, BR12)", () => {
     test("AC13: after a drop in this wait Rina's answer gives S1 and every IT Admin one `requester_replied`", async () => {
         const ticket = await waitingTicket(1, true);
 
-        await postReply(world.rina.sub, ticket.number, input(4), [], undefined, wib("2027-01-19T10:00:00"));
+        await postReply(world.rina.sub, ticket.number, input(4), [], REQUESTER_SESSION, wib("2027-01-19T10:00:00"));
 
         expect(await recipientsOf(ticket.number, "requester_replied", world)).toEqual({ s1: "assignee", a1: "it_admin", a2: "it_admin", a3: "it_admin" });
     });
@@ -115,18 +115,18 @@ describe("the answer notifies (AC13 to AC15, BR12)", () => {
     test("AC14: with no drop only S1 gets it", async () => {
         const ticket = await waitingTicket(2, false);
 
-        await postReply(world.rina.sub, ticket.number, input(4), [], undefined, wib("2027-01-12T10:00:00"));
+        await postReply(world.rina.sub, ticket.number, input(4), [], REQUESTER_SESSION, wib("2027-01-12T10:00:00"));
 
         expect(await recipientsOf(ticket.number, "requester_replied", world)).toEqual({ s1: "assignee" });
     });
 
     test("AC15: a new wait starts without the flag, so the second answer goes to S1 only", async () => {
         const ticket = await waitingTicket(3, true);
-        await postReply(world.rina.sub, ticket.number, input(4), [], undefined, wib("2027-01-19T10:00:00"));
+        await postReply(world.rina.sub, ticket.number, input(4), [], REQUESTER_SESSION, wib("2027-01-19T10:00:00"));
         await requestInfo(world.s1.sub, ticket.number, input(5), [], STAFF, wib("2027-01-20T10:00:00"));
         await prisma.notification.deleteMany({ where: { ticket_number: ticket.number } });
 
-        await postReply(world.rina.sub, ticket.number, input(6), [], undefined, wib("2027-01-21T10:00:00"));
+        await postReply(world.rina.sub, ticket.number, input(6), [], REQUESTER_SESSION, wib("2027-01-21T10:00:00"));
 
         expect(await recipientsOf(ticket.number, "requester_replied", world)).toEqual({ s1: "assignee" });
     });
@@ -135,7 +135,7 @@ describe("the answer notifies (AC13 to AC15, BR12)", () => {
         const ticket = await waitingTicket(4, true);
 
         const error = await withFailingNotificationInsert(() =>
-            postReply(world.rina.sub, ticket.number, input(4), [], undefined, wib("2027-01-19T10:00:00")).then(() => null, (caught: unknown) => caught));
+            postReply(world.rina.sub, ticket.number, input(4), [], REQUESTER_SESSION, wib("2027-01-19T10:00:00")).then(() => null, (caught: unknown) => caught));
 
         expect(error).not.toBeNull();
         expect(await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).toMatchObject({

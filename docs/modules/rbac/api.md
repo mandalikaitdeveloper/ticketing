@@ -4,6 +4,7 @@ This change adds no endpoint. It replaces the guard of every existing route and 
 After the contract lock, the source of truth is `@ticketing/shared` (`packages/shared/src/rbac/`) and the route files in
 `apps/api/src/modules/application/`. This file lists the key of each route. It does not copy Zod fields.
 Error envelope and codes: `apps/api/docs/ERROR_HANDLING.md`.
+The "Replaces" column and every mention of a role key, `requireRole`, or `deriveRole` is history (replaced 2026-12-17).
 
 Guard forms (`apps/api/src/middleware/permission.ts`):
 
@@ -14,7 +15,14 @@ Guard forms (`apps/api/src/middleware/permission.ts`):
 
 ## Guard per route
 
-Status of every row: planned (plan not written yet). Base path `/api/app`. `A` = the guard is `requireAnyPerm`.
+Status of every row: implemented (plan [2026-12-17-rbac-per-action-keys](../../plans/2026-12-17-rbac-per-action-keys.md)). Base path `/api/app`. `A` = the guard is `requireAnyPerm`.
+
+Behavior of the guard and the service (accepted by the orchestrator, 2026-12-17):
+
+1. A missing key answers 403 before any row read.
+2. A ticket outside the key scope answers 404 (README BR5).
+3. A person with `ticket:work` who is not the assignee gets 404 on `POST /tickets/:number/start`.
+4. The route-key table (`apps/api/src/test/`) holds 65 rows. It covers every route under `modules/application/` except `me/` (BR18, AC23). It also lists `activity-log` and `integration-client`.
 
 ### Ticket (`ticket.route.ts`, `work.route.ts`, `reply.route.ts`, `summary.route.ts`)
 

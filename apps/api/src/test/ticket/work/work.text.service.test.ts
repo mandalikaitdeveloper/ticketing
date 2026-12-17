@@ -7,6 +7,7 @@ import {
 } from "../../../modules/application/ticket/work/work.service.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
 import {
+    ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, presetKeys, sessionOf,
     cleanupTickets, createPerson, exeBytes, insertReply, insertTicket, jpgBytes, pdfBytes, pngBytes, raceOnHeldLock, seedCategory, upload,
     withFailingChangeInsert, type TestPerson,
 } from "../ticket.fixture.js";
@@ -26,9 +27,9 @@ let a1: TestPerson;
 let category: Awaited<ReturnType<typeof seedCategory>>;
 let fake: FakeStorage;
 
-const STAFF: WorkSession = { role: "it_staff", holdsItStaffKey: true };
-const ADMIN: WorkSession = { role: "it_admin", holdsItStaffKey: false };
-const REQUESTER: WorkSession = { role: "requester", holdsItStaffKey: false };
+const STAFF: WorkSession = STAFF_SESSION;
+const ADMIN: WorkSession = ADMIN_SESSION;
+const REQUESTER: WorkSession = REQUESTER_SESSION;
 
 beforeEach(async () => {
     fake = installFakeStorage();
@@ -120,7 +121,7 @@ describe("requestInfo (AC16, AC17, AC18, AC43)", () => {
         expect(await failure(requestInfo(s2.sub, ticket.number, input(3), [], STAFF, MON))).toMatchObject({ statusCode: 404 });
         expect(await failure(requestInfo(a1.sub, ticket.number, input(3), [], ADMIN, MON))).toMatchObject({ statusCode: 403 });
         expect(await failure(requestInfo(rina.sub, ticket.number, input(3), [], REQUESTER, MON))).toMatchObject({ statusCode: 403 });
-        expect(await failure(requestInfo(s1.sub, ticket.number, input(3), [], { role: "it_staff", holdsItStaffKey: false }, MON))).toMatchObject({ statusCode: 403 });
+        expect(await failure(requestInfo(s1.sub, ticket.number, input(3), [], sessionOf(presetKeys({ it_staff: true }).filter((key) => key !== "ticketing:ticket:work")), MON))).toMatchObject({ statusCode: 403 });
         expect(await entries(ticket.number)).toHaveLength(0);
         expect(fake.puts).toEqual([]);
     });

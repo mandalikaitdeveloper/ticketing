@@ -33,13 +33,13 @@ Each dialog returns to the list after "Tambah", "Simpan", or "Hapus". "Batal" cl
 | delete confirm | on `/holiday` | Remove one holiday | IT Admin key and role IT Admin | Hapus (same) | planned |
 | assign dialog (S5 screen, no layout change) | on the S5 queue and on `/ticket/$number` | Shows the proposal of the server, which now skips holidays | IT Admin key and role IT Admin | as in S5 | planned |
 
-"IT Admin key and role IT Admin" means `ticketing:role:it-admin` and a derived role of IT Admin (S5 ui.md). The key alone is not enough (BR1).
+"IT Admin key" means the key of the action: `ticket:assign` for the assign dialog, `holiday:read` and `holiday:manage` for the holiday screen. History: it meant `ticketing:role:it-admin` plus a derived role; replaced (rbac, 2026-12-17).
 
 ### Menu (BR1)
 
 | Entry | Shown to | Permission | AC |
 |---|---|---|---|
-| Pengaturan → Hari Libur (after "Target Bawaan" of S5) | the IT Admin role, including an `is_system` account without a role key | `ticketing:role:it-admin` and derived role IT Admin | AC1, AC2 |
+| Pengaturan → Hari Libur (after "Target Bawaan" of S5) | a person with `holiday:read`, including an `is_system` account without a key | `ticketing:holiday:read` (replaced `ticketing:role:it-admin` and the role check, rbac 2026-12-17) | AC1, AC2 |
 
 ## Elements
 
@@ -133,7 +133,7 @@ The `is_system` column is an account with `is_system` and no role key: its deriv
 
 | Action (permission) | Requester | IT Staff | IT Admin | `is_system` |
 |---|---|---|---|---|
-| see the entry "Hari Libur" and open the list (`ticketing:role:it-admin` and role IT Admin) | deny (403) | deny (403) | allow | allow |
+| see the entry "Hari Libur" and open the list (`holiday:read`) | deny (403) | deny (403) | allow | allow |
 | add holidays (same) | deny (403) | deny (403) | allow | allow |
 | rename a holiday (same) | deny (403) | deny (403) | allow | allow |
 | delete a holiday (same) | deny (403) | deny (403) | allow | allow |

@@ -46,10 +46,10 @@ S10 adds no key (S1 BR11).
 
 | Actor | Can | Key | Scope (S05) | Status |
 |---|---|---|---|---|
-| Requester | Gets the reminder and the drop notice. Reads the waiting text and the close reason on own tickets. Stops the count with an answer (S6 T10) | `ticketing:role:requester` | own tickets | draft |
-| IT Staff (worker) | Close without a response (T15) on own assigned `waiting_requester` tickets | `ticketing:role:it-staff` and the assignee rule of ADR 0016 | tickets assigned to this person | draft |
-| IT Admin | Close without a response (T15) on any `waiting_requester` ticket. Gets the drop notice and the answer notice after a drop | `ticketing:role:it-admin` | all tickets | draft |
-| `is_system` account | Role IT Admin (S1 BR14): T15 like an IT Admin. Gets no IT Admin notification (S9 BR4) | none (bypass of `requirePerm`) | all tickets | draft |
+| Requester | Gets the reminder and the drop notice. Reads the waiting text and the close reason on own tickets. Stops the count with an answer (S6 T10) | `ticket:read-own`, `ticket:reply-own` | own tickets | implemented (rbac) |
+| IT Staff (worker) | Close without a response (T15) on own assigned `waiting_requester` tickets | `ticket:close-assigned` and the assignee rule of ADR 0016 | tickets assigned to this person | implemented (rbac) |
+| Holder of `ticket:close-all` | Close without a response (T15) on any `waiting_requester` ticket. A holder of `ticket:assign` gets the drop notice and the answer notice after a drop | `ticket:close-all`, `ticket:assign` | all tickets | implemented (rbac) |
+| `is_system` account | Passes `ticket:close-all` (non-actor key): T15 like an IT Admin. Gets no IT Admin notification (S9 BR4; it holds no `person_permissions` row) | none (bypass of non-actor keys) | all tickets | implemented (rbac) |
 | System (job) | Sends reminders and drops the priority. The history names it "Sistem". It is never a recipient | none | all `waiting_requester` tickets | draft |
 
 ## Scope

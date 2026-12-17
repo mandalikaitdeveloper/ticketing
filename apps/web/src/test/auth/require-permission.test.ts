@@ -32,15 +32,21 @@ describe("requirePermission", () => {
     expect(() => requirePermission(store, PERMISSIONS.ticketing.integrationRead)).toThrow();
   });
 
-  it("bypasses the check for a wildcard-permission super-admin", () => {
+  it("gives the wildcard string no bypass", () => {
     const store = createStore();
     store.set(currentUserAtom, makeSession({ permissions: ["*"] }));
-    expect(() => requirePermission(store, PERMISSIONS.ticketing.integrationRead)).not.toThrow();
+    expect(() => requirePermission(store, PERMISSIONS.ticketing.integrationRead)).toThrow();
   });
 
-  it("bypasses the check for an is_system account", () => {
+  it("passes an is_system account on a non-actor key", () => {
     const store = createStore();
     store.set(currentUserAtom, makeSession({ is_system: true, permissions: [] }));
     expect(() => requirePermission(store, PERMISSIONS.ticketing.integrationRead)).not.toThrow();
+  });
+
+  it("redirects an is_system account on an actor key it does not hold (BR8)", () => {
+    const store = createStore();
+    store.set(currentUserAtom, makeSession({ is_system: true, permissions: [] }));
+    expect(() => requirePermission(store, PERMISSIONS.ticketing.ticketReadOwn)).toThrow();
   });
 });

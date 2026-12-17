@@ -2,10 +2,13 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { TICKET_STATUS } from "@ticketing/shared/enums";
 import prisma from "../../config/prisma.js";
 import { ResponseTicketSchema, type ParsedTicketAssignDTO } from "../../modules/application/ticket/ticket.schema.js";
+import { startSession } from "../../modules/auth/auth.service.js";
 import { listPersons } from "../../modules/application/department/person/person.service.js";
-import { assignTicket, editTicket } from "../../modules/application/ticket/ticket.service.js";
+import { assignTicket as assignTicketAs, editTicket } from "../../modules/application/ticket/ticket.service.js";
+import type { SessionActor } from "../../modules/application/ticket/ticket.utils.js";
 import {
-    cleanupTickets, createPerson, insertTicket, raceOnHeldLock, seedCategory, staffKeys, withFailingChangeInsert, type TestPerson,
+    ADMIN_SESSION, cleanupTickets, createPerson, insertTicket, raceOnHeldLock, REQUESTER_SESSION, seedCategory, sessionOf, staffKeys, withFailingChangeInsert,
+    type TestPerson,
 } from "./ticket.fixture.js";
 
 // Fixture prefix `tas-`: cleanup deletes only these rows. `NOW` is Monday 11 Jan 2027, 10.00 in Asia/Jakarta (N7: a fixed clock).
@@ -20,6 +23,9 @@ let s1: TestPerson;
 let s2: TestPerson;
 let category: Awaited<ReturnType<typeof seedCategory>>;
 
+/** The call of the tests: the IT Admin session unless a test names another session. */
+const assignTicket = (sub: string, number: number, input: ParsedTicketAssignDTO, now: Date, session: SessionActor = ADMIN_SESSION) =>
+    assignTicketAs(sub, number, input, session, now);
 const body = (overrides: Partial<ParsedTicketAssignDTO> = {}): ParsedTicketAssignDTO => ({
     assignee_id: s1.person.id, priority: "high", target_at: TARGET, version: 1, ...overrides,
 });
@@ -120,6 +126,16 @@ describe("assignTicket: the staff check (BR5, AB3)", () => {
     test("AC15: Dani with only the Requester key gives 422", async () => {
         const dani = await createPerson(PREFIX, "dani", { name: "Dani" });
         await expectRefused(dani.person.id);
+    });
+
+    test("Q2: Staff One logs in again without any key, then the assign path gives 422", async () => {
+        await startSession(
+            { sub: s1.sub, sid: `${PREFIX}sid-${crypto.randomUUID()}`, email: s1.person.email, name: s1.person.name, is_system: false,
+              division: null, position: null, permissions: [], id_token: "t" },
+            { ip: "127.0.0.1", userAgent: "bun-test" },
+        );
+        await expectRefused(s1.person.id);
+        await prisma.ssoSession.deleteMany({ where: { sub: s1.sub } });
     });
 
     test("AC15, AB3: the id of another table (a ticket id) gives 422", async () => {
@@ -225,7 +241,7 @@ describe("assignTicket: version, ticket, and actor", () => {
         const z = await createPerson(PREFIX, "z", { name: "Z", isSystem: true, keys: {} });
         const ticket = await insertTicket(rina, category);
 
-        await assignTicket(z.sub, ticket.number, body(), NOW);
+        await assignTicket(z.sub, ticket.number, body(), NOW, sessionOf([], true));
 
         expect((await history(ticket.number))[1]).toMatchObject({ type: "assigned", actor_id: z.person.id });
     });
@@ -274,7 +290,7 @@ describe("assignTicket: races on one version (T07, T08)", () => {
 
         const results = await raceOnHeldLock(ticket.number, 2, () => [
             assignTicket(admin.sub, ticket.number, body(), NOW),
-            editTicket(rina.sub, ticket.number, { title: "Edited", type: "incident", category_id: category.id, description: "Fixture description", version: 1 }),
+            editTicket(rina.sub, ticket.number, { title: "Edited", type: "incident", category_id: category.id, description: "Fixture description", version: 1 }, REQUESTER_SESSION),
         ]);
 
         expect(results.filter((item) => item.status === "fulfilled")).toHaveLength(1);

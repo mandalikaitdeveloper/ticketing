@@ -4,7 +4,7 @@ import { ResponseTicketDashboardLateSchema } from "../../../modules/application/
 import { readLate } from "../../../modules/application/ticket/dashboard/dashboard.service.js";
 import { postReply } from "../../../modules/application/ticket/reply/reply.service.js";
 import { targetMark } from "../../../modules/application/ticket/ticket.utils.js";
-import { cleanupTickets, insertTicket } from "../ticket.fixture.js";
+import { cleanupTickets, insertTicket, REQUESTER_SESSION } from "../ticket.fixture.js";
 import {
     insertAssigned, jakarta, NOW, recordStatements, seedCast, seedReadmeTickets, ticketNumber, type Cast,
 } from "./dashboard.fixture.js";
@@ -146,7 +146,7 @@ describe("readLate: the target that the ticket holds now (BR15, AC23)", () => {
 
         await postReply(
             cast.requester.sub, ticket.number, { body: "Ini fotonya", version: 4, idempotency_key: crypto.randomUUID() }, [],
-            { role: "requester", holdsItStaffKey: false }, jakarta("2027-01-13T10:00"),
+            REQUESTER_SESSION, jakarta("2027-01-13T10:00"),
         );
 
         const moved = await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } });

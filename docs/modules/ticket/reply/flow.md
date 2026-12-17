@@ -37,7 +37,7 @@ S5 and S6 add their rows to the same table. S6 adds `reply` rows for `in_progres
 
 ## Access (delta)
 
-Every S3 route runs the Requester gate of S2 (`authenticate`, `requirePerm(ticketing:role:requester)`, `requireRole("requester")`, `validate`, then the service). S3 adds no permission key (S1 BR11). Two things change.
+Every S3 route runs one per-action key guard (`authenticate`, the reply or read keys of [rbac api.md](../../rbac/api.md), `validate`, then the service). A missing key answers 403 before any row read (rbac BR5). History: the S2 Requester gate (`requirePerm(ticketing:role:requester)` plus `requireRole("requester")`) is replaced (rbac, 2026-12-17). Two things change.
 
 | Step | Change |
 |---|---|

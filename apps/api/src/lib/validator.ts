@@ -1,6 +1,7 @@
 import { validator } from 'hono/validator';
 import type { Context } from 'hono';
 import type { ZodSchema } from 'zod';
+import { effectiveKeys } from '@ticketing/shared/rbac/scope';
 import { ValidationError } from './errors.js';
 import type { RequestUser } from '../types/index.js';
 
@@ -24,8 +25,7 @@ export function getValidated<T>(c: Context, target: 'json' | 'query' | 'param'):
 
 export const hasPerm = (c: Context, perm: string): boolean => {
     const user = c.get('user') as RequestUser | undefined;
-    // System positions bypass per-key checks — mirror requirePerm in
-    // middleware/permission.ts so route access and data-level gating stay in sync.
-    if (user?.is_system) return true;
-    return user?.perms?.includes(perm) ?? false;
+    if (!user) return false;
+    // Same effective keys as requirePerm in middleware/permission.ts, so route access and field gating stay in sync.
+    return effectiveKeys({ is_system: user.is_system === true, keys: user.perms ?? [] }).includes(perm);
 };

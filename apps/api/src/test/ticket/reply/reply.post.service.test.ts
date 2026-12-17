@@ -4,12 +4,13 @@ import { env } from "../../../config/env.js";
 import prisma from "../../../config/prisma.js";
 import { fileHashPart } from "../../../lib/idempotency.js";
 import { logger } from "../../../lib/logger.js";
-import { postReply, type ReplySession } from "../../../modules/application/ticket/reply/reply.service.js";
+import { postReply as postReplyWith, type ReplySession } from "../../../modules/application/ticket/reply/reply.service.js";
 import { reassignTicket } from "../../../modules/application/ticket/ticket.service.js";
 import { ResponseTicketReplyCreateSchema } from "../../../modules/application/ticket/reply/reply.schema.js";
 import { replyRequestHash } from "../../../modules/application/ticket/ticket.utils.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
 import {
+    ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, sessionOf,
     cleanupTickets, docxBytes, exeBytes, gifBytes, idleTransactions, insertTicket, jpgBytes, lockWaiters, pdfBytes, pngBytes, raceOnHeldLock, seedCategory,
     txtBytes, upload, waitUntil, withFailingChangeInsert, createPerson, type TestPerson,
 } from "../ticket.fixture.js";
@@ -21,6 +22,12 @@ let rina: TestPerson;
 let dani: TestPerson;
 let category: Awaited<ReturnType<typeof seedCategory>>;
 let fake: FakeStorage;
+
+/** A call with no session posts as the Requester (the preset of the first S3 tests). */
+const postReply = (
+    sub: string, number: number, body: Parameters<typeof postReplyWith>[2], files: Parameters<typeof postReplyWith>[3],
+    session: ReplySession = REQUESTER_SESSION, now?: Date,
+) => postReplyWith(sub, number, body, files, session, now);
 
 beforeEach(async () => {
     fake = installFakeStorage();
@@ -526,9 +533,9 @@ describe("postReply: failure paths (AB12, AB13)", () => {
 });
 
 describe("postReply: the IT senders and the answer (S6 T16)", () => {
-    const REQUESTER: ReplySession = { role: "requester", holdsItStaffKey: false };
-    const STAFF: ReplySession = { role: "it_staff", holdsItStaffKey: true };
-    const ADMIN: ReplySession = { role: "it_admin", holdsItStaffKey: false };
+    const REQUESTER: ReplySession = REQUESTER_SESSION;
+    const STAFF: ReplySession = STAFF_SESSION;
+    const ADMIN: ReplySession = ADMIN_SESSION;
     const at = (iso: string) => new Date(`${iso}+07:00`);
     let s1: TestPerson;
     let s2: TestPerson;
@@ -569,12 +576,20 @@ describe("postReply: the IT senders and the answer (S6 T16)", () => {
         expect(result.sender_role).toBe("it_admin");
     });
 
-    test("another IT Staff gets 404, Rina of another Requester gets 404, and a session with no role gets 403", async () => {
+    test("another IT Staff gets 404, Rina of another Requester gets 404, and a session with no key gets 403", async () => {
         const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: s1.person.id, version: 3 });
 
         expect(await refused(postReply(s2.sub, ticket.number, input(3), [], STAFF))).toMatchObject({ statusCode: 404 });
         expect(await refused(postReply(dani.sub, ticket.number, input(3), [], REQUESTER))).toMatchObject({ statusCode: 404 });
-        expect(await refused(postReply(rina.sub, ticket.number, input(3), [], { role: null, holdsItStaffKey: false }))).toMatchObject({ statusCode: 403 });
+        expect(await refused(postReply(rina.sub, ticket.number, input(3), [], sessionOf([])))).toMatchObject({ statusCode: 403 });
+        expect(await prisma.ticketReply.count()).toBe(0);
+    });
+
+    test("BR3: the reply scope is the reply keys, not the read keys: read-all with reply-assigned gets 404 on a ticket of another assignee", async () => {
+        const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: s1.person.id, version: 3 });
+        const readsAllRepliesAssigned = sessionOf(["ticketing:ticket:read-all", "ticketing:ticket:reply-assigned"]);
+
+        expect(await refused(postReply(s2.sub, ticket.number, input(3), [], readsAllRepliesAssigned))).toMatchObject({ statusCode: 404 });
         expect(await prisma.ticketReply.count()).toBe(0);
     });
 
@@ -664,7 +679,7 @@ describe("postReply: the IT senders and the answer (S6 T16)", () => {
 
     test("AC36: a reassign during the wait keeps `waiting_since`, so the answer moves the target by the whole wait", async () => {
         const ticket = await waiting("2027-01-12T18:00:00", "2027-01-11T10:00:00");
-        await reassignTicket(a1.sub, ticket.number, { assignee_id: s2.person.id, version: 4 }, at("2027-01-12T09:00:00"));
+        await reassignTicket(a1.sub, ticket.number, { assignee_id: s2.person.id, version: 4 }, ADMIN_SESSION, at("2027-01-12T09:00:00"));
         expect((await state(ticket.number)).waiting_since).toEqual(at("2027-01-11T10:00:00"));
 
         await postReply(rina.sub, ticket.number, input(5), [], REQUESTER, at("2027-01-13T10:00:00"));
@@ -688,7 +703,7 @@ describe("postReply: the IT senders and the answer (S6 T16)", () => {
 
         const results = await raceOnHeldLock(ticket.number, 2, () => [
             postReply(rina.sub, ticket.number, input(4), [], REQUESTER, at("2027-01-13T10:00:00")),
-            reassignTicket(a1.sub, ticket.number, { assignee_id: s2.person.id, version: 4 }, at("2027-01-13T10:00:00")),
+            reassignTicket(a1.sub, ticket.number, { assignee_id: s2.person.id, version: 4 }, ADMIN_SESSION, at("2027-01-13T10:00:00")),
         ]);
 
         expect(results.filter((item) => item.status === "fulfilled")).toHaveLength(1);

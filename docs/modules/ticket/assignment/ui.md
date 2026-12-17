@@ -36,27 +36,27 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 
 | Screen (README name) | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|---|
-| queue | `/ticket/assignment` (`app/(application)/ticket/assignment/index.tsx`) | The IT Admin finds tickets and decides who works on them | IT Admin key and role IT Admin | Tugaskan, Alihkan, Tolak Tiket (same) | planned |
-| ticket detail (S2 screen, changed) | `/ticket/$number` | The Requester reads an own ticket. The IT Admin reads any ticket and acts on it | Requester key and role Requester (own tickets), or IT Admin key and role IT Admin (any ticket) | Ubah, Batalkan Tiket (Requester, S2). Tugaskan, Alihkan, Ubah Jenis dan Kategori, Ubah Prioritas dan Target, Tolak Tiket (IT Admin key and role IT Admin) | planned |
-| ticket list (S2 screen, no layout change) | `/ticket` | Shows the priority and the target that S5 sets | Requester key and role Requester | Buat Tiket (same) | planned |
-| assign dialog | on the queue and on `/ticket/$number` | Name the IT Staff, the priority, and the target of a `new` ticket | IT Admin key and role IT Admin | Tugaskan (same) | planned |
-| reassign dialog | on the queue and on `/ticket/$number` | Move an assigned ticket to another IT Staff | IT Admin key and role IT Admin | Alihkan (same) | planned |
-| reject dialog | on the queue and on `/ticket/$number` | Reject a `new` ticket with a reason | IT Admin key and role IT Admin | Tolak Tiket (same) | planned |
-| edit priority dialog | on `/ticket/$number` | Change the priority and the target of an assigned ticket | IT Admin key and role IT Admin | Simpan (same) | planned |
-| change type dialog | on `/ticket/$number` | Change the request type and the category of a `new` ticket with no assignee | IT Admin key and role IT Admin | Simpan (same) | planned |
-| settings | `/ticket/target-default` (`app/(application)/ticket/target-default.tsx`) | Set the default target hours per priority | IT Admin key and role IT Admin | Simpan (same) | planned |
+| queue | `/ticket/assignment` (`app/(application)/ticket/assignment/index.tsx`) | The IT Admin finds tickets and decides who works on them | `ticket:read-all` | Tugaskan, Alihkan, Tolak Tiket (same) | planned |
+| ticket detail (S2 screen, changed) | `/ticket/$number` | The Requester reads an own ticket. The IT Admin reads any ticket and acts on it | the three read keys (`ticket:read-own`, `ticket:read-assigned`, `ticket:read-all`; the union applies) | Ubah, Batalkan Tiket (Requester, S2). Tugaskan, Alihkan, Ubah Jenis dan Kategori, Ubah Prioritas dan Target, Tolak Tiket (IT Admin key and role IT Admin) | planned |
+| ticket list (S2 screen, no layout change) | `/ticket` | Shows the priority and the target that S5 sets | `ticket:read-own` | Buat Tiket (same) | planned |
+| assign dialog | on the queue and on `/ticket/$number` | Name the IT Staff, the priority, and the target of a `new` ticket | `ticket:assign` | Tugaskan (same) | planned |
+| reassign dialog | on the queue and on `/ticket/$number` | Move an assigned ticket to another IT Staff | `ticket:assign` | Alihkan (same) | planned |
+| reject dialog | on the queue and on `/ticket/$number` | Reject a `new` ticket with a reason | `ticket:reject` | Tolak Tiket (same) | planned |
+| edit priority dialog | on `/ticket/$number` | Change the priority and the target of an assigned ticket | `ticket:assign` | Simpan (same) | planned |
+| change type dialog | on `/ticket/$number` | Change the request type and the category of a `new` ticket with no assignee | `ticket:reclassify` | Simpan (same) | planned |
+| settings | `/ticket/target-default` (`app/(application)/ticket/target-default.tsx`) | Set the default target hours per priority | `target-default:read`; Simpan needs `target-default:manage` | Simpan (same) | planned |
 
-"IT Admin key and role IT Admin" means `ticketing:role:it-admin` and a derived role of IT Admin. An `is_system` account passes the key check and has the role IT Admin when it holds no role key (S1 BR14). The key alone is not enough (BR1).
+"IT Admin keys" means the key of the action: `ticket:read-all` (queue), `ticket:assign`, `ticket:reject`, `ticket:reclassify`, `target-default:read`, `target-default:manage`. An `is_system` account passes these non-actor keys (rbac BR8). No role exists (rbac BR1; history: replaced `ticketing:role:it-admin`, rbac 2026-12-17).
 
 ### Menu and home (BR1, D1)
 
 | Entry | Shown to | Permission | AC |
 |---|---|---|---|
-| Penugasan Tiket | the IT Admin role, including an `is_system` account without a role key | `ticketing:role:it-admin` and derived role IT Admin | AC1, AC4 |
+| Penugasan Tiket | a person who holds `ticket:read-all`, including an `is_system` account (non-actor key) | `ticket:read-all` | AC1, AC4 |
 | Pengaturan → Target Bawaan (next to "Departemen" of S1) | the same | the same | AC27, AC29 |
 | Home page `/` | the IT Admin goes to `/ticket/assignment` (FRM-IT-03 §XVI). The IT Staff goes to `/ticket/worklist` (S6 BR31). The Requester goes to `/ticket` (S2 D2) | session | AC1 |
 
-A person with the Requester key and the IT Staff key has the role IT Staff and sees none of these entries. The menu reads the derived role from `GET /api/app/me`, as in S2.
+A person without these keys sees none of these entries. The menu reads the key list from `GET /api/app/me`, as in S2 (no `role` field).
 
 ## Elements
 
@@ -253,14 +253,14 @@ The next proposal uses the new hours at once. A ticket that has a target keeps i
 
 ## Permission matrix
 
-Roles come from `README.md` → Actors and permissions. The `is_system` column is an account with `is_system` and no role key: its derived role is IT Admin (S1 BR14). A person with the Requester key and the IT Staff key has the role IT Staff, so the IT Staff column covers that person. The cell says `deny` for each refusal. The code in brackets is the answer of the server: 403 for a wrong role, 404 for another person's ticket, 409 for a wrong status.
+The columns name the three Jabatan presets ([rbac README](../../rbac/README.md)). A person with keys of several presets gets the union (rbac BR7). The `is_system` column is an account with `is_system` and no actor key: it passes non-actor keys only (rbac BR8). The cell says `deny` for each refusal. The code in brackets is the answer of the server: 403 for a missing key (before any row read), 404 for a ticket outside the key scope, 409 for a wrong status.
 
 | Action (permission) | Requester | IT Staff | IT Admin | `is_system` |
 |---|---|---|---|---|
-| see the entries "Penugasan Tiket" and "Target Bawaan", and open the queue (`ticketing:role:it-admin` and role IT Admin) | deny (403) | deny (403) | allow | allow |
+| see the entries "Penugasan Tiket" and "Target Bawaan", and open the queue (`ticket:read-all`, `target-default:read`) | deny (403) | deny (403) | allow | allow |
 | open the detail of an own ticket (ticket reader gate) | allow | allow when assigned, else deny (404) | allow | allow |
 | open the detail of another person's ticket (same) | deny (404) | allow when assigned, else deny (404) | allow | allow |
-| assign a ticket (IT Admin key and role IT Admin) | deny (403) | deny (403) | allow | allow |
+| assign a ticket (`ticket:assign`) | deny (403) | deny (403) | allow | allow |
 | assign a ticket that is not `new` or has an assignee (same) | deny (403) | deny (403) | deny (409) | deny (409) |
 | reassign a ticket (same) | deny (403) | deny (403) | allow | allow |
 | reassign a ticket in a status that the validator does not list (same) | deny (403) | deny (403) | deny (409) | deny (409) |

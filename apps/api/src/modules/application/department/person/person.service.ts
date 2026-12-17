@@ -1,7 +1,8 @@
 import type { Prisma } from "@prisma/client";
 import { TICKET_OPEN_STATUSES } from "@ticketing/shared/enums";
-import { deriveRole } from "@ticketing/shared/rbac/roles";
+import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
 import prisma from "../../../../config/prisma.js";
+import { holdersOf } from "../../../../lib/persons-holding.js";
 import { GetPagination } from "../../../../lib/utils/pagination.js";
 import type { PaginatedResponse } from "../../../../types/index.js";
 import type { QueryPersonDTO, ResponsePersonDTO } from "./person.schema.js";
@@ -11,10 +12,6 @@ const PERSON_SELECT = {
     name: true,
     email: true,
     position: true,
-    is_system: true,
-    holds_requester_key: true,
-    holds_it_staff_key: true,
-    holds_it_admin_key: true,
     last_login_at: true,
     department: { select: { slug: true, display_name: true } },
 } satisfies Prisma.PersonSelect;
@@ -29,8 +26,8 @@ export const listPersons = async (
     const page = Number(query.page ?? 1);
     const { skip, take } = GetPagination(page, Number(query.take ?? 20));
     const where: Prisma.PersonWhereInput = {
-        // BR7: every person that held the IT Staff key at the last login. No other hide rule (Q12).
-        ...(query.it_staff ? { holds_it_staff_key: true } : {}),
+        // BR7: every person that held the work key at the last login. No other hide rule (Q12).
+        ...(query.it_staff ? holdersOf(PERMISSIONS.ticketing.ticketWork) : {}),
         ...(query.department ? { department: { slug: query.department } } : {}),
         ...(query.search
             ? {
@@ -61,7 +58,6 @@ export const listPersons = async (
         name: row.name,
         email: row.email,
         position: row.position,
-        role: deriveRole(row),
         department: row.department,
         last_login_at: row.last_login_at,
         open_tickets: openByPerson.get(row.id) ?? 0,

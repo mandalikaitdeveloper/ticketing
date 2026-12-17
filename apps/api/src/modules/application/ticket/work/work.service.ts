@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import type { TicketStatusDTO } from "@ticketing/shared/enums";
-import type { TicketingRole } from "@ticketing/shared/rbac/roles";
+import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
+import { ticketScope } from "@ticketing/shared/rbac/scope";
 import prisma from "../../../../config/prisma.js";
 import { businessNow } from "../../../../lib/clock.js";
 import { ConflictError, ForbiddenError } from "../../../../lib/errors.js";
@@ -14,8 +15,8 @@ import { loadHolidayDates } from "../internal/holiday-window.shared.js";
 import { decideStored, findReplyByKey } from "../internal/reply-record.shared.js";
 import { notifyTicketEvent } from "../notification/notification.service.js";
 import type { RequestTicketReplyDTO } from "../reply/reply.schema.js";
-import { DETAIL_SELECT, TX_OPTIONS, readerScope, requirePerson, searchFilter, staleVersion, ticketNotFound, toTicketDetail } from "../ticket.service.js";
-import { actorKindsOf, allowedActions, closeOpenFlags, replyRequestHash, targetMark, transition, waitScheduleFrom, type ActorKind, type SessionActor, type WorkAction } from "../ticket.utils.js";
+import { DETAIL_SELECT, TX_OPTIONS, requirePerson, scopeSql, scopeWhere, searchFilter, staleVersion, ticketNotFound, viewerGrants, toTicketDetail } from "../ticket.service.js";
+import { allowedActions, canAct, closeOpenFlags, grantsOf, replyRequestHash, targetMark, transition, waitScheduleFrom, type SessionActor, type SenderRole, type TransitionAction, type WorkAction } from "../ticket.utils.js";
 import type { ResponseTicketDTO } from "../ticket.schema.js";
 import type {
     QueryTicketWorklistDTO, RequestTicketCloseDTO, RequestTicketCloseNoResponseDTO, RequestTicketStartDTO, ResponseTicketWorklistDTO, ResponseTicketWorkResultDTO,
@@ -23,10 +24,11 @@ import type {
 
 /**
  * The work of the assignee on own tickets (S6, flow.md): the worklist "Antrean Saya" and the actions of the worker.
- * The role and the real-key check come from the session snapshot of the request (N5), never from a request value.
+ * The keys come from the session snapshot of the request (rbac BR8), never from a request value. Each action has its own row
+ * scope: `ticket:work` covers the assigned rows, `ticket:reopen-own` the own rows, the close keys their own families (rbac BR3).
  */
 
-/** What the service reads of the session beyond the person: the derived role and the real IT Staff key (`holdsItStaffKey`). */
+/** What the service reads of the session: the effective keys. */
 export type WorkSession = SessionActor;
 
 /** The tab statuses (BR1). `status` of the query narrows the tab, and the schema already refused a status outside it (D3). */
@@ -36,7 +38,7 @@ const TAB_STATUSES: Record<QueryTicketWorklistDTO["tab"], readonly TicketStatusD
     history: ["closed", "rejected", "cancelled"],
 };
 
-const noItStaffKey = () => new ForbiddenError("Akses antrean kerja memerlukan peran Staf IT");
+const noWorklistKey = () => new ForbiddenError("Akses antrean kerja memerlukan izin melihat tiket yang ditugaskan");
 
 /** One worklist row: plain columns and two relation reads in the one page query (D09). No description, no ids (H04). */
 const WORKLIST_SELECT = {
@@ -51,6 +53,7 @@ const WORKLIST_SELECT = {
     version: true,
     created_at: true,
     updated_at: true,
+    requester_id: true,
     requester: { select: { name: true } },
     department: { select: { slug: true, display_name: true } },
 } satisfies Prisma.TicketSelect;
@@ -60,9 +63,9 @@ const orderOf = (tab: QueryTicketWorklistDTO["tab"]): Prisma.TicketOrderByWithRe
     tab === "active" ? [{ target_at: "asc" }, { number: "asc" }] : [{ updated_at: "desc" }, { number: "desc" }];
 
 /**
- * The tickets assigned to the person, one tab, paged (BR1, BR2). The gate of the service is the real IT Staff key: the
- * `is_system` bypass of the route is not a key (AC3). The scope is `assignee_id` = the person, so an unassigned ticket
- * shows in no tab (AC2). One page query, one count, and no query per row (D09, T09). `now` is one value for the page (BR23).
+ * The tickets assigned to the person, one tab, paged (BR1, BR2). The gate of the service is the assigned read scope of the keys:
+ * `ticket:read-assigned` is an actor key, so the `is_system` bypass never gives it (AC3). The scope is `assignee_id` = the person,
+ * so an unassigned ticket shows in no tab (AC2). One page query, one count, and no query per row (D09, T09). `now` is one value for the page (BR23).
  */
 export async function listWorklist(
     sub: string,
@@ -70,7 +73,7 @@ export async function listWorklist(
     session: WorkSession,
     now: Date = businessNow(),
 ): Promise<ResponseTicketWorklistDTO> {
-    if (!session.holdsItStaffKey) throw noItStaffKey();
+    if (!ticketScope(session.keys).read.assigned) throw noWorklistKey();
     const person = await requirePerson(sub);
     const where: Prisma.TicketWhereInput = {
         assignee_id: person.id,
@@ -83,7 +86,6 @@ export async function listWorklist(
         prisma.ticket.findMany({ where, select: WORKLIST_SELECT, orderBy: orderOf(query.tab), skip, take }),
         prisma.ticket.count({ where }),
     ]);
-    const kinds = actorKindsOf({ role: session.role, personId: person.id, assigneeId: person.id, holdsItStaffKey: session.holdsItStaffKey });
     const items = rows.map((row) => {
         // The CHECK `tickets_assignment_complete` gives every assigned ticket a priority and a target. Null here is a data fault.
         if (row.priority === null || row.target_at === null) throw new Error(`ticket ${row.number} is assigned without a priority or a target`);
@@ -97,7 +99,10 @@ export async function listWorklist(
             requester: row.requester,
             department: row.department,
             version: row.version,
-            allowed_actions: allowedActions({ status: row.status, assigned: true }, kinds),
+            allowed_actions: allowedActions(
+                { status: row.status, assigned: true },
+                grantsOf(session.keys, person.id, { requester_id: row.requester_id, assignee_id: person.id }),
+            ),
             close_allowed_at: row.close_allowed_at,
             no_response_close_at: row.no_response_close_at,
             ...closeOpenFlags(row, now),
@@ -112,18 +117,40 @@ export async function listWorklist(
 
 const notWorker = () => new ForbiddenError("Hanya penanggung jawab tiket yang dapat melakukan aksi ini");
 
-/** The roles of the worker gate and the close gate (N5). The route chain checks the same; the service never trusts it alone. */
-const isItRole = (role: TicketingRole | null): role is "it_staff" | "it_admin" => role === "it_staff" || role === "it_admin";
+const K = PERMISSIONS.ticketing;
+
+/** The rows that one action may touch, as a Prisma filter and as a tagged SQL fragment (starts with `AND`). */
+type ActionScope = { where: Prisma.TicketWhereInput; sql: Prisma.Sql };
+
+/**
+ * The row scope of an action from the keys (rbac BR3, BR5). `start`, `request_info`, and `resolve` need `ticket:work` and the
+ * assigned rows. `reopen` needs `ticket:reopen-own` and the own rows. The close actions use the union of the close keys.
+ * A row outside the scope gives 404, the same as a missing number, and no lock is taken on it.
+ */
+function actionScope(action: WorkAction, session: WorkSession, personId: string): ActionScope {
+    const held = new Set(session.keys);
+    // A session without any key of the action gets 403 before any row is read: a missing key is not a missing row (README BR3).
+    if (action === "start" || action === "request_info" || action === "resolve") {
+        if (!held.has(K.ticketWork)) throw notWorker();
+        return { where: { assignee_id: personId }, sql: Prisma.sql`AND assignee_id = ${personId}` };
+    }
+    if (action === "reopen") {
+        if (!held.has(K.ticketReopenOwn)) throw notWorker();
+        return { where: { requester_id: personId }, sql: Prisma.sql`AND requester_id = ${personId}` };
+    }
+    if (!held.has(K.ticketCloseAssigned) && !held.has(K.ticketCloseAll)) throw notWorker();
+    return { where: scopeWhere(session, "close", personId), sql: scopeSql(session, "close", personId) };
+}
+
+/** The thread and notification label of a close: the all key gives `it_admin`, else `it_staff` (the assignee). */
+const closeRoleOf = (grants: ReadonlySet<string>): SenderRole => (grants.has(K.ticketCloseAll) ? "it_admin" : "it_staff");
 
 /**
  * Lock the ticket row for a worker or close action and read what the checks need (D04, D14, flow.md → Order of checks, step 1).
- * The IT Staff role locks only a ticket assigned to that person: another ticket gives 404, the same as a missing number (BR3),
- * and no lock is taken on it. The IT Admin role locks any ticket. After the wait for a lock, the read sees the committed version.
+ * `scope` is the row scope of the action: another row gives 404, the same as a missing number (BR3), and no lock is taken on it.
+ * After the wait for a lock, the read sees the committed version.
  */
-async function lockForWork(tx: Prisma.TransactionClient, number: number, personId: string, role: TicketingRole) {
-    const scope = role === "it_admin" ? Prisma.empty
-        : role === "it_staff" ? Prisma.sql`AND assignee_id = ${personId}`
-        : Prisma.sql`AND requester_id = ${personId}`;
+async function lockForWork(tx: Prisma.TransactionClient, number: number, scope: Prisma.Sql) {
     const locked = await tx.$queryRaw<{ number: number }[]>`SELECT number FROM tickets WHERE number = ${number} ${scope} FOR UPDATE`;
     if (locked.length === 0) throw ticketNotFound();
     return tx.ticket.findUniqueOrThrow({
@@ -142,17 +169,14 @@ function answerOf(
     session: WorkSession,
     now: Date,
 ): ResponseTicketDTO {
-    const kinds = actorKindsOf({
-        role: session.role, personId, requesterId: updated.requester.id, assigneeId: updated.assignee?.id ?? null, holdsItStaffKey: session.holdsItStaffKey,
-    });
-    return toTicketDetail(updated, kinds, now);
+    return toTicketDetail(updated, viewerGrants(updated, session, personId), now);
 }
 
 const stateOf = (row: { status: TicketStatusDTO; assignee_id: string | null }) => ({ status: row.status, assigned: row.assignee_id !== null });
 
 /**
- * Start an assigned `new` ticket (BR4, BR5, T7). The gate of the service is the real IT Staff key (AC14, AB17). Order of checks:
- * the key (403), the scope (404), the worker kind (403), the version (409), the validator (409), then the write.
+ * Start an assigned `new` ticket (BR4, BR5, T7). The gate of the service is the work key (AC3, AB17). Order of checks:
+ * the key and the scope (404), the grant (403), the version (409), the validator (409), then the write.
  * No text, no file, no idempotency key: a replay carries the old version and gets 409 `STALE_VERSION` (S5 rule).
  */
 export async function startTicket(
@@ -162,16 +186,14 @@ export async function startTicket(
     session: WorkSession,
     now: Date = businessNow(),
 ): Promise<ResponseTicketDTO> {
-    if (!isItRole(session.role) || !session.holdsItStaffKey) throw noItStaffKey();
-    const role = session.role;
     const person = await requirePerson(sub);
 
     return prisma.$transaction(async (tx) => {
-        const current = await lockForWork(tx, number, person.id, role);
-        const kinds: ActorKind[] = actorKindsOf({ role, personId: person.id, assigneeId: current.assignee_id, holdsItStaffKey: session.holdsItStaffKey });
-        if (!kinds.includes("worker")) throw notWorker();
+        const current = await lockForWork(tx, number, actionScope("start", session, person.id).sql);
+        const grants = grantsOf(session.keys, person.id, { requester_id: current.requester_id, assignee_id: current.assignee_id });
+        if (!canAct("start", grants)) throw notWorker();
         if (current.version !== body.version) throw staleVersion();
-        const status = transition("start", stateOf(current), kinds);
+        const status = transition("start", stateOf(current), grants);
 
         const updated = await tx.ticket.update({ where: { number }, data: { status, version: { increment: 1 } }, select: DETAIL_SELECT });
         await tx.ticketChange.create({
@@ -181,7 +203,7 @@ export async function startTicket(
             },
         });
         await notifyTicketEvent(tx, {
-            type: "work_started", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: role,
+            type: "work_started", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: "it_staff",
             requester_id: current.requester_id, assignee_id: current.assignee_id,
         });
         return answerOf(updated, person.id, session, now);
@@ -204,16 +226,15 @@ export async function closeTicket(
     session: WorkSession,
     now: Date = businessNow(),
 ): Promise<ResponseTicketDTO> {
-    if (!isItRole(session.role)) throw notWorker();
-    const role = session.role;
     const person = await requirePerson(sub);
 
     return prisma.$transaction(async (tx) => {
-        const current = await lockForWork(tx, number, person.id, role);
-        const kinds = actorKindsOf({ role, personId: person.id, assigneeId: current.assignee_id, holdsItStaffKey: session.holdsItStaffKey });
-        if (kinds.length === 0) throw notWorker();
+        const current = await lockForWork(tx, number, actionScope("close", session, person.id).sql);
+        const grants = grantsOf(session.keys, person.id, { requester_id: current.requester_id, assignee_id: current.assignee_id });
+        if (!canAct("close", grants)) throw notWorker();
+        const role = closeRoleOf(grants);
         if (current.version !== body.version) throw staleVersion();
-        const status = transition("close", stateOf(current), kinds);
+        const status = transition("close", stateOf(current), grants);
         // A `resolved` ticket always has the time (the CHECK `tickets_resolved_pair`). Null here is a data fault, never a free close.
         if (current.close_allowed_at === null) throw new Error(`ticket ${number} is resolved without close_allowed_at`);
         if (now.getTime() < current.close_allowed_at.getTime()) throw gracePeriodActive(current.close_allowed_at);
@@ -249,16 +270,15 @@ export async function closeWithoutResponse(
     session: WorkSession,
     now: Date = businessNow(),
 ): Promise<ResponseTicketDTO> {
-    if (!isItRole(session.role)) throw notWorker();
-    const role = session.role;
     const person = await requirePerson(sub);
 
     return prisma.$transaction(async (tx) => {
-        const current = await lockForWork(tx, number, person.id, role);
-        const kinds = actorKindsOf({ role, personId: person.id, assigneeId: current.assignee_id, holdsItStaffKey: session.holdsItStaffKey });
-        if (kinds.length === 0) throw notWorker();
+        const current = await lockForWork(tx, number, actionScope("close_without_response", session, person.id).sql);
+        const grants = grantsOf(session.keys, person.id, { requester_id: current.requester_id, assignee_id: current.assignee_id });
+        if (!canAct("close_without_response", grants)) throw notWorker();
+        const role = closeRoleOf(grants);
         if (current.version !== body.version) throw staleVersion();
-        const status = transition("close_without_response", stateOf(current), kinds);
+        const status = transition("close_without_response", stateOf(current), grants);
         if (current.no_response_close_at === null || now.getTime() < current.no_response_close_at.getTime()) {
             throw responseWaitActive(current.no_response_close_at);
         }
@@ -299,23 +319,13 @@ type TextActionSpec = {
     change: "info_requested" | "resolved" | "reopened";
     /** The notification type of the event (flow.md → Writers). */
     event: "info_requested" | "ticket_resolved" | "ticket_reopened";
-    /** The actor kind that runs the action. */
-    actor: ActorKind;
+    /** The thread label of the sender (`ticket_replies.sender_role`, the CHECK `ticket_replies_kind_sender`). */
+    role: SenderRole;
 };
 
-const REQUEST_INFO: TextActionSpec = { action: "request_info", kind: "question", change: "info_requested", event: "info_requested", actor: "worker" };
-const RESOLVE: TextActionSpec = { action: "resolve", kind: "solution", change: "resolved", event: "ticket_resolved", actor: "worker" };
-const REOPEN: TextActionSpec = { action: "reopen", kind: "explanation", change: "reopened", event: "ticket_reopened", actor: "requester" };
-
-/** The gate of the service: the worker actions need the real IT Staff key (AB17); reopen needs the Requester role (AC22). */
-function assertSession(spec: TextActionSpec, session: WorkSession): TicketingRole {
-    if (spec.actor === "requester") {
-        if (session.role !== "requester") throw notWorker();
-        return session.role;
-    }
-    if (!isItRole(session.role) || !session.holdsItStaffKey) throw noItStaffKey();
-    return session.role;
-}
+const REQUEST_INFO: TextActionSpec = { action: "request_info", kind: "question", change: "info_requested", event: "info_requested", role: "it_staff" };
+const RESOLVE: TextActionSpec = { action: "resolve", kind: "solution", change: "resolved", event: "ticket_resolved", role: "it_staff" };
+const REOPEN: TextActionSpec = { action: "reopen", kind: "explanation", change: "reopened", event: "ticket_reopened", role: "requester" };
 
 /** The answer of a replay or a new post: the detail of the ticket as it is now, with the flag. */
 const withFlag = (detail: ResponseTicketDTO, replayed: boolean): ResponseTicketWorkResultDTO => ({ ...detail, replayed });
@@ -335,35 +345,35 @@ async function postTextAction(
     session: WorkSession,
     now: Date,
 ): Promise<ResponseTicketWorkResultDTO> {
-    const role = assertSession(spec, session);
+    const role = spec.role;
     const person = await requirePerson(sub);
     assertFileCount(files);
     const text = body.body.trim();
     const version = Number(body.version);
     const key = body.idempotency_key.toLowerCase();
     const hash = replyRequestHash(number, text, fileHashParts(files), spec.kind);
-    const kindsOf = (row: { requesterId: string; assigneeId: string | null }) =>
-        actorKindsOf({ role, personId: person.id, requesterId: row.requesterId, assigneeId: row.assigneeId, holdsItStaffKey: session.holdsItStaffKey });
+    const scope = actionScope(spec.action, session, person.id);
+    const grantsFor = (row: { requester_id: string; assignee_id: string | null }) => grantsOf(session.keys, person.id, row);
 
     /** A replay answers with the ticket as it is now. `null` means the request is new. A conflict throws 409. */
     const replayOf = async (db: Prisma.TransactionClient | typeof prisma): Promise<ResponseTicketWorkResultDTO | null> => {
         const found = decideStored(await findReplyByKey(db, person.id, key), hash, number);
         if (found === null) return null;
-        const row = await db.ticket.findFirstOrThrow({ where: { number, ...readerScope(role, person.id) }, select: DETAIL_SELECT });
+        const row = await db.ticket.findFirstOrThrow({ where: { number, ...scope.where }, select: DETAIL_SELECT });
         return withFlag(answerOf(row, person.id, session, now), true);
     };
 
     // Fast path: no write and no lock. The transaction below decides.
     const ticket = await prisma.ticket.findFirst({
-        where: { number, ...readerScope(role, person.id) }, select: { version: true, status: true, assignee_id: true, requester_id: true },
+        where: { number, ...scope.where }, select: { version: true, status: true, assignee_id: true, requester_id: true },
     });
     if (!ticket) throw ticketNotFound();
-    const fastKinds = kindsOf({ requesterId: ticket.requester_id, assigneeId: ticket.assignee_id });
-    if (!fastKinds.includes(spec.actor)) throw notWorker();
+    const fastGrants = grantsFor(ticket);
+    if (!canAct(spec.action, fastGrants)) throw notWorker();
     const early = await replayOf(prisma);
     if (early) return early;
     if (ticket.version !== version) throw staleVersion();
-    transition(spec.action, stateOf(ticket), fastKinds);
+    transition(spec.action, stateOf(ticket), fastGrants);
 
     // Resolve counts the grace period and request info counts the wait schedule (S10 BR13): one bounded holiday read before the lock.
     const holidays = spec.action === "resolve" || spec.action === "request_info" ? workingDayPredicate(await loadHolidayDates(now)) : null;
@@ -373,13 +383,13 @@ async function postTextAction(
     let outcome: ResponseTicketWorkResultDTO;
     try {
         outcome = await prisma.$transaction(async (tx) => {
-            const current = await lockForWork(tx, number, person.id, role);
-            const kinds = kindsOf({ requesterId: current.requester_id, assigneeId: current.assignee_id });
-            if (!kinds.includes(spec.actor)) throw notWorker();
+            const current = await lockForWork(tx, number, scope.sql);
+            const grants = grantsFor(current);
+            if (!canAct(spec.action, grants)) throw notWorker();
             const replay = await replayOf(tx);
             if (replay) return replay;
             if (current.version !== version) throw staleVersion();
-            const status = transition(spec.action, stateOf(current), kinds);
+            const status = transition(spec.action, stateOf(current), grants);
 
             const nextVersion = current.version + 1;
             const created = await tx.ticketReply.create({

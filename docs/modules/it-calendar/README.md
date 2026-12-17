@@ -47,10 +47,10 @@ S11 adds no permission key (S1 BR11). The gate is the derived role.
 
 | Actor | Can | Permission key | Scope (S05) | Status |
 |---|---|---|---|---|
-| Requester | Open the calendar. Filter by IT Staff, status label, and "Tiket saya". See five fields of every shown ticket, and the number, priority, and "Lewat target" mark of own tickets. "Buka tiket" on own tickets only | `ticketing:role:requester` | all shown tickets (five fields); own tickets (extended fields) | draft |
-| IT Staff | Open the calendar. Filter by IT Staff, request type, and status label. See the extended fields of every shown ticket. "Buka tiket" follows the S6 detail rule (A1) | `ticketing:role:it-staff` | all shown tickets | draft |
-| IT Admin | The same as IT Staff. "Buka tiket" on every ticket (S5 BR22) | `ticketing:role:it-admin` | all shown tickets | draft |
-| `is_system` account | Role IT Admin (S1 BR14), the same as IT Admin | none (bypass) | all shown tickets | draft |
+| Requester | Open the calendar. Filter by IT Staff, status label, and "Tiket saya". See five fields of every shown ticket, and the number, priority, and "Lewat target" mark of own tickets. "Buka tiket" on own tickets only | `ticketing:calendar:read` and `ticketing:ticket:read-own` (replaced `ticketing:role:requester`, rbac 2026-12-17) | all shown tickets (five fields); own tickets (extended fields) | draft |
+| IT Staff | Open the calendar. Filter by IT Staff, request type, and status label. See the extended fields of every shown ticket. "Buka tiket" follows the S6 detail rule (A1) | `ticketing:calendar:read` and `ticketing:ticket:read-assigned` (replaced `ticketing:role:it-staff`, rbac 2026-12-17) | all shown tickets | draft |
+| IT Admin | The same as IT Staff. "Buka tiket" on every ticket (S5 BR22) | `ticketing:calendar:read` and `ticketing:ticket:read-all` (replaced `ticketing:role:it-admin`, rbac 2026-12-17) | all shown tickets | draft |
+| `is_system` account | Passes the non-actor key `calendar:read` (S1 BR14); `can_open` follows the keys that it holds | none (bypass) | all shown tickets | draft |
 | Account without a role key | Nothing. 403 on the calendar read | none | none | draft |
 
 ## Scope
@@ -75,11 +75,11 @@ CodeGraph: this worktree has no `.codegraph/`. The findings come from file reads
 - Exists: `Ticket` has `status`, `assignee_id`, `priority`, `target_at`, `department_id`, `type`, `title`, `created_at`, and `updated_at` (`apps/api/prisma/schema.prisma:242-276`). `TicketChange` has `type`, `actor_id`, `before`, `after`, and `created_at` (`:278-296`). [Certain]
 - Exists: `TicketChangeType` has `assigned` and `reassigned` (`schema.prisma:205-217`). The time of the latest assignment is the `created_at` of the latest of these two history rows. S5 added no `assigned_at` column (`docs/modules/ticket/assignment/data.md:79`). [Certain]
 - Exists: `TicketStatus` holds `new`, `in_progress`, `waiting_requester`, `resolved`, `closed`, `rejected`, and `cancelled` (`schema.prisma:182-190`). [Certain]
-- Exists: `deriveRole` (`packages/shared/src/rbac/roles.ts:20-37`) and the three role keys (`packages/shared/src/rbac/permissions.ts:7-9`). `requireRole` is designed in S2 and takes one or more roles from S5 (`docs/modules/ticket/assignment/flow.md:176`). [Certain]
-- Exists: the person list `GET /api/app/persons?it_staff=true` gives the IT Staff, IT Admin only (`docs/modules/department/api.md:23`, `:52`). A Requester cannot read it. [Certain]
+- History: `deriveRole`, `requireRole`, and the three role keys existed at design time. They are removed; the calendar uses `calendar:read` and the `ticket:read-*` keys (rbac, 2026-12-17). [Certain]
+- Exists: the person list `GET /api/app/persons?it_staff=true` needs `person:read` (`docs/modules/department/api.md`). The calendar reads its own IT Staff list with `calendar:read`. [Certain]
 - Exists: ADR 0015 holds the zone constant `Asia/Jakarta` and the working-day predicate in `apps/api/src/lib/working-time.ts` (decisions 1, 3, 4). [Certain]
 - Exists: the web has `date-fns` 4 and `react-day-picker` 10 (`apps/web/package.json:60`, `:67`) and a date picker `apps/web/src/components/ui/calendar.tsx`. No month grid of events exists. [Certain]
-- Reuse: `requireRole` for the gate, the zone constant of ADR 0015, the S2 rule "Tanpa departemen", the status pill of `apps/web/src/components/ui/status-pill.tsx`.
+- Reuse: `requirePerm` for the gate, the zone constant of ADR 0015, the S2 rule "Tanpa departemen", the status pill of `apps/web/src/components/ui/status-pill.tsx`.
 - Affected: the S2 create form gets a helper text under "Judul" (BR19, Q2). The S2 FE track is not built yet (`docs/prd/README.md` row S2, `contract-locked`).
 - Affected: the menu (`docs/modules/navigation.md`) gets "Kalender IT" for every role.
 - Not found: `assigned_at`, `started_at`, `resolved_at`, `closed_reason`, an overdue mark, and a holiday table. The ticket data says that S5, S6, and S10 add them when they need them (`docs/modules/ticket/data.md:95`). The start of process, the resolve time, the overdue mark, and the close after resolve come from S6. The holidays come from S8. Both slices run in parallel and are not locked. [Certain]

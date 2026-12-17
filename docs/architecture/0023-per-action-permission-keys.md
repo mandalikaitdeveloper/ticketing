@@ -1,6 +1,6 @@
 # 0023 Per-action and data-scope permission keys
 
-Status: Proposed (2026-12-17, branch `feature/rbac-per-action-keys`; becomes Accepted at the start bundle of `docs/plans/2026-12-17-rbac-per-action-keys.md`). Replaces decision 6 of 0012 and
+Status: Accepted (2026-12-17, start bundle of `docs/plans/2026-12-17-rbac-per-action-keys.md`; branch `feature/rbac-per-action-keys`). Replaces decision 6 of 0012 and
 the role derivation of decision 2. Builds on 0007 and 0011 (ERP owns people and keys). Module docs: `docs/modules/rbac/`.
 
 ## Context

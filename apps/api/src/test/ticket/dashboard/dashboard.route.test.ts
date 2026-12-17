@@ -4,6 +4,7 @@ import app from "../../../app.js";
 import { env } from "../../../config/env.js";
 import prisma from "../../../config/prisma.js";
 import { redisClient } from "../../../config/redis.js";
+import { PRESET_IT_ADMIN, PRESET_IT_STAFF, PRESET_REQUESTER } from "@ticketing/shared/rbac/permission-presets";
 import { PERMISSIONS } from "../../../lib/permissions.js";
 import appRoutes from "../../../modules/application/app.routes.js";
 import {
@@ -27,7 +28,7 @@ const SCHEMAS = {
     "first-response": ResponseTicketDashboardFirstResponseSchema,
 };
 
-type Who = "admin" | "z" | "zstaff" | "rina" | "staff" | "eka" | "both";
+type Who = "admin" | "z" | "zstaff" | "rina" | "staff" | "eka" | "both" | "exact";
 const tokens = {} as Record<Who, string>;
 let cast: Cast;
 
@@ -39,15 +40,17 @@ beforeAll(async () => {
     const make = async (who: Who, options: Omit<NonNullable<Parameters<typeof createSessionToken>[0]>, "sub" | "email">) => {
         tokens[who] = (await createSessionToken({ sub: `${PREFIX}${who}-sub`, email: `${PREFIX}${who}@test.local`, ...options })).accessToken;
     };
-    await make("admin", { permissions: [P.roleItAdmin] });
+    await make("admin", { permissions: [...PRESET_IT_ADMIN] });
     await make("z", { is_system: true, permissions: [] });
-    // `is_system` bypasses `requirePerm`, but its derived role follows a role key it holds: only `requireRole` stops this one (S1 BR14).
-    await make("zstaff", { is_system: true, permissions: [P.roleItStaff] });
-    await make("rina", { permissions: [P.roleRequester] });
-    await make("staff", { permissions: [P.roleItStaff] });
-    await make("eka", { permissions: [P.roleRequester, P.roleItStaff] });
-    // An IT Admin who also holds the IT Staff key keeps the derived role IT Admin (S1 BR2, BR14).
-    await make("both", { permissions: [P.roleItAdmin, P.roleItStaff] });
+    // `is_system` bypasses `requirePerm` for a non-actor key, so no role check stops this one (rbac BR8).
+    await make("zstaff", { is_system: true, permissions: [...PRESET_IT_STAFF] });
+    await make("rina", { permissions: [...PRESET_REQUESTER] });
+    await make("staff", { permissions: [...PRESET_IT_STAFF] });
+    await make("eka", { permissions: [...PRESET_REQUESTER, ...PRESET_IT_STAFF] });
+    // An IT Admin who also holds the IT Staff keys reads: the keys are a union (rbac BR1).
+    await make("both", { permissions: [...PRESET_IT_ADMIN, ...PRESET_IT_STAFF] });
+    // Exactly the key of the route and nothing else.
+    await make("exact", { permissions: [P.dashboardRead] });
 });
 
 beforeEach(async () => {
@@ -74,7 +77,6 @@ describe.each(ENDPOINTS)("GET /api/app/tickets/dashboard/%s: the gate", (endpoin
 
     test.each([
         ["the Requester P1", "rina"], ["the IT Staff S1", "staff"], ["Eka (Requester and IT Staff keys)", "eka"],
-        ["an is_system account whose derived role is IT Staff", "zstaff"],
     ] as const)(
         "AC2, AC24, AB1: 403 for %s",
         async (_label, who) => {
@@ -89,11 +91,19 @@ describe.each(ENDPOINTS)("GET /api/app/tickets/dashboard/%s: the gate", (endpoin
         expect(SCHEMAS[endpoint].safeParse((await res.json()).data).success).toBe(true);
     });
 
-    test("AC3: 200 for Z (is_system, no role key)", async () => {
+    test("AC3: 200 for Z (is_system, no key)", async () => {
         expect((await get(path, tokens.z)).status).toBe(200);
     });
 
-    test("an IT Admin who also holds the IT Staff key reads (the derived role is IT Admin)", async () => {
+    test("200 for an is_system account that holds the IT Staff keys (the bypass covers a non-actor key, no role is derived)", async () => {
+        expect((await get(path, tokens.zstaff)).status).toBe(200);
+    });
+
+    test("200 for a person with exactly dashboard:read", async () => {
+        expect((await get(path, tokens.exact)).status).toBe(200);
+    });
+
+    test("an IT Admin who also holds the IT Staff keys reads (the keys are a union)", async () => {
         expect((await get(path, tokens.both)).status).toBe(200);
     });
 
@@ -104,7 +114,7 @@ describe.each(ENDPOINTS)("GET /api/app/tickets/dashboard/%s: the gate", (endpoin
         expect((await res.json()).code).toBe("VALIDATION_ERROR");
     });
 
-    test("AB2: the query is checked before any read, and the role check runs first (a Requester with a bad query gets 403)", async () => {
+    test("AB2: the query is checked before any read, and the key check runs first (a Requester with a bad query gets 403)", async () => {
         expect((await get(`${path}?scope=all`, tokens.rina)).status).toBe(403);
     });
 
@@ -178,7 +188,7 @@ describe("the mount order (api.md: dashboard before /:number)", () => {
 
     test("GET /api/app/tickets/<number> still reaches the ticket detail", async () => {
         const ticket = await insertTicket(cast.requester, cast.category, { number: ticketNumber(702), title: "Detail" });
-        const { accessToken } = await createSessionToken({ sub: cast.requester.sub, email: `${PREFIX}owner@test.local`, permissions: [P.roleRequester] });
+        const { accessToken } = await createSessionToken({ sub: cast.requester.sub, email: `${PREFIX}owner@test.local`, permissions: [P.ticketReadOwn] });
 
         const res = await get(`/api/app/tickets/${ticket.number}`, accessToken);
 

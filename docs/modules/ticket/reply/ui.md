@@ -40,7 +40,7 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 | delete reply (dialog) | on `/ticket/$number` | Confirm the delete of an own reply | Requester key and role Requester | Hapus (same, status `new`, `in_progress`, or `waiting_requester`) | planned |
 | delete attachment (dialog) | on `/ticket/$number` | Confirm the delete of an own file | Requester key and role Requester | Hapus (same, same statuses) | planned |
 
-"Requester key and role Requester" means `ticketing:role:requester` and a derived role of Requester. The key alone is not enough (BR1).
+The server checks the per-action key of each row (`ticket:create`, `ticket:reply-own`, `ticket:read-*`) and the key scope. No role exists (rbac BR1; history: replaced `ticketing:role:requester`, rbac 2026-12-17). A missing key answers 403 before any row read; a ticket outside the key scope answers 404.
 
 ## Elements
 
@@ -185,13 +185,13 @@ Roles come from `README.md` → Actors and permissions. The `is_system` column i
 |---|---|---|---|---|
 | read the files and the replies of an own ticket (ticket reader gate) | allow | allow when assigned, else deny (404) | allow | allow |
 | read the files and the replies of the ticket of another person (same) | deny (404) | allow when assigned, else deny (404) | allow | allow |
-| attach files to a new ticket (`ticketing:role:requester` and role Requester) | allow | deny (403) | deny (403) | deny (403) |
+| attach files to a new ticket (`ticket:create`) | allow | deny (403) | deny (403) | deny (403) |
 | reply on an own ticket in status `new`, `in_progress`, or `waiting_requester` (ticket reader gate) | allow | allow when assigned, else deny (404) | allow | allow |
 | reply on an own ticket in another status (same) | deny (409) | deny (409 when assigned, else 404) | deny (409) | deny (409) |
 | reply on the ticket of another person (same) | deny (404) | allow when assigned, else deny (404) | allow | allow |
 | open or download a file of an own ticket (same) | allow | allow when assigned, else deny (404) | allow | allow |
 | open or download a file of the ticket of another person (same) | deny (404) | allow when assigned, else deny (404) | allow | allow |
-| delete an own plain reply or file in status `new`, `in_progress`, or `waiting_requester` (`ticketing:role:requester` and role Requester) | allow | deny (403) | deny (403) | deny (403) |
+| delete an own plain reply or file in status `new`, `in_progress`, or `waiting_requester` (`ticket:reply-own`) | allow | deny (403) | deny (403) | deny (403) |
 | delete an own reply or file in status `resolved`, `closed`, `rejected`, or `cancelled` (same) | deny (409) | deny (403) | deny (403) | deny (403) |
 | delete a reply or file of another person (same) | deny (404) | deny (403) | deny (403) | deny (403) |
 

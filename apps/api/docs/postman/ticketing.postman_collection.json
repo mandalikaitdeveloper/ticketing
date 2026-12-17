@@ -241,7 +241,7 @@
                 "me"
               ]
             },
-            "description": "sub, email, name, is_system, division, position, permissions, erp_profile_url. 401 without a live session."
+            "description": "Self-service: no permission key, own session only. sub, email, name, is_system, division, position, permissions (the held keys), erp_profile_url. No role field (removed by rbac). 401 without a live session."
           }
         }
       ]

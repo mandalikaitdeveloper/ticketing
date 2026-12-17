@@ -1,6 +1,6 @@
 # 0012 Person directory and role derivation
 
-Status: Accepted (2026-12-16, start bundle of `docs/plans/2026-12-16-ticket-roles-department.md`). Design choices D1 to D5 answered by the user the same day. Builds on
+Status: Accepted (2026-12-16, start bundle of `docs/plans/2026-12-16-ticket-roles-department.md`). Decisions 2 and 6 are replaced by [ADR 0023](0023-per-action-permission-keys.md) (2026-12-17): no role is derived and no guard checks a role. The rest stands. Design choices D1 to D5 answered by the user the same day. Builds on
 0007 and 0011 (ERP owns people and keys). Amends the statement of 0007 that Ticketing keeps no
 person data beyond the session snapshot.
 

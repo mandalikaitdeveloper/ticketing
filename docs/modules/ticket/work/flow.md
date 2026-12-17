@@ -34,7 +34,7 @@ stateDiagram-v2
 | Item | Decision |
 |---|---|
 | Key | `(status, assigned)` of ADR 0015, plus the actor kind of the caller. ADR 0016 adds the actor kind as an input, because the worker is defined by the assignment and not by the role (user Q2) |
-| Actor kinds | `requester` (the requester of the ticket, role Requester), `worker` (the assignee, holding a real IT Staff key at the request, role IT Staff or IT Admin), `it_admin` (role IT Admin). A person can be `worker` and `it_admin` at once: an IT Admin who is the assignee. The service passes the set of kinds |
+| Actor kinds | `requester` (the requester of the ticket, holding `ticket:reply-own`), `worker` (the assignee, holding `ticket:work` at the request), `it_admin` (holding `ticket:reply-all` or `ticket:close-all`). The kinds follow grants, not a role (rbac flow.md → Allowed actions). A person can be `worker` and `it_admin` at once: an IT Admin who is the assignee. The service passes the set of kinds |
 | Output | `transition(action, state, kinds)` returns the end status or throws. `allowedActions(state, kinds)` returns the actions of the table for the viewer |
 | Time guard | The grace period is not in the table: it reads the clock. The close service checks it after the validator (Order of checks) |
 | Web | The web never copies the table (FA01). It reads `allowed_actions`, `version`, and `close_allowed_at` |
@@ -55,10 +55,10 @@ The S2 and S5 rows keep their meaning. Any pair that the table does not list giv
 
 The chains are in [api.md](api.md) → Gates. The service rules:
 
-- The role comes from the session snapshot at each request (S1 BR2).
-- "Holds a real IT Staff key" reads the key list of the session. The `is_system` bypass of `requirePerm` does not count as a key. This is the only place where the service reads a key and not the role. It is named `holdsItStaffKey(session)` and lives beside `requireRole` in the middleware layer, because S7 needs it for the menu counter.
-- The scope of a read: the Requester gets `requester_id = person`; the IT Staff role gets `assignee_id = person`; the IT Admin role gets no condition. Out of scope gives 404 `TICKET_NOT_FOUND`, the same as a missing number (BR3, AB1).
-- A worker action by an IT Admin who is not the assignee: the ticket is in the IT Admin scope, so 403. By an IT Staff who is not the assignee: the ticket is out of scope, so 404 (BR4).
+- The keys come from the session snapshot at each request (S1 BR2). A missing key answers 403 before any row read.
+- "Holds `ticket:work`" reads the effective keys of the session. `ticket:work` is an actor key, so the `is_system` bypass does not give it (rbac BR8). History: replaced `holdsItStaffKey(session)` (rbac, 2026-12-17).
+- The scope of a read is the union of the read keys (`ticketScope`, `scopeCovers`; rbac flow.md → Data scope): `ticket:read-own` gives `requester_id = person`; `ticket:read-assigned` gives `assignee_id = person`; `ticket:read-all` gives no condition. Out of scope gives 404 `TICKET_NOT_FOUND`, the same as a missing number (BR3, AB1, rbac BR5).
+- A worker action by a holder of `ticket:work` who is not the assignee gets 404 on start: the work scope is the assigned tickets (BR4). A person without `ticket:work` gets 403.
 - After a reassign, the scope of the old assignee no longer holds the ticket. The next request gets 404 (AB3).
 
 ## Order of checks inside the service
@@ -175,6 +175,6 @@ S6 has no queue and no job.
 | Working time | `src/lib/working-time.ts` | Adds `addWorkingDays(from, days, isWorkingDay?)` and `shiftTarget(target, waitMs, isWorkingDay?)` beside `proposeTarget` and the S8 `workingDayPredicate`. The step "move to the next working day at the same time" is shared by `proposeTarget` and `shiftTarget` (ADR 0016). The resolve and the answer pass `workingDayPredicate(holidays)` (ADR 0017, user Q8) | planned |
 | Holiday read | table read inside the ticket services | One bounded read of `holidays` dates (400 days) per resolve and per answer, as the S5 proposal does (ADR 0017 decision 3). No import of the holiday service (A02) | planned |
 | Notifications | S9 (ADR 0018) | S9 T11 adds `notifyTicketEvent(tx, event)` to each S6 action after the S6 merge. S6 adds no call | planned (S9) |
-| Real-key check | middleware helper | `holdsItStaffKey(session)` | planned |
+| Actor-key check | key registry | `ticket:work` is an actor key (`actor: true`); `holdsItStaffKey` is replaced by this flag (rbac, 2026-12-17) | implemented |
 | Storage | S3 module | The text actions reuse the S3 put, the cleanup queue, and the link flow (ADR 0014) | planned |
 | Sidebar and home redirect | web | "Antrean Saya" for a session with the IT Staff key; the IT Staff home redirect to `/ticket/worklist` | planned |

@@ -34,9 +34,8 @@ CodeGraph: the index of the main checkout is at `main` 5de74ce. It has no S1 fil
 ### Exists
 
 - S1 data: `Department` (slug, display name), `Person` (`sub`, three key flags, `is_system`, `department_id`, `last_login_at`), `Category` (name, `is_active`, five seeded rows) (`apps/api/prisma/schema.prisma:126-173`). Person rows exist only for people with a role key (`docs/modules/department/README.md` → BR4).
-- `deriveRole` gives `it_admin`, `it_staff`, `requester`, or `null`. The order is IT Admin, IT Staff, Requester. `is_system` without a key gives `it_admin` (`packages/shared/src/rbac/roles.ts:19-37`).
-- Role keys exist in the catalog: `ticketing:role:requester`, `:it-staff`, `:it-admin` (`packages/shared/src/rbac/permissions.ts:7-9`). The ERP manifest has no other ticket key (BR11 of the department module).
-- `requirePerm(key)` lets an `is_system` account pass every check (`apps/api/src/middleware/permission.ts:12-15`). It checks one key only, so a person with the Requester key and the IT Staff key passes `requirePerm(requester)` although the role is IT Staff.
+- History (replaced, rbac 2026-12-17): `deriveRole` and the three role keys `ticketing:role:*` are gone. Authorization uses one key per action and per data scope (`packages/shared/src/rbac/permissions.ts`, [rbac README](../rbac/README.md)).
+- `requirePerm(key)` lets an `is_system` account pass every key except an actor key (rbac BR8). A person who holds several keys gets the union of the scopes (rbac BR4, BR7).
 - Errors: `NotFoundError` 404, `ForbiddenError` 403, `ValidationError` 422, `ConflictError` 409 with a `code` (`apps/api/src/lib/errors.ts:13-52`). `STALE_VERSION` and `IDEMPOTENCY_CONFLICT` exist only as text in rules D12 and S11; no code uses them.
 - Lists use `GetPagination(page, take)` and a `{ items, total, page, take, query }` answer (`apps/api/src/lib/utils/pagination.ts:1-8`, `activity-log.service.ts:11-40`). The department list of S1 limits `take` to 1..100 and `page` to 1 or more, and rejects unknown keys (`packages/shared/src/department/department.schema.ts:24-31`).
 - A global rate limiter covers every route: 100 requests per 15 seconds per identity in production, then a block of 300 seconds (`apps/api/src/app.ts:78-90`; `enableBlocking` is on in production only). The limiter code is `apps/api/src/middleware/rate.limit.ts:102`.
@@ -129,12 +128,12 @@ Key names come from S1. S2 adds no key (BR11 of the department module). Scope fo
 
 | Actor | Can | Permission key | Scope (S05) | Status |
 |---|---|---|---|---|
-| Requester | Create a ticket, list own tickets, open own ticket, edit and cancel an own `new` ticket with no assignee | `ticketing:role:requester` and the derived role is Requester | own tickets | planned |
-| IT Staff | Open an assigned ticket and its history (S6 BR3). List, create, edit, and cancel give 403 | `ticketing:role:it-staff` | assigned tickets | planned |
-| IT Admin | Open any ticket and its history (S5 BR22). List, create, edit, and cancel give 403 | `ticketing:role:it-admin` | all tickets | planned |
-| `is_system` account without a role key | As the IT Admin (S1 BR14) | none (bypass of `requirePerm`) | all tickets | planned |
-| Person with the Requester key and the IT Staff key | As the IT Staff (S1 BR2) | both keys | assigned tickets | planned |
-| Person that lost the Requester key | 403 on own tickets (BR27). The tickets stay | none | none | planned |
+| Holder of the Requester keys | Create a ticket, list own tickets, open own ticket, edit and cancel an own `new` ticket with no assignee | `ticket:create`, `ticket:read-own`, `ticket:update-own`, `ticket:cancel-own` | own tickets | implemented (rbac) |
+| Holder of `ticket:read-assigned` | Open an assigned ticket and its history (S6 BR3). Without `ticket:create`, `ticket:read-own`, `ticket:update-own`, and `ticket:cancel-own`, list, create, edit, and cancel give 403 | `ticket:read-assigned` | assigned tickets | implemented (rbac) |
+| Holder of `ticket:read-all` | Open any ticket and its history (S5 BR22). Without the Requester keys, list, create, edit, and cancel give 403 | `ticket:read-all` | all tickets | implemented (rbac) |
+| `is_system` account | Passes every non-actor key. Without an actor key it gets 403 on create, own list, edit, and cancel (rbac BR8) | none (bypass of non-actor keys) | per key held | implemented (rbac) |
+| Person with several presets | The union of the keys and scopes (rbac BR7) | all held keys | union | implemented (rbac) |
+| Person that lost `ticket:read-own` | 403 on own tickets (BR27). The tickets stay | none | none | implemented (rbac) |
 
 A system position passes every permission check. Do not use it to show a 403 or a hidden control.
 
@@ -158,7 +157,7 @@ One rule per row. "A1" to "A6" are ASSUMPTION rows in `Clarifications`.
 
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
-| BR1 | Only a person whose derived role is Requester creates a ticket. IT Staff, IT Admin, and an `is_system` account without a key never create. | FRM-IT-03 §IV (`K`); `docs/modules/department/README.md` BR2, BR14, BR20 | service + guard | planned |
+| BR1 | Only a person who holds `ticket:create` creates a ticket (rbac, 2026-12-17; was: the derived role Requester). A person without the key, and an `is_system` account without it, never create: 403 before any row read. | FRM-IT-03 §IV (`K`); rbac BR1, BR8 | guard | implemented |
 | BR2 | A new ticket needs a title, a request type, a category, and a description. Title: 1 to 120 characters after trim. Description: 1 to 4000 characters after trim. The count is that of the shared schema (A5). | FRM-IT-03 §XVII, F-03; A5 | shared schema | planned |
 | BR3 | The request type is `incident`, `service`, `access`, or `project`. Every type starts as `new`. No type needs approval. | FRM-IT-03 §V; `docs/product-context.md`; S1 Q11 | shared schema + service | planned |
 | BR4 | The category must exist and be active when the ticket is created. An edit may keep the current category of the ticket, also when it is inactive (A7). An edit that picks another category needs an active one. | FRM-IT-03 §V, §XIII (`categories.is_active`) | service | planned |
@@ -301,7 +300,7 @@ Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 
 |---|---|---|---|
 | Delete strategy | `Ticket`: never. `TicketChange`: never, no update path. A retention job for persons is not built in S2 (A6) | D11, S17 | [data.md](data.md) |
 | Ownership scope | A Requester reads and writes own tickets only. Another person's ticket and a missing ticket both give 404 `TICKET_NOT_FOUND`. Ticketing has no tenant | S05, S09 | [flow.md](flow.md) |
-| Route gate (item 6) | `requirePerm(ticketing:role:requester)`, then the new `requireRole("requester")`, then `validate`. The role check refuses `is_system` without a key and a person with several role keys whose role is higher. No new permission key | S01, S20, BR1, BR13 | [flow.md](flow.md) → Access gate |
+| Route gate (item 6) | One per-action key guard per route (`ticket:read-own`, `ticket:create`, `ticket:update-own`, `ticket:cancel-own`), then `validate`. No role check. A missing key answers 403 before any row read. History: the S2 design used a role key plus `requireRole("requester")`; replaced by these keys (rbac, 2026-12-17) | S01, S20, BR1, BR13 | [flow.md](flow.md) → Access gate |
 | Status enum and validator (item 1) | The enum holds all 7 statuses (AC35 fixtures, fixed vocabulary). The validator holds the three S2 rows: create, edit, cancel. Later slices add rows with their endpoints and tests | D12, D06, H06, T07 | [data.md](data.md), [flow.md](flow.md) → Validator |
 | Edit request shape (item 2) | `PATCH /tickets/:number` with all four fields and `version`. One field set serves create and edit | H01, H02 | [api.md](api.md) |
 | Locking and version | One transaction with `SELECT ... FOR UPDATE` on the ticket row, then the checks, then the write and the change row. Two writers for one version cannot both commit | D12, D13, D14, T07 | [flow.md](flow.md) → Edit and cancel |
@@ -321,7 +320,7 @@ Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 
 | Authority fields | Number, requester, department, status, version, times, and priority are server values | S10 | [api.md](api.md) |
 | Contract compatibility | Only new endpoints, enums, and schemas. No existing schema changes | H06 | [api.md](api.md) |
 | Priority and target columns | Nullable columns and the `TicketPriority` enum exist now, always null in S2. S5 writes them without a contract change | H06, D06 | [data.md](data.md) |
-| Shared code | The validator and the idempotency helper stay in the ticket module until a second feature needs them. `requireRole` is a middleware | A08, AGENTS.md → Coding guidelines 3 | [flow.md](flow.md) |
+| Shared code | The validator and the idempotency helper stay in the ticket module until a second feature needs them. `requirePerm` and `requireAnyPerm` are the only guards (rbac BR1) | A08, AGENTS.md → Coding guidelines 3 | [flow.md](flow.md) |
 | Decision record | `docs/architecture/0013-ticket-change-contract.md` holds the pattern that S3, S5, S6, and S10 reuse | – | ADR 0013 |
 
 ## Coverage
@@ -402,7 +401,7 @@ All seven items are answered by `ARC` in the design (2026-12-16). The answer of 
 3. Which 409 wins: `STALE_VERSION`. Answered in [flow.md](flow.md) → Order of checks.
 4. Idempotency: columns on the ticket row, replay 200 with `replayed: true`, no retention job. Answered in [flow.md](flow.md) → Idempotency.
 5. The history row format: `ticket_changes` with `before` and `after`. Answered in [flow.md](flow.md) → History rows.
-6. The route gate: the key check plus `requireRole("requester")`. Answered in [flow.md](flow.md) → Access gate.
+6. The route gate: one per-action key (the S2 design added a role check; replaced by rbac, 2026-12-17). Answered in [flow.md](flow.md) → Access gate.
 7. The rate limiter: no ticket route skips it. Answered in [api.md](api.md) → Rate limit.
 
 ## Ready
@@ -424,7 +423,7 @@ Open questions for `ARC` (design tasks, not user questions):
 
 1. The Riwayat section needs a paged read of the history (D3). The create page and the edit dialog need a read of the active categories. S1 has no category endpoint (S1 BR18). Decide the endpoints.
 2. The detail hides "Ubah" and "Batalkan Tiket" from the status. The screen must not copy the rule (frontend rule FA01). Decide how the web learns which actions are allowed.
-3. The menu entry needs the derived role, not only the key. `GET /api/app/me` gives `role` (S1). Check that the S1 menu code can gate an entry by role.
+3. The menu entry needs the key only. `GET /api/app/me` has no `role` field after rbac (2026-12-17); the web gates an entry by `ticket:read-own`.
 4. The "form has text" flag crosses the `ticket` feature and the logout item. Decide the owner of the flag (`ui.md` → Build notes).
 5. A Requester whose session started before S1 has no person row. Decide the answer.
 6. The edit dialog sends all four fields and `version` (`ui.md`). Confirm the request shape (open item 2 above).

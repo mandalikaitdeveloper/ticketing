@@ -2,8 +2,13 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { Client as PgClient } from "pg";
 import prisma from "../../config/prisma.js";
 import { ResponseTicketAssignmentListSchema, type QueryTicketAssignmentDTO } from "../../modules/application/ticket/ticket.schema.js";
-import { listAssignmentQueue } from "../../modules/application/ticket/ticket.service.js";
-import { cleanupTickets, createPerson, insertTicket, seedCategory, type TestPerson } from "./ticket.fixture.js";
+import { listAssignmentQueue as listQueue, type ReadContext } from "../../modules/application/ticket/ticket.service.js";
+import type { SessionActor } from "../../modules/application/ticket/ticket.utils.js";
+import { ADMIN_SESSION, cleanupTickets, createPerson, insertTicket, presetKeys, seedCategory, sessionOf, type TestPerson } from "./ticket.fixture.js";
+
+/** The queue as the IT Admin reads it (preset keys only), unless a test passes another session. */
+const listAssignmentQueue = (sub: string, queryValue: QueryTicketAssignmentDTO, session: SessionActor = ADMIN_SESSION, context: ReadContext = {}) =>
+    listQueue(sub, queryValue, session, context);
 
 // Fixture prefix `tqu-`: cleanup deletes only these rows. Explicit ticket numbers start at 870000 to stay away from the sequence.
 const PREFIX = "tqu-";
@@ -258,7 +263,7 @@ describe("listAssignmentQueue: the S10 fields of a row (AC35, BR24)", () => {
     test("AC35: a waiting row carries the close moment and the open flag from one `now`; the action stays in the list", async () => {
         const waiting = await insertTicket(rina, category, { number: BASE_NUMBER + 500, status: "waiting_requester", assignee_id: staffA.person.id });
         await prisma.ticket.update({ where: { number: waiting.number }, data: { no_response_close_at: CLOSE } });
-        const assigned = (context: { now: Date }) => listAssignmentQueue(admin.sub, query({ view: "assigned" }), context);
+        const assigned = (context: { now: Date }) => listAssignmentQueue(admin.sub, query({ view: "assigned" }), ADMIN_SESSION, context);
 
         const early = (await assigned({ now: new Date("2027-01-18T02:59:00.000Z") })).items[0]!;
         const open = (await assigned({ now: CLOSE })).items[0]!;
@@ -272,7 +277,7 @@ describe("listAssignmentQueue: the S10 fields of a row (AC35, BR24)", () => {
         await insertTicket(rina, category, {
             number: BASE_NUMBER + 501, status: "resolved", assignee_id: staffA.person.id, resolved_at: new Date("2027-01-11T03:00:00.000Z"), close_allowed_at: CLOSE,
         });
-        const assigned = (now: Date) => listAssignmentQueue(admin.sub, query({ view: "assigned" }), { now });
+        const assigned = (now: Date) => listAssignmentQueue(admin.sub, query({ view: "assigned" }), ADMIN_SESSION, { now });
 
         expect((await assigned(new Date("2027-01-18T02:59:00.000Z"))).items[0]!.close_open).toBe(false);
         expect((await assigned(CLOSE)).items[0]!.close_open).toBe(true);
@@ -288,7 +293,7 @@ describe("listAssignmentQueue: the S6 fields of a row (AC48, AC55, AC57, AC59)",
         await insertTicket(rina, category, { number: BASE_NUMBER + 201, title: "waiting", status: "waiting_requester", assignee_id: staffA.person.id, target_at: TARGET });
         await insertTicket(rina, category, { number: BASE_NUMBER + 202, title: "on time", status: "resolved", assignee_id: staffA.person.id, target_at: TARGET, resolved_at: TARGET, close_allowed_at: CLOSE_AT });
 
-        const result = await listAssignmentQueue(admin.sub, query({ view: "assigned" }), { now: new Date(TARGET.getTime() + 60_000) });
+        const result = await listAssignmentQueue(admin.sub, query({ view: "assigned" }), ADMIN_SESSION, { now: new Date(TARGET.getTime() + 60_000) });
 
         const marks = Object.fromEntries(result.items.map((item) => [item.title, item.target_mark]));
         expect(ResponseTicketAssignmentListSchema.safeParse(result).success).toBe(true);
@@ -298,7 +303,7 @@ describe("listAssignmentQueue: the S6 fields of a row (AC48, AC55, AC57, AC59)",
     test("AC48, AC55: a resolved row holds `close_allowed_at` and the action `close` for the IT Admin, also before that time", async () => {
         await insertTicket(rina, category, { number: BASE_NUMBER + 210, title: "resolved", status: "resolved", assignee_id: staffA.person.id, resolved_at: TARGET, close_allowed_at: CLOSE_AT });
 
-        const result = await listAssignmentQueue(admin.sub, query({ view: "assigned" }), { now: TARGET });
+        const result = await listAssignmentQueue(admin.sub, query({ view: "assigned" }), ADMIN_SESSION, { now: TARGET });
 
         expect(result.items[0]).toMatchObject({ close_allowed_at: CLOSE_AT, allowed_actions: ["close"] });
     });
@@ -307,8 +312,8 @@ describe("listAssignmentQueue: the S6 fields of a row (AC48, AC55, AC57, AC59)",
         await insertTicket(rina, category, { number: BASE_NUMBER + 220, title: "own work", status: "in_progress", assignee_id: admin.person.id });
         await insertTicket(rina, category, { number: BASE_NUMBER + 221, title: "other work", status: "in_progress", assignee_id: staffA.person.id });
 
-        const withKey = await listAssignmentQueue(admin.sub, query({ view: "assigned" }), { holdsItStaffKey: true });
-        const withoutKey = await listAssignmentQueue(admin.sub, query({ view: "assigned" }), { holdsItStaffKey: false });
+        const withKey = await listAssignmentQueue(admin.sub, query({ view: "assigned" }), sessionOf(presetKeys({ it_admin: true }, ["ticketing:ticket:work"])));
+        const withoutKey = await listAssignmentQueue(admin.sub, query({ view: "assigned" }), ADMIN_SESSION);
 
         const actionsOf = (result: typeof withKey, title: string) => result.items.find((item) => item.title === title)?.allowed_actions;
         expect(actionsOf(withKey, "own work")).toEqual(["reply", "reassign", "change_priority", "change_target", "request_info", "resolve"]);

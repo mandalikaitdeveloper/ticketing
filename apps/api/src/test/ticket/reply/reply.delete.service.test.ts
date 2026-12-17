@@ -2,9 +2,13 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import prisma from "../../../config/prisma.js";
 import { logger } from "../../../lib/logger.js";
 import { ResponseTicketReplySchema } from "../../../modules/application/ticket/reply/reply.schema.js";
-import { deleteReply } from "../../../modules/application/ticket/reply/reply.service.js";
+import { deleteReply as deleteReplyWith } from "../../../modules/application/ticket/reply/reply.service.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
-import { cleanupTickets, createPerson, idleTransactions, insertAttachment, insertReply, insertTicket, seedCategory, type TestPerson } from "../ticket.fixture.js";
+import { REQUESTER_SESSION, cleanupTickets, createPerson, idleTransactions, insertAttachment, insertReply, insertTicket, seedCategory, type TestPerson } from "../ticket.fixture.js";
+
+/** The delete is an action of the own key (`ticket:reply-own`, BR25): every caller holds the Requester preset. */
+const deleteReply = (sub: string, number: number, replyId: string, body: Parameters<typeof deleteReplyWith>[3]) =>
+    deleteReplyWith(sub, number, replyId, body, REQUESTER_SESSION);
 
 // T16: delete a reply and its files (AC43, AC46, AC48 to AC51, AC53, AC63, AC64, AB18, AB20 to AB22, AB26). Prefix `trd-`.
 const PREFIX = "trd-";

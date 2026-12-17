@@ -2,8 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { ResponseTicketCountersSchema } from "../../../modules/application/ticket/summary/summary.schema.js";
 import { getTicketCounters } from "../../../modules/application/ticket/summary/summary.service.js";
 import { resetDatabase } from "../../setup.js";
-import { createPerson } from "../ticket.fixture.js";
-import { jakarta, NOW_C, seedFixtureC, sessionOf, ticketStatementsOf, type FixtureC } from "./summary.fixture.js";
+import { createPerson, REQUESTER_SESSION, sessionOf } from "../ticket.fixture.js";
+import { jakarta, NOW_C, seedFixtureC, sessionOfC, ticketStatementsOf, type FixtureC } from "./summary.fixture.js";
 
 // S7 T8: the menu counters (AC1 to AC9, BR2 to BR4, BR7, BR8). The counts are global, so each case starts from an empty database.
 const PREFIX = "tsc-";
@@ -20,7 +20,7 @@ afterEach(async () => {
 
 const read = async (who: keyof FixtureC["people"], now: Date = NOW_C) => {
     const person = fx.people[who];
-    return getTicketCounters(person.sub, sessionOf(person), now);
+    return getTicketCounters(person.sub, sessionOfC(who), now);
 };
 
 describe("getTicketCounters: the count of each entry", () => {
@@ -57,15 +57,16 @@ describe("getTicketCounters: the count of each entry", () => {
     });
 });
 
-describe("getTicketCounters: the null matrix of the six role columns (BR1, BR8, ui.md → Permission matrix)", () => {
-    // Requester, IT Staff, IT Admin, IT Admin with the IT Staff key, is_system, Requester with the IT Staff key (derived role IT Staff).
+describe("getTicketCounters: the null matrix of the six key sets (rbac BR3, BR8, ui.md → Permission matrix)", () => {
+    // Requester, IT Staff, IT Admin, IT Admin with the IT Staff preset, is_system, Requester with the IT Staff preset.
+    // Each counter needs its own read key, so Eka (read-own and read-assigned) has a Tiket Saya counter of 0 (no role is derived any more).
     const matrix: Array<[keyof FixtureC["people"], { my_tickets: number | null; worklist: number | null; assignment_queue: number | null }]> = [
         ["rina", { my_tickets: 2, worklist: null, assignment_queue: null }],
         ["s1", { my_tickets: null, worklist: 3, assignment_queue: null }],
         ["a1", { my_tickets: null, worklist: null, assignment_queue: 2 }],
         ["a2", { my_tickets: null, worklist: 1, assignment_queue: 2 }],
         ["z", { my_tickets: null, worklist: null, assignment_queue: 2 }],
-        ["eka", { my_tickets: null, worklist: 0, assignment_queue: null }],
+        ["eka", { my_tickets: 0, worklist: 0, assignment_queue: null }],
     ];
     for (const [who, expected] of matrix) {
         test(`${who}: ${JSON.stringify(expected)}`, async () => {
@@ -105,9 +106,9 @@ describe("getTicketCounters: the read cost (D09, N5)", () => {
         expect(statements[0]).not.toContain("my_tickets");
     });
 
-    test("a session with no role reads nothing and every counter is null", async () => {
+    test("a session with no read key reads nothing and every counter is null", async () => {
         const nobody = await createPerson(PREFIX, "nobody", { keys: {} });
-        const { result, statements } = await ticketStatementsOf(() => getTicketCounters(nobody.sub, { role: null, holdsItStaffKey: false }, NOW_C));
+        const { result, statements } = await ticketStatementsOf(() => getTicketCounters(nobody.sub, sessionOf([]), NOW_C));
         expect(statements).toHaveLength(0);
         expect([result.my_tickets, result.worklist, result.assignment_queue]).toEqual([null, null, null]);
     });
@@ -116,7 +117,7 @@ describe("getTicketCounters: the read cost (D09, N5)", () => {
 describe("getTicketCounters: the person row", () => {
     test("a session with no person row gives 403 and no count runs", async () => {
         const { statements } = await ticketStatementsOf(async () => {
-            await expect(getTicketCounters("tsc-unknown-sub", { role: "requester", holdsItStaffKey: false }, NOW_C)).rejects.toMatchObject({
+            await expect(getTicketCounters("tsc-unknown-sub", REQUESTER_SESSION, NOW_C)).rejects.toMatchObject({
                 statusCode: 403,
             });
         });

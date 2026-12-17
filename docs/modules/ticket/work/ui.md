@@ -8,7 +8,7 @@ Slice S6 has one new screen ("Antrean Saya", screen name `worklist`) and five ne
 
 ## Screen flow
 
-The IT Staff enters through the menu entry "Antrean Saya". After the login the IT Staff lands on `/ticket/worklist` (BR31). An IT Admin who holds the IT Staff key also has the entry and keeps the S5 home page. The Requester keeps "Tiket Saya". An `is_system` account without the IT Staff key has no "Antrean Saya".
+The IT Staff enters through the menu entry "Antrean Saya". After the login the IT Staff lands on `/ticket/worklist` (BR31). A person who holds the IT Admin keys and `ticket:read-assigned` also has the entry. The Requester keeps "Tiket Saya". A session without `ticket:read-assigned` has no "Antrean Saya".
 
 ```mermaid
 flowchart LR
@@ -33,7 +33,7 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 
 | Screen (README name) | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|---|
-| Antrean Saya (`worklist`) | `/ticket/worklist` (`app/(application)/ticket/worklist.tsx`) | The assignee finds own tickets and works on them | IT Staff key, role IT Staff or IT Admin | Mulai Proses, Tutup Tiket (worker) | planned |
+| Antrean Saya (`worklist`) | `/ticket/worklist` (`app/(application)/ticket/worklist.tsx`) | The assignee finds own tickets and works on them | `ticket:read-assigned`; actions need `ticket:work`, `ticket:close-assigned` | Mulai Proses, Tutup Tiket (worker) | planned |
 | ticket detail (changed) | `/ticket/$number` | Every role reads the ticket and acts on it | Requester (own), IT Staff (assigned to the person now), IT Admin (any) | Mulai Proses, Minta Info, Tandai Selesai (worker); Tutup Tiket (worker or IT Admin); Masih Bermasalah (Requester); Balas (all three); S2, S3, S5 actions unchanged | planned |
 | Tiket Saya (S2 `ticket list`, changed) | `/ticket` | Shows the tickets that wait for the Requester first, and the lateness mark | Requester | Buat Tiket (same) | planned |
 | Penugasan Tiket (S5 `queue`, changed) | `/ticket/assignment` | Shows the lateness mark; the row menu gets "Tutup Tiket" | IT Admin | Tutup Tiket (IT Admin) plus the S5 actions | planned |
@@ -42,18 +42,18 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 | resolve dialog | on the detail | Write the solution and mark the ticket resolved | worker | Tandai Selesai (worker) | planned |
 | still broken dialog | on the detail | The Requester refuses the solution with an explanation | Requester | Kirim (Requester) | planned |
 | close confirm | on Antrean Saya, the S5 queue, and the detail | Confirm the close of a resolved ticket | worker or IT Admin | Tutup Tiket (same) | planned |
-| menu | the sidebar | The entry "Antrean Saya" and the IT Staff home page | IT Staff key | – | planned |
+| menu | the sidebar | The entry "Antrean Saya" and the IT Staff home page | `ticket:read-assigned` | – | planned |
 
-"Worker" means the assignee of the ticket who holds `ticketing:role:it-staff` at the request, with the derived role IT Staff or IT Admin (BR4, user Q2). The key alone is not enough: the person must be the assignee of that ticket. An `is_system` account without the IT Staff key is never a worker.
+"Worker" means the assignee of the ticket who holds `ticket:work` at the request (BR4, user Q2). The key alone is not enough: the person must be the assignee of that ticket. A non-assignee with `ticket:work` gets 404 on start. An `is_system` account without `ticket:work` is never a worker (actor key, rbac BR8). History: replaced `ticketing:role:it-staff` and the derived role (rbac, 2026-12-17).
 
 ### Menu and home (BR31)
 
 | Entry | Shown to | Permission | AC |
 |---|---|---|---|
-| Antrean Saya | a person who holds the IT Staff key, with the role IT Staff or IT Admin. Not to an `is_system` account without that key | `ticketing:role:it-staff` held in the session | AC70 |
+| Antrean Saya | a person who holds `ticket:read-assigned` (the queue lists the assigned tickets). Not to an `is_system` account without a person key row | `ticket:read-assigned` held in the session | AC70 |
 | Home page `/` | the IT Staff goes to `/ticket/worklist` (FRM-IT-03 §XVI). The IT Admin keeps `/ticket/assignment` (S5 D1). The Requester keeps `/ticket` (S2 D2) | session | AC70 |
 
-The menu of the IT Staff has no "Tiket Saya" (S2 role gate). The menu reads the role and the key list from `GET /api/app/me`, as in S2.
+"Tiket Saya" shows only with `ticket:read-own` (S2). The menu reads the key list from `GET /api/app/me` (no `role` field), as in S2.
 
 ## Elements
 
@@ -233,11 +233,11 @@ Batal @muted | Tutup Tiket @primary
 
 ## Permission matrix
 
-Roles come from `README.md` → Actors and permissions. "IT Staff (assignee)" is the IT Staff on a ticket assigned to that person. "IT Staff (other)" is an IT Staff on a ticket of another assignee or with no assignee. "IT Admin" is an IT Admin who is not the assignee. "IT Admin (assignee)" holds the IT Staff key and is the assignee (user Q2). The `is_system` column is an account with no role key (role IT Admin, never an assignee). The code in brackets is the answer of the server.
+The columns name key holders ([rbac README](../../rbac/README.md)); a person with keys of several presets gets the union (rbac BR7). "IT Staff (assignee)" holds the IT Staff keys on a ticket assigned to that person. "IT Staff (other)" holds them on a ticket of another assignee or with no assignee. "IT Admin" holds the IT Admin keys and is not the assignee. "IT Admin (assignee)" also holds `ticket:work` and is the assignee (user Q2). The `is_system` column is an account with no actor key (never an assignee). The code in brackets is the answer of the server: 403 for a missing key (before any row read), 404 for a ticket outside the key scope.
 
 | Action (permission) | Requester (owner) | IT Staff (assignee) | IT Staff (other) | IT Admin | IT Admin (assignee) | `is_system` |
 |---|---|---|---|---|---|---|
-| open "Antrean Saya" (IT Staff key and role IT Staff or IT Admin) | deny (403) | allow | allow (own list) | deny (403) | allow | deny (403) |
+| open "Antrean Saya" (`ticket:read-assigned`) | deny (403) | allow | allow (own list) | deny (403) | allow | deny (403) |
 | open the detail, history, thread, and files (ticket reader gate) | allow | allow | deny (404) | allow | allow | allow |
 | start a `new` assigned ticket (worker) | deny (403) | allow | deny (404) | deny (403) | allow | deny (403) |
 | request info on an `in_progress` ticket (worker) | deny (403) | allow | deny (404) | deny (403) | allow | deny (403) |

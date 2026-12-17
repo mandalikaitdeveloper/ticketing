@@ -8,8 +8,7 @@ import {
 } from "../../lib/paseto.js";
 import { UnauthorizedError } from "../../lib/errors.js";
 import { logger } from "../../lib/logger.js";
-import { PERMISSIONS } from "../../lib/permissions.js";
-import { recordLogin } from "../../lib/person-directory.js";
+import { lockLoginOfSub, recordLogin } from "../../lib/person-directory.js";
 import { forgetSessions } from "../../lib/session-cache.js";
 import type { DeviceMeta } from "./auth.schema.js";
 import type { RefreshClaims } from "../../lib/paseto.js";
@@ -69,8 +68,14 @@ export async function startSession(identity: SessionIdentity, device: DeviceMeta
     // One transaction: the directory rows, the session, and the first refresh token commit or roll back together
     // (flow.md → Login write, N1). The lock order is `departments`, then `persons` (lib/person-directory.ts).
     const session = await prisma.$transaction(async (tx) => {
-        // BR4: a login with any Ticketing key writes the person; an `is_system` account always does (Q14). Else no row.
-        if (identity.permissions.length > 0 || identity.is_system) {
+        // BR4: a login with any Ticketing key writes the person; an `is_system` account always does (Q14).
+        // An existing person is always updated: a login without a key replaces its key snapshot with the empty set (Q2).
+        // An unknown person without a key gets no row.
+        // The login lock of the sub comes first, so the existence check sees the insert of a parallel login (lib/person-directory.ts).
+        await lockLoginOfSub(tx, identity.sub);
+        const earnsRow = identity.permissions.length > 0 || identity.is_system
+            || (await tx.person.findUnique({ where: { sub: identity.sub }, select: { id: true } })) !== null;
+        if (earnsRow) {
             await recordLogin(tx, {
                 sub: identity.sub,
                 email: identity.email,
@@ -78,9 +83,7 @@ export async function startSession(identity: SessionIdentity, device: DeviceMeta
                 is_system: identity.is_system,
                 division: identity.division,
                 position: identity.position,
-                holds_requester_key: identity.permissions.includes(PERMISSIONS.ticketing.roleRequester),
-                holds_it_staff_key: identity.permissions.includes(PERMISSIONS.ticketing.roleItStaff),
-                holds_it_admin_key: identity.permissions.includes(PERMISSIONS.ticketing.roleItAdmin),
+                keys: identity.permissions,
                 started_at: now,
             });
         }

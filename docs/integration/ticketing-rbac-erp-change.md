@@ -1,6 +1,6 @@
 # ERP change for the Ticketing permission keys
 
-Status: planned (decision 6 of `docs/prd/frm-it-03-rev01.md` §2; [ADR 0023](../architecture/0023-per-action-permission-keys.md); [module docs](../modules/rbac/README.md)).
+Status: ready to send to the ERP admin (code merged on `feature/rbac-per-action-keys`; the generated manifest equals the registry; release after QA). Source: decision 6 of `docs/prd/frm-it-03-rev01.md` §2; [ADR 0023](../architecture/0023-per-action-permission-keys.md); [module docs](../modules/rbac/README.md).
 Audience: the ERP integration admin and the ERP admin who edits Jabatan.
 ERP code change: none. ERP takes the keys from a manifest file (ERP ADR 0006; ERP `docs/integration/sso.md` → Permission catalog).
 
@@ -11,9 +11,9 @@ ERP code change: none. ERP takes the keys from a manifest file (ERP ADR 0006; ER
 | Keys of client `ticketing` | 7 (4 foundation keys, 3 role keys) | 32 (4 foundation keys, 28 new keys) |
 | Role keys `ticketing:role:requester`, `:it-staff`, `:it-admin` | active | left out of the file; ERP retires each one that a Jabatan holds |
 | Jabatan | One or more Jabatan hold a role key | Three presets (below) hold the new keys |
-| Manifest file | `docs/integration/ticketing-permissions.json` (7 keys) | The same path, regenerated from the registry in the code wave (plan task) |
+| Manifest file | `docs/integration/ticketing-permissions.json` (7 keys) | The same path, regenerated from the registry (done in the code wave) |
 
-The new file is generated, not written by hand. Until the code task merges, this table is the contract for the file. The 32 keys are in "Manifest content".
+The new file is generated, not written by hand. The code wave merged it. The 32 keys are in "Manifest content".
 
 ## Order of work (the release order; module README BR15)
 

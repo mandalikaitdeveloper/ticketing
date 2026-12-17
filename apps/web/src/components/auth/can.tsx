@@ -16,11 +16,11 @@ interface CanProps {
 
 /**
  * Declarative permission gate. Renders `children` only when the current user
- * satisfies every supplied constraint; otherwise renders `fallback`. Super-admins
- * always pass (see `usePermissions`).
+ * satisfies every supplied constraint; otherwise renders `fallback`. The check reads the
+ * effective keys (see `usePermissions`). It is a UX hint; the backend decides.
  *
- *   <Can perm="system:division:manage"><CreateButton /></Can>
- *   <Can anyOf={["inventory:create", "inventory:update"]}>…</Can>
+ *   <Can perm={PERMISSIONS.ticketing.ticketCreate}><CreateButton /></Can>
+ *   <Can anyOf={[PERMISSIONS.ticketing.ticketCloseAssigned, PERMISSIONS.ticketing.ticketCloseAll]}>…</Can>
  */
 export function Can({ perm, anyOf, allOf, fallback = null, children }: CanProps) {
     const { has, hasAny, hasAll } = usePermissions();

@@ -6,7 +6,7 @@ Base path: `/api/app/tickets`. Boundary names are `snake_case` and dates are ISO
 
 ## Gates
 
-S10 adds no permission key (S1 BR11) and no gate. It uses the S6 close gate: `authenticate`, `requireAnyPerm(ticketing:role:it-staff, ticketing:role:it-admin)`, `requireRole("it_staff", "it_admin")`, `bodyLimit`, `validate(...)`, then the service. The IT Admin role closes any ticket. The IT Staff role closes only as the assignee; another ticket is out of scope (404). An `is_system` account without a key has the role IT Admin and passes. The reads keep the S6 ticket reader gate.
+S10 adds no gate. It uses the S6 close gate (status: implemented, rbac 2026-12-17): `authenticate`, `requireAnyPerm(ticket:close-assigned, ticket:close-all)`, `bodyLimit`, `validate(...)`, then the service. `ticket:close-all` closes any ticket. `ticket:close-assigned` closes only as the assignee; another ticket is out of scope (404, rbac BR5). A person with neither key gets 403 before any row read. An `is_system` account passes `ticket:close-all` (non-actor key). The reads keep the S6 ticket reader gate. History: the gate used `ticketing:role:it-staff` and `ticketing:role:it-admin` with `requireRole`; replaced by these keys.
 
 ## Endpoints
 

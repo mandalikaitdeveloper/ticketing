@@ -1,7 +1,7 @@
 import prisma from "../../../config/prisma.js";
 import { PERMISSIONS } from "../../../lib/permissions.js";
 import { createSessionToken } from "../../helpers/session.js";
-import { createPerson, type TestPerson } from "../ticket.fixture.js";
+import { createPerson, presetKeys, type TestPerson } from "../ticket.fixture.js";
 
 /** The accounts of a route test of S3: two Requesters and the callers that the gate refuses (S01, S20). */
 export type Who = "rina" | "dani" | "admin" | "staff" | "eka" | "z" | "norole" | "lost" | "ghost";
@@ -29,15 +29,15 @@ export async function createRouteWorld(prefix: string): Promise<RouteWorld> {
     const rina = await createPerson(prefix, "rina", { name: "Rina", departmentSlug: `${prefix}gudang` });
     const dani = await createPerson(prefix, "dani", { name: "Dani", departmentSlug: `${prefix}gudang` });
     const lost = await createPerson(prefix, "lost", { name: "Lost" });
-    await make("rina", rina.sub, [PERMISSIONS.ticketing.roleRequester]);
-    await make("dani", dani.sub, [PERMISSIONS.ticketing.roleRequester]);
-    await make("admin", `${prefix}admin-sub`, [PERMISSIONS.ticketing.roleItAdmin]);
-    await make("staff", `${prefix}staff-sub`, [PERMISSIONS.ticketing.roleItStaff]);
-    await make("eka", `${prefix}eka-sub`, [PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff]);
+    await make("rina", rina.sub, presetKeys({ requester: true }));
+    await make("dani", dani.sub, presetKeys({ requester: true }));
+    await make("admin", `${prefix}admin-sub`, presetKeys({ it_admin: true }));
+    await make("staff", `${prefix}staff-sub`, presetKeys({ it_staff: true }));
+    await make("eka", `${prefix}eka-sub`, presetKeys({ requester: true, it_staff: true }));
     await make("z", `${prefix}z-sub`, [], true);
     await make("norole", `${prefix}norole-sub`, [PERMISSIONS.ticketing.activityLogRead]);
     await make("lost", lost.sub, []);
-    await make("ghost", `${prefix}ghost-sub`, [PERMISSIONS.ticketing.roleRequester]);
+    await make("ghost", `${prefix}ghost-sub`, presetKeys({ requester: true }));
     return { tokens, rina, dani, email };
 }
 

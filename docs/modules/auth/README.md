@@ -31,7 +31,7 @@ second account list, and an account that ERP suspends must lose Ticketing access
 | ERP account with an `is_system` Jabatan | Passes each key check (`is_system` from the ID token, plan Q11). Without a role key its role is IT Admin, and it never acts as a Requester (S1 BR14) | none (bypass, as `requirePerm`) | own session | implemented |
 | ERP (provider) | End Ticketing sessions | signed logout token | sessions of the token's `sid` or `sub` | implemented |
 
-Ticketing defines its keys (`ticketing:role:*`, `ticketing:activity-log:*`, `ticketing:integration:*`) in
+Ticketing defines its keys (one key per action, such as `ticketing:ticket:*` and `ticketing:category:*`; plus `ticketing:activity-log:*` and `ticketing:integration:*`; the `ticketing:role:*` keys are replaced by rbac, 2026-12-17) in
 `packages/shared/src/rbac/permissions.ts`. `bun run --cwd packages/shared manifest` writes them to
 `docs/integration/ticketing-permissions.json`; the ERP admin uploads that file (ADR 0011 item 2).
 

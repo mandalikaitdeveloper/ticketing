@@ -12,12 +12,15 @@ const values = (overrides: Partial<PersonLoginValues> = {}): PersonLoginValues =
     is_system: false,
     division: "dir-gudang",
     position: "staff",
-    holds_requester_key: true,
-    holds_it_staff_key: false,
-    holds_it_admin_key: false,
+    keys: ["ticketing:ticket:create", "ticketing:ticket:read-own"],
     started_at: new Date("2026-12-01T08:00:00.000Z"),
     ...overrides,
 });
+
+const keysOf = async (sub: string) =>
+    (await prisma.personPermission.findMany({ where: { person: { sub } }, select: { permission_key: true } }))
+        .map((row) => row.permission_key)
+        .sort();
 
 const login = (input: PersonLoginValues) => prisma.$transaction((tx) => recordLogin(tx, input));
 
@@ -45,13 +48,45 @@ describe("recordLogin", () => {
         expect((await findPerson(`${SUB}-a`))?.email).toBe("b@x.id");
     });
 
-    test("AC11: a later login without the IT Staff key clears the flag and updates the name and position", async () => {
-        await login(values({ holds_it_staff_key: true }));
-        await login(values({ name: "Renamed", position: "lead", holds_it_staff_key: false, started_at: new Date("2026-12-05T08:00:00.000Z") }));
+    test("AC11: a later login without the work key deletes its row and updates the name and position", async () => {
+        await login(values({ keys: ["ticketing:ticket:create", "ticketing:ticket:work"] }));
+        await login(values({ name: "Renamed", position: "lead", keys: ["ticketing:ticket:create"], started_at: new Date("2026-12-05T08:00:00.000Z") }));
 
         const person = await findPerson(`${SUB}-a`);
-        expect(person).toMatchObject({ name: "Renamed", position: "lead", holds_it_staff_key: false, holds_requester_key: true });
+        expect(person).toMatchObject({ name: "Renamed", position: "lead" });
+        expect(await keysOf(`${SUB}-a`)).toEqual(["ticketing:ticket:create"]);
         expect(person?.last_login_at.toISOString()).toBe("2026-12-05T08:00:00.000Z");
+    });
+
+    test("BR10: the login writes one row for each registry key", async () => {
+        await login(values({ keys: ["ticketing:ticket:work", "ticketing:ticket:assign", "ticketing:ticket:work"] }));
+
+        expect(await keysOf(`${SUB}-a`)).toEqual(["ticketing:ticket:assign", "ticketing:ticket:work"]);
+    });
+
+    test("AB6: a key that the registry lacks is not stored (an old role key, a typo)", async () => {
+        await login(values({ keys: ["ticketing:role:it-admin", "ticketing:ticket:mystery", "ticketing:ticket:create"] }));
+
+        expect(await keysOf(`${SUB}-a`)).toEqual(["ticketing:ticket:create"]);
+    });
+
+    test("AB5: an older login does not replace the keys of a newer login", async () => {
+        await login(values({ keys: ["ticketing:ticket:assign"], started_at: new Date("2026-12-10T08:00:00.000Z") }));
+
+        await login(values({ keys: ["ticketing:ticket:work"], started_at: new Date("2026-12-01T08:00:00.000Z") }));
+
+        expect(await keysOf(`${SUB}-a`)).toEqual(["ticketing:ticket:assign"]);
+    });
+
+    test("parallel logins of one sub leave one consistent key set and no error", async () => {
+        const results = await Promise.allSettled([
+            login(values({ keys: ["ticketing:ticket:work"] })),
+            login(values({ keys: ["ticketing:ticket:work"] })),
+            login(values({ keys: ["ticketing:ticket:work"] })),
+        ]);
+
+        expect(results.map((result) => result.status)).toEqual(["fulfilled", "fulfilled", "fulfilled"]);
+        expect(await keysOf(`${SUB}-a`)).toEqual(["ticketing:ticket:work"]);
     });
 
     test("AC12: three persons in two divisions make two departments", async () => {
@@ -95,16 +130,12 @@ describe("recordLogin", () => {
         expect((await findPerson(`${SUB}-a`))?.department_id).toBeNull();
     });
 
-    test("AC22: an is_system account without a key gets one row with three false flags", async () => {
-        await login(values({
-            sub: `${SUB}-z`, is_system: true, holds_requester_key: false, holds_it_staff_key: false, holds_it_admin_key: false,
-        }));
+    test("AC22: an is_system account without a key gets one row and no key rows", async () => {
+        await login(values({ sub: `${SUB}-z`, is_system: true, keys: [] }));
 
         expect(await prisma.person.count({ where: { sub: `${SUB}-z` } })).toBe(1);
-        expect(await findPerson(`${SUB}-z`)).toMatchObject({
-            is_system: true, holds_requester_key: false, holds_it_staff_key: false, holds_it_admin_key: false,
-        });
-        expect(await prisma.person.count({ where: { sub: `${SUB}-z`, holds_it_staff_key: true } })).toBe(0);
+        expect(await findPerson(`${SUB}-z`)).toMatchObject({ is_system: true });
+        expect(await keysOf(`${SUB}-z`)).toEqual([]);
     });
 
     test("AB4: two parallel first logins of one sub make one row and no error", async () => {

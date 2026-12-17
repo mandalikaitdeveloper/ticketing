@@ -3,7 +3,7 @@ import { bodyLimit } from "hono/body-limit";
 import { PayloadTooLargeError } from "../../../../lib/errors.js";
 import { PERMISSIONS } from "../../../../lib/permissions.js";
 import { validate } from "../../../../lib/validator.js";
-import { requireAnyPerm } from "../../../../middleware/permission.js";
+import { requirePerm } from "../../../../middleware/permission.js";
 import type { RequestUser } from "../../../../types/index.js";
 import { listHandler, readHandler, seenHandler } from "./notification.controller.js";
 import { ParamNotificationSchema, QueryNotificationListSchema, RequestNotificationSeenSchema } from "./notification.schema.js";
@@ -19,17 +19,17 @@ const limitSeenBody = bodyLimit({
     },
 });
 
-// The notification gate (api.md → Gate): every role uses the bell, so no requireRole. The service scopes each read and write
-// by the person of the session. Each registration names requireAnyPerm itself (BSEC001).
+// The notification gate (api.md → Guard per route): `notification:read`. The service scopes each read and write
+// by the person of the session (own rows only). Each registration names requirePerm itself (BSEC001).
 notificationRoute.get(
     "/",
-    requireAnyPerm(PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff, PERMISSIONS.ticketing.roleItAdmin),
+    requirePerm(PERMISSIONS.ticketing.notificationRead),
     validate("query", QueryNotificationListSchema),
     listHandler,
 );
 notificationRoute.post(
     "/seen",
-    requireAnyPerm(PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff, PERMISSIONS.ticketing.roleItAdmin),
+    requirePerm(PERMISSIONS.ticketing.notificationRead),
     limitSeenBody,
     validate("json", RequestNotificationSeenSchema),
     seenHandler,
@@ -37,7 +37,7 @@ notificationRoute.post(
 // No body schema: the read route reads no body, so a body is ignored.
 notificationRoute.post(
     "/:id/read",
-    requireAnyPerm(PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff, PERMISSIONS.ticketing.roleItAdmin),
+    requirePerm(PERMISSIONS.ticketing.notificationRead),
     validate("param", ParamNotificationSchema),
     readHandler,
 );

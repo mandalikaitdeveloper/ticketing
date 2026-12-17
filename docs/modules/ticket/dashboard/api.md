@@ -6,11 +6,11 @@ Base path: `/api/app/tickets/dashboard`. Boundary names are `snake_case` and dat
 
 ## Gate
 
-S12 adds no permission key (S1 BR11). Every S12 endpoint runs the IT Admin gate of S5 (`docs/modules/ticket/assignment/api.md` → Gates) without `bodyLimit`, because a GET has no body:
+Every S12 endpoint runs one key guard, without `bodyLimit`, because a GET has no body (status: implemented, rbac 2026-12-17):
 
-`authenticate`, `requirePerm(ticketing:role:it-admin)`, `requireRole("it_admin")`, `validate("query", QueryTicketDashboardSchema)`, then the service.
+`authenticate`, `requirePerm(dashboard:read)`, `validate("query", QueryTicketDashboardSchema)`, then the service.
 
-An `is_system` account without a role key passes, because its derived role is IT Admin (S1 BR14). The role check runs before any read (AB1).
+An `is_system` account passes, because `dashboard:read` is not an actor key (rbac BR8). A missing key answers 403 before any read (AB1). History: the gate was `requirePerm(ticketing:role:it-admin)` plus `requireRole("it_admin")`; replaced by `dashboard:read` (rbac, 2026-12-17).
 
 ## Endpoints
 
@@ -45,13 +45,13 @@ Why one endpoint for each card and not one `GET /dashboard` as FRM-IT-03 §XIV n
 | Endpoint | Order | Rows |
 |---|---|---|
 | `late` | `target_at` ascending, then `number` ascending (BR4) | at most 5; `count` is the total |
-| `workload` | `open_count` descending, then `late_count` descending, then `name` ascending, then `id` ascending (BR7, A2; the `id` makes the order stable) | all rows. The bound is the IT team: every person with `holds_it_staff_key`, plus each other assignee of an open ticket (README A7) |
+| `workload` | `open_count` descending, then `late_count` descending, then `name` ascending, then `id` ascending (BR7, A2; the `id` makes the order stable) | all rows. The bound is the IT team: every holder of `ticket:work` (table `person_permissions`; replaced `holds_it_staff_key`, rbac 2026-12-17), plus each other assignee of an open ticket (README A7) |
 
 No `sortBy` and no paging (D05 has no dynamic sort; D10 does not apply to a fixed-size answer).
 
 ## Error codes
 
-S12 adds no code. 401 (no session), 403 `FORBIDDEN` (not the role IT Admin), 422 `VALIDATION_ERROR` (any query parameter), and 429 (global limiter). No 404 exists: the endpoints read no single object.
+S12 adds no code. 401 (no session), 403 `FORBIDDEN` (no `dashboard:read`), 422 `VALIDATION_ERROR` (any query parameter), and 429 (global limiter). No 404 exists: the endpoints read no single object.
 
 ## Rate limit
 

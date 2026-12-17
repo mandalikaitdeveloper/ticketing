@@ -10,9 +10,9 @@ S9 adds no permission key (S1 BR11).
 
 | Gate | Chain, in this order | Used by |
 |---|---|---|
-| Notification gate | `authenticate`, `requireAnyPerm(ticketing:role:requester, ticketing:role:it-staff, ticketing:role:it-admin)`, `bodyLimit` (the seen route), `validate(...)`, then the service. The service finds the person row by the session `sub` (403 when none exists) and scopes every read and write by `recipient_id` | every endpoint below |
+| Notification gate | `authenticate`, `requirePerm(notification:read)`, `bodyLimit` (the seen route), `validate(...)`, then the service. The service finds the person row by the session `sub` (403 when none exists) and scopes every read and write by `recipient_id` | every endpoint below |
 
-No `requireRole`: every role uses the bell (BR10). An `is_system` account passes `requireAnyPerm` and has a person row (S5 Q4b). A person with no role key and no `is_system` gets 403 (AB2).
+Status: implemented (rbac, 2026-12-17). All three presets hold `notification:read`, so every person with a Jabatan uses the bell (BR10). An `is_system` account passes (non-actor key) and has a person row (S5 Q4b). A person without `notification:read` and without `is_system` gets 403 before any row read (AB2). History: the gate was `requireAnyPerm` of the three `ticketing:role:*` keys; replaced by `notification:read`.
 
 ## Endpoints
 

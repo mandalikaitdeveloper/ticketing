@@ -9,7 +9,7 @@ import {
 } from "../../../modules/application/ticket/work/jobs/ticket-waiting.queue.js";
 import { runTicketWaiting } from "../../../modules/application/ticket/work/jobs/ticket-waiting.service.js";
 import { processTicketWaitingJob } from "../../../modules/application/ticket/work/jobs/ticket-waiting.worker.js";
-import { lockWaiters, raceOnHeldLock, seedCategory, insertTicket, waitUntil } from "../ticket.fixture.js";
+import { ADMIN_SESSION, lockWaiters, raceOnHeldLock, seedCategory, insertTicket, waitUntil } from "../ticket.fixture.js";
 import {
     cleanupNotifications, clearTicketsOnly, createNotificationWorld, recipientsOf, type NotificationWorld,
 } from "../notification/notification.fixture.js";
@@ -247,7 +247,7 @@ describe("drops (AC8, AC9, BR5 to BR8, BR19)", () => {
         const ticket = await waiting(15, { version: 3 });
         await runTicketWaiting(wib("2027-01-18T10:05:00"));
 
-        const error = await changeTicketPriority(world.a1.sub, ticket.number, { priority: "low", version: 3 }, wib("2027-01-18T10:06:00"))
+        const error = await changeTicketPriority(world.a1.sub, ticket.number, { priority: "low", version: 3 }, ADMIN_SESSION, wib("2027-01-18T10:06:00"))
             .then(() => null, (caught: unknown) => caught);
 
         expect(error).toMatchObject({ statusCode: 409, code: "STALE_VERSION" });

@@ -2,9 +2,11 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { TICKET_STATUS } from "@ticketing/shared/enums";
 import prisma from "../../config/prisma.js";
 import { ResponseTicketSchema, type ParsedTicketRejectDTO } from "../../modules/application/ticket/ticket.schema.js";
-import { cancelTicket, editTicket, getTicket, listTickets, rejectTicket } from "../../modules/application/ticket/ticket.service.js";
+import { cancelTicket, editTicket, getTicket, listTickets, rejectTicket as rejectTicketAs } from "../../modules/application/ticket/ticket.service.js";
+import type { SessionActor } from "../../modules/application/ticket/ticket.utils.js";
 import {
-    cleanupTickets, createPerson, insertTicket, raceOnHeldLock, seedCategory, staffKeys, withFailingChangeInsert, type TestPerson,
+    ADMIN_SESSION, cleanupTickets, createPerson, insertTicket, raceOnHeldLock, REQUESTER_SESSION, seedCategory, sessionOf, staffKeys, withFailingChangeInsert,
+    type TestPerson,
 } from "./ticket.fixture.js";
 
 // Fixture prefix `trj-`: cleanup deletes only these rows.
@@ -16,6 +18,9 @@ let rina: TestPerson;
 let staff: TestPerson;
 let category: Awaited<ReturnType<typeof seedCategory>>;
 
+/** The call of the tests: the IT Admin session unless a test names another session. */
+const rejectTicket = (sub: string, number: number, input: ParsedTicketRejectDTO, session: SessionActor = ADMIN_SESSION) =>
+    rejectTicketAs(sub, number, input, session);
 const body = (overrides: Partial<ParsedTicketRejectDTO> = {}): ParsedTicketRejectDTO => ({ reason: "Di luar lingkup layanan IT", version: 1, ...overrides });
 const stored = (number: number) => prisma.ticket.findUniqueOrThrow({ where: { number } });
 const history = (number: number) => prisma.ticketChange.findMany({ where: { ticket_number: number }, orderBy: { version: "asc" } });
@@ -47,7 +52,7 @@ describe("rejectTicket: the write", () => {
             version: 2, actor_id: admin.person.id,
             before: { status: "new" }, after: { status: "rejected", reason: "Di luar lingkup layanan IT" },
         });
-        expect((await getTicket(rina.sub, ticket.number)).reject_reason).toBe("Di luar lingkup layanan IT");
+        expect((await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).reject_reason).toBe("Di luar lingkup layanan IT");
     });
 
     test("AC31 and A9: an assigned new ticket is rejected and keeps its assignee, priority, and target", async () => {
@@ -66,14 +71,14 @@ describe("rejectTicket: the write", () => {
         await rejectTicket(admin.sub, ticket.number, body({ reason: "<script>alert(1)</script>" }));
 
         expect((await history(ticket.number)).at(-1)?.after).toEqual({ status: "rejected", reason: "<script>alert(1)</script>" });
-        expect((await getTicket(rina.sub, ticket.number)).reject_reason).toBe("<script>alert(1)</script>");
+        expect((await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).reject_reason).toBe("<script>alert(1)</script>");
     });
 
     test("AC69: Z (an is_system account with a person row) rejects, and the history names Z as the actor", async () => {
         const z = await createPerson(PREFIX, "z", { name: "Z", isSystem: true, keys: {} });
         const ticket = await insertTicket(rina, category);
 
-        await rejectTicket(z.sub, ticket.number, body());
+        await rejectTicket(z.sub, ticket.number, body(), sessionOf([], true));
 
         expect((await history(ticket.number)).at(-1)).toMatchObject({ type: "rejected", actor_id: z.person.id });
     });
@@ -101,9 +106,9 @@ describe("rejectTicket: the validator (AC33, AB7)", () => {
         await rejectTicket(admin.sub, ticket.number, body());
 
         await expect(rejectTicket(admin.sub, ticket.number, body({ version: 2 }))).rejects.toMatchObject({ statusCode: 409, code: "INVALID_STATUS_TRANSITION" });
-        await expect(editTicket(rina.sub, ticket.number, { title: "Edited", type: "incident", category_id: category.id, description: "Fixture description", version: 2 }))
+        await expect(editTicket(rina.sub, ticket.number, { title: "Edited", type: "incident", category_id: category.id, description: "Fixture description", version: 2 }, REQUESTER_SESSION))
             .rejects.toMatchObject({ statusCode: 409, code: "INVALID_STATUS_TRANSITION" });
-        await expect(cancelTicket(rina.sub, ticket.number, { version: 2 })).rejects.toMatchObject({ statusCode: 409, code: "INVALID_STATUS_TRANSITION" });
+        await expect(cancelTicket(rina.sub, ticket.number, { version: 2 }, REQUESTER_SESSION)).rejects.toMatchObject({ statusCode: 409, code: "INVALID_STATUS_TRANSITION" });
 
         const list = await listTickets(rina.sub, { page: 1, take: 20 });
         expect(list.items.map((item) => [item.number, item.status])).toEqual([[ticket.number, "rejected"]]);
@@ -112,10 +117,10 @@ describe("rejectTicket: the validator (AC33, AB7)", () => {
     test("AC67: an assigned ticket has no Requester cancel, the reject works, and the Requester reads the reason", async () => {
         const ticket = await insertTicket(rina, category, { assignee_id: staff.person.id, version: 2 });
 
-        await expect(cancelTicket(rina.sub, ticket.number, { version: 2 })).rejects.toMatchObject({ statusCode: 409, code: "INVALID_STATUS_TRANSITION" });
+        await expect(cancelTicket(rina.sub, ticket.number, { version: 2 }, REQUESTER_SESSION)).rejects.toMatchObject({ statusCode: 409, code: "INVALID_STATUS_TRANSITION" });
         await rejectTicket(admin.sub, ticket.number, body({ version: 2, reason: "Duplikat tiket" }));
 
-        expect(await getTicket(rina.sub, ticket.number)).toMatchObject({ status: "rejected", reject_reason: "Duplikat tiket" });
+        expect(await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).toMatchObject({ status: "rejected", reject_reason: "Duplikat tiket" });
     });
 
     test("AB4: a stale version gives 409 STALE_VERSION and wins over a wrong status", async () => {

@@ -6,9 +6,14 @@ import {
     type QueryTicketChangeDTO, type QueryTicketDTO,
 } from "../../modules/application/ticket/ticket.schema.js";
 import { getTicket, listCategories, listTicketChanges, listTickets } from "../../modules/application/ticket/ticket.service.js";
+import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
 import {
-    cleanupTickets, createCategory, createPerson, insertAttachment, insertChange, insertReply, insertTicket, seedCategory, type TestPerson,
+    ADMIN_SESSION, cleanupTickets, createCategory, createPerson, insertAttachment, insertChange, insertReply, insertTicket, presetKeys,
+    REQUESTER_SESSION, seedCategory, sessionOf, STAFF_SESSION, type TestPerson,
 } from "./ticket.fixture.js";
+
+/** An IT Admin who also holds the work key (the ERP admin adds it to a person who also works tickets). */
+const ADMIN_WORKER_SESSION = sessionOf(presetKeys({ it_admin: true }, [PERMISSIONS.ticketing.ticketWork]));
 
 // Fixture prefix `trs-`: cleanup deletes only these rows. Explicit ticket numbers start at 880000 to stay away from the sequence.
 const PREFIX = "trs-";
@@ -139,7 +144,7 @@ describe("getTicket", () => {
     test("AC13, AC16, AC17: own ticket in the shared schema, priority and target null, department as copied", async () => {
         const ticket = await insertTicket(rina, category, { title: "Detail" });
 
-        const result = await getTicket(rina.sub, ticket.number);
+        const result = await getTicket(rina.sub, ticket.number, REQUESTER_SESSION);
 
         expect(ResponseTicketSchema.safeParse(result).success).toBe(true);
         expect(result).toMatchObject({
@@ -151,7 +156,7 @@ describe("getTicket", () => {
     test("the detail never names idempotency_key, request_hash, requester_id, or the sub (H04)", async () => {
         const ticket = await insertTicket(rina, category);
 
-        const text = JSON.stringify(await getTicket(rina.sub, ticket.number));
+        const text = JSON.stringify(await getTicket(rina.sub, ticket.number, REQUESTER_SESSION));
 
         for (const secret of ["idempotency_key", "request_hash", "requester_id", "sub", rina.sub]) expect(text).not.toContain(secret);
     });
@@ -161,7 +166,7 @@ describe("getTicket", () => {
         await insertAttachment(ticket, { position: 2, kind: "pdf", name: "scan.pdf", size: 2048 });
         await insertAttachment(ticket, { position: 1, kind: "png", name: "foto.png", size: 1024 });
 
-        const result = await getTicket(rina.sub, ticket.number);
+        const result = await getTicket(rina.sub, ticket.number, REQUESTER_SESSION);
 
         expect(ResponseTicketSchema.safeParse(result).success).toBe(true);
         expect(result.attachments.map((item) => [item.kind, item.original_name, item.size_bytes, item.deleted_at])).toEqual([
@@ -179,7 +184,7 @@ describe("getTicket", () => {
         await insertAttachment(ticket, { replyId: reply.id, name: "reply.png" });
         await insertAttachment(ticket, { name: "own.png" });
 
-        const result = await getTicket(rina.sub, ticket.number);
+        const result = await getTicket(rina.sub, ticket.number, REQUESTER_SESSION);
 
         expect(result.attachments.map((item) => item.original_name)).toEqual(["own.png"]);
     });
@@ -188,7 +193,7 @@ describe("getTicket", () => {
         const ticket = await insertTicket(rina, category);
         await insertAttachment(ticket, { deleted: true });
 
-        const [item] = (await getTicket(rina.sub, ticket.number)).attachments;
+        const [item] = (await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).attachments;
 
         expect(item).toMatchObject({ original_name: null, kind: "png" });
         expect(item?.deleted_at).toBeInstanceOf(Date);
@@ -202,7 +207,7 @@ describe("getTicket", () => {
     ] as const)("allowed_actions of a %s ticket follows the validator (T11)", async (status, expected) => {
         const ticket = await insertTicket(rina, category, { status, version: 2 });
 
-        expect((await getTicket(rina.sub, ticket.number)).allowed_actions).toEqual([...expected]);
+        expect((await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).allowed_actions).toEqual([...expected]);
     });
 
     test.each([
@@ -213,7 +218,7 @@ describe("getTicket", () => {
         await insertAttachment(ticket, { position: 1 });
         await insertAttachment(ticket, { position: 2, deleted: true });
 
-        const [live, gone] = (await getTicket(rina.sub, ticket.number)).attachments;
+        const [live, gone] = (await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).attachments;
 
         expect(live?.removable).toBe(expected);
         expect(gone?.removable).toBe(false);
@@ -222,20 +227,20 @@ describe("getTicket", () => {
     test("a ticket with no file gives an empty list", async () => {
         const ticket = await insertTicket(rina, category);
 
-        expect((await getTicket(rina.sub, ticket.number)).attachments).toEqual([]);
+        expect((await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).attachments).toEqual([]);
     });
 
     test("AC34: allowed_actions is empty for a cancelled ticket", async () => {
         const ticket = await insertTicket(rina, category, { status: "cancelled", version: 2 });
 
-        expect((await getTicket(rina.sub, ticket.number)).allowed_actions).toEqual([]);
+        expect((await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).allowed_actions).toEqual([]);
     });
 
     test("AC22, AB2, AB10: another person's number and a missing number give the same 404", async () => {
         const theirs = await insertTicket(dani, category);
 
-        const foreign = await getTicket(rina.sub, theirs.number).catch((error: unknown) => error);
-        const missing = await getTicket(rina.sub, BASE_NUMBER + 999).catch((error: unknown) => error);
+        const foreign = await getTicket(rina.sub, theirs.number, REQUESTER_SESSION).catch((error: unknown) => error);
+        const missing = await getTicket(rina.sub, BASE_NUMBER + 999, REQUESTER_SESSION).catch((error: unknown) => error);
 
         expect(foreign).toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
         expect(missing).toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
@@ -245,7 +250,7 @@ describe("getTicket", () => {
     test("AC45: a session sub with no person row gives 403", async () => {
         const ticket = await insertTicket(rina, category);
 
-        await expect(getTicket(`${PREFIX}nobody`, ticket.number)).rejects.toMatchObject({ statusCode: 403 });
+        await expect(getTicket(`${PREFIX}nobody`, ticket.number, REQUESTER_SESSION)).rejects.toMatchObject({ statusCode: 403 });
     });
 });
 
@@ -262,7 +267,7 @@ describe("listTicketChanges", () => {
         const ticket = await insertTicket(rina, category);
         await addEdits(ticket.number, rina.person.id, 2);
 
-        const result = await listTicketChanges(rina.sub, ticket.number, changeQuery());
+        const result = await listTicketChanges(rina.sub, ticket.number, changeQuery(), REQUESTER_SESSION);
 
         expect(ResponseTicketChangeListSchema.safeParse(result).success).toBe(true);
         expect(result.items.map((item) => [item.type, item.version])).toEqual([["created", 1], ["edited", 2], ["edited", 3]]);
@@ -275,7 +280,7 @@ describe("listTicketChanges", () => {
         const ticket = await insertTicket(rina, category);
         await addEdits(ticket.number, rina.person.id, 4);
 
-        const second = await listTicketChanges(rina.sub, ticket.number, changeQuery({ page: 2, take: 2 }));
+        const second = await listTicketChanges(rina.sub, ticket.number, changeQuery({ page: 2, take: 2 }), REQUESTER_SESSION);
 
         expect(second.items.map((item) => item.version)).toEqual([3, 4]);
         expect(second).toMatchObject({ total: 5, page: 2, take: 2 });
@@ -285,20 +290,20 @@ describe("listTicketChanges", () => {
         const ticket = await insertTicket(rina, category);
         await prisma.person.update({ where: { id: rina.person.id }, data: { name: "Rina Baru" } });
 
-        expect((await listTicketChanges(rina.sub, ticket.number, changeQuery())).items[0]!.actor).toEqual({ name: "Rina Baru" });
+        expect((await listTicketChanges(rina.sub, ticket.number, changeQuery(), REQUESTER_SESSION)).items[0]!.actor).toEqual({ name: "Rina Baru" });
     });
 
     test("AC22, AB2: the history of another person's ticket and of a missing ticket gives 404", async () => {
         const theirs = await insertTicket(dani, category);
 
-        await expect(listTicketChanges(rina.sub, theirs.number, changeQuery())).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
-        await expect(listTicketChanges(rina.sub, BASE_NUMBER + 999, changeQuery())).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+        await expect(listTicketChanges(rina.sub, theirs.number, changeQuery(), REQUESTER_SESSION)).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+        await expect(listTicketChanges(rina.sub, BASE_NUMBER + 999, changeQuery(), REQUESTER_SESSION)).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
     });
 
     test("AC45: a session sub with no person row gives 403", async () => {
         const ticket = await insertTicket(rina, category);
 
-        await expect(listTicketChanges(`${PREFIX}nobody`, ticket.number, changeQuery())).rejects.toMatchObject({ statusCode: 403 });
+        await expect(listTicketChanges(`${PREFIX}nobody`, ticket.number, changeQuery(), REQUESTER_SESSION)).rejects.toMatchObject({ statusCode: 403 });
     });
 });
 
@@ -336,7 +341,7 @@ describe("getTicket: assignee and reject_reason (S5 T7)", () => {
         const ticket = await insertTicket(rina, category, { assignee_id: staff.person.id });
         await prisma.person.update({ where: { id: staff.person.id }, data: { name: "Rina Renamed" } });
 
-        const detail = await getTicket(rina.sub, ticket.number);
+        const detail = await getTicket(rina.sub, ticket.number, REQUESTER_SESSION);
 
         expect(ResponseTicketSchema.safeParse(detail).success).toBe(true);
         expect(detail.assignee).toEqual({ id: staff.person.id, name: "Rina Renamed" });
@@ -347,7 +352,7 @@ describe("getTicket: assignee and reject_reason (S5 T7)", () => {
     test("AC14: a ticket with no assignee gives assignee, priority, target, and reject_reason as null", async () => {
         const ticket = await insertTicket(rina, category);
 
-        const detail = await getTicket(rina.sub, ticket.number);
+        const detail = await getTicket(rina.sub, ticket.number, REQUESTER_SESSION);
 
         expect([detail.assignee, detail.priority, detail.target_at, detail.reject_reason]).toEqual([null, null, null, null]);
     });
@@ -357,7 +362,7 @@ describe("getTicket: assignee and reject_reason (S5 T7)", () => {
         const ticket = await insertTicket(rina, category, { status: "rejected", version: 2 });
         await insertChange(ticket.number, admin, "rejected", 2, { status: "new" }, { status: "rejected", reason: "Di luar lingkup\nlayanan IT" });
 
-        const detail = await getTicket(rina.sub, ticket.number);
+        const detail = await getTicket(rina.sub, ticket.number, REQUESTER_SESSION);
 
         expect(detail.status).toBe("rejected");
         expect(detail.reject_reason).toBe("Di luar lingkup\nlayanan IT");
@@ -368,7 +373,7 @@ describe("getTicket: assignee and reject_reason (S5 T7)", () => {
         const ticket = await insertTicket(rina, category, { status: "new", version: 2 });
         await insertChange(ticket.number, admin, "rejected", 2, { status: "new" }, { status: "rejected", reason: "stale row" });
 
-        expect((await getTicket(rina.sub, ticket.number)).reject_reason).toBeNull();
+        expect((await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).reject_reason).toBeNull();
     });
 
     test("AC63: a reason with a script tag returns as typed", async () => {
@@ -376,7 +381,7 @@ describe("getTicket: assignee and reject_reason (S5 T7)", () => {
         const ticket = await insertTicket(rina, category, { status: "rejected", version: 2 });
         await insertChange(ticket.number, admin, "rejected", 2, { status: "new" }, { status: "rejected", reason: "<script>alert(1)</script>" });
 
-        expect((await getTicket(rina.sub, ticket.number)).reject_reason).toBe("<script>alert(1)</script>");
+        expect((await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).reject_reason).toBe("<script>alert(1)</script>");
     });
 
     test("the fixture refuses a priority or a target without an assignee (tickets_assignment_complete)", async () => {
@@ -389,7 +394,7 @@ describe("reader scope by role (S5 T13, BR2, AB18)", () => {
         const admin = await createPerson(PREFIX, "admin", { name: "Admin" });
         const ticket = await insertTicket(dani, category, { title: "Dani ticket" });
 
-        const detail = await getTicket(admin.sub, ticket.number, "it_admin");
+        const detail = await getTicket(admin.sub, ticket.number, ADMIN_SESSION);
 
         expect(ResponseTicketSchema.safeParse(detail).success).toBe(true);
         expect(detail).toMatchObject({ title: "Dani ticket", requester: { name: "Dani" }, allowed_actions: ["reply", "assign", "reject", "change_type"] });
@@ -398,17 +403,17 @@ describe("reader scope by role (S5 T13, BR2, AB18)", () => {
     test("AC64: a missing number gives 404 for the IT Admin", async () => {
         const admin = await createPerson(PREFIX, "admin", { name: "Admin" });
 
-        await expect(getTicket(admin.sub, BASE_NUMBER + 999, "it_admin")).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+        await expect(getTicket(admin.sub, BASE_NUMBER + 999, ADMIN_SESSION)).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
     });
 
     test("AB18: a Requester reads another person's ticket and history as 404; the IT Admin gets 200", async () => {
         const admin = await createPerson(PREFIX, "admin", { name: "Admin" });
         const theirs = await insertTicket(dani, category);
 
-        await expect(getTicket(rina.sub, theirs.number, "requester")).rejects.toMatchObject({ statusCode: 404 });
-        await expect(listTicketChanges(rina.sub, theirs.number, changeQuery(), "requester")).rejects.toMatchObject({ statusCode: 404 });
-        expect((await getTicket(admin.sub, theirs.number, "it_admin")).number).toBe(theirs.number);
-        expect((await listTicketChanges(admin.sub, theirs.number, changeQuery(), "it_admin")).total).toBe(1);
+        await expect(getTicket(rina.sub, theirs.number, REQUESTER_SESSION)).rejects.toMatchObject({ statusCode: 404 });
+        await expect(listTicketChanges(rina.sub, theirs.number, changeQuery(), REQUESTER_SESSION)).rejects.toMatchObject({ statusCode: 404 });
+        expect((await getTicket(admin.sub, theirs.number, ADMIN_SESSION)).number).toBe(theirs.number);
+        expect((await listTicketChanges(admin.sub, theirs.number, changeQuery(), ADMIN_SESSION)).total).toBe(1);
     });
 
     test("allowed_actions differs by viewer on one assigned new ticket", async () => {
@@ -417,15 +422,15 @@ describe("reader scope by role (S5 T13, BR2, AB18)", () => {
         const ticket = await insertTicket(rina, category, { assignee_id: staff.person.id, version: 2 });
 
         // BR17 ends edit and cancel with the assignment. The S3 rows reply and remove stay for the Requester.
-        expect((await getTicket(rina.sub, ticket.number, "requester")).allowed_actions).toEqual(["reply", "remove"]);
-        expect((await getTicket(admin.sub, ticket.number, "it_admin")).allowed_actions)
+        expect((await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).allowed_actions).toEqual(["reply", "remove"]);
+        expect((await getTicket(admin.sub, ticket.number, ADMIN_SESSION)).allowed_actions)
             .toEqual(["reply", "reject", "reassign", "change_priority", "change_target"]);
     });
 
-    test("the role defaults to the Requester scope, the least privilege", async () => {
-        const theirs = await insertTicket(dani, category);
+    test("a session with no key reads no ticket, the least privilege (no role default exists)", async () => {
+        const own = await insertTicket(rina, category);
 
-        await expect(getTicket(rina.sub, theirs.number)).rejects.toMatchObject({ statusCode: 404 });
+        await expect(getTicket(rina.sub, own.number, sessionOf([]))).rejects.toMatchObject({ statusCode: 404 });
     });
 });
 
@@ -434,31 +439,31 @@ describe("detail and history scope: the shared predicate (S11 T8)", () => {
     test("a Requester reads the own ticket (200) and the own history", async () => {
         const own = await insertTicket(rina, category, { title: "Own" });
 
-        expect((await getTicket(rina.sub, own.number, "requester")).title).toBe("Own");
-        expect((await listTicketChanges(rina.sub, own.number, changeQuery(), "requester")).total).toBe(1);
+        expect((await getTicket(rina.sub, own.number, REQUESTER_SESSION)).title).toBe("Own");
+        expect((await listTicketChanges(rina.sub, own.number, changeQuery(), REQUESTER_SESSION)).total).toBe(1);
     });
 
     test("a Requester gets 404 on the detail and on the history of another person's ticket", async () => {
         const theirs = await insertTicket(dani, category);
 
-        await expect(getTicket(rina.sub, theirs.number, "requester")).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
-        await expect(listTicketChanges(rina.sub, theirs.number, changeQuery(), "requester")).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+        await expect(getTicket(rina.sub, theirs.number, REQUESTER_SESSION)).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+        await expect(listTicketChanges(rina.sub, theirs.number, changeQuery(), REQUESTER_SESSION)).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
     });
 
     test("the IT Admin reads any ticket and history (200)", async () => {
         const admin = await createPerson(PREFIX, "admin", { name: "Admin" });
         const theirs = await insertTicket(dani, category);
 
-        expect((await getTicket(admin.sub, theirs.number, "it_admin")).number).toBe(theirs.number);
-        expect((await listTicketChanges(admin.sub, theirs.number, changeQuery(), "it_admin")).total).toBe(1);
+        expect((await getTicket(admin.sub, theirs.number, ADMIN_SESSION)).number).toBe(theirs.number);
+        expect((await listTicketChanges(admin.sub, theirs.number, changeQuery(), ADMIN_SESSION)).total).toBe(1);
     });
 
     test("the IT Staff reads a ticket assigned to that person (200)", async () => {
         const staff = await createPerson(PREFIX, "staff", { name: "Staff" });
         const assigned = await insertTicket(dani, category, { assignee_id: staff.person.id, version: 2 });
 
-        expect((await getTicket(staff.sub, assigned.number, "it_staff")).number).toBe(assigned.number);
-        expect((await listTicketChanges(staff.sub, assigned.number, changeQuery(), "it_staff")).total).toBe(1);
+        expect((await getTicket(staff.sub, assigned.number, STAFF_SESSION)).number).toBe(assigned.number);
+        expect((await listTicketChanges(staff.sub, assigned.number, changeQuery(), STAFF_SESSION)).total).toBe(1);
     });
 
     test("the IT Staff gets 404 on a ticket that is unassigned or assigned to another person", async () => {
@@ -468,8 +473,8 @@ describe("detail and history scope: the shared predicate (S11 T8)", () => {
         const foreign = await insertTicket(dani, category, { assignee_id: other.person.id, version: 2 });
 
         for (const ticket of [unassigned, foreign]) {
-            await expect(getTicket(staff.sub, ticket.number, "it_staff")).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
-            await expect(listTicketChanges(staff.sub, ticket.number, changeQuery(), "it_staff")).rejects.toMatchObject({ statusCode: 404 });
+            await expect(getTicket(staff.sub, ticket.number, STAFF_SESSION)).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+            await expect(listTicketChanges(staff.sub, ticket.number, changeQuery(), STAFF_SESSION)).rejects.toMatchObject({ statusCode: 404 });
         }
     });
 });
@@ -487,7 +492,7 @@ describe("listTicketChanges: current names and the S5 rows (S5 T13)", () => {
         await prisma.person.update({ where: { id: admin.person.id }, data: { name: "New Admin" } });
         await prisma.person.update({ where: { id: staff.person.id }, data: { name: "New Staff" } });
 
-        const result = await listTicketChanges(admin.sub, ticket.number, changeQuery(), "it_admin");
+        const result = await listTicketChanges(admin.sub, ticket.number, changeQuery(), ADMIN_SESSION);
 
         const row = rowOf(result.items, "assigned");
         expect(row.actor).toEqual({ name: "New Admin" });
@@ -504,7 +509,7 @@ describe("listTicketChanges: current names and the S5 rows (S5 T13)", () => {
             { assignee: { id: first.person.id, name: "First Old" } }, { assignee: { id: second.person.id, name: "Second Old" } });
         await prisma.person.update({ where: { id: first.person.id }, data: { name: "First New" } });
 
-        const row = rowOf((await listTicketChanges(admin.sub, ticket.number, changeQuery(), "it_admin")).items, "reassigned");
+        const row = rowOf((await listTicketChanges(admin.sub, ticket.number, changeQuery(), ADMIN_SESSION)).items, "reassigned");
 
         expect(row.before).toEqual({ assignee: { id: first.person.id, name: "First New" } });
         expect(row.after).toEqual({ assignee: { id: second.person.id, name: "Second Old" } });
@@ -516,7 +521,7 @@ describe("listTicketChanges: current names and the S5 rows (S5 T13)", () => {
         await insertChange(ticket.number, admin, "reassigned", 2,
             { assignee: { id: crypto.randomUUID(), name: "Gone Person" } }, { assignee: { id: crypto.randomUUID(), name: "Other Gone" } });
 
-        const row = rowOf((await listTicketChanges(admin.sub, ticket.number, changeQuery(), "it_admin")).items, "reassigned");
+        const row = rowOf((await listTicketChanges(admin.sub, ticket.number, changeQuery(), ADMIN_SESSION)).items, "reassigned");
 
         expect(row.before).toMatchObject({ assignee: { name: "Gone Person" } });
         expect(row.after).toMatchObject({ assignee: { name: "Other Gone" } });
@@ -527,7 +532,7 @@ describe("listTicketChanges: current names and the S5 rows (S5 T13)", () => {
         const ticket = await insertTicket(rina, category, { status: "rejected", version: 2 });
         await insertChange(ticket.number, admin, "rejected", 2, { status: "new" }, { status: "rejected", reason: "<script>alert(1)</script>" });
 
-        const row = rowOf((await listTicketChanges(rina.sub, ticket.number, changeQuery(), "requester")).items, "rejected");
+        const row = rowOf((await listTicketChanges(rina.sub, ticket.number, changeQuery(), REQUESTER_SESSION)).items, "rejected");
 
         expect(row.after).toEqual({ status: "rejected", reason: "<script>alert(1)</script>" });
     });
@@ -544,7 +549,7 @@ describe("listTicketChanges: current names and the S5 rows (S5 T13)", () => {
                 return (original as (...a: unknown[]) => unknown).apply(this, args);
             } as never);
             try {
-                await listTicketChanges(admin.sub, ticketNumber, changeQuery(), "it_admin");
+                await listTicketChanges(admin.sub, ticketNumber, changeQuery(), ADMIN_SESSION);
             } finally {
                 spy.mockRestore();
             }
@@ -574,7 +579,7 @@ describe("getTicket: the S6 columns (S6 T7)", () => {
             first_responded_at: firstResponse, resolved_at: resolvedAt, close_allowed_at: closeAllowedAt,
         });
 
-        const result = await getTicket(rina.sub, ticket.number);
+        const result = await getTicket(rina.sub, ticket.number, REQUESTER_SESSION);
 
         expect(ResponseTicketSchema.safeParse(result).success).toBe(true);
         expect(result.first_responded_at).toEqual(firstResponse);
@@ -610,24 +615,24 @@ describe("S6 T12: the reader scope of the IT Staff role (AC7, AC8, AC9, AB1, AB3
     test("AC7, AB1: S1 reads a ticket that is not assigned to S1 as 404 on the detail and the history; the body equals a missing number", async () => {
         const theirs = await insertTicket(rina, category, { assignee_id: s2.person.id });
 
-        await notFound(getTicket(s1.sub, theirs.number, "it_staff"));
-        await notFound(listTicketChanges(s1.sub, theirs.number, changeQuery(), "it_staff"));
-        const foreign = await getTicket(s1.sub, theirs.number, "it_staff").catch((error: Error) => error.message);
-        const missing = await getTicket(s1.sub, 999_999_901, "it_staff").catch((error: Error) => error.message);
+        await notFound(getTicket(s1.sub, theirs.number, STAFF_SESSION));
+        await notFound(listTicketChanges(s1.sub, theirs.number, changeQuery(), STAFF_SESSION));
+        const foreign = await getTicket(s1.sub, theirs.number, STAFF_SESSION).catch((error: Error) => error.message);
+        const missing = await getTicket(s1.sub, 999_999_901, STAFF_SESSION).catch((error: Error) => error.message);
         expect(foreign).toBe(missing);
     });
 
     test("AC7: an unassigned ticket is out of the scope of the IT Staff", async () => {
         const open = await insertTicket(rina, category);
 
-        await notFound(getTicket(s1.sub, open.number, "it_staff"));
+        await notFound(getTicket(s1.sub, open.number, STAFF_SESSION));
     });
 
     test("S1 reads the detail and the history of an own assigned ticket", async () => {
         const mine = await insertTicket(rina, category, { assignee_id: s1.person.id });
 
-        const detail = await getTicket(s1.sub, mine.number, "it_staff");
-        const history = await listTicketChanges(s1.sub, mine.number, changeQuery(), "it_staff");
+        const detail = await getTicket(s1.sub, mine.number, STAFF_SESSION);
+        const history = await listTicketChanges(s1.sub, mine.number, changeQuery(), STAFF_SESSION);
 
         expect(ResponseTicketSchema.safeParse(detail).success).toBe(true);
         expect(detail).toMatchObject({ number: mine.number, requester: { name: "Rina" }, assignee: { name: "S1" } });
@@ -636,35 +641,35 @@ describe("S6 T12: the reader scope of the IT Staff role (AC7, AC8, AC9, AB1, AB3
 
     test("AC8, AB3: after a reassign the old assignee gets 404 and the new one reads the ticket", async () => {
         const ticket = await insertTicket(rina, category, { assignee_id: s1.person.id });
-        expect((await getTicket(s1.sub, ticket.number, "it_staff")).number).toBe(ticket.number);
+        expect((await getTicket(s1.sub, ticket.number, STAFF_SESSION)).number).toBe(ticket.number);
 
         await prisma.ticket.update({ where: { number: ticket.number }, data: { assignee_id: s2.person.id } });
 
-        await notFound(getTicket(s1.sub, ticket.number, "it_staff"));
-        await notFound(listTicketChanges(s1.sub, ticket.number, changeQuery(), "it_staff"));
-        expect((await getTicket(s2.sub, ticket.number, "it_staff")).number).toBe(ticket.number);
+        await notFound(getTicket(s1.sub, ticket.number, STAFF_SESSION));
+        await notFound(listTicketChanges(s1.sub, ticket.number, changeQuery(), STAFF_SESSION));
+        expect((await getTicket(s2.sub, ticket.number, STAFF_SESSION)).number).toBe(ticket.number);
     });
 
-    test("Eka (Requester and IT Staff keys, role IT Staff) reads only assigned tickets: an own request is 404", async () => {
+    test("Eka (a session of the IT Staff preset keys only) reads only assigned tickets: an own request is 404", async () => {
         const own = await insertTicket(eka, category);
         const assigned = await insertTicket(rina, category, { assignee_id: eka.person.id });
 
-        await notFound(getTicket(eka.sub, own.number, "it_staff"));
-        expect((await getTicket(eka.sub, assigned.number, "it_staff")).number).toBe(assigned.number);
+        await notFound(getTicket(eka.sub, own.number, STAFF_SESSION));
+        expect((await getTicket(eka.sub, assigned.number, STAFF_SESSION)).number).toBe(assigned.number);
     });
 
     test("AC9: the IT Admin reads any ticket, assigned or not", async () => {
         const open = await insertTicket(rina, category);
         const assigned = await insertTicket(dani, category, { assignee_id: s1.person.id });
 
-        expect((await getTicket(admin.sub, open.number, "it_admin")).number).toBe(open.number);
-        expect((await getTicket(admin.sub, assigned.number, "it_admin")).number).toBe(assigned.number);
+        expect((await getTicket(admin.sub, open.number, ADMIN_SESSION)).number).toBe(open.number);
+        expect((await getTicket(admin.sub, assigned.number, ADMIN_SESSION)).number).toBe(assigned.number);
     });
 
     test("a Requester still reads only own tickets", async () => {
         const theirs = await insertTicket(dani, category);
 
-        await notFound(getTicket(rina.sub, theirs.number, "requester"));
+        await notFound(getTicket(rina.sub, theirs.number, REQUESTER_SESSION));
     });
 });
 
@@ -687,7 +692,7 @@ describe("S6 T12: the answer fields (AC39, AC59, S6 BR16, BR23)", () => {
         await insertReply(ticket, rina, { senderRole: "requester", kind: "explanation", body: "Masih bermasalah", version: 4 });
         const latest = await insertReply(ticket, s1, { senderRole: "it_staff", kind: "solution", body: "Solusi baru", version: 6 });
 
-        const detail = await getTicket(rina.sub, ticket.number, "requester");
+        const detail = await getTicket(rina.sub, ticket.number, REQUESTER_SESSION);
 
         expect(ResponseTicketSchema.safeParse(detail).success).toBe(true);
         expect(detail.solution).toEqual({ body: "Solusi baru", sender: { name: "S1" }, created_at: latest.created_at });
@@ -700,21 +705,21 @@ describe("S6 T12: the answer fields (AC39, AC59, S6 BR16, BR23)", () => {
         await insertReply(reopened, s1, { senderRole: "it_staff", kind: "solution", body: "Pernah selesai", version: 3 });
         await insertReply(reopened, rina, { senderRole: "requester", kind: "explanation", body: "Belum", version: 4 });
 
-        expect((await getTicket(rina.sub, closed.number, "requester")).solution?.body).toBe("Selesai");
-        expect((await getTicket(rina.sub, reopened.number, "requester")).solution).toBeNull();
+        expect((await getTicket(rina.sub, closed.number, REQUESTER_SESSION)).solution?.body).toBe("Selesai");
+        expect((await getTicket(rina.sub, reopened.number, REQUESTER_SESSION)).solution).toBeNull();
     });
 
     test("AC39: a deleted-looking or missing solution gives null when the ticket has none", async () => {
         const ticket = await insertTicket(rina, category, { status: "resolved", assignee_id: s1.person.id, version: 2 });
 
-        expect((await getTicket(rina.sub, ticket.number, "requester")).solution).toBeNull();
+        expect((await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).solution).toBeNull();
     });
 
     test("AC59: `target_mark` of the detail follows `now`: the target time gives none, one minute later overdue", async () => {
         const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: s1.person.id, target_at: TARGET });
 
-        const onTime = await getTicket(rina.sub, ticket.number, "requester", { now: TARGET });
-        const late = await getTicket(rina.sub, ticket.number, "requester", { now: new Date(TARGET.getTime() + 60_000) });
+        const onTime = await getTicket(rina.sub, ticket.number, REQUESTER_SESSION, { now: TARGET });
+        const late = await getTicket(rina.sub, ticket.number, REQUESTER_SESSION, { now: new Date(TARGET.getTime() + 60_000) });
 
         expect([onTime.target_mark, late.target_mark]).toEqual([null, "overdue"]);
     });
@@ -723,34 +728,34 @@ describe("S6 T12: the answer fields (AC39, AC59, S6 BR16, BR23)", () => {
         const lateOne = await insertTicket(rina, category, { status: "resolved", assignee_id: s1.person.id, target_at: TARGET, resolved_at: new Date(TARGET.getTime() + 60_000), close_allowed_at: new Date(TARGET.getTime() + 7 * 86_400_000) });
         const onTimeOne = await insertTicket(rina, category, { status: "resolved", assignee_id: s1.person.id, target_at: TARGET, resolved_at: TARGET, close_allowed_at: new Date(TARGET.getTime() + 7 * 86_400_000) });
 
-        expect((await getTicket(rina.sub, lateOne.number, "requester")).target_mark).toBe("overdue");
-        expect((await getTicket(rina.sub, onTimeOne.number, "requester")).target_mark).toBe("on_time");
+        expect((await getTicket(rina.sub, lateOne.number, REQUESTER_SESSION)).target_mark).toBe("overdue");
+        expect((await getTicket(rina.sub, onTimeOne.number, REQUESTER_SESSION)).target_mark).toBe("on_time");
     });
 
     test("allowed_actions: the assignee S1 gets reply and start; Rina gets reply and remove; A1, who is not the assignee, gets the admin actions", async () => {
         const ticket = await insertTicket(rina, category, { assignee_id: s1.person.id });
 
-        expect((await getTicket(s1.sub, ticket.number, "it_staff")).allowed_actions).toEqual(["reply", "start"]);
-        expect((await getTicket(rina.sub, ticket.number, "requester")).allowed_actions).toEqual(["reply", "remove"]);
-        expect((await getTicket(a1.sub, ticket.number, "it_admin", { holdsItStaffKey: false })).allowed_actions)
+        expect((await getTicket(s1.sub, ticket.number, STAFF_SESSION)).allowed_actions).toEqual(["reply", "start"]);
+        expect((await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).allowed_actions).toEqual(["reply", "remove"]);
+        expect((await getTicket(a1.sub, ticket.number, ADMIN_SESSION)).allowed_actions)
             .toEqual(["reply", "reject", "reassign", "change_priority", "change_target"]);
     });
 
     test("allowed_actions: A2 (IT Admin and IT Staff key) who is the assignee gets the union; without the key the worker actions are absent", async () => {
         const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: a2.person.id });
 
-        expect((await getTicket(a2.sub, ticket.number, "it_admin", { holdsItStaffKey: true })).allowed_actions)
+        expect((await getTicket(a2.sub, ticket.number, ADMIN_WORKER_SESSION)).allowed_actions)
             .toEqual(["reply", "reassign", "change_priority", "change_target", "request_info", "resolve"]);
-        expect((await getTicket(a2.sub, ticket.number, "it_admin", { holdsItStaffKey: false })).allowed_actions)
+        expect((await getTicket(a2.sub, ticket.number, ADMIN_SESSION)).allowed_actions)
             .toEqual(["reply", "reassign", "change_priority", "change_target"]);
     });
 
     test("allowed_actions: Rina gets reopen for a resolved ticket and the worker and the IT Admin get close", async () => {
         const ticket = await insertTicket(rina, category, { status: "resolved", assignee_id: s1.person.id, version: 3 });
 
-        expect((await getTicket(rina.sub, ticket.number, "requester")).allowed_actions).toEqual(["reopen"]);
-        expect((await getTicket(s1.sub, ticket.number, "it_staff")).allowed_actions).toEqual(["close"]);
-        expect((await getTicket(a1.sub, ticket.number, "it_admin")).allowed_actions).toEqual(["close"]);
+        expect((await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).allowed_actions).toEqual(["reopen"]);
+        expect((await getTicket(s1.sub, ticket.number, STAFF_SESSION)).allowed_actions).toEqual(["close"]);
+        expect((await getTicket(a1.sub, ticket.number, ADMIN_SESSION)).allowed_actions).toEqual(["close"]);
     });
 });
 
@@ -763,8 +768,8 @@ describe("S10 T11: the open flags and the close reason of the detail (AC26, AC27
         const ticket = await insertTicket(rina, category, { status: "waiting_requester", assignee_id: staff.person.id });
         await prisma.ticket.update({ where: { number: ticket.number }, data: { no_response_close_at: CLOSE } });
 
-        expect((await getTicket(rina.sub, ticket.number, "requester", { now: BEFORE })).no_response_close_open).toBe(false);
-        const open = await getTicket(rina.sub, ticket.number, "requester", { now: CLOSE });
+        expect((await getTicket(rina.sub, ticket.number, REQUESTER_SESSION, { now: BEFORE })).no_response_close_open).toBe(false);
+        const open = await getTicket(rina.sub, ticket.number, REQUESTER_SESSION, { now: CLOSE });
         expect(open.no_response_close_open).toBe(true);
         expect(open.close_open).toBe(false);
         expect(open.no_response_close_at).toEqual(CLOSE);
@@ -776,8 +781,8 @@ describe("S10 T11: the open flags and the close reason of the detail (AC26, AC27
             status: "resolved", assignee_id: staff.person.id, resolved_at: new Date("2027-01-11T03:00:00.000Z"), close_allowed_at: CLOSE,
         });
 
-        expect((await getTicket(rina.sub, ticket.number, "requester", { now: BEFORE })).close_open).toBe(false);
-        const open = await getTicket(rina.sub, ticket.number, "requester", { now: CLOSE });
+        expect((await getTicket(rina.sub, ticket.number, REQUESTER_SESSION, { now: BEFORE })).close_open).toBe(false);
+        const open = await getTicket(rina.sub, ticket.number, REQUESTER_SESSION, { now: CLOSE });
         expect(open.close_open).toBe(true);
         expect(open.no_response_close_open).toBe(false);
     });
@@ -787,7 +792,7 @@ describe("S10 T11: the open flags and the close reason of the detail (AC26, AC27
         const ticket = await insertTicket(rina, category, { status: "closed", assignee_id: staff.person.id, version: 3 });
         await insertChange(ticket.number, staff, "closed_no_response", 3, { status: "waiting_requester" }, { status: "closed", reason: "Pemohon tidak menjawab" });
 
-        const result = await getTicket(rina.sub, ticket.number);
+        const result = await getTicket(rina.sub, ticket.number, REQUESTER_SESSION);
 
         expect(ResponseTicketSchema.safeParse(result).success).toBe(true);
         expect(result.close_reason).toBe("Pemohon tidak menjawab");
@@ -800,8 +805,8 @@ describe("S10 T11: the open flags and the close reason of the detail (AC26, AC27
         await insertChange(closed.number, staff, "closed", 3, { status: "resolved" }, { status: "closed" });
         const waiting = await insertTicket(rina, category, { status: "waiting_requester", assignee_id: staff.person.id });
 
-        expect((await getTicket(rina.sub, closed.number)).close_reason).toBeNull();
-        expect((await getTicket(rina.sub, waiting.number)).close_reason).toBeNull();
+        expect((await getTicket(rina.sub, closed.number, REQUESTER_SESSION)).close_reason).toBeNull();
+        expect((await getTicket(rina.sub, waiting.number, REQUESTER_SESSION)).close_reason).toBeNull();
     });
 
     test("`reject_reason` still reads the latest `rejected` row", async () => {
@@ -809,7 +814,7 @@ describe("S10 T11: the open flags and the close reason of the detail (AC26, AC27
         const ticket = await insertTicket(rina, category, { status: "rejected", version: 2 });
         await insertChange(ticket.number, admin, "rejected", 2, { status: "new" }, { status: "rejected", reason: "Bukan tugas IT" });
 
-        const result = await getTicket(rina.sub, ticket.number);
+        const result = await getTicket(rina.sub, ticket.number, REQUESTER_SESSION);
 
         expect(result.reject_reason).toBe("Bukan tugas IT");
         expect(result.close_reason).toBeNull();
@@ -828,7 +833,7 @@ describe("S10 T7: the stored wait moments and the system actor", () => {
             data: { priority_reminder_at: reminder, next_priority_drop_at: drop, no_response_close_at: close },
         });
 
-        const result = await getTicket(rina.sub, ticket.number);
+        const result = await getTicket(rina.sub, ticket.number, REQUESTER_SESSION);
 
         expect(ResponseTicketSchema.safeParse(result).success).toBe(true);
         expect(result.priority_drop_at).toEqual(drop);
@@ -848,7 +853,7 @@ describe("S10 T7: the stored wait moments and the system actor", () => {
             },
         });
 
-        const result = await listTicketChanges(rina.sub, ticket.number, changeQuery());
+        const result = await listTicketChanges(rina.sub, ticket.number, changeQuery(), REQUESTER_SESSION);
 
         expect(ResponseTicketChangeListSchema.safeParse(result).success).toBe(true);
         expect(result.total).toBe(2);

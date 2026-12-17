@@ -138,22 +138,21 @@ model Department {
 
 /// Hand SQL (migration ticket_roles_department): CHECK persons_sub_not_blank,
 /// CHECK persons_name_not_blank.
+/// The registry keys of the last login are rows of person_permissions (migration rbac_person_permissions).
 model Person {
-  id                  String   @id @default(uuid())
-  sub                 String   @unique @db.VarChar(64)
-  email               String   @db.VarChar(100)
-  name                String   @db.VarChar(200)
-  is_system           Boolean
-  department_id       String?
-  position            String?  @db.VarChar(100)
-  holds_requester_key Boolean
-  holds_it_staff_key  Boolean
-  holds_it_admin_key  Boolean
-  last_login_at       DateTime
-  created_at          DateTime @default(now())
-  updated_at          DateTime @updatedAt
+  id            String   @id @default(uuid())
+  sub           String   @unique @db.VarChar(64)
+  email         String   @db.VarChar(100)
+  name          String   @db.VarChar(200)
+  is_system     Boolean
+  department_id String?
+  position      String?  @db.VarChar(100)
+  last_login_at DateTime
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
 
   department             Department?            @relation(fields: [department_id], references: [id], onDelete: Restrict)
+  permissions            PersonPermission[]
   tickets                Ticket[]               @relation("TicketRequester")
   assigned_tickets       Ticket[]               @relation("TicketAssignee")
   changes                TicketChange[]
@@ -165,6 +164,20 @@ model Person {
 
   @@index([department_id])
   @@map("persons")
+}
+
+/// The Ticketing registry keys that a person held at the last login (rbac BR10). A snapshot, not a history:
+/// the login deletes the rows that it no longer lists. Delete strategy: hard, cascade with the person (D11).
+/// Hand SQL (migration rbac_person_permissions): CHECK person_permissions_key_prefix (permission_key LIKE 'ticketing:%').
+model PersonPermission {
+  person_id      String
+  permission_key String @db.VarChar(100)
+
+  person Person @relation(fields: [person_id], references: [id], onDelete: Cascade)
+
+  @@id([person_id, permission_key])
+  @@index([permission_key])
+  @@map("person_permissions")
 }
 
 /// Hand SQL (migration ticket_roles_department): CHECK categories_name_not_blank,
