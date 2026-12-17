@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { DataTable } from "@/components/ui/table/data";
 import { DataTablePagination } from "@/components/ui/table/data-table-pagination";
 import type { DataTableColumnDef } from "@/components/ui/table/table-features";
@@ -40,11 +41,16 @@ function RowActions({ row, onAction }: { row: Row; onAction: OpenAction }) {
     return (
         <>
             <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button ref={trigger} type="button" aria-label={`Pilih aksi ${ticketNumber(row.number)}`} variant="ghost" size="icon">
-                        <Ellipsis aria-hidden="true" />
-                    </Button>
-                </DropdownMenuTrigger>
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <DropdownMenuTrigger asChild>
+                            <Button ref={trigger} type="button" aria-label={`Pilih aksi ${ticketNumber(row.number)}`} variant="ghost" size="icon">
+                                <Ellipsis aria-hidden="true" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                    </TooltipTrigger>
+                    <TooltipContent>{`Pilih aksi ${ticketNumber(row.number)}`}</TooltipContent>
+                </Tooltip>
                 <DropdownMenuContent align="end" onCloseAutoFocus={(event) => {
                     if (routedToDialog.current) event.preventDefault();
                     routedToDialog.current = false;

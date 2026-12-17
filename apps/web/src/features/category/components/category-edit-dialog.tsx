@@ -68,7 +68,7 @@ export function CategoryEditDialog({ category, onOpenChange }: Props) {
                     {form.formState.errors.root?.message && <p role="alert" className="text-[11px] text-destructive">{form.formState.errors.root.message}</p>}
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Batal</Button>
-                        <Button type="submit" disabled={update.isPending}>{update.isPending ? "Menyimpan..." : "Simpan"}</Button>
+                        <Button type="submit" variant="success" disabled={update.isPending}>{update.isPending ? "Menyimpan..." : "Simpan"}</Button>
                     </DialogFooter>
                 </Form>
             </DialogContent>

@@ -86,7 +86,7 @@ export function TicketEditDialog({ ticket, onClose, onCloseAutoFocus }: {
                     {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
                     <DialogFooter>
                         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Batal</Button>
-                        <Button type="submit" disabled={busy || categories.isPending || categories.isError}>
+                        <Button type="submit" variant="success" disabled={busy || categories.isPending || categories.isError}>
                             {busy ? "Menyimpan..." : "Simpan"}
                         </Button>
                     </DialogFooter>

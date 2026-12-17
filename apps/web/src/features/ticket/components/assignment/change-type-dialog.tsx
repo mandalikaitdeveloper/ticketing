@@ -56,7 +56,7 @@ export function ChangeTypeDialog({ ticket, onClose, onCloseAutoFocus, onMissing 
                     {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
                     <DialogFooter>
                         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Batal</Button>
-                        <Button type="submit" disabled={busy || !categories.isSuccess}>{busy ? "Menyimpan..." : "Simpan"}</Button>
+                        <Button type="submit" variant="success" disabled={busy || !categories.isSuccess}>{busy ? "Menyimpan..." : "Simpan"}</Button>
                     </DialogFooter>
                 </Form>
             </DialogContent>
