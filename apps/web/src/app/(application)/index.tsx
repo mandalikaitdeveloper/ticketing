@@ -4,6 +4,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { homeFor } from "@/features/auth/home-page";
 import { useMe } from "@/features/me/use.me";
 import { defaultAssignmentSearch } from "@/features/ticket/ticket.queries";
+import { defaultWorklistSearch } from "@/features/ticket/work/work.queries";
 import { brand } from "@/lib/brand";
 
 export const Route = createFileRoute("/(application)/")({
@@ -20,6 +21,7 @@ function Home() {
     if (!session) return <div role="status" aria-label="Memuat" aria-busy="true"><Skeleton className="h-24 w-full max-w-xl" /></div>;
     const home = homeFor(session.permissions, session.is_system);
     if (home.kind === "assignments") return <Navigate to="/ticket/assignment" search={defaultAssignmentSearch} replace />;
+    if (home.kind === "worklist") return <Navigate to="/ticket/worklist" search={defaultWorklistSearch} replace />;
     if (home.kind === "mine") return <Navigate to="/ticket" replace />;
     return <Dashboard />;
 }

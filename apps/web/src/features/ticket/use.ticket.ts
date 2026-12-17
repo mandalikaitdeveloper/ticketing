@@ -28,7 +28,7 @@ export function useTicketTargetSuggestion(number: number) {
     return (priority: QueryTicketTargetSuggestionDTO["priority"]) => client.query(ticketQueries.targetSuggestion(number, { priority }));
 }
 
-function useTicketMutationFeedback(title = "Tiket Saya") {
+export function useTicketMutationFeedback(title = "Tiket Saya") {
     const client = useQueryClient();
     const notify = useSetAtom(notificationAtom);
     const showError = useSetAtom(errorAtom);

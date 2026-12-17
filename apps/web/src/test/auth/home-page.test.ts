@@ -11,9 +11,8 @@ describe("homeFor", () => {
     expect(home).toEqual({ kind: "assignments", path: "/ticket/assignment" });
   });
 
-  // Antrean saya (S6) has no route on this branch: the kind stays, the path is null until S6 adds the route.
-  it("sends a person with ticket:read-assigned (no read-all) to Antrean saya, which has no route yet", () => {
-    expect(homeFor([K.ticketReadOwn, K.ticketReadAssigned])).toEqual({ kind: "worklist", path: null });
+  it("sends a person with ticket:read-assigned (no read-all) to Antrean saya (AC70)", () => {
+    expect(homeFor([K.ticketReadOwn, K.ticketReadAssigned])).toEqual({ kind: "worklist", path: "/ticket/worklist" });
   });
 
   it("sends a person with only ticket:read-own to Tiket saya", () => {

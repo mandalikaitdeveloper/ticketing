@@ -5,6 +5,7 @@ import {
   Building2,
   Ticket,
   ClipboardList,
+  ListChecks,
   Timer,
   type LucideIcon,
 } from "lucide-react";
@@ -52,6 +53,7 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
     items: [
       { title: "Dashboard", url: "/", icon: Home },
       { title: "Tiket Saya", url: "/ticket", icon: Ticket, perm: PERMISSIONS.ticketing.ticketReadOwn },
+      { title: "Antrean Saya", url: "/ticket/worklist", icon: ListChecks, perm: PERMISSIONS.ticketing.ticketReadAssigned },
       { title: "Penugasan Tiket", url: "/ticket/assignment", icon: ClipboardList, perm: PERMISSIONS.ticketing.ticketReadAll },
     ],
   },

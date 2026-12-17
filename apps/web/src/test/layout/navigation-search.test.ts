@@ -30,6 +30,7 @@ describe("navigation catalog", () => {
         expect(catalog().map(entry => entry.item.url)).toEqual([
             "/",
             "/ticket",
+            "/ticket/worklist",
             "/ticket/assignment",
             "/integration-client",
             "/activity-log",
