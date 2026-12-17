@@ -43,10 +43,14 @@ function DialogContent({
     showCloseButton = true,
     onPointerDownOutside,
     onInteractOutside,
+    onCloseAutoFocus,
     ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
     showCloseButton?: boolean;
 }) {
+    // The element that had focus when the dialog opened (the button that opened it). A dialog that its parent mounts
+    // without a `DialogTrigger` has no trigger for Radix to refocus, so focus would fall to <body> on close.
+    const [opener] = React.useState(() => (typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null)));
     const [showScrollIndicator, setShowScrollIndicator] = React.useState(false);
     const contentRef = React.useRef<HTMLDivElement>(null);
 
@@ -101,6 +105,15 @@ function DialogContent({
                     }
                     onInteractOutside?.(e);
                 }}
+                onCloseAutoFocus={(e) => {
+                    // A caller handler goes first and may take over (it calls preventDefault). Otherwise give focus back to the opener.
+                    onCloseAutoFocus?.(e);
+                    if (e.defaultPrevented) return;
+                    if (opener && opener !== document.body && opener.isConnected) {
+                        e.preventDefault();
+                        opener.focus();
+                    }
+                }}
                 {...props}
             >
                 {children}
@@ -117,7 +130,7 @@ function DialogContent({
                         className="ring-offset-background focus:ring-ring data-[state=open]:bg-accent data-[state=open]:text-muted-foreground absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 cursor-pointer z-50"
                     >
                         <XIcon />
-                        <span className="sr-only">Close</span>
+                        <span className="sr-only">Tutup</span>
                     </DialogPrimitive.Close>
                 )}
             </DialogPrimitive.Content>
