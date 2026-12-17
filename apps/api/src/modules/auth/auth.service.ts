@@ -8,7 +8,6 @@ import {
 } from "../../lib/paseto.js";
 import { UnauthorizedError } from "../../lib/errors.js";
 import { logger } from "../../lib/logger.js";
-import { PERMISSIONS } from "../../lib/permissions.js";
 import { recordLogin } from "../../lib/person-directory.js";
 import { forgetSessions } from "../../lib/session-cache.js";
 import type { DeviceMeta } from "./auth.schema.js";
@@ -78,9 +77,7 @@ export async function startSession(identity: SessionIdentity, device: DeviceMeta
                 is_system: identity.is_system,
                 division: identity.division,
                 position: identity.position,
-                holds_requester_key: identity.permissions.includes(PERMISSIONS.ticketing.roleRequester),
-                holds_it_staff_key: identity.permissions.includes(PERMISSIONS.ticketing.roleItStaff),
-                holds_it_admin_key: identity.permissions.includes(PERMISSIONS.ticketing.roleItAdmin),
+                keys: identity.permissions,
                 started_at: now,
             });
         }

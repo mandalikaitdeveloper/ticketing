@@ -12,7 +12,13 @@ import { useFakeProvider } from "../../auth/sso/helpers.js";
 type Query = Parameters<typeof listPersons>[0];
 const query = (overrides: Partial<Query> = {}): Query => ({ page: 1, take: 20, it_staff: false, search: "psv-", ...overrides });
 
+// `staff` holds the work key (BR7 of rbac BR10); `admin` holds the assign key; `requester` holds the create key.
 type Flags = { requester?: boolean; staff?: boolean; admin?: boolean };
+const keysOfFlags = (flags: Flags = {}): string[] => [
+    ...(flags.requester ? [PERMISSIONS.ticketing.ticketCreate] : []),
+    ...(flags.staff ? [PERMISSIONS.ticketing.ticketWork] : []),
+    ...(flags.admin ? [PERMISSIONS.ticketing.ticketAssign] : []),
+];
 const makePerson = (key: string, options: { department?: string | null; flags?: Flags; is_system?: boolean; lastLogin?: string; name?: string } = {}) =>
     prisma.person.create({
         data: {
@@ -22,10 +28,8 @@ const makePerson = (key: string, options: { department?: string | null; flags?: 
             is_system: options.is_system ?? false,
             department_id: options.department ?? null,
             position: "staff",
-            holds_requester_key: options.flags?.requester ?? false,
-            holds_it_staff_key: options.flags?.staff ?? false,
-            holds_it_admin_key: options.flags?.admin ?? false,
             last_login_at: new Date(options.lastLogin ?? "2026-12-01T08:00:00.000Z"),
+            permissions: { create: keysOfFlags(options.flags).map((permission_key) => ({ permission_key })) },
         },
     });
 
@@ -47,18 +51,18 @@ afterEach(async () => {
 const names = (result: Awaited<ReturnType<typeof listPersons>>) => result.items.map((item) => item.name);
 
 describe("listPersons", () => {
-    test("AC10: an IT Staff that never logged in is not listed; after the first login the person is", async () => {
+    test("AC13: a person that never logged in is not listed; after the first login with the work key the person is", async () => {
         expect(names(await listPersons(query({ it_staff: true })))).toEqual([]);
 
         await startSession({
             sub: "psv-sub-s3", sid: `psv-sid-${crypto.randomUUID()}`, email: "psv-s3@test.local", name: "psv-s3", is_system: false,
-            division: "psv-gudang", position: "staff", permissions: [PERMISSIONS.ticketing.roleItStaff], id_token: "t",
+            division: "psv-gudang", position: "staff", permissions: [PERMISSIONS.ticketing.ticketWork], id_token: "t",
         }, { ip: "127.0.0.1", userAgent: "bun-test" });
 
         expect(names(await listPersons(query({ it_staff: true })))).toEqual(["psv-s3"]);
     });
 
-    test("AC11: a person that lost the IT Staff key is not in the IT Staff list but stays in the full list", async () => {
+    test("AC11: a person that lost the work key is not in the IT Staff list but stays in the full list", async () => {
         await makePerson("s1", { flags: { requester: true, staff: false } });
         await makePerson("s2", { flags: { staff: true } });
 
@@ -66,14 +70,20 @@ describe("listPersons", () => {
         expect(names(await listPersons(query()))).toEqual(["psv-s1", "psv-s2"]);
     });
 
-    test("A1: an IT Admin that also holds the IT Staff key is listed in the IT Staff list", async () => {
+    test("A1: an IT Admin that also holds the work key is listed in the IT Staff list", async () => {
         await makePerson("a1", { flags: { admin: true, staff: true } });
         await makePerson("a2", { flags: { admin: true } });
 
         const result = await listPersons(query({ it_staff: true }));
 
         expect(names(result)).toEqual(["psv-a1"]);
-        expect(result.items[0]?.role).toBe("it_admin");
+    });
+
+    test("an is_system account with no key row is not in the IT Staff list (the bypass is not a key)", async () => {
+        await makePerson("z", { is_system: true });
+
+        expect(names(await listPersons(query({ it_staff: true })))).toEqual([]);
+        expect(names(await listPersons(query()))).toEqual(["psv-z"]);
     });
 
     test("AC15: the item names the department by slug and display name", async () => {
@@ -108,24 +118,12 @@ describe("listPersons", () => {
         expect(names(await listPersons(query({ search: "psv-citra@test" })))).toEqual(["psv-citra"]);
     });
 
-    test("derives the role from the flags and is_system, and never stores it", async () => {
-        await makePerson("r1", { flags: { requester: true } });
-        await makePerson("r2", { flags: { requester: true, staff: true } });
-        await makePerson("r3", { flags: { requester: true, staff: true, admin: true } });
-        await makePerson("r4", { flags: {} });
-        await makePerson("r5", { is_system: true });
-
-        const roles = Object.fromEntries((await listPersons(query())).items.map((item) => [item.name, item.role]));
-
-        expect(roles).toEqual({ "psv-r1": "requester", "psv-r2": "it_staff", "psv-r3": "it_admin", "psv-r4": null, "psv-r5": "it_admin" });
-    });
-
-    test("an item has no sub, no key flag, and no permission list (H04)", async () => {
+    test("an item has no sub, no role, and no permission list (H04, rbac BR1)", async () => {
         await makePerson("p1", { department: deptGudang, flags: { staff: true } });
 
         const [item] = (await listPersons(query())).items;
 
-        expect(Object.keys(item!).sort()).toEqual(["department", "email", "id", "last_login_at", "name", "open_tickets", "position", "role"]);
+        expect(Object.keys(item!).sort()).toEqual(["department", "email", "id", "last_login_at", "name", "open_tickets", "position"]);
         expect(ResponsePersonSchema.safeParse(item).success).toBe(true);
     });
 
@@ -156,7 +154,7 @@ describe("listPersons", () => {
         const sid = `psv-sid-${crypto.randomUUID()}`;
         await startSession({
             sub: "psv-sub-bc", sid, email: "psv-bc@test.local", name: "psv-bc", is_system: false,
-            division: "psv-gudang", position: "staff", permissions: [PERMISSIONS.ticketing.roleItStaff], id_token: "t",
+            division: "psv-gudang", position: "staff", permissions: [PERMISSIONS.ticketing.ticketWork], id_token: "t",
         }, { ip: "127.0.0.1", userAgent: "bun-test" });
         const before = await prisma.person.findUniqueOrThrow({ where: { sub: "psv-sub-bc" } });
 

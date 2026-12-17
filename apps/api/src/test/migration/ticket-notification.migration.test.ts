@@ -24,8 +24,8 @@ type PgFailure = { code?: string; constraint?: string };
 async function insertPerson(label: string): Promise<string> {
     const id = crypto.randomUUID();
     await client.query(
-        `INSERT INTO persons (id, sub, email, name, is_system, holds_requester_key, holds_it_staff_key, holds_it_admin_key, last_login_at, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, false, true, false, false, ${NOW}, ${NOW}, ${NOW})`,
+        `INSERT INTO persons (id, sub, email, name, is_system, last_login_at, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, false, ${NOW}, ${NOW}, ${NOW})`,
         [id, `sub-${id}`, `${label}-${id}@test.local`, label],
     );
     return id;

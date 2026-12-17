@@ -36,8 +36,8 @@ const insertDepartment = (slug: string, displayName: string | null) =>
     );
 const insertPerson = (sub: string, name: string) =>
     attempt(
-        `INSERT INTO persons (id, sub, email, name, is_system, holds_requester_key, holds_it_staff_key, holds_it_admin_key, last_login_at, created_at, updated_at)
-         VALUES (gen_random_uuid()::text, $1, 'p@test.local', $2, false, false, false, false, ${NOW}, ${NOW}, ${NOW})`,
+        `INSERT INTO persons (id, sub, email, name, is_system, last_login_at, created_at, updated_at)
+         VALUES (gen_random_uuid()::text, $1, 'p@test.local', $2, false, ${NOW}, ${NOW}, ${NOW})`,
         [sub, name],
     );
 const insertCategory = (name: string) =>
@@ -101,8 +101,8 @@ describe("directory tables migration (ticket_roles_department)", () => {
         try {
             const insert = (id: string) =>
                 client.query(
-                    `INSERT INTO persons (id, sub, email, name, is_system, holds_requester_key, holds_it_staff_key, holds_it_admin_key, last_login_at, created_at, updated_at)
-                     VALUES ($1, 'dup-sub', 'p@test.local', 'P', false, false, false, false, ${NOW}, ${NOW}, ${NOW})`,
+                    `INSERT INTO persons (id, sub, email, name, is_system, last_login_at, created_at, updated_at)
+                     VALUES ($1, 'dup-sub', 'p@test.local', 'P', false, ${NOW}, ${NOW}, ${NOW})`,
                     [id],
                 );
             await insert("p1");
@@ -121,8 +121,8 @@ describe("directory tables migration (ticket_roles_department)", () => {
         try {
             await client.query(`INSERT INTO departments (id, slug, created_at, updated_at) VALUES ('dept-r', 'restrict-slug', ${NOW}, ${NOW})`);
             await client.query(
-                `INSERT INTO persons (id, sub, email, name, is_system, department_id, holds_requester_key, holds_it_staff_key, holds_it_admin_key, last_login_at, created_at, updated_at)
-                 VALUES ('person-r', 'restrict-sub', 'p@test.local', 'P', false, 'dept-r', false, false, false, ${NOW}, ${NOW}, ${NOW})`,
+                `INSERT INTO persons (id, sub, email, name, is_system, department_id, last_login_at, created_at, updated_at)
+                 VALUES ('person-r', 'restrict-sub', 'p@test.local', 'P', false, 'dept-r', ${NOW}, ${NOW}, ${NOW})`,
             );
             const error = (await client.query("DELETE FROM departments WHERE id = 'dept-r'").then(
                 () => null,

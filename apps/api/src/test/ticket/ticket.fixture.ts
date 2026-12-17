@@ -1,4 +1,5 @@
 import type { Category, Person, Prisma, Ticket, TicketAttachment, TicketAttachmentKind, TicketChangeType, TicketReply } from "@prisma/client";
+import { PRESET_IT_ADMIN, PRESET_IT_STAFF, PRESET_REQUESTER } from "@ticketing/shared/rbac/permission-presets";
 import prisma from "../../config/prisma.js";
 import { createRequestHash } from "../../modules/application/ticket/ticket.utils.js";
 import type { RequestTicketCreateDTO } from "../../modules/application/ticket/ticket.schema.js";
@@ -7,15 +8,35 @@ import type { RequestTicketCreateDTO } from "../../modules/application/ticket/ti
 
 export type TestPerson = { person: Person; sub: string };
 
+/** A preset of FRM-IT-03 §IV (README BR6). A fixture person holds the union of the presets that it names. */
 type RoleKeys = { requester?: boolean; it_staff?: boolean; it_admin?: boolean };
-type PersonOptions = { name?: string; departmentSlug?: string | null; keys?: RoleKeys; isSystem?: boolean };
+type PersonOptions = {
+    name?: string;
+    departmentSlug?: string | null;
+    /** Presets to hold (default: the Requester preset). */
+    keys?: RoleKeys;
+    /** Extra keys on top of `keys`, for example `ticketing:ticket:work` for Eka. */
+    extraKeys?: readonly string[];
+    isSystem?: boolean;
+};
 
-/** The IT Staff, as the picker of S1 lists them: the key held at the last login (S1 BR7). */
+/** The IT Staff, as the picker of S1 lists them: the keys held at the last login (S1 BR7). */
 export const staffKeys: RoleKeys = { it_staff: true };
+
+/** Keys of the presets named by `keys`, plus `extraKeys`, without duplicates. */
+export function presetKeys(keys: RoleKeys | undefined, extraKeys: readonly string[] = []): string[] {
+    const held = keys === undefined ? { requester: true } : keys;
+    return [...new Set([
+        ...(held.requester ? PRESET_REQUESTER : []),
+        ...(held.it_staff ? PRESET_IT_STAFF : []),
+        ...(held.it_admin ? PRESET_IT_ADMIN : []),
+        ...extraKeys,
+    ])];
+}
 
 /**
  * A person row as the login would write it. `departmentSlug` makes (or reuses) a department with that slug.
- * `keys` sets the role-key flags (default: the Requester key only). `isSystem` marks an `is_system` account.
+ * `keys` names the presets whose key rows the person holds (default: the Requester preset). `isSystem` marks an `is_system` account.
  */
 export async function createPerson(prefix: string, label: string, options: PersonOptions = {}): Promise<TestPerson> {
     const sub = `${prefix}${label}-${crypto.randomUUID()}`;
@@ -25,10 +46,8 @@ export async function createPerson(prefix: string, label: string, options: Perso
     const person = await prisma.person.create({
         data: {
             sub, email: `${sub}@test.local`, name: options.name ?? label, is_system: options.isSystem ?? false, department_id: department?.id ?? null,
-            holds_requester_key: options.keys?.requester ?? (options.keys === undefined),
-            holds_it_staff_key: options.keys?.it_staff ?? false,
-            holds_it_admin_key: options.keys?.it_admin ?? false,
             last_login_at: new Date(),
+            permissions: { create: presetKeys(options.keys, options.extraKeys).map((permission_key) => ({ permission_key })) },
         },
     });
     return { person, sub };

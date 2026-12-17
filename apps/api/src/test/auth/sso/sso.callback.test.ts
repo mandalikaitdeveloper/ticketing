@@ -152,21 +152,21 @@ describe("GET /api/auth/sso/callback", () => {
             expect(await prisma.department.count({ where: { slug: "it" } })).toBe(0);
         });
 
-        test("a login with the Requester key writes the person and the department of the division", async () => {
-            await loginWith({ claims: { app_permissions: ["ticketing:role:requester"], erp_division: "it", erp_position: "lead" } });
+        test("a login with a ticket key writes the person, its key rows, and the department of the division", async () => {
+            await loginWith({ claims: { app_permissions: ["ticketing:ticket:create", "ticketing:role:it-admin"], erp_division: "it", erp_position: "lead" } });
 
-            const person = await prisma.person.findUniqueOrThrow({ where: { sub: "acc-1" }, include: { department: true } });
-            expect(person).toMatchObject({ is_system: false, position: "lead", holds_requester_key: true, holds_it_staff_key: false, holds_it_admin_key: false });
+            const person = await prisma.person.findUniqueOrThrow({ where: { sub: "acc-1" }, include: { department: true, permissions: true } });
+            expect(person).toMatchObject({ is_system: false, position: "lead" });
+            expect(person.permissions.map((row) => row.permission_key)).toEqual(["ticketing:ticket:create"]);
             expect(person.department?.slug).toBe("it");
         });
 
-        test("AC22: an is_system login without a key writes one person with three false flags", async () => {
+        test("AC22: an is_system login without a key writes one person and no key rows", async () => {
             await loginWith({ claims: { app_permissions: [], erp_is_system: true } });
 
             expect(await prisma.person.count({ where: { sub: "acc-1" } })).toBe(1);
-            expect(await prisma.person.findUniqueOrThrow({ where: { sub: "acc-1" } })).toMatchObject({
-                is_system: true, holds_requester_key: false, holds_it_staff_key: false, holds_it_admin_key: false,
-            });
+            expect(await prisma.person.findUniqueOrThrow({ where: { sub: "acc-1" } })).toMatchObject({ is_system: true });
+            expect(await prisma.personPermission.count({ where: { person: { sub: "acc-1" } } })).toBe(0);
         });
     });
 
