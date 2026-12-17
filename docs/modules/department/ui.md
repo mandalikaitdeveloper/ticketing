@@ -61,17 +61,15 @@ Floorplan: initial page, as the existing dashboard (`docs/modules/auth/ui.md`). 
 ```wireframe
 Sidebar @sidebar | Dashboard @primary
 Ringkasan @muted
-Selamat datang di Ticketing
-Anda masuk sebagai <peran> @muted
+Selamat datang di Ticketing · per <tanggal> @muted
 ```
 
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Title block | `brand.name`, today's date (client clock) | – (no data request) | session | AC1 |
-| Role line | the role of the person: "Pemohon", "Staf IT", or "Admin IT" | `GET /api/app/me` (exists; the answer gains `role`, see `api.md`) | session and one role key | AC1, AC2, AC3, AC4, AC5, AC22 |
-| Menu | per role (see "Menu") | – | per entry | AC28, AC29 |
+| Menu | per key (see "Menu") | – | per entry | AC28, AC29 |
 
-Rules for the role line: an account with `is_system` and no key shows "Admin IT" (BR14). The page shows no "Tiket saya" entry and no create-ticket control for the IT Staff and the IT Admin (BR20, AC23, AC29).
+Superseded by ADR 0023 (per-action keys): the page has no role line, because `GET /api/app/me` carries no `role` field. The page is only a title block, and a person lands on it only when no ticket read key sends them elsewhere (`docs/modules/navigation.md` → Home page). The rows AC1 to AC5 and AC22 of the README that name the role line need an update by the owner of that README. The page shows no "Tiket saya" entry and no create-ticket control for a person without the key of the entry (BR20, AC23, AC29).
 
 ### Akses Ditolak page
 
@@ -79,7 +77,7 @@ Floorplan: message page (centered card, no sidebar, as `/auth/sso-error`). The s
 
 ```wireframe
 Card: Akses Ditolak
-Akun Anda belum punya peran di Ticketing. Hubungi admin ERP untuk meminta izin. @muted
+Anda belum memiliki hak akses Ticketing. Hubungi admin ERP. @muted
 Keluar @primary
 ```
 

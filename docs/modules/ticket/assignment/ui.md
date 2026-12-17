@@ -247,7 +247,7 @@ Batal @muted | Simpan @primary
 | Page data | the three default values, prefilled in the fields | load → `GET /api/app/target-defaults` | IT Admin | AC27 |
 | Tinggi, Sedang, Rendah (number fields, required) | `high_hours`, `medium_hours`, `low_hours`: a whole number of hours from 1 to 720. The unit "jam" sits beside each number | – | IT Admin | AC27, AC29 |
 | Simpan (primary, footer) | sends the three values. Busy text "Menyimpan...". The toast says "Target bawaan disimpan" | submit → `PUT /api/app/target-defaults` | IT Admin | AC28, AC29 |
-| Batal | – | puts the saved values back in the fields. No request and no dialog | IT Admin | – |
+| Batal | – | puts the saved values back in the fields. No request and no dialog. Batal and Simpan stay disabled until a value changes (`isDirty`, `target-default/components/index.tsx`) | IT Admin | – |
 
 The next proposal uses the new hours at once. A ticket that has a target keeps it (BR10, AC28).
 

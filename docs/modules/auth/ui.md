@@ -31,10 +31,10 @@ enter (plan BR13). Ticketing derives the role from the ERP keys (S1 BR1, BR2).
 
 | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|
-| `/` (`app/(application)/index.tsx`) | Goes to the home page of the role; without a role, Akses Ditolak ([department/ui.md](../department/ui.md) → Screen flow). The foundation page is the greeting below | session | – | implemented |
+| `/` (`app/(application)/index.tsx`) | Goes to the home page of the keys of the session; without a Ticketing key, Akses Ditolak ([navigation.md](../navigation.md) → Home page). The foundation page is the greeting below | session | – | implemented |
 | `/me` (`app/(application)/me/index.tsx`) | Profile, read-only | session | open the ERP profile | implemented |
-| `/auth/signed-out` (`app/(auth)/signed-out.tsx`) | Message after logout | none | Masuk lagi | implemented |
-| `/auth/sso-error` (`app/(auth)/sso-error.tsx`) | Message after a refused or failed SSO login | none | Coba lagi | implemented |
+| `/auth/signed-out` (`app/(auth)/auth/signed-out.tsx`) | Message after logout | none | Masuk lagi | implemented |
+| `/auth/sso-error` (`app/(auth)/auth/sso-error.tsx`) | Message after a refused or failed SSO login | none | Coba lagi | implemented |
 | Topbar user menu (`components/layout/`) | Identity and session actions | session | Profil, Buka ERP, Keluar | implemented |
 | `/login` | Removed; the router shows the not-found page | – | – | implemented |
 
@@ -55,7 +55,7 @@ Selamat datang di Ticketing · per 17 November 2026 @muted
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Title block | `brand.name`, today's date (client clock) | – (no data request) | session | AC9, AC10 |
-| Greeting | session `name` from `GET /api/app/me` (already loaded by the shell) | – | session | AC10 |
+| Greeting | fixed text "Selamat datang di <brand.name> · per <today>" (the built screen shows no session `name`) | – | session | AC10 |
 
 ### Profile `/me`
 

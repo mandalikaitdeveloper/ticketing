@@ -16,13 +16,13 @@ flowchart LR
   sum -->|"Tutup"| cal
 ```
 
-Entry point: the menu item "Kalender IT" for the Requester, the IT Staff, and the IT Admin (BR20). The calendar is not a home page (FRM §XVI).
+Entry point: the menu item "Kalender IT" for the Requester, the IT Staff, and the IT Admin (BR20). The entry shows for a person who holds `ticketing:calendar:read`; the three presets hold it (`docs/modules/rbac/ui.md` → Menu, `apps/web/src/components/layout/sidebar.config.ts`). The calendar is not a home page (FRM §XVI).
 
 ## Screens
 
 | Screen (README name) | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|---|
-| Kalender IT | `/it-calendar` (`app/(application)/it-calendar/index.tsx`) | See the IT work of a month or a week | any of the three role keys, and a derived role | none (read only) | planned |
+| Kalender IT | `/it-calendar` (`app/(application)/it-calendar/index.tsx`) | See the IT work of a month or a week | `ticketing:calendar:read` (`requirePermission` in the route, `perm` of the menu entry) | none (read only) | implemented |
 | summary dialog | on `/it-calendar` | The fields of one bar, and "Buka Tiket" | same | Buka Tiket (navigation only, when `can_open`) | planned |
 | day dialog | on `/it-calendar` | Every bar of one day of the month view | same | none | planned |
 | create ticket (S2) | `/ticket/new` | Changed: the helper text under "Judul" (BR19). Delta row 1 of the README | S2 | S2 | planned (S2 screen) |

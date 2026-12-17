@@ -1,29 +1,86 @@
 # Navigation and menu search
 
-Status: implemented on the DRP foundation branch `refactor/drp-foundation`; renamed by ADR 0011.
-Plan: DRP foundation (`2026-11-17-drp-foundation`, plan in `drp-mwsh`) (task T22).
+Status: implemented on the Ticketing web app (`feature/ticket-fe`). The first version came with the DRP foundation (task T22) and was renamed by ADR 0011. The ticket, calendar, and settings entries come from the slices S1 to S11. The keys come from ADR 0023 (per-action keys).
 Code: `apps/web/src/components/layout/`. Tests: `apps/web/src/test/layout/`.
+Binding rows: the tables "Destinations", "Counters", and "Home page" fix what the code does. Each row names its code path. The route paths of other modules live in their own `ui.md`.
 
 ## Purpose and scope
 
-Ticketing users find every available destination in the sidebar, the user menu, or the menu search.
-The shell shows destinations that the current session can access. Menu search does not search business
-records, run actions, or store search history. The feature adds no API, permission, or database
-model.
+A person finds every destination in the sidebar, the user menu, or the menu search. The shell shows only the destinations that the keys of the session allow. Menu search does not search business records, run actions, or store search history. The feature adds no API, permission key, or database model of its own.
 
 ## Destinations
 
-| Place | Item | Route | Permission key |
-|---|---|---|---|
-| Sidebar | Dashboard | `/` | none |
-| Sidebar, group "Administrasi" | Integrasi API | `/integration-client` | `ticketing:integration:read` |
-| Sidebar, group "Administrasi" | Log Aktivitas | `/activity-log` | `ticketing:activity-log:read` |
-| User menu | Profil | `/me` | none |
-| User menu | Keluar | none (ends the session, then goes to ERP) | none |
+The sidebar config is `SIDEBAR_GROUPS` in `apps/web/src/components/layout/sidebar.config.ts`. The order below is the order on screen. An entry shows when the person holds the key (`hasAny`). An entry without a key always shows.
 
-The sidebar config is `SIDEBAR_GROUPS` in `sidebar.config.ts`. The user menu config is
-`ACCOUNT_MENU_ITEMS` in `account-menu.config.ts`. Own-account pages live in the user menu, not in
-a sidebar group.
+| Group (label) | Entry | Route | Permission key | Counter |
+|---|---|---|---|---|
+| (no label) | Dashboard | `/` | none | – |
+| (no label) | Tiket Saya | `/ticket` | `ticketing:ticket:read-own` | `my_tickets` |
+| (no label) | Antrean Saya | `/ticket/worklist` | `ticketing:ticket:read-assigned` | `worklist` |
+| (no label) | Penugasan Tiket | `/ticket/assignment` | `ticketing:ticket:read-all` | `assignment_queue` |
+| (no label) | Kalender IT | `/it-calendar` | `ticketing:calendar:read` | – |
+| (no label) | Dasbor IT | `/ticket/dashboard` | `ticketing:dashboard:read` | – |
+| Administrasi | Integrasi API | `/integration-client` | `ticketing:integration:read` | – |
+| Administrasi | Log Aktivitas | `/activity-log` | `ticketing:activity-log:read` | – |
+| Pengaturan | Departemen | `/department` | `ticketing:department:read` | – |
+| Pengaturan | Target Bawaan | `/ticket/target-default` | `ticketing:target-default:read` | – |
+| Pengaturan | Hari Libur | `/holiday` | `ticketing:holiday:read` | – |
+| Pengaturan | Kategori | `/category` | `ticketing:category:manage` | – |
+| User menu | Profil | `/me` | none | – |
+| User menu | Buka ERP | the `erp_web_url` of `GET /api/app/me` (an http or https URL; the item hides for any other value) | none | – |
+| User menu | Keluar | none (ends the session, then goes to ERP) | none | – |
+
+Rules:
+
+- The permission keys come from `packages/shared/src/rbac/permissions.ts` (`PERMISSIONS.ticketing.<key>`). The sidebar uses no role and no `"*"` wildcard (`docs/modules/rbac/ui.md` → Menu).
+- The user menu config is `ACCOUNT_MENU_ITEMS` in `account-menu.config.ts`; the items render in `account-menu-items.tsx` (shared by the sidebar footer and the topbar). Own-account pages live in the user menu, not in a sidebar group (DS-L06).
+- The group "Pengaturan" is one group. It holds the entries of the departments (S1), the target defaults (S5), the holidays (S8), and the categories (S8).
+- A group with no visible entry does not show, and a label with no visible entry after it does not show (`filterSidebarGroups`, `pruneOrphanLabels`).
+- Kategori needs `category:manage`. The key `category:read` alone shows no entry.
+
+### Active entry and the `except` option
+
+An entry is active on its own `url` and on every path below it (`isPathActive`). Two options change that:
+
+| Option | Meaning | Example in `SIDEBAR_GROUPS` |
+|---|---|---|
+| `except` | Path prefixes that another entry owns. The entry is not active on them, even below its own `url`. | "Tiket Saya" (`/ticket`) has `except: ["/ticket/assignment", "/ticket/dashboard", "/ticket/worklist", "/ticket/target-default"]`. The detail `/ticket/<number>` and `/ticket/new` stay with "Tiket Saya". |
+| `activeOn` | Needed when the `url` of the entry redirects to another path (L060). The entry is also active on the target path. | No entry uses it now. `sidebar.redirect-active.test.ts` checks the rule. |
+
+`match` adds extra path prefixes that also mark an entry active. No entry uses it now. Code: `isSidebarLeafActive` in `sidebar.config.ts`; the branch rule is in `sidebar-nav.tsx`. Tests: `sidebar.active-path.test.ts`, `sidebar-nav.test.tsx`.
+
+## Counters
+
+Three entries show a badge with the number of items that need action. The badge is a hint; the server computes the numbers.
+
+| Entry | Counter key | Source |
+|---|---|---|
+| Tiket Saya | `my_tickets` | `GET /api/app/tickets/counters` (`ResponseTicketCountersDTO`) |
+| Antrean Saya | `worklist` | same request |
+| Penugasan Tiket | `assignment_queue` | same request |
+
+Rules (code: `sidebar-nav.tsx`, `features/ticket/summary/use.summary.ts`, `summary.queries.ts`, `summary.utils.ts`):
+
+- The request runs only for a person who holds at least one of `ticket:read-own`, `ticket:read-assigned`, or `ticket:read-all` (`COUNTER_PERMISSIONS`). Without a key there is no request.
+- A count of 0 or `null` shows no badge. A count above 99 shows "99+". The link has an accessible name such as "Antrean Saya, 3 perlu ditindaklanjuti".
+- The counters refresh on every resolved route change, every 60 seconds while the tab is visible (`COUNTERS_POLL_MS`), and right after the own ticket change of the person (create, edit, cancel, assign, work action, reply).
+- The collapsed rail shows the badge on the icon.
+
+## Home page
+
+The route `/` decides where a person lands. It reads the keys of the session (`permissions` of `GET /api/app/me`), not the effective keys. It waits for `/me` and never redirects before the keys are known. Code: `homeFor` in `apps/web/src/features/auth/home-page.ts`, `apps/web/src/app/(application)/index.tsx`.
+
+The first matching row decides:
+
+| Row | Condition | Result |
+|---|---|---|
+| 1 | holds `ticket:read-all` | redirect to `/ticket/assignment` |
+| 2 | holds `ticket:read-assigned` | redirect to `/ticket/worklist` |
+| 3 | holds `ticket:read-own` | redirect to `/ticket` |
+| 4 | the account is `is_system`, or holds any key with the prefix `ticketing:` | the Dashboard page at `/` |
+| 5 | none of the above | Akses Ditolak page |
+
+An `is_system` account without a ticket key lands on the Dashboard, because the bypass of BR8 would otherwise add `ticket:read-all` and pick row 1. The Dashboard page is a title block ("Dashboard", "Selamat datang di Ticketing · per <date>").
 
 ## User flow of menu search
 
@@ -32,37 +89,23 @@ a sidebar group.
 3. Select a result, or use arrow keys and Enter.
 4. Press Escape or select **Tutup** to close the dialog.
 
-The empty query shows every available destination in its existing order. Each result shows its
-title and parent context. The user menu destinations follow the sidebar groups under
-**Akun Saya**. The search trigger sits below the sidebar logo, before Dashboard.
+The empty query shows every available destination in its existing order. Each result shows its title and parent context. The group of the result is its sidebar label, or "Umum" for the group without a label. The user menu destinations follow the sidebar groups under **Akun Saya**. The search trigger sits below the sidebar logo, before Dashboard.
 
-Opening focuses the search input and clears the previous query. Closing restores focus to the
-control that opened the dialog. An unmatched query shows **Menu tidak ditemukan**. Enter then
-does nothing.
-
-The opening shortcut ignores text editing, composition, repeated key events, and another open
-modal.
+Opening focuses the search input and clears the previous query. Closing restores focus to the control that opened the dialog. An unmatched query shows **Menu tidak ditemukan**. Enter then does nothing. The opening shortcut ignores text editing, composition, repeated key events, and another open modal. Code: `menu-search.tsx`, `menu-search-trigger.tsx`, `navigation-search.ts`.
 
 ## Visibility
 
-`useNavigation` applies the sidebar permission rules. The catalog includes only the permitted
-descendants of permitted ancestors. An `is_system` session and the wildcard permission keep
-their bypass. A group with no visible item does not show.
+`useNavigation` (`use.navigation.ts`) applies the sidebar permission rules to the sidebar and the user menu with one snapshot of the effective keys (`usePermissions().hasAny`). The catalog of the menu search includes only the permitted entries. An `is_system` account passes every key except an actor key (BR8, `docs/modules/rbac/README.md`), so it sees every entry of the table above except "Tiket Saya" and "Antrean Saya", which need actor keys.
 
-These rules are navigation UX only. The route guards and the backend `requirePerm` stay the
-authorization boundary.
+These rules are navigation UX only. The route guards (`requirePermission`) and the backend `requirePerm` stay the authorization boundary.
 
 ## Matching
 
-Matching ignores case. It treats whitespace and punctuation as word separators. Every query
-word must match the start of a word in the title, a parent label, or an alias. Matching keeps the
-source order. It has no relevance ranking and no typo correction.
+Matching ignores case. It treats whitespace and punctuation as word separators. Every query word must match the start of a word in the title, a parent label, or an alias (`keywords`). Matching keeps the source order. It has no relevance ranking and no typo correction.
 
 ## Selection
 
-Only a selection starts router navigation. Results are command items, without anchors or router
-links. Opening, typing, hovering, and arrow movement do not preload a route. A selection closes
-the dialog and, on mobile, the navigation drawer.
+Only a selection starts router navigation. Results are command items, without anchors or router links. Opening, typing, hovering, and arrow movement do not preload a route. A selection closes the dialog and, on mobile, the navigation drawer.
 
 ## Abuse cases
 
@@ -70,3 +113,4 @@ the dialog and, on mobile, the navigation drawer.
 |---|---|---|
 | Markup or an external URL in the query | Text matching cannot create a target or run HTML | FS03, FS04 |
 | Hover or browse results | No navigation and no route preload | FA06 |
+| An entry whose key the person lacks | The entry is not in the sidebar and not in the search results. A typed URL still reaches the route guard | FS01 |
