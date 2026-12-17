@@ -35,13 +35,54 @@ function sourceFiles(dir: string): string[] {
     });
 }
 
+// A second net for variants of those phrases ("select an option now", "No data"): the text of a default prop or of a
+// text prop, in any case, with an English word that Indonesian text does not use. The words are UI vocabulary only.
+const ENGLISH_WORD = /\b(select|search|found|results?|options?|command|loading|please|the|an?|for|to|of|no|run|close|cancel|save|delete|next|previous|submit|clear|apply|toggle|palette|inventory|range|data not|nothing|empty)\b/i;
+const TEXT_PROP = /\b(?:placeholder|searchPlaceholder|emptyMessage|title|description|subtitle|label|aria-label|loadingText|confirmLabel|pendingLabel)\s*[=:]\s*\{?\s*["'`]([^"'`]+)["'`]/g;
+const DEFAULT_ASSIGNMENT = /^\s+(?:placeholder|searchPlaceholder|emptyMessage|title|description|subtitle|label|confirmLabel|pendingLabel) = ["'`]([^"'`]+)["'`],?\s*$/;
+const JSX_EMPTY = />\s*([A-Z][A-Za-z ]+)\s*<\/Command(?:Empty|Item)>/g;
+
+export function englishTexts(line: string): string[] {
+    if (line.trimStart().startsWith("//") || line.trimStart().startsWith("*")) return [];
+    const values = [
+        ...[...line.matchAll(TEXT_PROP)].map((match) => match[1] ?? ""),
+        ...(DEFAULT_ASSIGNMENT.exec(line)?.[1] ? [DEFAULT_ASSIGNMENT.exec(line)?.[1] ?? ""] : []),
+        ...[...line.matchAll(JSX_EMPTY)].map((match) => match[1] ?? ""),
+    ];
+    return [...new Set(values)].filter((value) => ENGLISH_WORD.test(value));
+}
+
+describe("the scanner for English default texts", () => {
+    it("finds a variant that differs by case or by an extra word", () => {
+        expect(englishTexts('    placeholder = "select an option",')).toEqual(["select an option"]);
+        expect(englishTexts('    emptyMessage = "No data available",')).toEqual(["No data available"]);
+        expect(englishTexts('<Input placeholder="Search users" />')).toEqual(["Search users"]);
+        expect(englishTexts("<CommandEmpty>Nothing found</CommandEmpty>")).toEqual(["Nothing found"]);
+    });
+
+    it("lets Indonesian text and code strings pass", () => {
+        expect(englishTexts('    placeholder = "Pilih salah satu",')).toEqual([]);
+        expect(englishTexts('    emptyMessage = "Tidak ada hasil",')).toEqual([]);
+        expect(englishTexts('    align = "center",')).toEqual([]);
+        expect(englishTexts('<Button aria-label="Halaman berikutnya">')).toEqual([]);
+        expect(englishTexts("// placeholder = \"Select an option\",")).toEqual([]);
+    });
+});
+
 describe("visible default texts of the shared components", () => {
-    it("are Indonesian", () => {
+    it("are Indonesian (the phrases that QA or a review found)", () => {
         const hits = sourceFiles(COMPONENTS).flatMap((file) => {
             const lines = readFileSync(file, "utf8").split("\n");
             return ENGLISH_DEFAULTS.flatMap((phrase) =>
                 lines.flatMap((line, index) => (line.includes(phrase) && !line.trimStart().startsWith("//") ? [`${file.slice(ROOT.length + 1)}:${index + 1}: ${phrase}`] : [])));
         });
+        expect(hits).toEqual([]);
+    });
+
+    it("have no English text prop or default, in any case (a variant of the phrases above)", () => {
+        const hits = sourceFiles(COMPONENTS).flatMap((file) =>
+            readFileSync(file, "utf8").split("\n").flatMap((line, index) =>
+                englishTexts(line).map((text) => `${file.slice(ROOT.length + 1)}:${index + 1}: ${text}`)));
         expect(hits).toEqual([]);
     });
 });
