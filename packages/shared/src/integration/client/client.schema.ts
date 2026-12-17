@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { zDate, zQueryNumber } from "../../lib/boundary.js";
+import { noNul } from "../../lib/text.js";
 import { IntegrationClientStatusEnumSchema } from "../../enums.js";
 import { IntegrationScopeSchema } from "../scope.js";
 
@@ -11,10 +12,10 @@ const ClientCodeSchema = z.string().trim().min(2, "Kode minimal 2 karakter").max
 
 export const RequestIntegrationClientSchema = z.object({
   code: ClientCodeSchema,
-  name: z.string().trim().min(2, "Nama minimal 2 karakter").max(100, "Nama maksimal 100 karakter"),
+  name: z.string().trim().min(2, "Nama minimal 2 karakter").max(100, "Nama maksimal 100 karakter").check(noNul("Nama")),
   // Label identitas saja — bukan kontrol akses (spec D6).
-  domain: z.string().trim().max(255, "Domain maksimal 255 karakter").nullable().optional(),
-  description: z.string().trim().max(500, "Deskripsi maksimal 500 karakter").nullable().optional(),
+  domain: z.string().trim().max(255, "Domain maksimal 255 karakter").check(noNul("Domain")).nullable().optional(),
+  description: z.string().trim().max(500, "Deskripsi maksimal 500 karakter").check(noNul("Deskripsi")).nullable().optional(),
   // The registry is empty until Ticketing has an integration resource, so a client holds no scope yet.
   scopes: z.array(IntegrationScopeSchema).max(0, "Ticketing belum punya scope integrasi"),
 });
@@ -37,7 +38,7 @@ export const ParamIntegrationApiKeySchema = ParamIntegrationClientSchema.extend(
 export type ParamIntegrationApiKeyDTO = z.infer<typeof ParamIntegrationApiKeySchema>;
 
 export const RequestIntegrationApiKeySchema = z.object({
-  label: z.string().trim().min(1, "Label wajib diisi").max(100, "Label maksimal 100 karakter"),
+  label: z.string().trim().min(1, "Label wajib diisi").max(100, "Label maksimal 100 karakter").check(noNul("Label")),
   expires_at: z.iso.datetime({ offset: true, message: "Tanggal kedaluwarsa tidak valid" })
     .refine((value) => Date.parse(value) > Date.now(), "Tanggal kedaluwarsa harus di masa depan")
     .nullable().optional(),

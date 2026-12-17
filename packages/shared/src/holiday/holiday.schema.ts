@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { zCalendarDate, zQueryNumber } from "../lib/boundary.js";
+import { noControlCharacters } from "../lib/text.js";
 
 const rejectUnknownField = (issue: { code: string }): string | undefined =>
   issue.code === "unrecognized_keys" ? "Field tidak dikenal" : undefined;
@@ -20,7 +21,8 @@ const NameSchema = z
   .string({ message: "Nama Hari Libur wajib diisi." })
   .trim()
   .min(1, "Nama Hari Libur wajib diisi.")
-  .max(HOLIDAY_NAME_MAX, `Nama Hari Libur paling banyak ${HOLIDAY_NAME_MAX} karakter.`);
+  .max(HOLIDAY_NAME_MAX, `Nama Hari Libur paling banyak ${HOLIDAY_NAME_MAX} karakter.`)
+  .check(noControlCharacters("Nama Hari Libur"));
 
 export const RequestHolidayCreateSchema = z
   .strictObject(
