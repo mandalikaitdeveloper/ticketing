@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ResponseTicketDTO } from "@ticketing/shared/ticket/ticket.schema";
 import type {
     QueryTicketWorklistDTO, RequestTicketCloseDTO, RequestTicketCloseNoResponseDTO, RequestTicketReopenDTO,
@@ -6,8 +6,9 @@ import type {
 } from "@ticketing/shared/ticket/work/work.schema";
 import type { ApiClientError } from "@/lib/api";
 import { ticketNumber } from "../ticket.labels";
+import { TICKET_KEY } from "../ticket.queries";
 import { useTicketMutationFeedback } from "../use.ticket";
-import { isDialogConflict } from "./work.errors";
+import { isDialogConflict, isWaitConflict } from "./work.errors";
 import { workQueries } from "./work.queries";
 import * as service from "./work.service";
 
@@ -15,12 +16,19 @@ export const useTicketWorklist = (query: QueryTicketWorklistDTO) => useQuery(wor
 
 const forbidden = (error: ApiClientError) => error.status === 403;
 
-/** A work action refreshes every ticket view. A 409 with its own dialog message skips the generic toast and reload. */
+/**
+ * A work action refreshes every ticket view. A 409 with its own dialog message skips the generic toast.
+ * A wait conflict still reloads, because the open flag of the page was stale.
+ */
 function useWorkFeedback(title: string) {
+    const client = useQueryClient();
     const { saved, recover } = useTicketMutationFeedback(title);
     return {
         saved,
-        recover: (error: ApiClientError) => { if (!isDialogConflict(error)) recover(error); },
+        recover: (error: ApiClientError) => {
+            if (isWaitConflict(error)) void client.invalidateQueries({ queryKey: [TICKET_KEY], type: "all" });
+            else if (!isDialogConflict(error)) recover(error);
+        },
     };
 }
 

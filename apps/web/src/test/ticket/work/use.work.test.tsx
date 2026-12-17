@@ -80,13 +80,13 @@ describe("work mutations", () => {
         expect(invalidate).toHaveBeenCalledWith({ queryKey: [TICKET_KEY], type: "all" });
     });
 
-    it("keeps the grace-period 409 for the dialog: no generic toast, no reload (AC51, AC55)", async () => {
+    it("leaves the grace-period 409 text to the dialog but still reloads the stale flag (AC51, AC55)", async () => {
         const { store, wrapper, invalidate } = setup();
         const { result } = renderHook(() => useActionTicketClose(1087), { wrapper });
         vi.mocked(service.close).mockRejectedValueOnce(new ApiClientError(409, "Conflict", { code: "GRACE_PERIOD_ACTIVE" }));
         await act(() => result.current.mutateAsync({ version: 1 }).catch(() => undefined));
         expect(store.get(errorAtom).message).toBe("");
-        expect(invalidate).not.toHaveBeenCalled();
+        expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: [TICKET_KEY], type: "all" });
     });
 
     it("keeps the idempotency conflict for the form: no generic toast, no reload", async () => {
