@@ -96,6 +96,17 @@ describe("a NUL byte in a ticket text field", () => {
     });
 });
 
+// The gate runs before the validation: a caller without the key gets 403, never the field detail.
+describe("a NUL byte from a caller without the key", () => {
+    test.each([
+        ["a Requester renames a department", "PATCH", "/departments/tnul-any", { display_name: `A${NUL}` }, "rina"],
+        ["IT Staff rejects a ticket", "POST", "/tickets/1/reject", { reason: `A${NUL}`, version: 1 }, "staff"],
+        ["IT Staff edits a ticket", "PATCH", "/tickets/1", { title: `A${NUL}`, type: "incident", category_id: crypto.randomUUID(), description: "D", version: 1 }, "staff"],
+    ] as const)("%s: 403", async (_label, method, path, body, who) => {
+        expect((await json(method, path, world.tokens[who], body)).status).toBe(403);
+    });
+});
+
 // The sanitizer middleware refuses a NUL in any query param before the schema runs (400 INVALID_INPUT): it never gave 500.
 describe("a NUL byte in a query param", () => {
     test.each([
