@@ -32,4 +32,6 @@ F1 (low): accepted. The ledger gets a T1 row. Slice 3 goes to round 3.
 
 ## Round 3 (slice 3 only)
 
-See the verdict line at the end of this file.
+Slice 3: APPROVED, no findings. The T1 ledger row exists and this record matches rounds 1 and 2.
+
+Final verdict: APPROVED (slices 1, 2a, 2b, 3). No open finding. QA report: n/a — docs only.
