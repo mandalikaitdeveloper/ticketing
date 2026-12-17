@@ -67,6 +67,6 @@ Checklist walk on the final diff:
 
 ## Scan
 
-Output of `bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD`: pending
+Output of `bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD`: `security-quality: PASS (19 changed files, 1 security scope(s))`, exit 0.
 
 Status: PASS
