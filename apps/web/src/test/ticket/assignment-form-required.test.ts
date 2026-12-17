@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { assignmentFieldsSchema } from "@/features/ticket/assignment-form.schema";
 
 // QA r2 N5: every required field of the assignment dialogs carries its own message, so one empty submit lists them all.
-const EMPTY = { priority: undefined, assignee_id: undefined, target_date: "", target_time: "" } as never;
+const EMPTY: Record<string, unknown> = { priority: undefined, assignee_id: undefined, target_date: "", target_time: "" };
 
 function messages(schema: ReturnType<typeof assignmentFieldsSchema>, value: unknown): Record<string, string> {
     const result = schema.safeParse(value);
