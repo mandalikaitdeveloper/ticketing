@@ -34,7 +34,7 @@ No route is added or changed. The change touches the start-up config (`env.ts`) 
 | `modules/integration/integration.routes.ts:15` | logging off | same as above |
 | `modules/auth/auth.shared.ts:13`, `sso/sso.controller.ts:19` | cookie `secure` false | same as above |
 | `modules/auth/sso/sso.shared.ts:111` | `allowInsecureRequests` on | same as above |
-| `lib/logger.ts`, `middleware/error.handler.ts:55`, `config/queue.ts:18` | dev log format, stack in the error body, no `test-` queue prefix | same as above |
+| `lib/logger.ts`, `middleware/error.handler.ts:55`, `config/queue.ts:18` | dev log format, stack in the server log, no `test-` queue prefix | same as above |
 | `server.ts:16` | `!env.isDevelopment && !PASETO_LOCAL_KEY` | dead code (the key is validated in `env.ts`); reported, not edited |
 
 ## Findings
@@ -58,7 +58,7 @@ None.
 - A01 Access control / API1 / API5 / API7: found, closed: the origin guard no longer relaxes on an unset mode. Checked: `originGuard` test in production (no Origin 403, unlisted Origin 403, listed Origin 200).
 - A02 Misconfiguration / API8: found, closed: the fail-open default was a misconfiguration trap. CORS stays on `CORS_ORIGINS` outside development. `secureHeaders` is unchanged. Residual: explicit `development` (finding 1).
 - A03 Supply chain: n/a: no dependency change; `bun audit` not required.
-- A04 Cryptography: n/a: the `secure` cookie flag follows the mode and is covered by A02.
+- A04 Cryptography: found, closed: the `secure` cookie flag (`auth.shared.ts:13`, `sso.controller.ts:19`) is on only when `NODE_ENV` is `production`. A missing mode no longer turns it off. Residual: an explicit `NODE_ENV=development` on a production host (finding 1).
 - A05 Injection: n/a: no input path.
 - A06 Insecure design / API6: found, closed: secure by default. A missing value now stops the start (pattern of `REDIS_DB`).
 - A07 Authentication / API2: n/a: no change to the SSO flow. The refresh and logout origin check is the only touched control.
