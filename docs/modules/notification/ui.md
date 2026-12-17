@@ -1,6 +1,8 @@
 # Notification — UI
 
-Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Technical files: [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Feature code: `apps/web/src/features/ticket/notification/` (provisional). The bell lives in the app shell: `apps/web/src/components/layout/topbar.tsx`. S9 adds no route. QA report (black box per AC): `docs/qa/2026-12-16-ticket-notification.md` (provisional).
+Status: implemented (same as the [README](README.md); QA PASS in [`ticket-fe-takeover`](../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18).
+
+Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Technical files: [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Feature code: `apps/web/src/features/ticket/notification/` (provisional). The bell lives in the app shell: `apps/web/src/components/layout/topbar.tsx`. S9 adds no route. QA report (black box per AC): `docs/qa/2026-12-17-ticket-fe-takeover.md`.
 
 ## Screen flow
 

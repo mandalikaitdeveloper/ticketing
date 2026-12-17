@@ -54,7 +54,7 @@ sequenceDiagram
 
 | Step | Decision |
 |---|---|
-| Input | `type`, `ticket_number`, `version` (after the change), `actor_id`, `actor_role` (the sender kind of the event: `requester`, `it_staff`, or `it_admin`; it follows the grants of the actor, not a role of the session), `requester_id`, `assignee_id` (after the change), `previous_assignee_id` (reassign only) |
+| Input | `type`, `ticket_number`, `version` (after the change), `actor_id`, `actor_role` (the sender kind of the event: `requester`, `it_staff`, or `it_admin`; it follows the grants of the actor, not a role of the session). `actor_role` is a field of the in-process event, set at the event time. It is never a column and never an authorization role. Other input: `requester_id`, `assignee_id` (after the change), `previous_assignee_id` (reassign only) |
 | IT Admin set | One query: the ids of the holders of `ticket:assign` in `person_permissions` (`personIdsHolding`; BR4; replaced `holds_it_admin_key`, rbac 2026-12-17). It runs only for events 1, 2, 8 (no assignee), 10, and 12. An `is_system` person without the key is not in it |
 | Resolver | A pure function. It applies the table below, removes the actor (BR2), and keeps one row per person with the audience order `requester`, `assignee`, `previous_assignee`, `it_admin` (BR3, A2). An empty result writes nothing |
 | Insert | One `createMany` with `skipDuplicates` (BR7). `staff_id` is the new assignee for events 4 and 5. `dedupe_key` is `<type>:<number>:v<version>` (data.md) |
