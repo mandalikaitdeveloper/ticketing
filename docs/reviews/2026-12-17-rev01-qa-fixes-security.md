@@ -43,6 +43,8 @@ Scope added: `src/test/middleware/origin.production.test.ts`, `src/test/ticket/c
 
 Continuation scan: head `44e651b`, same command, printed `security-quality: PASS (15 changed files, 1 security scope(s))`. The 15 files are the 8 above plus the code review records, the tests of the continuation, `.env.example`, and the auth README.
 
+Continuation 3 scan: head `ada0237`, same command, printed `security-quality: PASS (20 changed files, 1 security scope(s))`. The count grew because the merge base moved with `origin/main`, not because of extra source files.
+
 ### Coverage (owasp.md)
 - Idempotency: n/a: no create or post endpoint changed.
 - Race conditions: found none. The read after the write runs in the same transaction that holds the ticket row lock (`lockTicketForAdmin`).
