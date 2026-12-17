@@ -5,7 +5,8 @@ import { ResponseTicketDashboardFirstResponseSchema } from "../../../modules/app
 import { readFirstResponse } from "../../../modules/application/ticket/dashboard/dashboard.service.js";
 import { postReply } from "../../../modules/application/ticket/reply/reply.service.js";
 import { assignTicket } from "../../../modules/application/ticket/ticket.service.js";
-import { ADMIN_SESSION, cleanupTickets, createPerson, insertTicket, STAFF_SESSION } from "../ticket.fixture.js";
+import { listEntries } from "../../../modules/application/it-calendar/it-calendar.service.js";
+import { ADMIN_SESSION, cleanupTickets, createPerson, insertTicket, presetKeys, STAFF_SESSION } from "../ticket.fixture.js";
 import { jakarta, recordStatements, seedCast, ticketNumber, type Cast } from "./dashboard.fixture.js";
 
 // Fixture prefix `dfr-`: cleanup deletes only these rows. The numbers of the fixtures start at 880000 (dashboard.fixture.ts).
@@ -134,7 +135,7 @@ describe("readFirstResponse: the average and the count (BR8)", () => {
 });
 
 describe("the test clock (automation AC37, BR25)", () => {
-    test("AC37: A1 assigns on Mon 18 Jan 10:00 and S1 replies at 12:00 (test time): the rows show the test times and the card counts 120 minutes", async () => {
+    test("AC37: assign at 10:00 and reply at 12:00 (test time) give test-time rows, a bar from 18 Jan, and a 120-minute card", async () => {
         const admin = await createPerson(PREFIX, "a1", { name: "A1", keys: { it_admin: true } });
         const ticket = await insertTicket(cast.requester, cast.category, { number: ticketNumber(630), title: "TKT-630", status: "new" });
         const assignedAt = jakarta("2027-01-18T10:00");
@@ -145,8 +146,13 @@ describe("the test clock (automation AC37, BR25)", () => {
 
         const row = await prisma.ticketChange.findFirstOrThrow({ where: { ticket_number: ticket.number, type: "assigned" } });
         expect(row.created_at).toEqual(assignedAt);
+        const replied = await prisma.ticketChange.findFirstOrThrow({ where: { ticket_number: ticket.number, type: "replied" } });
+        expect(replied.created_at).toEqual(repliedAt);
         expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).first_responded_at).toEqual(repliedAt);
         expect(await readFirstResponse(jakarta("2027-01-18T13:00"))).toMatchObject({ average_minutes: 120, ticket_count: 1 });
+        // The calendar bar of the ticket starts at the assignment (test time).
+        const bars = await listEntries(admin.sub, presetKeys({ it_admin: true }), { from: "2027-01-01", to: "2027-01-31" }, jakarta("2027-01-18T13:00"));
+        expect(bars.entries.find((entry) => entry.title === "TKT-630")).toMatchObject({ start_date: "2027-01-18" });
     });
 });
 

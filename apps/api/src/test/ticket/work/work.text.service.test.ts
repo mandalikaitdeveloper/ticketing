@@ -278,7 +278,7 @@ describe("reopenTicket (AC21, AC22, AC23, AC25)", () => {
         expect(row).toMatchObject({ actor_id: rina.person.id, version: 6, before: { status: "resolved" }, after: { status: "in_progress", reply_id: entry?.id, attachments: 0 } });
     });
 
-    test("AC60: after a reopen on Tue 12 Jan the old target stays and shows `overdue`; A1 moves the target to Wed 13 Jan 10:00 and the mark goes", async () => {
+    test("AC60: a reopen keeps the old target and its `overdue` mark; a new target on Wed 13 Jan 10:00 clears the mark", async () => {
         const ticket = await resolvedTicket(42, {
             priority: "medium", target_at: day("2027-01-11T18:00:00"), resolved_at: day("2027-01-11T17:00:00"), close_allowed_at: day("2027-01-18T17:00:00"),
         });
@@ -290,6 +290,7 @@ describe("reopenTicket (AC21, AC22, AC23, AC25)", () => {
         expect((await getTicket(a1.sub, ticket.number, ADMIN, { now: reopenedAt })).target_mark).toBe("overdue");
         const changed = await changeTicketPriority(a1.sub, ticket.number, { target_at: day("2027-01-13T10:00:00"), version: 6 }, ADMIN, reopenedAt);
         expect(changed.ticket.target_mark).toBeNull();
+        expect((await stored(ticket.number)).target_at).toEqual(day("2027-01-13T10:00:00"));
         expect((await getTicket(a1.sub, ticket.number, ADMIN, { now: reopenedAt })).target_mark).toBeNull();
     });
 

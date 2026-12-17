@@ -33,13 +33,14 @@ beforeEach(async () => {
     category = await seedCategory();
 });
 afterEach(async () => {
+    await prisma.ssoSession.deleteMany({ where: { sub: { startsWith: PREFIX } } });
     await cleanupTickets(PREFIX);
     await prisma.notification.deleteMany({ where: { ticket_number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
     await prisma.ticket.deleteMany({ where: { number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
 });
 
 describe("getTicket: the assignee after a login (department AC20, BR13, A6)", () => {
-    test("department AC20: S1 lost the IT Staff key and was renamed by ERP; the ticket shows the old name until S1 logs in, then the new name", async () => {
+    test("department AC20: a staff without the key shows the old name until the login, then the new name", async () => {
         const admin = await createPerson(PREFIX, "admin", { name: "Admin", keys: { it_admin: true } });
         const staff = await createPerson(PREFIX, "staff", { name: "Rani Pratama", keys: { it_staff: true } });
         const ticket = await insertTicket(rina, category, { assignee_id: staff.person.id, version: 2 });
@@ -54,7 +55,6 @@ describe("getTicket: the assignee after a login (department AC20, BR13, A6)", ()
             division: null, position: "staff", permissions: [], id_token: "t",
         }, { ip: "127.0.0.1", userAgent: "bun-test" });
         const after = await getTicket(admin.sub, ticket.number, ADMIN_SESSION);
-        await prisma.ssoSession.deleteMany({ where: { sub: staff.sub } });
 
         expect(after.assignee).toEqual({ id: staff.person.id, name: "Rani P." });
         expect(await prisma.person.count({ where: { id: staff.person.id } })).toBe(1);

@@ -54,6 +54,7 @@ beforeEach(async () => {
     a1 = await createPerson(PREFIX, "a1", { name: "Admin Satu", departmentSlug: null, keys: { it_admin: true } });
 });
 afterEach(async () => {
+    await prisma.ssoSession.deleteMany({ where: { sub: { startsWith: PREFIX } } });
     await cleanupCalendar(PREFIX);
 });
 
@@ -93,7 +94,7 @@ describe("listEntries: labels, bars, and the window (BR3 to BR8)", () => {
         expect(byTitle.get("TKT-5")?.department).toBeNull();
     });
 
-    test("AC13: TKT-13 started 4 Jan, resolved 5 Jan, reopened and started again 7 Jan, resolved again 8 Jan 16:00 is `done` with the bar 4 to 8 Jan", async () => {
+    test("AC13: a reopened and resolved-again ticket is `done` with the bar 4 to 8 Jan", async () => {
         const ticket = await insertCalendarTicket(rina, category, {
             title: "TKT-13", status: "resolved", assignee: s1, assigned_at: wib("2027-01-04T09:00:00"), started_at: wib("2027-01-04T10:00:00"),
             resolved_at: wib("2027-01-08T16:00:00"),
@@ -122,7 +123,6 @@ describe("listEntries: labels, bars, and the window (BR3 to BR8)", () => {
         }, { ip: "127.0.0.1", userAgent: "bun-test" });
 
         const result = await listEntries(a1.sub, KEYS.it_admin, query(), NOW);
-        await prisma.ssoSession.deleteMany({ where: { sub: s1.sub } });
 
         const entry = result.entries.find((item) => item.title === "TKT-1");
         expect(entry?.assignee).toEqual({ id: s1.person.id, name: "Rani P." });

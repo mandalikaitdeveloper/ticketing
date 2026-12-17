@@ -494,7 +494,7 @@ describe("postReply: the order inside the lock (N10, AC20)", () => {
         expect(rows[0]?.body).toBe("Teks pemenang");
     });
 
-    test("AC64: a lost replay with a failing storage keeps one storage_cleanup row with the key only; a working run deletes the object and the row", async () => {
+    test("AC64: a lost replay with a failing storage keeps a key-only cleanup row; a working run removes the object and the row", async () => {
         const ticket = await insertTicket(rina, category);
         const winner = input(1, { body: "Teks pemenang" });
         const winnerHash = replyRequestHash(ticket.number, winner.body, []);
@@ -517,6 +517,8 @@ describe("postReply: the order inside the lock (N10, AC20)", () => {
         const rows = await prisma.storageCleanup.findMany();
         expect(rows).toHaveLength(1);
         expect(rows[0]).toMatchObject({ object_key: fake.puts[0], reason: "orphan_upload", attempts: 0 });
+        // The row holds the key and the counters only: no file name, no link, no text of the reply.
+        expect(Object.keys(rows[0] ?? {}).sort()).toEqual(["attempts", "created_at", "id", "last_error", "object_key", "reason"]);
         expect(fake.objects.size).toBe(1);
 
         fake.failDelete = false;

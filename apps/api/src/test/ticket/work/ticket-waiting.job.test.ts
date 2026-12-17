@@ -291,7 +291,7 @@ describe("drops (AC8, AC9, BR5 to BR8, BR19)", () => {
         const ticket = await waiting(18, { priority: "medium" });
 
         await changeTicketPriority(world.a1.sub, ticket.number, { priority: "high", version: 4 }, ADMIN_SESSION, wib("2027-01-13T10:00:00"));
-        expect(await moments(ticket.number)).toMatchObject({ priority: "high", drop: iso("2027-01-18T10:00:00") });
+        expect(await moments(ticket.number)).toMatchObject({ priority: "high", reminder: iso("2027-01-15T10:00:00"), drop: iso("2027-01-18T10:00:00") });
         const result = await runTicketWaiting(wib("2027-01-18T10:05:00"));
 
         expect(result).toMatchObject({ dropped: 1 });

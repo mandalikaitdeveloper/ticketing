@@ -12,8 +12,9 @@ import { ROUTE_KEY_TABLE, type RouteKeyRow } from "./ticket-route-keys.table.js"
 // rbac BR18, AC23, the scope part: every route of the table that is addressed by a ticket number and whose scope can refuse a row
 // (`own rows`, `assigned rows`, `union of the held keys`) has a scope case. A holder of the key of the row, who is neither the
 // Requester nor the assignee of the ticket, gets 403 or 404, and the ticket, its replies, and its files stay as they were.
-// The 401 and 403 cases of every row live in `route-keys.route.test.ts`. A row with the scope `all rows`, `none`, `own person`, or
-// `per card` has no row to refuse, so it has no scope case. Fixture prefix `rks-`.
+// The two list rows (`GET /tickets`, `GET /tickets/worklist`) filter the rows instead; the first describe covers them. The 401 and 403
+// cases of every row live in `route-keys.route.test.ts`. A row with the scope `all rows`, `none`, `own person`, or `per card` has no
+// row to refuse, so it has no scope case. Fixture prefix `rks-`.
 
 const PREFIX = "rks-";
 const BASE = "/api/app";
@@ -62,6 +63,25 @@ afterAll(async () => {
     fake.restore();
     await prisma.storageCleanup.deleteMany();
     await cleanupTickets(PREFIX);
+});
+
+describe("the list routes of the table: the scope filters the rows (BR18, AC23)", () => {
+    test("`GET /tickets` lists only the own tickets and `GET /tickets/worklist` only the assigned tickets", async () => {
+        const dani = await createPerson(PREFIX, "dani", { name: "Dani" });
+        const s2 = await createPerson(PREFIX, "s2", { name: "S2", keys: { it_staff: true } });
+        const tokenOf = async (person: TestPerson, leaf: string) =>
+            (await createSessionToken({ sub: person.sub, email: person.person.email, permissions: [keyOf(leaf)], is_system: false })).accessToken;
+        const numbers = async (path: string, token: string) => {
+            const res = await app.request(`${BASE}/tickets${path}`, { headers: { Authorization: `Bearer ${token}` } });
+            expect(res.status).toBe(200);
+            return ((await res.json()).data.items as Array<{ number: number }>).map((item) => item.number);
+        };
+
+        expect(await numbers("", await tokenOf(dani, "ticketReadOwn"))).not.toContain(ticketNumber);
+        expect(await numbers("", await tokenOf(rina, "ticketReadOwn"))).toContain(ticketNumber);
+        expect(await numbers("/worklist", await tokenOf(s2, "ticketReadAssigned"))).not.toContain(ticketNumber);
+        expect(await numbers("/worklist", await tokenOf(s1, "ticketReadAssigned"))).toContain(ticketNumber);
+    });
 });
 
 describe("every ticket route of the table whose scope can refuse (BR18, AC23)", () => {
