@@ -53,6 +53,8 @@ its hand-off.
 | build | T2 | claude:sonnet-5.5 | 02e8173 → 85b3ebf | `bun run --cwd apps/api test src/test/auth/sso/sso.rate-limit.route.test.ts` | 1 → 0 | RED then GREEN; env gap: `S3_*` missing in the slot env (reported, no lesson file) |
 | security | T3 | claude:sonnet-5.5 | 85b3ebf → 8698f7e | `bun run check:security -- --base a781edf --head HEAD` | 0 | `docs/reviews/2026-12-17-sso-error-429-security.md` |
 | code review | CODE | codex:gpt-6-luna medium | 338bb6f → 5b05a85 | `codex exec -s read-only` r1 (BLOCKED, then REVISE F1), r2 | 0 | APPROVED at 5b05a85; `docs/reviews/2026-12-17-sso-error-429-code-r2.md` |
+| fix dispatch | self-check F1–F4 | claude:sonnet-5.5 | a4ff0ab → e65cb38 | `bun run --cwd apps/api test src/test/auth/sso`; `apps/api gate` | 0 | tests for the request after the block (mutant check RED), auth BR12/AC8/AC9, ui.md, PRD C8; no production source change |
+| code review | CODE r3 | codex:gpt-6-luna medium | a4ff0ab → e65cb38 | `codex exec -s read-only` (attempt 1 BLOCKED by a bad path, attempt 2) | 0 | APPROVED at e65cb38; `docs/reviews/2026-12-17-sso-error-429-code-r3.md` |
 | self-review BE, FE | T1–T3 | claude:sonnet-5.5 | 8698f7e | security checklist | 0 | no open finding |
 
 ## Record
