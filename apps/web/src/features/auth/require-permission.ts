@@ -2,7 +2,7 @@ import { redirect } from "@tanstack/react-router";
 import { isServer } from "@/lib/ssr";
 import type { jotaiStore } from "@/lib/store";
 import type { PermissionKey } from "@/shared/permissions";
-import { currentUserAtom, isSuperAdminAtom } from "./auth.store";
+import { currentUserAtom, permissionsAtom } from "./auth.store";
 
 type Store = typeof jotaiStore;
 
@@ -23,8 +23,8 @@ interface RequirePermissionOptions {
  *   a false redirect during the bootstrap race. Component-level `<Can>` gates and
  *   the backend's own 403 responses remain the hard enforcement layer.
  *
- * Only an authenticated, non-super-admin user who is definitively missing every
- * key is redirected.
+ * Only an authenticated person who does not hold the required key (any of `keys`,
+ * read from the effective keys) is redirected.
  */
 export function requirePermission(
     store: Store,
@@ -36,9 +36,8 @@ export function requirePermission(
     const user = store.get(currentUserAtom);
     if (!user) return;
 
-    const perms = user.permissions ?? [];
-    // Single derivation source — same atom drives <Can>, sidebar, and this guard.
-    if (store.get(isSuperAdminAtom)) return;
+    // Single derivation source (effective keys, BR8) — same atom drives <Can>, sidebar, and this guard.
+    const perms = store.get(permissionsAtom);
 
     const required = Array.isArray(keys) ? keys : [keys];
     if (required.some((k) => perms.includes(k))) return;

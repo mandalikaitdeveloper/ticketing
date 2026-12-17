@@ -9,7 +9,7 @@ import {
 } from "@/components/layout/sidebar.config";
 import { PERMISSIONS, getAllPermissionKeys } from "@/shared/permissions";
 
-/** Any-of semantics, like `usePermissions().hasAny`; a super-admin bypasses every gate. */
+/** Any-of semantics, like `usePermissions().hasAny`; `isSuperAdmin` stands for "holds every key" in these fixtures. */
 function canFrom(perms: string[], isSuperAdmin = false): PermPredicate {
     const set = new Set(perms);
     return (perm) => {

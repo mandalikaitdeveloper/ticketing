@@ -41,9 +41,14 @@ describe("shared navigation visibility", () => {
         expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url)).toEqual(["/"]);
     });
 
-    it.each([{ is_system: true }, { permissions: ["*"] }])("preserves bypass permissions %o", extra => {
-        const { result } = setup(user([], extra));
+    it("shows every non-actor destination to an is_system account (BR8)", () => {
+        const { result } = setup(user([], { is_system: true }));
         expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url))
             .toEqual(["/", "/integration-client", "/activity-log"]);
+    });
+
+    it("gives the wildcard string no bypass", () => {
+        const { result } = setup(user(["*"]));
+        expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url)).toEqual(["/"]);
     });
 });
