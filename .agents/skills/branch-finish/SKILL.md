@@ -160,8 +160,8 @@ bun .agents/skills/github-tracking/scripts/gh.ts pr checks --sha <head sha>   # 
 
 Right after a push `pr checks` often prints `no check runs` or `in_progress`. Report that as
 "CI pending", never as green. The `Ready to merge` level needs a completed `success` for the
-`ci-ok` job of `.github/workflows/sop-gate.yml`. A draft PR runs no CI: mark it ready for
-review once the readiness is `Ready for PR`, then read `ci-ok` (`docs/testing/ci.md`).
+`ci-ok` job of `.github/workflows/sop-gate.yml`. A draft PR runs no CI: mark it ready with
+`gh pr ready <number>` once the readiness is `Ready for PR`, then read `ci-ok` (L170, `docs/testing/ci.md`).
 When `no check runs` lasts, check the PR for a merge conflict first. GitHub runs no
 `pull_request` workflow for a PR that cannot merge (L095).
 

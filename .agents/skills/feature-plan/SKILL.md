@@ -170,6 +170,8 @@ developer holds `ARC`.
    review is the exception: it is the `QA` group of tasks (rule 0). The `orchestrator` calls this point the track's "security
    checkpoint".
 7. Before you write a test path into a Verification, check the glob of the package script that runs it (L120).
+8. In a rename plan, run the whole-tree name scan before the first CODE review, not only per-task greps (L160).
+9. Put a type check in the Verification of every task that edits a `.ts` file, docs tracks included (L161).
 
 ## Ownership rules
 

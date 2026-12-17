@@ -60,7 +60,8 @@ Contract lock (Full tier with a frontend track, `docs/ai-development-flow.md` §
 and 5 come first and are committed together (H07); they write only `apps/api/prisma/` and
 `packages/shared/`. The BE re-export (step 4) and everything under `apps/api/src/` belong to the
 `be` track after the lock. Do not register a placeholder route: each route is registered with its
-real handler in step 6.
+real handler in step 6. Before a contract schema types a field that another schema carries, copy
+that schema's type (L164).
 
 ### 3. Register the module (two places)
 
