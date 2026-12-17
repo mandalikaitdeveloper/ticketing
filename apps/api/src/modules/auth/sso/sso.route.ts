@@ -1,11 +1,12 @@
 import { Hono } from "hono";
+import type { MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { env } from "../../../config/env.js";
 import { rateLimiter, clientIp } from "../../../middleware/rate.limit.js";
 import { validate } from "../../../lib/validator.js";
 import { RequestSsoLoginQuerySchema } from "./sso.schema.js";
-import { PayloadTooLargeError } from "../../../lib/errors.js";
-import { loginHandler, callbackHandler, backchannelLogoutHandler } from "./sso.controller.js";
+import { AppError, PayloadTooLargeError } from "../../../lib/errors.js";
+import { loginHandler, callbackHandler, backchannelLogoutHandler, errorRedirect } from "./sso.controller.js";
 
 const ssoRoute = new Hono();
 
@@ -14,8 +15,22 @@ const ssoRoute = new Hono();
 const ipLimit = (namespace: string) =>
     rateLimiter({ namespace, maxRequests: 30, interval: 60, temporaryBlockDuration: 300, enableBlocking: env.isProduction, identify: clientIp });
 
-ssoRoute.get("/login", ipLimit("sso-login"), validate("query", RequestSsoLoginQuerySchema), loginHandler);
-ssoRoute.get("/callback", ipLimit("sso-callback"), callbackHandler);
+// C8: login and callback are browser navigations. A 429 redirects to the web error page, never a JSON envelope.
+// The limiter sets `Retry-After` before it throws; the redirect keeps that header.
+const navigationLimit = (namespace: string): MiddlewareHandler => {
+    const limit = ipLimit(namespace);
+    return async (c, next) => {
+        try {
+            return await limit(c, next);
+        } catch (error) {
+            if (error instanceof AppError && error.statusCode === 429) return c.redirect(errorRedirect(), 302);
+            throw error;
+        }
+    };
+};
+
+ssoRoute.get("/login", navigationLimit("sso-login"), validate("query", RequestSsoLoginQuerySchema), loginHandler);
+ssoRoute.get("/callback", navigationLimit("sso-callback"), callbackHandler);
 ssoRoute.post(
     "/backchannel-logout",
     ipLimit("sso-backchannel"),

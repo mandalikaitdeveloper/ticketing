@@ -9,8 +9,8 @@ After the contract lock, the source of truth is `@ticketing/shared` (`packages/s
 
 | Method | Path | Purpose | Permission | Success | Errors | Status |
 |---|---|---|---|---|---|---|
-| GET | `/api/auth/sso/login?return_to` | Start the SSO login: create a login id, store `state`, `nonce`, PKCE verifier, `return_to` under it, set the login cookie; redirect to the ERP authorize URL | none (rate limit per IP) | 302 | 429 | implemented |
-| GET | `/api/auth/sso/callback?code&state` or `?error&state` | Read the login cookie, load and delete its login record, compare `state`, exchange the code, verify the ID token, start the session, set the refresh cookie, log `LOGIN`; redirect to `return_to` | none | 302 to `return_to` | 302 to `/auth/sso-error?reason=` | implemented |
+| GET | `/api/auth/sso/login?return_to` | Start the SSO login: create a login id, store `state`, `nonce`, PKCE verifier, `return_to` under it, set the login cookie; redirect to the ERP authorize URL | none (rate limit per IP) | 302 | 302 to `/auth/sso-error?reason=`; 302 to `/auth/sso-error` (rate limit) | implemented |
+| GET | `/api/auth/sso/callback?code&state` or `?error&state` | Read the login cookie, load and delete its login record, compare `state`, exchange the code, verify the ID token, start the session, set the refresh cookie, log `LOGIN`; redirect to `return_to` | none (rate limit per IP) | 302 to `return_to` | 302 to `/auth/sso-error?reason=`; 302 to `/auth/sso-error` (rate limit) | implemented |
 | POST | `/api/auth/refresh` | Rotate the refresh token; new access token from the stored session claims | refresh cookie; `originGuard`; rate limit per IP and per session | 200 | 401 (no cookie, reuse, revoked, session ended or past its 12 h), 403 (origin), 429 | implemented (reworked) |
 | POST | `/api/auth/logout` | End the session, clear the cookie, log `LOGOUT`; return `end_session_url` (a form POST, plan Q22: the web posts its query fields as a hidden form to the ERP end-session endpoint, so `id_token_hint` never sits in a browser URL) | refresh cookie; `originGuard` | 200 | 401, 403 (origin) | implemented (reworked) |
 | POST | `/api/auth/sso/backchannel-logout` | Verify the ERP logout token, end the sessions of its `sid` (or `sub`), log `LOGOUT` | none (signed token); rate limit per IP | 200 | 400, 429 | implemented |
@@ -57,6 +57,7 @@ PASETO v3.local (`apps/api/src/lib/paseto.ts`).
 | callback | `reason=access_denied` | ERP returns `error=access_denied` (no `sso:ticketing:access`, account not active) | implemented |
 | callback | `reason=invalid_request` | no login cookie, or its record is unknown, used, or expired; `state` differs from the stored one; `error` other than `access_denied`; ID token fails `iss`, `aud`, `exp`, `nonce`, or signature | implemented |
 | callback | `reason=provider_error` | ERP discovery, token, or JWKS request fails or times out | implemented |
+| login, callback | redirect to `/auth/sso-error` with no `reason` | the IP rate limit answers 429. The redirect keeps the `Retry-After` header. The page shows its generic text. A new reason value needs a contract change (FRM Rev.01 C8) | implemented |
 | backchannel-logout | 400 `invalid_request` | bad signature, wrong `iss` or `aud`, no `events` claim, a `nonce` claim, neither `sid` nor `sub`, replayed `jti` | implemented |
 | refresh | 401 `UNAUTHORIZED` | session ended, past `expires_at`, or token reuse (the whole session ends) | implemented |
 | any `/api/app/*` route | 401 `UNAUTHORIZED` ("Session ended") | the access token is valid, but its session ended, expired, or does not belong to `sub` (`authenticate`, cached 30 s, README → SOP decisions S25) | implemented |
