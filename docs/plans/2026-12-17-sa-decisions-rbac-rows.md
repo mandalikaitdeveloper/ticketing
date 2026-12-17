@@ -43,6 +43,7 @@ The backend follows the approved rbac decisions. The rows below did not.
 - `ARC`: `navigation.md` → Destinations (D4), `category/flow.md` (four rows with "derived role IT Admin"), `department/api.md` (the person item still lists `role`).
 - `ARC`: `SOP decisions` rows of department, holiday, it-calendar, notification, and summary still name role keys.
 - `ARC`: the queue route is `/ticket/assignment` in `assignment/ui.md` and `/ticket/assignments` in `rbac/ui.md` and `home-page.ts`.
+- `SA`: sweep the remaining role wording (about 240 lines in 23 files) to keys. Until then, a note under the status line of each module file says: read "role" as "the keys that the person holds" (review r2, 2026-12-18).
 
 ## Tasks
 

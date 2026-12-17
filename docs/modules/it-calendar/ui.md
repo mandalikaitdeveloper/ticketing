@@ -1,6 +1,7 @@
 # IT work calendar — UI
 
 Design rules: `docs/DESIGN.md`. Feature code: `apps/web/src/features/it-calendar/`. Route: `apps/web/src/app/(application)/it-calendar/`. QA report (black box per AC): `docs/qa/<YYYY-MM-DD>-it-calendar.md`. Rules: [README](README.md). Endpoints: [api.md](api.md).
+Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 
 The calendar is one screen with two dialogs. It is read only (BR2). Every holder of `ticketing:calendar:read` uses the same screen. The server sends only the fields that the keys of the viewer allow. So the screen hides nothing by key except the filter controls (BR9, BR11).
 
@@ -46,23 +47,23 @@ Calendar grid @table
 
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Title block | fixed text "Kalender IT" and "Pekerjaan tim IT dari tiket yang sudah ditugaskan." | – | any role | AC1 |
-| Staf IT select | the options `id`, `name`; "Semua staf" means no filter | filter → `GET /api/app/it-calendar/entries?from&to&staff_id&label&type&mine`; options from `GET /api/app/it-calendar/it-staff` | any role | AC28 |
-| Keterangan select | the four labels Dijadwalkan, Dikerjakan, Menunggu Pemohon, Selesai; "Semua keterangan" means no filter | filter → same request (`label`) | any role | AC29 |
+| Title block | fixed text "Kalender IT" and "Pekerjaan tim IT dari tiket yang sudah ditugaskan." | – | `ticketing:calendar:read` | AC1 |
+| Staf IT select | the options `id`, `name`; "Semua staf" means no filter | filter → `GET /api/app/it-calendar/entries?from&to&staff_id&label&type&mine`; options from `GET /api/app/it-calendar/it-staff` | `ticketing:calendar:read` | AC28 |
+| Keterangan select | the four labels Dijadwalkan, Dikerjakan, Menunggu Pemohon, Selesai; "Semua keterangan" means no filter | filter → same request (`label`) | `ticketing:calendar:read` | AC29 |
 | Jenis Permintaan select | the four types of S2; "Semua jenis" means no filter. Hidden for the Requester (DS-O03) | filter → same request (`type`) | IT Staff, IT Admin | AC25, AC26 |
 | Tiket Saya switch | on: only the own tickets. Hidden for the IT Staff and the IT Admin | filter → same request (`mine=true`) | Requester | AC27 |
-| Atur Ulang | – | clears `staff_id`, `label`, `type`, `mine`; shows only while a filter is active (DS-G01) | any role | AC36 |
-| Sebelumnya, Berikutnya (icon buttons with `aria-label` and `Tooltip`) | – | move one month or one week; changes `date` in the URL, then reads the new window | any role | AC30 |
-| Hari Ini | – | sets `date` to today in Asia/Jakarta | any role | AC30 |
-| Period label | "Januari 2027", or "11–17 Jan 2027" for a week | – | any role | AC30 |
-| Bulan, Minggu (tabs, desktop only) | the active view | changes `view` in the URL | any role | AC30, AC36 |
-| Day header row | Sen, Sel, Rab, Kam, Jum, Sab, Min (week starts on Monday) | – | any role | AC30 |
-| Day cell | the date number; for a holiday a grey background (`bg-muted`) and the holiday `name` | – | any role | AC32 |
-| Bar | "`title` · `assignee.name`" with the label color and text (DS-A05). A bar covers each day from `start_date` to `end_date`. A bar that crosses a week edge continues on the next week row | click or Enter → summary dialog | any role | AC33, AC35, AC43, AC45 |
-| +N lainnya (month view only) | the count of bars of that day beyond the first three | → day dialog | any role | AC34 |
-| Empty state | "Belum ada pekerjaan IT pada periode ini." With an active filter: "Tidak ada pekerjaan yang cocok dengan filter." and "Atur Ulang" (DS-G06) | – | any role | AC37 |
-| Error state | `Alert`: "Kalender belum dapat dimuat. Periksa koneksi, lalu coba lagi." and "Coba Lagi" | retry → same request | any role | AC38 |
-| Too many entries state | `Alert`: "Terlalu banyak pekerjaan pada periode ini. Pilih tampilan Minggu atau saring per staf." | – | any role | AC41 |
+| Atur Ulang | – | clears `staff_id`, `label`, `type`, `mine`; shows only while a filter is active (DS-G01) | `ticketing:calendar:read` | AC36 |
+| Sebelumnya, Berikutnya (icon buttons with `aria-label` and `Tooltip`) | – | move one month or one week; changes `date` in the URL, then reads the new window | `ticketing:calendar:read` | AC30 |
+| Hari Ini | – | sets `date` to today in Asia/Jakarta | `ticketing:calendar:read` | AC30 |
+| Period label | "Januari 2027", or "11–17 Jan 2027" for a week | – | `ticketing:calendar:read` | AC30 |
+| Bulan, Minggu (tabs, desktop only) | the active view | changes `view` in the URL | `ticketing:calendar:read` | AC30, AC36 |
+| Day header row | Sen, Sel, Rab, Kam, Jum, Sab, Min (week starts on Monday) | – | `ticketing:calendar:read` | AC30 |
+| Day cell | the date number; for a holiday a grey background (`bg-muted`) and the holiday `name` | – | `ticketing:calendar:read` | AC32 |
+| Bar | "`title` · `assignee.name`" with the label color and text (DS-A05). A bar covers each day from `start_date` to `end_date`. A bar that crosses a week edge continues on the next week row | click or Enter → summary dialog | `ticketing:calendar:read` | AC33, AC35, AC43, AC45 |
+| +N lainnya (month view only) | the count of bars of that day beyond the first three | → day dialog | `ticketing:calendar:read` | AC34 |
+| Empty state | "Belum ada pekerjaan IT pada periode ini." With an active filter: "Tidak ada pekerjaan yang cocok dengan filter." and "Atur Ulang" (DS-G06) | – | `ticketing:calendar:read` | AC37 |
+| Error state | `Alert`: "Kalender belum dapat dimuat. Periksa koneksi, lalu coba lagi." and "Coba Lagi" | retry → same request | `ticketing:calendar:read` | AC38 |
+| Too many entries state | `Alert`: "Terlalu banyak pekerjaan pada periode ini. Pilih tampilan Minggu atau saring per staf." | – | `ticketing:calendar:read` | AC41 |
 
 Bar order inside a day: the earlier `start_date` first, then the longer bar, then the title. In the week view every bar shows; the cap of three is for the month view only (BR15). The grid keeps each bar in one lane for its whole week row.
 
@@ -86,14 +87,14 @@ Tutup @muted | Buka Tiket @primary
 
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Title | `title` | – | any role | AC43 |
-| Keterangan | `label` as a pill | – | any role | AC45 |
-| Tanggal | `start_date` to `end_date`, for example "11–15 Jan 2027", or one date when both are equal | – | any role | AC6 to AC14 |
-| Departemen | `department.display_name`, else `department.slug`, else "Tanpa departemen" | – | any role | AC22 |
-| Staf IT | `assignee.name` | – | any role | AC33, AC44 |
+| Title | `title` | – | `ticketing:calendar:read` | AC43 |
+| Keterangan | `label` as a pill | – | `ticketing:calendar:read` | AC45 |
+| Tanggal | `start_date` to `end_date`, for example "11–15 Jan 2027", or one date when both are equal | – | `ticketing:calendar:read` | AC6 to AC14 |
+| Departemen | `department.display_name`, else `department.slug`, else "Tanpa departemen" | – | `ticketing:calendar:read` | AC22 |
+| Staf IT | `assignee.name` | – | `ticketing:calendar:read` | AC33, AC44 |
 | Tiket (row label) | `detail.number` as `TKT-<number>`, `detail.priority`, and the "Lewat Target" badge when `detail.is_overdue`. The whole row is absent when `detail` is null | – | the Requester of the ticket, IT Staff, IT Admin (server decides) | AC18 to AC20 |
 | Buka Tiket (primary) | – | → `/ticket/$number` by router navigation (the router `Link`, no page reload); shows only when `can_open` is true and `detail` is present | server decides (BR10) | AC23, AC24 |
-| Tutup | – | closes the dialog; focus returns to the bar | any role | AC35 |
+| Tutup | – | closes the dialog; focus returns to the bar | `ticketing:calendar:read` | AC35 |
 
 ### Day dialog
 
@@ -109,10 +110,10 @@ Tutup @muted
 
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Title | the full date | – | any role | AC34 |
-| Holiday line | the holiday `name`, only on a holiday | – | any role | AC32 |
-| Bar rows | every bar of that day, in the order of the grid | click or Enter → summary dialog (replaces this dialog) | any role | AC34 |
-| Tutup | – | closes the dialog | any role | AC34 |
+| Title | the full date | – | `ticketing:calendar:read` | AC34 |
+| Holiday line | the holiday `name`, only on a holiday | – | `ticketing:calendar:read` | AC32 |
+| Bar rows | every bar of that day, in the order of the grid | click or Enter → summary dialog (replaces this dialog) | `ticketing:calendar:read` | AC34 |
+| Tutup | – | closes the dialog | `ticketing:calendar:read` | AC34 |
 
 ### Create ticket (S2), changed element
 

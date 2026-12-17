@@ -1,6 +1,7 @@
 # Ticket summary: menu counters and dashboard counts
 
 Status: planned ([plan](../../../plans/2026-12-16-ticket-dashboard.md), approved 2026-12-16)
+Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 Owner modules: backend `apps/api/src/modules/application/ticket/summary/`, contract `packages/shared/src/ticket/summary/`, frontend `apps/web/src/features/ticket/summary/` and the sidebar in `apps/web/src/components/layout/`
 Base path: `/api/app/tickets` (`/counters`, `/dashboard/status-counts`, `/dashboard/priority-counts`, `/dashboard/category-counts`, `/dashboard/resolution-time`); web route `/ticket/dashboard` (S12)
 Decision record: [ADR 0022](../../../architecture/0022-menu-counters-and-resolution-time.md)

@@ -1,6 +1,7 @@
 # Ticket
 
 Status: contract-locked (2026-12-16, contract `dc727c2`, [plan](../../plans/2026-12-16-ticket-request.md)). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Design choices D1 to D3 are answered (Clarifications). Slice S2, milestone `ticket-request`.
+Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Base path: `/api/app/tickets` (web routes `/ticket`)
 Plans: none yet

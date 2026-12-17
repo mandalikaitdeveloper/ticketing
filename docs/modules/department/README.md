@@ -251,7 +251,7 @@ Written by `ARC`, 2026-12-16. The user answered D1 to D5 on 2026-12-16 (`Clarifi
 | Department at a first login without a key | No department is created. A department is created only when the person row is written | BR8, BR4 | [flow.md](flow.md) |
 | Stale IT Staff rows (Q12) | No mark and no automatic hide. The list returns `last_login_at`; the IT Admin judges. The back-channel logout does not touch `persons` | BR7, BR13 | [flow.md](flow.md) |
 | Session length (Q16) | Keep 12 h (`SSO_SESSION_MAX_AGE_SEC`, `docs/modules/auth/README.md` → BR6). FRM-IT-03 §XII says 8 h (`R`). The user confirmed the deviation. No code change in S1 | Q16 | `docs/modules/auth/` |
-| 403 for a person without a role key | `/me` answers 200 with `role: null` so the shell shows Akses Ditolak. Each role endpoint answers 403 through `requirePerm` | S01, S05 | [api.md](api.md) |
+| 403 for a person without a Ticketing key | `/me` answers 200 with the session and an empty key list, so the shell shows Akses Ditolak. Each guarded endpoint answers 403 through `requirePerm` | S01, S05 | [api.md](api.md) |
 | Backend layout | Top-level `department/` with a `person/` sub-feature; two routes mounted from the parent route | A01, A02 | [api.md](api.md) |
 | Categories | A table and a migration seed only. No route, no screen, no shared schema in S1 | BR17, BR18 | [data.md](data.md) |
 

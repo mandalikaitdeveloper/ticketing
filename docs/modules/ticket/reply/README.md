@@ -1,6 +1,7 @@
 # Ticket reply and attachment
 
 Status: contract-locked (2026-12-16, contract `bead0f3`, [plan](../../../plans/2026-12-16-ticket-reply-attachment.md)). Backend built and merged to `main` (`a7aae26`, 2026-12-17). Frontend not built (`apps/web` has no ticket feature).
+Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 Feature folder of the module `ticket`. This feature: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Module docs of S2: [README](../README.md), [ui.md](../ui.md), [api.md](../api.md), [data.md](../data.md), [flow.md](../flow.md). Decision records: `docs/architecture/0013-ticket-change-contract.md` and `docs/architecture/0014-attachment-storage-and-delivery.md`.
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Plans: none yet

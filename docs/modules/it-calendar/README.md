@@ -1,6 +1,7 @@
 # IT work calendar
 
 Status: contract-locked (2026-12-16, contract `f17697e`). Plan: [2026-12-16-it-calendar](../../plans/2026-12-16-it-calendar.md).
+Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 Owner modules: backend `apps/api/src/modules/application/it-calendar/`, contract `packages/shared/src/it-calendar/`, frontend `apps/web/src/features/it-calendar/`
 Base path: `/api/app/it-calendar` (web route `/it-calendar`)
 Decision record: [ADR 0019](../../architecture/0019-it-work-calendar-read.md)

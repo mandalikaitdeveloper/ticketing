@@ -1,6 +1,7 @@
 # Notification
 
 Status: contract-locked (2026-12-16, contract `4fea637`, [plan](../../plans/2026-12-16-ticket-notification.md)). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Decision record: [ADR 0018](../../architecture/0018-ticket-notification-write.md). Slice S9, milestone [`ticket-notification`](https://github.com/mikaeladityan/ticketing/milestone/9).
+Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 Owner modules: backend `apps/api/src/modules/application/ticket/notification/`, contract `packages/shared/src/ticket/notification/`, frontend `apps/web/src/features/ticket/notification/` and the top bar (ADR 0018 decision 1)
 Base path: `/api/app/notifications` (FRM-IT-03 §XIV names `/api/notifications`)
 Plans: [2026-12-16-ticket-notification](../../plans/2026-12-16-ticket-notification.md)
@@ -158,7 +159,7 @@ Status `clear` means the user or a binding source decided it. `assumption (An)` 
 | BR13 | A click on an item marks that item read and opens its link. A second click changes nothing. | FRM-IT-03 §XIV (`POST .../{id}/read`), NT-03 | service | clear |
 | BR14 | The panel shows the 20 latest own notifications, newest first. It has no paging and no full page. | user Q4; FRM-IT-03 §XIV ("Daftar terbaru") | service | clear |
 | BR15 | An item shows the event text with the ticket number, the current title of the ticket, and the time in Asia/Jakarta. A name in the text is the current name. The notification stores no title and no free text. | user Q9; FRM-IT-03 §XVII ("Setiap item menulis kejadiannya"); S1 A6; S2 BR18 | service + web | clear |
-| BR16 | The link follows the recipient. The old IT Staff of a reassign opens "Antrean saya". Every other recipient opens the detail of the ticket, `/ticket/<number>`, in the menu of the person's role. | FRM-IT-03 §XI no. 20, §XVII, NT-04; user Q6 | web | clear |
+| BR16 | The link follows the recipient. The old IT Staff of a reassign opens "Antrean saya". Every other recipient opens the detail of the ticket, `/ticket/<number>`, under the menu entry that the keys of the person give. | FRM-IT-03 §XI no. 20, §XVII, NT-04; user Q6 | web | clear |
 | BR17 | The web checks for new notifications every 60 seconds while the tab is visible, and at once when the tab becomes visible again. | FRM-IT-03 §XIV (`R`), NF-08, NT-05 | web | clear |
 | BR18 | A person reads and marks only own notifications. The id of a notification of another person gives 404, the same answer as a missing one. | FRM-IT-03 NF-02; OWASP API1; rule S05 | service | clear |
 | BR19 | Text in an item shows as text. A tag or a script never runs. | FRM-IT-03 NF-03, KM-04; S2 BR10 | web | clear |
@@ -234,7 +235,7 @@ Persons: Rina and Dani are Requesters. A1 and A2 are IT Admins. S1 (name "Budi")
 | AC32 | BR14 | Given A1 has 25 notifications, when A1 opens the panel, then the 20 newest show, newest first. The 5 oldest do not show. | notification panel | route test |
 | AC33 | BR15 | Given A1 assigned TKT-4 "Printer lantai 2 mati" to S1 (name "Budi"), when Rina opens the panel, then the item shows "TKT-4 ditugaskan ke Budi", the title "Printer lantai 2 mati", and the time. When ERP renames S1 to "Budi S" and S1 logs in, then the item shows "Budi S". | notification panel | route test + QA black box |
 | AC34 | BR15 | Given Rina edits the title of an unassigned TKT-15 after A1 got "Ticket created", when A1 opens the panel, then the item shows the new title. | notification panel | route test |
-| AC35 | BR16 | Given the notifications of AC6, when Rina, S2, and A1 click their item, then each opens `/ticket/4`, under the menu of the role: Tiket Saya, Antrean Saya, Penugasan Tiket. When S1 (the old IT Staff) clicks the item, then "Antrean saya" opens. | notification panel | QA black box (NT-04) |
+| AC35 | BR16 | Given the notifications of AC6, when Rina, S2, and A1 click their item, then each opens `/ticket/4`, under the menu entry that the keys of each person give: Tiket Saya, Antrean Saya, Penugasan Tiket. When S1 (the old IT Staff) clicks the item, then "Antrean saya" opens. | notification panel | QA black box (NT-04) |
 | AC36 | BR17 | Given A1 has the tab open and visible, when Rina creates a ticket, then the count of A1 rises within 60 seconds. Given the tab of A1 was hidden, when A1 shows it again, then the check runs at once. | bell | QA black box (NT-05) + hook test |
 | AC37 | BR18 | Given a notification of A1, when Rina marks it read by its id, then the answer is 404 and the item of A1 stays unread. An id that does not exist gives the same 404. When Rina marks all seen, then only her own items change. | - | route test (AB1) |
 | AC38 | BR19 | Given Rina created TKT-16 with the title `<script>alert(1)</script>`, when A1 opens the panel, then the title shows as typed and no script runs. | notification panel | UI test + QA black box (KM-04) |
@@ -327,7 +328,7 @@ Round 4 (2026-12-17, user, SA Epheyy; after the docs-against-code check of `main
 ASSUMPTION rows (the start bundle shows them):
 
 - A1: the target job runs every 5 minutes. A notification can arrive up to about 6 minutes after the target (5 minutes plus the 60-second poll). [Guessing] The FRM sets no interval.
-- A2: a person in two recipient groups of one event gets one notification (BR3). The link follows the person's role (BR16).
+- A2: a person in two recipient groups of one event gets one notification (BR3). The link follows the keys of the person (BR16).
 - A3: the recipients are those at the time of the event. A notification never moves when keys or the assignee change later. Its click may then give 403 or 404 (BR5, BR21).
 - A4: one action is one event. T9, T10, T12, and T13 carry text. Each writes only its own event, never also "IT replied" or "Requester replied".
 

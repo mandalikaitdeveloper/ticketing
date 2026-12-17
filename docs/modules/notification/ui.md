@@ -106,7 +106,7 @@ A pair that the table does not list never exists (BR1). The web renders an unkno
 | `it_admin` | `/ticket/{n}` | Penugasan Tiket |
 | `previous_assignee` | the route of Antrean Saya (S6) | Antrean Saya (S6) |
 
-The active menu entry comes from the role of the reader, as on every ticket detail. The `audience` changes only the target of `previous_assignee` (BR16, user Q6).
+The active menu entry comes from the keys of the reader, as on every ticket detail (`docs/modules/navigation.md` → Active entry). The `audience` changes only the target of `previous_assignee` (BR16, user Q6).
 
 ## Permission matrix
 

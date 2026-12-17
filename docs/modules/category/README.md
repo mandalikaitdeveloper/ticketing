@@ -1,6 +1,7 @@
 # Category
 
 Status: contract-locked (2026-12-16, contract `6986cff`, [plan](../../plans/2026-12-16-ticket-holiday-category.md); slice S8)
+Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 Owner modules: backend `apps/api/src/modules/application/category/`, contract `packages/shared/src/category/`, frontend `apps/web/src/features/category/` 
 Base path: `/api/app/categories` (web route `/category`). Design: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md)
 Plans: [`2026-12-16-ticket-holiday-category`](../../plans/2026-12-16-ticket-holiday-category.md)

@@ -1,6 +1,7 @@
 # Ticket dashboard cards
 
 Status: contract-locked (2026-12-16, contract `0834487`, [plan](../../../plans/2026-12-16-ticket-dashboard-cards.md))
+Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 Owner modules: backend `apps/api/src/modules/application/ticket/dashboard/`, contract `packages/shared/src/ticket/dashboard/`, frontend `apps/web/src/features/ticket/dashboard/`
 Base path: `/api/app/tickets/dashboard` (web route `/ticket/dashboard`)
 Decision record: [ADR 0020](../../../architecture/0020-dashboard-read-model-and-late-predicate.md)

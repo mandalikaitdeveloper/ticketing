@@ -1,6 +1,7 @@
 # Holiday
 
 Status: contract-locked (2026-12-16, contract `6986cff`, [plan](../../plans/2026-12-16-ticket-holiday-category.md); slice S8)
+Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 Owner modules: backend `apps/api/src/modules/application/holiday/`, contract `packages/shared/src/holiday/`, frontend `apps/web/src/features/holiday/` 
 Base path: `/api/app/holidays` (web route `/holiday`). Design: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md)
 Decision records: [ADR 0015](../../architecture/0015-working-time-and-assignment-validator.md) (working time), [ADR 0017](../../architecture/0017-holiday-calendar-date.md) (calendar date, predicate, today)
