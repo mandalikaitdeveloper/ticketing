@@ -68,7 +68,8 @@ Notes:
 
 ## Execution Context
 
-- Execution mode: `PENDING`
+- Plan approved: user, 2026-12-17 (start bundle: "Setuju, 1 = Full execution")
+- Execution mode: 1
 - Transport: inline
 - Orchestrator: none
 - Doc author: claude:claude-opus-5-5
@@ -84,7 +85,7 @@ Notes:
 - QA report: n/a — user decision 2026-12-17: the builder holds QA, so the codex CODE review is the final review (`docs/team.md` → Review rules item 4)
 - Contract SHA: n/a
 - Fork SHA: n/a (one worktree)
-- Base commit: `PENDING`
+- Base commit: 9f30dd0
 - Environment per track: be = dev DB `ticketing_frm_gaps`, test DB `ticketing_frm_gaps_test`, `REDIS_DB` 6 (dev) and 7 (test), API port 4000
 
 ## Ledger
