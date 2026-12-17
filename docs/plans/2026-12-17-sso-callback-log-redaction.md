@@ -37,7 +37,7 @@ The RED run exists: 13 tests fail on `5798b1f`-based code (`/tmp/frm-wave1/log/r
 
 ## Execution Context
 
-- Plan approved: user, 2026-12-17 (Plan stop, flow §5; in this tab)
+- Plan approved: user, 2026-12-17 (Plan stop, flow §5; in this tab). Also approved by the user 2026-12-17 (blanket instruction via the orchestrator): finish without further user stops, mode 1; ask only for a product decision or a flow §5 blocker; fix every review finding of any severity unless rejected with evidence
 - Execution mode: 1
 - Transport: inline
 - Main executor: claude:claude-sonnet-5-5 (this session)
