@@ -95,8 +95,23 @@ describe("IntegrationClientDetail with the manage key", () => {
         await waitFor(() => expect(mocks.revokeAsync).toHaveBeenCalledExactlyOnceWith({ code: "pos_toko", prefix: "abcd1234" }));
     });
 
-    test("a read-only person sees no Buat API Key and no Revoke button", () => {
+    test("while the client is not loaded, the page shows a loading status and no action", () => {
+        mocks.client = null;
+        const store = createStore();
+        store.set(currentUserAtom, makeSession({ permissions: ["ticketing:integration:manage"] }));
+        render(<Provider store={store}><IntegrationClientDetail code="pos_toko" /></Provider>);
+
+        expect(screen.getByRole("status").textContent).toContain("Memuat client");
+        expect(screen.queryByRole("button", { name: /Tangguhkan/ })).toBeNull();
+        expect(screen.queryByRole("button", { name: /Buat API Key/ })).toBeNull();
+    });
+
+    test("a read-only person sees no Ubah, Tangguhkan, Aktifkan, Buat API Key, or Revoke button", () => {
         renderDetail(withKey, ["ticketing:integration:read"]);
+
+        expect(screen.queryByRole("button", { name: /Ubah/ })).toBeNull();
+        expect(screen.queryByRole("button", { name: /Tangguhkan/ })).toBeNull();
+        expect(screen.queryByRole("button", { name: /Aktifkan/ })).toBeNull();
 
         expect(screen.getByText("erp_abcd1234_…")).toBeTruthy();
         expect(screen.queryByRole("button", { name: /Buat API Key/ })).toBeNull();
