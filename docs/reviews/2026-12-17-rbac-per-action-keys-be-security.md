@@ -58,6 +58,8 @@ Checklist walk on the final diff:
 - Resource limits: the holder reads are single queries (`EXISTS` or one `findMany`); no loop runs a query per row (D09).
 - Test hygiene: every 403 test uses `is_system: false` and a limited key set (L054).
 
+QA fix re-check (Q2, commit `34a74db`, `auth.service.ts`): a login without a key now updates an existing person and empties its key snapshot. The lookup is `tx.person.findUnique` by the `sub` of the verified ID token inside the login transaction; no request input reaches it. An unknown person without a key still gets no row (AC32). The change only removes access (fewer keys), never adds it. Scan after the QA fixes: `bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` → `security-quality: PASS (215 changed files, 2 security scope(s))`, exit 0.
+
 ### Abuse-case walk (changed paths)
 
 | Path | 1 tamper | 2 repeat | 3 low-priv | 4 other scope | 5 amount | 6 posted | 7 file/CSV |
