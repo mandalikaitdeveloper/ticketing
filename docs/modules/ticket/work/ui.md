@@ -110,7 +110,7 @@ Riwayat @table
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Back link | "Antrean Saya" for the worker. "Tiket Saya" for the Requester. "Penugasan Tiket" for the IT Admin | → the list of the home page of the keys | all | – |
+| Back link | "Antrean Saya" for the worker. "Tiket Saya" for the Requester. "Penugasan Tiket" for the IT Admin | → the list of the home page of the person | all | – |
 | Page data (changed) | the fields of S2, S3, and S5, plus `target_mark`, `first_responded_at`, `resolved_at`, `close_allowed_at`, and `solution`. The IT Staff reads only a ticket assigned to that person now; another ticket shows the not-found state | load → `GET /api/app/tickets/:number` | Requester (own), IT Staff (assigned), IT Admin (any) | AC7, AC8, AC9 |
 | Mulai Proses (header, primary) | – | → start confirm. Shown only when `allowed_actions` holds `start` | worker | AC10, AC12, AC13 |
 | Tandai Selesai (header, primary) | – | → resolve dialog. Shown only when `allowed_actions` holds `resolve` | worker | AC19 |

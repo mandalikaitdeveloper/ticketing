@@ -27,7 +27,7 @@ Entry per key set: the holder of `ticketing:ticket:read-own` enters the detail f
 | Antrean Saya (S6, changed) | `/ticket/worklist` | The row menu gets "Tutup Tanpa Tanggapan" | worker | Tutup Tanpa Tanggapan | planned |
 | Penugasan Tiket (S5, changed) | `/ticket/assignment` | The row menu gets "Tutup Tanpa Tanggapan" | IT Admin | Tutup Tanpa Tanggapan | planned |
 | Tutup Tanpa Tanggapan (dialog, new) | on the three screens above | Close a silent ticket with a reason | worker, IT Admin | Tutup Tiket | planned |
-| Bell panel (S9, changed) | top bar | Three new event texts | `ticketing:notification:read` | – | planned |
+| Bell panel (S9, changed) | top bar | Three new event texts | `ticketing:notification:read` (own rows only) | – | planned |
 
 ## Elements
 

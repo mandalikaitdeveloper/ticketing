@@ -49,6 +49,10 @@ ARC rows:
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| EXECUTE | T1, T2 | claude:claude-sonnet-5-5 (6 forks) | `6bf9409` → `a53ddc0` | edits by group; owner commit | – | 42 files |
+| VERIFY | all | claude | same | `bun run check:workflow` | 0 | pass |
+| VERIFY | all | claude | same | script `/tmp/role-sweep/check.ts` (relative links, table columns) | 0 | 2 reported links are quoted text for `ticket/api.md` rows, already on `main` |
+| REVIEW | all | codex:gpt-6-luna | `a53ddc0` | 6 slices, effort medium | – | r1: 3 BLOCKED, 3 PASS; all findings fixed. See `docs/reviews/2026-12-18-role-wording-sweep-r1.md` |
 
 ## Record
 

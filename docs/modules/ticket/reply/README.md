@@ -118,7 +118,7 @@ Status after round 1:
 13. **The S2 password warning covers the description only.** A6 extends it to the reply form.
 14. **Delete can hide evidence.** The Requester can remove a reply or a file after the IT team saw it (from S5 and S6). The mark and the history (who, when) stay. The content does not. IT may have downloaded it already. AB18.
 15. **"Removed from storage" is a promise that storage may break.** If the bucket keeps old versions, or backups exist, a deleted file stays somewhere. If the delete call fails after the database mark, the object stays until the cleanup job removes it. A14 and BR26 set the rule. The bucket versioning and backup choice are an ops item for `ARC`. [Guessing]
-16. **Conflicts with S1 or S2.** Only two: S2 BR13 (a holder of IT keys only gets 403, so IT cannot reply, Q2 keeps it; history, replaced by S6 and rbac) and the locked create contract (point 5). The S2 "sub kanban" note (S2 Q8) does not restrict replies or delete.
+16. **Conflicts with S1 or S2.** Only two: S2 BR13 (a holder of IT keys only gets 403, so IT cannot reply; this is history, and S6 and rbac replace it) and the locked create contract (point 5). The S2 "sub kanban" note (S2 Q8) does not restrict replies or delete.
 
 ## Deviations
 
@@ -219,7 +219,7 @@ Example persons as in S2: Rina and Dani (Requester), Gita (Requester, no departm
 | AC7 | BR4 | Given ticket 8 is `cancelled`, when Rina replies on it, then the answer is 409 `INVALID_STATUS_TRANSITION` and no reply exists. | ticket detail | route test (TP-07) |
 | AC8 | BR4 | Given a fixture ticket of Rina in each status `resolved`, `closed`, `rejected`, and `cancelled`, when Rina replies on each, then each answer is 409 `INVALID_STATUS_TRANSITION` and no reply exists. The replies on `in_progress` and `waiting_requester` are S6 AC29 and AC30. | - | service test |
 | AC9 | BR5 | Given ticket 7 is `new` with an empty priority, when Rina has posted a reply, then the status is still `new` and the priority is still empty. | ticket detail | service test |
-| AC10 | BR6 | Given Rina sends a reply request that also holds `sender_id`, `sender_role`, `created_at`, or `status`, then the answer is 422 and no reply exists. | - | route test |
+| AC10 | BR6 | Given Rina sends a reply request that also holds `sender_id`, `sender_role`, `role`, `created_at`, or `status`, then the answer is 422 and no reply exists. | - | route test |
 | AC11 | BR7 | Given Rina owns a reply on ticket 7, when she sends a PATCH request for the reply, then the answer is 404 (no route exists) and the text does not change. | - | route test |
 | AC12 | BR8 | Given Rina posted two replies on ticket 7, when she opens the ticket, then both replies show with the name and the sender label. | ticket detail | QA black box (PR-02, Requester part) |
 | AC13 | BR9 | Given Rina posts the reply "pertama" and then the reply "kedua" on ticket 7, when she opens the ticket, then "pertama" shows above "kedua". | ticket detail | service test |

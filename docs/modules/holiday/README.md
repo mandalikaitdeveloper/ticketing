@@ -155,7 +155,7 @@ Permissions and a value that the target proposal of every ticket reads are in sc
 
 | ID | Case | Attack | Expected result | Rule | Test | Status |
 |---|---|---|---|---|---|---|
-| AB1 | Missing key | A person without `ticketing:holiday:read` or `ticketing:holiday:manage` (for example a Requester or an IT Staff preset) calls the list, add, rename, or delete | 403. No change. The key check runs before the holiday lookup | BR1 | route test | planned |
+| AB1 | Missing key | A person without `ticketing:holiday:read` (for example a Requester or an IT Staff preset) calls the list. A person without `ticketing:holiday:manage` calls add, rename, or delete | 403. No change. The key check runs before the holiday lookup | BR1 | route test | planned |
 | AB2 | Mass insert | One add asks a range of a year to fill the table | 422 above 14 dates. The global rate limiter caps repeats | BR3, BR6 | route test | planned |
 | AB3 | Tampered fields | An add or rename carries `id`, `created_at`, or a date on a rename | 422 for each unknown field | BR8 | route test | planned |
 | AB4 | Parallel add | Two adds of the same date at the same moment | One success, one 409. One row | BR2, BR4 | service test (parallel) | planned |

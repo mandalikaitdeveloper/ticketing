@@ -12,7 +12,7 @@ Later slices change these screens. Each slice keeps its added and changed rows i
 
 ## Screen flow
 
-Entry point of the Requester: the menu entry "Tiket Saya", or the home page `/`: after the login the Requester lands on `/ticket` (D2). A person without `ticketing:ticket:read-own` has no entry to the list or the create page. A typed URL of these pages gives the standard 403 page.
+Entry point of the Requester: the menu entry "Tiket Saya", or the home page `/`: after the login the Requester lands on `/ticket` (D2). A person without `ticketing:ticket:read-own` has no entry to the list. A person without `ticketing:ticket:create` has no entry to the create page. A typed URL of these pages gives the standard 403 page.
 
 ```mermaid
 flowchart LR
