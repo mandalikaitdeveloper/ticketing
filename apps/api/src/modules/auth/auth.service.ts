@@ -73,7 +73,7 @@ export async function startSession(identity: SessionIdentity, device: DeviceMeta
         // An unknown person without a key gets no row.
         // The login lock of the sub comes first, so the existence check sees the insert of a parallel login (lib/person-directory.ts).
         await lockLoginOfSub(tx, identity.sub);
-        const earnsRow =identity.permissions.length > 0 || identity.is_system
+        const earnsRow = identity.permissions.length > 0 || identity.is_system
             || (await tx.person.findUnique({ where: { sub: identity.sub }, select: { id: true } })) !== null;
         if (earnsRow) {
             await recordLogin(tx, {
