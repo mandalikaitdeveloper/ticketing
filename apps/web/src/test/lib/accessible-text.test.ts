@@ -69,6 +69,7 @@ describe("the scanner for English default texts", () => {
         expect(englishTexts("<CommandItem>{'Select an option'}</CommandItem>")).toEqual(["Select an option"]);
         expect(englishTexts('<Input placeholder={"Search users"} />')).toEqual(["Search users"]);
         expect(englishTexts("<CommandEmpty>no results</CommandEmpty>")).toEqual(["no results"]);
+        expect(englishTexts("<CommandItem>Select an option</CommandItem>")).toEqual(["Select an option"]);
     });
 
     it("lets Indonesian text and code strings pass", () => {
