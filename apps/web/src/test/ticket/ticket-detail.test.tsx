@@ -73,7 +73,7 @@ describe("ticket detail", () => {
         vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: ["reply"] }));
         setup(adminKeys);
         expect(await screen.findByRole("heading", { name: /Balasan/ })).toBeTruthy();
-        expect(replies.list).toHaveBeenCalled();
+        expect(vi.mocked(replies.list).mock.calls.map(([number]) => number)).toEqual([1087]);
     });
 
     it("shows the assignee and history details to the requester", async () => {

@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { currentUserAtom } from "@/features/auth/auth.store";
@@ -36,13 +36,15 @@ const defaults = { page: 1, take: 20 };
 // rbac ui.md → Buttons that gate by a key: Buat Tiket needs ticket:create.
 describe("Buat Tiket gate", () => {
     it.each([
-        [[PERMISSIONS.ticketing.ticketReadOwn, PERMISSIONS.ticketing.ticketCreate], 2],
-        [[PERMISSIONS.ticketing.ticketReadOwn], 0],
-    ])("with keys %j shows %i Buat Tiket link(s) on an empty list", async (permissions, count) => {
+        [[PERMISSIONS.ticketing.ticketReadOwn, PERMISSIONS.ticketing.ticketCreate], true],
+        [[PERMISSIONS.ticketing.ticketReadOwn], false],
+    ])("with keys %j the header and the empty state show Buat Tiket: %s", async (permissions, shown) => {
         vi.mocked(service.list).mockResolvedValueOnce({ ...defaults, total: 0, query: defaults, items: [] });
         setup(defaults, permissions);
-        await screen.findByText("Belum ada tiket");
-        expect(screen.queryAllByRole("link", { name: "Buat Tiket" })).toHaveLength(count);
+        const empty = (await screen.findByText("Belum ada tiket")).parentElement as HTMLElement;
+        const header = screen.getByRole("heading", { name: "Tiket Saya" }).closest("header") as HTMLElement;
+        expect(within(header).queryAllByRole("link", { name: "Buat Tiket" })).toHaveLength(shown ? 1 : 0);
+        expect(within(empty).queryAllByRole("link", { name: "Buat Tiket" })).toHaveLength(shown ? 1 : 0);
     });
 });
 
