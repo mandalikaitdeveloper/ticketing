@@ -20,6 +20,7 @@ vi.mock("@/features/it-calendar/use.it-calendar", async (importOriginal) => {
 });
 
 import { ItCalendarPage } from "@/features/it-calendar/components/it-calendar-page";
+import { PageTitleProvider, useCurrentPageTitle } from "@/components/providers/page-title";
 
 const entry: ResponseCalendarEntryDTO = {
     title: "Printer gudang",
@@ -77,6 +78,13 @@ describe("ItCalendarPage", () => {
         render(<ItCalendarPage />);
         expect(screen.getByRole("heading", { level: 1, name: "Kalender IT" })).toBeTruthy();
         expect(screen.getByText("Pekerjaan tim IT dari tiket yang sudah ditugaskan.")).toBeTruthy();
+    });
+
+    test("F5: the topbar breadcrumb names the page, so no title of the page before stays", () => {
+        arrange();
+        function Crumb() { return <nav aria-label="crumb">{useCurrentPageTitle()}</nav>; }
+        render(<PageTitleProvider><Crumb /><ItCalendarPage /></PageTitleProvider>);
+        expect(screen.getByLabelText("crumb").textContent).toBe("Kalender IT");
     });
 
     test("AC30: Hari Ini from February returns to the date of today in January", () => {

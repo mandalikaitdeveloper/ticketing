@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { ResponseCalendarEntryDTO } from "@ticketing/shared/it-calendar/it-calendar.schema";
 import { Button } from "@/components/ui/button";
+import { usePageTitle } from "@/components/providers/page-title";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatPeriod, shiftCalendarDate, todayJakarta } from "../it-calendar.dates";
@@ -19,6 +20,7 @@ const VIEW_TEXT: Record<CalendarViewDTO, string> = { month: "Bulan", week: "Ming
 
 // Floorplan: list report with a calendar as the data region (DS-F01). Read only: no primary action (BR2, DS-B01).
 export function ItCalendarPage() {
+    usePageTitle("Kalender IT");
     const state = useCalendarState();
     const isPhone = useIsPhone();
     const view: CalendarViewDTO = isPhone ? "week" : state.search.view;
