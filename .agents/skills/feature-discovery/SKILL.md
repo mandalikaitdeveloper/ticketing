@@ -90,7 +90,7 @@ Use the question format in `references/coverage.md` §3. Per round:
    choice tool when it exists (Claude Code `AskUserQuestion`); otherwise number the options.
 2. Each question says why it matters and gives 2–4 options. The first option is the
    recommended default, with its source. Before an option cites a neighbor's behavior, read that
-   code path and cite its path:line (L170). Before a default on concurrency, locking, or deletion,
+   code path and cite its path:line (L175). Before a default on concurrency, locking, or deletion,
    check its `backend-dev-flow/references/rules.md` row (D11–D14).
 3. Record each answer in `Clarifications` as `Q → A` under `### Session YYYY-MM-DD`.
 4. Apply each answer to its section at once. Replace text that the answer makes wrong.

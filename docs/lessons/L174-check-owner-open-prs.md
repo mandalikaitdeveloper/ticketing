@@ -17,7 +17,7 @@ Before you fix a file that another position owns, list that position's open PRs 
 
 ## Guard
 
-none yet: a step in `bug-fix` §4 ("Trace the cause") would close it. Command: `gh pr list --state open --json number,headRefName,author`, then `git diff origin/main...origin/<branch> -- <file>` per branch.
+`.agents/skills/bug-fix/SKILL.md` → §4 "Trace the cause", the list after the lessons search: fetch, list the unmerged branches, and diff the file per branch with `git` only.
 
 ## Evidence
 

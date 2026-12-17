@@ -185,3 +185,7 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L170 | 2026-12-16 | tooling | Mark the PR ready with gh pr ready before you wait for ci-ok; drafts run no job. | draft, ci-ok, pr, ready, gh, sop-gate | active |
 | L173 | 2026-12-17 | tooling | Give each side its own CI gate job, so a red check names the side that failed. | ci, sop-gate, backend-gate, frontend-gate, shared-gate, turbo, filter, check name | active |
 | L174 | 2026-12-17 | process | Before you fix a file that another position owns, list that position's open PRs that change the same file. | ownership, position, open pr, fixture, duplicate fix, gh pr list, FE, contract lock | active |
+| L175 | 2026-12-17 | process | Before a question option cites a neighbor's behavior, read that code path and cite its path:line. | question, default, neighbor, source, claim, discovery, imported DRP L170 | active |
+| L176 | 2026-12-17 | backend | In a `mock.module` factory, copy the real exports first. Never close a shared module singleton in a test file. | bun test, mock.module, singleton, afterAll, queue.close, BullMQ, imported DRP L176 | active |
+| L177 | 2026-12-17 | tooling | In an env validation test, spawn the child bun with cwd apps/api so Bun loads apps/api/.env.test. | env.test, Bun.spawn, cwd, child, envalid, imported DRP L171 | active |
+| L178 | 2026-12-17 | tooling | In claude --allowedTools, write an absolute path rule with //; a single / is project-relative. | allowedTools, Edit, permission, absolute, path, imported DRP L172 | active |
