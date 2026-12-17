@@ -56,6 +56,7 @@ The plan IDs are the source; this table keeps the rules of this module.
 | BR7 | `return_to` is kept only when it is a same-origin path: it starts with `/`, its second character is not `/` or `\`, it has no `\`, no control character, and no scheme after percent-decoding, and `new URL(return_to, WEB_APP_URL).origin` equals the `WEB_APP_URL` origin; anything else becomes `/` | S26; OWASP Unvalidated Redirects | service | implemented |
 | BR8 | Every SSO login writes `LOGIN`; every logout by the user (Keluar) or by ERP (back-channel) writes `LOGOUT`. A session that ends by refresh-token reuse or by its 12 h limit writes no row (no actor action) | plan BR6; QA Q2 | service | implemented |
 | BR9 | Session rows are deleted 30 days after the session ends or expires | UU 27/2022; ADR 0007 | job | implemented |
+| BR10 | The request log never holds the SSO protocol values of a callback (`code`, `state`, `session_state`). The log line keeps the path and the status, and shows each such value as `[REDACTED]` | FRM-IT-03 §XV "Log tidak memuat cookie, data SSO"; audit C3 (2026-12-17) | request logger | implemented |
 
 ## Acceptance criteria
 
@@ -76,6 +77,7 @@ The plan ACs are the source. Screen per AC:
 | AC4 | BR7 | Given `return_to=/integration-client?status=ACTIVE`, when the callback succeeds, then the browser goes to that path | – | route test |
 | AC2 | BR8 | Given a successful callback for `dev@erp`, when the session starts, then one `LoggingActivity` row `LOGIN` for `dev@erp` exists | – | route test |
 | AC3 | BR9 | Given a session ended 31 days ago and one ended 29 days ago, when the cleanup job runs, then only the first is deleted | – | job test |
+| AC6 | BR10 | Given a callback `GET /api/auth/sso/callback?code=abc&state=xyz&session_state=s1&iss=https://erp`, when the request log line is written, then it holds no `abc`, `xyz`, or `s1`, and it holds the path and the status | – | middleware test |
 
 ## Abuse cases
 

@@ -49,10 +49,8 @@ describe("detectDocumentKind (BR13, AC24, AB3)", () => {
         expect(detectDocumentKind(text("<html><script>alert(1)</script></html>"))).toBe("txt");
     });
 
-    test("a PNG stays png whatever its declared type or name says (AB3)", () => {
-        const result = checkDocumentFile(PNG, "report.pdf", TICKET_ATTACHMENT_MAX_BYTES);
-
-        expect(result).toMatchObject({ ok: true, kind: "png" });
+    test("a PNG named report.pdf is refused: the extension must match the content (AB3, AC67)", () => {
+        expect(checkDocumentFile(PNG, "report.pdf", TICKET_ATTACHMENT_MAX_BYTES)).toEqual({ ok: false, reason: "kind" });
     });
 
     test("an empty file has no kind", () => {
@@ -84,6 +82,46 @@ describe("checkDocumentFile (AC24, AC26, AC27)", () => {
 
     test("an accepted file returns the kind, the size, and the cleaned name", () => {
         expect(checkDocumentFile(PDF, "C:\\docs\\scan.pdf", TICKET_ATTACHMENT_MAX_BYTES)).toEqual({ ok: true, kind: "pdf", size: PDF.byteLength, name: "scan.pdf" });
+    });
+});
+
+describe("checkDocumentFile: the extension of the name (BR13, AC67)", () => {
+    const check = (data: Uint8Array, name: string) => checkDocumentFile(data, name, TICKET_ATTACHMENT_MAX_BYTES);
+
+    test("refuses an extension that is not in the allowlist, and a name with no extension", () => {
+        expect(check(text("<html></html>"), "laporan.html")).toEqual({ ok: false, reason: "kind" });
+        expect(check(text("catatan"), "catatan")).toEqual({ ok: false, reason: "kind" });
+        expect(check(text("catatan"), "catatan.")).toEqual({ ok: false, reason: "kind" });
+    });
+
+    test("refuses an empty, dot, or path-only name, even with valid content", () => {
+        for (const name of ["", "   ", ".", "..", "../", "a/b/", "\r\n"]) {
+            expect(check(text("catatan"), name)).toEqual({ ok: false, reason: "kind" });
+        }
+    });
+
+    test("accepts the extension of the kind in any case, and .jpeg for JPEG", () => {
+        expect(check(PDF, "scan.PDF")).toMatchObject({ ok: true, kind: "pdf", name: "scan.PDF" });
+        expect(check(JPEG, "foto.jpg")).toMatchObject({ ok: true, kind: "jpg" });
+        expect(check(JPEG, "foto.JPEG")).toMatchObject({ ok: true, kind: "jpg" });
+        expect(check(PNG, "foto.png")).toMatchObject({ ok: true, kind: "png" });
+        expect(check(text("log"), "log.txt")).toMatchObject({ ok: true, kind: "txt" });
+    });
+
+    test("refuses an extension of another kind than the content", () => {
+        expect(check(PDF, "a.png")).toEqual({ ok: false, reason: "kind" });
+        expect(check(JPEG, "a.png")).toEqual({ ok: false, reason: "kind" });
+        expect(check(text("log"), "a.pdf")).toEqual({ ok: false, reason: "kind" });
+    });
+
+    test("only the last extension counts: a.pdf.txt with text is TXT", () => {
+        expect(check(text("log"), "a.pdf.txt")).toMatchObject({ ok: true, kind: "txt" });
+        expect(check(PDF, "a.pdf.txt")).toEqual({ ok: false, reason: "kind" });
+    });
+
+    test("reads the extension of the base name, not of a path part", () => {
+        expect(check(text("log"), "dir.txt/catatan")).toEqual({ ok: false, reason: "kind" });
+        expect(check(PDF, "C:\\docs\\scan.pdf")).toMatchObject({ ok: true, kind: "pdf", name: "scan.pdf" });
     });
 });
 

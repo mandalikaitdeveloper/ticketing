@@ -204,6 +204,7 @@ Persons: Rina is a Requester. IT Staff S1 and S2 hold the IT Staff key. A1 and A
 | AC33 | BR5 | Given A1 opened the priority dialog of T-1 at version 3, when the drop makes version 4 and A1 then saves, then the answer is 409 `STALE_VERSION`. | edit priority dialog | route test |
 | AC34 | BR24 | Given the test clock reads Mon 18 Jan 2027 10:00 and the browser clock reads 16 Dec 2026, when S1 opens T-1 of AC1, then `no_response_close_open` is true and "Tutup Tanpa Tanggapan" is on. Given T-4 was resolved with `close_allowed_at` Mon 18 Jan 10:00, then `close_open` is true and "Tutup Tiket" is on. | ticket detail | route test + QA black box |
 | AC35 | BR18, BR24 | Given AC1 and the clock at Fri 15 Jan 10:00, when S1 opens "Antrean Saya" and A1 opens "Penugasan Tiket", then the row of T-1 has "Tutup Tanpa Tanggapan" off with "Dapat ditutup mulai Senin, 18 Jan 2027, 10.00". At Mon 18 Jan 10:00 the item is on and opens the dialog. | Antrean Saya, Penugasan Tiket | QA black box |
+| AC36 | BR22 | Given the test clock reads Mon 18 Jan 2027 10:00 and the real clock reads an earlier day, when the menu counters (S7), the summary and dashboard cards (S7, S12), and the IT calendar (S11) are read, then each compares the targets and the windows with the test time, as the list and the detail do. | menu, `/ticket/dashboard`, Kalender IT | route test + QA black box (DB-02, DB-03, KL) |
 
 ## Abuse cases
 

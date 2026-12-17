@@ -1,6 +1,7 @@
 import { Prisma } from "@prisma/client";
 import { TICKET_LATE_STATUSES, TICKET_OPEN_STATUSES } from "@ticketing/shared/enums";
 import prisma from "../../../../config/prisma.js";
+import { businessNow } from "../../../../lib/clock.js";
 import type {
     ResponseTicketDashboardFirstResponseDTO, ResponseTicketDashboardLateDTO, ResponseTicketDashboardWorkloadDTO,
 } from "./dashboard.schema.js";
@@ -39,7 +40,7 @@ type FirstResponseRow = { ticket_count: number; average_minutes: number | null }
  * in seconds, so a response before the assignment is 0 (AC26). The mean is `numeric` and `round` goes half away from zero, which is
  * half up for these non-negative values (AC13: 195). With no ticket the aggregate gives a count of 0 and a null average (AC16).
  */
-export async function readFirstResponse(now: Date = new Date()): Promise<ResponseTicketDashboardFirstResponseDTO> {
+export async function readFirstResponse(now: Date = businessNow()): Promise<ResponseTicketDashboardFirstResponseDTO> {
     const periodStart = new Date(now.getTime() - FIRST_RESPONSE_WINDOW_HOURS * 3_600_000);
     const [row] = await prisma.$queryRaw<FirstResponseRow[]>(Prisma.sql`
         SELECT (count(*))::int AS ticket_count,
@@ -66,7 +67,7 @@ type WorkloadRow = { id: string; name: string; is_it_staff: boolean; open_count:
  * statement (D09). `late_count` uses the same predicate as `readLate` (BR3, BR7). The order is fixed and stable (A2): the id
  * breaks a tie of the name.
  */
-export async function readWorkload(now: Date = new Date()): Promise<ResponseTicketDashboardWorkloadDTO> {
+export async function readWorkload(now: Date = businessNow()): Promise<ResponseTicketDashboardWorkloadDTO> {
     const rows = await prisma.$queryRaw<WorkloadRow[]>(Prisma.sql`
         SELECT p.id, p.name, p.holds_it_staff_key AS is_it_staff,
                (count(t.number))::int AS open_count,
@@ -94,7 +95,7 @@ export async function readWorkload(now: Date = new Date()): Promise<ResponseTick
  * The inner join to the assignee is safe: the CHECK `tickets_assignment_complete` gives every ticket with a target an assignee.
  * The assignee key is not read, so a former IT Staff's ticket counts like any other (BR14).
  */
-export async function readLate(now: Date = new Date()): Promise<ResponseTicketDashboardLateDTO> {
+export async function readLate(now: Date = businessNow()): Promise<ResponseTicketDashboardLateDTO> {
     const rows = await prisma.$queryRaw<LateRow[]>(Prisma.sql`
         SELECT t.number, t.title, t.target_at,
                floor(extract(epoch FROM (${utc(now)} - t.target_at)) / 60)::int AS late_minutes,

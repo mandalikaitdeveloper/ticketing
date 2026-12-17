@@ -11,6 +11,13 @@ const mayReadRawBody = (status: number, contentLength: string | undefined): bool
   return Number.isFinite(bytes) && bytes <= RAW_BODY_LOG_MAX_BYTES;
 };
 
+// The SSO callback query holds one-time codes and the login state (BR10). Their values never reach a log line, on any path.
+// This list applies to the logged `query` only. The body and error logs keep their own rules (S03).
+const REDACTED_QUERY_KEYS = new Set(['code', 'state', 'session_state']);
+
+const redactQuery = (query: Record<string, unknown>): Record<string, unknown> =>
+  Object.fromEntries(Object.entries(query).map(([key, value]) => [key, REDACTED_QUERY_KEYS.has(key) ? '[REDACTED]' : value]));
+
 export const requestLogger: MiddlewareHandler = async (c, next) => {
   const start = Date.now();
   await next();
@@ -39,7 +46,7 @@ export const requestLogger: MiddlewareHandler = async (c, next) => {
     path: c.req.path,
     status,
     durationMs: duration,
-    ...(Object.keys(query).length ? { query } : {}),
+    ...(Object.keys(query).length ? { query: redactQuery(query) } : {}),
     ...(body !== undefined ? { body } : {}),
   });
 };

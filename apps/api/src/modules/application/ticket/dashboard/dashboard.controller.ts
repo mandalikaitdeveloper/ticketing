@@ -1,5 +1,6 @@
 import type { Context } from "hono";
 import { sendSuccess } from "../../../../lib/api.response.js";
+import { businessNow } from "../../../../lib/clock.js";
 import { NotFoundError } from "../../../../lib/errors.js";
 import * as dashboardService from "./dashboard.service.js";
 
@@ -12,8 +13,8 @@ export const notFoundHandler = (): never => {
     throw new NotFoundError();
 };
 
-export const lateHandler = async (c: Context) => sendSuccess(c, await dashboardService.readLate(new Date()), 200);
+export const lateHandler = async (c: Context) => sendSuccess(c, await dashboardService.readLate(businessNow()), 200);
 
-export const workloadHandler = async (c: Context) => sendSuccess(c, await dashboardService.readWorkload(new Date()), 200);
+export const workloadHandler = async (c: Context) => sendSuccess(c, await dashboardService.readWorkload(businessNow()), 200);
 
-export const firstResponseHandler = async (c: Context) => sendSuccess(c, await dashboardService.readFirstResponse(new Date()), 200);
+export const firstResponseHandler = async (c: Context) => sendSuccess(c, await dashboardService.readFirstResponse(businessNow()), 200);
