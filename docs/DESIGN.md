@@ -695,6 +695,10 @@ screen that differs is a Known Deviation.
   "Kembali". MUST NOT use "Ya", "Tidak", "OK", or "Apakah Anda yakin".
 - **DS-W05** An empty state MUST have a headline that names the business
   object, one short description, and an action when the user may act.
+- **DS-W06** Event and history labels SHOULD use sentence case: capitalize only
+  the first word ("Jenis dan kategori diubah", "Mulai diproses"). A name that
+  the label quotes (a button or a status) keeps its own case. A status, a type,
+  or a tab name is a label of DS-W02 and keeps title case.
 
 ## Do's and Don'ts
 

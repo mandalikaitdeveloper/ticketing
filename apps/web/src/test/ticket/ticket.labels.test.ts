@@ -14,6 +14,21 @@ it("maps the locked ticket enums and formats the identifier", () => {
     expect(ticketNumber(42)).toBe("TKT-42");
 });
 
+describe("history labels (docs/DESIGN.md DS-W02: event and history labels use sentence case)", () => {
+    it("capitalizes only the first word of every history label", () => {
+        for (const [type, label] of Object.entries(TICKET_CHANGE_LABELS)) {
+            const [, ...rest] = label.split(" ");
+            const capitalized = rest.filter((word) => word[0] !== word[0]?.toLowerCase());
+            expect(capitalized, `${type}: "${label}"`).toEqual([]);
+        }
+    });
+
+    it("names the two reclassification rows in sentence case", () => {
+        expect(TICKET_CHANGE_LABELS.reclassified).toBe("Jenis dan kategori diubah");
+        expect(TICKET_CHANGE_LABELS.reprioritized).toBe("Prioritas dan target diubah");
+    });
+});
+
 describe("S6 and S10 labels", () => {
     it("maps the reply kinds, the target marks, and the worklist tabs (work ui.md)", () => {
         expect(Object.keys(TICKET_REPLY_KIND_LABELS)).toEqual([...TICKET_REPLY_KIND]);
