@@ -46,7 +46,7 @@ The full gate (`backend-verify`) runs once on the final commit in `branch-finish
 | T3 | docs | SA | hand-off | – | none (hand-off) | – | Note in the ledger: docs commit, next ARC (Mikael) | T2 |
 | T4 | docs | ARC | self-review | – | `feature-plan` | – | Ledger row `self-review ARC`; combined DESIGN+PLAN review by codex (flow §7) `APPROVED` before the start bundle | T3 |
 | T5 | docs | ARC | hand-off | – | none (hand-off) | – | Start bundle approved; plan commit SHA; next BE (Mikael). No contract lock (no schema or contract change) | T4 |
-| T6 | be | BE | service + controller | `apps/api/src/modules/application/ticket/summary/summary.{controller,service}.ts`, `.../ticket/dashboard/dashboard.{controller,service}.ts`, `.../it-calendar/it-calendar.service.ts` (and its controller when it passes a time), `apps/api/src/test/ticket/clock-default.offset.test.ts` | `bug-fix`, `backend-testing` | A04 | `bun run --cwd apps/api test src/test/ticket/clock-default.test.ts` fails first (AC36: counters, one summary card, one dashboard card, and the calendar read the test time with no `now` passed), then passes; `bun run --cwd apps/api test src/test/ticket/summary src/test/ticket/dashboard src/test/it-calendar` green | T5 |
+| T6 | be | BE | service + controller | `apps/api/src/modules/application/ticket/summary/summary.{controller,service}.ts`, `.../ticket/dashboard/dashboard.{controller,service}.ts`, `.../it-calendar/it-calendar.service.ts` (and its controller when it passes a time), `apps/api/src/test/ticket/clock-default.offset.test.ts` | `bug-fix`, `backend-testing` | A04 | `bun run --cwd apps/api test src/test/ticket/clock-default.test.ts` fails first (AC36), then passes. The new cases run inside the `TEST_CLOCK_AT` child process and go through the routes (`app.request` with an access token): the counters, one summary card, one dashboard card, and the calendar entries each show a ticket as late against the test time. A service-only case does not count, because the controllers pass `new Date()` today; `bun run --cwd apps/api test src/test/ticket/summary src/test/ticket/dashboard src/test/it-calendar` green | T5 |
 | T7 | be | BE | lib | `apps/api/src/lib/document-file.ts`, `apps/api/src/test/lib/document-file.test.ts`, the reply or create service test that holds AC67, any test that posts bytes under the name of another kind | `bug-fix`, `file-upload`, `backend-testing` | S19 | `bun run --cwd apps/api test src/test/lib/document-file.test.ts` fails first (AC67), then passes; `bun run --cwd apps/api test src/test/ticket` green | T5 |
 | T8 | be | BE | middleware | `apps/api/src/middleware/request.logger.ts`, `apps/api/src/test/middleware/request.logger.test.ts` | `bug-fix`, `backend-security-review`, `backend-testing` | S03 | `bun run --cwd apps/api test src/test/middleware/request.logger.test.ts` fails first (AC6), then passes; `bun run --cwd apps/api test src/test/auth` green | T5 |
 | T9 | be | BE | self-review | – | `backend-security-review` | – | `bun run --cwd apps/api typecheck`; affected tests green; security evidence file and `bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` PASS; ledger row `self-review BE` | T6, T7, T8 |
@@ -56,7 +56,7 @@ The full gate (`backend-verify`) runs once on the final commit in `branch-finish
 
 Notes:
 - N1: C1 changes the default `now` and the controller argument only. No query, no rule of "late" (C10) changes.
-- N2: C2 compares the lower-case extension after the last dot of the cleaned name with the kind: `pdf`→pdf, `jpg`/`jpeg`→jpg, `png`→png, `txt`→txt. A name with no extension is refused. The check runs after the content check, so the reason stays `kind`.
+- N2: C2 compares the lower-case extension after the last dot of `baseFileName(name)` with the kind: `pdf`→pdf, `jpg`/`jpeg`→jpg, `png`→png, `txt`→txt. It reads the base name before the `lampiran.<ext>` fallback of `cleanFileName`, so an empty, `.`, `..`, or path-only name has no extension and is refused. Only the last extension counts: `a.pdf.txt` with text content is accepted as TXT, the same rule as the content check. The check runs after the content check, so the reason stays `kind`.
 - N3: C3 shows `code`, `state`, and `session_state` as `[REDACTED]` in the `query` of a log line, on every path. It does not add them to `SENSITIVE_KEY` (rule S03 covers body fields), because a prefix match on `code` would hide the `code` of error logs.
 
 ## Ownership
@@ -72,7 +72,7 @@ Notes:
 - Transport: inline
 - Orchestrator: none
 - Doc author: claude:claude-opus-5-5
-- Doc reviewer: codex:gpt-6-luna, effort medium (read-only), stage DESIGN+PLAN (user, 2026-12-17)
+- Doc reviewer: codex:gpt-6-luna, effort medium (read-only), stage DESIGN+PLAN. The user chose medium on 2026-12-17; `.agents/prompt-review.md` proposes high for this stage
 - Main executor (contract): n/a (no contract lock)
 - Parallel executors: `be = claude:sonnet` (user, start-feature step 4, 2026-12-17); `fe = none`
 - Code reviewer: codex:gpt-6-luna, effort medium (read-only), stage CODE
