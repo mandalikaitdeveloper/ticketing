@@ -347,7 +347,7 @@ Written by `ARC`, 2026-12-16. The open items of discovery are answered here. D1 
 
 Rounds 1 to 3 (user answers, relayed by the coordinator):
 
-- Q1 (a Requester without an ERP division, for example Gita, wants to create a ticket) → A: option 1, "Boleh, departemen kosong". User: "1 selama beliau punya rbac". The ticket has no department and shows "Tanpa departemen". Access depends only on the keys. (user) Applied to BR8, BR27, AC17, AB16, weak point 2.
+- Q1 (a Requester without an ERP division, for example Gita, wants to create a ticket) → A: option 1, "Boleh, departemen kosong". User: "1 selama beliau punya rbac". The ticket has no department and shows "Tanpa departemen". Access depends only on the role key. (user) Applied to BR8, BR27, AC17, AB16, weak point 2. History: this answer used the S1 role key; rbac removed it, and the rights come from the keys only (rbac BR1).
 - Q2 (what do the IT Admin and the IT Staff see after S2) → A: "Hanya Pemohon". S2 has Requester screens and API only. The IT Admin reads tickets from S5 and the IT Staff from S6. TK-01 "masuk daftar Admin IT" is tested in S5. (user) Applied to BR13, AC23, `Actors and permissions`, `Scope`, weak point 1.
 - Q3 (D10, how the "Tiket saya" list loads) → A: option 1. List pages from the server, 20 rows, as in S1. (user) Applied to BR14, AC24 to AC26, C7.
 - Q4 (does the create form keep a draft) → A: no draft is kept. The form content is lost on reload or logout. The logout asks for confirmation when the form has text (LG-09). (user) Applied to BR25, AC38, AC39, AB13.
