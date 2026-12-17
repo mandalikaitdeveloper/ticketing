@@ -196,3 +196,4 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L180 | 2026-12-17 | tooling | When you set up a be worktree, add the CI dummy S3_* values to its .env.test. | worktree, env.test, S3, envalid, setup, dummy, orchestrator | active |
 | L181 | 2026-12-17 | process | Before a fan-out, list the open PRs, unmerged branches, and worktrees that change the same scope. | fan-out, orchestrator, duplicate, open pr, worktree, branch, no-merged, scope | active |
 | L182 | 2026-12-17 | process | In team mode, merge a Standard or Full PR only after QA PASS, or record the user override. | merge, QA, sign-off, team mode, Standard, POLICY, override | active |
+| L183 | 2026-12-17 | tooling | Run bunx prisma only with apps/api as the working directory; elsewhere it fetches another Prisma version. | prisma, bunx, cwd, apps/api, version, migrate, generate | active |
