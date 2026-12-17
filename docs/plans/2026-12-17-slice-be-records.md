@@ -38,7 +38,10 @@ Modules: `-`
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
-| T1 | T1 | claude:claude-sonnet-5-5 | 578109d | `gh pr view` for 11 PRs; scratch insert script | 0 | PRD `Next` set to `FE` in 11 rows; 11 plan ledger rows added |
+| T1 | T1 | claude:claude-sonnet-5-5 | 578109d → df98e63 | `gh pr view` for 11 PRs; scratch insert script; `bun run team:queue --mine`; `bun run check:workflow` | 0; 0; 0; 0 | PRD `Next` set to `FE` in 11 rows; 11 plan ledger rows added; BE queue 0 waiting; workflow-check 0 error |
+| self-review ARC | T1 | claude:claude-sonnet-5-5 | df98e63 | diff read against the Brief | 0 | pass: status unchanged, no `built`, no module doc or QA row touched |
+| review CODE r1 | T1 | codex:gpt-6-luna medium | df98e63 | `codex exec -s read-only` | 0 | REVISE, 1 medium rejected with evidence (Status column unchanged); `docs/reviews/2026-12-17-slice-be-records-r1.md` |
+| review CODE r2 | T1 | codex:gpt-6-luna medium | df98e63 | `codex exec -s read-only` | 0 | APPROVED, no findings; `docs/reviews/2026-12-17-slice-be-records-r2.md` |
 
 ## Record
 
