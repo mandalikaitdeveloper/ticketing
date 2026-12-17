@@ -8,6 +8,7 @@ import type {
 } from "@ticketing/shared/ticket/reply/reply.schema";
 import { ApiClientError } from "@/lib/api";
 import { errorAtom, notificationAtom } from "@/shared/store";
+import { invalidateTicketCounters } from "../summary/summary.queries";
 import { TICKET_KEY } from "../ticket.queries";
 import { safeAttachmentUrl } from "./open-attachment";
 import { replyQueries } from "./reply.queries";
@@ -61,7 +62,11 @@ function useReplyFeedback() {
     const client = useQueryClient();
     const notify = useSetAtom(notificationAtom);
     const errorToast = useSetAtom(errorAtom);
-    const refresh = () => client.invalidateQueries({ queryKey: [TICKET_KEY], type: "all" });
+    const refresh = () => {
+        const refreshed = client.invalidateQueries({ queryKey: [TICKET_KEY], type: "all" });
+        void invalidateTicketCounters(client);
+        return refreshed;
+    };
 
     return {
         saved: async (message: string) => {

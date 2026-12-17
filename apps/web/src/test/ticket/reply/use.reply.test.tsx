@@ -6,6 +6,7 @@ import { Component, type ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api";
 import { errorAtom, notificationAtom } from "@/shared/store";
+import { SUMMARY_KEY } from "@/features/ticket/summary/summary.queries";
 import { TICKET_KEY } from "@/features/ticket/ticket.queries";
 import { replyQueries } from "@/features/ticket/reply/reply.queries";
 import * as service from "@/features/ticket/reply/reply.service";
@@ -22,6 +23,8 @@ afterEach(() => { vi.restoreAllMocks(); vi.resetAllMocks(); });
 
 const key = "7fe500f9-e9fa-4e1a-8fa7-985bb6428df1";
 const invalidation = { queryKey: [TICKET_KEY], type: "all" };
+// A reply can change the status of the ticket, so the sidebar badges refresh with the ticket views (F5b).
+const counters = { queryKey: [SUMMARY_KEY, "counters"] };
 
 class Boundary extends Component<{ children: ReactNode; onCatch: (error: unknown) => void }, { failed: boolean }> {
     state = { failed: false };
@@ -80,7 +83,7 @@ describe("reply mutations", () => {
         expect(service.post).toHaveBeenCalledExactlyOnceWith(12, body, [file]);
         expect(service.remove).toHaveBeenCalledExactlyOnceWith(12, "r/1", { version: 4 });
         expect(service.removeAttachment).toHaveBeenCalledExactlyOnceWith(12, "f/1", { version: 5 });
-        expect(invalidate.mock.calls).toEqual(Array.from({ length: 3 }, () => [invalidation]));
+        expect(invalidate.mock.calls).toEqual(Array.from({ length: 3 }, () => [[invalidation], [counters]]).flat());
     });
 
     it("refetches an active reply list after a post", async () => {
@@ -116,7 +119,7 @@ describe("reply mutations", () => {
             await act(async () => { await expect(run(result.current as never)).rejects.toBe(error); });
 
             expect(store.get(errorAtom)).toMatchObject({ message });
-            expect(invalidate).toHaveBeenCalledExactlyOnceWith(invalidation);
+            expect(invalidate.mock.calls).toEqual([[invalidation], [counters]]);
             expect(store.get(notificationAtom).message).toBe("");
         }
     });

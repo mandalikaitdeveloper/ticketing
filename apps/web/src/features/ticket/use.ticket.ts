@@ -14,6 +14,7 @@ import { normalizeSearchInput } from "@/lib/list-page";
 import { useDebouncedUrlInput } from "@/shared/hooks";
 import { errorAtom, notificationAtom } from "@/shared/store";
 import { ticketNumber, TYPE_CATEGORY_LOCKED_CODE } from "./ticket.labels";
+import { invalidateTicketCounters } from "./summary/summary.queries";
 import { TICKET_KEY, ticketQueries } from "./ticket.queries";
 import * as service from "./ticket.service";
 
@@ -37,12 +38,14 @@ export function useTicketMutationFeedback(title = "Tiket Saya") {
             client.setQueryData(ticketQueries.detail(ticket.number).queryKey, (previous) =>
                 previous && previous.version > ticket.version ? previous : ticket);
             void client.invalidateQueries({ queryKey: [TICKET_KEY], type: "all" });
+            void invalidateTicketCounters(client);
             notify({ title, message });
         },
         recover: (error: ApiClientError) => {
             if (error.status === 409) showError({ message: "Tiket sudah berubah. Data dimuat ulang." });
             if (error.status === 409 || error.status === 404) {
                 void client.invalidateQueries({ queryKey: [TICKET_KEY], type: "all" });
+                void invalidateTicketCounters(client);
             }
         },
     };

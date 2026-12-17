@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api";
 import { notificationAtom, errorAtom } from "@/shared/store";
+import { SUMMARY_KEY } from "@/features/ticket/summary/summary.queries";
 import { TICKET_KEY, ticketQueries } from "@/features/ticket/ticket.queries";
 import * as service from "@/features/ticket/work/work.service";
 import {
@@ -60,7 +61,11 @@ describe("work mutations", () => {
         expect(service.close).toHaveBeenCalledExactlyOnceWith(1087, { version: 2 });
         expect(service.closeWithoutResponse).toHaveBeenCalledExactlyOnceWith(1087, { reason: "Tidak menjawab", version: 3 });
         expect(service.requestInfo).toHaveBeenCalledExactlyOnceWith(1087, { body: "Versi?", version: 4, idempotency_key: key }, []);
-        expect(invalidate.mock.calls).toEqual(Array.from({ length: 6 }, () => [{ queryKey: [TICKET_KEY], type: "all" }]));
+        // Each own work action also refreshes the sidebar badges (F5b): a reopen moves a ticket between the counters.
+        expect(invalidate.mock.calls).toEqual(Array.from({ length: 6 }, () => [
+            [{ queryKey: [TICKET_KEY], type: "all" }],
+            [{ queryKey: [SUMMARY_KEY, "counters"] }],
+        ]).flat());
         expect(client.getQueryData(ticketQueries.detail(1087).queryKey)).toMatchObject({ version: 7 });
     });
 

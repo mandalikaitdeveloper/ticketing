@@ -5,6 +5,7 @@ import { Provider, createStore } from "jotai";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ResponseTicketDTO } from "@ticketing/shared/ticket/ticket.schema";
+import { SUMMARY_KEY } from "@/features/ticket/summary/summary.queries";
 import { TICKET_KEY, ticketQueries } from "@/features/ticket/ticket.queries";
 import * as service from "@/features/ticket/ticket.service";
 import { useActionTicketCancel, useFormTicketCreate, useFormTicketEdit } from "@/features/ticket/use.ticket";
@@ -55,7 +56,11 @@ describe("ticket mutations and creation key", () => {
 
         expect(service.edit).toHaveBeenCalledExactlyOnceWith(12, { ...body, title: "VPN gudang", version: 1 });
         expect(service.cancel).toHaveBeenCalledExactlyOnceWith(12, { version: 2 });
-        expect(invalidate.mock.calls).toEqual(Array.from({ length: 3 }, () => [{ queryKey: [TICKET_KEY], type: "all" }]));
+        // Each own mutation also refreshes the sidebar counters, so no badge waits for the 60 s poll (F5b).
+        expect(invalidate.mock.calls).toEqual(Array.from({ length: 3 }, () => [
+            [{ queryKey: [TICKET_KEY], type: "all" }],
+            [{ queryKey: [SUMMARY_KEY, "counters"] }],
+        ]).flat());
         expect(client.getQueryData(ticketQueries.detail(12).queryKey)).toEqual(cancelled);
     });
 });
