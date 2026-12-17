@@ -3,7 +3,7 @@
 Date: 2026-12-17 · Branch under test: `feature/ticket-fe` · QA branch: `qa/ticket-fe-report` · Plan: the slice plans [2026-12-16-ticketing-slices](../plans/2026-12-16-ticketing-slices.md) and `docs/plans/2026-12-16-ticket-*.md`, [2026-12-17-team-mikael-fe](../plans/2026-12-17-team-mikael-fe.md)
 Modules: [ticket](../modules/ticket/README.md) (assignment, work, reply, summary, dashboard, automation), [category](../modules/category/README.md), [department](../modules/department/README.md), [holiday](../modules/holiday/README.md), [it-calendar](../modules/it-calendar/README.md), [notification](../modules/notification/README.md), [rbac](../modules/rbac/README.md), [auth](../modules/auth/README.md)
 Head commit: `8ed3be3` (`feature/ticket-fe` with `main` merged, so PR #161 `8771c57` is in; the QA branch merged it as `43a695d`; every citation below was checked at this head; the browser runs ran on earlier heads, see Environment) · Team mode: team · QA holder: Mikael Aditya N (tested with claude:claude-sonnet-5-5)
-Result: **PASS** — no high or medium finding is open and every Gap is low-risk (see Result). · Sign-off: pending (the user signs)
+Result: **PASS** — no high or medium finding is open and every Gap is low-risk (see Result). · Sign-off: Mikael Aditya N, 2026-12-18 (delegated)
 
 > The builders of the FE code were other agents. The QA final review of this report goes to codex (see Security review).
 > How to read the Black box table: every row names the test (`file › test title`) or the browser case that proves that AC. A row with neither is a GAP and appears in the Gaps table. No row uses "screen level" evidence.
@@ -974,4 +974,4 @@ R4-2 and R4-4 stay without a browser check at 375 px by user decision.
 - [x] No high or medium finding is open .
 - [x] No password, token, cookie, or reset link appears in the evidence. (A scan of this file for `password`, `token`, `cookie`, `secret`, and `Bearer` finds only words of AC text or test titles, no value.)
 
-QA sign-off: pending. The user signs after the gaps close or after a decision to accept them.
+QA sign-off: Mikael Aditya N, 2026-12-18. Delegated sign-off: on 2026-12-17 the user authorized the orchestrator to open and merge the FE PR when every test passes and QA passes. On this head: Result PASS, no high or medium finding open, every remaining Gap low (accepted as listed), the QA final review closed by the r7 confirmation round, and the FE final verify on `8ed3be3` all green. Mobile browser checks after `fa4be3d` are skipped by the user's decision of 2026-12-17.
