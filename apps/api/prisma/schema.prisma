@@ -327,6 +327,7 @@ model Ticket {
   @@index([category_id])
   @@index([assignee_id, status])
   @@index([status, number])
+  @@index([status, updated_at])
   @@index([status, target_at])
   @@index([status, next_priority_drop_at])
   @@index([status, priority_reminder_at])

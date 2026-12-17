@@ -76,6 +76,16 @@ async function inRollback<T>(body: () => Promise<T>): Promise<T> {
     }
 }
 
+describe("ticket status and updated_at index (ticket_status_updated_index)", () => {
+    it("has the index (status, updated_at) on tickets, measured for the Admin list (rev01-followups T8)", async () => {
+        const { rows } = await client.query<{ indexdef: string }>(
+            "SELECT indexdef FROM pg_indexes WHERE tablename = 'tickets' AND indexname = 'tickets_status_updated_at_idx'",
+        );
+        expect(rows).toHaveLength(1);
+        expect(rows[0]!.indexdef).toContain("(status, updated_at)");
+    });
+});
+
 describe("ticket attachment uploader migration (ticket_attachment_uploader)", () => {
     it("requires uploader_id, with a RESTRICT foreign key to persons and an index", async () => {
         const { rows: columns } = await client.query<{ is_nullable: string }>(
