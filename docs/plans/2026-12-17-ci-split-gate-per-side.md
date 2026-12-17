@@ -49,4 +49,4 @@ Modules: `-`
 
 QA report: n/a — CI configuration only, no endpoint, screen, or form
 
-Lessons: candidate — one gate job for several packages hides the failing side; give each side its own check.
+Lessons: L171 (one CI gate job per side).
