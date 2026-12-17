@@ -13,7 +13,10 @@ const fields = {
     title: "Judul", description: "Deskripsi", type: "Jenis", category: "Kategori", assignee: "Staf IT",
     priority: "Prioritas", target_at: "Target", status: "Status", reason: "Alasan",
 } as const;
-const displayedChanges = new Set(["edited", "assigned", "reassigned", "rejected", "reclassified", "reprioritized"]);
+// `answered` shows the old and the new target, `priority_dropped` the levels, `closed_no_response` the reason (work, automation ui.md).
+const displayedChanges = new Set([
+    "edited", "assigned", "reassigned", "rejected", "reclassified", "reprioritized", "answered", "priority_dropped", "closed_no_response",
+]);
 
 function valueLabel(field: keyof typeof fields, value: unknown): string {
     if ((field === "category" || field === "assignee") && typeof value === "object" && value && "name" in value && typeof value.name === "string") {

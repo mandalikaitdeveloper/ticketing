@@ -14,8 +14,12 @@ import { TicketAttachmentsField } from "./ticket-attachments-field";
 
 const ReplyBodySchema = RequestTicketReplySchema.pick({ body: true });
 
-export function ReplyComposer({ number, version, onSent }: {
+export function ReplyComposer({ number, version, onSent, answering = false, primary = true }: {
     number: number; version: number; onSent: (replayed: boolean) => void;
+    /** The Requester answers a question: the button reads "Kirim Tanggapan" (work ui.md → Composer). */
+    answering?: boolean;
+    /** False while the header holds the primary action (DS-B01). */
+    primary?: boolean;
 }) {
     const reply = useFormTicketReply(number);
     const { keyFor, forgetKey } = useTicketUploadKey();
@@ -65,7 +69,11 @@ export function ReplyComposer({ number, version, onSent }: {
                 <p id="reply-password-hint" className="text-xs text-muted-foreground">Jangan menulis kata sandi.</p>
             </div>
             <TicketAttachmentsField files={files} error={fileIssue} disabled={busy} onChange={setFiles} onError={setFileIssue} />
-            <div className="flex justify-end"><Button type="submit" disabled={busy}>{busy ? "Mengirim..." : "Balas"}</Button></div>
+            <div className="flex justify-end">
+                <Button type="submit" variant={primary ? "default" : "outline"} disabled={busy}>
+                    {busy ? "Mengirim..." : answering ? "Kirim Tanggapan" : "Balas"}
+                </Button>
+            </div>
         </Form>
     );
 }

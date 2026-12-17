@@ -15,8 +15,7 @@ import { formatNumber } from "@/lib/utils";
 import { PERMISSIONS } from "@/shared/permissions";
 import { TICKET_STATUS_LABELS, TICKET_TYPE_LABELS } from "../ticket.labels";
 import { useTickets, useTicketTableState } from "../use.ticket";
-import { TicketStatusPill } from "./status-pill";
-import { ticketColumns, TicketRowLink } from "./table/columns";
+import { RequesterStatusCell, ticketColumns, TicketRowLink } from "./table/columns";
 
 const PAGE_LENGTH = [10, 20, 50, 100];
 
@@ -99,7 +98,7 @@ export function TicketList() {
                                 {data.items.map((row) => (
                                     <li key={row.number} className="flex items-start justify-between gap-3 p-3">
                                         <TicketRowLink row={row} />
-                                        <TicketStatusPill status={row.status} />
+                                        <RequesterStatusCell status={row.status} />
                                     </li>
                                 ))}
                             </ul>

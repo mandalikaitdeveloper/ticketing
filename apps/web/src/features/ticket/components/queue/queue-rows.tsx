@@ -12,10 +12,13 @@ import { usePermissions } from "@/features/auth/use.permissions";
 import { ParseDate } from "@/lib/utils";
 import { PERMISSIONS } from "@/shared/permissions";
 import { TICKET_PRIORITY_LABELS, TICKET_TYPE_LABELS, ticketNumber } from "../../ticket.labels";
+import { WorkMenuItems } from "../../work/components/work-menu-items";
+import { workMenuEntries, type WorkAction } from "../../work/work-actions";
 import { TicketStatusPill } from "../status-pill";
 import { TicketRowLink } from "../table/columns";
+import { TargetMarkPill } from "../target-mark-pill";
 
-export type QueueAction = "assign" | "reassign" | "reject";
+export type QueueAction = "assign" | "reassign" | "reject" | Exclude<WorkAction, "start">;
 type Row = ResponseTicketAssignmentItemDTO;
 type OpenAction = (action: QueueAction, row: Row, trigger: HTMLButtonElement | null) => void;
 const pageLengths = [10, 20, 50, 100];
@@ -30,7 +33,9 @@ function RowActions({ row, onAction }: { row: Row; onAction: OpenAction }) {
     const routedToDialog = useRef(false);
     const { has } = usePermissions();
     const allowed = actions.filter(({ action, perm }) => row.allowed_actions.includes(action) && has(perm));
-    if (!allowed.length) return null;
+    // The queue adds the two closes after the S5 actions. "Mulai Proses" belongs to the worker, not to this queue (D4).
+    const closes = workMenuEntries(row, has).filter((entry) => entry.action !== "start");
+    if (!allowed.length && !closes.length) return null;
 
     return (
         <>
@@ -54,6 +59,11 @@ function RowActions({ row, onAction }: { row: Row; onAction: OpenAction }) {
                                 }}>{label}</DropdownMenuItem>
                         </Fragment>
                     ))}
+                    {allowed.length > 0 && closes.length > 0 && <DropdownMenuSeparator />}
+                    <WorkMenuItems entries={closes} onSelect={(action) => {
+                        routedToDialog.current = true;
+                        if (action !== "start") onAction(action, row, trigger.current);
+                    }} />
                 </DropdownMenuContent>
             </DropdownMenu>
         </>
@@ -79,7 +89,10 @@ const unassignedColumns: DataTableColumnDef<Row>[] = [
 const assignedColumns: DataTableColumnDef<Row>[] = [
     { id: "priority", header: "Prioritas", cell: ({ row }) => row.original.priority ? TICKET_PRIORITY_LABELS[row.original.priority] : "–" },
     { id: "assignee", header: "Staf IT", cell: ({ row }) => row.original.assignee?.name ?? "–" },
-    { id: "target", header: "Target", cell: ({ row }) => row.original.target_at ? ParseDate(row.original.target_at) : "–" },
+    { id: "target", header: "Target", cell: ({ row }) => <span className="flex flex-wrap items-center gap-2 whitespace-normal">
+        {row.original.target_at ? ParseDate(row.original.target_at) : "–"}
+        <TargetMarkPill mark={row.original.target_mark} />
+    </span> },
     { id: "updated", header: "Diperbarui", cell: ({ row }) => ParseDate(row.original.updated_at) },
 ];
 
@@ -121,6 +134,7 @@ export function QueueRows({ data, view, onAction, onPageChange, onPageSizeChange
                                 {row.assignee?.name ?? "–"} · {row.priority ? TICKET_PRIORITY_LABELS[row.priority] : "–"}
                                 {row.target_at && ` · Target ${ParseDate(row.target_at)}`}
                             </p>}
+                            {assigned && <TargetMarkPill mark={row.target_mark} />}
                             <p className="text-xs text-muted-foreground">
                                 {assigned ? `Diperbarui ${ParseDate(row.updated_at)}` : `Dibuat ${ParseDate(row.created_at)}`}
                             </p>

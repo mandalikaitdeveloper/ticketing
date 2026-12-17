@@ -11,6 +11,7 @@ import { isAuthError, normalizeSearchInput, outOfRangePage } from "@/lib/list-pa
 import { formatNumber } from "@/lib/utils";
 import { useDebouncedUrlInput } from "@/shared/hooks";
 import { useTicketAssignments } from "../../use.ticket";
+import { WorkActionDialog } from "../../work/components/work-action-dialog";
 import { AssignmentDialog } from "../assignment/assignment-dialog";
 import { RejectDialog } from "../assignment/reject-dialog";
 import { QueueFilters, queueHasFilters } from "./queue-filters";
@@ -107,7 +108,10 @@ export function TicketAssignmentPage() {
                 </TabsContent>
             </Tabs>
             {selection?.action === "reject" && <RejectDialog ticket={selection.row} {...dialogProps} />}
-            {selection && selection.action !== "reject" && <AssignmentDialog action={selection.action} ticket={selection.row} {...dialogProps} />}
+            {(selection?.action === "close" || selection?.action === "close_without_response") &&
+                <WorkActionDialog action={selection.action} ticket={selection.row} {...dialogProps} />}
+            {(selection?.action === "assign" || selection?.action === "reassign") &&
+                <AssignmentDialog action={selection.action} ticket={selection.row} {...dialogProps} />}
         </div>
     );
 }
