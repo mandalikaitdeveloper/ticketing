@@ -75,6 +75,8 @@ If the doc author is not the orchestrator, launch it with the worker spec in doc
 execution mode in the start bundle: `Execution mode? 1 = Full execution, 2 = Step-by-step.`
 In team mode the `SA` holder writes discovery, README, and `ui.md`; the `ARC` holder writes
 `api.md`, `data.md`, `flow.md`, and the plan (`docs/team.md`).
+A blanket user instruction ("finish everything") can stand for the start bundle. It does not skip
+the `self-review` ledger rows or one DESIGN and PLAN review record before code (L186).
 
 **O3 — readiness.** Every roster row needs a passing smoke test in `references/transports.md`
 for the same agent, transport, model, and CLI version. Run the missing probes now. A failed
