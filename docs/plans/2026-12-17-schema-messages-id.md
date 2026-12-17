@@ -10,7 +10,7 @@ Modules: `ticket`, `ticket/reply`, `ticket/work`, `category`, `department`, `hol
   - N9: the request-info body uses the reply schema, so its control-character message says "Isi balasan …" under the field Pertanyaan.
 - Root cause: (1) `TicketTypeEnumSchema = z.enum(TICKET_TYPE)` and the other enums have no message, so Zod writes its English default. (2) `CategoryIdSchema` has one message for an empty and a malformed value. (3) `RequestTicketRequestInfoSchema`, `RequestTicketResolveSchema`, and `RequestTicketReopenSchema` are the same object as `RequestTicketReplySchema`, so the label of the reply leaks into three other dialogs. (4) Many other fields (`zQueryNumber` union, `.min(1)` on page and take, `z.string()` without a type message, discriminated unions, `zQueryBool`, `zDate` union) leave a Zod default.
 - Contract note (flow §6.2, H06): this is a **contract text change, not a shape change**. No key, type, limit, or status code changes. A message string changes. `RequestTicketRequestInfoSchema`, `…ResolveSchema`, and `…ReopenSchema` become separate strict schemas of the same shape (the DTO types are unchanged). No migration. No permission key.
-- Failing check (RED, an assertion, L194): `packages/shared/src/test/request-messages.test.ts` walks every `Request*`, `Query*`, and `Param*` export of every `*.schema.ts` plus the barrel with bad input at the root (bodies only) and at each field (missing, null, empty, blank, wrong type, out of range, out of enum, array, object). It fails on a message that matches Zod's English defaults. First run: 58 of 59 tests fail.
+- Failing check (RED, an assertion, L194): `packages/shared/src/test/request-messages.test.ts` walks every `Request*`, `Query*`, and `Param*` export of every `*.schema.ts` plus the barrel with bad input at the root (bodies only) and at each field (missing, null, empty, blank, wrong type, out of range, out of enum, array, object). It fails on a message that matches Zod's English defaults. First run: 58 of 59 tests fail (the 59th checks that the walk finds the schemas).
 - Fix:
   - `zChoice(values, label)` in `enums.ts`: "wajib dipilih" for an empty value, "tidak valid" for a value outside the list. The ticket, integration, and log enums and the local enums (`view`, `tab`, calendar `label`) use it.
   - `CategoryIdSchema` splits an empty value ("Kategori wajib dipilih") from a malformed one ("Kategori tidak valid").
@@ -47,5 +47,9 @@ Modules: `ticket`, `ticket/reply`, `ticket/work`, `category`, `department`, `hol
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
 | RED | T1 | claude:sonnet | 68f8dc0 | `bun test --cwd packages/shared src/test/request-messages.test.ts` | 1 | 58 fail, 1 pass: `Invalid option: expected one of …`, `Invalid input: expected string …` |
-| T1 | T1 | claude:sonnet | 68f8dc0 → (see commit) | `bun test --cwd packages/shared` | 0 | 722 pass, 0 fail |
-| T2 | T2 | claude:sonnet | (see commit) | `bun run --cwd apps/api test` | 0 | 2749 pass, 51 skip, 0 fail |
+| T1 | T1 | claude:sonnet | 68f8dc0 → 1531afc | `bun run --cwd packages/shared gate` | 0 | conventions 0 error; tsc; 722 pass, 0 fail |
+| T2 | T2 | claude:sonnet | 1531afc → 1134da0 | `bun run --cwd apps/api test`; `apps/api gate` | 0; 0 | 2749 pass, 51 skip, 0 fail |
+| verify | T2 | claude:sonnet | 1134da0 | `check-parity --strict`; `turbo run typecheck --filter=@ticketing/web`; `check:security` | 0; 0; 0 | enum-parity 0 error, module-parity 0 error; 2 of 2 tasks; PASS, 0 security scope |
+| review-CODE r1 | T1, T2 | codex:gpt-6-luna medium | 1134da0 | `codex exec -s read-only` (3 slices) | 0 | A: REVISE (2), B: no finding, C: CHANGES (2); 3 accepted, 1 rejected; `docs/reviews/2026-12-17-schema-messages-id-code-r1.md` |
+| fix r1 | T1, T2 | claude:sonnet | 1134da0 → d7c3b9a | `packages/shared gate`; `apps/api gate`; `apps/api test` | 0; 0; 0 | 724 pass; 2756 pass, 51 skip, 0 fail |
+| review-CODE r2 | T1, T2 | codex:gpt-6-luna medium | d7c3b9a | `codex exec -s read-only` | 0 | APPROVED, 0 findings; `docs/reviews/2026-12-17-schema-messages-id-code-r2.md` |
