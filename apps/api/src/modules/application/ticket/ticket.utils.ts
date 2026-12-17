@@ -1,5 +1,6 @@
 import type { TicketPriorityDTO, TicketReplyKindDTO, TicketStatusDTO, TicketTypeDTO } from "@ticketing/shared/enums";
 import type { TicketingRole } from "@ticketing/shared/rbac/roles";
+import { isTicketLate } from "@ticketing/shared/ticket/ticket-late";
 import type { TicketTargetMarkEnumDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { ConflictError } from "../../../lib/errors.js";
 import { requestHash, type FileHashPart } from "../../../lib/idempotency.js";
@@ -145,7 +146,7 @@ export type TargetMarkInput = { status: TicketStatusDTO; assigned: boolean; targ
 export function targetMark(ticket: TargetMarkInput, now: Date): TicketTargetMarkEnumDTO | null {
     const { status, target_at: target, resolved_at: resolvedAt } = ticket;
     if (target === null) return null;
-    if (status === "in_progress" || (status === "new" && ticket.assigned)) return now.getTime() > target.getTime() ? "overdue" : null;
+    if (status === "in_progress" || (status === "new" && ticket.assigned)) return isTicketLate(status, target, now) ? "overdue" : null;
     if ((status === "resolved" || status === "closed") && resolvedAt !== null) return resolvedAt.getTime() <= target.getTime() ? "on_time" : "overdue";
     return null;
 }
