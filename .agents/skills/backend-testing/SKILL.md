@@ -128,8 +128,8 @@ record it here with its cause and effect. Never weaken its guard to get green (T
 - Parse responses with the shared schema (`ResponseXSchema.safeParse`); never declare a mirror type.
 - No exact timestamps, no dependence on file order, no row order without `orderBy`.
 - Assert an absent name with a value that cannot occur in a random hex key (L166).
-- In a `mock.module` factory, copy the real exports first. Never close a shared module singleton
-  in a test file (L176).
+- In a `mock.module` factory, copy the real exports first, and never close a shared module
+  singleton in a test file (L176).
 
 ## Load tests (T12)
 
