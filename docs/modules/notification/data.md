@@ -57,6 +57,7 @@ Values left out on purpose:
 - No `message` column (FRM-IT-03 §XIII names one). The web renders the text from `type`, `audience`, the ticket number, and the current staff name (user Q9, BR15). A stored text would copy user data, go stale after a rename, and need a retention of its own.
 - No title column. The read joins the current title of the ticket (user Q9).
 - No `actor_id`. No event text names the actor, and the history of the ticket already records it (S17). The actor only filters the recipients (BR2).
+- `priority` (nullable `TicketPriority`) is the new level of a `priority_dropped` notice (BR23, migration `notification_drop_priority`). The waiting job writes it in the same insert. The migration backfilled old rows from the `ticket_changes` row of the same version (the suffix `:v<version>` of `dedupe_key`); a row with no history row keeps NULL. The CHECK `notifications_priority_by_type` runs one way: a level needs the type `priority_dropped`. A level on the `priority_dropped` notice may be NULL only for such an old row.
 - `staff_id` is the IT Staff named by the event at that time: the new assignee of an assign or a reassign. The text shows the current name of that person (S1 A6).
 - The `dedupe_key` holds the ticket number, which `ticket_number` also holds. The key is a guard value, not a fact to read. It keeps one unique index for every kind of event, also the S10 schedules (FRM-IT-03 §XV).
 

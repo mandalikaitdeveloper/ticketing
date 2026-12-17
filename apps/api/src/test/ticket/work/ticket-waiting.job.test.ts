@@ -132,6 +132,19 @@ describe("drops (AC8, AC9, BR5 to BR8, BR19)", () => {
             rina: "requester", s1: "assignee", a1: "it_admin", a2: "it_admin", a3: "it_admin",
         });
         expect(await notices(ticket.number, "priority_reminder")).toBe(1);
+        // AC41 (notification BR23): every drop notice names the new level; the reminder names none.
+        const levels = await prisma.notification.findMany({ where: { ticket_number: ticket.number }, select: { type: true, priority: true } });
+        expect(levels.filter((row) => row.type === "priority_dropped").map((row) => row.priority)).toEqual(["medium", "medium", "medium", "medium", "medium"]);
+        expect(levels.filter((row) => row.type === "priority_reminder").map((row) => row.priority)).toEqual([null]);
+    });
+
+    test("AC41: the second drop names `low`", async () => {
+        const ticket = await waiting(25);
+        for (const at of ["2027-01-15T10:05:00", "2027-01-18T10:05:00", "2027-01-25T10:05:00"]) await runTicketWaiting(wib(at));
+
+        const levels = await prisma.notification.findMany({ where: { ticket_number: ticket.number, type: "priority_dropped" }, orderBy: { id: "asc" }, select: { priority: true } });
+
+        expect(levels.map((row) => row.priority)).toEqual(["medium", "medium", "medium", "medium", "medium", "low", "low", "low", "low", "low"]);
     });
 
     test("AC9: a second reminder on Fri 22 Jan, the drop to `low` on Mon 25 Jan with no moment left, and no change on Mon 1 Feb", async () => {

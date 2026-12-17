@@ -93,7 +93,7 @@ A case can have two values, for example `changed, test clock`. Status `FE` alone
 
 ### 3.4 Known gaps
 
-The audit found ten code gaps. `bugfix/frm-audit-gaps` fixes C1 to C3. `bugfix/sso-error-429-erp-label` fixes C8. The other gaps (C4 to C7, C9, C10) stay open for a later `bugfix/` branch. The case table names the gaps that touch a case.
+The audit found ten code gaps. `bugfix/frm-audit-gaps` fixes C1 to C3. `bugfix/sso-error-429-erp-label` fixes C8. `bugfix/rev01-gaps-c5-c10` fixes C5, C7, C9, and C10. The other gaps (C4 and C6) stay open for a later `bugfix/` branch. The case table names the gaps that touch a case.
 
 | Gap | Level | Description |
 |---|---|---|
@@ -101,12 +101,12 @@ The audit found ten code gaps. `bugfix/frm-audit-gaps` fixes C1 to C3. `bugfix/s
 | C2 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the extension must be `.pdf`, `.jpg`, `.jpeg`, `.png`, or `.txt` and must match the content (reply BR13, AC67; user decision 2026-12-17). |
 | C3 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the request log shows `code`, `state`, and `session_state` of a query as `[REDACTED]` (auth BR10, AC6). |
 | C4 | Rendah | After resolve, reopen, request info, and close without response, the ticket shows a stale solution. |
-| C5 | Rendah | `GET /api/app/me` returns the division slug, not the department display name. |
+| C5 | Rendah | Fixed on `bugfix/rev01-gaps-c5-c10`: `GET /api/app/me` field `division` holds the department display name, with the slug as fallback (department BR23, AC33). |
 | C6 | Rendah | The department and person routes use `requirePerm` without `requireRole`. An `is_system` account with the Requester key passes. |
-| C7 | Rendah | The priority-drop notification has no new-level field. The item cannot say "turun menjadi Sedang". |
+| C7 | Rendah | Fixed on `bugfix/rev01-gaps-c5-c10`: a `priority_dropped` item carries `priority`, the new level. Migration `notification_drop_priority` (notification BR23, AC41). |
 | C8 | Rendah | A 429 on `/sso/login` or `/sso/callback` returned JSON to a browser navigation, and no route test covered the login 429. Fixed on `bugfix/sso-error-429-erp-label`: both routes redirect to `/auth/sso-error` with no `reason` and keep `Retry-After`; route tests cover the login, the callback, the block TTL, and the back-channel JSON 429 (auth BR12). |
-| C9 | Rendah | The Requester edit and the IT Admin change type are both open on a `new` unassigned ticket. The Requester can undo an Admin type fix. |
-| C10 | Rendah | The overdue comparison differs (`<=`, `>`, `<`) between the job, `targetMark`, and the dashboard. |
+| C9 | Rendah | Fixed on `bugfix/rev01-gaps-c5-c10` (user decision 2026-12-17): after an IT Admin reclassify, the Requester edit keeps title and description only. A new type or category answers 409 `TYPE_CATEGORY_LOCKED`; the detail has `type_category_locked` (ticket BR33, AC64, AC65). |
+| C10 | Rendah | Fixed on `bugfix/rev01-gaps-c5-c10`: one late predicate, `target_at < now` for a status in `TICKET_LATE_STATUSES`; equal to now is not late. Only the target job used `<=`; it now uses `<` (automation BR26, AC38). |
 
 C5, C6, C8, C9, and C10 touch no case of §XXIII. Their source is the audit file `frm-gap-audit.md` (outside the repo).
 

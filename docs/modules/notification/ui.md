@@ -89,6 +89,9 @@ UI text is Indonesian. `{n}` is the ticket number. `{staf}` is the current name 
 | `ticket_resolved` | `requester` | TKT-{n} selesai. Periksa hasilnya |
 | `ticket_reopened` | `assignee`, `it_admin` | TKT-{n} dibuka kembali: masih bermasalah |
 | `ticket_closed` | `requester`, `assignee` | TKT-{n} ditutup |
+| `priority_dropped` | `requester`, `assignee`, `it_admin` | Prioritas TKT-{n} turun menjadi {prioritas} |
+
+`{prioritas}` is the label of the item field `priority` (the new level): "Tinggi", "Sedang", or "Rendah" (BR23, AC41). When `priority` is null (an old item with no history), the web uses the fallback line.
 
 A pair that the table does not list never exists (BR1). The web renders an unknown pair with the fallback "Ada pembaruan pada TKT-{n}", so a new type of S10 never breaks an older web build.
 
