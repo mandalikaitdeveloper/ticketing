@@ -85,7 +85,7 @@ describe("detail header actions for the worker (AC10, AC16, AC19, AC47)", () => 
     it("hides every work action whose key the person lacks, even when the answer lists it", async () => {
         show({ status: "in_progress", assignee: sari, allowed_actions: ["request_info", "resolve", "close"] });
         setup([K.ticketReadAssigned]);
-        await screen.findByRole("heading", { name: "VPN gudang" });
+        await screen.findByRole("heading", { level: 1, name: "TKT-1087 VPN gudang" });
         for (const name of ["Minta Info", "Tandai Selesai", "Tutup Tiket"]) expect(screen.queryByRole("button", { name })).toBeNull();
     });
 

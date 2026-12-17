@@ -102,12 +102,20 @@ describe("ticket detail", () => {
         expect(screen.queryByRole("button", { name: "Batalkan Tiket" })).toBeNull();
     });
 
+    it("has one h1 that holds the ticket number and the title (DS-F06, ticket ui.md)", async () => {
+        vi.mocked(service.detail).mockResolvedValue(makeTicket({ number: 1087, title: "VPN gudang" }));
+        setup();
+        const heading = await screen.findByRole("heading", { level: 1 });
+        expect(heading.textContent?.replace(/\s+/g, " ").trim()).toBe("TKT-1087 VPN gudang");
+        expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    });
+
     // AC19, AB9: React escapes text. This guards against raw HTML rendering of the title and description.
     it("renders a title and a description with markup as literal text", async () => {
         const markup = "<script>alert(1)</script><img src=x onerror=alert(2)>";
         vi.mocked(service.detail).mockResolvedValue(makeTicket({ title: markup, description: `Isi: ${markup}` }));
         setup();
-        expect(await screen.findByRole("heading", { name: markup })).toBeTruthy();
+        expect(await screen.findByRole("heading", { level: 1, name: `TKT-1087 ${markup}` })).toBeTruthy();
         expect(screen.getByText(`Isi: ${markup}`)).toBeTruthy();
         expect(document.body.querySelector("script, img[src='x']")).toBeNull();
     });
@@ -144,7 +152,7 @@ describe("ticket detail", () => {
         const submit = modal.getByRole("button", { name: "Simpan" });
         await waitFor(() => expect(submit).toHaveProperty("disabled", false));
         fireEvent.click(submit);
-        expect(await screen.findByRole("heading", { name: "VPN berubah" })).toBeTruthy();
+        expect(await screen.findByRole("heading", { level: 1, name: "TKT-1087 VPN berubah" })).toBeTruthy();
         expect(store.get(errorAtom)).toMatchObject({ message: "Tiket sudah berubah. Data dimuat ulang." });
     });
 

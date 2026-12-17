@@ -133,8 +133,10 @@ export function TicketDetailPage({ number, page, onHistoryPageChange, replyPage 
                 <TicketBackLink target={back} />
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 space-y-2">
-                        <p className="text-xs font-medium text-muted-foreground">{ticketNumber(number)}</p>
-                        <h1 ref={heading} tabIndex={-1} className="break-words text-2xl font-bold tracking-tight">{ticket.title}</h1>
+                        <h1 ref={heading} tabIndex={-1} className="break-words text-2xl font-bold tracking-tight">
+                            <span className="block text-xs font-medium text-muted-foreground">{ticketNumber(number)}</span>{" "}
+                            {ticket.title}
+                        </h1>
                         <TicketStatusPill status={ticket.status} />
                     </div>
                     <div className="flex flex-wrap justify-end gap-2">
