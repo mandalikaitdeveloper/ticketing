@@ -2,7 +2,7 @@
 
 Date: 2026-12-18 · Branch: `bugfix/audit-148-platform` · Plan: [2026-12-18-audit-148-platform](../plans/2026-12-18-audit-148-platform.md)
 Modules: [auth](../modules/auth/README.md)
-Head commit: `c325fa5` · Team mode: team · QA holder: Mikael Aditya N (delegated to the orchestrator)
+Head commit: `c325fa5` (last code commit; only docs commits follow it) · Team mode: team · QA holder: Mikael Aditya N (delegated to the orchestrator)
 Result: PASS · Sign-off: pending (delegated to the orchestrator)
 
 ## Environment
@@ -43,7 +43,7 @@ Findings of issue #148 for this track. Item ids are the audit ids.
 | WB13 | A10 | `integration-client.service.ts:78` | order `name asc, code asc` | `integration-client.service.test.ts` → `clients with the same name are listed by code` | PASS | |
 | WB14 | A11 | `integration-client.service.ts` (`setStatus`) | 404, no auth generation bump | `integration-client.service.test.ts` → `setStatus on an unknown client is 404` | PASS | |
 | WB15 | A11 | `auth.service.ts:152` | `Refresh token expired` with a live session | `auth/refresh.service.test.ts` → `a refresh token past its own expiry is 401` | PASS | |
-| WB16 | A11 | `me.service.ts:17,21` | `Session required`, `Session ended` (unknown, ended, expired, other sub) | `me/me.service.test.ts` | PASS | |
+| WB16 | A11 | `me.service.ts:17,21` | `Session required`, `Session ended` (unknown, ended, expired, other sub) | `me/me.service.test.ts` → `a caller without a session id (fid) is 401 Session required`; `an unknown session id`, `an ended session`, `an expired session`, `a session id that belongs to another sub` (each 401 Session ended) | PASS | |
 | WB17 | G14 | `integration-client.service.ts`, `auth.service.ts:131`, lib files | JSDoc `@throws`; English comments | no test: comments only | n/a | Gate `check:conventions` is green |
 | WB18 | T06 | `test/helpers/scope.ts` and 25 test files | no unscoped `deleteMany` on the three tables outside `setup.ts` | `grep` over `src/test` returns only `setup.ts`; full suite green | PASS | `setup.ts` stays global by design |
 
