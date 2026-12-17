@@ -161,6 +161,8 @@ Rows marked "fixed" changed in this audit. "Open" rows need a decision (§6).
 
 ## 6. Open items (not fixed)
 
+Closed in `2026-12-17-ticket-fe-sop-audit-r2.md`: item 1 (DS-F02 recorded as a Known Deviation), item 2 (the minimatch advisories are the accepted risk of #153, `docs/plans/2026-12-17-minimatch-advisory.md` → Accepted risk: dev tools only, no safe override, revisit when `archunit` takes `minimatch` `^11`), item 3 (DS-F06 sticky header and footers).
+
 1. DS-F02: worklist filter row and tab counts. Options: keep as approved in `ui.md` and record a Known Deviation, or remove the filter row and add counts (counters exist). Needs the user.
 2. `bun audit`: two moderate `minimatch` advisories in the API dev tools. Fix `bun audit fix` changes `bun.lock` for `apps/api`, which is outside the FE position.
 3. DS-F06: sticky header or footer on the detail, create, and target-default pages. Needs a browser check after QA r3.
