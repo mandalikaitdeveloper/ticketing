@@ -62,3 +62,18 @@ Worked examples (Asia/Jakarta, no holiday unless named):
 ## Amendment 2026-12-17
 
 Decision 4 changes for one table. Every `ticket_changes` row takes `created_at` from the `now` of its service, which is `businessNow()` by default. Reason: `first_responded_at` and the wait moments use the business clock, and the `assigned` and `started` rows used the database clock. Under a test time the first-response card, the calendar bars, and the history mixed two clocks (user decision 2026-12-17, `docs/prd/frm-it-03-rev01.md` section 2 item 1; automation BR25). The column default `now()` stays as a fallback. Other `created_at` defaults, sessions, tokens, rate limits, and links keep the real clock. In production the offset is 0, so no stored time changes. Status stays Accepted.
+
+### Exceptions: the ticket sites that keep the real clock
+
+BR22 moves "every now that a ticket service or a ticket job writes or compares". The test clock exists to move the decisions of the ticket rules: targets, grace periods, and waits. Six sites keep the real clock on purpose. None of them decides a ticket rule. Each has a comment in the code that points here (QA finding Q5, review finding F1 of `docs/reviews/2026-12-17-rev01-followups-code-branch-r2.md`).
+
+| Site | What it writes or compares | Why it keeps the real clock |
+|---|---|---|
+| `reply.service.ts`, `deleteReply`: `deleted_at` of a reply and of its files | An audit mark of a removal | No read compares it with "now". The same row has `created_at` with the database default (real). A business `deleted_at` would stand 400 days after its own `created_at`. The history row of the removal uses the business clock |
+| `reply.service.ts`, `deleteAttachment`: `deleted_at` of a file | The same audit mark | The same reason |
+| `reply.service.ts`, `issueAttachmentLink`: `expires_at` of a link | The end of a download link | The S3 signature of the link counts real time. The stored `expires_at` must match it (decision 4 already lists "links") |
+| `notification.service.ts`: `seen_at` and `read_at` | The marks of the bell | Written beside `notifications.created_at` (real). Only `IS NULL` checks read them. The marks of one row stay on one clock |
+| `notification-retention.service.ts`: the default `now` | The cutoff of 90 days against `created_at` | `created_at` is real time. With a business clock ahead of it, the cutoff passes every real row, and a test server purges the whole bell. The case "a notification created now survives the job" in `clock-default.offset.test.ts` pins it |
+| `attachment-cleanup.service.ts`: the sweep cutoff | The age of an S3 object against one day | The age comes from the S3 listing, which is real time. With a business clock ahead, an upload in flight looks old, gets an `orphan_upload` row, and is deleted |
+
+Residual risk: `ticket_replies.created_at`, `ticket_attachments.created_at`, and `notifications.created_at` keep the database default, as the amendment above says. Under a test time, a screen that shows the thread and the history together can show two clocks: the real time on the thread entry and the test time on its history row. The user decided on 2026-12-17 to keep this. A later change that moves these columns must also move the two guards above (retention and cleanup compare against them).

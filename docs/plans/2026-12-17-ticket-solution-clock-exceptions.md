@@ -61,6 +61,10 @@ Gates (not tasks): `backend-security-review` (evidence `docs/reviews/2026-12-17-
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| build | T1 | claude:claude-sonnet-5-5 | f98c8a2 → c08b1fd | `bun run --cwd apps/api test src/test/ticket/work/work.solution.service.test.ts` | 1 → 0 | RED: the chain resolve, reopen, request info, close without response returned the old solution body "Solusi pertama" (3 other cases passed). GREEN after `solutionOf` checks `resolved_at`. Neighbors `src/test/ticket/work`, `ticket.read.service`, `ticket.route`: 448 pass, 0 fail. API typecheck exit 0 |
+| build | T2 | claude:claude-sonnet-5-5 | c08b1fd → deb306a | offset suite with `TEST_CLOCK_AT` +400 days, direct run; five production lines mutated (four handlers to `new Date()`, retention default to a business-clock value), then restored with `git checkout --` | 1 → 0 | Mutated run: the five new cases failed (priority-counts, category-counts, workload, first-response, retention survives); two #133 cases failed too. Restored run: 31 pass, 0 fail. Affected suites (`clock-default`, `notification`, `reply`, `attachment-cleanup`, `summary`, `dashboard`): 670 pass, 0 fail. API typecheck exit 0 |
+| build | T3 | claude:claude-sonnet-5-5 | deb306a → this commit | `bun run check:workflow`; `git diff --check` | 0 | workflow 0 error. ADR 0021 → Exceptions (six sites and the N6 risk), work BR16/AC39/A4/api/ui, automation and reply status lines, PRD rows S3 and S10, gap C4 |
+| env | – | claude:claude-sonnet-5-5 | – | `bun run --cwd apps/api test:setup` refused the track DB (script targets only `ticketing_test`); `env DATABASE_URL=… bunx --cwd apps/api prisma migrate deploy` on the track dev and test DBs; `prisma generate` ran in `test:setup` | 0 | #133 migrations `ticket_attachment_uploader` and `ticket_status_updated_index` applied. `S3_*` missing from the track `.env` files: tests ran with `env S3_*=placeholder` |
 
 ## Record
 
