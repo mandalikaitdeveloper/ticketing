@@ -89,17 +89,17 @@ A case can have two values, for example `changed, test clock`. Status `FE` alone
 3. Jobs run every 5 real minutes. After a restart, wait up to 5 minutes for a job result.
 4. The clock moves business time only. It does not move session time.
 5. `DEPLOYMENT_STAGE=production` refuses a set `TEST_CLOCK_AT` at start.
-6. Run the DB cases and the KL cases with `TEST_CLOCK_AT` empty (known gap C1).
+6. The DB cases and the KL cases read the test clock after `bugfix/frm-audit-gaps` (C1). History times (`ticket_changes.created_at`) keep the real clock (ADR 0021 decision 4).
 
 ### 3.4 Known gaps
 
-The audit found ten open code gaps. They are open bugs for a later `bugfix/` branch. This record does not fix them. The case table names the gaps that touch a case.
+The audit found ten code gaps. `bugfix/frm-audit-gaps` fixes C1 to C3. C4 to C10 stay open for a later `bugfix/` branch. The case table names the gaps that touch a case.
 
 | Gap | Level | Description |
 |---|---|---|
-| C1 | Sedang | The test clock is not used by the S7 summary, the S12 dashboard, and the S11 calendar. `ticket_changes.created_at` uses the database `now()`. Affects DB-02, DB-03, KL cases, menu counters, PR-10 times. |
-| C2 | Sedang | Any UTF-8 text file (HTML, CSV, JSON, SVG) is accepted as TXT. The extension is not checked. Affects TK-05 for text formats. |
-| C3 | Sedang | The SSO callback query (`code`, `state`) can reach the log. The route has no validator and the redaction regex lacks these keys. |
+| C1 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the S7 summary, the S12 dashboard, and the S11 calendar read the test clock (automation AC36). Still open by design: `ticket_changes.created_at` uses the database `now()` (ADR 0021 decision 4), so PR-10 history times show the real time. |
+| C2 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the extension must be `.pdf`, `.jpg`, `.jpeg`, `.png`, or `.txt` and must match the content (reply BR13, AC67; user decision 2026-12-17). |
+| C3 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the request log shows `code`, `state`, and `session_state` of a query as `[REDACTED]` (auth BR10, AC6). |
 | C4 | Rendah | After resolve, reopen, request info, and close without response, the ticket shows a stale solution. |
 | C5 | Rendah | `GET /api/app/me` returns the division slug, not the department display name. |
 | C6 | Rendah | The department and person routes use `requirePerm` without `requireRole`. An `is_system` account with the Requester key passes. |
@@ -135,7 +135,7 @@ C5, C6, C8, C9, and C10 touch no case of §XXIII. Their source is the audit file
 | TK-02 | W | V1 | as written | - | 422 per field. |
 | TK-03 | L | V1 | as written | - | Title 120, description 4000. |
 | TK-04 | W | V1 | as written | - | Download uses a presigned link (section 1, Attachments). |
-| TK-05 | W | V1 | as written | - | Known gap C2 for text formats. |
+| TK-05 | W | V1 | as written | - | C2 fixed: a fake extension and a text file under another extension are refused. |
 | TK-06 | L | V1 | FE | - | - |
 | TK-07 | L | V1 | as written, FE | - | BE: server paging. List UI is FE. |
 | TK-08 | W | V1 | changed | Cancel works only while the status is `new` and the ticket has no assignee. Status becomes Dibatalkan. | T4. |
@@ -185,9 +185,9 @@ C5, C6, C8, C9, and C10 touch no case of §XXIII. Their source is the audit file
 | PR-05 | W | V1 | as written | - | - |
 | PR-06 | W | V1 | as written | - | Presigned link. |
 | PR-07 | L | V1 | as written | - | - |
-| PR-08 | W | V1 | as written, test clock | - | Fine for list and detail. Known gap C1 for dashboard and calendar. Test clock status is inferred: TG-03 refuses a past target. |
+| PR-08 | W | V1 | as written, test clock | - | Fine for list, detail, dashboard, and calendar (C1 fixed). Test clock status is inferred: TG-03 refuses a past target. |
 | PR-09 | L | V1 | as written, test clock | - | Test clock status is inferred (see PR-08). |
-| PR-10 | W | V1 | as written | - | History actor `null` means the system ("Sistem" label is FE). Known gap C1 for times under the test clock. |
+| PR-10 | W | V1 | as written | - | History actor `null` means the system ("Sistem" label is FE). History times keep the real clock under the test clock (C1, by design). |
 
 #### 5-working-day rule (HK)
 
@@ -233,22 +233,22 @@ C5, C6, C8, C9, and C10 touch no case of §XXIII. Their source is the audit file
 
 | Case | W/L | Release | Status | Expected result in Ticketing | Note |
 |---|---|---|---|---|---|
-| KL-01 | W | V2 | as written | - | Known gap C1 under the test clock. |
-| KL-02 | W | V2 | changed | Waiting bar ends at the stored target (S6 never marks a waiting ticket overdue). Dijadwalkan bar starts at the latest assignment. | Section 1, Calendar. Known gap C1 under the test clock. |
-| KL-03 | W | V2 | as written | - | Known gap C1 under the test clock. |
-| KL-04 | W | V2 | as written | - | The API also sends assignee id, department slug, and `can_open`. Low risk. Known gap C1 under the test clock. |
-| KL-05 | W | V2 | as written, FE | - | `can_open` is false. Known gap C1 under the test clock. |
-| KL-06 | L | V2 | as written | - | Known gap C1 under the test clock. |
-| KL-07 | L | V2 | FE | - | Known gap C1 under the test clock. |
-| KL-08 | L | V2 | FE | - | Known gap C1 under the test clock. |
+| KL-01 | W | V2 | as written | - | C1 fixed: reads the test clock. |
+| KL-02 | W | V2 | changed | Waiting bar ends at the stored target (S6 never marks a waiting ticket overdue). Dijadwalkan bar starts at the latest assignment. | Section 1, Calendar. C1 fixed: reads the test clock. |
+| KL-03 | W | V2 | as written | - | C1 fixed: reads the test clock. |
+| KL-04 | W | V2 | as written | - | The API also sends assignee id, department slug, and `can_open`. Low risk. C1 fixed: reads the test clock. |
+| KL-05 | W | V2 | as written, FE | - | `can_open` is false. C1 fixed: reads the test clock. |
+| KL-06 | L | V2 | as written | - | C1 fixed: reads the test clock. |
+| KL-07 | L | V2 | FE | - | C1 fixed: reads the test clock. |
+| KL-08 | L | V2 | FE | - | C1 fixed: reads the test clock. |
 
 #### Dashboard (DB)
 
 | Case | W/L | Release | Status | Expected result in Ticketing | Note |
 |---|---|---|---|---|---|
 | DB-01 | W | V1 | as written | - | Run with `TEST_CLOCK_AT` empty. |
-| DB-02 | W | V1 | as written | - | Formula from user answer S7 Q4. Run with `TEST_CLOCK_AT` empty. |
-| DB-03 | L | V2 | as written | - | Known gap C1. |
+| DB-02 | W | V1 | as written | - | Formula from user answer S7 Q4. Reads the test clock (C1 fixed). |
+| DB-03 | L | V2 | as written | - | Reads the test clock (C1 fixed). The first-response times come from history rows, which keep the real clock. |
 | DB-04 | W | V1 | as written | - | 403. |
 
 #### Settings (PG)
@@ -315,5 +315,5 @@ Arithmetic check:
 1. The SA takes sections 1 and 2 to the company for Rev.01.
 2. The user decides each row of section 2 (keep or change).
 3. QA uses section 3 as the case map for its reports in `docs/qa/`.
-4. The code gaps C1 to C10 (section 3.4) go to a `bugfix/` branch.
+4. The code gaps C4 to C10 (section 3.4) go to a later `bugfix/` branch. C1 to C3 are fixed on `bugfix/frm-audit-gaps`.
 5. A later ARC records job updates the module status lines and the PRD rows (outside this record).
