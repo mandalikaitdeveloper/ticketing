@@ -48,6 +48,8 @@ Decisions (user, 2026-12-17, after sourced research in this session):
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| build | T1 | claude:claude-opus-5-5 | d51a450 → 403c16a | `grep -c 'PENDING (user)' docs/prd/frm-it-03-rev01.md`; `bun run check:workflow`; `git diff --check`; `check:positions` | 0 | 0 PENDING rows; workflow 0 error; positions 0 error |
+| self-review ARC | T1 | claude:claude-opus-5-5 | 403c16a → this commit | re-read section 2 Decision column against the plan Design table; FRM section of the Q7 row checked in the FRM text (§XII) | 0 | 9 rows match the user answers; Q7 row cites §XII, not a line number of another text copy |
 
 ## Record
 
