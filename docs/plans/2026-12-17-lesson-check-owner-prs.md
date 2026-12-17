@@ -31,6 +31,7 @@ Modules: `-`
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| T1 | T1 | claude:claude-opus-5-5 | bb42b22 → 48a1c6a | `bun run check:workflow`; `git diff --check` | 0; 0 | L174 file and index row |
 
 ## Record
 
