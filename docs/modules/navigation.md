@@ -11,11 +11,11 @@ A person finds every destination in the sidebar, the user menu, or the menu sear
 
 ## Destinations
 
-The sidebar config is `SIDEBAR_GROUPS` in `apps/web/src/components/layout/sidebar.config.ts`. The order below is the order on screen. An entry shows when the person holds the key (`hasAny`). An entry without a key always shows.
+The sidebar config is `SIDEBAR_GROUPS` in `apps/web/src/components/layout/sidebar.config.ts`. The order below is the order on screen. An entry shows when the person holds the key (`hasAny`). An entry without a key always shows, except Dashboard (D4, below).
 
 | Group (label) | Entry | Route | Permission key | Counter |
 |---|---|---|---|---|
-| (no label) | Dashboard | `/` | none | – |
+| (no label) | Dashboard | `/` | none; shows only for the greeting home page (D4) | – |
 | (no label) | Tiket Saya | `/ticket` | `ticketing:ticket:read-own` | `my_tickets` |
 | (no label) | Antrean Saya | `/ticket/worklist` | `ticketing:ticket:read-assigned` | `worklist` |
 | (no label) | Penugasan Tiket | `/ticket/assignment` | `ticketing:ticket:read-all` | `assignment_queue` |
@@ -97,6 +97,8 @@ Opening focuses the search input and clears the previous query. Closing restores
 ## Visibility
 
 `useNavigation` (`use.navigation.ts`) applies the permission rules to the sidebar and the user menu. It uses one snapshot of the effective keys (`usePermissions().hasAny`). The catalog of the menu search includes only the permitted entries.
+
+The entry "Dashboard" has a home gate (D4, rbac BR12, AC24). It shows only when `homeFor(permissions, is_system)` returns the kind `dashboard`: row 4 of the home page rule. `useNavigation` passes that kind to `filterSidebarGroups`, so the menu search follows the same rule. The call reads the keys of the session, not the effective keys. The three presets and their combinations do not see the entry. A person with only a foundation `ticketing:` key sees it. An `is_system` account without a ticket key sees it.
 
 An `is_system` account passes every key except an actor key (BR8, `docs/modules/rbac/README.md`). In the sidebar it sees every entry of the table except "Tiket Saya" and "Antrean Saya", which need actor keys. The user menu does not depend on a key: "Profil" and "Keluar" always show. "Buka ERP" shows when `erp_web_url` is a valid http or https URL.
 

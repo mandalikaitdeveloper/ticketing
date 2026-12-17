@@ -4,7 +4,7 @@ import { ACCOUNT_MENU_ITEMS } from "@/components/layout/account-menu.config";
 import { filterSidebarGroups, filterSidebarItems, SIDEBAR_GROUPS, type SidebarGroupConfig } from "@/components/layout/sidebar.config";
 import { PERMISSIONS } from "@/shared/permissions";
 
-const catalog = () => buildNavigationCatalog(filterSidebarGroups(SIDEBAR_GROUPS, () => true), ACCOUNT_MENU_ITEMS);
+const catalog = () => buildNavigationCatalog(filterSidebarGroups(SIDEBAR_GROUPS, () => true, "dashboard"), ACCOUNT_MENU_ITEMS);
 
 describe("navigation catalog", () => {
     it("keeps source order, skips headings, and includes account links last", () => {
