@@ -65,5 +65,5 @@ Checklist walk on the final diff:
 `bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` on the commit that holds this file:
 
 ```
-security-quality: PASS (17 changed files, 1 security scope(s))
+security-quality: PASS (21 changed files, 1 security scope(s))
 ```
