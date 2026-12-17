@@ -68,6 +68,15 @@ Gates (not tasks): `backend-security-review` (evidence `docs/reviews/2026-12-17-
 
 ## Record
 
+Bug: after resolve, reopen, request info, and close without response, the ticket detail shows the refused solution (`solution` not null).
+Root cause: `solutionOf` tests the status only (`ticket.service.ts:93-97`). Reopen clears `resolved_at` (`work.service.ts:406`). A close without response leaves it null (`work.service.ts:266-272`), and the ticket ends `closed`, so the old solution passes the status test. Evidence: RED test output `/tmp/frm-wave1/a3/t1-red.txt` (received body "Solusi pertama").
+Fix: `solutionOf` also requires `resolved_at` to be set (`c08b1fd`). Q4 and Q5 add tests and comments only (`deb306a`); docs in `64089fb`.
+Test: `work.solution.service.test.ts` "resolve, reopen, request info, close without response: the stale solution is gone" — failed before, passes after. Q4 cases: each failed with its handler on `new Date()`, passes on `businessNow()`.
+Verification: affected suites green (448 pass in the work, read, and route suites; 670 pass in the clock, notification, reply, cleanup, summary, and dashboard suites); API typecheck exit 0; `check:workflow` 0 error; `check:security` PASS (17 files). The full gate runs once on the final commit.
+Security: one low note F1 (accepted), no high or medium. See `docs/reviews/2026-12-17-ticket-solution-clock-exceptions-security.md`.
+Review: PENDING
+Related risks: `ticket_replies.created_at`, `ticket_attachments.created_at`, and `notifications.created_at` keep the real clock (ADR 0021 → Exceptions, residual risk). Other ticket rows of the PRD have the same status pattern as S3 and S10 (backend merged, frontend not built) and keep their old text; the ARC records job owns them.
+
 QA report: n/a — no endpoint, screen, or form change; QA is outside this session (holder Ragel). Merge policy: the user decides (POLICY → Manual merge rule).
 
 Lessons: PENDING
