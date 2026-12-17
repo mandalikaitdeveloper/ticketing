@@ -173,7 +173,7 @@ One rule per row. "Pending Qn" means a round-3 question can change the rule.
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC32 except AC20 (verified in S2), white box BR1 to BR22 (QA report in `docs/qa/`).
+QA scope: black box AC1 to AC33 except AC20 (verified in S2), white box BR1 to BR23 (QA report in `docs/qa/`).
 
 Example persons: Rina, Dani (Requester, division `gudang`), Tono (Requester, `finance`), Dewi (Requester), Gita (Requester, no division).
 

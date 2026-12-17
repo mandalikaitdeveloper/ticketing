@@ -194,7 +194,7 @@ One rule per row. "A1" to "A6" are ASSUMPTION rows in `Clarifications`.
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC63, white box BR1 to BR32 (QA report in `docs/qa/`).
+QA scope: black box AC1 to AC65, white box BR1 to BR33 (QA report in `docs/qa/`).
 
 The `Screen` column uses the screen names of `ui.md` → Screens: ticket list, create ticket, ticket detail, edit ticket, cancel ticket, discard form, logout confirm. A `-` means that no screen is involved.
 

@@ -192,7 +192,7 @@ One action is one event. T9 is event 7 only, not also event 9. T10 is event 8 on
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC40, white box BR1 to BR22 (QA report in `docs/qa/`).
+QA scope: black box AC1 to AC41, white box BR1 to BR23 (QA report in `docs/qa/`).
 
 Persons: Rina and Dani are Requesters. A1 and A2 are IT Admins. S1 (name "Budi") and S2 are IT Staff. A3 holds the IT Admin key and the IT Staff key. Z is `is_system` with no role key. Nia holds the IT Admin key and never logged in. Oki has no role key and is not `is_system`. All persons except Nia logged in once. Times are Asia/Jakarta (UTC+7). Rows that rest on an ASSUMPTION say so in the last column.
 
