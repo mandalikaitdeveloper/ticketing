@@ -1,11 +1,13 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useSetAtom } from "jotai";
 import { errorAtom, notificationAtom } from "@/shared/store";
 import type { ApiClientError } from "@/lib/api";
-import type {
-    QueryHolidayListDTO, RequestHolidayCreateDTO, RequestHolidayRenameDTO,
-    ResponseHolidayCreateDTO, ResponseHolidayDeleteDTO, ResponseHolidayRenameDTO,
+import {
+    QueryHolidayListSchema,
+    type QueryHolidayListDTO, type RequestHolidayCreateDTO, type RequestHolidayRenameDTO,
+    type ResponseHolidayCreateDTO, type ResponseHolidayDeleteDTO, type ResponseHolidayRenameDTO,
 } from "@ticketing/shared/holiday/holiday.schema";
 import * as holidayService from "./holiday.service";
 import { HOLIDAY_KEY, holidayQueries } from "./holiday.queries";
@@ -16,6 +18,21 @@ const NOT_FOUND_MESSAGE = "Hari libur tidak ditemukan. Daftar dimuat ulang.";
 export function useHolidays(params: QueryHolidayListDTO) {
     const query = useQuery(holidayQueries.list(params));
     return { data: query.data, isLoading: query.isLoading, isFetching: query.isFetching, isError: query.isError, refetch: query.refetch };
+}
+
+const ROUTE_ID = "/(application)/holiday/";
+const ROUTE_PATH = "/holiday/";
+
+// The URL holds the year (FD04). No year in the URL: the query sends none and the server answers the current year.
+export function useHolidayTableState() {
+    const navigate = useNavigate({ from: ROUTE_PATH });
+    const search = QueryHolidayListSchema.parse(useSearch({ from: ROUTE_ID }));
+    const queryParams = useMemo<QueryHolidayListDTO>(() => (search.year === undefined ? {} : { year: search.year }), [search.year]);
+    const setYear = useCallback(
+        (year: number) => navigate({ from: ROUTE_PATH, search: (prev: QueryHolidayListDTO) => ({ ...prev, year }) }),
+        [navigate],
+    );
+    return { queryParams, setYear };
 }
 
 function useInvalidateHolidays() {
