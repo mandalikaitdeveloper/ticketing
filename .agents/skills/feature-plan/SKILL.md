@@ -172,6 +172,7 @@ developer holds `ARC`.
 7. Before you write a test path into a Verification, check the glob of the package script that runs it (L120).
 8. In a rename plan, run the whole-tree name scan before the first CODE review, not only per-task greps (L160).
 9. Put a type check in the Verification of every task that edits a `.ts` file, docs tracks included (L161).
+10. When a Verification cites an existing test, name its file and open it before you write the line (L184).
 
 ## Ownership rules
 

@@ -50,6 +50,7 @@ The type checker then guides each next step.
    Add the shared schema test.
 3. **Service** → the function with the business rule; `$transaction` and the change row if it
    writes more than once; map P2002/P2025; update `mapResponse` for a new response field (H04).
+   When the answer holds a field derived from history rows, read the record after the history write (L185).
 4. **Permission** → a new key only if no existing one fits → `backend-auth`.
 5. **Controller** → `getValidated`, one service call, `logActivity` for a mutation, `sendSuccess`.
 6. **Route** → `requirePerm` → `validate(...)` → handler; static paths before `/:slug`.
