@@ -17,7 +17,7 @@ Before the first apps/web commit, run the web typecheck once; it also checks app
 
 ## Guard
 
-None yet. Candidate: run the web typecheck in `backend-verify` when `apps/api/src/` changes, or align the API tsconfig flags.
+`.agents/skills/backend-verify/SKILL.md`: the `web` step may not be skipped when `apps/api/src/` changed.
 
 ## Evidence
 

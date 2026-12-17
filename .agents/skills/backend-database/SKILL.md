@@ -24,7 +24,7 @@ Rules: D01–D14 (`../backend-dev-flow/references/rules/data.md`). Read only the
 
 ```bash
 pg_isready                                         # host Postgres; no Docker (AGENTS.md → Local setup)
-cd apps/api
+cd apps/api                                         # run Prisma only from here; elsewhere bunx fetches another version (L183)
 bunx prisma migrate deploy && bunx prisma generate # development database from apps/api/.env
 bun run test:setup                                 # migrate ticketing_test
 ```

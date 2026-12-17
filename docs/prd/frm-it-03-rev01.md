@@ -315,8 +315,8 @@ Arithmetic check:
 1. The SA takes sections 1 and 2 to the company for Rev.01.
 2. The user decided section 2 on 2026-12-17. Follow-up branches:
    - Done on `bugfix/rev01-followups`: the `NODE_ENV` fail-open default (item 7, auth BR11), the LG-07 label (item 8), the business clock for new `ticket_changes` rows (item 1, automation BR25, ADR 0021 amendment), `uploader_id` (item 2, reply BR31), and the index `(status, updated_at)`, added after a measurement (item 3, `docs/modules/ticket/data.md`).
-   - `feature/` (Full, before the FE): RBAC through per-action keys in the ERP manifest (item 6). It replaces ADR 0012 decision 6.
+   - `feature/rbac-per-action-keys` (Full, before the FE): RBAC through per-action keys in the ERP manifest (item 6). It replaces ADR 0012 decision 6. Discovery, design, and plan are on `main` ([plan](../plans/2026-12-17-rbac-per-action-keys.md)); the code is the next feature.
    - ERP-FLAMBOYAN: report the same `NODE_ENV` default (item 7). Propose the envelope change jointly (item 5).
-3. QA uses section 3 as the case map for its reports in `docs/qa/`.
-4. The code gaps C5 to C10 (section 3.4) go to a later `bugfix/` branch. C1 to C3 are fixed on `bugfix/frm-audit-gaps`. C4 is fixed on `bugfix/ticket-history-clock-uploader`.
-5. A later ARC records job updates the module status lines and the PRD rows (outside this record).
+3. QA uses section 3 as the case map for its reports in `docs/qa/`. The QA sign-off of `bugfix/rev01-followups` and `bugfix/rev01-gaps-c5-c10` is open; both merged with a user override recorded on the PR. The QA re-test of Q1 to Q3 of the `frm-audit-gaps` report is open too.
+4. Every code gap of section 3.4 has an owner. C1 to C3: `bugfix/frm-audit-gaps`. C4: `bugfix/ticket-history-clock-uploader`. C5, C7, C9, C10: `bugfix/rev01-gaps-c5-c10`. C8: `bugfix/sso-error-429-erp-label`. C6: the RBAC plan.
+5. Done: the module status lines and the gap rows were updated on `bugfix/ticket-history-clock-uploader` and `bugfix/rev01-gaps-c5-c10`.
