@@ -73,8 +73,10 @@ Checklist walk on the final diff:
 
 ## Scan
 
-`bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` (base `eae88bf`, run on `cb4ef96`):
+`bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` (base `eae88bf`, run on `b40929f`, after CODE review r1 and r2; the file count grew by the review records, not by source):
 
 ```
-security-quality: PASS (17 changed files, 1 security scope(s))
+security-quality: PASS (20 changed files, 1 security scope(s))
 ```
+
+Round 1 of the CODE review changed one doc comment in `apps/api/src/lib/clock.ts` and one test. No behavior changed. The checklist above still holds.
