@@ -1,4 +1,7 @@
 /** @vitest-environment jsdom */
+// Scope: these tests prove the FE half of AC6, AC29, and AC37: the page keeps the order that the API sends, sends the reply with the version,
+// shows the 409 message, and shows name, role, kind, and time per entry. The API half (order by the API, 200 and an unchanged status, 409
+// on a resolved ticket) is backend-proven: docs/reviews/2026-12-16-ticket-work-close-be-security.md.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
@@ -118,13 +121,16 @@ describe("ticket work gaps: ticket detail", () => {
     });
 
     it("AC37: the thread of 5 entries shows kind, sender name, and role in time order to Rina, S1, and A1", async () => {
+        // The API answers in time order (10.00, 10.05, 10.10, 10.15, 10.20 in Jakarta); the page keeps that order and shows each time.
+        const at = (minute: number) => new Date(`2026-12-16T03:${String(minute).padStart(2, "0")}:00Z`);
         const entries = [
-            reply({ id: "e1", sender: { name: "Rina" }, sender_role: "requester", kind: "reply", body: "Satu dari Rina" }),
-            reply({ id: "e2", sender: { name: "Sari" }, sender_role: "it_staff", kind: "question", body: "Dua pertanyaan Sari" }),
-            reply({ id: "e3", sender: { name: "Rina" }, sender_role: "requester", kind: "reply", body: "Tiga jawaban Rina" }),
-            reply({ id: "e4", sender: { name: "Adi" }, sender_role: "it_admin", kind: "reply", body: "Empat dari Adi" }),
-            reply({ id: "e5", sender: { name: "Sari" }, sender_role: "it_staff", kind: "solution", body: "Lima solusi Sari" }),
+            reply({ id: "e1", sender: { name: "Rina" }, sender_role: "requester", kind: "reply", body: "Satu dari Rina", created_at: at(0) }),
+            reply({ id: "e2", sender: { name: "Sari" }, sender_role: "it_staff", kind: "question", body: "Dua pertanyaan Sari", created_at: at(5) }),
+            reply({ id: "e3", sender: { name: "Rina" }, sender_role: "requester", kind: "reply", body: "Tiga jawaban Rina", created_at: at(10) }),
+            reply({ id: "e4", sender: { name: "Adi" }, sender_role: "it_admin", kind: "reply", body: "Empat dari Adi", created_at: at(15) }),
+            reply({ id: "e5", sender: { name: "Sari" }, sender_role: "it_staff", kind: "solution", body: "Lima solusi Sari", created_at: at(20) }),
         ];
+        const times = ["10.00", "10.05", "10.10", "10.15", "10.20"];
         const expected = [
             ["Satu dari Rina", "Rina", "Pemohon", "Balasan"],
             ["Dua pertanyaan Sari", "Sari", "Staf IT", "Pertanyaan"],
@@ -143,6 +149,7 @@ describe("ticket work gaps: ticket detail", () => {
                 const [body, name, role, kind] = expected[index]!;
                 expect(row.textContent).toContain(body);
                 expect(row.textContent).toContain(`${name} · ${role} · ${kind}`);
+                expect(row.textContent).toContain(times[index]!);
             });
             cleanup();
         }

@@ -1,4 +1,7 @@
 /** @vitest-environment jsdom */
+// Scope: these tests prove the FE half of AC21, AC40, AC43, AC51, and AC59: what the dialog blocks and sends, and what the detail and the
+// history show for the answer. The service modules are mocked, so the API half (422 for a missing target, version +1, one history row per
+// change) is backend-proven: docs/reviews/2026-12-16-ticket-assignment-be-security.md.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider, createStore } from "jotai";

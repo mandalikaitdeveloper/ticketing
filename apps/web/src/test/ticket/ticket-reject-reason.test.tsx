@@ -1,4 +1,6 @@
 /** @vitest-environment jsdom */
+// Scope: these tests prove the FE half of AC30, AC63, and AC67 (what Rina reads in the detail). The API half (A1 rejects, the status becomes
+// `rejected`, the version rises) is backend-proven: docs/reviews/2026-12-16-ticket-assignment-be-security.md.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { Provider, createStore } from "jotai";

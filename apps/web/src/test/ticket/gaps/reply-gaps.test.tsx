@@ -1,4 +1,7 @@
 /** @vitest-environment jsdom */
+// Scope: these tests prove the FE half of AC5, AC12, AC42, AC60, and AC61: the limit message and the sent body, the sender name and role, the
+// Jakarta time, and the photo viewer. The reply service and the link service are mocked, so the stored reply and the link answer are
+// backend-proven: docs/reviews/2026-12-16-ticket-reply-attachment-be-security.md.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider, createStore } from "jotai";

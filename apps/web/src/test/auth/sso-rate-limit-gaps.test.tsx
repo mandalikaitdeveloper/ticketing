@@ -1,4 +1,7 @@
 /** @vitest-environment jsdom */
+// Scope: this test proves the FE half of AC8. The rate limit answers 302 with no reason; the route search parser gives no reason and the page
+// shows the generic text. A render through the full router fails in jsdom (the root route mounts devtools), so the test parses the search with
+// the real `validateSearch` of the route and renders the real page. The 302 and Retry-After are backend-proven.
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { Route } from "@/app/(auth)/auth/sso-error";
