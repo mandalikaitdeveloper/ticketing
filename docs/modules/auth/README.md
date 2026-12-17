@@ -57,7 +57,7 @@ The plan IDs are the source; this table keeps the rules of this module.
 | BR8 | Every SSO login writes `LOGIN`; every logout by the user (Keluar) or by ERP (back-channel) writes `LOGOUT`. A session that ends by refresh-token reuse or by its 12 h limit writes no row (no actor action) | plan BR6; QA Q2 | service | implemented |
 | BR9 | Session rows are deleted 30 days after the session ends or expires | UU 27/2022; ADR 0007 | job | implemented |
 | BR10 | The request log never holds the SSO protocol values of a callback (`code`, `state`, `session_state`). The log line keeps the path and the status, and shows each such value as `[REDACTED]` | FRM-IT-03 §XV "Log tidak memuat cookie, data SSO"; audit C3 (2026-12-17) | request logger | implemented |
-| BR11 | The API and the worker refuse to start when `NODE_ENV` is not set. No default exists, so a server never runs as `development` by mistake. `development` turns off the origin guard and accepts any CORS origin with credentials | OWASP CSRF Prevention Cheat Sheet (Origin check); ASVS 5.0 V3.5; `docs/prd/frm-it-03-rev01.md` section 2 item 7 (user, 2026-12-17) | config | planned |
+| BR11 | The API and the worker refuse to start when `NODE_ENV` is not set. No default exists, so a server never runs as `development` by mistake. `development` turns off the origin guard and accepts any CORS origin with credentials | OWASP CSRF Prevention Cheat Sheet (Origin check); ASVS 5.0 V3.5; `docs/prd/frm-it-03-rev01.md` section 2 item 7 (user, 2026-12-17) | config | implemented |
 
 ## Acceptance criteria
 

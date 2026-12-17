@@ -97,7 +97,7 @@ The audit found ten code gaps. `bugfix/frm-audit-gaps` fixes C1 to C3. C4 to C10
 
 | Gap | Level | Description |
 |---|---|---|
-| C1 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the S7 summary, the S12 dashboard, and the S11 calendar read the test clock (automation AC36). The history part is planned on `bugfix/rev01-followups`: new `ticket_changes` rows take the business clock (automation BR25, ADR 0021 amendment 2026-12-17). Rows written before keep the real clock. |
+| C1 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the S7 summary, the S12 dashboard, and the S11 calendar read the test clock (automation AC36). The history part is fixed on `bugfix/rev01-followups`: new `ticket_changes` rows take the business clock (automation BR25, ADR 0021 amendment 2026-12-17). Rows written before keep the real clock. |
 | C2 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the extension must be `.pdf`, `.jpg`, `.jpeg`, `.png`, or `.txt` and must match the content (reply BR13, AC67; user decision 2026-12-17). |
 | C3 | Sedang | Fixed on `bugfix/frm-audit-gaps`: the request log shows `code`, `state`, and `session_state` of a query as `[REDACTED]` (auth BR10, AC6). |
 | C4 | Rendah | After resolve, reopen, request info, and close without response, the ticket shows a stale solution. |
@@ -314,7 +314,7 @@ Arithmetic check:
 
 1. The SA takes sections 1 and 2 to the company for Rev.01.
 2. The user decided section 2 on 2026-12-17. Follow-up branches:
-   - `bugfix/`: the `NODE_ENV` fail-open default (item 7), the LG-07 label (item 8), the business clock for `ticket_changes.created_at` (item 1), `uploader_id` (item 2), and the index check (item 3). Standard tier: a migration and an ADR 0021 amendment.
+   - Done on `bugfix/rev01-followups`: the `NODE_ENV` fail-open default (item 7, auth BR11), the LG-07 label (item 8), the business clock for new `ticket_changes` rows (item 1, automation BR25, ADR 0021 amendment), `uploader_id` (item 2, reply BR31), and the index `(status, updated_at)`, added after a measurement (item 3, `docs/modules/ticket/data.md`).
    - `feature/` (Full, before the FE): RBAC through per-action keys in the ERP manifest (item 6). It replaces ADR 0012 decision 6.
    - ERP-FLAMBOYAN: report the same `NODE_ENV` default (item 7). Propose the envelope change jointly (item 5).
 3. QA uses section 3 as the case map for its reports in `docs/qa/`.

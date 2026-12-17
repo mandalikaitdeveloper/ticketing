@@ -198,7 +198,7 @@ One rule per row. "A1" to "A15" are ASSUMPTION rows in `Clarifications`. No rule
 | BR28 | A delete of a reply deletes its attachments too. A delete of one attachment leaves the reply text. | A13 | service | planned |
 | BR29 | A view or a download of a deleted attachment gives 404. | BR26; BR18 | service | planned |
 | BR30 | Each issued link writes one log row with the person, the file, and the time (and the expiry). The row holds no link and no query string. | user Q4b; AWS "Auditing presigned URLs" (record the issuance, never the link); BR21 | service + logger | planned |
-| BR31 | Each attachment stores its uploader (`uploader_id`, the person who sent the post). Old rows get the sender of the reply, or the requester of the ticket when the file belongs to the ticket create. A file delete checks the stored uploader | FRM-IT-03 §XIII `ticket_attachments.uploader_id`; `docs/prd/frm-it-03-rev01.md` section 2 item 2 (user, 2026-12-17) | migration + service | planned |
+| BR31 | Each attachment stores its uploader (`uploader_id`, the person who sent the post). Old rows get the sender of the reply, or the requester of the ticket when the file belongs to the ticket create. A file delete checks the stored uploader | FRM-IT-03 §XIII `ticket_attachments.uploader_id`; `docs/prd/frm-it-03-rev01.md` section 2 item 2 (user, 2026-12-17) | migration + service | implemented |
 
 ## Acceptance criteria
 
