@@ -44,6 +44,15 @@ const focusedInList = () => {
 };
 const trigger = () => screen.getByRole("combobox", { name: /Kategori|Pilih kategori|Semua kategori/ });
 
+/** Name by `aria-labelledby` first, then `aria-label`, as the accessible name computation does. */
+function accessibleName(element: HTMLElement): string {
+    const ids = element.getAttribute("aria-labelledby");
+    if (ids) {
+        return ids.split(/\s+/).map((id) => document.getElementById(id)?.textContent ?? "").join(" ").trim();
+    }
+    return element.getAttribute("aria-label") ?? "";
+}
+
 function open() {
     const button = trigger();
     button.focus();
@@ -59,6 +68,18 @@ describe.each([
         render(<Harness />);
         open();
         await waitFor(() => expect(focusedInList()).toBe(true));
+    });
+
+    // cmdk names its input by `aria-labelledby` to the label of the Command, which wins over `aria-label`. An empty
+    // Command label gave the focused input no name, and the list kept the English name "Suggestions".
+    test("the focused input and the list have an Indonesian accessible name", async () => {
+        render(<Harness />);
+        open();
+        await waitFor(() => expect(focusedInList()).toBe(true));
+        const input = document.activeElement as HTMLElement;
+        expect(accessibleName(input)).toBe("Kategori");
+        expect(screen.getByRole("listbox").getAttribute("aria-label")).toBe("Kategori");
+        expect(screen.getByRole("listbox").getAttribute("aria-label")).not.toBe("Suggestions");
     });
 
     test("ArrowDown moves to the next option and Enter selects it, closes the list, and returns focus to the trigger", async () => {

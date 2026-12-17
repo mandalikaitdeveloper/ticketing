@@ -25,12 +25,13 @@ export type Option = {
  * A list without search still needs a focus target inside it. Without one, focus stays on the popover content and
  * cmdk never sees the keys (QA r2). This input is hidden from the eye, not from the keyboard: it takes focus when the
  * list opens, cmdk reads ArrowUp, ArrowDown, Home, End, and Enter from it, and Space picks the active option.
+ * Its name comes from the `label` of the surrounding `Command` (cmdk points `aria-labelledby` there, and that wins
+ * over `aria-label`); the same label names the list, which cmdk would call "Suggestions".
  */
-function ListKeyboardInput({ label }: { label: string }) {
+function ListKeyboardInput() {
     return (
         <div className="sr-only">
             <CommandInput
-                aria-label={label}
                 readOnly
                 autoFocus
                 value=""
@@ -153,7 +154,7 @@ export function SelectForm({
                                     width: "var(--radix-popover-trigger-width)",
                                 }}
                             >
-                                <Command shouldFilter={false} className="h-full">
+                                <Command shouldFilter={false} className="h-full" label={typeof label === "string" ? label : placeholder}>
                                     {canSearching ? (
                                         <div className="sticky top-0 z-10 bg-popover">
                                             <CommandInput
@@ -164,10 +165,10 @@ export function SelectForm({
                                             />
                                         </div>
                                     ) : (
-                                        <ListKeyboardInput label={typeof label === "string" ? label : placeholder} />
+                                        <ListKeyboardInput />
                                     )}
 
-                                    <CommandList className="max-h-65 overflow-y-auto overscroll-contain">
+                                    <CommandList className="max-h-65 overflow-y-auto overscroll-contain" label={typeof label === "string" ? label : placeholder}>
                                         <CommandEmpty>{emptyMessage}</CommandEmpty>
 
                                         <CommandGroup>
@@ -327,7 +328,7 @@ export function SelectFilter({
                     className="flex w-full flex-col p-0 max-h-[min(320px,calc(100vh-120px))] overflow-hidden"
                     style={{ width: "var(--radix-popover-trigger-width)" }}
                 >
-                    <Command shouldFilter={false} className="h-auto min-h-0 flex-1">
+                    <Command shouldFilter={false} className="h-auto min-h-0 flex-1" label={ariaLabel ?? placeholder}>
                         {canSearching ? (
                             <div className="sticky top-0 z-10 bg-popover">
                                 <CommandInput
@@ -339,10 +340,10 @@ export function SelectFilter({
                                 />
                             </div>
                         ) : (
-                            <ListKeyboardInput label={ariaLabel ?? placeholder} />
+                            <ListKeyboardInput />
                         )}
 
-                        <CommandList className="max-h-65 overflow-y-auto overscroll-contain">
+                        <CommandList className="max-h-65 overflow-y-auto overscroll-contain" label={ariaLabel ?? placeholder}>
                             <CommandEmpty>Tidak ada hasil</CommandEmpty>
 
                             <CommandGroup>
