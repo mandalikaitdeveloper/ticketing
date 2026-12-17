@@ -68,8 +68,12 @@ export async function startSession(identity: SessionIdentity, device: DeviceMeta
     // One transaction: the directory rows, the session, and the first refresh token commit or roll back together
     // (flow.md → Login write, N1). The lock order is `departments`, then `persons` (lib/person-directory.ts).
     const session = await prisma.$transaction(async (tx) => {
-        // BR4: a login with any Ticketing key writes the person; an `is_system` account always does (Q14). Else no row.
-        if (identity.permissions.length > 0 || identity.is_system) {
+        // BR4: a login with any Ticketing key writes the person; an `is_system` account always does (Q14).
+        // An existing person is always updated: a login without a key replaces its key snapshot with the empty set (Q2).
+        // An unknown person without a key gets no row.
+        const earnsRow = identity.permissions.length > 0 || identity.is_system
+            || (await tx.person.findUnique({ where: { sub: identity.sub }, select: { id: true } })) !== null;
+        if (earnsRow) {
             await recordLogin(tx, {
                 sub: identity.sub,
                 email: identity.email,

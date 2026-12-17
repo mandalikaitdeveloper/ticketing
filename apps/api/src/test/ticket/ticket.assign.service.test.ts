@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { TICKET_STATUS } from "@ticketing/shared/enums";
 import prisma from "../../config/prisma.js";
 import { ResponseTicketSchema, type ParsedTicketAssignDTO } from "../../modules/application/ticket/ticket.schema.js";
+import { startSession } from "../../modules/auth/auth.service.js";
 import { listPersons } from "../../modules/application/department/person/person.service.js";
 import { assignTicket as assignTicketAs, editTicket } from "../../modules/application/ticket/ticket.service.js";
 import type { SessionActor } from "../../modules/application/ticket/ticket.utils.js";
@@ -125,6 +126,16 @@ describe("assignTicket: the staff check (BR5, AB3)", () => {
     test("AC15: Dani with only the Requester key gives 422", async () => {
         const dani = await createPerson(PREFIX, "dani", { name: "Dani" });
         await expectRefused(dani.person.id);
+    });
+
+    test("Q2: Staff One logs in again without any key, then the assign path gives 422", async () => {
+        await startSession(
+            { sub: s1.sub, sid: `${PREFIX}sid-${crypto.randomUUID()}`, email: s1.person.email, name: s1.person.name, is_system: false,
+              division: null, position: null, permissions: [], id_token: "t" },
+            { ip: "127.0.0.1", userAgent: "bun-test" },
+        );
+        await expectRefused(s1.person.id);
+        await prisma.ssoSession.deleteMany({ where: { sub: s1.sub } });
     });
 
     test("AC15, AB3: the id of another table (a ticket id) gives 422", async () => {

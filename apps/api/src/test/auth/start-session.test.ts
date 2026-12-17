@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import prisma from "../../config/prisma.js";
 import { PERMISSIONS, getAllPermissionKeys } from "../../lib/permissions.js";
+import { personIdsHolding } from "../../lib/persons-holding.js";
+import { listPersons } from "../../modules/application/department/person/person.service.js";
 import { startSession, type SessionIdentity } from "../../modules/auth/auth.service.js";
 
 // Fixture prefix `ss-`: cleanup deletes only these rows.
@@ -83,6 +85,47 @@ describe("startSession and the person directory", () => {
         await startSession(identity({ sub: "ss-lose", permissions: [PERMISSIONS.ticketing.activityLogRead] }), DEVICE);
 
         expect(await keysOf("ss-lose")).toEqual([PERMISSIONS.ticketing.activityLogRead]);
+    });
+
+    describe("Q2: a login without a key of an existing person (department BR4)", () => {
+        const STAFF = [PERMISSIONS.ticketing.ticketWork, PERMISSIONS.ticketing.ticketReadAssigned];
+
+        test("replaces the key snapshot with the empty set and updates name, email, division, and position", async () => {
+            await startSession(identity({ sub: "ss-q2", permissions: STAFF }), DEVICE);
+
+            await startSession(
+                identity({ sub: "ss-q2", permissions: [], name: "Renamed", email: "q2new@test.local", division: "ss-other", position: "lead" }),
+                DEVICE,
+            );
+
+            expect(await keysOf("ss-q2")).toEqual([]);
+            const row = await person("ss-q2");
+            expect(row).toMatchObject({ name: "Renamed", email: "q2new@test.local", position: "lead" });
+            expect(row?.department?.slug).toBe("ss-other");
+        });
+
+        test("the person leaves the IT staff list, the holder query, and the assign path", async () => {
+            await startSession(identity({ sub: "ss-q2b", permissions: STAFF }), DEVICE);
+            const id = (await person("ss-q2b"))?.id ?? "";
+            await prisma.$transaction(async (tx) => {
+                expect(await personIdsHolding(tx, PERMISSIONS.ticketing.ticketWork)).toContain(id);
+            });
+            expect((await listPersons({ page: 1, take: 20, it_staff: true, search: "Session Person" })).items.map((p) => p.id)).toContain(id);
+
+            await startSession(identity({ sub: "ss-q2b", permissions: [] }), DEVICE);
+
+            await prisma.$transaction(async (tx) => {
+                expect(await personIdsHolding(tx, PERMISSIONS.ticketing.ticketWork)).not.toContain(id);
+            });
+            expect((await listPersons({ page: 1, take: 20, it_staff: true, search: "Session Person" })).items.map((p) => p.id)).not.toContain(id);
+        });
+
+        test("a first login without a key still writes no row (AC32)", async () => {
+            await startSession(identity({ sub: "ss-q2c", permissions: [], division: "ss-q2c-div" }), DEVICE);
+
+            expect(await person("ss-q2c")).toBeNull();
+            expect(await prisma.department.count({ where: { slug: "ss-q2c-div" } })).toBe(0);
+        });
     });
 
     test("N4: a session with all 32 registry keys makes an access token under 4 KB", async () => {
