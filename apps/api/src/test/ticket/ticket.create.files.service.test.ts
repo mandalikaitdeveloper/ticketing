@@ -82,8 +82,8 @@ describe("create with files: the happy path (AC28, AC32, AC40, AB3)", () => {
         expect((await attachmentRows())[0]?.original_name).toBe(name);
     });
 
-    test("AB3: a PNG named virus.pdf is a png, and a TXT file is stored with text/plain", async () => {
-        const result = await createTicket(rina.sub, createBody(category.id), [upload("virus.pdf", pngBytes()), upload("log.txt", txtBytes())]);
+    test("AB3: a PNG and a TXT file are stored with the type of their content (a PNG named virus.pdf is refused, AC67)", async () => {
+        const result = await createTicket(rina.sub, createBody(category.id), [upload("foto.png", pngBytes()), upload("log.txt", txtBytes())]);
 
         expect(result.attachments.map((item) => item.kind)).toEqual(["png", "txt"]);
         const types = [...fake.objects.values()].map((object) => object.contentType).sort();

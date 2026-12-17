@@ -3,7 +3,7 @@ import { TICKET_ATTACHMENT_KIND_MAP } from "@ticketing/shared/ticket/ticket.sche
 
 /**
  * File checks for uploads (ADR 0014, BR13, BR17, A10). Business-agnostic: bytes in, kind and clean name out.
- * The kind comes from the bytes. The declared type and the extension of the name are never read (BR13, AB3).
+ * The kind comes from the bytes. The declared type is never read. The extension of the name must match the kind (BR13, AB3, AC67).
  */
 
 export type DocumentKind = TicketAttachmentKindDTO;
@@ -66,12 +66,28 @@ export type DocumentFileCheck =
     | { ok: true; kind: DocumentKind; size: number; name: string }
     | { ok: false; reason: "empty" | "too_large" | "kind" };
 
-/** Order: empty, size, then the content. The caller maps the reason to 422 or 413 and names the file index. */
+/** The extensions of the name that match each kind (BR13). `.jpeg` is local here: the contract holds one extension per kind. */
+const EXTENSIONS_OF_KIND: Record<DocumentKind, readonly string[]> = {
+    pdf: ["pdf"],
+    jpg: ["jpg", "jpeg"],
+    png: ["png"],
+    txt: ["txt"],
+};
+
+/** True when the lower-case text after the last dot of the base name is an extension of the kind. No dot or an empty name gives false. */
+function hasMatchingExtension(declaredName: string, kind: DocumentKind): boolean {
+    const base = baseFileName(declaredName);
+    const dot = base.lastIndexOf(".");
+    if (dot < 0) return false;
+    return EXTENSIONS_OF_KIND[kind].includes(base.slice(dot + 1).toLowerCase());
+}
+
+/** Order: empty, size, the content, then the extension. The caller maps the reason to 422 or 413 and names the file index. */
 export function checkDocumentFile(bytes: Uint8Array, declaredName: string, maxBytes: number): DocumentFileCheck {
     if (bytes.byteLength === 0) return { ok: false, reason: "empty" };
     if (bytes.byteLength > maxBytes) return { ok: false, reason: "too_large" };
     const kind = detectDocumentKind(bytes);
-    if (kind === null) return { ok: false, reason: "kind" };
+    if (kind === null || !hasMatchingExtension(declaredName, kind)) return { ok: false, reason: "kind" };
     return { ok: true, kind, size: bytes.byteLength, name: cleanFileName(declaredName, kind) };
 }
 

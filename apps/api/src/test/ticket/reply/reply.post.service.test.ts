@@ -205,6 +205,29 @@ describe("postReply: the files (AC22 to AC27)", () => {
         expect(fake.puts).toEqual([]);
     });
 
+    test.each([
+        ["laporan.html with text", () => upload("laporan.html", txtBytes("<p>isi</p>"))],
+        ["foto.pdf with the bytes of a PNG", () => upload("foto.pdf", pngBytes())],
+        ["catatan with text and no extension", () => upload("catatan", txtBytes())],
+        ["../ with text and no base name", () => upload("../", txtBytes())],
+    ])("AC67: %s is refused with 422 and nothing is stored", async (_label, file) => {
+        const ticket = await insertTicket(rina, category);
+
+        const failure = await refused(postReply(rina.sub, ticket.number, input(1), [file()]));
+
+        expect(failure).toMatchObject({ statusCode: 422, code: "VALIDATION_ERROR" });
+        expect(fake.puts).toEqual([]);
+        expect(await repliesOf(ticket.number)).toHaveLength(0);
+    });
+
+    test("AC67: scan.PDF with a PDF and a.pdf.txt with text are accepted", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const result = await postReply(rina.sub, ticket.number, input(1), [upload("scan.PDF", pdfBytes()), upload("a.pdf.txt", txtBytes())]);
+
+        expect(result.attachments.map((item) => item.kind)).toEqual(["pdf", "txt"]);
+    });
+
     test("AC25: 4 files are refused and 3 pass", async () => {
         const ticket = await insertTicket(rina, category);
         const make = (count: number) => Array.from({ length: count }, (_, index) => upload(`f${index}.png`, pngBytes()));
