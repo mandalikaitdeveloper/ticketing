@@ -78,7 +78,8 @@ The `be` and `fe` tracks share one worktree and run one after the other (BE firs
 
 ## Execution Context
 
-- Execution mode: `PENDING`
+- Plan approved: user, 2026-12-17 (start bundle: "Setuju, 1 = Full execution")
+- Execution mode: 1
 - Transport: inline
 - Orchestrator: none
 - Doc author: claude:claude-opus-5-5
@@ -94,7 +95,7 @@ The `be` and `fe` tracks share one worktree and run one after the other (BE firs
 - QA report: `docs/qa/2026-12-17-rev01-followups.md` (Ragel Listiyono)
 - Contract SHA: `PENDING`
 - Fork SHA: n/a (one worktree)
-- Base commit: `PENDING`
+- Base commit: 0ee8859
 - Environment per track: dev DB `ticketing_frm_gaps`, test DB `ticketing_frm_gaps_test`, `REDIS_DB` 6 (dev) and 7 (test), API port 4000
 
 ## Ledger
