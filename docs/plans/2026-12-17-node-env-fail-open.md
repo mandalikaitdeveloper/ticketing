@@ -52,6 +52,9 @@ its hand-off.
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| security | T4 | claude:sonnet-5-5 | a5eccd5 → 210f131 | `bun run check:security -- --base a781edf --head HEAD` | 0 | `docs/reviews/2026-12-17-node-env-fail-open-security.md` |
+| review-CODE | r1 | codex:gpt-6-luna | 766dcc2 | `codex exec -s read-only` | APPROVED, 0 high/medium open | `docs/reviews/2026-12-17-node-env-fail-open-code-branch-r1.md` |
+| self-review BE | T1–T3 | claude:sonnet-5-5 | 1ae68b6 | origin and env tests green | 0 | this plan, Record |
 
 ## Record
 
