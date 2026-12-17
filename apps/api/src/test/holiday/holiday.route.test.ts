@@ -51,6 +51,7 @@ beforeAll(async () => {
 });
 
 afterEach(async () => {
+    // Unfiltered on purpose (T06): the routes create rows with any name and the list cases read the whole table; the `_test` database is private and serial.
     await prisma.holiday.deleteMany();
     await prisma.loggingActivity.deleteMany({ where: { email: { startsWith: PREFIX } } });
 });

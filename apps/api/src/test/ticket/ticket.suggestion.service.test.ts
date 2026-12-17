@@ -137,15 +137,16 @@ describe("suggestTarget: defaults, ticket, and session", () => {
 });
 
 // ---- S8: the proposal skips holidays (ADR 0017 decision 3, holiday AC11 and AC14 to AC19) ----
-// The holiday rows come from the test. Every case passes a fixed `now` (N6) and empties the table before and after.
-const holiday = (text: string, name = "Libur") => prisma.holiday.create({ data: { date: new Date(`${text}T00:00:00.000Z`), name } });
+// The holiday rows come from the test. Every case passes a fixed `now` (N6). A case deletes only its own rows (name prefix, T06).
+const holiday = (text: string, name = `${PREFIX}libur`) => prisma.holiday.create({ data: { date: new Date(`${text}T00:00:00.000Z`), name } });
+const deleteOwnHolidays = () => prisma.holiday.deleteMany({ where: { name: { startsWith: PREFIX } } });
 
 describe("suggestTarget: holidays (S8)", () => {
     beforeEach(async () => {
-        await prisma.holiday.deleteMany();
+        await deleteOwnHolidays();
     });
     afterEach(async () => {
-        await prisma.holiday.deleteMany();
+        await deleteOwnHolidays();
     });
 
     test("AC11: a holiday on a Saturday changes nothing: Friday 15 Jan 2027 10.00 with medium gives Monday 18 Jan 10.00", async () => {
@@ -164,7 +165,7 @@ describe("suggestTarget: holidays (S8)", () => {
 
         // The add goes through the holiday service, as the IT Admin does it. The date window follows the fixed `now` (N6).
         const now = wib("2026-12-23T10:00:00");
-        const added = await addHolidays({ start_date: "2026-12-24", end_date: "2026-12-25", name: "Cuti Natal" }, now);
+        const added = await addHolidays({ start_date: "2026-12-24", end_date: "2026-12-25", name: `${PREFIX}cuti natal` }, now);
         // A new proposal for the same ticket skips the holidays; the stored target of the ticket does not move (BR10).
         const proposal = await suggestTarget(admin.sub, ticket.number, { priority: "low" }, now);
 
@@ -236,7 +237,7 @@ describe("suggestTarget: holidays (S8)", () => {
         const ticket = await insertTicket(rina, category);
         const start = Date.UTC(2027, 0, 11);
         const days = Array.from({ length: 400 }, (_, index) => new Date(start + index * 86_400_000)).filter((day) => day.getUTCDay() !== 0 && day.getUTCDay() !== 6);
-        await prisma.holiday.createMany({ data: days.map((date) => ({ date, name: "Libur panjang" })) });
+        await prisma.holiday.createMany({ data: days.map((date) => ({ date, name: `${PREFIX}libur panjang` })) });
         const warn = spyOn(logger, "warn");
 
         try {
