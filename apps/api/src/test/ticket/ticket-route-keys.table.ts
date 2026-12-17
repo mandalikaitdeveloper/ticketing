@@ -2,7 +2,8 @@
  * The route-key table of README BR18 and AC23 (docs/modules/rbac/api.md → Guard per route). One row per route registration of the
  * `application` modules that carry a permission guard. The arch test `rbac-keys.arch.test.ts` compares it with the route files, and
  * the route test `route-keys.route.test.ts` calls each row with no token (401), with no key (403), and with its keys (not 401, not 403).
- * `me/` and `modules/auth/` have no `requirePerm` by design (S01 exceptions).
+ * Every route under `modules/application/` is a row, except the self-service routes of `me/` (S01 exception). `modules/auth/` has no
+ * `requirePerm` by design.
  */
 export type RouteKeyRow = {
     /** The route file, relative to `apps/api/src`. */
@@ -99,4 +100,16 @@ export const ROUTE_KEY_TABLE: readonly RouteKeyRow[] = [
     route("department/person/person.route.ts", "/persons", "GET", "/", ["personRead"], "none"),
     route("it-calendar/it-calendar.route.ts", "/it-calendar", "GET", "/entries", ["calendarRead"], "union of the held keys"),
     route("it-calendar/it-calendar.route.ts", "/it-calendar", "GET", "/it-staff", ["calendarRead"], "none"),
+    // Foundation modules: their keys are unchanged by the per-action key cut
+    route("activity-log/activity-log.route.ts", "/activity-logs", "GET", "/", ["activityLogRead"], "none"),
+    route("activity-log/activity-log.route.ts", "/activity-logs", "POST", "/clean", ["activityLogClean"], "none"),
+    route("activity-log/activity-log.route.ts", "/activity-logs", "GET", "/clean/:jobId", ["activityLogClean"], "none"),
+    route("integration-client/integration-client.route.ts", "/integration-clients", "GET", "/", ["integrationRead"], "none"),
+    route("integration-client/integration-client.route.ts", "/integration-clients", "POST", "/", ["integrationManage"], "none"),
+    route("integration-client/integration-client.route.ts", "/integration-clients", "GET", "/:code", ["integrationRead"], "none"),
+    route("integration-client/integration-client.route.ts", "/integration-clients", "PUT", "/:code", ["integrationManage"], "none"),
+    route("integration-client/integration-client.route.ts", "/integration-clients", "POST", "/:code/suspend", ["integrationManage"], "none"),
+    route("integration-client/integration-client.route.ts", "/integration-clients", "POST", "/:code/activate", ["integrationManage"], "none"),
+    route("integration-client/integration-client.route.ts", "/integration-clients", "POST", "/:code/keys", ["integrationManage"], "none"),
+    route("integration-client/integration-client.route.ts", "/integration-clients", "POST", "/:code/keys/:prefix/revoke", ["integrationManage"], "none"),
 ];

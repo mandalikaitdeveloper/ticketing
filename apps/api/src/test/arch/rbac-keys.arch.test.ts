@@ -9,8 +9,10 @@ import { scanRouteRegistrations, sourceFiles } from "./route-keys.scan.js";
 // README BR18, AC23: every guarded route is in one table with its key and its scope, and no source reads a role.
 
 const idOf = (file: string, method: string, path: string) => `${file} ${method} ${path}`;
-const tableFiles = new Set(ROUTE_KEY_TABLE.map((row) => row.file));
-const scanned = scanRouteRegistrations();
+// Every route registration under `modules/application/` is checked, except the self-service routes of `me/` (S01 exception).
+// A route in a new or unlisted file is therefore missing from the table, and the test fails.
+const scanned = scanRouteRegistrations().filter((r) => r.file.startsWith("modules/application/") && !r.file.includes("/me/"));
+const tableFiles = new Set(scanned.map((r) => r.file));
 const REPO_ROOT = join(import.meta.dir, "..", "..", "..", "..", "..");
 
 describe("route-key table (BR18, AC23)", () => {
@@ -46,13 +48,8 @@ describe("route-key table (BR18, AC23)", () => {
         }
     });
 
-    test("every other route file of the application has a guard on each route, except me/ (S01 exceptions)", () => {
-        const others = scanned.filter((r) => r.file.startsWith("modules/application/") && !tableFiles.has(r.file) && !r.file.includes("/me/"));
-        expect(others.length).toBeGreaterThan(0);
-        for (const registration of others) expect({ route: idOf(registration.file, registration.method, registration.path), guard: registration.guard !== null }).toEqual({
-            route: idOf(registration.file, registration.method, registration.path),
-            guard: true,
-        });
+    test("every table row names a file that holds a route registration", () => {
+        for (const row of ROUTE_KEY_TABLE) expect(tableFiles.has(row.file), `${row.file} has no route registration`).toBe(true);
     });
 
     test("no key leaf in the table is a role key", () => {

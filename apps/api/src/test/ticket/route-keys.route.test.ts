@@ -20,6 +20,9 @@ const urlOf = (row: RouteKeyRow): string => {
         .replace(":reply_id", UUID)
         .replace(":attachment_id", UUID)
         .replace(":id", UUID)
+        .replace(":jobId", "no-such-job")
+        .replace(":code", "no-such-client")
+        .replace(":prefix", "no-such-prefix")
         .replace(":date", "2026-01-01")
         .replace(":slug", "no-such-department");
     return `${BASE}${row.prefix}${path === "/" ? "" : path}`;
@@ -55,8 +58,11 @@ describe("every row of the route-key table (BR18, AC23)", () => {
     });
 
     test("a token with a key of another feature gives 403 (the key of the row is not implied by any other)", async () => {
-        const token = await tokenOf([keyOf("activityLogRead")].filter((key) => key !== undefined), holder.sub);
+        // Two foreign tokens, so that every row meets one key that is not its own.
+        const foreign = [await tokenOf([keyOf("activityLogRead")], holder.sub), await tokenOf([keyOf("personRead")], holder.sub)];
         for (const row of ROUTE_KEY_TABLE) {
+            const own = row.keys.map(keyOf);
+            const token = own.includes(keyOf("activityLogRead")) ? (foreign[1] as string) : (foreign[0] as string);
             const res = await call(row, token);
             expect({ route: `${row.method} ${urlOf(row)}`, status: res.status }).toEqual({ route: `${row.method} ${urlOf(row)}`, status: 403 });
         }
