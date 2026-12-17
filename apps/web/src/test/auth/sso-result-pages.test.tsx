@@ -15,7 +15,7 @@ describe("SsoErrorPage", () => {
   it.each([
     ["access_denied", "Akun Anda tidak punya akses ke Ticketing. Hubungi admin ERP."],
     ["invalid_request", "Permintaan masuk tidak valid atau sudah kedaluwarsa. Coba lagi."],
-    ["provider_error", "ERP tidak bisa dihubungi. Coba lagi beberapa saat lagi."],
+    ["provider_error", "ERP tidak dapat dihubungi. Coba lagi beberapa saat lagi."],
   ])("shows the text of reason %s (AC12, AC18)", (reason, text) => {
     render(<SsoErrorPage reason={reason} />);
 
