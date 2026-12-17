@@ -3,7 +3,7 @@ import type { ResponseTicketItemDTO } from "@ticketing/shared/ticket/ticket.sche
 import { Badge } from "@/components/ui/badge";
 import type { DataTableColumnDef } from "@/components/ui/table/table-features";
 import { ParseDate } from "@/lib/utils";
-import { TICKET_PRIORITY_LABELS, TICKET_TYPE_LABELS, ticketNumber } from "../../ticket.labels";
+import { formatWaitMoment, TICKET_PRIORITY_LABELS, TICKET_TYPE_LABELS, ticketNumber } from "../../ticket.labels";
 import { TicketStatusPill } from "../status-pill";
 import { TargetMarkPill } from "../target-mark-pill";
 
@@ -34,7 +34,7 @@ export const ticketColumns: DataTableColumnDef<ResponseTicketItemDTO>[] = [
     { id: "priority", header: "Prioritas", cell: ({ row }) => row.original.priority
         ? TICKET_PRIORITY_LABELS[row.original.priority] : "Belum ditetapkan" },
     { id: "target", header: "Target", cell: ({ row }) => <span className="flex flex-wrap items-center gap-2 whitespace-normal">
-        {row.original.target_at ? ParseDate(row.original.target_at) : "–"}
+        {row.original.target_at ? formatWaitMoment(row.original.target_at) : "–"}
         <TargetMarkPill mark={row.original.target_mark} />
     </span> },
     { id: "updated", header: "Diperbarui", cell: ({ row }) => ParseDate(row.original.updated_at) },
