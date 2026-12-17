@@ -40,4 +40,5 @@ The cross-model review of the rule, skill, and record files is a gate, not a tas
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
 | review-CODE r7 | T2 | codex:gpt-6-luna medium | 0b1dc0e | `codex exec -s read-only` (two slices) | 0 | APPROVED, 0 findings; `docs/reviews/2026-12-18-it-calendar-be-code-r7.md` |
+| docs | T1 | claude:sonnet | 0b1dc0e → 048e455 | `bun run check:workflow` | 0 | `workflow-check: 0 error`; four named exceptions and the R005 note written |
 | lessons check | T3 | claude:sonnet | 0b1dc0e + working tree | `bun .agents/skills/lessons-learned/scripts/lessons.ts check` | 0 | 199 lessons: 6 active, 193 folded; 6 warnings for the unused ids L051, L058, L114, L124, L171, L172 (recorded in the index) |
