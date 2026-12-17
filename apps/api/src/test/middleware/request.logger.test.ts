@@ -74,6 +74,14 @@ describe("requestLogger — SSO callback query (C3, AC6)", () => {
         expect(metaOf(spy() as typeof warn)?.query).toEqual({ code: "[REDACTED]", state: "[REDACTED]", session_state: "[REDACTED]", iss: "https://erp" });
     });
 
+    test("matches the key names in any case (Q3)", async () => {
+        await app.request("/api/auth/sso/callback?CODE=abc&State=xyz&SESSION_STATE=s1&Iss=https://erp");
+
+        const line = lineOf(warn);
+        for (const secret of ["abc", "xyz", "s1"]) expect(line).not.toContain(secret);
+        expect(metaOf(warn)?.query).toEqual({ CODE: "[REDACTED]", State: "[REDACTED]", SESSION_STATE: "[REDACTED]", Iss: "https://erp" });
+    });
+
     test("keeps the other query values", async () => {
         await app.request("/api/auth/sso/callback?page=2");
 

@@ -37,10 +37,10 @@ The RED run exists: 13 tests fail on `5798b1f`-based code (`/tmp/frm-wave1/log/r
 
 ## Execution Context
 
-- Plan approved: PENDING
-- Execution mode: 1 (after the Plan stop; flow §5)
+- Plan approved: user, 2026-12-17 (Plan stop, flow §5; in this tab)
+- Execution mode: 1
 - Transport: inline
-- Main executor: PENDING (chosen by the user at the Plan stop)
+- Main executor: claude:claude-sonnet-5-5 (this session)
 - Code reviewer: codex:gpt-6-luna, effort medium (read-only), stage CODE
 - Review cap: 5 (bugfix)
 - Finish: push + draft PR, `gh pr ready`, CI check until `ci-ok` is green; the orchestrator merges
