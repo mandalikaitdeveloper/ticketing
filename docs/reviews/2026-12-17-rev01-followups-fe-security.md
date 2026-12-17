@@ -38,4 +38,8 @@ Same checks on the final diff. The result is the same: no finding.
 
 ## Scan
 
-Pending first run.
+`bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` (base `a781edf`):
+
+```
+security-quality: PASS (35 changed files, 2 security scope(s))
+```
