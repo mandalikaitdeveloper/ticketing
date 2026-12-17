@@ -23,7 +23,8 @@ interface Props {
 // The parent mounts this dialog only while it is open, so each open starts with an empty form.
 export function HolidayAddDialog({ year, onOpenChange }: Props) {
     const { create } = useFormHoliday();
-    const defaultMonth = year === undefined ? undefined : holidayPickerMonth(year);
+    // A year that is not a finite number gives no month: the pickers open at today, as without the prop.
+    const defaultMonth = year !== undefined && Number.isFinite(year) ? holidayPickerMonth(year) : undefined;
     const form = useForm<HolidayCreateFormValues>({
         resolver: zodResolver(HolidayCreateFormSchema),
         defaultValues: toHolidayCreateFormValues(),

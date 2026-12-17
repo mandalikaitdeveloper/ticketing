@@ -163,6 +163,11 @@ describe("HolidayPage add dialog picker month (holiday ui.md: the picker opens a
         expect(await screen.findByText(/Desember 2026/)).toBeTruthy();
     });
 
+    test("a year that is not a number falls back to the current month and does not break the picker", async () => {
+        await openStartPicker(Number.NaN);
+        expect(await screen.findByRole("grid", { name: /Desember 2026/ })).toBeTruthy();
+    });
+
     test("the end picker opens at the month of the picked start date", async () => {
         await openStartPicker(2026);
         fireEvent.click(await screen.findByRole("button", { name: /bulan berikutnya|next month/i }));
