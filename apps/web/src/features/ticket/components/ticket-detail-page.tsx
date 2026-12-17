@@ -96,7 +96,7 @@ export function TicketDetailPage({ number, page, onHistoryPageChange, replyPage 
         return query.isPending ? <Skeleton className="h-72 max-w-4xl" /> : (
             <div role="alert" className="space-y-3 rounded-md border bg-card p-6">
                 <h1 className="text-2xl font-bold">Tiket tidak dapat dimuat</h1>
-                <Button type="button" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>Coba lagi</Button>
+                <Button type="button" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>Coba Lagi</Button>
             </div>
         );
     }
@@ -165,7 +165,7 @@ export function TicketDetailPage({ number, page, onHistoryPageChange, replyPage 
             </header>
             {query.isError && <Alert variant="destructive"><AlertDescription>
                 Tiket tidak dapat dimuat
-                <Button type="button" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>Coba lagi</Button>
+                <Button type="button" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>Coba Lagi</Button>
             </AlertDescription></Alert>}
             {note && <Alert role="status"><AlertDescription>{note}</AlertDescription></Alert>}
             <section className="space-y-2 rounded-md border bg-card p-4">
@@ -189,10 +189,18 @@ export function TicketDetailPage({ number, page, onHistoryPageChange, replyPage 
                     <Fact label="Staf IT">{ticket.assignee?.name ?? "Belum ditugaskan"}</Fact>
                     <Fact label="Respons pertama">{ticket.first_responded_at ? ParseDate(ticket.first_responded_at) : "Belum ada"}</Fact>
                     {ticket.status === "resolved" && ticket.close_allowed_at && <Fact label="Dapat ditutup mulai">{ParseDate(ticket.close_allowed_at)}</Fact>}
-                    {ticket.status === "waiting_requester" && ticket.priority_drop_at && <Fact label="Prioritas turun pada">{ParseDate(ticket.priority_drop_at)}</Fact>}
-                    {ticket.status === "waiting_requester" && ticket.no_response_close_at && <Fact label="Tutup tanpa tanggapan mulai">{ParseDate(ticket.no_response_close_at)}</Fact>}
                 </dl>
             </section>
+            {/* DS-F03: a key-fact group shows at most 5 facts, so the two waiting dates have their own group. */}
+            {ticket.status === "waiting_requester" && (ticket.priority_drop_at || ticket.no_response_close_at) && (
+                <section className="space-y-2 rounded-md border bg-card p-4">
+                    <h2 className="font-semibold">Batas Waktu</h2>
+                    <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                        {ticket.priority_drop_at && <Fact label="Prioritas turun pada">{ParseDate(ticket.priority_drop_at)}</Fact>}
+                        {ticket.no_response_close_at && <Fact label="Tutup tanpa tanggapan mulai">{ParseDate(ticket.no_response_close_at)}</Fact>}
+                    </dl>
+                </section>
+            )}
             <section className="space-y-2 rounded-md border bg-card p-4">
                 <h2 className="font-semibold">Pencatatan</h2>
                 <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
