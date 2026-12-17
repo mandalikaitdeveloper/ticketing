@@ -37,8 +37,12 @@ Order on a route (unchanged from `backend-dev-flow`): `requirePerm`, then `valid
 
 ## Data scope
 
-`ticketScope(effectiveKeys, personId)` in `packages/shared/src/rbac/scope.ts` returns one of two things for each family (read, reply, close):
-`{ all: true }` or `{ own: boolean, assigned: boolean }`. A service turns it into a Prisma `where` or a SQL fragment. The rule (README BR4) is a union:
+Status: implemented (`packages/shared/src/rbac/scope.ts`, accepted at the contract lock).
+
+`ticketScope(keys)` returns `{ read, reply, close }`. Each family is a row scope of three booleans, `{ all, own, assigned }`.
+The `close` family has no `own` key, so its `own` is always false. `scopeCovers(scope, personId, ticket)` answers whether a row scope covers one ticket
+(`all`, or `own` and the person is the Requester, or `assigned` and the person is the assignee). A service turns the scope into a Prisma `where` or a SQL fragment, or calls `scopeCovers` on a loaded row.
+The rule (README BR4) is a union:
 
 | Family | Keys | Row filter |
 |---|---|---|
@@ -81,7 +85,7 @@ Result for the three presets (the preset test, README BR6, proves it):
 
 | Person | `new`, unassigned, own | `in_progress`, assigned to me |
 |---|---|---|
-| Pemohon (owner) | edit, cancel, reply | reply |
+| Pemohon (owner) | edit, cancel, reply, remove | reply, remove |
 | Staf IT (assignee) | - | reply, request_info, resolve |
 | Admin IT | assign, reject, change_type, reply | reassign, change_priority, change_target, reply |
 

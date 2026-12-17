@@ -25,8 +25,8 @@ sequenceDiagram
     participant S as Dashboard service
     participant DB as PostgreSQL
     W->>R: GET /api/app/tickets/dashboard/late (also /workload, /first-response, in parallel)
-    R->>R: authenticate, requirePerm(it-admin), requireRole("it_admin")
-    alt not IT Admin
+    R->>R: authenticate, requirePerm(dashboard:read)
+    alt key missing
         R-->>W: 403 (no read runs)
     end
     R->>R: validate(query, strict empty) → 422 on any parameter
@@ -66,9 +66,9 @@ All three reads are read-only statements outside a transaction. Each read is one
 
 | Step | Decision |
 |---|---|
-| Rows | persons with `holds_it_staff_key`, plus persons who are the assignee of a ticket with `status IN TICKET_OPEN_STATUSES` |
+| Rows | persons that hold `ticket:work` (`holdersOf`), plus persons who are the assignee of a ticket with `status IN TICKET_OPEN_STATUSES` |
 | Counts | per person, `open_count` = tickets with `status IN TICKET_OPEN_STATUSES`; `late_count` = those with `status IN TICKET_LATE_STATUSES` and `target_at < now`. One grouped statement with `count(*) FILTER (WHERE …)` |
-| `is_it_staff` | `holds_it_staff_key` of the person. It is the same predicate as the IT Staff list of S1 (`it_staff=true`) and the S5 picker. One test checks that a person in the S5 picker list is a row with `is_it_staff` true |
+| `is_it_staff` | the person holds `ticket:work` (replaced `holds_it_staff_key`, rbac 2026-12-17). It is the same predicate as the IT Staff list of S1 (`it_staff=true`) and the S5 picker. One test checks that a person in the S5 picker list is a row with `is_it_staff` true |
 | Order | `open_count DESC, late_count DESC, name ASC, id ASC` |
 | Index | `tickets (assignee_id, status)` of S5 for the grouped count |
 | A person without the key and without an open ticket | no row (BR6, AC11) |

@@ -91,10 +91,10 @@ sequenceDiagram
 | # | Check | Result |
 |---|---|---|
 | 1 | Session (`authenticate`) | 401 |
-| 2 | Any role key, then a derived role (`requireAnyPerm`, `requireRole`) | 403 `FORBIDDEN` |
+| 2 | `requirePerm(calendar:read)` (replaced the role keys and `requireRole`, rbac 2026-12-17) | 403 `FORBIDDEN` |
 | 3 | Strict query, real dates, `to` not before `from`, at most 62 days | 422 `VALIDATION_ERROR` |
 | 4 | The person row of the session `sub` | 403 `FORBIDDEN` |
-| 5 | The filter belongs to the role (`type`: IT Staff or IT Admin; `mine=true`: Requester) | 403 `CALENDAR_FILTER_FORBIDDEN` |
+| 5 | The filter belongs to a held key (`type`: `ticket:read-assigned` or `ticket:read-all`; `mine=true`: `ticket:read-own`; rbac BR14) | 403 `CALENDAR_FILTER_FORBIDDEN` |
 | 6 | Read at most 2 001 candidates; 2 001 rows read | 422 `CALENDAR_TOO_MANY_ENTRIES` |
 | 7 | Read the holidays, compute the bars | – |
 | 8 | Answer | 200 |

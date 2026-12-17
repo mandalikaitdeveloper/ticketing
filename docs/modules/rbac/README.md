@@ -1,9 +1,11 @@
 # RBAC per-action and data-scope keys
 
-Status: planned ([2026-12-17-rbac-per-action-keys](../../plans/2026-12-17-rbac-per-action-keys.md))
+Status: implemented ([2026-12-17-rbac-per-action-keys](../../plans/2026-12-17-rbac-per-action-keys.md))
 Owner modules: backend `apps/api/src/middleware/permission.ts` and the route files of every module, contract `packages/shared/src/rbac/`, frontend `apps/web/src/features/auth/`
 Base path: none (no new endpoint)
 Plans: [2026-12-17-rbac-per-action-keys](../../plans/2026-12-17-rbac-per-action-keys.md)
+
+> History note: the old role design was replaced by this module on 2026-12-17. Each mention of `ticketing:role:*`, `requireRole`, `deriveRole`, `holdsItStaffKey`, and `holds_*_key` in this folder describes the replaced design (history) or the removal.
 
 ## Purpose
 
@@ -183,24 +185,24 @@ Out of scope:
 
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
-| BR1 | Authorization uses permission keys only. No guard, service, or contract field uses a role. | Rev.01 §2 row 6 (user, 2026-12-17); replaces ADR 0012 decision 6 | guard + service | planned |
-| BR2 | The registry holds the keys of the table in "Actors and permissions". The three role keys leave the registry. | Rev.01 §2 row 6; user Q1 | shared registry | planned |
-| BR3 | Each action key checks its own scope. A suffix names the scope; a key without a suffix has the fixed scope of its action (`work`: assigned; `assign`, `reject`, `reclassify`: all). An action key never reads a `read-*` key. | user Q1; OWASP API1, API5 | guard + service | planned |
-| BR4 | The read scope of a person is the union of its read keys: own rows (`requester_id`), assigned rows (`assignee_id`), or all rows. The same union rule holds for `reply-*` and `close-*`. | FRM-IT-03 §IV; user Q1 | service | planned |
-| BR5 | A route without the key answers 403. A ticket outside the scope of the key answers 404, as today. | KM-01, KM-02 (Rev.01 §3.5); OWASP API1 | guard + service | planned |
-| BR6 | The ERP Jabatan presets equal FRM-IT-03 §IV. A shared data file holds the three presets. A test proves that each preset key is in the registry and that each matrix cell maps to the right key. | Rev.01 §2 row 6 (user) | shared data + test | planned |
-| BR7 | Ticketing refuses no combination of keys. A person who holds several presets gets the union of the rights, including `ticket:create` together with an IT key. The ERP admin must not give the Requester keys to an IT Jabatan. | user Q2 (2026-12-17); department BR15 | operational rule + preset test | planned |
-| BR8 | The `is_system` bypass applies to every key except an `actor` key. An `is_system` account passes a non-actor key. It acts through an actor key only when it holds the key. | user Q3 (2026-12-17); department BR14, work BR4 | `requirePerm`, `requireAnyPerm` | planned |
-| BR9 | Gap C6 closes by design. The department routes use `department:read` and `department:manage`. The person routes use `person:read`. No guard reads a role, so no account state skips a check. | Rev.01 §3.4 C6 | guard | planned |
-| BR10 | The person directory keeps the Ticketing keys of the last login. "Holders of a key" is read from it. Assignable staff are the holders of `ticket:work`. "Every IT Admin" (notification recipients, dashboard) means the holders of `ticket:assign`. | department BR4, BR7; ASSUMPTION A1 | `person-directory` + services | planned |
-| BR11 | `allowed_actions` of a ticket depends on the keys of the viewer, the relation to the ticket (requester or assignee), and the status. It does not depend on a role. | ticket ADR 0013, 0016; FRM-IT-03 §IV | `allowedActions` | planned |
-| BR12 | `GET /api/app/me` returns the key list and no `role`. The web chooses the home page and the menu from the keys. | ASSUMPTION A2; LG-04 | `/me` + web | planned |
-| BR13 | The categories read for the forms uses `category:read`. All three presets hold it. | Rev.01 §2 row 6; ASSUMPTION A3 | guard | planned |
-| BR14 | The calendar filter "request type" needs `ticket:read-assigned` or `ticket:read-all`. The filter "Tiket saya" needs `ticket:read-own`. The server refuses the filter otherwise. | Rev.01 §1 Calendar (S11 Q3) | service | planned |
-| BR15 | The ERP change goes first: ERP uploads the new manifest and the admin grants the presets before Ticketing deploys the code. The new manifest does not list the three role keys. ERP retires a role key that a Jabatan still holds. | user Q4 (2026-12-17); ERP `sso.md:94-102` | release order (document) | planned |
-| BR16 | The migration fills the new key snapshot of each existing person from the three old flags with the preset of the matching role. The next login replaces it with the real keys. | user Q4 | migration | planned |
-| BR17 | A key change in ERP reaches Ticketing at the next login. ERP ends the sessions of the Jabatan when its keys change. | department BR22; ERP BR21 (`docs/modules/sso/README.md:292`) | ERP + auth | planned |
-| BR18 | Every route has a route test for 401, 403 (key missing), and the scope. The test list comes from one table of route, key, and scope. | AGENTS.md → Testing policy | tests | planned |
+| BR1 | Authorization uses permission keys only. No guard, service, or contract field uses a role. | Rev.01 §2 row 6 (user, 2026-12-17); replaces ADR 0012 decision 6 | guard + service | implemented |
+| BR2 | The registry holds the keys of the table in "Actors and permissions". The three role keys leave the registry. | Rev.01 §2 row 6; user Q1 | shared registry | implemented |
+| BR3 | Each action key checks its own scope. A suffix names the scope; a key without a suffix has the fixed scope of its action (`work`: assigned; `assign`, `reject`, `reclassify`: all). An action key never reads a `read-*` key. | user Q1; OWASP API1, API5 | guard + service | implemented |
+| BR4 | The read scope of a person is the union of its read keys: own rows (`requester_id`), assigned rows (`assignee_id`), or all rows. The same union rule holds for `reply-*` and `close-*`. | FRM-IT-03 §IV; user Q1 | service | implemented |
+| BR5 | A route without the key answers 403. A ticket outside the scope of the key answers 404, as today. | KM-01, KM-02 (Rev.01 §3.5); OWASP API1 | guard + service | implemented |
+| BR6 | The ERP Jabatan presets equal FRM-IT-03 §IV. A shared data file holds the three presets. A test proves that each preset key is in the registry and that each matrix cell maps to the right key. | Rev.01 §2 row 6 (user) | shared data + test | implemented |
+| BR7 | Ticketing refuses no combination of keys. A person who holds several presets gets the union of the rights, including `ticket:create` together with an IT key. The ERP admin must not give the Requester keys to an IT Jabatan. | user Q2 (2026-12-17); department BR15 | operational rule + preset test | implemented |
+| BR8 | The `is_system` bypass applies to every key except an `actor` key. An `is_system` account passes a non-actor key. It acts through an actor key only when it holds the key. | user Q3 (2026-12-17); department BR14, work BR4 | `requirePerm`, `requireAnyPerm` | implemented |
+| BR9 | Gap C6 closes by design. The department routes use `department:read` and `department:manage`. The person routes use `person:read`. No guard reads a role, so no account state skips a check. | Rev.01 §3.4 C6 | guard | implemented |
+| BR10 | The person directory keeps the Ticketing keys of the last login. "Holders of a key" is read from it. Assignable staff are the holders of `ticket:work`. "Every IT Admin" (notification recipients, dashboard) means the holders of `ticket:assign`. | department BR4, BR7; ASSUMPTION A1 | `person-directory` + services | implemented |
+| BR11 | `allowed_actions` of a ticket depends on the keys of the viewer, the relation to the ticket (requester or assignee), and the status. It does not depend on a role. | ticket ADR 0013, 0016; FRM-IT-03 §IV | `allowedActions` | implemented |
+| BR12 | `GET /api/app/me` returns the key list and no `role`. The web chooses the home page and the menu from the keys. | ASSUMPTION A2; LG-04 | `/me` + web | implemented for `/me` and the shell gate; the `/` redirect stays planned (ui.md) |
+| BR13 | The categories read for the forms uses `category:read`. All three presets hold it. | Rev.01 §2 row 6; ASSUMPTION A3 | guard | implemented |
+| BR14 | The calendar filter "request type" needs `ticket:read-assigned` or `ticket:read-all`. The filter "Tiket saya" needs `ticket:read-own`. The server refuses the filter otherwise. | Rev.01 §1 Calendar (S11 Q3) | service | implemented |
+| BR15 | The ERP change goes first: ERP uploads the new manifest and the admin grants the presets before Ticketing deploys the code. The new manifest does not list the three role keys. ERP retires a role key that a Jabatan still holds. | user Q4 (2026-12-17); ERP `sso.md:94-102` | release order (document) | implemented (document); the release waits for QA |
+| BR16 | The migration fills the new key snapshot of each existing person from the three old flags with the preset of the matching role. The next login replaces it with the real keys. | user Q4 | migration | implemented |
+| BR17 | A key change in ERP reaches Ticketing at the next login. ERP ends the sessions of the Jabatan when its keys change. | department BR22; ERP BR21 (`docs/modules/sso/README.md:292`) | ERP + auth | implemented in Ticketing (key snapshot at login); the session end is an ERP behavior |
+| BR18 | Every route has a route test for 401, 403 (key missing), and the scope. The test list comes from one table of route, key, and scope. | AGENTS.md → Testing policy | tests | implemented. The route-key table holds 65 rows and covers every route under `modules/application/` except `me/` (AC23); it also lists `activity-log` and `integration-client` |
 
 ## Acceptance criteria
 
@@ -213,7 +215,7 @@ Noa (no Ticketing key).
 | AC1 | BR3 | Given Rina (Requester preset), when she creates a ticket, then 201. Given S1, when S1 creates a ticket, then 403 and no ticket exists. | - | route test (LG-02) |
 | AC2 | BR3 | Given S1 (only `ticket:read-assigned`, `ticket:work`), when S1 opens `GET /tickets/assignments`, then 403. | - | route test |
 | AC3 | BR3 | Given A1 holds `ticket:assign` without `ticket:work`, when A1 starts ticket TKT-5 assigned to A1, then 403. | - | route test |
-| AC4 | BR4 | Given Eka holds `ticket:read-own` and `ticket:read-assigned`, when Eka lists tickets, then the list has her own tickets and the tickets assigned to her. | - | service test |
+| AC4 | BR4 | Given Eka holds `ticket:read-own` and `ticket:read-assigned`, when Eka lists tickets, then `GET /tickets` lists her own tickets and the worklist (`GET /tickets/worklist`) lists the tickets assigned to her. | - | service test |
 | AC5 | BR4 | Given a person holds `ticket:reply-own` and `ticket:reply-all`, when the person replies on a ticket of Rina, then 201. Given only `ticket:reply-own`, then 404 on the ticket of Rina. | - | route test |
 | AC6 | BR5 | Given Dani owns TKT-3, when Rina (Requester preset) reads TKT-3, then 404. Given Noa (no key), when Noa reads TKT-3, then 403. | - | route test (KM-01, KM-02) |
 | AC7 | BR6 | Given the three presets, when the matrix test runs, then each of the 15 actions of §IV maps to the keys of the actors that have "Ya", "Miliknya", "Tugasnya", or "Semua", and to no other actor. | - | shared test |
@@ -240,15 +242,15 @@ QA scope: black box AC1 to AC23 (position `QA`, holder Ragel, outside this branc
 
 | ID | Case | Attack | Expected result | Rule | Test | Status |
 |---|---|---|---|---|---|---|
-| AB1 | Key without its read key | The ERP admin grants `ticket:assign` without `ticket:read-all` | The action works on a ticket that the person cannot list. The service checks only `ticket:assign` and its scope (all). The ERP editor warns through `depends_on`. | BR3 | route test | planned |
-| AB2 | Wide combination | A person holds a Requester preset and an Admin IT preset | The union applies: the person creates and assigns. Ticketing does not refuse it (Q2). The ERP change document lists the check for the ERP admin. | BR7 | route test | planned |
-| AB3 | Bypass as Requester | `is_system` account creates a ticket without the key | 403 (actor key) | BR8 | route test | planned |
-| AB4 | Cross-scope read | Person with `ticket:read-assigned` requests a ticket that is not assigned to the person | 404, not in the list | BR4, BR5 | route test | planned |
-| AB5 | Stale key | ERP removes a key and the session cache still holds it | The access token has the key list of the login. ERP ends the sessions on a Jabatan change, and `authenticate` checks the session each request (30 s cache). | BR17 | route test | planned |
-| AB6 | Unknown or retired key in the token | A token holds `ticketing:role:it-admin` after the cut | No route accepts it. The registry has no such key, so a guard that names it does not compile. | BR2 | typecheck | planned |
-| AB7 | Mass assignment of keys | Client sends `permissions` in a body | Strict schemas give 422. Keys come only from the session. | BR1 | route test | planned |
-| AB8 | Wrong deploy order | Ticketing deploys before ERP grants the new keys | Every person gets 403 until the grant. The ERP change document puts ERP first and gives a smoke check. | BR15 | document | planned |
-| AB9 | Notification to a person who lost the key | Person lost `ticket:assign`, keeps the old snapshot until the next login | The person can get a notification until the next login (as ADR 0012 consequence). The click gives 404 or 403. | BR10, BR17 | service test | planned |
+| AB1 | Key without its read key | The ERP admin grants `ticket:assign` without `ticket:read-all` | The action works on a ticket that the person cannot list. The service checks only `ticket:assign` and its scope (all). The ERP editor warns through `depends_on`. | BR3 | route test | implemented |
+| AB2 | Wide combination | A person holds a Requester preset and an Admin IT preset | The union applies: the person creates and assigns. Ticketing does not refuse it (Q2). The ERP change document lists the check for the ERP admin. | BR7 | route test | implemented |
+| AB3 | Bypass as Requester | `is_system` account creates a ticket without the key | 403 (actor key) | BR8 | route test | implemented |
+| AB4 | Cross-scope read | Person with `ticket:read-assigned` requests a ticket that is not assigned to the person | 404, not in the list | BR4, BR5 | route test | implemented |
+| AB5 | Stale key | ERP removes a key and the session cache still holds it | The access token has the key list of the login. ERP ends the sessions on a Jabatan change, and `authenticate` checks the session each request (30 s cache). | BR17 | route test | implemented |
+| AB6 | Unknown or retired key in the token | A token holds `ticketing:role:it-admin` after the cut | No route accepts it. The registry has no such key, so a guard that names it does not compile. | BR2 | typecheck | implemented |
+| AB7 | Mass assignment of keys | Client sends `permissions` in a body | Strict schemas give 422. Keys come only from the session. | BR1 | route test | implemented |
+| AB8 | Wrong deploy order | Ticketing deploys before ERP grants the new keys | Every person gets 403 until the grant. The ERP change document puts ERP first and gives a smoke check. | BR15 | document | implemented (document) |
+| AB9 | Notification to a person who lost the key | Person lost `ticket:assign`, keeps the old snapshot until the next login | The person can get a notification until the next login (as ADR 0012 consequence). The click gives 404 or 403. | BR10, BR17 | service test | implemented |
 
 ## SOP decisions
 

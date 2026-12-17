@@ -37,7 +37,7 @@ Each dialog returns to the list after "Tambah" or "Simpan". "Batal" closes a dia
 
 | Entry | Shown to | Permission | AC |
 |---|---|---|---|
-| Pengaturan → Kategori (after "Hari Libur") | the IT Admin role, including an `is_system` account without a role key | `ticketing:role:it-admin` and derived role IT Admin | AC1, AC2 |
+| Pengaturan → Kategori (after "Hari Libur") | a person with `category:manage`, including an `is_system` account without a key | `ticketing:category:manage` (replaced `ticketing:role:it-admin` and the role check, rbac 2026-12-17) | AC1, AC2 |
 
 ## Elements
 
@@ -109,7 +109,7 @@ The `is_system` column is an account with `is_system` and no role key: its deriv
 
 | Action (permission) | Requester | IT Staff | IT Admin | `is_system` |
 |---|---|---|---|---|
-| see the entry "Kategori" and open the list (`ticketing:role:it-admin` and role IT Admin) | deny (403) | deny (403) | allow | allow |
+| see the entry "Kategori" and open the list (`category:manage`) | deny (403) | deny (403) | allow | allow |
 | add a category (same) | deny (403) | deny (403) | allow | allow |
 | add a category when 100 exist (same) | deny (403) | deny (403) | deny (409) | deny (409) |
 | rename or reorder a category (same) | deny (403) | deny (403) | allow | allow |

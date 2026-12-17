@@ -48,10 +48,10 @@ S12 adds no permission key (S1 BR11). The role is the derived role, not a single
 
 | Actor | Can | Key | Scope (S05) | Status |
 |---|---|---|---|---|
-| IT Admin | Open "Dasbor IT" and read the three cards | `ticketing:role:it-admin` and derived role IT Admin | all tickets and all IT Staff | draft |
-| `is_system` account | Same as the IT Admin (S1 BR14, S5 Q4) | none (bypass of `requirePerm`) | all | draft |
-| IT Staff | Nothing. 403 (DB-04) | `ticketing:role:it-staff` | none | draft |
-| Requester | Nothing. 403 (DB-04) | `ticketing:role:requester` | none | draft |
+| Holder of `dashboard:read` (IT Admin preset) | Open "Dasbor IT" and read the three cards | `dashboard:read` | all tickets and all IT Staff | implemented (rbac) |
+| `is_system` account | Same (S1 BR14, S5 Q4): `dashboard:read` is not an actor key | none (bypass of non-actor keys) | all | implemented (rbac) |
+| Holder of the IT Staff keys without `dashboard:read` | Nothing. 403 (DB-04) | `ticket:work` | none | implemented (rbac) |
+| Holder of the Requester keys without `dashboard:read` | Nothing. 403 (DB-04) | `ticket:read-own` | none | implemented (rbac) |
 
 ## Scope
 
@@ -70,7 +70,7 @@ CodeGraph: this worktree has no `.codegraph/`. The index of the main checkout is
 - Exists: `Ticket` has `status`, `assignee_id`, `priority`, and `target_at`, and the indexes `(assignee_id, status)` and `(status, number)` (`apps/api/prisma/schema.prisma:242-276`). No index starts with `target_at` or pairs `status` with `target_at`. S5 left `(status, target_at)` "with the query that needs it" (`docs/modules/ticket/assignment/data.md` → Reference check).
 - Exists: `TICKET_OPEN_STATUSES = ["new", "in_progress", "waiting_requester"]` (`packages/shared/src/enums.ts:10`). S5 data.md says "S7 reuses it for the load of the staff". The workload card reuses it (Q3).
 - Exists: `TicketChange` with the type `assigned` and `created_at` (`apps/api/prisma/schema.prisma:278-293`; `packages/shared/src/enums.ts:13`). The first `assigned` row of a ticket is the time of its first assignment. S5 has no `assigned_at` column (`docs/modules/ticket/assignment/data.md` → Reference check: "A later slice adds a nullable column when it needs one").
-- Exists: `Person.holds_it_staff_key` and `last_login_at` (`apps/api/prisma/schema.prisma:141-165`). The IT Staff list of S1 reads the flag. The S5 picker counts `open_tickets` per person through `GET /api/app/persons?it_staff=true` (`docs/modules/ticket/assignment/api.md` → Endpoints, last row).
+- Exists: `PersonPermission` (`person_permissions`) and `Person.last_login_at` (`apps/api/prisma/schema.prisma`). The IT Staff list reads the holders of `ticket:work`. History: the flag `holds_it_staff_key` is replaced (rbac, 2026-12-17). The S5 picker counts `open_tickets` per person through `GET /api/app/persons?it_staff=true` (`docs/modules/ticket/assignment/api.md` → Endpoints, last row).
 - Exists: `TicketReply` with `sender_role` (`requester`, `it_staff`, `it_admin`) and `created_at` (`apps/api/prisma/schema.prisma:226-230, 309-330`). An IT reply is possible only after S6 (S5 README → Decided before S5, row "S3 answers").
 - Exists: the queue `GET /api/app/tickets/assignments` with `view=assigned` and `assignee_id` (`docs/modules/ticket/assignment/api.md` → List query). The workload card links to it without a contract change (Q4).
 - Exists: the sidebar gates an item by `perm` (`apps/web/src/components/layout/sidebar.config.ts:25-29, 92-130`). S1 lists "Dasbor IT" as a future entry that comes with its slice (`docs/modules/department/ui.md:48`).

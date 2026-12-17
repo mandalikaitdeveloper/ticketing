@@ -68,7 +68,7 @@ the control, and the error text. Props, value types, and conversion rules:
 | Wrapper | Value type | Notes |
 |---|---|---|
 | `InputForm` | `string`; with `type="number"`: `number` (empty → `0`, or `null` with `blankNumberValue={null}`) | `numberAsString` keeps the text; convert in the converter. Decimal comma: `inputMode="decimal"` + `numberAsString` |
-| `TextareaForm` | `string` | `maxLength` |
+| `TextareaForm` | `string` | `maxLength`; `id` prop. Two forms on one page need distinct `id` values (L191) |
 | `SelectForm` | `string` (option values) | `options={[{ value, label, description? }]}`, `onValueChange`, `canSearching`, `onSearchChange` for server-side search |
 | `MultiSelectForm` | array of option values | same `Option` shape |
 | `CheckboxForm` | `boolean` | typed `Control<TFieldValues>` |

@@ -67,7 +67,7 @@ Notes (only decisions a skill template cannot show):
 |---|---|---|---|---|
 | contract | <agent:model; team mode: the `ARC` holder> | `<branch>` | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/`, `packages/shared/src/<module>/`, `packages/shared/src/enums.ts`, `packages/shared/src/rbac/permissions.ts` (no route, flow §6.2). Team mode: `ARC` keeps these after the lock | `apps/web/`, `apps/api/src/` |
 | be | <owner; team mode: the `BE` holder> | `<branch>-be` | `apps/api/src/modules/application/<module>/`, `apps/api/src/test/<module>/`; backend wiring (§6.3): `apps/api/src/modules/application/app.routes.ts` | `apps/web/`, `packages/` |
-| fe | <owner; team mode: the `FE` holder> | `<branch>-fe` | `apps/web/src/features/<module>/`, `apps/web/src/app/(application)/<module>/`, `apps/web/src/test/<module>/`; frontend wiring (§6.3): `apps/web/src/routeTree.gen.ts` | `apps/api/`, `packages/` |
+| fe | <owner; team mode: the `FE` holder> | `<branch>-fe` | `apps/web/src/features/<module>/`, `apps/web/src/app/` (root layout and route files), `apps/web/src/test/<module>/`; frontend wiring (§6.3): `apps/web/src/routeTree.gen.ts` | `apps/api/`, `packages/` |
 | docs | plan owner (`ARC`; inline session or orchestrator) | `<branch>`, after the tracks merge | `docs/modules/<module>/`, `docs/prd/README.md`, Postman collection, the plan's ledger | `apps/*/src/`, `packages/` |
 | qa | <`QA` holder> | `<branch>`, after the records commit | `docs/qa/<YYYY-MM-DD>-<topic>.md`, its review records in `docs/reviews/`, the plan's ledger | `apps/`, `packages/`, `docs/modules/` |
 

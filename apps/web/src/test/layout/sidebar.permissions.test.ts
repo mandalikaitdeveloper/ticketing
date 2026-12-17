@@ -9,10 +9,11 @@ import {
 } from "@/components/layout/sidebar.config";
 import { PERMISSIONS, getAllPermissionKeys } from "@/shared/permissions";
 
-/** Any-of semantics, like `usePermissions().hasAny`. */
-function canFrom(perms: string[]): PermPredicate {
+/** Any-of semantics, like `usePermissions().hasAny`; `isSystem` stands for an `is_system` account that passes every key (BR8) in these fixtures. */
+function canFrom(perms: string[], isSystem = false): PermPredicate {
     const set = new Set(perms);
     return (perm) => {
+        if (isSystem) return true;
         const keys = Array.isArray(perm) ? perm : [perm];
         return keys.some((k) => set.has(k));
     };
@@ -142,6 +143,10 @@ describe("sidebar tree", () => {
     it("does not show Departemen for department:manage alone", () => {
         const can = canFrom([PERMISSIONS.ticketing.departmentManage]);
         expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dashboard"]);
+    });
+
+    it("shows every destination for an is_system account (BR8)", () => {
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([], true)))).toEqual(ALL_TITLES);
     });
 
     it("shows only Dashboard for a user with no permissions and hides the empty groups", () => {

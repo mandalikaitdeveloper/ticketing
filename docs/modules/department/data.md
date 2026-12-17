@@ -27,9 +27,6 @@ erDiagram
         boolean is_system
         string department_id FK "null without a division"
         string position "Jabatan slug"
-        boolean holds_requester_key
-        boolean holds_it_staff_key
-        boolean holds_it_admin_key
         datetime last_login_at
         datetime created_at
         datetime updated_at
@@ -75,11 +72,10 @@ a parity entry (`bun run check:parity`) for a value that the code derives.
 
 Stored values that look derived, with their reason (`backend-database` → schema-design §1):
 
-- `Person.holds_requester_key`, `holds_it_staff_key`, `holds_it_admin_key`. These are facts of the
-  last ID token, not a derived role. They replace a `String[]` of keys (the pattern that
-  schema-design §1 rule 1 refuses): BR7 filters by the IT Staff key, and A1 needs that flag
-  apart from the role. The three flags are the only keys that a screen or a rule reads. The
-  other keys stay in the session. The role is computed from the flags (flow.md → Role derivation).
+- History: S1 stored three flags on `Person` (`holds_requester_key`, `holds_it_staff_key`,
+  `holds_it_admin_key`). Replaced by the table `person_permissions`, one row per key of the last
+  login (rbac, 2026-12-17; see [rbac data.md](../rbac/data.md)). The model shows no role. "Holders of a key"
+  is a read of that table (BR7: holders of `ticket:work`).
 - `Person.last_login_at` is the start time of the newest session that wrote the row. It guards
   against an older login that ends later (AB5). The IT Staff list shows it (BR7, Q12).
 - `Person.is_system` is a snapshot of the ID token claim. The role function needs it (BR14).

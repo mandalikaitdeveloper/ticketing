@@ -9,8 +9,8 @@ A holiday has no status and no transition. S8 adds three writes on one table, on
 | Step | Check | Fail |
 |---|---|---|
 | 1 | `authenticate`: a valid access token and a live SSO session | 401 |
-| 2 | `requirePerm(ticketing:role:it-admin)`; `is_system` passes | 403 |
-| 3 | `requireRole("it_admin")`: the derived role of the session (S2 flow → Access gate, S5 api.md → Gates) | 403 |
+| 2 | `requirePerm(holiday:read)` for the list, `requirePerm(holiday:manage)` for a write; `is_system` passes | 403 |
+| 3 | (removed) The role check `requireRole("it_admin")` is replaced by step 2 (rbac, 2026-12-17) | - |
 | 4 | `bodyLimit` 32 KiB on POST and PATCH | 413 |
 | 5 | `validate(...)` with the strict shared schema | 422 |
 

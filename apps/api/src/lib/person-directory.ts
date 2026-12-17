@@ -8,7 +8,10 @@ import { isValidPermissionKey } from "@ticketing/shared/rbac/permissions";
  * from `src/lib/`. It holds no product rule. It writes the values that it receives, takes a transaction client,
  * and imports nothing from `src/modules/`.
  *
- * Lock order (the only code path that writes these tables): `departments` first, then `persons`. The conflict
+ * Lock order (the only code path that writes these tables): the login lock of the sub (`lockLoginOfSub`) first, then
+ * `departments`, then `persons`. The login lock serializes the logins of one sub, so the existence check of a login
+ * without a key (BR4, Q2) sees a person row that a parallel first login has inserted: the check cannot miss an
+ * uncommitted insert. It ends with the transaction. The conflict
  * row lock of each upsert is the only lock. Two parallel logins wait on the unique index and then run the
  * `DO UPDATE` branch, so neither gets a 500 (AB4, AB6).
  */
@@ -26,6 +29,14 @@ export type PersonLoginValues = {
     /** The start of the session. An older value never overwrites a newer row (AB5). */
     started_at: Date;
 };
+
+/**
+ * Take the transaction advisory lock of one sub. Call it first in the login transaction, before any read or write of
+ * `persons`. The key is a stable 64-bit hash of the sub with a fixed prefix. A tagged template only (D04); the function
+ * returns `void`, which the pg adapter cannot read, so the result is cast to text.
+ */
+export const lockLoginOfSub = (tx: Prisma.TransactionClient, sub: string) =>
+    tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`person-login:${sub}`}, 0))::text AS locked`;
 
 /**
  * Upsert the department of the division (only when it is not null), then the person.

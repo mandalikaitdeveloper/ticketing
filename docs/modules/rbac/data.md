@@ -2,6 +2,7 @@
 
 Source of truth after migration: `apps/api/prisma/schema.prisma` and `apps/api/prisma/migrations/`. This file shows the model change and the
 decisions. The registry itself is code data in `packages/shared/src/rbac/`, not a table. Global ERD: `apps/api/docs/DATABASE.md`.
+Mentions of `holds_*_key`, `deriveRole`, and `roles.ts` describe the replaced design (history, replaced 2026-12-17).
 
 ## Model
 
@@ -26,8 +27,8 @@ erDiagram
 
 | Prisma model (table) | Purpose | Key constraints | Indexes | Status |
 |---|---|---|---|---|
-| `PersonPermission` (`person_permissions`) | The registry keys that a person held at the last login. Read as "holders of a key" (README BR10) | `@@id([person_id, permission_key])`; FK `person_id` → `persons.id`, `onDelete: Cascade`; CHECK `person_permissions_key_prefix` (`permission_key LIKE 'ticketing:%'`) | `@@index([permission_key])` | planned |
-| `Person` (`persons`) | Drops `holds_requester_key`, `holds_it_staff_key`, `holds_it_admin_key`. Gains the relation `permissions PersonPermission[]` | unchanged | unchanged | planned |
+| `PersonPermission` (`person_permissions`) | The registry keys that a person held at the last login. Read as "holders of a key" (README BR10) | `@@id([person_id, permission_key])`; FK `person_id` → `persons.id`, `onDelete: Cascade`; CHECK `person_permissions_key_prefix` (`permission_key LIKE 'ticketing:%'`) | `@@index([permission_key])` | implemented |
+| `Person` (`persons`) | Drops `holds_requester_key`, `holds_it_staff_key`, `holds_it_admin_key`. Gains the relation `permissions PersonPermission[]` | unchanged | unchanged | implemented |
 
 The migration is one file, `rbac_person_permissions` (name proposed; the orchestrator writes the SQL by the two phases of skill `orchestrator` O4).
 
@@ -35,13 +36,13 @@ The migration is one file, `rbac_person_permissions` (name proposed; the orchest
 
 | File (`packages/shared/src/rbac/`) | Change | Status |
 |---|---|---|
-| `permissions.ts` | The catalog gets the 28 new leaves of README → Actors and permissions and loses the three `role*` leaves. Each leaf gains `actor: boolean` (default false). Groups: `Tiket: Pemohon`, `Tiket: Staf IT`, `Tiket: Admin IT`, `Umum`, `Pengaturan`, `Log Aktivitas`, `Integrasi` (a group is at most 50 characters) | planned |
-| `permission-levels.ts` | One level per new key (README table). The override block for `role:*` goes. The default rule stays: a key ending `read` is `view` | planned |
-| `permission-dependencies.ts` | One row per new key (README `Needs` column) | planned |
-| `permission-presets.ts` (new) | The three presets as arrays of keys: `PRESET_REQUESTER`, `PRESET_IT_STAFF`, `PRESET_IT_ADMIN`. Used by the preset test (BR6), the migration backfill description, and the ERP change document. No runtime code reads it | planned |
-| `roles.ts` | Deleted (`deriveRole`, `TicketingRole`, `TICKETING_ROLES`) | planned |
-| `scope.ts` (new) | `ticketScope(keys)`: the data scope of a key list (flow.md → Data scope). Pure function, no import of `apps/` | planned |
-| `sso-manifest.ts` | Unchanged code. The generated `docs/integration/ticketing-permissions.json` changes | planned |
+| `permissions.ts` | The catalog gets the 28 new leaves of README → Actors and permissions and loses the three `role*` leaves. Each leaf gains `actor: boolean` (default false). Groups: `Tiket: Pemohon`, `Tiket: Staf IT`, `Tiket: Admin IT`, `Umum`, `Pengaturan`, `Log Aktivitas`, `Integrasi` (a group is at most 50 characters) | implemented |
+| `permission-levels.ts` | One level per new key (README table). The override block for `role:*` goes. The default rule stays: a key ending `read` is `view` | implemented |
+| `permission-dependencies.ts` | One row per new key (README `Needs` column) | implemented |
+| `permission-presets.ts` (new) | The three presets as arrays of keys: `PRESET_REQUESTER`, `PRESET_IT_STAFF`, `PRESET_IT_ADMIN`. Used by the preset test (BR6), the migration backfill description, and the ERP change document. No runtime code reads it | implemented |
+| `roles.ts` | Deleted (`deriveRole`, `TicketingRole`, `TICKETING_ROLES`) | implemented (removed) |
+| `scope.ts` (new) | `ticketScope(keys)`: the data scope of a key list, `{read, reply, close}` × `{all, own, assigned}` booleans, plus `scopeCovers(scope, personId, ticket)` (flow.md → Data scope). Pure functions, no import of `apps/` | implemented |
+| `sso-manifest.ts` | Unchanged code. The generated `docs/integration/ticketing-permissions.json` changes | implemented |
 
 `ticket-access.ts` (`packages/shared/src/ticket/`) takes the scope from `ticketScope`, not a role.
 

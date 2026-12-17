@@ -25,9 +25,9 @@ Entry point for every person: `/` after the ERP login. The first matching line o
 
 | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|
-| `/` (home resolver) | Send the person to the home page of its keys (BR12) | session | none | planned |
-| Akses Ditolak page (shell, no own route) | Tell a person without a Ticketing key to ask the ERP admin | session | Keluar | planned |
-| Sidebar and top bar | Show only the destinations whose key the person holds | session | none | planned |
+| `/` (home resolver) | Send the person to the home page of its keys (BR12) | session | none | planned. `homeFor` exists and has tests, but the redirect waits for the ticket FE routes (no ticket route exists on `main`) |
+| Akses Ditolak page (shell, no own route) | Tell a person without a Ticketing key to ask the ERP admin | session | Keluar | implemented. The gate is wired in the `(application)` shell (`apps/web/src/app/(application)/route.tsx`); AC17 |
+| Sidebar and top bar | Show only the destinations whose key the person holds | session | none | implemented |
 
 ### Home page by keys (BR12, assumption A2)
 

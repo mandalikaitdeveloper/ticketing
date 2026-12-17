@@ -1,6 +1,7 @@
 # Department
 
 Status: planned ([`docs/plans/2026-12-16-ticket-roles-department.md`](../../plans/2026-12-16-ticket-roles-department.md), approved 2026-12-16)
+Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 Owner modules: backend `apps/api/src/modules/application/department/` (sub-feature `person/`), contract `packages/shared/src/department/`, frontend `apps/web/src/features/department/`
 Base paths: `/api/app/departments`, `/api/app/persons`
 Design: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md); decision record `docs/architecture/0012-person-directory-and-roles.md`
@@ -121,7 +122,7 @@ Key names are set by `ARC` in the design. The table describes each key by meanin
 | IT Staff | See the IT Staff home page and menu | IT Staff key | own session | planned |
 | IT Admin | See the IT Admin home page and menu; read the person lists; set the display name of a department | IT Admin key | all departments | planned |
 | ERP account with an `is_system` Jabatan and no Ticketing key | Gets the IT Admin role, menu, and home page. The `requirePerm` bypass lets it read and update departments and read persons, exactly like the IT Admin (Q2). Never acts as a Requester; S2 blocks ticket creation. It has a person row (flags false, Q14 superseded); it is not in the IT Staff list | none (bypass of `requirePerm`, `permission.ts:12`) | all departments | planned |
-| ERP account without a Ticketing key and without `is_system` | Has a session and the Akses Ditolak page. Every role endpoint answers 403 | none | none | planned |
+| ERP account without a Ticketing key and without `is_system` | Has a session and the Akses Ditolak page. Every key-guarded endpoint answers 403 | none | none | planned |
 
 A system position passes every permission check. Do not use it to show a 403 or a hidden control.
 
@@ -147,9 +148,9 @@ One rule per row. "Pending Qn" means a round-3 question can change the rule.
 
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
-| BR1 | Ticketing has three roles: Requester, IT Staff, and IT Admin. A person has a role when it holds the key of that role. | FRM-IT-03 §IV, §XII; `docs/product-context.md` | service + guard | planned |
-| BR2 | A person with several role keys gets one role. The order is IT Admin, then IT Staff, then Requester. | FRM-IT-03 §XII; `docs/product-context.md` | service | planned |
-| BR3 | Access depends only on the permission keys. A person with a valid ERP login, none of the three role keys, and no `is_system` flag has no role: every role endpoint answers 403, and the web shows the Akses Ditolak page with a help hint and no menu. The ERP division is not a condition: a person without a division signs in normally. The exception is BR14: an `is_system` account has the IT Admin role without a key. | FRM-IT-03 §XXIII LG-04; user Q7 ("use RBAC only") | service + web guard | planned |
+| BR1 | Ticketing has no role in code. A person has the rights of the keys that it holds. The three presets (Requester, IT Staff, IT Admin) are ERP Jabatan presets of keys (rbac BR1, BR6). History: S1 derived three roles from three role keys; replaced by per-action keys (rbac, 2026-12-17). | FRM-IT-03 §IV; rbac BR1, BR6 | guard | implemented |
+| BR2 | A person who holds several keys gets the union of their rights. No role order exists and no key refuses another. History: the order IT Admin, IT Staff, Requester of S1 is replaced (rbac BR7, 2026-12-17). | rbac BR7 | guard + service | implemented |
+| BR3 | Access depends only on the permission keys. A person with a valid ERP login, no Ticketing key, and no `is_system` flag holds no key: every key-guarded endpoint answers 403, and the web shows the Akses Ditolak page with a help hint and no menu. The ERP division is not a condition: a person without a division signs in normally. The exception is BR14: an `is_system` account has the IT Admin role without a key. | FRM-IT-03 §XXIII LG-04; user Q7 ("use RBAC only") | service + web guard | planned |
 | BR4 | Each login that starts a session updates the person: name, email, ERP division, Jabatan, and permission keys. A first login without any Ticketing key creates no person, except for an `is_system` account: it gets a row at each login, also without a key (a history actor for S5). An existing person is always updated, also when its keys are removed. | D1 (user, 2026-12-16), `docs/prd/README.md:96-98`; user Q8, Q14 (superseded for `is_system`) | service | planned |
 | BR5 | Ticketing identifies a person by the ERP `sub`. The email is not the identity. | FRM-IT-03 §XIII (`erp_user_id` unique); OIDC Core §2 | DB constraint | planned |
 | BR6 | A person shows in the IT Staff list and in the employee list only after the first login. | D1; FRM-IT-03 §III, §XXIII TG-10 | service | planned |
@@ -157,7 +158,7 @@ One rule per row. "Pending Qn" means a round-3 question can change the rule.
 | BR8 | Ticketing creates one department for each ERP division slug. It creates the department at the first login of a person with a slug that has no department. | user Q1 (2026-12-16) | service + DB constraint | planned |
 | BR9 | The IT Admin sets the display name of a department. Until a name is set, screens show the slug. The name cannot be empty. | user Q1 | service | planned |
 | BR10 | Each person belongs to the department of the slug of its last login. A person without a division has no department. | user Q1, Q7; FRM-IT-03 §III item 4 | service | planned |
-| BR11 | The catalog and the ERP manifest add three role keys: Requester, IT Staff, and IT Admin. No other key is added. | FRM-IT-03 §XII; user Q11 | shared catalog | planned |
+| BR11 | History: S1 added three role keys to the catalog and the manifest. Replaced by 28 per-action keys; the three `ticketing:role:*` keys are removed (rbac BR2, 2026-12-17). | FRM-IT-03 §XII; user Q11 | shared catalog | planned |
 | BR12 | A department has a slug and a display name only. It has no head, no backup approver, and no approval step. | user Q11 | scope | planned |
 | BR13 | Ticketing keeps the person while a ticket points to it. A ticket shows the CURRENT name of the person (A6). The row is kept, so the name never disappears from old tickets, also after the person loses every key. A later name change in ERP shows on old tickets too. The back-channel logout does not change the person. | user Q12; ERP `sso-session.service.ts:374` | service | planned |
 | BR14 | An ERP account with `is_system` and no Ticketing key gets the IT Admin role, menu, and home page. It never acts as a Requester. S2 adds an explicit block on ticket creation, because the `requirePerm` bypass stays. | user Q2 | service + web | planned |
@@ -179,12 +180,12 @@ Example persons: Rina, Dani (Requester, division `gudang`), Tono (Requester, `fi
 
 | ID | Rule | Given / when / then | Screen | Covered by |
 |---|---|---|---|---|
-| AC1 | BR1 | Given account P1 holds only the Requester key, when P1 logs in, then P1 has the Requester role and sees the Requester home page. | home | QA black box (LG-01) |
-| AC2 | BR1 | Given account S1 holds only the IT Staff key, when S1 logs in, then S1 has the IT Staff role and sees the IT Staff home page. | home | QA black box (LG-02) |
-| AC3 | BR1 | Given account A1 holds only the IT Admin key, when A1 logs in, then A1 has the IT Admin role and sees the IT Admin home page with Pengaturan. | home | QA black box (LG-03) |
-| AC4 | BR2 | Given an account holds the three role keys, when it logs in, then its role is IT Admin. | home | service test |
-| AC5 | BR2 | Given an account holds the Requester key and the IT Staff key, when it logs in, then its role is IT Staff and the menu has no "Tiket saya". | home | service test |
-| AC6 | BR3 | Given account N2 has the ERP access key but no Ticketing key and is not `is_system`, when N2 logs in, then the login completes and `/me` answers 200 with `role: null`, the web shows the Akses Ditolak page with a help hint and no menu, and a call to a role endpoint answers 403. | Akses Ditolak page | route test + QA black box (LG-04) |
+| AC1 | BR1 | Given account P1 holds only the Requester preset keys, when P1 logs in, then `/me` lists those keys and P1 sees the requester screens. | home | QA black box (LG-01) |
+| AC2 | BR1 | Given account S1 holds only the IT Staff preset keys, when S1 logs in, then `/me` lists those keys and S1 sees the IT Staff screens. | home | QA black box (LG-02) |
+| AC3 | BR1 | Given account A1 holds only the IT Admin preset keys, when A1 logs in, then `/me` lists those keys and A1 sees the IT Admin screens with Pengaturan. | home | QA black box (LG-03) |
+| AC4 | BR2 | Given an account holds the three presets, when it logs in, then it passes every route of the three presets (union rule). | home | service test |
+| AC5 | BR2 | Given an account holds the Requester preset and the IT Staff preset, when it logs in, then it passes the routes of both presets and the menu has "Tiket saya" (union rule; replaces the S1 order rule, rbac BR7). | home | service test |
+| AC6 | BR3 | Given account N2 has the ERP access key but no Ticketing key and is not `is_system`, when N2 logs in, then the login completes and `/me` answers 200 with an empty key list, the web shows the Akses Ditolak page with a help hint and no menu, and a call to a key-guarded endpoint answers 403. | Akses Ditolak page | route test + QA black box (LG-04) |
 | AC7 | BR3 | Given Gita holds the Requester key and her ID token has no `erp_division`, when Gita logs in, then she signs in with the Requester role and no 403. | home | service test |
 | AC8 | BR4 | Given Dewi logged in on 1 Dec with division `gudang` and the Requester key, and ERP moved her to `finance` on 10 Dec, when she logs in on 10 Dec, then one person record exists for her `sub` and its division is `finance`. | - | service test |
 | AC9 | BR5 | Given a person logged in with email `a@x.id`, and ERP changed the email to `b@x.id` for the same `sub`, when the person logs in again, then the same record holds `b@x.id` and the count of records for that `sub` is 1. | - | service test |
@@ -195,22 +196,22 @@ Example persons: Rina, Dani (Requester, division `gudang`), Tono (Requester, `fi
 | AC14 | BR9 | Given the department `gudang`, when A1 sends an empty name, then Ticketing answers 422 and the name does not change. | Ubah Nama dialog | route test |
 | AC15 | BR10 | Given Dewi logged in on 10 Dec with division `finance` (AC8), when A1 requests the person list, then Dewi belongs to the department `finance`. | - (API only in S1) | service test |
 | AC16 | BR10 | Given Gita of AC7, when A1 requests the person list, then Gita has no department and no department is created for her. | - (API only in S1) | service test |
-| AC17 | BR11 | Given the catalog holds the 4 foundation keys and the 3 role keys, when the ERP manifest is built, then it lists 7 keys and does not list `sso:ticketing:access`. | - | `sso-manifest.test.ts` |
+| AC17 | BR11 | History (replaced by rbac AC1, 2026-12-17): the S1 manifest listed 7 keys, three of them role keys. The manifest now lists the foundation keys and the per-action keys, and never lists `sso:ticketing:access`. | - | `sso-manifest.test.ts` |
 | AC18 | BR12 | Given A1 opens Pengaturan → Departemen, then each row shows the slug and the display name only, with no head field and no backup field, and no endpoint sets them. | Department list | QA black box |
 | AC19 | BR7, BR13 | Given S1 is in the IT Staff list, when ERP ends the session of S1 by back-channel logout (a suspend or a normal ERP logout), then S1 is still in the IT Staff list and the person record does not change. | - (API only in S1) | service test |
 | AC20 | BR13 | Given a ticket points to S1 and S1 lost the IT Staff key (AC11), when anyone opens the ticket, then the ticket still shows the current name of S1, and after ERP renames S1 and S1 logs in, the ticket shows the new name (A6). | ticket detail (S2) | verified in S2 (S1 has no ticket table; not an S1 QA case). S1 proves the base: the person row stays and is never deleted |
 | AC21 | BR7 | Given S1 last logged in on 1 Dec and S3 on 10 Dec, both with the IT Staff key, when A1 requests the IT Staff list, then each row shows its own date of last login. | - (API only in S1) | service test |
-| AC22 | BR14 | Given account Z has `is_system` and no Ticketing key, when Z logs in for the first time, then Z has the IT Admin role and sees the IT Admin home page with Pengaturan. Also, exactly one person record exists for Z with `is_system` true and the three key flags false, and Z is not in the IT Staff list. | home | service test |
+| AC22 | BR14 | Given account Z has `is_system` and no Ticketing key, when Z logs in for the first time, then Z passes the non-actor keys (department, person, settings) and sees Pengaturan. Also, exactly one person record exists for Z with `is_system` true and no row in `person_permissions`, and Z is not in the IT Staff list. | home | service test |
 | AC23 | BR14, BR20 | Given account Z of AC22, then the menu has no "Tiket saya" and no create-ticket entry. | menu | QA black box |
 | AC24 | BR15 | Given Fira holds only the Requester key and her division is `it`, when Fira logs in, then Fira has the Requester role: Ticketing makes no division check. | home | service test |
-| AC25 | BR16 | Given S1 holds the IT Staff key only, when S1 sends a department name update, then the answer is 403. Given P1 requests the IT Staff list, the answer is 403; without a session it is 401. | - | route test |
+| AC25 | BR16 | Given S1 holds the IT Staff preset keys only (no `department:manage`), when S1 sends a department name update, then the answer is 403. Given P1 (no `person:read`) requests the IT Staff list, the answer is 403; without a session it is 401. | - | route test |
 | AC26 | BR17 | Given the migration ran on an empty database, when A1 reads the categories, then exactly 5 exist, all active, with the names of BR17. | - | migration test |
 | AC27 | BR18 | Given A1 opens Pengaturan, then it shows Departemen. From S8 it also shows Kategori (category AC1). | menu | QA black box |
-| AC28 | BR19 | Given P1, S1, and A1 log in, when each opens the menu, then each sees only the entries of the own role in [ui.md](ui.md) → Menu. P1 and S1 see no Pengaturan. | menu | QA black box |
+| AC28 | BR19 | Given P1, S1, and A1 log in, when each opens the menu, then each sees only the entries of the held keys in [ui.md](ui.md) → Menu. P1 and S1 see no Pengaturan. | menu | QA black box |
 | AC29 | BR20 | Given S1 or A1 is logged in, then the menu has no "Tiket saya" and no create-ticket entry. | menu | QA black box (LG-02) |
 | AC30 | BR21 | Given the web menu hides Pengaturan from P1, when P1 calls the department endpoint directly, then the answer is 403. | - | route test |
 | AC31 | BR22 | Given S1 holds an open session, and ERP removes the IT Staff key from the Jabatan at 09:00, when S1 sends a request at 09:01, then the answer is 401 and the next login shows the new keys. | - | QA black box (needs ERP) |
-| AC32 | BR4 | Given an account without any Ticketing key and without `is_system` logs in for the first time, when the callback ends, then the callback completes and sets the session, `/me` answers 200 with `role: null`, the web shows the Akses Ditolak page, every role endpoint answers 403 (AC6), and no person record and no department exists (BR4). | Akses Ditolak page | service test |
+| AC32 | BR4 | Given an account without any Ticketing key and without `is_system` logs in for the first time, when the callback ends, then the callback completes and sets the session, `/me` answers 200 with an empty key list, the web shows the Akses Ditolak page, every key-guarded endpoint answers 403 (AC6), and no person record and no department exists (BR4). | Akses Ditolak page | service test |
 | AC33 | BR23, BR9 | Given the department `gudang` has the display name "Gudang Pusat", when a person of that department reads `/me`, then `division` is "Gudang Pusat". When the department has no display name, then `division` is `gudang`. When the session has no division, then `division` is null. | profile page "Divisi" | route test |
 
 ## Abuse cases
@@ -236,8 +237,8 @@ Written by `ARC`, 2026-12-16. The user answered D1 to D5 on 2026-12-16 (`Clarifi
 |---|---|---|---|
 | Delete strategy | `Department`: never. `Person`: no hard delete in S1, no mark and no status. `Category`: status `is_active`, no change path in S1. Retention job for a marked person with no ticket: open, decided in S2 | D11 | [data.md](data.md) |
 | Ownership scope | No row-level scope. Role endpoints need the IT Admin key. `/me` reads only the own session. Ticketing has no tenant | S05, S09 | [api.md](api.md) |
-| Permission keys (Q13) | Three role keys, no settings key (BR11, BR16). Table below | S01, BR11 | `packages/shared/src/rbac/` |
-| Role is not stored | `deriveRole` in `@ticketing/shared`; the person row stores three key flags and `is_system` | A02, D13 | [flow.md](flow.md), ADR 0012 |
+| Permission keys (Q13) | History: three role keys. Replaced by per-action keys (rbac). `department:read`, `department:manage`, `person:read` guard this module | S01, BR11 | `packages/shared/src/rbac/` |
+| Role is not stored | No role exists. The person keeps its keys in `person_permissions` and `is_system` (replaced `deriveRole` and the three flags, rbac 2026-12-17) | A02, D13 | [flow.md](flow.md), ADR 0023 |
 | Directory write path | `src/lib/person-directory.ts` takes plain values and the transaction client; `auth` calls it inside `startSession` and the back-channel transaction | A02, A08, A05, D03 | [flow.md](flow.md) |
 | Races | `ON CONFLICT` on `persons.sub` and `departments.slug`; a `WHERE last_login_at <= new` guard; no check-then-act | D12, D13, D14 | [data.md](data.md) |
 | Raw SQL | Tagged templates only (`$queryRaw`, `Prisma.sql`, `Prisma.join`) for the two upserts | D04 | [flow.md](flow.md) |
@@ -256,22 +257,14 @@ Written by `ARC`, 2026-12-16. The user answered D1 to D5 on 2026-12-16 (`Clarifi
 
 ### Permission keys (Q13)
 
-The manifest has 7 keys: the 4 foundation keys and these 3 (AC17). The prefix `ticketing:` comes
-from the SSO client code (ADR 0011). Key form: `<app>:<feature>:<action>`. The catalog group label
-is `Peran`. `depends_on` is empty because a role key needs no other key (BR2 orders the roles).
+History: S1 put three role keys (`ticketing:role:requester`, `ticketing:role:it-staff`,
+`ticketing:role:it-admin`) in the manifest. They are replaced by one key per action and data scope (rbac, 2026-12-17).
+The key table, levels, and presets are in [rbac README](../rbac/README.md) → Actors and permissions.
+The keys of this module are `department:read`, `department:manage`, and `person:read`.
 
-| Key | Catalog name | Level | Group | depends_on | Description (ERP manifest) |
-|---|---|---|---|---|---|
-| `ticketing:role:requester` | `roleRequester` | `manage` | Peran | none | Peran Pemohon: membuat dan memantau tiket sendiri |
-| `ticketing:role:it-staff` | `roleItStaff` | `manage` | Peran | none | Peran Staf IT: mengerjakan tiket yang ditugaskan |
-| `ticketing:role:it-admin` | `roleItAdmin` | `full` | Peran | none | Peran Admin IT: menilai, menugaskan, dan memantau semua tiket, serta mengubah pengaturan |
-
-- The default level of the last segment `requester` and `it-staff` is `full` (`defaultPermissionLevel`).
-  Both get an entry in `PERMISSION_LEVEL_OVERRIDES` with the reason "a daily work role, not an
-  administrator". `it-admin` keeps `full`.
 - The plan regenerates `docs/integration/ticketing-permissions.json` with
   `bun run --cwd packages/shared manifest`. ERP admin uploads it and gives the keys to Jabatan.
-- BR15 stays an operational rule: never give `ticketing:role:requester` to an IT Jabatan.
+- BR15 stays an operational rule: never give a Requester preset to an IT Jabatan.
 
 ## Coverage
 
@@ -320,7 +313,7 @@ Round 3 and the Ready stop (user, 2026-12-16):
 Design-choice answers (user, 2026-12-16, relayed by the coordinator; asked by `ARC` in the design):
 
 - Q12 (D3, the mark "akses berakhir") → **Correction:** ERP sends a back-channel logout also on a normal ERP logout, and the logout token carries only `sid` and `sub`, no reason (ERP `apps/api/src/modules/oidc/queue/sso-session.service.ts:374`). So Ticketing cannot tell a suspend from a normal logout, and the mark of Q4 would hide a person who only logged out of ERP. A: "Tampilkan semua + 'login terakhir'" (user). Nothing is hidden automatically. The IT Staff list shows every person that holds the IT Staff key at the last login, with the date of the last login. The IT Admin judges. A person leaves the list only at their next login without the key (BR4). Supersedes Q4 and ASSUMPTION A4. Applied to BR7, BR13, AC19 to AC21, AB7, weak point 6. Removed: the "akses berakhir" mark, the field `access_ended_at`, and the back-channel step. Known limit: a person who left the company stays in the list (weak point 6). Later and outside S1: ERP adds a logout reason claim.
-- Q13 (D1, names of the role keys) → A: Option 1. `ticketing:role:requester`, `ticketing:role:it-staff`, `ticketing:role:it-admin`. (user) Applied in `README.md` → SOP decisions and `api.md`.
+- Q13 (D1, names of the role keys) → A: Option 1. History: `ticketing:role:requester`, `ticketing:role:it-staff`, `ticketing:role:it-admin`; replaced by per-action keys (rbac, 2026-12-17). (user)
 - Q14 (D2, an `is_system` account without a Ticketing key: person row?) → A: Option 1. No person row. This follows the answer of Q8 (no key, no row). The account still gets the IT Admin role (Q2, BR14). (user) Superseded for `is_system` by the Q14 entry of Session 2026-12-16 (S5 discovery).
 - Q15 (D4, the person list endpoint without a screen) → A: Option 1. `GET /api/app/persons` ships in S1 as API only. AC10, AC11, AC15, AC16, AC19, and AC21 are tested through it. (user)
 - Q16 (D5, session length) → A: keep 12 hours. This deviates from FRM-IT-03 §XII (`R`, 8 hours). The row is in `Deviation from FRM-IT-03`. It replaces ASSUMPTION A2. (user)

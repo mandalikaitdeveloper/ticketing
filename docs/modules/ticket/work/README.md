@@ -48,16 +48,16 @@ An IT Staff works on the tickets that the IT Admin assigned. Slice S6 gives the 
 
 ## Actors and permissions
 
-Key names come from S1. S6 adds no key (S1 BR11). The role is the derived role at each request.
+Key names come from the registry ([rbac README](../../rbac/README.md), ADR 0023). No role exists. The keys come from the session snapshot at each request. Status: implemented (rbac, 2026-12-17). Rule 1: a missing key answers 403 before any row read. Rule 2: a ticket outside the key scope answers 404 (rbac BR5). Rule 3: a non-assignee with `ticket:work` gets 404 on start.
 
 | Actor | Can | Key | Scope (S05) | Status |
 |---|---|---|---|---|
-| IT Staff | Open "Antrean Saya". Read, reply, start, request info, resolve, and close own assigned tickets | `ticketing:role:it-staff` and derived role IT Staff | tickets assigned to this person now | draft |
-| IT Admin | Read and reply on any ticket. Close any resolved ticket after the grace period. No start, request info, or resolve, unless the IT Admin is the assignee (next row) | `ticketing:role:it-admin` and derived role IT Admin | all tickets | draft |
-| IT Admin who is the assignee | Everything of the IT Admin. Also the IT Staff work on the tickets assigned to this person, and "Antrean Saya" (Q2) | IT Admin key and IT Staff key | all tickets; work actions on own assigned tickets | draft |
-| `is_system` account | Role IT Admin (S1 BR14). Reads, replies, and closes like an IT Admin. Never an assignee without the IT Staff key (S5 BR23) | none (bypass of `requirePerm`) | all tickets | draft |
-| Requester | Reply on own ticket while `new`, `in_progress`, or `waiting_requester`. Answer a question (T10). "Masih bermasalah" on own `resolved` ticket (T13) | `ticketing:role:requester` | own tickets | draft |
-| Person with the Requester key and the IT Staff key (Eka) | Role IT Staff. Works only on own assigned tickets. 403 on every Requester endpoint | both keys | tickets assigned to this person | draft |
+| IT Staff | Open "Antrean Saya". Read, reply, start, request info, resolve, and close own assigned tickets | `ticket:read-assigned`, `ticket:reply-assigned`, `ticket:work`, `ticket:close-assigned` | tickets assigned to this person now | implemented (rbac) |
+| Holder of the IT Admin keys | Read and reply on any ticket. Close any resolved ticket after the grace period. No start, request info, or resolve, unless the person also holds `ticket:work` and is the assignee (next row) | `ticket:read-all`, `ticket:reply-all`, `ticket:close-all` | all tickets | implemented (rbac) |
+| IT Admin keys and `ticket:work`, as the assignee | Everything of the IT Admin. Also the IT Staff work on the tickets assigned to this person, and "Antrean Saya" (Q2) | IT Admin keys and `ticket:work` | all tickets; work actions on own assigned tickets | implemented (rbac) |
+| `is_system` account | Passes non-actor keys (`ticket:read-all`, `ticket:close-all`). `ticket:work` and `ticket:reply-all` are actor keys: no bypass (rbac BR8). Never an assignee without `ticket:work` (S5 BR23) | none (bypass of non-actor keys) | per key | implemented (rbac) |
+| Holder of the Requester keys | Reply on own ticket while `new`, `in_progress`, or `waiting_requester`. Answer a question (T10). "Masih bermasalah" on own `resolved` ticket (T13) | `ticket:reply-own`, `ticket:reopen-own` | own tickets | implemented (rbac) |
+| Person with Requester keys and IT Staff keys (Eka) | The union of both presets (rbac BR7). Works on own assigned tickets; Requester routes work with the Requester keys | both key sets | own and assigned tickets | implemented (rbac) |
 
 ## Scope
 
@@ -94,7 +94,7 @@ CodeGraph: this worktree has no `.codegraph/` index. The findings come from file
 
 ### Reuse
 
-- The S2 write shape for every S6 write (ADR 0013 decision 2). The S3 reply flow, its file checks, and its storage for every text entry with files. The S5 validator table with new rows. `requireRole`, the reader gate, `GetPagination`, and the strict list-query helpers. The working-time module of ADR 0015.
+- The S2 write shape for every S6 write (ADR 0013 decision 2). The S3 reply flow, its file checks, and its storage for every text entry with files. The S5 validator table with new rows. the key guards, the reader gate, `GetPagination`, and the strict list-query helpers. The working-time module of ADR 0015.
 
 ### Affected
 
@@ -161,7 +161,7 @@ Status `draft` means the rule rests on the FRM or on a decision of an earlier sl
 | BR1 | "Antrean Saya" lists the tickets whose assignee is the logged-in person. It needs the IT Staff key. The tab Aktif holds `new`, `in_progress`, and `waiting_requester`. The tab Perlu Ditutup holds `resolved`. The tab Riwayat holds `closed`, `rejected`, and `cancelled`. No tab lists an unassigned ticket, and no action takes a ticket. | FRM-IT-03 §XVI, §XVII (Antrean saya), TG-05; user Q2 | guard + service | draft |
 | BR2 | Each tab of "Antrean Saya" is paged from the server: `page` from 1, `take` from 1 to 100, default 20. The list searches the number and the title, and filters by a status of the tab and by priority (D3). The tab Aktif orders by the nearest target first. The tabs Perlu Ditutup and Riwayat order by the latest change first. The number breaks a tie. | user Q3, D3; FRM-IT-03 §XVII, §XI no. 21; S2 BR14 | shared schema + service | clear |
 | BR3 | An IT Staff reads a ticket, its history, its thread, and its files only while the person is its assignee. Any other ticket gives 404, the same answer as a missing ticket. After a reassign the old assignee gets 404. The IT Admin reads any ticket. | FRM-IT-03 §IV ("Tugasnya"), TP-03, TG-06, WB-02; OWASP API1; S5 BR22 | service | draft |
-| BR4 | Start, request info, and resolve are done only by the assignee of the ticket, who holds the IT Staff key at the request. The derived role may be IT Staff or IT Admin. Another IT Staff gets 404. An IT Admin who is not the assignee gets 403. A Requester gets 403. | FRM-IT-03 T7, T9, T12, §IV; user Q2; S5 AC16 | guard + service | clear |
+| BR4 | Start, request info, and resolve are done only by the assignee of the ticket, who holds `ticket:work` at the request. A holder of `ticket:work` who is not the assignee gets 404 on start (rbac BR5). A person without `ticket:work` gets 403 before any row read, whatever other keys the person holds. | FRM-IT-03 T7, T9, T12, §IV; user Q2; S5 AC16 | guard + service | clear |
 | BR5 | The assignee starts a ticket that has the status `new` and an assignee (T7). The status becomes `in_progress`. No text is needed. | FRM-IT-03 T7, PR-01 | validator + service | draft |
 | BR6 | The assignee requests information on a ticket with the status `in_progress` (T9). A question of 1 to 2000 characters after trim is required. The status becomes `waiting_requester`. The waiting time starts at the request. | FRM-IT-03 T9, PR-03, §XIII (`body varchar(2000)`), §XV | validator + service + shared schema | draft |
 | BR7 | The assignee resolves a ticket with the status `in_progress` (T12). A solution of 1 to 2000 characters after trim is required. The status becomes `resolved`, and the time of the resolve is kept. A ticket that waits for the Requester cannot be resolved. | FRM-IT-03 T12, PR-05, §XI no. 11, §XV | validator + service + shared schema | draft |
@@ -300,8 +300,8 @@ Written by `ARC`, 2026-12-16. Each row names the rule ID of the choice.
 |---|---|---|---|
 | Delete strategy | `Ticket`, `TicketChange`: never (S2). `TicketReply`: soft delete only for a Requester `reply` (S3); never for `question`, `solution`, `explanation`, or an IT reply. A CHECK holds it | D11, S17 | [data.md](data.md) → Delete strategy |
 | Ownership scope | Requester: own tickets. IT Staff: the tickets assigned to the person now. IT Admin: any ticket. Out of scope is 404. Ticketing has no tenant | S05, S09 | [flow.md](flow.md) → Access gate and scope |
-| Permission keys | None added. Three gates: the reader gate gains the role IT Staff; a new worker gate; a new close gate. The Requester gate of S2 serves reopen | S01, S1 BR11 | [api.md](api.md) → Gates |
-| Worker check | The assignee who holds a real IT Staff key at the request, with the role IT Staff or IT Admin (user Q2). `holdsItStaffKey(session)` ignores the `is_system` bypass | S01, S20, AB4 | ADR 0016 decision 1 |
+| Permission keys | Per-action keys (ADR 0023, rbac 2026-12-17). Three gates: the reader gate (`ticket:read-*`); the worker gate (`ticket:work`); the close gate (`ticket:close-assigned`, `ticket:close-all`). `ticket:reopen-own` serves reopen | S01, S1 BR11 | [api.md](api.md) → Gates |
+| Worker check | The assignee who holds `ticket:work` at the request (user Q2). `ticket:work` is an actor key, so the `is_system` bypass does not pass it (rbac BR8). History: replaced `holdsItStaffKey(session)` (rbac, 2026-12-17) | S01, S20, AB4 | ADR 0016 decision 1 |
 | Validator key | `(status, assigned)` of ADR 0015 plus the set of actor kinds of the caller. Six rows added; the S3 rows `reply` and `remove` widen | D12, T07 | [flow.md](flow.md) → Validator |
 | Grace period | `close_allowed_at` = `addWorkingDays(resolved_at, 5, workingDayPredicate(holidays))`, stored at the resolve. 409 `GRACE_PERIOD_ACTIVE` before it | D12, D13 | ADR 0016 decisions 4, 5; ADR 0017 |
 | Which 409 wins | `STALE_VERSION`, then `INVALID_STATUS_TRANSITION`, then `GRACE_PERIOD_ACTIVE` | D12 | [flow.md](flow.md) → Order of checks |
@@ -321,7 +321,7 @@ Written by `ARC`, 2026-12-16. Each row names the rule ID of the choice.
 | Plain text | Every text is stored and returned as typed. The web renders it as text | BR30 | [ui.md](ui.md) |
 | Activity log | `UPDATE` for each status action; `CREATE` for a reply (S3) | S02, R002 | [flow.md](flow.md) → Status lifecycle |
 | Contract compatibility | Six new endpoints, additive enums and constants, five `TICKET_ACTIONS`, new fields in four `.strict()` answers, three gates widened. No release exists before S7 and each slice ships its web in the same slice | H06, L034, L115 | [api.md](api.md) → Contract changes |
-| Shared code | `addWorkingDays` and `shiftTarget` in `src/lib/working-time.ts` (second and third users known). `targetMark` and the validator stay in the ticket module. `holdsItStaffKey` beside `requireRole` | A02, A08 | [flow.md](flow.md) → Jobs and cross-module calls |
+| Shared code | `addWorkingDays` and `shiftTarget` in `src/lib/working-time.ts` (second and third users known). `targetMark` and the validator stay in the ticket module. The holder reads use `holdersOf` in `src/lib/persons-holding.ts` (rbac) | A02, A08 | [flow.md](flow.md) → Jobs and cross-module calls |
 | Contract lock order | S6 asks the coordinator before the lock and rebases on the branch that it names (the latest locked contract) | – | plan |
 | Decision record | ADR 0016 | – | ADR 0016 |
 

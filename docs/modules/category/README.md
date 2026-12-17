@@ -40,10 +40,10 @@ A category is a topic of a ticket, for example Jaringan (`docs/product-context.m
 
 | Actor | Can | Key | Scope (S05) | Status |
 |---|---|---|---|---|
-| IT Admin | Read the settings list, add, rename, reorder, deactivate, reactivate | `ticketing:role:it-admin` and derived role IT Admin | all categories (one list for the deployment) | draft |
-| `is_system` account | The same as the IT Admin (S1 BR14, S5 Q4) | none (bypass of `requirePerm`) | all categories | draft |
-| IT Staff | Nothing new. 403 on the settings | `ticketing:role:it-staff` | none | draft |
-| Requester | Nothing new. Picks from the active categories in the form (S2) | `ticketing:role:requester` | none | draft |
+| IT Admin | Read the settings list, add, rename, reorder, deactivate, reactivate | `ticketing:category:manage` (IT Admin preset; replaced `ticketing:role:it-admin`, rbac 2026-12-17) | all categories (one list for the deployment) | implemented |
+| `is_system` account | The same as the IT Admin (S1 BR14, S5 Q4) | none (bypass of `requirePerm`; `category:manage` is not an actor key) | all categories | implemented |
+| IT Staff | Nothing new. 403 on the settings | no `category:manage` | none | implemented |
+| Requester | Nothing new. Picks from the active categories in the form (S2) | `ticketing:category:read` | none | implemented |
 
 ## Scope
 

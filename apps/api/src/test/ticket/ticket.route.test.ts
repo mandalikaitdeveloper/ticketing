@@ -1125,3 +1125,33 @@ describe("the reader gate scope and the missing routes", () => {
         expect(await stored(ticket.number)).toMatchObject({ assignee_id: null, version: 1 });
     });
 });
+
+// ---- RBAC: one person holds the keys of several presets (README BR7, AC9, AB2) ----
+
+describe("the union of keys of one person (BR7)", () => {
+    const tokenFor = async (person: TestPerson, permissions: string[]) =>
+        (await createSessionToken({ sub: person.sub, email: emails("rina"), permissions })).accessToken;
+
+    test("AC9: a person that holds ticket:create and ticket:work creates a ticket with 201", async () => {
+        const eka = await createPerson(PREFIX, "eka-union", { name: "Eka", keys: { requester: true, it_staff: true } });
+        const token = await tokenFor(eka, [...new Set([...PRESET_REQUESTER, ...PRESET_IT_STAFF])]);
+
+        const res = await createAs(token)(createBody(category.id));
+
+        expect(res.status).toBe(201);
+        expect(await prisma.ticket.count({ where: { requester_id: eka.person.id } })).toBe(1);
+    });
+
+    test("AB2: a person that holds the Requester and the IT Admin preset creates a ticket and assigns another ticket", async () => {
+        const mix = await createPerson(PREFIX, "mix", { name: "Mix", keys: { requester: true, it_admin: true } });
+        const token = await tokenFor(mix, [...new Set([...PRESET_REQUESTER, ...PRESET_IT_ADMIN])]);
+        const other = await insertTicket(rina, category);
+
+        const created = await createAs(token)(createBody(category.id));
+        const assigned = await call("POST", `/${other.number}/assign`, token, assignBody());
+
+        expect(created.status).toBe(201);
+        expect(assigned.status).toBe(200);
+        expect(await stored(other.number)).toMatchObject({ assignee_id: assignable.person.id, version: 2 });
+    });
+});

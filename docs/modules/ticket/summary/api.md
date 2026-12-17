@@ -10,10 +10,10 @@ S7 adds no permission key (S1 BR11).
 
 | Gate | Chain | Used by |
 |---|---|---|
-| Counter gate (new) | `authenticate`, `requireAnyPerm(ticketing:role:requester, ticketing:role:it-staff, ticketing:role:it-admin)`, `validate("query", QueryTicketCountersSchema)`, then the service. The service finds the person row by the session `sub` (403 when none exists, as S5) | `GET /counters` |
-| IT Admin gate (S5, S12) | `authenticate`, `requirePerm(ticketing:role:it-admin)`, `requireRole("it_admin")`, `validate("query", QueryTicketDashboardSchema)` (the S12 schema, reused), then the service. No `bodyLimit`: a GET has no body | the four card endpoints |
+| Counter gate (new) | `authenticate`, `requireAnyPerm(ticket:read-own, ticket:read-assigned, ticket:read-all)`, `validate("query", QueryTicketCountersSchema)`, then the service. The service finds the person row by the session `sub` (403 when none exists, as S5) | `GET /counters` |
+| IT Admin gate (S5, S12) | `authenticate`, `requirePerm(dashboard:read)`, `validate("query", QueryTicketDashboardSchema)` (the S12 schema, reused), then the service. No `bodyLimit`: a GET has no body | the four card endpoints |
 
-An `is_system` account passes both gates: `requirePerm` and `requireAnyPerm` let it pass, and its derived role is IT Admin (S1 BR14). The counter gate has no `requireRole`, because every role reads it; the service derives the counters from the role and the key list (flow.md → Counter scope). A person with no role key gets 403 from `requireAnyPerm`.
+Status: implemented (rbac, 2026-12-17). An `is_system` account passes both gates through `ticket:read-all` and `dashboard:read`, which are not actor keys. `ticket:read-own` and `ticket:read-assigned` are actor keys, so the bypass does not give them (rbac BR8). The service derives the counters from the key list (flow.md → Counter scope). A person with none of the three read keys gets 403 from `requireAnyPerm`, before any read. History: the gates used `ticketing:role:*` keys with `requireRole("it_admin")`; replaced by these keys.
 
 ## Endpoints
 
@@ -58,7 +58,7 @@ No `sortBy` and no paging (D05 has no dynamic sort; D10 does not apply to a fixe
 
 ## Error codes
 
-S7 adds no code. 401 (no session), 403 `FORBIDDEN` (no role key on the counter gate; not the role IT Admin on the IT Admin gate; no person row), 422 `VALIDATION_ERROR` (any query parameter), and 429 (global limiter). No 404 exists: the endpoints read no single object.
+S7 adds no code. 401 (no session), 403 `FORBIDDEN` (none of the three read keys on the counter gate; no `dashboard:read` on the card gate; no person row), 422 `VALIDATION_ERROR` (any query parameter), and 429 (global limiter). No 404 exists: the endpoints read no single object.
 
 ## Rate limit
 

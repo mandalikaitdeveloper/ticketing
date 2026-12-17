@@ -43,7 +43,7 @@ Mapped by `ARC` at the rebase onto `feature/s12-integration` `5d31808` (S6 lock 
 | Target time | BR4, BR5 | `tickets.target_at` | unchanged (S6 moves it after a wait) | exists |
 | IT Staff detail rule | BR10, A1 | none (S5 AB18: 403 for the IT Staff) | the IT Staff opens a ticket whose `assignee_id` is that person (S6 ADR 0016 decision 7). S6 ships no shared predicate, so the S11 lock adds it in `packages/shared/src/ticket/ticket-access.ts` | mapped |
 | Holiday dates and names | BR13 | none | table `holidays` (`date` as `@db.Date`, `name`), and `zCalendarDate` in `packages/shared/src/lib/boundary.ts` (S8 ADR 0017) | mapped |
-| IT Staff list | BR11 | `persons.holds_it_staff_key` (S1 BR7) | unchanged | exists |
+| IT Staff list | BR11 | `person_permissions` rows with `ticket:work` (S1 BR7; replaced `persons.holds_it_staff_key`, rbac 2026-12-17) | changed by rbac | implemented |
 | Current name of the assignee | BR23 | `persons.name` | unchanged | exists |
 
 ## Reference check

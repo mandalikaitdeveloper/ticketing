@@ -96,50 +96,36 @@ Steps and decisions:
 ## Known limit: stale IT Staff rows
 
 Ticketing hides no person automatically (Q12). An IT Staff who left the company, or whose ERP
-account is suspended, keeps `holds_it_staff_key` until the person logs in again without the key.
+account is suspended, keeps the key `ticket:work` in `person_permissions` (replaced `holds_it_staff_key`, rbac 2026-12-17) until the person logs in again without the key.
 After a suspend the person never logs in. The row stays in the IT Staff list with an old
 `last_login_at`, and the IT Admin judges from that date. ERP sends the back-channel logout on a
 normal ERP logout too, and the token has only `sid` and `sub` (ERP `sso-session.service.ts:374`),
 so Ticketing cannot tell a suspend from a normal logout. Later and outside S1: ERP adds a logout
 reason claim. Source of this limit: the user choice Q12.
 
-## Role derivation
+## Role derivation (replaced by the key union)
 
-One pure function, `deriveRole`, in `packages/shared/src/rbac/roles.ts`. The function takes
-`is_system` and the key list (the session) or the three flags (a person row). It has no IO.
+History: S1 derived a role with `deriveRole` (`packages/shared/src/rbac/roles.ts`). The function and the file
+are removed (rbac, 2026-12-17). No role exists in code or contract. See [rbac flow.md](../rbac/flow.md).
 
-```mermaid
-flowchart TD
-  A["input: is_system, role keys"] --> B{"holds IT Admin key?"}
-  B -->|yes| R3["it_admin"]
-  B -->|no| C{"holds IT Staff key?"}
-  C -->|yes| R2["it_staff"]
-  C -->|no| D{"holds Requester key?"}
-  D -->|yes| R1["requester"]
-  D -->|no| E{"is_system?"}
-  E -->|yes| R3
-  E -->|no| N["null: no role, 403 (BR3)"]
-```
-
-| Caller | Input | Use |
+| Caller | Input | Use now |
 |---|---|---|
-| `me.service` (`apps/api`) | the session row (`is_system`, `permissions`) | `role` of `GET /api/app/me` (BR1, BR2, BR14) |
-| person list mapper (`department/person`) | a person row (`is_system`, three flags) | `role` of each person item |
-| `apps/web` shell and Dashboard | the `/me` answer | the role line, the Akses Ditolak page, the menu. The menu entries still use `<Can>` with the key (BR21 stays on the server) |
+| `me.service` (`apps/api`) | the session row (`is_system`, `permissions`) | the key list of `GET /api/app/me` (rbac BR12) |
+| person list mapper (`department/person`) | a person row | no role field on a person item |
+| `apps/web` shell and Dashboard | the `/me` answer | the Akses Ditolak page, the home page, and the menu come from the keys. The menu entries use `<Can>` with the key (BR21 stays on the server) |
 
-The IT Admin key wins over the other two (BR2). With `is_system` and a role key, the key order
-decides. With `is_system` and no role key, the role is `it_admin` (BR14, AC22). The role is never
-stored (ADR 0012). The ERP division is never an input (BR15, AC24).
+A person who holds several keys gets the union of their rights (rbac BR7). With `is_system`, a non-actor key
+passes without a grant (rbac BR8, BR14, AC22). The ERP division is never an input (BR15, AC24).
 
-`requirePerm` is unchanged. An `is_system` account passes every key check, so BR14 needs no extra
-guard in S1. The block on ticket creation for `is_system` is a task of S2 (README → Items for ARC 6).
+`requirePerm` skips an `is_system` account for every non-actor key. The actor keys, such as `ticket:create`,
+never pass by `is_system` alone, so an `is_system` account does not create a ticket.
 
 ## Cross-module calls
 
 | Caller | Callee | Where the code lives | Rule | Status |
 |---|---|---|---|---|
 | `auth` (`startSession`) | directory write at login | `apps/api/src/lib/person-directory.ts` → `recordLogin(tx, values)` | A02, A08, `cross-module.md` row 1 | planned |
-| `me` (`getSessionIdentity`) | role | `@ticketing/shared` → `deriveRole` | A02 (shared contract) | planned |
+| `me` (`getSessionIdentity`) | key list | the session row; no role (rbac BR12) | A02 (shared contract) | implemented |
 | `department/person` (read) | `Department` through the Prisma relation | the same top-level feature | A02 | planned |
 | S2, S5 (later) | person lookups | `persons` read by Prisma in their own service with an owner comment, or a `lib` reader when a second feature needs the same read | A02, `cross-module.md` row 3 | later slices |
 

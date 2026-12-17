@@ -6,7 +6,7 @@ Base path: `/api/app/categories`. Boundary names are `snake_case`. A category is
 
 ## Gate
 
-Every endpoint of this file runs the IT Admin gate of S5 (`docs/modules/ticket/assignment/api.md` → Gates): `authenticate`, `requirePerm(ticketing:role:it-admin)`, `requireRole("it_admin")`, `bodyLimit` (routes with a body), `validate(...)`, then the service. The S2 options read `GET /api/app/tickets/categories` keeps its own gate (the ticket reader gate of S5) and does not change.
+Every endpoint of this file runs the gate: `authenticate`, `requirePerm(category:manage)`, `bodyLimit` (routes with a body), `validate(...)`, then the service. History: the gate was `requirePerm(ticketing:role:it-admin)` plus a role check; replaced by `category:manage` (rbac, 2026-12-17). The S2 options read `GET /api/app/tickets/categories` uses `category:read`, held by all three presets (rbac BR13).
 
 ## Endpoints
 

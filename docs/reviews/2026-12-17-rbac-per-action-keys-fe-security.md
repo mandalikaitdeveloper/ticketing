@@ -36,4 +36,5 @@ Client gating is a UX hint only. Three layers exist and only the third is the bo
 Command: `bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD`
 Output: `security-quality: PASS (40 changed files, 1 security scope(s))`, exit 0, base 5b46f76 (after T15b).
 Gate: `bun run --cwd apps/web gate` exit 0. `test:ui` exit 0. `build` exit 0. `check:parity` 0 error, 0 warn.
+QA fix re-check (Q5, commit `d35c32b`): the change renames wording in one web test file; no production code changed. Scan of the whole branch after the QA fixes: `security-quality: PASS (215 changed files, 2 security scope(s))`, exit 0. `bun run --cwd apps/web gate` exit 0.
 T15b re-check: the shell gate (`apps/web/src/app/(application)/route.tsx`) reads `currentUserAtom` and `homeFor`. It renders static text and one logout action. It adds no request, storage, redirect, or user data in a URL. The guard stays a UX hint; the backend answers 403.
