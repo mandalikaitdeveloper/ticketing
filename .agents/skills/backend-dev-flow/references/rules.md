@@ -23,7 +23,7 @@ catalog, so a checker message and a review finding name the same rule. In findin
 | R002 mutation handler calls `logActivity` | conv | S02 |
 | R003 two or more mutations need `$transaction` | conv | D03 |
 | R004 controller uses `sendSuccess`, not `c.json` | conv | H05 |
-| R005 every `XSchema` has `XDTO`; no `RequestCreate*`/`RequestUpdate*` (old design label CS1: schema in `@ticketing/shared` only) | conv | H01 |
+| R005 every `XSchema` has `XDTO`; no export whose name starts with `RequestCreate` or `RequestUpdate` (old design label CS1: schema in `@ticketing/shared` only). The regex is `^(RequestCreate\|RequestUpdate)`, so a name such as `Request<F>CreateSchema` passes it; EX-H01 below accepts those names | conv | H01 |
 | R006 route file has a default export | conv | A01 |
 | R007 single update/delete/upsert has try/catch (warn) | conv | E03 |
 | R008 exported function returns `unknown` (warn) | conv | G02 |
@@ -194,3 +194,17 @@ OWASP Top 10:2025 and API Top 10:2023 map to these rules in `rules/owasp.md`; ev
 | T10 | Tenant isolation tests: not applicable (S09); test scope rules (S05) instead | review |
 | T11 | MUST turn each row of the module's abuse-case table (`docs/modules/<module>/README.md`) into a test | review |
 | T12 | MUST NOT run k6 or other load tests without the user's explicit yes; the repo has no k6 runner | review |
+
+## Named exceptions
+
+The code and the module docs agree on each case below, and the rule text does not. The code
+stays. A reviewer does not report these as violations. Each exception has its scope. A case
+outside the scope is a violation. Source: audit #148 items A12 to A15, decided on 2026-12-18
+(`docs/reviews/2026-12-18-audit-148-decisions.md`).
+
+| ID | Rule | Exception and scope | Reason |
+|---|---|---|---|
+| EX-H01 | H01 | The shared schemas keep these shapes: request schemas per action (`Request<F>Create…`), list schemas (`Response<F>ListSchema`), `{ items }` wrappers for option reads, and `z.input` on the holiday Query DTO. Scope: the shared schema files that exist on 2026-12-18. A new module follows H01. | A change breaks `apps/web` (H06). The shapes work today. |
+| EX-H05 | E03, H05 | `category` and `holiday` answer a duplicate name or date with 409 (`CATEGORY_NAME_TAKEN`, `HOLIDAY_DATE_TAKEN`). Every other module answers 400 for P2002. | The module docs state 409 (`docs/modules/category/api.md`, `docs/modules/holiday/api.md`). |
+| EX-A06 | A06 | `app.routes.ts` mounts `/persons`, `/tickets/dashboard`, `/target-defaults`, and `/notifications`. A new sub-feature mounts in its parent route. | The URLs stay as they are. `/tickets/dashboard` must mount before `/tickets/:number`. |
+| EX-E01 | E01 | The back-channel logout handler throws `BadRequestError("Invalid logout token", "invalid_request")`. The `code` is lower case. Every other error uses an `UPPER_SNAKE` code. | `invalid_request` is the OIDC protocol error code that Back-Channel Logout 1.0 defines. A protocol client expects that value. |
