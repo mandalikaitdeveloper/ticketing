@@ -3,7 +3,7 @@
 Date: 2026-12-17 · Branch: `bugfix/single-line-control-chars` · Plan: [2026-12-17-single-line-control-chars](../plans/2026-12-17-single-line-control-chars.md)
 Modules: [ticket](../modules/ticket/README.md), [department](../modules/department/README.md), [category](../modules/category/README.md), [holiday](../modules/holiday/README.md), [auth](../modules/auth/README.md) (BR13)
 Head commit under test: `27c0612` (code and tests; later commits are records only) · Team mode: team · QA holder: Mikael Aditya N
-Result: PENDING (the user signs) · Sign-off: pending
+Result: PASS · Sign-off: Mikael Aditya N, 2026-12-17
 
 ## Scope
 
@@ -81,4 +81,4 @@ CODE review (another model family): `codex gpt-6-luna medium`, 2 rounds, verdict
 - [x] No high or medium finding is open.
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
-QA sign-off: pending (the user signs). Black box sign-off (team mode): pending.
+QA sign-off: Mikael Aditya N, 2026-12-17. Black box sign-off (team mode): Mikael Aditya N, 2026-12-17 (given in the orchestrator session). Q2 closed: the integration client form uses `TextareaForm` for the description (`integration-client-form-dialog.tsx:69` on `feature/ticket-fe`), so the multi-line check is right.
