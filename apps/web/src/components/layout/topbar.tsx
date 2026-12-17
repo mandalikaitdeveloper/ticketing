@@ -2,6 +2,9 @@ import { ChevronRight, Menu, Shield, PanelLeftClose, PanelLeftOpen } from "lucid
 import { useAuthQuery } from "@/features/auth/use.auth";
 import { initialsOf, roleDisplayName } from "@/features/auth/auth-display";
 import { brand } from "@/lib/brand";
+import { Can } from "@/components/auth/can";
+import { PERMISSIONS } from "@/shared/permissions";
+import { NotificationBell } from "@/features/ticket/notification/components/notification-bell";
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -63,6 +66,9 @@ export function Topbar({ onMenuClick, onToggleSidebar, sidebarCollapsed = false 
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
+                <Can anyOf={[PERMISSIONS.ticketing.notificationRead]}>
+                    <NotificationBell />
+                </Can>
                 <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                         <button
