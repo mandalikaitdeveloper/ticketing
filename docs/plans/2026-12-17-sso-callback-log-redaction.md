@@ -57,6 +57,15 @@ Format: `docs/ai-development-flow.md` §7.
 
 ## Record
 
+Bug: QA Q1 (medium), Q3 (low), Q2 (low) of `docs/qa/2026-12-17-frm-audit-gaps.md`. Q1: at `LOG_LEVEL` `http` the lines `<-- GET /api/auth/sso/callback?code=…` and `--> …` hold `code`, `state`, `session_state` in clear text (BB36, WB15). Q3: `CODE`, `State`, `SESSION_STATE` are not redacted (BB37). Q2: a valid PDF with a 256-character name gets 422 (BB30, WB13).
+Root cause: Q1 `apps/api/src/app.ts:74` passes the raw Hono logger line (path plus query) to `logger.http`; `lib/logger.ts` `SENSITIVE_KEY` redacts metadata keys only. Q3 `request.logger.ts` matched the exact lower-case key. Q2 `document-file.ts` `baseFileName` cut to 255 code points before `hasMatchingExtension` read the extension.
+Fix: `redactQueryInLine` and a case-insensitive `isRedactedQueryKey` in `middleware/request.logger.ts`; `app.ts:74` wraps the Hono line (65470c4). `cutKeepingExtension` in `lib/document-file.ts` (ed2b961). `data.md` text (bb5784e).
+Test: `test/app/log-redaction.test.ts` (new, whole app, spies on every logger level), `test/middleware/request.logger.test.ts`, `test/lib/document-file.test.ts`, `test/ticket/reply/reply.post.service.test.ts` — 13 failed before (`/tmp/frm-wave1/log/red.txt`), 113 pass after (`/tmp/frm-wave1/log/green.txt`).
+Verification: the four files above, exit 0; `bun run check:security` PASS (10 changed files, 1 security scope). The full gate follows in `branch-finish` §2.
+Security: none of high or medium; low F1 accepted (other query values stay readable by design) — `docs/reviews/2026-12-17-sso-callback-log-redaction-security.md`.
+Review: PENDING (`docs/reviews/2026-12-17-sso-callback-log-redaction-code-branch-r<N>.md`).
+Related risks: Q4, Q5, Q6 of the QA report stay open (other tracks). A query value under a key other than the three SSO keys stays readable in the log by design (BR10).
+
 QA report: n/a — the QA holder (Ragel) re-tests BB30, BB36, BB37, WB13, WB15 after the merge; QA is out of scope of this track.
 
 Lessons: none yet. Candidate: a check of the "whole app" log (not one middleware) for each BR that says "never" in a log.
