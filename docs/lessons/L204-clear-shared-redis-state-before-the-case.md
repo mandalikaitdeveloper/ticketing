@@ -13,7 +13,7 @@ The preload flushes Redis only at the start and at the end of the run. In the CI
 
 ## Rule
 
-A test that counts shared Redis state clears that state in `beforeEach`. Examples are a limiter bucket, a lock, and a counter.
+A test that counts shared Redis state, such as a limiter bucket, lock, or counter, clears it in `beforeEach`.
 
 ## Guard
 
