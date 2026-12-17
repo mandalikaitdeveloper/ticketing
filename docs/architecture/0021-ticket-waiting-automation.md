@@ -58,3 +58,7 @@ Worked examples (Asia/Jakarta, no holiday unless named):
 - More than 500 tickets fall due in one 5-minute window. Then a run loops its batches.
 - A second automatic change appears in the history. Then the actor CHECK names it, or the history gets an actor kind column.
 - A deployment needs the test clock in the web too (for example a calendar that shows "today"). Then the session answer carries the server time.
+
+## Amendment 2026-12-17
+
+Decision 4 changes for one table. Every `ticket_changes` row takes `created_at` from the `now` of its service, which is `businessNow()` by default. Reason: `first_responded_at` and the wait moments use the business clock, and the `assigned` and `started` rows used the database clock. Under a test time the first-response card, the calendar bars, and the history mixed two clocks (user decision 2026-12-17, `docs/prd/frm-it-03-rev01.md` section 2 item 1; automation BR25). The column default `now()` stays as a fallback. Other `created_at` defaults, sessions, tokens, rate limits, and links keep the real clock. In production the offset is 0, so no stored time changes. Status stays Accepted.

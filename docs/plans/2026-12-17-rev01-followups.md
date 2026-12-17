@@ -1,0 +1,100 @@
+# Plan: rev01-followups
+
+Date: 2026-12-17 · Branch: `bugfix/rev01-followups` (flow §2.0) · Tier: Standard (Prisma migration, config change of the security posture, cross-module history clock)
+Modules: [auth](../modules/auth/README.md), [ticket/automation](../modules/ticket/automation/README.md), [ticket/reply](../modules/ticket/reply/README.md)
+
+## Change brief
+
+The user decided the pending rows of `docs/prd/frm-it-03-rev01.md` → section 2 on 2026-12-17 (`docs/plans/2026-12-17-frm-rev01-decisions.md`). This branch builds the small follow-ups. RBAC through ERP (item 6) is a separate Full `feature/` branch.
+
+| Item | Change | Rule | Why |
+|---|---|---|---|
+| 7 | `NODE_ENV` gets no default; the API and the worker refuse to start without it | auth BR11, AC7 | `apps/api/src/config/env.ts:49` defaults to `development`. Then `middleware/origin.ts:7` skips the origin guard and `app.ts:58` returns any CORS origin with credentials. A production server started without `NODE_ENV` has neither defense |
+| 8 | Label `provider_error` → "ERP tidak dapat dihubungi. Coba lagi beberapa saat lagi." | auth ui.md (LG-07) | FRM §XII text. `apps/web/src/features/auth/auth.labels.ts:7` says "tidak bisa" |
+| 1 | Every `ticket_changes` row gets `created_at` from `businessNow()` (the `now` of its service) | automation BR25, AC37; amends ADR 0021 decision 4 | `first_responded_at` uses the business clock (`reply.service.ts:228,309`) and the `assigned` row uses the database clock. Under `TEST_CLOCK_AT` the first-response card (DB-03), the calendar bars (`it-calendar.service.ts:109-110`), and the history (PR-10) mix two clocks |
+| 2 | `ticket_attachments.uploader_id` (FK `persons`, required) with a backfill; the writers set it; the file delete checks it | reply BR31, AC68 | FRM §XIII; an explicit audit trail. The derived rule breaks silently if a new upload path appears |
+| 3 | Measure `(status, updated_at)` with `EXPLAIN (ANALYZE)` on a seeded volume. Add the index only when the plan shows a sort or a scan that the index removes | – (record in `docs/modules/ticket/data.md`) | The Admin "Sudah ditugaskan" list (`ticket.service.ts:276-290`) and the Staff history tab (`work.service.ts:76-83`) filter by status and order by `updated_at` |
+
+Codebase findings:
+- History writers: 14 `tx.ticketChange.create` calls (`ticket.service.ts` 549, 570, 675, 734, 762, 821, 870, 921; `reply.service.ts` 192, 313; `work.service.ts` 177, 222, 275, 410) and one `createMany` (`work/jobs/ticket-waiting.service.ts:66`). Each service already has a `now` from `businessNow()`, except `reply.service.ts:97` (reply delete), which uses `new Date()` for `deleted_at`; its history row gets the business `now` too.
+- No raw SQL inserts into `ticket_changes` (grep). Every writer is in the services above.
+- `TicketAttachment` has no uploader column (`schema.prisma`, model `TicketAttachment`). The only writer is `ticket/internal/attachment.shared.ts`, called by create, reply, and work posts. The file delete is in `reply.service.ts` (owner check through the reply sender or the ticket requester).
+- The latest migration is `20261216200000_ticket_waiting_automation`. The new one sorts after it (L138).
+- `NODE_ENV` is set by every test script (`apps/api/package.json:18,19,24`), by CI (`sop-gate.yml:273,365`), and by `apps/api/.env.example:11`. Bun loads `.env` for `bun run dev`. A missing `NODE_ENV` stops only a server that also has no `.env` value.
+- `apps/web/src/test/auth/sso-result-pages.test.tsx:18` asserts the old label text.
+
+Non-goals: RBAC through ERP (item 6); the envelope (item 5); C4–C10; any change in ERP-FLAMBOYAN (the user sends the report text).
+
+## Per position
+
+Hand-off order: SA → ARC → BE / FE → ARC (records) → QA.
+
+| Position | Holder | Tasks | Done when | Hand-off to |
+|---|---|---|---|---|
+| SA | Mikael | T1–T2 | Docs delta committed; SA self-review | ARC (Mikael) |
+| ARC | Mikael | T3–T4, T13–T14 | Start bundle approved; contract (migration) committed; records; draft PR | BE, FE (Mikael); after T14: QA |
+| BE | Mikael | T5–T9 | `be` tasks in the ledger, affected tests and API typecheck green, security evidence | ARC (Mikael) |
+| FE | Mikael | T10–T11 | Label and its test green, web typecheck green | ARC (Mikael) |
+| QA | Ragel Listiyono | T15 | QA report `docs/qa/2026-12-17-rev01-followups.md` PASS. Mikael built both tracks, so Mikael does not run it (`docs/team.md` → Review rules item 4) | User (end stop) |
+
+## Tasks
+
+| # | Track | Owner | Layer | Files | REQUIRED SKILL | Rules | Verification | Depends |
+|---|---|---|---|---|---|---|---|---|
+| T1 | docs | SA | discovery | `docs/modules/auth/README.md` (BR11, AC7), `docs/modules/auth/ui.md`, `docs/modules/ticket/automation/README.md` (BR25, AC37), `docs/modules/ticket/reply/README.md` (BR31, AC68), `docs/modules/ticket/reply/data.md` | `module-documentation` | – | Each new BR has an AC with a negative or boundary case | – |
+| T2 | docs | SA | self-review | – | `feature-discovery` | – | Ledger row `self-review SA` | T1 |
+| T3 | docs | ARC | self-review | `docs/architecture/0021-ticket-waiting-automation.md` (Amendment section) | `feature-plan` | – | Ledger row `self-review ARC`; combined DESIGN+PLAN review by codex `APPROVED` before the start bundle | T2 |
+| T4 | contract | ARC | migration | `apps/api/prisma/schema.prisma` (`TicketAttachment.uploader_id`, relation on `Person`), `apps/api/prisma/migrations/<ts>_ticket_attachment_uploader/migration.sql` (add nullable, backfill from `ticket_replies.sender_id` or `tickets.requester_id`, then `SET NOT NULL`, FK `ON DELETE RESTRICT`, index `(uploader_id)`) | `backend-database` | D01, D11 | `migrate dev --create-only` by this session, SQL reviewed (no `DROP`); `env DATABASE_URL=<dev> bunx prisma migrate deploy`; same for the test DB; `bunx prisma generate`; `bun run --cwd apps/api test:migration` (a migration test that seeds a create file and a reply file without an uploader, runs the migration, and checks both values; fails first) | T3 |
+| T5 | be | BE | config | `apps/api/src/config/env.ts`, `apps/api/src/test/lib/env.defaults.test.ts` (or a new config test) | `bug-fix`, `backend-security-review`, `backend-testing` | S03 | AC7: a test that loads the env module without `NODE_ENV` in a child process expects the start error (fails first); the origin-guard route test for production still passes. `bun run --cwd apps/api test src/test/lib src/test/middleware src/test/auth` green | T4 |
+| T6 | be | BE | service | the 14 `ticketChange.create` sites and the `createMany` in `ticket-waiting.service.ts` (set `created_at: now`), `apps/api/src/test/ticket/clock-default.offset.test.ts` | `bug-fix`, `backend-testing` | A04 | AC37 route cases in the `TEST_CLOCK_AT` child process: a history row time, the first-response card, and a calendar bar start each equal the test time (fail first). `bun run --cwd apps/api test src/test/ticket/clock-default.test.ts src/test/ticket src/test/it-calendar` green | T4 |
+| T7 | be | BE | service | `apps/api/src/modules/application/ticket/internal/attachment.shared.ts`, `reply/reply.service.ts` (file delete owner check), their tests | `backend-testing`, `file-upload` | A04, S01 | AC68 service tests (fail first); the existing delete 404 cases still pass. `bun run --cwd apps/api test src/test/ticket` green | T4 |
+| T8 | be | BE | measure | `/tmp/rev01-followups/explain.md` (scratch), `docs/modules/ticket/data.md` (Indexes note) | `backend-database` | D03 | `EXPLAIN (ANALYZE, BUFFERS)` of the two list queries on a seeded test DB with 50,000 tickets, before and after a temporary index. Add a migration only if the plan drops a sort or a seq scan and saves time; otherwise record "not added, measured" with the numbers | T4 |
+| T9 | be | BE | self-review | `docs/reviews/2026-12-17-rev01-followups-be-security.md` | `backend-security-review` | – | `bun run --cwd apps/api typecheck`; affected tests; `check:security` PASS; ledger row `self-review BE` | T5–T8 |
+| T10 | fe | FE | labels | `apps/web/src/features/auth/auth.labels.ts`, `apps/web/src/test/auth/sso-result-pages.test.tsx` | `bug-fix`, `frontend-testing` | – | The test expects the FRM text and fails first; then `bun run --cwd apps/web test:ui src/test/auth` (or the suite that holds it) green; `bun run --cwd apps/web typecheck` | T3 |
+| T11 | fe | FE | self-review | `docs/reviews/2026-12-17-rev01-followups-fe-security.md` | `frontend-security-review` | – | Ledger row `self-review FE`; `check:security` PASS | T10 |
+| T12 | be, fe | BE | hand-off | – | none (hand-off) | – | CODE review by codex (stage CODE, whole branch, cap 5) `APPROVED`; records in `docs/reviews/2026-12-17-rev01-followups-code-branch-r<n>.md` | T9, T11 |
+| T13 | docs | ARC | records | module docs status of BR11, BR25, BR31; `docs/prd/frm-it-03-rev01.md` (items 1, 2, 3, 7, 8 done) | `module-documentation` | – | `bun run check:workflow` exit 0 | T12 |
+| T14 | docs | ARC | hand-off | – | `branch-finish` | – | Full gate on the final commit (`backend-verify`, `frontend-verify`, `test:migration`), push, draft PR; hand-off comment to QA (Ragel Listiyono) | T13 |
+| T15 | qa | QA | final review | `docs/qa/2026-12-17-rev01-followups.md` | none (QA checklist: docs/qa/README.md) | – | QA report PASS and sign-off; then the end stop | T14 |
+
+Notes:
+- N1: T6 passes `created_at: now` explicitly. The schema default `now()` stays for safety. No migration for this item.
+- N2: T4 is the only schema change. The backfill is one `UPDATE ... FROM` per source (reply sender, then ticket requester), before `SET NOT NULL`. A row that stays null fails the migration on purpose.
+- N3: T5 removes only the `NODE_ENV` default. The origin guard and CORS code do not change: with a required `NODE_ENV`, `development` is a choice, never an accident.
+
+## Ownership
+
+| Track | Owner | Worktree / branch | May write | Must not write |
+|---|---|---|---|---|
+| contract | this session (ARC holder Mikael) | `bugfix/rev01-followups` | `apps/api/prisma/` | `apps/api/src/`, `apps/web/` |
+| be | claude:sonnet (BE holder Mikael) | `bugfix/rev01-followups` | files of T5–T8, `apps/api/src/test/`, the BE security evidence, `docs/modules/ticket/data.md` (T8 note) | `apps/web/`, `packages/`, `apps/api/prisma/` |
+| fe | claude:sonnet (FE holder Mikael) | `bugfix/rev01-followups` | files of T10, the FE security evidence | `apps/api/`, `packages/` |
+| docs | this session (SA/ARC holder Mikael) | `bugfix/rev01-followups` | `docs/modules/`, `docs/architecture/0021-*.md`, `docs/prd/frm-it-03-rev01.md`, this plan | `apps/`, `packages/` |
+
+The `be` and `fe` tracks share one worktree and run one after the other (BE first), so no two suites run on one test slot.
+
+## Execution Context
+
+- Execution mode: `PENDING`
+- Transport: inline
+- Orchestrator: none
+- Doc author: claude:claude-opus-5-5
+- Doc reviewer: codex:gpt-6-luna, effort medium (read-only), stage DESIGN+PLAN (user, 2026-12-17)
+- Main executor (contract): claude:claude-opus-5-5 (this session, ARC holder)
+- Parallel executors: `be = claude:sonnet; fe = claude:sonnet` (user, 2026-12-17)
+- Code reviewer: codex:gpt-6-luna, effort medium (read-only), stage CODE
+- Review cap: 5
+- Finish: push + draft PR; QA by Ragel Listiyono
+- GitHub tracking: no
+- Team mode: team (`origin/main`)
+- Positions: `SA=Mikael; ARC=Mikael; BE=Mikael; FE=Mikael; QA=Ragel Listiyono`
+- QA report: `docs/qa/2026-12-17-rev01-followups.md` (Ragel Listiyono)
+- Contract SHA: `PENDING`
+- Fork SHA: n/a (one worktree)
+- Base commit: `PENDING`
+- Environment per track: dev DB `ticketing_frm_gaps`, test DB `ticketing_frm_gaps_test`, `REDIS_DB` 6 (dev) and 7 (test), API port 4000
+
+## Ledger
+
+| Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
+|---|---|---|---|---|---|---|
