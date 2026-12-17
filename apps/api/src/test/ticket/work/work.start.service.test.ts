@@ -107,10 +107,10 @@ describe("startTicket: who may start (AC11, AC14, AB2, AB17)", () => {
         expect((foreign as Error).message).toBe((missing as Error).message);
     });
 
-    test("an IT Admin with the IT Staff key who is not the assignee gets 403, not 404", async () => {
+    test("an IT Admin with `ticket:work` who is not the assignee gets 404: the ticket is outside the assigned scope (BR5)", async () => {
         const ticket = await insertTicket(rina, category, { number: BASE_NUMBER + 12, assignee_id: s1.person.id });
 
-        expect(await failure(startTicket(a2.sub, ticket.number, { version: 1 }, ADMIN_WITH_KEY, NOW))).toMatchObject({ statusCode: 403 });
+        expect(await failure(startTicket(a2.sub, ticket.number, { version: 1 }, ADMIN_WITH_KEY, NOW))).toMatchObject({ statusCode: 404 });
         expect((await stored(ticket.number)).status).toBe("new");
     });
 
