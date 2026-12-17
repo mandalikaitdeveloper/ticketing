@@ -8,10 +8,13 @@ import {
 import { Can } from "@/components/auth/can";
 import { usePageTitle } from "@/components/providers/page-title";
 import { Button } from "@/components/ui/button";
+import { usePermissions } from "@/features/auth/use.permissions";
 import { InputForm } from "@/components/ui/form/input";
 import { Form } from "@/components/ui/form/main";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isAuthError } from "@/lib/list-page";
+import { STICKY_PAGE_FOOTER } from "@/lib/page-sticky";
+import { cn } from "@/lib/utils";
 import { handleApiFormError } from "@/lib/utils/error";
 import { PERMISSIONS } from "@/shared/permissions";
 import { useFormTargetDefaults, useTargetDefaults } from "../use.target-default";
@@ -24,6 +27,9 @@ function TargetDefaultForm({ saved }: { saved: ResponseTargetDefaultDTO }) {
     const form = useForm({ resolver: zodResolver(RequestTargetDefaultSchema), defaultValues: saved });
     const submitting = useRef(false);
     const busy = form.formState.isSubmitting || save.isPending;
+    const { has } = usePermissions();
+    // DS-O03: a person with only the read key sees plain values, not fields that can never be saved.
+    const readOnly = busy || !has(PERMISSIONS.ticketing.targetDefaultManage);
 
     async function submit(values: ResponseTargetDefaultDTO) {
         if (submitting.current) return;
@@ -47,7 +53,7 @@ function TargetDefaultForm({ saved }: { saved: ResponseTargetDefaultDTO }) {
                 {fieldNames.map((name) => (
                     <InputForm key={name} name={name} control={form.control} label={fields[name]} type="number"
                         min={TARGET_DEFAULT_MIN_HOURS} max={TARGET_DEFAULT_MAX_HOURS} step={1}
-                        required readOnly={busy} suffix={<span className="text-xs text-muted-foreground">jam</span>}
+                        required readOnly={readOnly} suffix={<span className="text-xs text-muted-foreground">jam</span>}
                         // The order rule links the fields (BR24): a fix in one field can clear the message of another.
                         // react-hook-form revalidates only the field that changed, so revalidate all three after a first submit.
                         onChange={() => { if (form.formState.isSubmitted) void form.trigger(); }} />
@@ -55,9 +61,10 @@ function TargetDefaultForm({ saved }: { saved: ResponseTargetDefaultDTO }) {
             </div>
             {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
             <Can perm={PERMISSIONS.ticketing.targetDefaultManage}>
-                <div className="flex flex-wrap justify-end gap-2 border-t pt-4">
+                {/* DS-F06: the page actions stay visible during scroll. */}
+                <div className={cn("flex flex-wrap justify-end gap-2 border-t bg-card pt-4", STICKY_PAGE_FOOTER)}>
                     <Button type="button" variant="outline" disabled={busy || !form.formState.isDirty} onClick={() => form.reset(saved)}>Batal</Button>
-                    <Button type="submit" disabled={busy || !form.formState.isDirty}>{busy ? "Menyimpan..." : "Simpan"}</Button>
+                    <Button type="submit" variant="success" disabled={busy || !form.formState.isDirty}>{busy ? "Menyimpan..." : "Simpan"}</Button>
                 </div>
             </Can>
         </Form>
@@ -78,7 +85,7 @@ export function TargetDefaultPage() {
             {defaults.isError ? (
                 <div role="alert" className="space-y-2 rounded-md border bg-card p-4">
                     <p>Target bawaan tidak dapat dimuat</p>
-                    <Button type="button" variant="outline" disabled={defaults.isFetching} onClick={() => void defaults.refetch()}>Coba lagi</Button>
+                    <Button type="button" variant="outline" disabled={defaults.isFetching} onClick={() => void defaults.refetch()}>Coba Lagi</Button>
                 </div>
             ) : defaults.data && <TargetDefaultForm saved={defaults.data} />}
         </div>

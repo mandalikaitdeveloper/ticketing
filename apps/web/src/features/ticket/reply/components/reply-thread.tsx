@@ -52,7 +52,7 @@ export function ReplyThread({ ticket, page, onPageChange, onRemove }: {
                 <div role="alert" className="space-y-2">
                     <p>Balasan tidak dapat dimuat</p>
                     <Button type="button" variant="outline" disabled={thread.isFetching}
-                        onClick={() => void thread.refetch()}>Coba lagi</Button>
+                        onClick={() => void thread.refetch()}>Coba Lagi</Button>
                 </div>
             )}
             {recoveryPage && !thread.isError && <Button type="button" variant="outline"

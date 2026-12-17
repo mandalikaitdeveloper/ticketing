@@ -50,7 +50,7 @@ export function QueueFilters({ query, search, setSearch, update, reset }: {
             </div>
             {assigned && staff.isError && <div className="flex items-center gap-2 text-sm">
                 <p role="alert">Staf IT tidak dapat dimuat.</p>
-                <Button type="button" variant="link" size="sm" disabled={staff.isFetching} onClick={() => void staff.refetch()}>Coba lagi</Button>
+                <Button type="button" variant="link" size="sm" disabled={staff.isFetching} onClick={() => void staff.refetch()}>Coba Lagi</Button>
             </div>}
         </div>
     );

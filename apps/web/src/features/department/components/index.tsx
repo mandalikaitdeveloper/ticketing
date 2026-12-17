@@ -52,7 +52,7 @@ export function DepartmentList() {
                 Departemen {data && <span className="font-normal tabular-nums text-muted-foreground" aria-live="polite">({formatNumber(data.total)})</span>}
             </h2>
             <Button type="button" size="sm" variant="ghost" onClick={refresh} disabled={refreshing}>
-                <RefreshCw aria-hidden="true" /> {refreshing ? "Memuat ulang..." : "Muat ulang"}
+                <RefreshCw aria-hidden="true" /> {refreshing ? "Memuat ulang..." : "Muat Ulang"}
             </Button>
         </div>
     );
@@ -104,7 +104,7 @@ export function DepartmentList() {
                 {isError && (
                     <div role="alert" className="space-y-2 rounded-md border bg-card p-6 text-center">
                         <p className="font-semibold">Departemen tidak dapat dimuat</p>
-                        <Button type="button" size="sm" variant="outline" onClick={refresh} disabled={refreshing}>Coba lagi</Button>
+                        <Button type="button" size="sm" variant="outline" onClick={refresh} disabled={refreshing}>Coba Lagi</Button>
                     </div>
                 )}
             </section>

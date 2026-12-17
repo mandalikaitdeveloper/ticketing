@@ -54,6 +54,24 @@ it("renders the values without Simpan and Batal when the person cannot manage", 
     expect(screen.queryByRole("button", { name: "Batal" })).toBeNull();
 });
 
+it("keeps the fields read-only when the person cannot manage (DS-O03)", async () => {
+    const { high } = await setup([PERMISSIONS.ticketing.targetDefaultRead]);
+    expect(high).toHaveProperty("readOnly", true);
+});
+
+it("keeps the action footer sticky at the bottom of the scroll area (DS-F06)", async () => {
+    await setup(manage);
+    const footer = screen.getByRole("button", { name: "Simpan" }).parentElement as HTMLElement;
+    const tokens = footer.className.split(/\s+/);
+    for (const token of ["sticky", "-bottom-4", "md:-bottom-6", "bg-card"]) expect(tokens).toContain(token);
+    expect(tokens).not.toContain("bottom-0");
+});
+
+it("keeps the fields editable when the person can manage", async () => {
+    const { high } = await setup(manage);
+    expect(high).toHaveProperty("readOnly", false);
+});
+
 it("maps a 422 detail with a field path onto that field", async () => {
     const { high } = await setup(manage);
     vi.mocked(service.save).mockRejectedValue(new ApiClientError(422, "Unprocessable", {

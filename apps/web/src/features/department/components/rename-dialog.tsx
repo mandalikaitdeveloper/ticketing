@@ -62,7 +62,7 @@ export function DepartmentRenameDialog({ department, onClose, onCloseAutoFocus }
                     )}
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={onClose} disabled={busy}>Batal</Button>
-                        <Button type="submit" disabled={busy}>{busy ? "Menyimpan..." : "Simpan"}</Button>
+                        <Button type="submit" variant="success" disabled={busy}>{busy ? "Menyimpan..." : "Simpan"}</Button>
                     </DialogFooter>
                 </Form>
             </DialogContent>

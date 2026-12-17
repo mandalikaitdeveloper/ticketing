@@ -76,13 +76,13 @@ export function HolidayPage() {
                             Hari Libur <span className="ml-1 font-normal tabular-nums text-muted-foreground">({items.length})</span>
                         </h2>
                         <Button variant="ghost" size="xs" className="text-muted-foreground" disabled={isFetching} onClick={() => void refetch()}>
-                            <RefreshCw aria-hidden="true" className="size-3.5" /> Muat ulang
+                            <RefreshCw aria-hidden="true" className="size-3.5" /> Muat Ulang
                         </Button>
                     </div>
                     {isError ? (
                         <div role="alert" className="flex flex-col items-center gap-2 py-10 text-center">
                             <p className="text-sm font-semibold text-foreground">Hari libur tidak dapat dimuat</p>
-                            <Button variant="outline" size="sm" onClick={() => void refetch()}>Coba lagi</Button>
+                            <Button variant="outline" size="sm" onClick={() => void refetch()}>Coba Lagi</Button>
                         </div>
                     ) : isLoading ? (
                         <TableSkeleton />

@@ -80,7 +80,7 @@ export function useActionHoliday() {
         onSuccess: () => { setNotif({ title: TITLE, message: "Hari libur dihapus" }); void invalidate(); },
         onError: (err) => {
             if (err.status === 404) return onNotFound(err);
-            setError({ message: err.message || "Gagal menghapus hari libur" });
+            setError({ message: "Hari libur tidak dapat dihapus. Coba lagi." });
         },
     });
     return { remove };

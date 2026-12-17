@@ -20,8 +20,8 @@ import { WorklistRows } from "./worklist-rows";
 
 const emptyTitle: Record<QueryTicketWorklistDTO["tab"], { headline: string; text?: string }> = {
     active: { headline: "Tidak ada tiket aktif", text: "Tiket yang ditugaskan kepada Anda muncul di sini." },
-    to_close: { headline: "Tidak ada tiket yang perlu ditutup" },
-    history: { headline: "Belum ada riwayat" },
+    to_close: { headline: "Tidak ada tiket yang perlu ditutup", text: "Tiket yang sudah selesai dan siap ditutup muncul di sini." },
+    history: { headline: "Belum ada riwayat", text: "Tiket yang sudah Anda tutup muncul di sini." },
 };
 
 export function TicketWorklistPage() {
@@ -76,13 +76,13 @@ export function TicketWorklistPage() {
                         <div className="flex items-center justify-between gap-2">
                             <h2 className="text-sm font-semibold" aria-live="polite">Tiket{data ? ` (${formatNumber(data.total)})` : ""}</h2>
                             <Button type="button" size="sm" variant="ghost" disabled={list.isFetching} onClick={() => void list.refetch()}>
-                                <RefreshCw aria-hidden="true" />{list.isFetching ? "Memuat ulang..." : "Muat ulang"}
+                                <RefreshCw aria-hidden="true" />{list.isFetching ? "Memuat ulang..." : "Muat Ulang"}
                             </Button>
                         </div>
                         {list.isPending && <TableSkeleton />}
                         {list.isError && <div role="alert" className="space-y-2 rounded-md border bg-card p-5 text-center">
                             <p className="font-semibold">Antrean tidak dapat dimuat</p>
-                            <Button type="button" variant="outline" disabled={list.isFetching} onClick={() => void list.refetch()}>Coba lagi</Button>
+                            <Button type="button" variant="outline" disabled={list.isFetching} onClick={() => void list.refetch()}>Coba Lagi</Button>
                         </div>}
                         {data && !list.isError && (data.items.length > 0 ? (
                             <WorklistRows data={data} tab={query.tab} onAction={openAction} onPageChange={(page) => patch({ page })}

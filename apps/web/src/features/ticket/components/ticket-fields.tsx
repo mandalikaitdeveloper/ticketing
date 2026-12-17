@@ -39,7 +39,7 @@ export function TicketCategoryField({ control, error, categories, current, busy 
                 <div className="flex flex-wrap items-center gap-2 text-sm">
                     <p role="alert">Kategori tidak dapat dimuat.</p>
                     <Button type="button" variant="link" size="sm" disabled={busy || categories.isFetching}
-                        onClick={() => void categories.refetch()}>Coba lagi</Button>
+                        onClick={() => void categories.refetch()}>Coba Lagi</Button>
                 </div>
             )}
             {categories.isSuccess && !options.length && (

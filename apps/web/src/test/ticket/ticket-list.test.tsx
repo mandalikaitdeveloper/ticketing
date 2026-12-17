@@ -87,7 +87,7 @@ describe("Tiket Saya list", () => {
             .mockResolvedValueOnce({ ...defaults, total: 0, query, items: [] });
         setup(query);
         await screen.findByText("Tiket tidak dapat dimuat");
-        fireEvent.click(screen.getByRole("button", { name: "Coba lagi" }));
+        fireEvent.click(screen.getByRole("button", { name: "Coba Lagi" }));
         await screen.findByText("Tiket tidak ditemukan");
         expect(vi.mocked(service.list).mock.calls).toEqual([[query], [query]]);
     });

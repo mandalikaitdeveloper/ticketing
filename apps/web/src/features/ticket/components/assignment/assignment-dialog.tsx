@@ -144,7 +144,7 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
                         {staff.isError && <div className="text-sm">
                             <p role="alert">Staf IT tidak dapat dimuat.</p>
                             <Button type="button" size="sm" variant="link" disabled={staff.isFetching}
-                                onClick={() => void staff.refetch()}>Coba lagi</Button>
+                                onClick={() => void staff.refetch()}>Coba Lagi</Button>
                         </div>}
                         {staff.isSuccess && !staffOptions.length && <p role="status" className="text-sm text-muted-foreground">Tidak ada staf IT</p>}
                     </div>}

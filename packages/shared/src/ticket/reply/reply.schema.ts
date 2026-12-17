@@ -1,26 +1,27 @@
 import { z } from "zod";
 import { TicketReplyKindEnumSchema, TicketSenderRoleEnumSchema } from "../../enums.js";
 import { zDate, zQueryNumber } from "../../lib/boundary.js";
-import { rejectUnknownKey } from "../../lib/list-query.js";
-import { noNul } from "../../lib/text.js";
+import { queryPage, queryTake, rejectUnknownField, rejectUnknownKey } from "../../lib/list-query.js";
+import { noControlCharactersMultiline } from "../../lib/text.js";
 import { ParamTicketSchema, ResponseTicketAttachmentSchema, TICKET_ATTACHMENT_MAX_FILES } from "../ticket.schema.js";
-
-const rejectUnknownField = (issue: { code: string }): string | undefined =>
-  issue.code === "unrecognized_keys" ? "Field tidak dikenal" : undefined;
 
 // The text parts of the multipart reply. The part `files` is never here: the controller reads the File list apart (N5).
 // `version` arrives as a string in multipart, so it passes zQueryNumber.
-export const RequestTicketReplySchema = z.strictObject(
+// The three work actions (request info, resolve, reopen) reuse this shape. The label names the field the user sees in every message
+// ("Isi balasan", "Pertanyaan", "Solusi", "Penjelasan"). The limits stay in this one place.
+export const ticketTextRequest = (label: string) => z.strictObject(
   {
-    body: z.string({ message: "Isi balasan wajib diisi" }).trim()
-      .min(1, "Isi balasan wajib diisi")
-      .max(2000, "Isi balasan maksimal 2000 karakter")
-      .check(noNul("Isi balasan")),
-    version: zQueryNumber.pipe(z.number({ message: "Versi wajib diisi" }).int("Versi harus bilangan bulat").min(1, "Versi minimal 1")),
+    body: z.string({ message: `${label} wajib diisi` }).trim()
+      .min(1, `${label} wajib diisi`)
+      .max(2000, `${label} maksimal 2000 karakter`)
+      .check(noControlCharactersMultiline(label)),
+    version: zQueryNumber.pipe(z.number().int("Versi harus bilangan bulat").min(1, "Versi minimal 1")),
     idempotency_key: z.guid({ message: "Kunci idempotensi harus berupa UUID" }),
   },
   { error: rejectUnknownField },
 );
+
+export const RequestTicketReplySchema = ticketTextRequest("Isi balasan");
 export type RequestTicketReplyDTO = z.input<typeof RequestTicketReplySchema>;
 
 const DeleteVersionSchema = z.number({ message: "Versi wajib diisi" }).int("Versi harus bilangan bulat").min(1, "Versi minimal 1");
@@ -34,8 +35,8 @@ export type RequestTicketAttachmentDeleteDTO = z.input<typeof RequestTicketAttac
 
 export const QueryTicketReplySchema = z.strictObject(
   {
-    page: zQueryNumber.pipe(z.number().int().min(1)).default(1),
-    take: zQueryNumber.pipe(z.number().int().min(1).max(100)).default(20),
+    page: queryPage.default(1),
+    take: queryTake(100).default(20),
   },
   { error: rejectUnknownKey },
 );

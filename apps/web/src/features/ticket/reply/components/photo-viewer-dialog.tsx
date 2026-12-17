@@ -18,7 +18,7 @@ export function PhotoViewerDialog({ name, url, failed, onRetry, onClose }: {
                 {broken ? (
                     <div className="space-y-2">
                         <p role="alert">Foto tidak dapat dimuat. Tautan mungkin sudah habis.</p>
-                        <Button type="button" variant="outline" onClick={() => { setImageState("loading"); onRetry(); }}>Coba lagi</Button>
+                        <Button type="button" variant="outline" onClick={() => { setImageState("loading"); onRetry(); }}>Coba Lagi</Button>
                     </div>
                 ) : (
                     <>

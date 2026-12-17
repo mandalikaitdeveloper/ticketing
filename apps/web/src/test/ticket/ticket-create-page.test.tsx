@@ -53,6 +53,40 @@ describe("Buat Tiket", () => {
         expect(screen.getByRole("textbox", { name: /Judul/ }).getAttribute("aria-describedby")).toContain(hint.id);
     });
 
+    // DS-F06: the page actions stay visible during scroll. jsdom has no layout, so the test pins the class contract.
+    it("keeps the action footer sticky at the bottom of the scroll area (DS-F06)", () => {
+        setup();
+        const footer = screen.getByRole("button", { name: "Buat Tiket" }).parentElement as HTMLElement;
+        const tokens = footer.className.split(/\s+/);
+        // The offsets equal the padding of the shell (p-4 md:p-6), so the footer sits flush at the bottom (QA r4).
+        for (const token of ["sticky", "-bottom-4", "md:-bottom-6", "bg-background"]) expect(tokens).toContain(token);
+        expect(tokens).not.toContain("bottom-0");
+    });
+
+    // R3-3, WAI-ARIA radio group: ArrowDown and ArrowRight move to the next radio AND select it; ArrowUp and ArrowLeft go back.
+    it.each(["ArrowDown", "ArrowRight"])("%s on Jenis Permintaan moves the focus and selects the next radio (R3-3)", async (key) => {
+        setup();
+        const radios = screen.getAllByRole("radio");
+        expect(radios.length).toBeGreaterThan(2);
+        fireEvent.click(radios[0]!);
+        expect(radios[0]!.getAttribute("aria-checked")).toBe("true");
+        radios[0]!.focus();
+        fireEvent.keyDown(radios[0]!, { key });
+        await waitFor(() => expect(radios[1]!.getAttribute("aria-checked")).toBe("true"));
+        expect(radios[0]!.getAttribute("aria-checked")).toBe("false");
+        expect(document.activeElement).toBe(radios[1]);
+    });
+
+    it.each(["ArrowUp", "ArrowLeft"])("%s on Jenis Permintaan moves back and selects the previous radio (R3-3)", async (key) => {
+        setup();
+        const radios = screen.getAllByRole("radio");
+        fireEvent.click(radios[1]!);
+        radios[1]!.focus();
+        fireEvent.keyDown(radios[1]!, { key });
+        await waitFor(() => expect(radios[0]!.getAttribute("aria-checked")).toBe("true"));
+        expect(document.activeElement).toBe(radios[0]);
+    });
+
     it("blocks discard only for non-blank text and clears the flag on exit", () => {
         const { store, unmount } = setup();
         const title = screen.getByRole("textbox", { name: /Judul/ });

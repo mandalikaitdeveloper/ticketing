@@ -101,6 +101,28 @@ describe("detail header actions for the worker (AC10, AC16, AC19, AC47)", () => 
         expect(screen.getByText("Prioritas turun pada")).toBeTruthy();
     });
 
+    it("keeps the title, the status, and the page actions visible during scroll with a sticky header (DS-F06)", async () => {
+        show({ status: "in_progress", assignee: sari, allowed_actions: ["resolve"] });
+        setup(worker);
+        const heading = await screen.findByRole("heading", { level: 1, name: "TKT-1087 VPN gudang" });
+        const header = heading.closest("header") as HTMLElement;
+        // Sticky from md up only: at 375 px the header is 216 px tall (27% of the screen). The offset equals the shell padding (md:p-6).
+        const tokens = header.className.split(/\s+/);
+        for (const token of ["md:sticky", "md:-top-6", "md:bg-background"]) expect(tokens).toContain(token);
+        expect(tokens).not.toContain("sticky");
+        expect(tokens).not.toContain("top-0");
+    });
+
+    it("keeps at most 5 facts in every key-fact group while it waits for the requester (DS-F03)", async () => {
+        show({ status: "waiting_requester", assignee: sari, allowed_actions: ["reply"], no_response_close_at: target, priority_drop_at: target });
+        setup(worker);
+        await screen.findByRole("heading", { level: 1, name: "TKT-1087 VPN gudang" });
+        for (const list of document.querySelectorAll("dl")) expect(list.querySelectorAll("dt").length).toBeLessThanOrEqual(5);
+        const deadlines = screen.getByRole("heading", { level: 2, name: "Batas Waktu" }).parentElement as HTMLElement;
+        expect(deadlines.textContent).toContain("Prioritas turun pada");
+        expect(deadlines.textContent).toContain("Tutup tanpa tanggapan mulai");
+    });
+
     it("enables 'Tutup Tanpa Tanggapan' when the flag is true and opens its dialog (S10 AC20)", async () => {
         show({ status: "waiting_requester", assignee: sari, allowed_actions: ["close_without_response"], no_response_close_open: true, no_response_close_at: target });
         setup(worker);

@@ -26,7 +26,7 @@ export function WorkConfirmDialog({ question, ticketTitle, description, confirmL
     const submitting = useRef(false);
     const [failed, setFailed] = useState(false);
 
-    async function confirm() {
+    async function handleConfirm() {
         if (submitting.current) return;
         submitting.current = true;
         setFailed(false);
@@ -58,7 +58,7 @@ export function WorkConfirmDialog({ question, ticketTitle, description, confirmL
                 {failed && <p role="alert" className="text-sm text-destructive">{failedText}</p>}
                 <DialogFooter>
                     <Button type="button" variant="outline" disabled={pending} onClick={onClose}>Batal</Button>
-                    <Button type="button" autoFocus disabled={pending} onClick={() => void confirm()}>{pending ? busyLabel : confirmLabel}</Button>
+                    <Button type="button" autoFocus disabled={pending} onClick={() => void handleConfirm()}>{pending ? busyLabel : confirmLabel}</Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

@@ -70,7 +70,7 @@ export function ListReportToolbar({
                                     <RefreshCw aria-hidden="true" className={cn("size-4", isFetching && "motion-safe:animate-spin")} />
                                 </Button>
                             </TooltipTrigger>
-                            <TooltipContent>Muat ulang {entityLabel.toLowerCase()}</TooltipContent>
+                            <TooltipContent>Muat Ulang {entityLabel.toLowerCase()}</TooltipContent>
                         </Tooltip>
                         {columnSettings}
                         <Popover>

@@ -1,4 +1,6 @@
+import { isRedirect } from "@tanstack/react-router";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { ApiClientError } from "@/lib/api";
 
 const requirePermissionMock = vi.fn();
 vi.mock("@/features/auth/require-permission", () => ({ requirePermission: (...args: unknown[]) => requirePermissionMock(...args) }));
@@ -41,5 +43,24 @@ describe("holiday route", () => {
         const query = vi.fn();
         options.loader({ context: { queryClient: { query } }, deps: { search: { year: 2027 } } });
         expect(query).toHaveBeenCalledWith({ queryKey: ["holiday", "list", { year: 2027 }], staleTime: "static" });
+    });
+
+    // R3-1: the API accepts the previous, the current, and the next two years. Another year in the URL (?year=1900,
+    // ?year=99999) is a bad param: open the current year like any other bad search value, not the error page.
+    test.each([1900, 99999])("the server refuses year %i: the loader redirects to the page without a year (R3-1)", async (year) => {
+        const query = vi.fn().mockRejectedValue(new ApiClientError(422, "Tahun tidak tersedia.", { code: "VALIDATION_ERROR" }));
+        const thrown = await Promise.resolve(options.loader({ context: { queryClient: { query } }, deps: { search: { year } } })).catch((error: unknown) => error);
+        expect(isRedirect(thrown)).toBe(true);
+        expect((thrown as { options: { to: string; search: unknown } }).options).toMatchObject({ to: "/holiday", search: {} });
+    });
+
+    test("another failure of the list still reaches the error page", async () => {
+        const query = vi.fn().mockRejectedValue(new ApiClientError(500, "x"));
+        await expect(Promise.resolve(options.loader({ context: { queryClient: { query } }, deps: { search: { year: 2027 } } }))).rejects.toBeInstanceOf(ApiClientError);
+    });
+
+    test("a refusal without a year in the URL is not turned into a redirect (no loop)", async () => {
+        const query = vi.fn().mockRejectedValue(new ApiClientError(422, "Tahun tidak tersedia."));
+        await expect(Promise.resolve(options.loader({ context: { queryClient: { query } }, deps: { search: {} } }))).rejects.toBeInstanceOf(ApiClientError);
     });
 });

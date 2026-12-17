@@ -121,6 +121,23 @@ describe("S2 ticket routes", () => {
         expect(service.detail).toHaveBeenCalledExactlyOnceWith(1087);
     });
 
+    // R3-2: the tab of /ticket/abc said "TKT-abc", a ticket that does not exist. A bad route param gets the not-found title.
+    it.each(["/ticket/abc", "/ticket/0", "/ticket/1e3"])("titles the tab of %s as not found, never TKT-<param> (R3-2)", async (path) => {
+        const router = setup(path, [K.ticketReadOwn]);
+        await router.load();
+        const titles = router.state.matches.flatMap((match) => (match.meta ?? []).flatMap((entry) => (entry && "title" in entry ? [String(entry.title)] : [])));
+        expect(titles.at(-1)).toBe("Ticketing — Halaman Tidak Ditemukan");
+        expect(titles.some((title) => title.includes("TKT-"))).toBe(false);
+    });
+
+    it("titles the tab of a good ticket number as TKT-<number>", async () => {
+        vi.mocked(service.detail).mockResolvedValue(makeTicket());
+        const router = setup("/ticket/1087", [K.ticketReadOwn]);
+        await router.load();
+        const titles = router.state.matches.flatMap((match) => (match.meta ?? []).flatMap((entry) => (entry && "title" in entry ? [String(entry.title)] : [])));
+        expect(titles.at(-1)).toBe("Ticketing — TKT-1087");
+    });
+
     it("passes the validated query to the list loader", async () => {
         const query = { search: "TKT-1087", status: "new" as const, page: 2, take: 20 };
         vi.mocked(service.list).mockResolvedValue({ items: [], total: 0, page: 2, take: 20, query });

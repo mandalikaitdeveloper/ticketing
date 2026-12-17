@@ -70,7 +70,7 @@ describe("department list", () => {
 
         expect(await screen.findByText("Departemen tidak dapat dimuat")).toBeTruthy();
         expect(screen.queryByText("Internal diagnostic")).toBeNull();
-        fireEvent.click(screen.getByRole("button", { name: "Coba lagi" }));
+        fireEvent.click(screen.getByRole("button", { name: "Coba Lagi" }));
         expect(await screen.findByText("gudang")).toBeTruthy();
     });
 

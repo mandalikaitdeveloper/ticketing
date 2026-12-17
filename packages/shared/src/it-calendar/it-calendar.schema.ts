@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TicketPriorityEnumSchema, TicketTypeEnumSchema } from "../enums.js";
+import { TicketPriorityEnumSchema, TicketTypeEnumSchema, zChoice } from "../enums.js";
 import { zCalendarDate, zQueryBool } from "../lib/boundary.js";
 import { rejectUnknownKey } from "../lib/list-query.js";
 
@@ -8,7 +8,7 @@ const rejectUnknownField = (issue: { code: string }): string | undefined =>
 
 // The label of a calendar entry. It has no Prisma enum: the service derives it from the ticket status.
 export const CALENDAR_LABEL = ["scheduled", "in_progress", "waiting_requester", "done"] as const;
-export const CalendarLabelEnumSchema = z.enum(CALENDAR_LABEL);
+export const CalendarLabelEnumSchema = zChoice(CALENDAR_LABEL, "Label");
 export type CalendarLabelEnumDTO = z.infer<typeof CalendarLabelEnumSchema>;
 export type CalendarLabelDTO = CalendarLabelEnumDTO;
 

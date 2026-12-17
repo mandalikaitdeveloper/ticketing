@@ -6,7 +6,7 @@ import { requirePermission } from "@/features/auth/require-permission";
 import { TicketDetailPage } from "@/features/ticket/components/ticket-detail-page";
 import { ticketQueries } from "@/features/ticket/ticket.queries";
 import { isAuthError } from "@/lib/list-page";
-import { pageHead } from "@/lib/page-head";
+import { NOT_FOUND_TITLE, pageHead } from "@/lib/page-head";
 import { paramsOrNotFound, searchOrDefaults } from "@/lib/route-input";
 import { PERMISSIONS } from "@/shared/permissions";
 
@@ -14,7 +14,9 @@ const DetailSearchSchema = QueryTicketChangeSchema.pick({ page: true })
     .extend({ reply_page: QueryTicketReplySchema.shape.page });
 
 export const Route = createFileRoute("/(application)/ticket/$number")({
-    head: ({ params, match }) => pageHead(`TKT-${params.number}`, match.context),
+    // A bad number (`abc`, `0`, `1e3`) shows the not-found state, so the tab must not name a ticket that does not exist (R3-2).
+    head: ({ params, match }) => pageHead(
+        ParamTicketSchema.safeParse(params).success ? `TKT-${params.number}` : NOT_FOUND_TITLE, match.context),
     beforeLoad: ({ context }) => requirePermission(context.store, [
         PERMISSIONS.ticketing.ticketReadOwn, PERMISSIONS.ticketing.ticketReadAssigned, PERMISSIONS.ticketing.ticketReadAll,
     ]),

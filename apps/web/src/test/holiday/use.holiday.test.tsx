@@ -95,4 +95,12 @@ describe("useActionHoliday", () => {
         expect(invalidate).toHaveBeenCalledWith(LIST_KEY);
         expect(setAtomMock).toHaveBeenCalledWith({ message: "Hari libur tidak ditemukan. Daftar dimuat ulang." });
     });
+
+    test("another remove error shows a fixed message with the next step, never the API text (DS-W03)", async () => {
+        removeMock.mockRejectedValue(new ApiClientError(500, "INTERNAL_SERVER_ERROR: prisma P2003", { code: "INTERNAL_SERVER_ERROR" }));
+        const { wrapper } = setup();
+        const { result } = renderHook(() => useActionHoliday(), { wrapper });
+        await act(async () => { await result.current.remove.mutateAsync("2026-12-25").catch(() => undefined); });
+        expect(setAtomMock).toHaveBeenCalledWith({ message: "Hari libur tidak dapat dihapus. Coba lagi." });
+    });
 });

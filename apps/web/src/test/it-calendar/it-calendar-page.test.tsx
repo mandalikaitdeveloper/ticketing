@@ -146,11 +146,11 @@ describe("ItCalendarPage", () => {
     test("AC37: an empty answer shows the empty text, with Atur Ulang only under a filter", () => {
         arrange({ data: { entries: [] } });
         const { unmount } = render(<ItCalendarPage />);
-        expect(screen.getByText("Belum ada pekerjaan IT pada periode ini.")).toBeTruthy();
+        expect(screen.getByText("Belum ada pekerjaan IT")).toBeTruthy();
         unmount();
         arrange({ data: { entries: [] }, hasFilter: true });
         render(<ItCalendarPage />);
-        expect(screen.getByText("Tidak ada pekerjaan yang cocok dengan filter.")).toBeTruthy();
+        expect(screen.getByText("Pekerjaan tidak ditemukan")).toBeTruthy();
     });
 
     test("AC38: a failed read shows the error Alert and Coba Lagi reads again", () => {

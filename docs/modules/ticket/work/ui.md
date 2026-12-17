@@ -59,13 +59,13 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 
 ### Antrean Saya `/ticket/worklist`
 
-Floorplan: worklist with three view tabs (DS-F02). Task: the assignee picks the next ticket and works on it, many times a day. The list has no primary action: nobody creates a ticket here. The list is paged (user Q3).
+Floorplan: worklist with three view tabs (DS-F02). **Known deviation from DS-F02:** the screen has a filter row (search, Status, Prioritas) and its tabs show no counts, because the user asked for these filters (README BR2, Q3, D3). `docs/DESIGN.md` → Known Deviations lists it. Task: the assignee picks the next ticket and works on it, many times a day. The list has no primary action: nobody creates a ticket here. The list is paged (user Q3).
 
 ```wireframe
 Sidebar @sidebar | Antrean Saya @primary
 Aktif | Perlu Ditutup | Riwayat
 Cari tiket | Status | Prioritas | Atur Ulang @muted
-Tiket (n) | Muat ulang @muted
+Tiket (n) | Muat Ulang @muted
 Table @table
 < 1 2 3 > @muted
 ```
@@ -292,9 +292,9 @@ Success toasts: "Tiket TKT-<number> mulai diproses", "Pertanyaan terkirim", "Tik
 
 | Screen | Loading | Empty | Error | No permission |
 |---|---|---|---|---|
-| Antrean Saya, "Aktif", no filter | `TableSkeleton` in the table region only | headline "Tidak ada tiket aktif"; text "Tiket yang ditugaskan kepada Anda muncul di sini." | headline "Antrean tidak dapat dimuat"; action "Coba lagi" | the standard 403 page; the menu hides the entry |
-| Antrean Saya, "Perlu Ditutup", no filter | the same | headline "Tidak ada tiket yang perlu ditutup" | the same | the same |
-| Antrean Saya, "Riwayat", no filter | the same | headline "Belum ada riwayat" | the same | the same |
+| Antrean Saya, "Aktif", no filter | `TableSkeleton` in the table region only | headline "Tidak ada tiket aktif"; text "Tiket yang ditugaskan kepada Anda muncul di sini." | headline "Antrean tidak dapat dimuat"; action "Coba Lagi" | the standard 403 page; the menu hides the entry |
+| Antrean Saya, "Perlu Ditutup", no filter | the same | headline "Tidak ada tiket yang perlu ditutup"; text "Tiket yang sudah selesai dan siap ditutup muncul di sini." | the same | the same |
+| Antrean Saya, "Riwayat", no filter | the same | headline "Belum ada riwayat"; text "Tiket yang sudah Anda tutup muncul di sini." | the same | the same |
 | Antrean Saya, search or filter finds nothing | – | headline "Tiket tidak ditemukan"; text "Ubah pencarian atau filter." | – | – |
 | ticket detail (IT Staff), number missing or not assigned | – | headline "Tiket tidak ditemukan"; text "Periksa nomor tiket atau kembali ke Antrean Saya."; action "Antrean Saya" | – | – |
 | start, request info, resolve, still broken, close | the button shows its busy text | – | field message or toast (see Forms) | – |

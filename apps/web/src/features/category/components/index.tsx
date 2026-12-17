@@ -81,13 +81,13 @@ export function CategoryPage() {
                             {limitReached && <span className="ml-3 text-xs font-normal text-muted-foreground">Batas {data?.limit} kategori tercapai.</span>}
                         </h2>
                         <Button variant="ghost" size="xs" className="text-muted-foreground" disabled={isFetching} onClick={() => void refetch()}>
-                            <RefreshCw aria-hidden="true" className="size-3.5" /> Muat ulang
+                            <RefreshCw aria-hidden="true" className="size-3.5" /> Muat Ulang
                         </Button>
                     </div>
                     {isError ? (
                         <div role="alert" className="flex flex-col items-center gap-2 py-10 text-center">
                             <p className="text-sm font-semibold text-foreground">Kategori tidak dapat dimuat</p>
-                            <Button variant="outline" size="sm" onClick={() => void refetch()}>Coba lagi</Button>
+                            <Button variant="outline" size="sm" onClick={() => void refetch()}>Coba Lagi</Button>
                         </div>
                     ) : isLoading ? (
                         <TableSkeleton />
@@ -96,6 +96,11 @@ export function CategoryPage() {
                             <Tags aria-hidden="true" className="size-8 text-muted-foreground" />
                             <p className="text-sm font-semibold text-foreground">{CATEGORY_EMPTY_TEXT[table.status].headline}</p>
                             <p className="text-xs text-muted-foreground">{CATEGORY_EMPTY_TEXT[table.status].text}</p>
+                            {table.status === "all" && !limitReached && (
+                                <Can perm={PERMISSIONS.ticketing.categoryManage}>
+                                    <Button variant="secondary" size="sm" onClick={() => setAddOpen(true)}>Tambah Kategori</Button>
+                                </Can>
+                            )}
                         </div>
                     ) : (
                         <DataTable

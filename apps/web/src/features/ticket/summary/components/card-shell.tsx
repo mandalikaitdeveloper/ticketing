@@ -27,7 +27,7 @@ export function CardShell<T extends { generated_at: Date }>({
 }) {
     const { data } = query;
     return (
-        <section aria-label={label} className={cn("flex flex-col gap-3 rounded-xl border bg-card p-4", className)}>
+        <section aria-label={label} className={cn("flex flex-col gap-3 rounded-lg border bg-card p-4", className)}>
             {data !== undefined ? (
                 <>
                     {children(data)}

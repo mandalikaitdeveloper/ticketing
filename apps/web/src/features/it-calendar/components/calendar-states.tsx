@@ -15,7 +15,8 @@ export function CalendarSkeleton() {
 export function CalendarEmpty({ hasFilter, onReset }: { hasFilter: boolean; onReset: () => void }) {
     return (
         <div className="flex flex-col items-center gap-3 rounded-md border bg-card p-6 text-center text-sm text-muted-foreground">
-            <p>{hasFilter ? "Tidak ada pekerjaan yang cocok dengan filter." : "Belum ada pekerjaan IT pada periode ini."}</p>
+            <p className="font-semibold text-foreground">{hasFilter ? "Pekerjaan tidak ditemukan" : "Belum ada pekerjaan IT"}</p>
+            <p>{hasFilter ? "Ubah atau atur ulang filter." : "Tiket yang dijadwalkan pada periode ini muncul di sini."}</p>
             {hasFilter ? (
                 <Button type="button" variant="outline" size="sm" onClick={onReset}>
                     Atur Ulang

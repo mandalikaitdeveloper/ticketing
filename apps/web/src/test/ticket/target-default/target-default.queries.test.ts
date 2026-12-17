@@ -17,7 +17,7 @@ describe("target default query options", () => {
         const response = { high_hours: 4, medium_hours: 8, low_hours: 24 };
         vi.mocked(service.read).mockResolvedValueOnce(response);
 
-        const data = await new QueryClient().fetchQuery(targetDefaultQueries.detail());
+        const data = await new QueryClient().query(targetDefaultQueries.detail());
 
         expect(data).toBe(response);
         expect(service.read).toHaveBeenCalledOnce();

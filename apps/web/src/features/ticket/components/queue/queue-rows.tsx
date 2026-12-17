@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useTooltipFocusReturn } from "@/components/ui/use-tooltip-focus-return";
 import { DataTable } from "@/components/ui/table/data";
 import { DataTablePagination } from "@/components/ui/table/data-table-pagination";
 import type { DataTableColumnDef } from "@/components/ui/table/table-features";
@@ -31,6 +33,7 @@ const actions = [
 function RowActions({ row, onAction }: { row: Row; onAction: OpenAction }) {
     const trigger = useRef<HTMLButtonElement>(null);
     const routedToDialog = useRef(false);
+    const tip = useTooltipFocusReturn();
     const { has } = usePermissions();
     const allowed = actions.filter(({ action, perm }) => row.allowed_actions.includes(action) && has(perm));
     // The queue adds the two closes after the S5 actions. "Mulai Proses" belongs to the worker, not to this queue (D4).
@@ -40,12 +43,18 @@ function RowActions({ row, onAction }: { row: Row; onAction: OpenAction }) {
     return (
         <>
             <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                    <Button ref={trigger} type="button" aria-label={`Pilih aksi ${ticketNumber(row.number)}`} variant="ghost" size="icon">
-                        <Ellipsis aria-hidden="true" />
-                    </Button>
-                </DropdownMenuTrigger>
+                <Tooltip {...tip.tooltipProps}>
+                    <TooltipTrigger asChild>
+                        <DropdownMenuTrigger asChild>
+                            <Button ref={trigger} type="button" aria-label={`Pilih aksi ${ticketNumber(row.number)}`} variant="ghost" size="icon" {...tip.triggerProps}>
+                                <Ellipsis aria-hidden="true" />
+                            </Button>
+                        </DropdownMenuTrigger>
+                    </TooltipTrigger>
+                    <TooltipContent>{`Pilih aksi ${ticketNumber(row.number)}`}</TooltipContent>
+                </Tooltip>
                 <DropdownMenuContent align="end" onCloseAutoFocus={(event) => {
+                    tip.markFocusReturn();
                     if (routedToDialog.current) event.preventDefault();
                     routedToDialog.current = false;
                 }}>

@@ -1,9 +1,7 @@
 import { z } from "zod";
 import { zCalendarDate, zQueryNumber } from "../lib/boundary.js";
+import { rejectUnknownField } from "../lib/list-query.js";
 import { noControlCharacters } from "../lib/text.js";
-
-const rejectUnknownField = (issue: { code: string }): string | undefined =>
-  issue.code === "unrecognized_keys" ? "Field tidak dikenal" : undefined;
 
 // One add holds at most 14 dates (BR3). A name holds 1 to 100 characters after trim (BR5). The database CHECK holidays_name_not_blank backs the name.
 export const HOLIDAY_RANGE_MAX_DATES = 14;

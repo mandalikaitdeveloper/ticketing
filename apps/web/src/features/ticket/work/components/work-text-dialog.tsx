@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import type { UseMutationResult } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
+import type { z } from "zod";
 import type { RequestTicketReplyDTO } from "@ticketing/shared/ticket/reply/reply.schema";
 import type { ResponseTicketWorkResultDTO } from "@ticketing/shared/ticket/work/work.schema";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -15,7 +16,6 @@ import { uploadError } from "../../reply/attachment-files";
 import { isReplyKeyConflict, useTicketUploadKey } from "../../reply/use.reply";
 import { TicketAttachmentsField } from "../../reply/components/ticket-attachments-field";
 import { ticketNumber } from "../../ticket.labels";
-import { TextActionFieldsSchema } from "../work-form.schema";
 
 export type WorkTextMutation = UseMutationResult<
     ResponseTicketWorkResultDTO, ApiClientError, { body: RequestTicketReplyDTO; files: readonly File[] }
@@ -25,11 +25,13 @@ export type WorkTextMutation = UseMutationResult<
  * The dialog of the three text actions (request info, resolve, still broken): one text, up to 3 files, one key per open.
  * The key comes from the typed text and the files only, so a retry sends the same key and a changed text a new one (FS10, L035).
  */
-export function WorkTextDialog({ ticket, title, label, description, hint, submitLabel, busyLabel, mutation, onClose, onCloseAutoFocus, onMissing }:
+export function WorkTextDialog({ ticket, title, label, fieldsSchema, description, hint, submitLabel, busyLabel, mutation, onClose, onCloseAutoFocus, onMissing }:
     AssignmentDialogProps & {
         ticket: { number: number; version: number };
         title: string;
         label: string;
+        /** The schema of this action: its messages name its own field, not the reply label. */
+        fieldsSchema: z.ZodType<{ body: string }, { body: string }>;
         description: string;
         hint?: string;
         submitLabel: string;
@@ -40,7 +42,7 @@ export function WorkTextDialog({ ticket, title, label, description, hint, submit
     const submitting = useRef(false);
     const [files, setFiles] = useState<File[]>([]);
     const [fileIssue, setFileIssue] = useState<string>();
-    const form = useForm<{ body: string }>({ resolver: zodResolver(TextActionFieldsSchema), defaultValues: { body: "" } });
+    const form = useForm<{ body: string }>({ resolver: zodResolver(fieldsSchema), defaultValues: { body: "" } });
     const busy = form.formState.isSubmitting || mutation.isPending;
 
     async function submit({ body }: { body: string }) {

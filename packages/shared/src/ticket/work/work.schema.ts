@@ -1,12 +1,9 @@
 import { z } from "zod";
-import { TicketPriorityEnumSchema, TicketStatusEnumSchema } from "../../enums.js";
-import { zDate, zQueryNumber } from "../../lib/boundary.js";
-import { rejectUnknownKey } from "../../lib/list-query.js";
-import { RequestTicketReplySchema } from "../reply/reply.schema.js";
+import { TicketPriorityEnumSchema, TicketStatusEnumSchema, zChoice } from "../../enums.js";
+import { zDate } from "../../lib/boundary.js";
+import { queryPage, querySearch, queryTake, rejectUnknownField, rejectUnknownKey } from "../../lib/list-query.js";
+import { ticketTextRequest } from "../reply/reply.schema.js";
 import { ResponseTicketSchema, TICKET_WORKLIST_TABS, TicketActionEnumSchema, ticketReason, TicketTargetMarkEnumSchema } from "../ticket.schema.js";
-
-const rejectUnknownField = (issue: { code: string }): string | undefined =>
-  issue.code === "unrecognized_keys" ? "Field tidak dikenal" : undefined;
 
 const VersionSchema = z.number({ message: "Versi wajib diisi" }).int("Versi harus bilangan bulat").min(1, "Versi minimal 1");
 
@@ -21,14 +18,15 @@ export type RequestTicketCloseDTO = z.input<typeof RequestTicketCloseSchema>;
 export const RequestTicketCloseNoResponseSchema = z.strictObject({ reason: ticketReason("Alasan"), version: VersionSchema }, { error: rejectUnknownField });
 export type RequestTicketCloseNoResponseDTO = z.input<typeof RequestTicketCloseNoResponseSchema>;
 
-// The three text actions reuse the S3 reply schema, so the limits live in one place (api.md → Request and answer shapes).
-export const RequestTicketRequestInfoSchema = RequestTicketReplySchema;
+// The three text actions reuse the S3 reply shape, so the limits live in one place (api.md → Request and answer shapes).
+// Each one names the field of its dialog in the messages: Pertanyaan, Solusi, Penjelasan (ui.md).
+export const RequestTicketRequestInfoSchema = ticketTextRequest("Pertanyaan");
 export type RequestTicketRequestInfoDTO = z.input<typeof RequestTicketRequestInfoSchema>;
 
-export const RequestTicketResolveSchema = RequestTicketReplySchema;
+export const RequestTicketResolveSchema = ticketTextRequest("Solusi");
 export type RequestTicketResolveDTO = z.input<typeof RequestTicketResolveSchema>;
 
-export const RequestTicketReopenSchema = RequestTicketReplySchema;
+export const RequestTicketReopenSchema = ticketTextRequest("Penjelasan");
 export type RequestTicketReopenDTO = z.input<typeof RequestTicketReopenSchema>;
 
 // The statuses each tab may filter by (BR1, BR2). The tab `to_close` takes no status: its rows are `resolved` by definition.
@@ -40,12 +38,12 @@ const TAB_STATUSES: Record<(typeof TICKET_WORKLIST_TABS)[number], readonly strin
 
 export const QueryTicketWorklistSchema = z.strictObject(
   {
-    tab: z.enum(TICKET_WORKLIST_TABS).default("active"),
-    search: z.string().trim().max(100, "Pencarian maksimal 100 karakter").optional(),
+    tab: zChoice(TICKET_WORKLIST_TABS, "Tab").default("active"),
+    search: querySearch.optional(),
     status: TicketStatusEnumSchema.optional(),
     priority: TicketPriorityEnumSchema.optional(),
-    page: zQueryNumber.pipe(z.number().int().min(1)).default(1),
-    take: zQueryNumber.pipe(z.number().int().min(1).max(100)).default(20),
+    page: queryPage.default(1),
+    take: queryTake(100).default(20),
   },
   { error: rejectUnknownKey },
 ).superRefine((query, ctx) => {

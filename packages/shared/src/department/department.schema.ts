@@ -1,9 +1,9 @@
 import { z } from "zod";
-import { zDate, zQueryNumber } from "../lib/boundary.js";
-import { rejectUnknownKey } from "../lib/list-query.js";
-import { noNul } from "../lib/text.js";
+import { zDate } from "../lib/boundary.js";
+import { queryPage, querySearch, queryTake, rejectUnknownField, rejectUnknownKey } from "../lib/list-query.js";
+import { noControlCharacters } from "../lib/text.js";
 
-const SlugSchema = z.string().trim().min(1, "Slug wajib diisi").max(100, "Slug maksimal 100 karakter").check(noNul("Slug"));
+const SlugSchema = z.string({ message: "Slug wajib diisi" }).trim().min(1, "Slug wajib diisi").max(100, "Slug maksimal 100 karakter").check(noControlCharacters("Slug"));
 
 // The body names the display name only. A role, a key list, a division, or a slug is a 422 (AB1).
 export const RequestDepartmentSchema = z.strictObject(
@@ -11,9 +11,9 @@ export const RequestDepartmentSchema = z.strictObject(
     display_name: z.string({ message: "Nama tampilan wajib diisi" }).trim()
       .min(1, "Nama tampilan wajib diisi")
       .max(200, "Nama tampilan maksimal 200 karakter")
-      .check(noNul("Nama tampilan")),
+      .check(noControlCharacters("Nama tampilan")),
   },
-  { error: (issue) => (issue.code === "unrecognized_keys" ? "Field tidak dikenal" : undefined) },
+  { error: rejectUnknownField },
 );
 export type RequestDepartmentDTO = z.input<typeof RequestDepartmentSchema>;
 
@@ -22,9 +22,9 @@ export type ParamDepartmentDTO = z.infer<typeof ParamDepartmentSchema>;
 
 export const QueryDepartmentSchema = z.strictObject(
   {
-    search: z.string().trim().max(100, "Pencarian maksimal 100 karakter").optional(),
-    page: zQueryNumber.pipe(z.number().int().min(1)).default(1),
-    take: zQueryNumber.pipe(z.number().int().min(1).max(100)).default(20),
+    search: querySearch.optional(),
+    page: queryPage.default(1),
+    take: queryTake(100).default(20),
   },
   { error: rejectUnknownKey },
 );

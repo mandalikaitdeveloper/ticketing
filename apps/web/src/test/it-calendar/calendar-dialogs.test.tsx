@@ -190,14 +190,16 @@ describe("CalendarDayDialog", () => {
 describe("calendar states", () => {
     test("AC37: the empty text without a filter has no reset action", () => {
         render(<CalendarEmpty hasFilter={false} onReset={vi.fn()} />);
-        expect(screen.getByText("Belum ada pekerjaan IT pada periode ini.")).toBeTruthy();
+        expect(screen.getByText("Belum ada pekerjaan IT")).toBeTruthy();
+        expect(screen.getByText("Tiket yang dijadwalkan pada periode ini muncul di sini.")).toBeTruthy();
         expect(screen.queryByRole("button", { name: "Atur Ulang" })).toBeNull();
     });
 
     test("AC37: the empty text with a filter offers Atur Ulang", () => {
         const onReset = vi.fn();
         render(<CalendarEmpty hasFilter onReset={onReset} />);
-        expect(screen.getByText("Tidak ada pekerjaan yang cocok dengan filter.")).toBeTruthy();
+        expect(screen.getByText("Pekerjaan tidak ditemukan")).toBeTruthy();
+        expect(screen.getByText("Ubah atau atur ulang filter.")).toBeTruthy();
         fireEvent.click(screen.getByRole("button", { name: "Atur Ulang" }));
         expect(onReset).toHaveBeenCalled();
     });

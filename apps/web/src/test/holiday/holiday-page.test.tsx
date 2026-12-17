@@ -101,7 +101,7 @@ describe("HolidayPage list", () => {
         mocks.useHolidays.mockReturnValue({ ...listOf(), data: undefined, isError: true });
         renderPage();
         expect(screen.getByText("Hari libur tidak dapat dimuat")).toBeTruthy();
-        expect(screen.getByRole("button", { name: "Coba lagi" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Coba Lagi" })).toBeTruthy();
     });
 
     test("a reader without the manage key sees no action", async () => {
