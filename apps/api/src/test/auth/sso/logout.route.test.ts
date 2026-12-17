@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import app from "../../../app.js";
 import prisma from "../../../config/prisma.js";
+import { fileStart } from "../../helpers/scope.js";
+const FILE_START = fileStart();
 import { env } from "../../../config/env.js";
 import { redisClient } from "../../../config/redis.js";
 import { ResponseLogoutSchema } from "../../../modules/auth/auth.schema.js";
@@ -11,8 +13,8 @@ import type { FakeProvider } from "./fake-provider.js";
 let provider: FakeProvider;
 
 beforeEach(async () => {
-    await prisma.ssoSession.deleteMany();
-    await prisma.loggingActivity.deleteMany();
+    await prisma.ssoSession.deleteMany({ where: { started_at: { gte: FILE_START } } });
+    await prisma.loggingActivity.deleteMany({ where: { created_at: { gte: FILE_START } } });
     await redisClient.flushdb();
     provider = await useFakeProvider();
 });

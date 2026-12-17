@@ -116,6 +116,17 @@ describe("POST /api/app/activity-logs/clean", () => {
 });
 
 describe("GET /api/app/activity-logs/clean/:jobId", () => {
+  test("401 without token, and the queue is not read", async () => {
+    getJobMock.mockClear();
+    expect((await app.request("/api/app/activity-logs/clean/known-job")).status).toBe(401);
+    expect(getJobMock).not.toHaveBeenCalled();
+  });
+  test("403 for a token without ticketing:activity-log:clean, and the queue is not read", async () => {
+    getJobMock.mockClear();
+    expect((await app.request("/api/app/activity-logs/clean/known-job", { headers: auth(noPermToken) })).status).toBe(403);
+    expect((await app.request("/api/app/activity-logs/clean/known-job", { headers: auth(readOnlyToken) })).status).toBe(403);
+    expect(getJobMock).not.toHaveBeenCalled();
+  });
   test("404 for unknown job", async () => {
     const res = await app.request("/api/app/activity-logs/clean/missing", { headers: auth(superToken) });
     expect(res.status).toBe(404);

@@ -74,4 +74,5 @@ const shutdown = async () => {
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
 
-initialize();
+// Not awaited: top-level startup continues while the checks run. `initialize` catches its own errors and exits the process.
+void initialize();

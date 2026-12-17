@@ -3,7 +3,7 @@ import { logger } from './lib/logger.js';
 import { QUEUES } from './config/queue.js';
 import { redisClient } from './config/redis.js';
 import { bootstrapActivityLogCleanup, createActivityLogWorker } from './queues/activity-log.processor.js';
-import { ACTIVITY_LOG_QUEUE, releaseCleanLock } from './queues/activity-log.queue.js';
+import { ACTIVITY_LOG_QUEUE, isFinalAttempt, releaseCleanLock } from './queues/activity-log.queue.js';
 import { createSessionCleanupWorker } from './modules/auth/cleanup/cleanup.worker.js';
 import { bootstrapSessionCleanup } from './modules/auth/cleanup/cleanup.queue.js';
 import { bootstrapTicketAttachmentCleanup } from './modules/application/ticket/attachment-cleanup/attachment-cleanup.queue.js';
@@ -40,12 +40,21 @@ function attachWorkerLogging(name: string, worker: Worker) {
 }
 
 const activityLogWorker = createActivityLogWorker();
-activityLogWorker.on('completed', async (job) => {
-  if (job.name === 'clean' && job.id) await releaseCleanLock(job.id);
-});
-activityLogWorker.on('failed', async (job) => {
-  if (job?.name === 'clean' && job.id) await releaseCleanLock(job.id);
-});
+// An async listener has no caller to catch its rejection, so a Redis failure is logged here.
+const releaseCleanLockSafely = async (job: { name: string; id?: string } | undefined): Promise<void> => {
+  if (job?.name !== 'clean' || !job.id) return;
+  try {
+    await releaseCleanLock(job.id);
+  } catch (error) {
+    logger.error('Activity log clean lock release failed', {
+      jobId: job.id,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+};
+activityLogWorker.on('completed', releaseCleanLockSafely);
+// A failed attempt that BullMQ will retry keeps the lock; only the last failure releases it.
+activityLogWorker.on('failed', (job) => (job && !isFinalAttempt(job) ? Promise.resolve() : releaseCleanLockSafely(job)));
 attachWorkerLogging(ACTIVITY_LOG_QUEUE, activityLogWorker);
 
 attachWorkerLogging(QUEUES.SESSION_CLEANUP, createSessionCleanupWorker());

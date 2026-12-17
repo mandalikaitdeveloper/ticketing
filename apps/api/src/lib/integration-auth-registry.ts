@@ -3,10 +3,10 @@ import { IntegrationClientStatusEnumSchema } from "@ticketing/shared/enums";
 import { redisClient } from "../config/redis.js";
 import { logger } from "./logger.js";
 
-// Generation counter global (spec §6.2): naik setelah setiap mutasi otorisasi; tanpa TTL.
+// Global generation counter (spec §6.2): it rises after every authorization change and has no TTL.
 export const INTEGRATION_AUTH_GEN_KEY = "integration:auth-gen";
 export const INTEGRATION_REGISTRY_TTL_SEC = 60;
-// Penanda "sudah dibangun" agar registry kosong tetap dianggap ada (key palsu tidak memicu rebuild/DB).
+// "Already built" marker: an empty registry still counts as present, so a fake key does not trigger a rebuild or a DB read.
 const BUILT_FIELD = "__built";
 
 export const IntegrationKeyEntrySchema = z.object({
@@ -56,8 +56,8 @@ export async function lookupIntegrationRegistry(hash: string): Promise<Integrati
     }
 }
 
-// Ditulis di bawah generasi yang dibaca SEBELUM query DB. Penulis terlambat menulis ke generasi lama
-// yang tidak dibaca lagi setelah admin INCR (race revoke, F2).
+// Written under the generation that was read BEFORE the DB query. A late writer writes to an old generation,
+// which nobody reads after the admin INCR (revoke race, F2).
 export async function writeIntegrationRegistry(
     gen: number,
     entries: ReadonlyArray<readonly [string, IntegrationKeyEntry]>,
@@ -72,7 +72,7 @@ export async function writeIntegrationRegistry(
     }
 }
 
-// Dipanggil SETELAH commit DB. Bila gagal, status basi dibatasi TTL registry 60 s.
+// Call AFTER the DB commit. If the bump fails, the registry TTL of 60 s limits how long the old state lives.
 export async function bumpIntegrationAuthGeneration(): Promise<void> {
     try {
         await redisClient.incr(INTEGRATION_AUTH_GEN_KEY);

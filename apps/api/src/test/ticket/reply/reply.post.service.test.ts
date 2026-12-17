@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { Client } from "pg";
 import { env } from "../../../config/env.js";
 import prisma from "../../../config/prisma.js";
+import { fileStart } from "../../helpers/scope.js";
+const FILE_START = fileStart();
 import { fileHashPart } from "../../../lib/idempotency.js";
 import { logger } from "../../../lib/logger.js";
 import { postReply as postReplyWith, type ReplySession } from "../../../modules/application/ticket/reply/reply.service.js";
@@ -37,7 +39,7 @@ beforeEach(async () => {
 });
 afterEach(async () => {
     fake.restore();
-    await prisma.storageCleanup.deleteMany();
+    await prisma.storageCleanup.deleteMany({ where: { created_at: { gte: FILE_START } } });
     await cleanupTickets(PREFIX);
 });
 

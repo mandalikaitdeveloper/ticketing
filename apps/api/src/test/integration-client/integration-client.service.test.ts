@@ -78,6 +78,20 @@ describe("integration-client.service", () => {
         expect(await authGen()).toBe(start + 2);
     });
 
+    test("setStatus on an unknown client is 404 and does not bump the auth generation (A11)", async () => {
+        const start = await authGen();
+        await expect(service.setStatus("it_missing", "SUSPENDED", ACTOR)).rejects.toMatchObject({ statusCode: 404 });
+        expect(await authGen()).toBe(start);
+    });
+
+    test("clients with the same name are listed by code, so pages do not overlap (A10)", async () => {
+        for (const code of ["it_tie_c", "it_tie_a", "it_tie_b"]) await service.create({ ...base, name: "Tie client", code }, ACTOR);
+        const all = await service.list({ search: "it_tie" });
+        expect(all.items.map((c) => c.code)).toEqual(["it_tie_a", "it_tie_b", "it_tie_c"]);
+        const second = await service.list({ search: "it_tie", page: 2, take: 2 });
+        expect(second.items.map((c) => c.code)).toEqual(["it_tie_c"]);
+    });
+
     test("scopes stored in the DB are filtered from responses: the registry is empty", async () => {
         await createIntegrationClientWithKey({ code: "stale", scopes: ["integration:catalog:read", "integration:legacy:write"] });
         const detail = await service.detail("it_stale");

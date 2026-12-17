@@ -131,6 +131,11 @@ async function decodeRefresh(rawToken: string): Promise<RefreshClaims> {
     }
 }
 
+/**
+ * Rotates a refresh token and issues new tokens.
+ * @throws UnauthorizedError (401) when the token is missing, invalid, unknown, or past its own expiry.
+ * @throws UnauthorizedError (401) when the session ended, expired, or ended by reuse of a rotated token.
+ */
 export async function refresh(rawToken: string | undefined, device: DeviceMeta) {
     if (!rawToken) throw new UnauthorizedError("Refresh token required");
     const claims = await decodeRefresh(rawToken);

@@ -1,4 +1,6 @@
 import prisma from "../../../config/prisma.js";
+import { fileStart } from "../../helpers/scope.js";
+const FIXTURE_START = fileStart();
 import { PERMISSIONS } from "../../../lib/permissions.js";
 import { createSessionToken } from "../../helpers/session.js";
 import { createPerson, presetKeys, type TestPerson } from "../ticket.fixture.js";
@@ -44,7 +46,8 @@ export async function createRouteWorld(prefix: string): Promise<RouteWorld> {
 /** Delete the tickets of a prefix and what restricts them, but keep the persons and the sessions. */
 export async function clearTickets(prefix: string): Promise<void> {
     const ofPrefix = { ticket: { requester: { sub: { startsWith: prefix } } } };
-    await prisma.storageCleanup.deleteMany();
+    // The module is evaluated once per run, so this bound is the first use of the fixture. `storage_cleanup` has no owner column.
+    await prisma.storageCleanup.deleteMany({ where: { created_at: { gte: FIXTURE_START } } });
     await prisma.loggingActivity.deleteMany({ where: { email: { startsWith: prefix } } });
     await prisma.ticketAttachmentLink.deleteMany({ where: { attachment: ofPrefix } });
     await prisma.ticketAttachment.deleteMany({ where: ofPrefix });

@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import prisma from "../../../config/prisma.js";
+import { fileStart } from "../../helpers/scope.js";
+const FILE_START = fileStart();
 import { addWorkingDays } from "../../../lib/working-time.js";
 import { ResponseTicketWorkResultSchema } from "../../../modules/application/ticket/work/work.schema.js";
 import {
@@ -43,7 +45,7 @@ beforeEach(async () => {
 afterEach(async () => {
     fake.restore();
     await prisma.holiday.deleteMany({ where: { name: { startsWith: PREFIX } } });
-    await prisma.storageCleanup.deleteMany();
+    await prisma.storageCleanup.deleteMany({ where: { created_at: { gte: FILE_START } } });
     await cleanupTickets(PREFIX);
     await prisma.notification.deleteMany({ where: { ticket_number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
     await prisma.ticket.deleteMany({ where: { number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });

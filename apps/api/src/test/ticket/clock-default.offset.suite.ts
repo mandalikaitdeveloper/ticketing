@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { PRESET_IT_ADMIN, PRESET_IT_STAFF, PRESET_REQUESTER } from "@ticketing/shared/rbac/permission-presets";
 import app from "../../app.js";
 import prisma from "../../config/prisma.js";
+import { fileStart } from "../helpers/scope.js";
+const FILE_START = fileStart();
 import { addCalendarDays } from "../../lib/calendar-date.js";
 import { jakartaToday } from "../../lib/working-time.js";
 import { addHolidays } from "../../modules/application/holiday/holiday.service.js";
@@ -475,7 +477,7 @@ suite("every history writer site stamps its row with the business clock (Q2, AC3
     });
     afterEach(async () => {
         fake.restore();
-        await prisma.storageCleanup.deleteMany();
+        await prisma.storageCleanup.deleteMany({ where: { created_at: { gte: FILE_START } } });
     });
 
     let next = 40;
