@@ -20,7 +20,8 @@ Cases from rbac AC24, run through the hook `useNavigation` and the component `Si
 | BB1 | AC24 | main | Session with the Pemohon preset; read the sidebar | No entry "Dashboard" | No `/` link | PASS | `use.navigation.test.tsx` → "hides Dashboard for Pemohon preset" |
 | BB2 | AC24 | main | Staf IT preset | No entry "Dashboard" | No `/` link | PASS | same file → "hides Dashboard for Staf IT preset" |
 | BB3 | AC24 | main | Admin IT preset | No entry "Dashboard" | No `/` link | PASS | same file → "hides Dashboard for Admin IT preset" |
-| BB4 | AC24 | boundary | Every pair of presets, all three presets, only `ticket:read-own` | No entry "Dashboard" | No `/` link | PASS | same file → the `hides Dashboard for %s` rows |
+| BB4 | AC24 | boundary | Combinations of presets and one ticket key: Pemohon and Staf IT, Staf IT and Admin IT, Pemohon and Admin IT, all three presets, only `ticket:read-own` | No entry "Dashboard" | No `/` link | PASS | same file → "hides Dashboard for Pemohon and Staf IT", "…for Staf IT and Admin IT", "…for Pemohon and Admin IT", "…for all three presets", "…for only ticket:read-own" |
+| BB10 | AC24 | main | Greeting-page condition: a person whose home page is a ticket page (`ticket:read-own`) opens the sidebar in the component | Only "Tiket Saya"; no "Dashboard" | `linkNames()` is `["Tiket Saya"]` | PASS | `sidebar-nav.test.tsx` → "hides Dashboard from a person whose home page is a ticket page (AC24)" |
 | BB5 | AC24 | main | Only `activity-log:read` | Entry shows, opens `/` | Links `/` and `/activity-log` | PASS | same file → "shows Dashboard for a person who holds only a foundation key" |
 | BB6 | AC24 | main | `is_system` without a key | Entry shows | `/` is the first link | PASS | same file → "shows Dashboard for an is_system account without a ticket key, though the bypass adds ticket:read-all"; `sidebar-nav.test.tsx` → "shows Dashboard to an is_system account without a ticket key (AC24)" |
 | BB7 | AC24 | negative | `is_system` with `ticket:read-own` | No entry "Dashboard" | No `/` link | PASS | `use.navigation.test.tsx` → "hides Dashboard for an is_system account that holds a ticket read key" |
@@ -31,10 +32,10 @@ Cases from rbac AC24, run through the hook `useNavigation` and the component `Si
 
 | ID | BR / AC | Code location | Path or branch | Test that proves it | Result | Note |
 |---|---|---|---|---|---|---|
-| WB1 | BR12 | `apps/web/src/components/layout/sidebar.config.ts` `isItemAllowed` | `item.home` equals the given kind: show. Other kind or none: hide (fail closed) | `sidebar.permissions.test.ts` → "home gate of the entry Dashboard (D4, BR12)" (four hide kinds, unknown kind, greeting kind) | PASS | |
-| WB2 | BR12 | `apps/web/src/components/layout/use.navigation.ts` | No session gives no kind. The kind comes from `homeFor` on the session keys, not the effective keys | `use.navigation.test.tsx` → BB6 and BB7 (the bypass adds `ticket:read-all`, the kind stays `dashboard`) | PASS | One home rule: `homeFor` is the only copy |
-| WB3 | BR12 | `use.navigation.ts` `useMemo` | The memo depends on `user`, so a changed session updates the menu | `use.navigation.test.tsx` → "updates visible menus after permission changes" | PASS | |
-| WB4 | BR12 | `sidebar-nav.tsx`, `menu-search.tsx` | Both read `useNavigation`; the active-entry logic is unchanged | `sidebar-nav.test.tsx` (all rows), `menu-search.test.tsx` (all rows), `navigation-search.test.ts` | PASS | Those tests set a session with a foundation key; assertions are unchanged |
+| WB1 | BR12 | `apps/web/src/components/layout/sidebar.config.ts:155` (`isItemAllowed`) | `item.home` equals the given kind: show. Other kind or none: hide (fail closed) | `sidebar.permissions.test.ts` → "hides Dashboard when the home page is assignments", "…worklist", "…mine", "…denied" (one `it.each`); "hides Dashboard when the home kind is unknown, whatever keys the person holds"; "shows Dashboard when the home page is the greeting page, first in the menu" | PASS | |
+| WB2 | BR12 | `apps/web/src/components/layout/use.navigation.ts:19` | No session gives no kind. The kind comes from `homeFor` on the session keys, not the effective keys | `use.navigation.test.tsx` → BB6 and BB7 (the bypass adds `ticket:read-all`, the kind stays `dashboard`) | PASS | One home rule: `homeFor` is the only copy |
+| WB3 | BR12 | `apps/web/src/components/layout/use.navigation.ts:15,24` (`useMemo`) | The memo depends on `user`, so a changed session updates the menu | `use.navigation.test.tsx` → "updates visible menus after permission changes" | PASS | |
+| WB4 | BR12 | `apps/web/src/components/layout/sidebar-nav.tsx`, `menu-search.tsx` (both call `useNavigation`) | The active-entry logic is unchanged | `sidebar-nav.test.tsx` (all rows), `menu-search.test.tsx` (all rows), `navigation-search.test.ts` | PASS | Those tests set a session with a foundation key; assertions are unchanged |
 
 ## Security review
 
@@ -54,7 +55,7 @@ Gates run in this session: `bun run --cwd apps/web gate` exit 0; `test:logic` ex
 
 ## Sign-off
 
-- [x] Every BB and WB row is PASS.
+- [x] Every BB and WB row is PASS (test titles checked against the test files after QA review round 1).
 - [x] No high or medium finding is open.
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
