@@ -46,6 +46,7 @@ Checklist walk on the final diff:
 - Configuration: only the `NODE_ENV` default is removed. The origin guard and CORS code are unchanged, so a production server cannot fall back to the development branch by accident. No dependency change; `bun audit` is not needed.
 - Fraud and integrity: the uploader is set in the same transaction as the post (`attachmentRows`). The FK uses `RESTRICT`. Idempotency, locks, and races are untouched.
 - Resource limits: the new index `(status, updated_at)` adds a small write cost to `tickets` updates. Disposition: accepted, measured in T8 (page query 5.689 ms to 0.076 ms).
+- T9b (`config/env.ts`, `lib/validator.ts`, `holiday.service.ts`): imports only, no behavior change.
 
 ### Abuse-case walk (changed paths)
 
@@ -75,3 +76,5 @@ security-quality: PASS (32 changed files, 1 security scope(s))
 ```
 
 Before the `Status: PASS` line existed, the first run failed with `EVIDENCE Evidence must contain exact Status: PASS`. The line was added after every finding had its disposition.
+
+After T9b: `security-quality: PASS (37 changed files, 2 security scope(s))`.
