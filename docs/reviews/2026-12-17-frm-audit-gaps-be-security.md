@@ -63,7 +63,14 @@ Checklist walk on the final diff:
 - A08 Integrity failures: n/a.
 - A09 Logging failures: found and fixed (C3, T8). The callback query no longer reaches a log line in clear text. Note F1 of S03 (body fields) is unchanged.
 - A10 Exceptional conditions: not found. No error path changed.
-- API3, API4, API6, API7, API9, API10: not found or n/a. No new resource, outbound call, or inventory change.
+- API3 Object property level authorization: not found or n/a. No new resource.
+- API4 Resource consumption: not found or n/a. No new resource.
+- API6 Sensitive business flows: not found or n/a. No new resource.
+- API7 SSRF: not found or n/a. No new outbound call.
+- API9 Inventory: not found or n/a. No inventory change.
+- API10 Unsafe consumption of APIs: not found or n/a. No new outbound call.
+
+Correction (2026-12-18, audit #148 item A16): the six rows above replace one merged line, so each API item has its own row (`backend-security-review`: "Never drop a line"). Each row keeps the reason of the merged line. The correction runs no new check and changes no verdict.
 
 ## Scan
 

@@ -272,9 +272,9 @@ export async function postReply(
     const role = replySenderRole(fastGrants);
 
     // The answer moves the target by the wait (BR13). The holiday dates of a 400-day window from the raw result are read once, before the lock.
-    const answering = role === "requester" && ticket.status === "waiting_requester" && ticket.waiting_since !== null && ticket.target_at !== null;
-    const isWorkingDay = answering
-        ? workingDayPredicate(await loadHolidayDates(new Date(ticket.target_at!.getTime() + waitOf(ticket.waiting_since!, now))))
+    const { waiting_since: waitStart, target_at: waitTarget } = ticket;
+    const isWorkingDay = role === "requester" && ticket.status === "waiting_requester" && waitStart !== null && waitTarget !== null
+        ? workingDayPredicate(await loadHolidayDates(new Date(waitTarget.getTime() + waitOf(waitStart, now))))
         : null;
 
     const uploaded = await storeFiles(checkFiles(files));
@@ -312,6 +312,7 @@ export async function postReply(
             if (answer && (locked.waiting_since === null || locked.target_at === null || isWorkingDay === null)) {
                 throw new Error(`ticket ${number} waits without a wait start, a target, or a holiday window`);
             }
+            // Non-null by the throw above: `answer` implies a wait start, a target, and a holiday window. TypeScript cannot follow the flag.
             const target = answer ? shiftTarget(locked.target_at!, waitOf(locked.waiting_since!, now), isWorkingDay!) : null;
             // An IT reply is the first response when none exists (BR18). The row is locked, so a read and a write cannot race.
             const itSender = role !== "requester";
@@ -332,6 +333,7 @@ export async function postReply(
             });
             await tx.ticketChange.create({
                 data: answer
+                    // `locked.target_at` and `target` are non-null here: the same `answer` flag and the throw above.
                     ? {
                         created_at: now, ticket_number: number, type: "answered", version: nextVersion, actor_id: person.id,
                         before: { status: locked.status, target_at: locked.target_at!.toISOString() },

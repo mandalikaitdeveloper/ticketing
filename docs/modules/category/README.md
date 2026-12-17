@@ -1,6 +1,6 @@
 # Category
 
-Status: contract-locked (2026-12-16, contract `6986cff`, [plan](../../plans/2026-12-16-ticket-holiday-category.md); slice S8)
+Status: implemented (contract `6986cff`, [plan](../../plans/2026-12-16-ticket-holiday-category.md); slice S8; BE merged in PR #111, FE in PR #162 `52b6c74`; QA PASS in [`ticket-fe-takeover`](../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18)
 Owner modules: backend `apps/api/src/modules/application/category/`, contract `packages/shared/src/category/`, frontend `apps/web/src/features/category/` 
 Base path: `/api/app/categories` (web route `/category`). Design: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md)
 Plans: [`2026-12-16-ticket-holiday-category`](../../plans/2026-12-16-ticket-holiday-category.md)

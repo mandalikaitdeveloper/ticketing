@@ -48,6 +48,11 @@ export * from "@ticketing/shared/distribution-center/distribution-center.schema"
 - Param DTOs are used by the route only. Services take plain `string`/`number` ids.
 - Enums come from `@ticketing/shared/enums` (`z.enum(DistributionCenterStatus)`), never inline arrays and never
   `@prisma/client`.
+- **Exception EX-H01** (`rules.md` → Named exceptions): the shared files that exist on 2026-12-18
+  keep request schemas per action, `Response<F>ListSchema`, `{ items }` option wrappers, and
+  `z.input` on the holiday Query DTO.
+  Reason: a change breaks `apps/web` (H06). R005 does not catch these names: its regex is
+  `^(RequestCreate|RequestUpdate)`. A new module follows the rules above.
 
 ## H02 — Validated, strict request bodies (R009, BSEC002)
 
@@ -119,6 +124,9 @@ Never return raw `c.json(...)` from a controller.
 | Rate limit | 429 |
 | Feature switched off, dependency down | 503 |
 | Unexpected failure | 500 `INTERNAL_SERVER_ERROR`, generic message |
+
+**Exception EX-H05:** `category` and `holiday` answer a duplicate name or date with 409, as their
+module docs state (`CATEGORY_NAME_TAKEN`, `HOLIDAY_DATE_TAKEN`). Other modules keep 400.
 
 The frontend switches on `code`. A new business case gets its own code.
 

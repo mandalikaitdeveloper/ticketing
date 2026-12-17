@@ -1,6 +1,6 @@
 # Notification
 
-Status: contract-locked (2026-12-16, contract `4fea637`, [plan](../../plans/2026-12-16-ticket-notification.md)). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Decision record: [ADR 0018](../../architecture/0018-ticket-notification-write.md). Slice S9, milestone [`ticket-notification`](https://github.com/mikaeladityan/ticketing/milestone/9).
+Status: implemented (contract `4fea637`, [plan](../../plans/2026-12-16-ticket-notification.md); BE merged in PR #116, FE in PR #162 `52b6c74`; QA PASS in [`ticket-fe-takeover`](../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Decision record: [ADR 0018](../../architecture/0018-ticket-notification-write.md). Slice S9, milestone [`ticket-notification`](https://github.com/mikaeladityan/ticketing/milestone/9).
 Owner modules: backend `apps/api/src/modules/application/ticket/notification/`, contract `packages/shared/src/ticket/notification/`, frontend `apps/web/src/features/ticket/notification/` and the top bar (ADR 0018 decision 1)
 Base path: `/api/app/notifications` (FRM-IT-03 §XIV names `/api/notifications`)
 Plans: [2026-12-16-ticket-notification](../../plans/2026-12-16-ticket-notification.md)
@@ -214,11 +214,11 @@ Persons: Rina and Dani are Requesters. A1 and A2 are IT Admins. S1 (name "Budi")
 | AC12 | BR1 | Given TKT-4 is `in_progress`, when S2 resolves it (T12), then only Rina gets "Ticket resolved". | bell | route test |
 | AC13 | BR1 | Given TKT-4 is `resolved`, when Rina says it is still broken (T13), then S2, A1, and A2 each get "Ticket reopened". | bell | route test |
 | AC14 | BR1 | Given TKT-4 is `resolved`, when S2 closes it (T14), then only Rina gets "Ticket closed". Given TKT-6 is `resolved` and assigned to S2, when A1 closes it, then Rina and S2 get "Ticket closed". | bell | route test |
-| AC15 | BR8 | Given TKT-7 is `in_progress`, assigned to S1, target Monday 11 Jan 2027 10:00, when the job runs at 10:05, then S1, A1, and A2 each get one "Target missed". | bell | job test (frozen clock) |
+| AC15 | BR8 | Given TKT-7 is `in_progress`, assigned to S1, target Monday 11 Jan 2027 10:00, when the job runs at 10:05, then S1, A1, A2, and A3 each get one "Target missed" (4 rows; A3 holds the IT Admin key, see Persons). | bell | job test (frozen clock) |
 | AC16 | BR7, BR8 | Given the run of AC15 is done, when the job runs again at 10:10, then no new notification exists. | - | job test (HK-10) |
 | AC17 | BR8 | Given at 10:05 TKT-8 is `waiting_requester` with a target of 09:00, TKT-9 is `resolved` with a target of 09:00, and TKT-10 is `new` and unassigned, when the job runs, then none of them gets "Target missed". | - | job test |
 | AC18 | BR8 | Given TKT-11 is `new`, assigned to S1, target 10:00, when the job runs at 10:05, then S1, A1, and A2 each get "Target missed". When it runs at 09:55 on the same day, then nobody gets one. | - | job test |
-| AC19 | BR9 | Given AC15 happened, and A1 then moves the target of TKT-7 to 15:00, when the job runs at 15:05, then S1, A1, and A2 each get a second "Target missed". | bell | job test |
+| AC19 | BR9 | Given AC15 happened, and A1 then moves the target of TKT-7 to 15:00, when the job runs at 15:05, then S1, A1, A2, and A3 each get a second "Target missed". | bell | job test |
 | AC20 | BR2 | Given A3 holds the IT Admin key and the IT Staff key, when A3 assigns TKT-12 to A3, then Rina gets "Ticket assigned" and A3 gets none. | bell | route test (NT-02) |
 | AC21 | BR3 | Given TKT-13 is `resolved` and assigned to A3, when Rina reopens it, then A3 gets exactly one "Ticket reopened". A1 and A2 get one each. | bell | route test (A2) |
 | AC22 | BR4 | Given Z (`is_system`, no key) and Nia (never logged in), when Rina creates a ticket, then Z and Nia get nothing. | - | route test (Q3) |
@@ -241,7 +241,7 @@ Persons: Rina and Dani are Requesters. A1 and A2 are IT Admins. S1 (name "Budi")
 | AC39 | BR20 | Given a notification created 91 days ago and one created 89 days ago, when the retention job runs, then the first is gone and the second stays. | - | job test |
 | AC40 | BR21 | Given A1 got "Ticket created" for TKT-17, and ERP then removes the IT Admin key of A1 and gives the Requester key, when A1 logs in again and clicks the item, then the standard 404 page of the ticket shows. | notification panel | QA black box (A3) |
 | AC41 | BR23 | Given a ticket at priority `high` waits and the waiting job drops it twice, when the Requester reads the bell, then the first drop item has `priority` `medium` and the second has `low`. A `work_started` item has `priority` null. A reminder item has `priority` null. | bell | job test + service test |
-| AC42 | BR5, BR8 | Given the run of AC15 is done and A1 then reassigns TKT-7 to S2 with the same target, when the job runs again, then S2 gets one "Target missed" and S1, A1, and A2 get no new one. When A1 reassigns TKT-7 back to S1, then the next run writes nothing. | bell | job test (`target-missed.service.test.ts`) |
+| AC42 | BR5, BR8 | Given the run of AC15 is done and A1 then reassigns TKT-7 to S2 with the same target, when the job runs again, then S2 gets one "Target missed" and S1, A1, A2, and A3 get no new one. When A1 reassigns TKT-7 back to S1, then the next run writes nothing. | bell | job test (`target-missed.service.test.ts`) |
 | AC43 | BR5, BR8 | Given the run of AC15 is done and a new person logs in for the first time with the IT Admin keys, when the job runs again, then that person gets no "Target missed" for the target of TKT-7. When TKT-7 gets a new target and that target passes, then that person gets one. | - | job test (`target-missed.service.test.ts`) |
 
 ## Abuse cases

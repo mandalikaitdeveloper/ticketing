@@ -27,13 +27,15 @@ import {
 
 // T10 (BR22): every ticket service reads the business clock when the caller passes no `now`.
 // This file runs only inside the child process of `clock-default.test.ts`, which sets `TEST_CLOCK_AT` 400 days after the real
-// time. A direct run (no `TEST_CLOCK_AT`) skips it. No case passes `now` and no case mocks the clock (N6).
+// time. Its name has no `.test.` part, so a plain `bun test` never collects it (T05: no skipped cases in the suite report).
+// A direct run without `TEST_CLOCK_AT` fails at once. No case passes `now` and no case mocks the clock (N6).
 const TEST_CLOCK_AT = process.env["TEST_CLOCK_AT"] ?? "";
+if (TEST_CLOCK_AT === "") throw new Error("clock-default.offset.suite.ts needs TEST_CLOCK_AT; run it through clock-default.test.ts");
 const DAY = 86_400_000;
 const PREFIX = "tcd-";
 const BASE_NUMBER = 855_000;
 
-const suite = TEST_CLOCK_AT === "" ? describe.skip : describe;
+const suite = describe;
 const STAFF: WorkSession = STAFF_SESSION;
 const ADMIN = ADMIN_SESSION;
 const REQUESTER = REQUESTER_SESSION;
@@ -52,7 +54,6 @@ const input = (version: number) => ({ body: "Isi teks", version, idempotency_key
 const stored = (number: number) => prisma.ticket.findUniqueOrThrow({ where: { number } });
 
 beforeEach(async () => {
-    if (TEST_CLOCK_AT === "") return;
     rina = await createPerson(PREFIX, "rina", { name: "Rina", departmentSlug: `${PREFIX}gudang` });
     s1 = await createPerson(PREFIX, "s1", { name: "S1", keys: { it_staff: true } });
     s2 = await createPerson(PREFIX, "s2", { name: "S2", keys: { it_staff: true } });
@@ -60,7 +61,6 @@ beforeEach(async () => {
     category = await seedCategory();
 });
 afterEach(async () => {
-    if (TEST_CLOCK_AT === "") return;
     await cleanupTickets(PREFIX);
     await prisma.notification.deleteMany({ where: { ticket_number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
     await prisma.ticket.deleteMany({ where: { number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
