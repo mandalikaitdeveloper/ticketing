@@ -4,7 +4,7 @@ Skill: frontend-security-review
 Scope: apps/web/src/features/ticket, apps/web/src/features/department, apps/web/src/features/auth, apps/web/src/features/me, apps/web/src/components/layout, apps/web/src/app/(application)
 Findings: none
 Remediation: not needed
-Re-review: See the checks below. The backend route keys are checked against `docs/modules/rbac/api.md`; the strict check after the BE merge stays with the orchestrator.
+Re-review: Dispatch 1 added tests only, plus one production change: the `TYPE_CATEGORY_LOCKED` refusal in `ticket-edit-dialog.tsx` now renders a fixed Indonesian constant in the `Alert` component (no server text, no HTML). The new tests assert that a title, a description, and a reply body with `<script>` and `<img onerror>` render as literal text, and that the attachment pop-up keeps `opener = null` and a blocked pop-up never requests a link. Checks 1 to 10 below still hold. The backend route keys are checked against `docs/modules/rbac/api.md`; the strict check after the BE merge stays with the orchestrator. Command: `bun run check:security -- --base 35e68c281ca7f7b2acde5202ec9a587d6f1fae02 --head HEAD`, output: `security-quality: PASS (2 security scope(s))`.
 Status: PASS
 
 ## Checks
