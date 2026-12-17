@@ -33,6 +33,10 @@ Modules: `-`
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| T1 | T1 | claude:claude-opus-5-5 | 7933cc0 → 33d4a9b | `bun run check:workflow`; `bun run check:positions`; parser probe `/tmp/team-epheyy/probe.ts` | 0; 0; 0 | login `Epheyy` → SA; noreply email → SA |
+| review-DESIGN r1 | T1 | codex:gpt-6-luna medium | 33d4a9b | `codex exec -s read-only` | 0 | REVISE, F1 low; `docs/reviews/2026-12-17-team-epheyy-sa-design-r1.md` |
+| fix r1 | T1 | claude:claude-opus-5-5 | 33d4a9b → 01dafd4 | `git diff --check` | 0 | holder note wording |
+| review-DESIGN r2 | T1 | codex:gpt-6-luna medium | 01dafd4 | `codex exec -s read-only` | 0 | APPROVED, 0 findings; `docs/reviews/2026-12-17-team-epheyy-sa-design-r2.md` |
 
 ## Record
 
