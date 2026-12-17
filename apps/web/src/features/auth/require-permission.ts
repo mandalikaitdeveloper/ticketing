@@ -23,8 +23,8 @@ interface RequirePermissionOptions {
  *   a false redirect during the bootstrap race. Component-level `<Can>` gates and
  *   the backend's own 403 responses remain the hard enforcement layer.
  *
- * Only an authenticated, non-super-admin user who is definitively missing every
- * key is redirected.
+ * Only an authenticated person who does not hold the required key (any of `keys`,
+ * read from the effective keys) is redirected.
  */
 export function requirePermission(
     store: Store,
