@@ -54,14 +54,14 @@ names are provisional until `feature-design` creates the module folder.
 | Platform | RBAC per-action and data-scope keys: replace the three role keys, ERP Jabatan presets equal FRM-IT-03 §IV (Rev.01 §2 row 6, gap C6) | `rbac` | planned | `ARC` | [`2026-12-17-rbac-per-action-keys`](../plans/2026-12-17-rbac-per-action-keys.md) |
 | Platform | Activity log: list, filter, clean | `activity-log` | qa | `QA` | DRP foundation copy (no module docs) |
 | Platform | Integration clients and API keys; integration API auth (no resource route) | `integration-client` | qa | `QA` | DRP foundation copy (no module docs) |
-| Platform | Dashboard: greeting screen (V1 keeps the existing dashboard; V2 adds the Lewat target and Beban kerja staf cards) | `dashboard` | qa | `QA` | DRP foundation copy (no module docs) |
+| Platform | Dashboard: greeting screen of the foundation. From S2, S5, and S6 `/` goes to the home page of the role. The IT Admin numbers are on Dasbor IT (S7, S12) | `dashboard` | qa | `QA` | DRP foundation copy (no module docs) |
 | Service desk | V1 (S2). Tickets of the Requester: create with type and category, list, detail with history, edit while `new`, cancel; idempotent create | `ticket` | contract-locked | `BE, FE` | S2 `ticket-request` ([`docs/plans/2026-12-16-ticket-request.md`](../plans/2026-12-16-ticket-request.md)) |
 | Service desk | V1 (S3). Replies of the Requester with attachments; attachments on create; delete of own replies and attachments; private S3 storage | `ticket` | contract-locked | `FE` | S3 `ticket-reply-attachment` ([`docs/plans/2026-12-16-ticket-reply-attachment.md`](../plans/2026-12-16-ticket-reply-attachment.md)) |
 | Service desk | V1 (S6). IT Staff queue; IT replies; start, request info, Requester answer with target shift, resolve, reopen ("Masih bermasalah"), close after 5 working days; overdue mark; first response | `ticket` | contract-locked | `BE, FE` | S6 `ticket-work-close` ([`docs/plans/2026-12-16-ticket-work-close.md`](../plans/2026-12-16-ticket-work-close.md)) |
 | Service desk | V1 (S5). Assignment by the IT Admin: IT Staff, priority, and target time in one dialog; reassign; reject; change type and category; default target hours setting | `ticket` | contract-locked | `BE, FE` | S5 `ticket-assignment` ([`docs/plans/2026-12-16-ticket-assignment.md`](../plans/2026-12-16-ticket-assignment.md)) |
 | Settings | V1. Roles (Requester, IT Staff, IT Admin) from ERP keys; local person directory from login; departments, one per ERP division slug, display name set by IT Admin | `department` | contract-locked | `BE, FE` | [`2026-12-16-ticket-roles-department`](../plans/2026-12-16-ticket-roles-department.md) ([`docs/modules/department/`](../modules/department/README.md)) |
 | Service desk | V1 (S7). Menu counters on Tiket Saya, Antrean Saya, and Penugasan Tiket; Dasbor IT counts per status, priority, and category, and the average resolution time | `ticket` | contract-locked | `BE, FE` | S7 `ticket-dashboard` ([`docs/plans/2026-12-16-ticket-dashboard.md`](../plans/2026-12-16-ticket-dashboard.md), [`docs/modules/ticket/summary/`](../modules/ticket/summary/README.md)) |
-| Settings | V1. Default target hours per priority | `target-default` | idea | `SA` | - |
+| Settings | V1 (S5). Default target hours per priority, one screen for the IT Admin | `ticket` | contract-locked | `BE, FE` | S5 `ticket-assignment` ([`docs/modules/ticket/assignment/`](../modules/ticket/assignment/README.md)) |
 | Settings | V1 list for the form (S1, S2); V2 (S8) settings: add, rename, order, deactivate, reactivate. Categories | `category` | contract-locked | `BE, FE` | S8 `ticket-holiday-category` ([`docs/plans/2026-12-16-ticket-holiday-category.md`](../plans/2026-12-16-ticket-holiday-category.md)) ([`docs/modules/category/`](../modules/category/README.md)) |
 | Service desk | V2 (S10). Priority drop after 5 working days without an answer, reminder one working day before, close without answer; test clock of the test server | `ticket` | contract-locked | `FE` | S10 `ticket-waiting-automation` ([`docs/plans/2026-12-16-ticket-waiting-automation.md`](../plans/2026-12-16-ticket-waiting-automation.md), [`docs/modules/ticket/automation/`](../modules/ticket/automation/README.md)) |
 | Settings | V2 (S8). Holidays: list by year, add a range, rename, delete; the target proposal skips holidays | `holiday` | contract-locked | `BE, FE` | S8 `ticket-holiday-category` ([`docs/plans/2026-12-16-ticket-holiday-category.md`](../plans/2026-12-16-ticket-holiday-category.md)) ([`docs/modules/holiday/`](../modules/holiday/README.md)) |
@@ -77,17 +77,18 @@ module name is the key.
 The service desk rows above are built in 12 slices (SA slicing, 2026-12-16). Each slice is one
 `feature/` branch and one Full plan with a `be` and an `fe` track, closed by its own QA report.
 The plan topic equals the GitHub milestone title, so `github-tracking` reuses the milestone.
-Release V1 follows S7 and the V1 regression. Release V2 follows S10, S11, S12 and the V1 + V2
-regression (FRM-IT-03 §XXV). The releases do not set the build order: D11 and "Build order" below.
+V1 and V2 are one system: V2 is a new version on top of V1 (user, 2026-12-17). V1 names the scope of
+S1 to S7, and V2 names the scope of S8 to S12 (FRM-IT-03 §XXV). The V1 + V2 regression covers both.
+The version names do not set the build order: D11 and "Build order" below.
 
 | Slice | Plan topic (milestone) | Scope (FRM-IT-03 features) | Transitions | Depends | Open decisions |
 |---|---|---|---|---|---|
 | S1 | `ticket-roles-department` ([#1](https://github.com/mikaeladityan/ticketing/milestone/1)) | Requester, IT Staff, and IT Admin keys and the manifest; user directory; departments from `erp_division`, display name by IT Admin (F-01, F-27 without head and backup); initial categories | – | – | – (D1, D2, D10 decided: `docs/modules/department/README.md` → Clarifications) |
-| S2 | `ticket-request` ([#2](https://github.com/mikaeladityan/ticketing/milestone/2)) | Create, list, detail with history, and cancel for tickets of all four request types; status validator; optimistic version (F-02, F-03 without attachments, F-04, F-05, F-07) | T1 (all types → `new`), T4 | S1 | D10 list mode |
-| S3 | `ticket-reply-attachment` ([#3](https://github.com/mikaeladityan/ticketing/milestone/3)) | Replies with sender identity; attachments on create and reply (F-06, NF-04) | – | S2 | D8 storage location |
+| S2 | `ticket-request` ([#2](https://github.com/mikaeladityan/ticketing/milestone/2)) | Create, list, detail with history, and cancel for tickets of all four request types; status validator; optimistic version (F-02, F-03 without attachments, F-04, F-05, F-07) | T1 (all types → `new`), T4 | S1 | – (D10 decided: `docs/modules/ticket/README.md` → Clarifications Q3) |
+| S3 | `ticket-reply-attachment` ([#3](https://github.com/mikaeladityan/ticketing/milestone/3)) | Replies with sender identity; attachments on create and reply (F-06, NF-04) | – | S2 | – (D8 decided: `docs/modules/ticket/reply/README.md` → Clarifications Q1, ADR 0014) |
 | S4 | `ticket-approval` ([#4](https://github.com/mikaeladityan/ticketing/milestone/4), closed) | Removed 2026-12-16: no approval step (user decision, `docs/modules/department/README.md` → Clarifications Q11). Access and Project tickets go straight to `new` | – | – | – |
-| S5 | `ticket-assignment` ([#5](https://github.com/mikaeladityan/ticketing/milestone/5)) | IT Admin queue; assign with staff, priority, and target; reassign; reject; change type, category, priority, target; default targets (F-10 to F-14, F-28) | T5, T6, T8 | S2 | Issue 4 work hours, issue 9 Saturday |
-| S6 | `ticket-work-close` ([#6](https://github.com/mikaeladityan/ticketing/milestone/6)) | IT Staff queue; start, ask info, requester reply, resolve, still broken, close; overdue and on-time flags; first response (F-15 to F-19) | T7, T9, T10, T12, T13, T14 | S3, S5 | Issue 3 grace period |
+| S5 | `ticket-assignment` ([#5](https://github.com/mikaeladityan/ticketing/milestone/5)) | IT Admin queue; assign with staff, priority, and target; reassign; reject; change type, category, priority, target; default targets (F-10 to F-14, F-28) | T5, T6, T8 | S2 | – (issues 4 and 9 decided: `docs/modules/ticket/assignment/README.md` → Clarifications Q2, Q3) |
+| S6 | `ticket-work-close` ([#6](https://github.com/mikaeladityan/ticketing/milestone/6)) | IT Staff queue; start, ask info, requester reply, resolve, still broken, close; overdue and on-time flags; first response (F-15 to F-19) | T7, T9, T10, T12, T13, T14 | S3, S5 | – (issue 3 decided: `docs/modules/ticket/work/README.md` → Clarifications Q1) |
 | S7 | `ticket-dashboard` ([#7](https://github.com/mikaeladityan/ticketing/milestone/7)) | Follow-up counters in the menu; IT Admin dashboard numbers (F-22, F-25) | – | S6 | – |
 | S8 | `ticket-holiday-category` ([#8](https://github.com/mikaeladityan/ticketing/milestone/8)) | Holidays and the working-day calculator with holidays; category settings (F-29, F-30) | – | S5 | – |
 | S9 | `ticket-notification` ([#9](https://github.com/mikaeladityan/ticketing/milestone/9)) | Bell notifications (F-23) | – | S2, S3, S5, S6 | – |
@@ -103,8 +104,8 @@ module README as BR and AC rows. Decisions (decided and open):
   It holds name, email, ERP division, Jabatan, and permission keys. A person shows in the IT
   Staff list and the employee list only after the first login. No ERP change.
 - D2 (decided 2026-12-16, user): one department per ERP division slug, created at the first login; IT Admin sets the display name.
-- D8: the storage bucket for attachments.
-- D10: the list loading mode per screen (`AGENTS.md` → Open decisions).
+- D8 (decided 2026-12-16, user): private S3-type storage (ADR 0014). The bucket itself is an operations task.
+- D10 (decided per screen, user): each `ui.md` → List loading mode holds the decision. A new list needs its own decision (`AGENTS.md` → Open decisions).
 - D11 (decided 2026-12-17, user): the build order follows the code dependencies, not the
   releases. The `Depends` column lists the slices whose `be` code a slice needs. The repo has
   only `main`, so each deploy holds every merged slice. A V1 deploy after S7 therefore also

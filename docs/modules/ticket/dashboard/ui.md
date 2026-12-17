@@ -40,7 +40,7 @@ flowchart LR
 
 Floorplan: overview page (`frontend-design` → floorplans). Task: the IT Admin checks the health of the queue a few times a day and moves work when a ticket is late or a staff member holds too much. The cards are read only. The page has no primary action: "Muat Ulang" is a secondary button (DS-B01).
 
-The overview rule asks for 3 or more cards from 2 or more modules. The page has three cards from the ticket module and the person directory of S1. S7 adds its cards later (BR2).
+The overview rule asks for 3 or more cards from 2 or more modules. The page has three cards from the ticket module and the person directory of S1. The four S7 cards stand above them (BR2; [../summary/ui.md](../summary/ui.md)).
 
 Layout (user D2). On a wide screen, row 1 holds three KPI tiles and row 2 holds two lists. The late list takes two thirds of the width and the workload list one third. On a phone every block stacks in this order: tile Lewat Target, tile Beban Kerja Staf, tile Rata-rata Respons Pertama, list Lewat Target, list Beban Kerja Staf (BR2).
 

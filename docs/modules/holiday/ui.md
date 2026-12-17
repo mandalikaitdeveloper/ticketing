@@ -49,7 +49,7 @@ Floorplan: list report (DS-F01). Task: the IT Admin enters about 26 holidays onc
 
 ```wireframe
 Sidebar @sidebar | Hari Libur @primary | Tambah Hari Libur @primary
-Hari libur tidak dihitung sebagai hari kerja. Perubahan berlaku untuk usulan berikutnya. Target tiket yang sudah ada tidak berubah. @muted
+Hari libur tidak dihitung sebagai hari kerja. Perubahan berlaku untuk perhitungan berikutnya. Waktu yang sudah tersimpan di tiket tidak berubah. @muted
 Peringatan: Hari libur tahun 2027 belum diisi.
 Tahun [2026]
 Hari Libur (n) | Muat ulang @muted
@@ -58,7 +58,7 @@ Table @table
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Title and description | fixed text "Hari Libur" and "Hari libur tidak dihitung sebagai hari kerja. Perubahan berlaku untuk usulan berikutnya. Target tiket yang sudah ada tidak berubah." | – | IT Admin | AC14 |
+| Title and description | fixed text "Hari Libur" and "Hari libur tidak dihitung sebagai hari kerja. Perubahan berlaku untuk perhitungan berikutnya. Waktu yang sudah tersimpan di tiket tidak berubah." | – | IT Admin | AC14 |
 | Tambah Hari Libur (primary, header) | – | → add dialog | IT Admin | AC3, AC4 |
 | Warning (`Alert`, warning) | one line per year in `missing_years`: "Hari libur tahun <year> belum diisi. Isi sebelum tahun itu dimulai." for the next year; "Hari libur tahun <year> belum diisi." for the current year. It shows for every year in `missing_years`, whatever year the Tahun select shows. Hidden when `missing_years` is empty | load → `GET /api/app/holidays?year` (same request as the table) | IT Admin | AC21, AC22 |
 | Tahun (select) | the options `years`, the selected `year`. Default: the current year that the server sends | filter → `GET /api/app/holidays?year` | IT Admin | AC20 |

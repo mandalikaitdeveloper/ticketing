@@ -4,13 +4,15 @@ Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Technic
 
 This file holds the SA requirements for the screens of slice S2: the Screen flow, the Elements, and the Permission matrix. `ARC` filled the endpoint cells and derived [api.md](api.md) from them. Data names are the names of the wire fields. `@ticketing/shared` is their source after the contract lock.
 
-Slice S2 has three screens and five dialogs. Only the Requester uses them (BR13). The IT Staff, the IT Admin, and an `is_system` account have no entry and get 403 on a typed URL. Web paths are singular to match the module leaf (check:parity, plan N9); API paths are plural.
+Slice S2 has three screens and five dialogs. The list, the create page, and the dialogs are for the Requester only (BR13). The IT Staff, the IT Admin, and an `is_system` account have no entry to them and get 403 on a typed URL. The detail is shared: the IT Admin opens any ticket (S5 BR22) and the IT Staff opens an assigned ticket (S6 BR3). Web paths are singular to match the module leaf (check:parity, plan N9); API paths are plural.
 
 The user answered the design choices D1 to D3 (README → Clarifications).
 
+Later slices change these screens. Each slice keeps its added and changed rows in its own file: [reply](reply/ui.md) (S3: files, thread, composer), [assignment](assignment/ui.md) (S5: IT Admin actions, "Penanganan"), [work](work/ui.md) (S6: list order, mark, work actions), and [automation](automation/ui.md) (S10: waiting text, close without a response). Read them together with this file.
+
 ## Screen flow
 
-Entry point of the Requester: the menu entry "Tiket Saya", or the home page `/`: after the login the Requester lands on `/ticket` (D2). No other role has an entry. A typed URL gives the standard 403 page.
+Entry point of the Requester: the menu entry "Tiket Saya", or the home page `/`: after the login the Requester lands on `/ticket` (D2). No other role has an entry to the list or the create page. A typed URL of these pages gives the standard 403 page.
 
 ```mermaid
 flowchart LR
@@ -39,9 +41,9 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 |---|---|---|---|---|---|
 | ticket list | `/ticket` (`app/(application)/ticket/index.tsx`) | The Requester finds own tickets | Requester key and role Requester | Buat Tiket (same) | planned |
 | create ticket | `/ticket/new` | Create one ticket | Requester key and role Requester | Buat Tiket, Batal (same) | planned |
-| ticket detail | `/ticket/$number` | Read one own ticket and its history | Requester key and role Requester | Ubah, Batalkan Tiket (same, status `new`) | planned |
-| edit ticket (dialog) | on `/ticket/$number` | Change title, type, category, description | Requester key and role Requester | Simpan (same, status `new`) | planned |
-| cancel ticket (dialog) | on `/ticket/$number` | Confirm the cancel | Requester key and role Requester | Batalkan Tiket (same, status `new`) | planned |
+| ticket detail | `/ticket/$number` | Read one ticket and its history | Ticket reader gate: Requester (own tickets), IT Staff (assigned tickets, S6), IT Admin (any ticket, S5) | Ubah, Batalkan Tiket (Requester, status `new` and no assignee). The other actions are in the files of S3, S5, S6, and S10 | planned |
+| edit ticket (dialog) | on `/ticket/$number` | Change title, type, category, description | Requester key and role Requester | Simpan (same, status `new` and no assignee) | planned |
+| cancel ticket (dialog) | on `/ticket/$number` | Confirm the cancel | Requester key and role Requester | Batalkan Tiket (same, status `new` and no assignee) | planned |
 | discard form (dialog) | on `/ticket/new` | Confirm the loss of typed text on Batal or a menu link | Requester key and role Requester | Buang | planned |
 | logout confirm (dialog) | on `/ticket/new` | Confirm the loss of typed text on Keluar | session | Keluar | planned |
 
@@ -52,7 +54,7 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 | Entry | Shown to | Permission | AC |
 |---|---|---|---|
 | Tiket Saya | the Requester role only | `ticketing:role:requester` and derived role Requester | AC13, AC23 |
-| Home page `/` | the Requester goes to `/ticket` (user D2; FRM-IT-03 §XVI). The IT Staff and the IT Admin keep the S1 home page | session | AC13 |
+| Home page `/` | the Requester goes to `/ticket` (user D2; FRM-IT-03 §XVI). The IT Admin goes to `/ticket/assignment` (S5 D1). The IT Staff goes to `/ticket/worklist` (S6 BR31) | session | AC13 |
 
 The entry is hidden from the IT Staff and the IT Admin (S1 BR20, AC23, AC29). It is also hidden from an `is_system` account without a role key. A person with Requester and IT Staff keys has the role IT Staff and does not see it. A key check alone would show it to the last two. So the menu reads the derived role from `GET /api/app/me`.
 
@@ -87,7 +89,7 @@ Table @table
 | Row: Diperbarui | `updated_at` in Asia/Jakarta, for example "16 Des 2026, 10.00" | – | Requester | AC26, AC31 |
 | Pager | `page`, `take`, `total` | → `GET /api/app/tickets?page&take` | Requester | AC24, AC25 |
 
-On a phone the row shows the title, the number, and the status (FRM-IT-03 §XVII). The order is the latest change first and is not a column sort (BR14, AC26). The title text shows as typed, never as HTML (BR10, AC19).
+On a phone the row shows the title, the number, and the status (FRM-IT-03 §XVII). The tickets that wait for the Requester come first, then the latest change first. The order is not a column sort (BR14, AC26). The title text shows as typed, never as HTML (BR10, AC19).
 
 ### Create ticket `/ticket/new`
 
@@ -106,11 +108,11 @@ Batal @muted | Buat Tiket @primary
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Title block | fixed text "Buat Tiket" | – | Requester | – |
-| Judul (input, required) | sends `title` (1 to 120 characters after trim) | – | Requester | AC5 to AC8, AC19 |
+| Judul (input, required) | sends `title` (1 to 120 characters after trim). Helper text under the field: "Judul dapat dilihat semua karyawan di kalender IT. Jangan menulis data rahasia." (BR34) | – | Requester | AC5 to AC8, AC19, AC66 |
 | Jenis Permintaan (radio group, required) | sends `type`. Four options, each with one example: Gangguan ("Printer mati, VPN gagal, lupa kata sandi"), Permintaan Layanan ("Pasang aplikasi, pindah perangkat"), Permintaan Akses ("Akses baru ke menu ERP atau folder bersama"), Permintaan Proyek ("Aplikasi baru, fitur baru, laporan baru"). No type shows an approval text (BR3) | – | Requester | AC9, AC10 |
 | Kategori (select, required) | reads the active categories (`id`, `name`); sends `category_id` | options → `GET /api/app/tickets/categories` | Requester | AC11 |
 | Deskripsi (textarea, required) | sends `description` (1 to 4000 characters after trim). Helper text under the field warns against a password (BR30) | – | Requester | AC5 to AC7, AC55 |
-| Buat Tiket (primary, footer) | sends `title`, `type`, `category_id`, `description`, `idempotency_key`. The key is a UUID made once when the page opens (BR26). The button is busy while the request runs | submit → `POST /api/app/tickets` | Requester | AC1, AC17, AC40 to AC43 |
+| Buat Tiket (primary, footer) | sends `title`, `type`, `category_id`, `description`, `files` (S3), `idempotency_key` as multipart. The key is a UUID made once when the page opens (BR26). The button is busy while the request runs | submit → `POST /api/app/tickets` | Requester | AC1, AC17, AC40 to AC43 |
 | Batal (footer) | – | → ticket list. With text in the form it opens the discard dialog first (BR32) | Requester | AC38, AC57 to AC59 |
 
 The form has no field for priority, status, requester, or department (BR5, AC12). The form keeps no draft: a reload empties it (BR25, AC38). "Has text" means that the title or the description holds a character other than a space. Choosing a type or a category is not text.
@@ -119,12 +121,13 @@ After success the user goes to the ticket detail, and the toast reads "Tiket TKT
 
 ### Ticket detail `/ticket/$number`
 
-Floorplan: object page, display mode (DS-F03). Task: the Requester checks the status of an own ticket, and now and then edits or cancels it.
+Floorplan: object page, display mode (DS-F03). Task: the Requester checks the status of an own ticket, and now and then edits or cancels it. The tasks of IT are in the files of S5 and S6.
 
 ```wireframe
 Sidebar @sidebar | TKT-n Judul tiket @primary | Baru | Ubah | Batalkan Tiket @danger
 Menunggu ditinjau tim IT. @muted
-Jenis | Kategori | Departemen | Prioritas | Target
+Jenis | Kategori | Departemen
+Prioritas | Target | Staf IT
 Pemohon | Dibuat | Diperbarui
 Deskripsi
 Riwayat @table
@@ -133,18 +136,18 @@ Riwayat @table
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Back link | fixed text "Tiket Saya" | → ticket list | Requester | – |
-| Page data | all fields below come from one read of the ticket | load → `GET /api/app/tickets/:number` | Requester | AC22 |
-| Title (`h1`) and status pill | `number` as `TKT-<number>`, `title`, `status` | – | Requester | AC14, AC19, AC32 |
+| Back link | fixed text "Tiket Saya" for the Requester. S5 and S6 set the text for IT | → ticket list | each reader | – |
+| Page data | all fields below come from one read of the ticket | load → `GET /api/app/tickets/:number` | each reader | AC22 |
+| Title (`h1`) and status pill | `number` as `TKT-<number>`, `title`, `status` | – | each reader | AC14, AC19, AC32 |
 | Ubah (header) | – | → edit ticket dialog. Shown only when `allowed_actions` holds `edit` | Requester | AC34, AC46 |
 | Batalkan Tiket (header) | – | → cancel ticket dialog. Shown only when `allowed_actions` holds `cancel` | Requester | AC34 |
-| Next-actor message (`Alert`) | derived from `status`: "Menunggu ditinjau tim IT." for `new` (the IT team acts next); "Tiket dibatalkan. Tidak ada tindakan lanjutan." for `cancelled` | – | Requester | AC30 |
-| Key facts, group "Tiket" | `type`, `category` (`name`), `department` (`display_name`, or `slug` when no name is set, or "Tanpa departemen"), `priority` ("Belum ditetapkan" when empty), `target_at` ("–" when empty) | – | Requester | AC13, AC16, AC17 |
-| Key facts, group "Pencatatan" | `requester` (`name`, the current name), `created_at`, `updated_at` | – | Requester | AC16, AC31 |
-| Deskripsi section | `description` as plain text, line breaks kept | – | Requester | AC19 |
-| Riwayat section (table, paged, 20 rows) | each row: `type` as "Dibuat", "Diubah", or "Dibatalkan"; `actor` (`name`, the current name); `created_at`; for an edit, each changed field with its `before` and `after` value as plain text | load and page → `GET /api/app/tickets/:number/changes?page&take` | Requester | AC29, AC19 |
+| Next-actor message (`Alert`) | derived from `status`: "Menunggu ditinjau tim IT." for `new` (the IT team acts next); "Tiket dibatalkan. Tidak ada tindakan lanjutan." for `cancelled`. The other statuses: S5, S6, and S10 `ui.md` | – | each reader | AC30 |
+| Key facts, group "Tiket" | `type`, `category` (`name`), `department` (`display_name`, or `slug` when no name is set, or "Tanpa departemen"). From S5 `priority` and `target_at` are in the group "Penanganan" ([assignment/ui.md](assignment/ui.md)) | – | each reader | AC13, AC16, AC17 |
+| Key facts, group "Pencatatan" | `requester` (`name`, the current name), `created_at`, `updated_at` | – | each reader | AC16, AC31 |
+| Deskripsi section | `description` as plain text, line breaks kept | – | each reader | AC19 |
+| Riwayat section (table, paged, 20 rows) | each row: `type` as "Dibuat", "Diubah", or "Dibatalkan" (the later slices add their types); `actor` (`name`, the current name; "Sistem" when empty, S10); `created_at`; for an edit, each changed field with its `before` and `after` value as plain text | load and page → `GET /api/app/tickets/:number/changes?page&take` | each reader | AC29, AC19 |
 
-When `allowed_actions` is empty (status `cancelled`) the header shows no action at all (AC34). The buttons are a UX control: the backend decides (BR22). The page has no primary action: edit and cancel are secondary decisions on an existing object (DS-B01 allows none).
+When `allowed_actions` is empty (for example `cancelled`) the header shows no action at all (AC34). The buttons are a UX control: the backend decides (BR22). Edit and cancel are secondary decisions on an existing object. The primary action of the Requester is "Balas" in the composer (S3).
 
 ### Edit ticket (dialog)
 
@@ -227,15 +230,15 @@ Roles come from `README.md` → Actors and permissions. The `is_system` column i
 |---|---|---|---|---|
 | see the menu entry "Tiket Saya" and open the list (`ticketing:role:requester` and role Requester) | allow | deny (403) | deny (403) | deny (403) |
 | create a ticket (same) | allow | deny (403) | deny (403) | deny (403) |
-| open an own ticket (same) | allow | deny (403) | deny (403) | deny (403) |
-| open the ticket of another person (same) | deny (404) | deny (403) | deny (403) | deny (403) |
-| edit an own ticket in status `new` (same) | allow | deny (403) | deny (403) | deny (403) |
-| edit an own ticket in another status (same) | deny (409) | deny (403) | deny (403) | deny (403) |
-| cancel an own ticket in status `new` (same) | allow | deny (403) | deny (403) | deny (403) |
-| cancel an own ticket in another status (same) | deny (409) | deny (403) | deny (403) | deny (403) |
+| open an own ticket (ticket reader gate) | allow | allow when assigned, else deny (404) | allow | allow |
+| open the ticket of another person (same) | deny (404) | allow when assigned, else deny (404) | allow | allow |
+| edit an own ticket in status `new` with no assignee (`ticketing:role:requester` and role Requester) | allow | deny (403) | deny (403) | deny (403) |
+| edit an own ticket in another status, or with an assignee (same) | deny (409) | deny (403) | deny (403) | deny (403) |
+| cancel an own ticket in status `new` with no assignee (same) | allow | deny (403) | deny (403) | deny (403) |
+| cancel an own ticket in another status, or with an assignee (same) | deny (409) | deny (403) | deny (403) | deny (403) |
 | edit or cancel the ticket of another person (same) | deny (404) | deny (403) | deny (403) | deny (403) |
 
-The IT Admin reads tickets from S5 and the IT Staff from S6 (Q2). The web guard is a UX control. The backend is the authority (BR1, BR13).
+The IT Admin reads tickets from S5 (S5 BR22) and the IT Staff from S6 (S6 BR3). The web guard is a UX control. The backend is the authority (BR1, BR13).
 
 ## List loading mode (user decision, FD04)
 
@@ -261,7 +264,7 @@ Page size and `staleTime` are the template defaults. `ARC` or the plan can chang
 
 | Form | Fields (names) | Server errors mapped | Status |
 |---|---|---|---|
-| create ticket | `title`, `type`, `category_id`, `description`, and the hidden `idempotency_key` | 422 → the fields, for example "Judul wajib diisi."; 409 (same key, other text) → `Alert` "Tiket dari isian ini sudah dibuat. Periksa Tiket Saya sebelum membuat lagi." and a new key; 403 → the standard 403 page | planned |
+| create ticket | `title`, `type`, `category_id`, `description`, `files` (S3: rules and messages in [reply/ui.md](reply/ui.md)), and the hidden `idempotency_key` | 422 → the fields, for example "Judul wajib diisi."; 409 (same key, other text) → `Alert` "Tiket dari isian ini sudah dibuat. Periksa Tiket Saya sebelum membuat lagi." and a new key; 403 → the standard 403 page | planned |
 | edit ticket | `title`, `type`, `category_id`, `description`, and the hidden `version` | 422 → the fields; 409 (stale) or 409 (wrong status) → toast "Tiket sudah berubah. Data dimuat ulang." and a reload of the detail; 404 → the not-found state; 403 → the standard 403 page | planned |
 | cancel ticket | the hidden `version` | 409 (stale) or 409 (wrong status) → toast "Tiket sudah berubah. Data dimuat ulang." and a reload; 404 → the not-found state | planned |
 

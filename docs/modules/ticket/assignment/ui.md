@@ -54,7 +54,7 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 |---|---|---|---|
 | Penugasan Tiket | the IT Admin role, including an `is_system` account without a role key | `ticketing:role:it-admin` and derived role IT Admin | AC1, AC4 |
 | Pengaturan → Target Bawaan (next to "Departemen" of S1) | the same | the same | AC27, AC29 |
-| Home page `/` | the IT Admin goes to `/ticket/assignment` (FRM-IT-03 §XVI). The IT Staff keeps the S1 home page. The Requester goes to `/ticket` (S2 D2) | session | AC1 |
+| Home page `/` | the IT Admin goes to `/ticket/assignment` (FRM-IT-03 §XVI). The IT Staff goes to `/ticket/worklist` (S6 BR31). The Requester goes to `/ticket` (S2 D2) | session | AC1 |
 
 A person with the Requester key and the IT Staff key has the role IT Staff and sees none of these entries. The menu reads the derived role from `GET /api/app/me`, as in S2.
 
@@ -114,8 +114,8 @@ Riwayat @table
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Back link | "Tiket Saya" for the Requester. "Penugasan Tiket" for the IT Admin | → ticket list, or → queue | Requester, IT Admin | – |
-| Page data | all fields come from one read of the ticket. The IT Admin reads any ticket number. The Requester reads an own ticket only | load → `GET /api/app/tickets/:number` | Requester (own), IT Admin | AC14, AC54, AC59, AC60, AC61, AC64 |
+| Back link | "Tiket Saya" for the Requester. "Penugasan Tiket" for the IT Admin. "Antrean Saya" for the IT Staff: see [../work/ui.md](../work/ui.md) | → ticket list, or → queue | Requester, IT Admin | – |
+| Page data | all fields come from one read of the ticket. The IT Admin reads any ticket number. The Requester reads an own ticket only. The IT Staff reads an assigned ticket only (S6 BR3) | load → `GET /api/app/tickets/:number` | Requester (own), IT Admin | AC14, AC54, AC59, AC60, AC61, AC64 |
 | Ubah, Batalkan Tiket (header, S2) | unchanged. Shown only when `allowed_actions` holds `edit` or `cancel`. After an assignment the server removes both, so the detail hides them | S2 dialogs | Requester | AC54, AC55, AC58, AC67 |
 | Tugaskan (header, primary) | – | → assign dialog. Shown only when `allowed_actions` holds `assign` | IT Admin | AC10, AC11 |
 | Alihkan (header) | – | → reassign dialog. Shown only when `allowed_actions` holds `reassign` | IT Admin | AC35 |
@@ -258,8 +258,8 @@ Roles come from `README.md` → Actors and permissions. The `is_system` column i
 | Action (permission) | Requester | IT Staff | IT Admin | `is_system` |
 |---|---|---|---|---|
 | see the entries "Penugasan Tiket" and "Target Bawaan", and open the queue (`ticketing:role:it-admin` and role IT Admin) | deny (403) | deny (403) | allow | allow |
-| open the detail of an own ticket (Requester gate of S2, or IT Admin key and role IT Admin) | allow | deny (403) | allow | allow |
-| open the detail of another person's ticket (same) | deny (404) | deny (403) | allow | allow |
+| open the detail of an own ticket (ticket reader gate) | allow | allow when assigned, else deny (404) | allow | allow |
+| open the detail of another person's ticket (same) | deny (404) | allow when assigned, else deny (404) | allow | allow |
 | assign a ticket (IT Admin key and role IT Admin) | deny (403) | deny (403) | allow | allow |
 | assign a ticket that is not `new` or has an assignee (same) | deny (403) | deny (403) | deny (409) | deny (409) |
 | reassign a ticket (same) | deny (403) | deny (403) | allow | allow |

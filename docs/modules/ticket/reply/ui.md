@@ -4,7 +4,7 @@ Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). S2 scre
 
 This file holds the SA requirements for the screens of slice S3: the Screen flow, the Elements, and the Permission matrix. `ARC` filled the endpoint cells and derived [api.md](api.md) from them. Data names are the names of the wire fields. `@ticketing/shared` is their source after the contract lock.
 
-Slice S3 adds no route and no menu entry. It changes two S2 screens: create ticket and ticket detail. It adds two confirm dialogs and one photo viewer. Only the Requester uses them (BR1). The IT Staff, the IT Admin, and an `is_system` account have no entry and get 403.
+Slice S3 adds no route and no menu entry. It changes two S2 screens: create ticket and ticket detail. It adds two confirm dialogs and one photo viewer. The create page and the two delete dialogs are for the Requester only. From S6 the assigned IT Staff and the IT Admin also read the thread and the files, and reply (S6 BR3, BR10; [../work/ui.md](../work/ui.md)).
 
 An `Elements` row below is marked `added` or `changed`. The S2 rows that S3 does not name stay as they are in [../ui.md](../ui.md). The S2 files are not edited here: README → Delta to module-level docs lists each change that they need.
 
@@ -35,7 +35,7 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 | Screen (README name) | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|---|
 | create ticket (changed) | `/ticket/new` | Create one ticket, with up to 3 files | Requester key and role Requester | Buat Tiket, Batal (same) | planned |
-| ticket detail (changed) | `/ticket/$number` | Read the files and the replies of an own ticket, and reply | Requester key and role Requester | Balas (same, status `new`), Buka, Unduh, Hapus (same, by status) | planned |
+| ticket detail (changed) | `/ticket/$number` | Read the files and the replies of a ticket, and reply | Ticket reader gate: Requester (own), IT Staff (assigned), IT Admin (any) | Balas (each reader, by status), Buka, Unduh (each reader), Hapus (Requester, by status) | planned |
 | photo viewer (dialog) | on `/ticket/$number` | Show a PNG or JPG file of an own ticket | Requester key and role Requester | Tutup, Coba lagi (same) | planned |
 | delete reply (dialog) | on `/ticket/$number` | Confirm the delete of an own reply | Requester key and role Requester | Hapus (same, status `new`, `in_progress`, or `waiting_requester`) | planned |
 | delete attachment (dialog) | on `/ticket/$number` | Confirm the delete of an own file | Requester key and role Requester | Hapus (same, same statuses) | planned |
@@ -93,21 +93,21 @@ Riwayat @table
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Section navigation (added) | fixed anchors "Deskripsi", "Balasan", "Riwayat" | scrolls to the section | Requester | – |
-| Page data (changed) | the S2 fields, plus `attachments` (the files of the create request) and `allowed_actions` with the values `reply` and `remove` | load → `GET /api/app/tickets/:number` | Requester | AC28, AC43 to AC45, AC49 |
-| Lampiran (added; subsection of Deskripsi; hidden when the ticket has no file from create) | each file: `original_name` as plain text, `kind`, `size_bytes`. A deleted file shows "Lampiran dihapus" and `deleted_at`, with no name | – | Requester | AC28, AC32, AC40, AC45 |
-| Buka (added; per file of kind PNG, JPG, or PDF) | – | gets the file link. A PNG or JPG file opens in the photo viewer. A PDF file opens in a new tab → `POST /api/app/tickets/:number/attachments/:attachment_id/links` | Requester | AC33, AC37, AC56, AC60 |
-| Unduh (added; per file of kind TXT) | – | gets the file link, then the browser saves the file → `POST /api/app/tickets/:number/attachments/:attachment_id/links` (same request) | Requester | AC54 |
+| Section navigation (added) | fixed anchors "Deskripsi", "Balasan", "Riwayat" | scrolls to the section | each reader | – |
+| Page data (changed) | the S2 fields, plus `attachments` (the files of the create request) and `allowed_actions` with the values `reply` and `remove` | load → `GET /api/app/tickets/:number` | each reader | AC28, AC43 to AC45, AC49 |
+| Lampiran (added; subsection of Deskripsi; hidden when the ticket has no file from create) | each file: `original_name` as plain text, `kind`, `size_bytes`. A deleted file shows "Lampiran dihapus" and `deleted_at`, with no name | – | each reader | AC28, AC32, AC40, AC45 |
+| Buka (added; per file of kind PNG, JPG, or PDF) | – | gets the file link. A PNG or JPG file opens in the photo viewer. A PDF file opens in a new tab → `POST /api/app/tickets/:number/attachments/:attachment_id/links` | each reader | AC33, AC37, AC56, AC60 |
+| Unduh (added; per file of kind TXT) | – | gets the file link, then the browser saves the file → `POST /api/app/tickets/:number/attachments/:attachment_id/links` (same request) | each reader | AC54 |
 | Hapus (added; per file, shown only when `removable`) | – | → delete attachment dialog | Requester | AC44, AC45 |
-| Balasan header (added) | fixed text "Balasan" and the count `total` | – | Requester | AC14 |
-| Thread row (added) | `sender` (`name`, the current name), `sender_role` as "Pemohon", `created_at` in Asia/Jakarta, `body` as plain text with line breaks kept, and the files of the reply (as in Lampiran). A deleted reply shows `sender`, `sender_role`, and "Balasan dihapus" with `deleted_at`, and no text | load and page → `GET /api/app/tickets/:number/replies?page&take` | Requester | AC12 to AC14, AC40, AC42, AC43 |
+| Balasan header (added) | fixed text "Balasan" and the count `total` | – | each reader | AC14 |
+| Thread row (added) | `sender` (`name`, the current name), `sender_role` as "Pemohon", "Staf IT", or "Admin IT", the kind of the entry (S6 BR15, [../work/ui.md](../work/ui.md)), `created_at` in Asia/Jakarta, `body` as plain text with line breaks kept, and the files of the reply (as in Lampiran). A deleted reply shows `sender`, `sender_role`, and "Balasan dihapus" with `deleted_at`, and no text | load and page → `GET /api/app/tickets/:number/replies?page&take` | each reader | AC12 to AC14, AC40, AC42, AC43 |
 | Hapus Balasan (added; per reply, shown only when `removable`) | – | → delete reply dialog | Requester | AC43, AC51 |
-| Thread pager (added) | `reply_page`, `take` 20, `total` | → `GET /api/app/tickets/:number/replies?page&take` (same request as the thread) | Requester | AC14 |
-| Balasan (added; textarea in the composer, required) | sends `body` (1 to 2000 characters after trim). A character counter shows. Helper text under the field: "Jangan menulis kata sandi." (A6) | – | Requester | AC1, AC5, AC6 |
-| Lampiran (added; dropzone in the composer) | sends `files` (0 to 3 files). Same helper text, same local check, same "Keluarkan" as the create page | – | Requester | AC22 to AC27 |
-| Balas (added; primary, end of the composer) | sends `body`, `files`, `version` (the `version` of the detail that the page read), and `idempotency_key` (a UUID made once when the page opens, new after each success). The button is busy while the request runs | submit → `POST /api/app/tickets/:number/replies` (multipart) | Requester | AC1, AC15 to AC21 |
+| Thread pager (added) | `reply_page`, `take` 20, `total` | → `GET /api/app/tickets/:number/replies?page&take` (same request as the thread) | each reader | AC14 |
+| Balasan (added; textarea in the composer, required) | sends `body` (1 to 2000 characters after trim). A character counter shows. Helper text under the field: "Jangan menulis kata sandi." (A6) | – | each reader | AC1, AC5, AC6 |
+| Lampiran (added; dropzone in the composer) | sends `files` (0 to 3 files). Same helper text, same local check, same "Keluarkan" as the create page | – | each reader | AC22 to AC27 |
+| Balas (added; primary, end of the composer) | sends `body`, `files`, `version` (the `version` of the detail that the page read), and `idempotency_key` (a UUID made once when the page opens, new after each success). The button is busy while the request runs | submit → `POST /api/app/tickets/:number/replies` (multipart) | each reader | AC1, AC15 to AC21 |
 
-The composer shows only when `allowed_actions` holds `reply`. In S3 that is the status `new` (BR4). In another status the composer is hidden and the thread stays readable. The S2 message of the next actor still applies.
+The composer shows only when `allowed_actions` holds `reply`: the status `new`, `in_progress`, or `waiting_requester` (BR4). In another status the composer is hidden and the thread stays readable. The S2 message of the next actor still applies.
 
 After a successful reply the composer clears, a new key is made, and the thread goes to its last page, so the new reply shows. After a refusal the composer keeps its text and its files. A retry after a cut line reuses the same key (BR10, TK-06).
 
@@ -183,19 +183,19 @@ Roles come from `README.md` → Actors and permissions. The `is_system` column i
 
 | Action (permission) | Requester | IT Staff | IT Admin | `is_system` |
 |---|---|---|---|---|
-| read the files and the replies of an own ticket (`ticketing:role:requester` and role Requester) | allow | deny (403) | deny (403) | deny (403) |
-| read the files and the replies of the ticket of another person (same) | deny (404) | deny (403) | deny (403) | deny (403) |
-| attach files to a new ticket (same) | allow | deny (403) | deny (403) | deny (403) |
-| reply on an own ticket in status `new` (same) | allow | deny (403) | deny (403) | deny (403) |
-| reply on an own ticket in another status (same) | deny (409) | deny (403) | deny (403) | deny (403) |
-| reply on the ticket of another person (same) | deny (404) | deny (403) | deny (403) | deny (403) |
-| open or download a file of an own ticket (same) | allow | deny (403) | deny (403) | deny (403) |
-| open or download a file of the ticket of another person (same) | deny (404) | deny (403) | deny (403) | deny (403) |
-| delete an own reply or file in status `new`, `in_progress`, or `waiting_requester` (same) | allow | deny (403) | deny (403) | deny (403) |
+| read the files and the replies of an own ticket (ticket reader gate) | allow | allow when assigned, else deny (404) | allow | allow |
+| read the files and the replies of the ticket of another person (same) | deny (404) | allow when assigned, else deny (404) | allow | allow |
+| attach files to a new ticket (`ticketing:role:requester` and role Requester) | allow | deny (403) | deny (403) | deny (403) |
+| reply on an own ticket in status `new`, `in_progress`, or `waiting_requester` (ticket reader gate) | allow | allow when assigned, else deny (404) | allow | allow |
+| reply on an own ticket in another status (same) | deny (409) | deny (409 when assigned, else 404) | deny (409) | deny (409) |
+| reply on the ticket of another person (same) | deny (404) | allow when assigned, else deny (404) | allow | allow |
+| open or download a file of an own ticket (same) | allow | allow when assigned, else deny (404) | allow | allow |
+| open or download a file of the ticket of another person (same) | deny (404) | allow when assigned, else deny (404) | allow | allow |
+| delete an own plain reply or file in status `new`, `in_progress`, or `waiting_requester` (`ticketing:role:requester` and role Requester) | allow | deny (403) | deny (403) | deny (403) |
 | delete an own reply or file in status `resolved`, `closed`, `rejected`, or `cancelled` (same) | deny (409) | deny (403) | deny (403) | deny (403) |
 | delete a reply or file of another person (same) | deny (404) | deny (403) | deny (403) | deny (403) |
 
-The IT Admin reads replies and files from S5, and the IT Staff and the IT Admin reply from S6 (Q2). The web guard is a UX control. The backend is the authority (BR1, BR18).
+The reader rule is BR8 and the sender rule is BR1 (S6 BR3, BR10). The web guard is a UX control. The backend is the authority (BR1, BR18).
 
 ## List loading mode (user decision, FD04)
 

@@ -85,7 +85,7 @@ Table @table
 | Row: Prioritas | `priority` as a label | – | worker | AC1 |
 | Row: Target | `target_at` in Asia/Jakarta, and beside it the mark from `target_mark`: "Lewat target" (negative pill) or "Tepat waktu" (positive pill); no mark when null | – | worker | AC4, AC56, AC57 |
 | Row: Diperbarui (only in "Perlu Ditutup" and "Riwayat") | `updated_at` in Asia/Jakarta | – | worker | AC6 |
-| Row menu "Pilih aksi" (last column) | items from `allowed_actions` of the row: "Mulai Proses" when it holds `start`; "Tutup Tiket" when it holds `close`. "Tutup Tiket" is disabled before `close_allowed_at`, with the text "Dapat ditutup mulai <waktu>". A row with no item has no menu (D1) | Mulai Proses → start confirm; Tutup Tiket → close confirm | worker | AC10, AC47, AC51 |
+| Row menu "Pilih aksi" (last column) | items from `allowed_actions` of the row: "Mulai Proses" when it holds `start`; "Tutup Tiket" when it holds `close`. "Tutup Tiket" is disabled while `close_open` is false, with the text "Dapat ditutup mulai <waktu>". A row with no item has no menu (D1) | Mulai Proses → start confirm; Tutup Tiket → close confirm | worker | AC10, AC47, AC51 |
 | Pager | `page`, `take`, `total` | → `GET /api/app/tickets/worklist?tab&search&status&priority&page&take` (same request) | worker | AC5 |
 
 Order: "Aktif" shows the nearest target first. "Perlu Ditutup" and "Riwayat" show the latest change first (user Q3). The list never sorts by column. On a phone the row shows the title, the number, the status, and the mark. Text shows as typed, never as HTML (BR30).
@@ -115,9 +115,9 @@ Riwayat @table
 | Mulai Proses (header, primary) | – | → start confirm. Shown only when `allowed_actions` holds `start` | worker | AC10, AC12, AC13 |
 | Tandai Selesai (header, primary) | – | → resolve dialog. Shown only when `allowed_actions` holds `resolve` | worker | AC19 |
 | Minta Info (header) | – | → request info dialog. Shown only when `allowed_actions` holds `request_info` | worker | AC16 |
-| Tutup Tiket (header, primary for the worker and the IT Admin while `resolved`) | – | → close confirm. Shown when `allowed_actions` holds `close`. Disabled before `close_allowed_at`, with the helper text "Dapat ditutup mulai <waktu>" | worker, IT Admin | AC47, AC48, AC51, AC55 |
+| Tutup Tiket (header, primary for the worker and the IT Admin while `resolved`) | – | → close confirm. Shown when `allowed_actions` holds `close`. Disabled while `close_open` is false, with the helper text "Dapat ditutup mulai <waktu>" (`close_allowed_at`) | worker, IT Admin | AC47, AC48, AC51, AC55 |
 | Masih Bermasalah (header, primary for the Requester while `resolved`) | – | → still broken dialog. Shown only when `allowed_actions` holds `reopen` | Requester | AC21, AC23 |
-| Next-actor message (`Alert`, changed) | from `status` and the viewer: `new` with an assignee: "Ditugaskan ke <nama staf>. Menunggu pekerjaan dimulai." (S5). `in_progress`: "Sedang dikerjakan oleh <nama staf>." `waiting_requester`: for the Requester "IT membutuhkan jawaban Anda. Balas di bagian Balasan." (A6); for IT "Menunggu jawaban pemohon." `resolved`: for the Requester "Periksa solusinya. Pilih Masih Bermasalah jika masalah belum selesai."; for IT "Menunggu penutupan." `closed`: "Tiket ditutup. Tidak ada tindakan lanjutan." | – | all | AC16, AC19, AC30 |
+| Next-actor message (`Alert`, changed) | from `status` and the viewer: `new` with an assignee: "Ditugaskan ke <nama staf>. Menunggu pekerjaan dimulai." (S5). `in_progress`: "Sedang dikerjakan oleh <nama staf>." `waiting_requester`: for the Requester the text of S10 BR17 ([../automation/ui.md](../automation/ui.md)); for IT "Menunggu jawaban pemohon." `resolved`: for the Requester "Periksa solusinya. Pilih Masih Bermasalah jika masalah belum selesai."; for IT "Menunggu penutupan." `closed`: "Tiket ditutup. Tidak ada tindakan lanjutan.", and with `close_reason` the text of S10 | – | all | AC16, AC19, AC30 |
 | Key facts, group "Penanganan" (changed) | adds the mark from `target_mark` beside the target ("Lewat target" or "Tepat waktu"), "Respons pertama" from `first_responded_at` ("Belum ada" when null), and "Dapat ditutup mulai" from `close_allowed_at` (shown only while `resolved`) | – | all | AC46, AC51, AC56 to AC60 |
 | Solusi section (new; above Deskripsi) | `solution` (`body` as plain text with line breaks kept, `sender` `name`, `created_at`). Shown only while the status is `resolved`, or `closed` after a resolve. The server sends `solution` null after a close without response (C4), so the web adds no rule. Its files are in the thread entry | – | all | AC19, AC39 |
 | Thread row (changed) | adds the kind label from `kind`: "Balasan", "Pertanyaan", "Solusi", or "Penjelasan Masih Bermasalah". `sender_role` shows "Pemohon", "Staf IT", or "Admin IT". A question row has an emphasis border so the Requester finds it | load and page → `GET /api/app/tickets/:number/replies?page&take` | all | AC26, AC37, AC38 |
@@ -140,7 +140,7 @@ The header holds at most three actions: the S5 actions of the IT Admin, or the w
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Row: Target ("Sudah Ditugaskan") | `target_at` and the mark from `target_mark` | – | IT Admin | AC57 |
-| Row menu "Pilih aksi" | adds "Tutup Tiket" when `allowed_actions` holds `close`, disabled before `close_allowed_at` with the text "Dapat ditutup mulai <waktu>" (D4). The filter "Selesai" of S5 finds these rows | → close confirm | IT Admin | AC48, AC55 |
+| Row menu "Pilih aksi" | adds "Tutup Tiket" when `allowed_actions` holds `close`, disabled while `close_open` is false, with the text "Dapat ditutup mulai <waktu>" (`close_allowed_at`, D4). The filter "Selesai" of S5 finds these rows | → close confirm | IT Admin | AC48, AC55 |
 
 ### Start confirm (dialog)
 
@@ -303,7 +303,7 @@ A missing ticket and a ticket of another assignee give the same state (BR3).
 
 ## Build notes for the plan
 
-- The five dialogs and the composer use `allowed_actions`, `version`, and `close_allowed_at` of the answer. The web never copies the validator. The only time check in the web is the disabled state of "Tutup Tiket" before `close_allowed_at`.
+- The five dialogs and the composer use `allowed_actions`, `version`, `close_open`, and `close_allowed_at` of the answer. The web never copies the validator. The web compares no time: the server sends `close_open` (S10 BR24). `close_allowed_at` is only for the text.
 - The text dialogs reuse the dropzone and the local file check of S3.
 - The labels of the new kinds, history types, marks, and messages go in `ticket.labels.ts` (S2 build note).
 - The mark comes from the server at the time of the read. The web does not compute it. A page left open does not update the mark until the next read.
