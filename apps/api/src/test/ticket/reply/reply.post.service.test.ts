@@ -585,6 +585,14 @@ describe("postReply: the IT senders and the answer (S6 T16)", () => {
         expect(await prisma.ticketReply.count()).toBe(0);
     });
 
+    test("BR3: the reply scope is the reply keys, not the read keys: read-all with reply-assigned gets 404 on a ticket of another assignee", async () => {
+        const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: s1.person.id, version: 3 });
+        const readsAllRepliesAssigned = sessionOf(["ticketing:ticket:read-all", "ticketing:ticket:reply-assigned"]);
+
+        expect(await refused(postReply(s2.sub, ticket.number, input(3), [], readsAllRepliesAssigned))).toMatchObject({ statusCode: 404 });
+        expect(await prisma.ticketReply.count()).toBe(0);
+    });
+
     test.each(["resolved", "closed", "rejected", "cancelled"] as const)("AC28: S1 and A1 get 409 on a %s ticket and no reply exists", async (status) => {
         const extra = status === "resolved" || status === "closed" ? { resolved_at: at("2027-01-11T10:00:00"), close_allowed_at: at("2027-01-18T10:00:00") } : {};
         const ticket = await insertTicket(rina, category, { status, assignee_id: s1.person.id, version: 3, ...extra });
