@@ -12,14 +12,14 @@ S11 adds no permission key (S1 BR11).
 |---|---|---|
 | Calendar gate | `authenticate`, `requirePerm(calendar:read)`, `validate("query", ...)` (strict), then the service. The service finds the person row by the session `sub` (403 when none exists) | both endpoints |
 
-An `is_system` account passes `requireAnyPerm` and gets the role IT Admin without a key (S1 BR14). An account without a role key and without `is_system` gets 403 before the query is read (AC2).
+An `is_system` account passes `requirePerm` for `ticketing:calendar:read`, because the key is not an actor key (rbac BR8). An account without `ticketing:calendar:read` and without `is_system` gets 403 before the query is read (AC2).
 
 ## Endpoints
 
 | Method | Path | Purpose (consumer) | Gate | Success | Errors | ACs | Status |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/app/it-calendar/entries` | The bars and the holidays of one window, filtered for the viewer (ui.md → Kalender IT: Staf IT select, Keterangan select, Jenis Permintaan select, Tiket Saya switch, Bar, Day cell, +N lainnya, Empty state, Error state, Too many entries state; Summary dialog; Day dialog) | Calendar gate | 200 | 401, 403, 422 | AC1 to AC29, AC41 to AC47 | planned |
-| GET | `/api/app/it-calendar/it-staff` | The options of the IT Staff filter, for every role (ui.md → Kalender IT: Staf IT select) | Calendar gate | 200 | 401, 403 | AC28 | planned |
+| GET | `/api/app/it-calendar/it-staff` | The options of the IT Staff filter, for every holder of `ticketing:calendar:read` (ui.md → Kalender IT: Staf IT select) | Calendar gate | 200 | 401, 403 | AC28 | planned |
 
 Why a read of its own and not the S5 queue or the S1 person list: both are IT Admin only and send fields that a Requester may not see (README weak point 7, BR9). Why two endpoints: the staff options do not depend on the window and change rarely, so the web caches them longer (ui.md → List loading mode). Both reads have one consumer each.
 
@@ -43,16 +43,16 @@ An entry has no field for the description, a reply, an attachment, the type, the
 | `from`, `to` | Required. A real calendar date `YYYY-MM-DD`. `to` is not before `from`. At most 62 days, both ends included (BR8) | 422 `VALIDATION_ERROR` |
 | `staff_id` | A UUID. An id that is not an IT Staff gives an empty answer, not an error | 422 for a value that is not a UUID |
 | `label` | One value of `CALENDAR_LABEL` | 422 |
-| `type` | One value of `TICKET_TYPE`. Only for the IT Staff and the IT Admin (BR11) | 422 for an unknown value; 403 `CALENDAR_FILTER_FORBIDDEN` from a Requester |
-| `mine` | `true` or `false`. `true` only for a Requester (BR11) | 422 for another value; 403 `CALENDAR_FILTER_FORBIDDEN` from the IT Staff or the IT Admin |
+| `type` | One value of `TICKET_TYPE`. Only with `ticketing:ticket:read-assigned` or `ticketing:ticket:read-all` (BR11) | 422 for an unknown value; 403 `CALENDAR_FILTER_FORBIDDEN` from a Requester |
+| `mine` | `true` or `false`. `true` only with `ticketing:ticket:read-own` (BR11) | 422 for another value; 403 `CALENDAR_FILTER_FORBIDDEN` from the IT Staff or the IT Admin |
 
 ## Error cases
 
 | Status | `code` | When | Status |
 |---|---|---|---|
 | 401 | `UNAUTHORIZED` | No session or an ended session | planned |
-| 403 | `FORBIDDEN` | No role key and no `is_system`; or no person row for the session | planned |
-| 403 | `CALENDAR_FILTER_FORBIDDEN` | A filter that the role does not have: `type` from a Requester, `mine=true` from the IT Staff or the IT Admin (AC26, AC27, AB2) | planned |
+| 403 | `FORBIDDEN` | No `ticketing:calendar:read` and no `is_system`; or no person row for the session | planned |
+| 403 | `CALENDAR_FILTER_FORBIDDEN` | A filter that the keys do not allow: `type` without `ticketing:ticket:read-assigned` or `ticketing:ticket:read-all`, `mine=true` without `ticketing:ticket:read-own` (rbac BR14; AC26, AC27, AB2) | planned |
 | 422 | `VALIDATION_ERROR` | A query value or key that the strict schema refuses; a window over 62 days or with `to` before `from` (AC16, AB3, AB6) | planned |
 | 422 | `CALENDAR_TOO_MANY_ENTRIES` | The candidate query of the window reaches 2 001 rows after the filters (BR21, AC41, AB8; data.md → Data rules) | planned |
 

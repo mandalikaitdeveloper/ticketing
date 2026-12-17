@@ -40,8 +40,8 @@ sequenceDiagram
     participant S as Summary service
     participant DB as PostgreSQL
     W->>R: GET /api/app/tickets/counters (page change, focus, every 60 s while visible)
-    R->>R: authenticate, requireAnyPerm(3 role keys)
-    alt no role key
+    R->>R: authenticate, requireAnyPerm(3 read keys)
+    alt no read key
         R-->>W: 403 (no read runs)
     end
     R->>R: validate(query, strict empty) → 422 on any parameter
@@ -55,7 +55,7 @@ sequenceDiagram
 
 ## Access to the cards
 
-The four card endpoints run the IT Admin gate (api.md → Gates). The role check runs before any read (AB1). Scope: the IT Admin reads all tickets and all categories. No department, requester, or organization condition exists (S5 BR2, S09). The sequence is the S12 sequence (`../dashboard/flow.md` → Access, on the S12 branch).
+The four card endpoints run the dashboard gate `ticketing:dashboard:read` (api.md → Gates). The key check runs before any read (AB1). Scope: the holder of the key reads all tickets and all categories. No department, requester, or organization condition exists (S5 BR2, S09). The sequence is the S12 sequence (`../dashboard/flow.md` → Access, on the S12 branch).
 
 ## Time
 

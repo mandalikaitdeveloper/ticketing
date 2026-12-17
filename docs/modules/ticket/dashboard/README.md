@@ -1,7 +1,6 @@
 # Ticket dashboard cards
 
 Status: contract-locked (2026-12-16, contract `0834487`, [plan](../../../plans/2026-12-16-ticket-dashboard-cards.md))
-Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 Owner modules: backend `apps/api/src/modules/application/ticket/dashboard/`, contract `packages/shared/src/ticket/dashboard/`, frontend `apps/web/src/features/ticket/dashboard/`
 Base path: `/api/app/tickets/dashboard` (web route `/ticket/dashboard`)
 Decision record: [ADR 0020](../../../architecture/0020-dashboard-read-model-and-late-predicate.md)
@@ -31,8 +30,8 @@ The IT Admin sees in one place which tickets are late, how many open tickets eac
 
 | Source | Decision |
 |---|---|
-| S1 Q11, ADR 0012 | No approval step. Roles come only from the RBAC keys at each request. |
-| S1 BR2, BR14 | Role order IT Admin, IT Staff, Requester. An `is_system` account without a key has the role IT Admin. |
+| S1 Q11, ADR 0012 | No approval step. Access comes only from the RBAC keys at each request. |
+| S1 BR2, BR14 | History (replaced, rbac 2026-12-17): the derived role order is gone. An `is_system` account passes `ticketing:dashboard:read`, a non-actor key (rbac BR8). |
 | S1 BR7, A1 | The IT Staff list holds every person with the IT Staff key at the last login. An IT Admin with the IT Staff key is in the list. |
 | S1 A6 | A screen shows the current name of a person. |
 | S2 BR18 | Times are stored in UTC and shown in Asia/Jakarta. |
@@ -88,7 +87,7 @@ CodeGraph: this worktree has no `.codegraph/`. The index of the main checkout is
 - Practice: a service desk dashboard flags open tickets whose assignee is no longer active, so that the work can move. ServiceNow, "Incident Premium dashboard", <https://www.servicenow.com/docs/r/BgFKZnPHldZ62gGtzQ71Mw/O6pez2Q1hJ7akU6Q0nqrVw> (search result only, 2026-12-16). Source of the default of Q7. [Likely]
 - Practice: breached SLA counts grouped by assignee are a normal Jira Service Management gadget setup (Issue Statistics by Assignee with `breached()`). Atlassian Community, <https://community.atlassian.com/forums/Jira-Service-Management/Create-dashboard-to-grab-metrics-per-Agents/qaq-p/2947683> (search result only, 2026-12-16). Such a report shows the current assignee, not the assignee at the breach time: Atlassian KB, <https://confluence.atlassian.com/jirakb/how-to-display-the-user-who-was-the-assignee-when-the-sla-was-breached-in-jira-service-management-cloud-1415748011.html> (search result only). S12 also counts by the current assignee. [Likely]
 - Practice: an API answer holds only the properties that the consumer needs. OWASP API Security Top 10 2023, API3 Broken Object Property Level Authorization, <https://owasp.org/API-Security/editions/2023/fr/0xa3-broken-object-property-level-authorization/> (French edition, search result only, 2026-12-16). Basis of BR13. [Likely]
-- Practice: a function for administrators needs its own role check with default deny. OWASP API5:2023, cited and fetched in S5 (`docs/modules/ticket/assignment/README.md` → Practice). Basis of BR1. [Certain]
+- Practice: a function for administrators needs its own function-level check with default deny. OWASP API5:2023, cited and fetched in S5 (`docs/modules/ticket/assignment/README.md` → Practice). Basis of BR1. [Certain]
 - Practice: personal data is shown only as far as the purpose needs. UU 27/2022 Pasal 16 ayat (2), as cited in S1, S2, and S5 (secondary source). A count per staff is work data about a person. Only the IT Admin sees it (BR1). [Likely]
 
 ### Recommendation
@@ -159,7 +158,7 @@ Staf S1, Staf S2, and Staf S3 hold the IT Staff key. Staf S3 has no ticket.
 |---|---|---|---|---|
 | AC1 | BR1, BR2 | Given an IT Admin, when the IT Admin opens "Dasbor IT" from the menu, then the page `/ticket/dashboard` shows the cards Lewat Target, Beban Kerja Staf, and Rata-rata Respons Pertama in this order | `/ticket/dashboard` | route test + QA black box |
 | AC2 | BR1 | Given the Requester P1 and the IT Staff S1, when each opens `/ticket/dashboard` or calls its API, then the screen shows "Akses Ditolak", the API answers 403, and the menu has no "Dasbor IT" (DB-04) | `/ticket/dashboard` | route test + QA black box |
-| AC3 | BR1 | Given an `is_system` account without a role key, when it opens the page, then it reads the three cards | `/ticket/dashboard` | route test |
+| AC3 | BR1 | Given an `is_system` account without a Ticketing key, when it opens the page, then it reads the three cards | `/ticket/dashboard` | route test |
 | AC4 | BR1 | Given an IT Admin, when the IT Admin logs in, then the home page is still `/ticket/assignment` | `/` | route test |
 | AC5 | BR3 | Given the fixtures, when the IT Admin reads the card Lewat Target, then the count is 2: TKT-101 and TKT-102 | `/ticket/dashboard` | service test + QA black box (DB-03) |
 | AC6 | BR3 | Given the fixtures, when the card is read, then TKT-103 (`waiting_requester`), TKT-104 (`resolved`), TKT-108 (`closed`), TKT-105 (target equal to now), and TKT-106 (target one minute later) are not in it | `/ticket/dashboard` | service test |
@@ -193,7 +192,7 @@ Permissions and data about persons are in scope. Each row becomes one test.
 
 | ID | Case | Attack | Expected result | Rule | Test | Status |
 |---|---|---|---|---|---|---|
-| AB1 | Wrong role | A Requester, an IT Staff, or a person with both keys calls the dashboard API | 403 for each. The role check runs before any read | BR1 | route test | planned |
+| AB1 | Missing key | A person without `ticketing:dashboard:read` (a Requester preset, an IT Staff preset, or both) calls the dashboard API | 403 for each. The key check runs before any read | BR1 | route test | planned |
 | AB2 | Query tampering | The call adds `scope=all`, `take=10000`, `assignee_id`, or any unknown parameter | 422. The schema is strict and takes no parameter | BR1, BR12 | route test | planned |
 | AB3 | Excess data | The client reads the raw answer to find email, `sub`, key flags, the requester, or the description | None of them is in the answer | BR13 | route test (exact keys) | planned |
 | AB4 | Expensive read | The client calls the API many times a second | The global limiter answers 429. Each read returns at most 5 late rows and one row per IT Staff | BR4, BR6; S2 BR31 | route test | planned |

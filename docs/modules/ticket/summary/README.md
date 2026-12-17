@@ -1,7 +1,6 @@
 # Ticket summary: menu counters and dashboard counts
 
 Status: planned ([plan](../../../plans/2026-12-16-ticket-dashboard.md), approved 2026-12-16)
-Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 Owner modules: backend `apps/api/src/modules/application/ticket/summary/`, contract `packages/shared/src/ticket/summary/`, frontend `apps/web/src/features/ticket/summary/` and the sidebar in `apps/web/src/components/layout/`
 Base path: `/api/app/tickets` (`/counters`, `/dashboard/status-counts`, `/dashboard/priority-counts`, `/dashboard/category-counts`, `/dashboard/resolution-time`); web route `/ticket/dashboard` (S12)
 Decision record: [ADR 0022](../../../architecture/0022-menu-counters-and-resolution-time.md)
@@ -24,15 +23,15 @@ Each person sees in the menu how many tickets wait for an action from that perso
   1. The menu entries "Tiket Saya", "Antrean Saya", and "Penugasan Tiket" show the count of tickets that wait for the viewer.
   2. The page "Dasbor IT" shows the ticket counts per status, per priority, and per category, and the average resolution time.
 - **Success signal.** QA cases DB-01 ("Hitung manual tiket per status, prioritas, dan kategori → Sama dengan dasbor", W, V1), DB-02 ("Hitung manual rata-rata waktu selesai → Sama dengan dasbor", W, V1), and the S7 part of DB-04 ("Buka dasbor sebagai P1 dan S1 → Akses ditolak", W) pass. KPI-05 of the SA draft becomes visible.
-- **Non-goals.** The cards Lewat Target, Beban Kerja Staf, and Rata-rata Respons Pertama (F-26, S12). The bell (F-23, S9). Counts on the tabs of a list (Q7). A period filter or a date range on the dashboard (Q3). An export (SA draft §3: "Ekspor laporan" is out of scope). A "seen" state for a counter (Q9). A per-staff resolution time. Any write action. The page `/`: it goes to the home page of the role ([department/ui.md](../../department/ui.md) → Screen flow), and S7 does not change it. Organization isolation between deployments (open decision S09).
+- **Non-goals.** The cards Lewat Target, Beban Kerja Staf, and Rata-rata Respons Pertama (F-26, S12). The bell (F-23, S9). Counts on the tabs of a list (Q7). A period filter or a date range on the dashboard (Q3). An export (SA draft §3: "Ekspor laporan" is out of scope). A "seen" state for a counter (Q9). A per-staff resolution time. Any write action. The page `/`: it goes to the home page of the keys ([department/ui.md](../../department/ui.md) → Screen flow), and S7 does not change it. Organization isolation between deployments (open decision S09).
 - **Affected modules and data.** Reads only. The ticket data of S2 (`status`, `requester_id`, `category_id`), S5 (`assignee_id`, `priority`, the `assigned` history row), S6 (`resolved_at`, `close_allowed_at`, the history rows `info_requested` and `answered`), and S8 (`categories.is_active`, `sort_order`). The sidebar of `apps/web` gets a counter on three entries. The page "Dasbor IT" of S12 gets four S7 cards. The `@ticketing/shared` contract grows by the counter answer and the dashboard answers.
 
 ## Decided before S7 (binding, not asked again)
 
 | Source | Decision |
 |---|---|
-| S1 Q11, ADR 0012 | No approval step. Roles come only from the RBAC keys at each request. The FRM entry "Persetujuan" and its count do not exist. |
-| S1 BR2, BR14 (history, replaced by rbac BR1, BR7, BR8, 2026-12-17) | The role order and the role of an `is_system` account are gone. Each counter follows one read key; a person with several keys gets the union. |
+| S1 Q11, ADR 0012 | No approval step. Access comes only from the keys at each request. The FRM entry "Persetujuan" and its count do not exist. |
+| S1 BR2, BR14 (history, replaced by rbac BR1, BR7, BR8, 2026-12-17) | No key order and no special rights of an `is_system` account exist. Each counter follows one read key; a person with several keys gets the union. |
 | S2 ui.md → Menu | "Tiket Saya" shows to a holder of `ticket:read-own`. |
 | S5 ui.md → Menu | "Penugasan Tiket" shows to a holder of `ticket:read-all`, including an `is_system` account (non-actor key). |
 | S5 BR3 | The view "Belum Ditugaskan" holds the tickets with the status `new` and no assignee. |
@@ -87,7 +86,7 @@ CodeGraph: this worktree has no `.codegraph/`. The findings come from file reads
 - Practice: a resolution-time metric pauses while the ticket waits for the customer. Atlassian, Setting up SLAs (Jira Service Management Data Center 4.19), <https://confluence.atlassian.com/servicemanagementserver0419/setting-up-slas-1087529825.html> (search result only, 2026-12-16): the clock pauses on the status "Waiting for customer". SA draft KPI-05 states the same rule. [Likely]
 - Practice: each status table of FRM-IT-03 §VI and SA draft §6.3 names who must act: Baru → IT Admin, then the assigned staff; Diproses → IT Staff; Menunggu pemohon → Requester; Selesai → IT Staff or IT Admin. Source of Q1, Q2, Q5. [Certain]
 - Practice: an answer holds only the properties that its consumer needs. OWASP API3:2023, as cited in S12. Basis of BR8, BR17. [Likely]
-- Practice: a function for administrators needs its own role check with default deny. OWASP API5:2023, as cited in S5 and S12. Basis of BR9. [Certain]
+- Practice: a function for administrators needs its own key check with default deny. OWASP API5:2023, as cited in S5 and S12. Basis of BR9. [Certain]
 
 ### Recommendation
 
@@ -136,7 +135,7 @@ Status `draft` means the rule rests on the FRM or on a decision. Status `assumpt
 
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
-| BR9 | The S7 cards and their data need `dashboard:read`. An `is_system` account passes (non-actor key). A person without `dashboard:read` gets 403, whatever other keys the person holds (rbac, 2026-12-17; history: the derived role IT Admin). | FRM-IT-03 §XVI, DB-04; S12 BR1; OWASP API5 | guard + web | draft |
+| BR9 | The S7 cards and their data need `dashboard:read`. An `is_system` account passes (non-actor key). A person without `dashboard:read` gets 403, whatever other keys the person holds (rbac, 2026-12-17). | FRM-IT-03 §XVI, DB-04; S12 BR1; OWASP API5 | guard + web | draft |
 | BR10 | "Dasbor IT" shows four S7 cards above the S12 cards, in this order: Jumlah per Status, Jumlah per Prioritas, Jumlah per Kategori, Rata-rata Waktu Selesai. Without S12 the page shows only the S7 cards. | user Q8; FRM-IT-03 §XVII ("Pertahankan kartu yang ada, lalu tambahkan"); S12 plan N11 | web | clear |
 | BR11 | The card Jumlah per Status counts every ticket, with no period. It has one row for each of the 7 statuses, a row with 0 included, and the total. The rows add up to the total. | user Q3; FRM-IT-03 DB-01 | service + web | clear |
 | BR12 | The card Jumlah per Prioritas counts every ticket, with no period. It has the rows Tinggi, Sedang, Rendah, and Belum Ditetapkan (no priority), a row with 0 included. The rows add up to the total of BR11. | user Q3; FRM-IT-03 DB-01; SA draft BR-05 | service + web | clear |
@@ -225,7 +224,7 @@ Permissions, counts of other persons' work, and a metric that can be gamed are i
 
 | ID | Case | Attack | Expected result | Rule | Test | Status |
 |---|---|---|---|---|---|---|
-| AB1 | Wrong role on the cards | A Requester, an IT Staff, or a person with both keys calls an S7 card API | 403 for each. The role check runs before any read | BR9 | route test | planned |
+| AB1 | Wrong keys on the cards | A holder of the Requester keys, a holder of the IT Staff keys, or a person with both calls an S7 card API | 403 for each. The key check runs before any read | BR9 | route test | planned |
 | AB2 | Counter scope tampering | A caller adds `person_id`, `assignee_id`, `requester_id`, or `scope` to the counter request | 422. The scope comes from the session only | BR7 | route test | planned |
 | AB3 | Queue size leak | A Requester reads the raw counter answer to learn the size of the unassigned queue or of a staff queue | Only the own "Tiket Saya" counter has a number; the others are null | BR8 | route test (exact keys) | planned |
 | AB4 | Expensive polling | Many open tabs poll the counters, or a script calls the counter API many times a second | The global limiter answers 429. Each read is a fixed set of counts. A hidden tab sends no poll | BR6; S2 BR31 | route test + UI test | planned |
@@ -296,8 +295,8 @@ Written by `ARC`, 2026-12-16. Each row names the rule ID of the choice.
 | Topic | Decision | Rule ID | Where |
 |---|---|---|---|
 | Delete strategy | None: S7 adds no data. The read models keep theirs (S2, S8) | D11 | [data.md](data.md) → Delete strategy |
-| Ownership scope | Counters: the session scope of each entry. Cards: the IT Admin reads all tickets. No department or tenant condition | S05, S09 | [flow.md](flow.md) → Counter scope |
-| Route gates | Counter gate `requireAnyPerm` of the three role keys; the S5 IT Admin gate on the four cards | S01, OWASP API5 | [api.md](api.md) → Gates |
+| Ownership scope | Counters: the session scope of each entry. Cards: the holder of `ticketing:dashboard:read` reads all tickets. No department or tenant condition | S05, S09 | [flow.md](flow.md) → Counter scope |
+| Route gates | Counter gate `requireAnyPerm` of `ticketing:ticket:read-own`, `ticketing:ticket:read-assigned`, `ticketing:ticket:read-all`; the gate `ticketing:dashboard:read` on the four cards | S01, OWASP API5 | [api.md](api.md) → Gates |
 | Permission keys | None added | S01, S1 BR11 | [api.md](api.md) → Gates |
 | Counter shape | One answer with three fixed keys; null for a hidden entry | H06, L034, OWASP API3 | ADR 0022 decision 1 |
 | One endpoint per card | Four GET routes under `/dashboard/`; no S12 answer grows | H06, L034 | ADR 0020 decision 2, ADR 0022 decision 4 |
@@ -352,7 +351,7 @@ Self-review of part A, run on the files at this commit:
 
 Questions for `ARC` (design tasks, not user questions):
 
-1. Decide where the counter endpoint lives and its gate: every role reads it, and the scope comes from the session only (BR7).
+1. Decide where the counter endpoint lives and its gate: every holder of a read key reads it, and the scope comes from the session only (BR7).
 2. Decide the shape of an absent counter: null keys in one strict answer, or optional keys (BR8).
 3. Decide how the service reads the waiting periods (BR15) and the first assignment (S12 ADR 0020 decision 5).
 4. Decide the indexes for the counters and for the 30-day read of `resolved_at`.

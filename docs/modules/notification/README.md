@@ -1,7 +1,6 @@
 # Notification
 
 Status: contract-locked (2026-12-16, contract `4fea637`, [plan](../../plans/2026-12-16-ticket-notification.md)). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Decision record: [ADR 0018](../../architecture/0018-ticket-notification-write.md). Slice S9, milestone [`ticket-notification`](https://github.com/mikaeladityan/ticketing/milestone/9).
-Note: the S1 role model (three role keys, `deriveRole`) is replaced by per-action keys: [rbac](../rbac/README.md), 2026-12-17. Where this file says "role", read "the keys that the person holds".
 Owner modules: backend `apps/api/src/modules/application/ticket/notification/`, contract `packages/shared/src/ticket/notification/`, frontend `apps/web/src/features/ticket/notification/` and the top bar (ADR 0018 decision 1)
 Base path: `/api/app/notifications` (FRM-IT-03 §XIV names `/api/notifications`)
 Plans: [2026-12-16-ticket-notification](../../plans/2026-12-16-ticket-notification.md)
@@ -58,7 +57,7 @@ CodeGraph: this worktree has no `.codegraph/`. The findings come from file reads
 
 - The locked transaction of each ticket event (ADR 0013). The notification write joins that transaction.
 - The version of the change row as the identity of an event, for the duplicate guard.
-- `requirePerm(notification:read)` for the bell routes (history: `requireAnyPerm` with the three role keys, replaced by rbac).
+- `requirePerm(ticketing:notification:read)` for the bell routes (history: `requireAnyPerm` with the three role keys, replaced by rbac).
 - `GetPagination` is not needed: the panel has a fixed size of 20 (Q4).
 - The cleanup scheduler pattern of `apps/api/src/queues/activity-log.processor.ts` for the retention job.
 
@@ -197,7 +196,7 @@ One action is one event. T9 is event 7 only, not also event 9. T10 is event 8 on
 
 QA scope: black box AC1 to AC43, white box BR1 to BR23 (QA report in `docs/qa/`).
 
-Persons: Rina and Dani are Requesters. A1 and A2 are IT Admins. S1 (name "Budi") and S2 are IT Staff. A3 holds the IT Admin key and the IT Staff key. Z is `is_system` with no role key. Nia holds the IT Admin key and never logged in. Oki has no role key and is not `is_system`. All persons except Nia logged in once. Times are Asia/Jakarta (UTC+7). Rows that rest on an ASSUMPTION say so in the last column.
+Persons: Rina and Dani are Requesters. A1 and A2 are IT Admins. S1 (name "Budi") and S2 are IT Staff. A3 holds `ticketing:ticket:assign` and `ticketing:ticket:work`. Z is `is_system` with no Ticketing key. Nia holds `ticketing:ticket:assign` and never logged in. Oki has no Ticketing key and is not `is_system`. All persons except Nia logged in once. Times are Asia/Jakarta (UTC+7). Rows that rest on an ASSUMPTION say so in the last column.
 
 | ID | Rule | Given / when / then | Screen | Covered by |
 |---|---|---|---|---|
@@ -252,7 +251,7 @@ Scoped data (own notifications) and a background job are in scope.
 | ID | Case | Attack | Expected result | Rule | Test | Status |
 |---|---|---|---|---|---|---|
 | AB1 | Cross-person read | A person marks or lists a notification of another person by id | 404. No change to the other item | BR18 | route test | planned |
-| AB2 | Wrong role | Oki (no key) calls a bell route | 403 | BR10 | route test | planned |
+| AB2 | Missing key | Oki (no key) calls a bell route | 403 | BR10 | route test | planned |
 | AB3 | Stored script | HTML or script in a ticket title shows in the panel | Shown as text | BR19 | UI test + QA black box | planned |
 | AB4 | Tampered body | The seen request carries a person id, a time, or a list of ids. The read request carries a body | 422 for an unknown field of the seen request. The read request has no body, and the server reads none. The server uses the session person and its own clock | BR12, BR13, BR18 | route test | planned |
 | AB5 | Duplicate job run | Two target job runs at once, or a retry after a crash | One notification per recipient, ticket, and target | BR7 | job test (parallel) | planned |
@@ -272,7 +271,7 @@ Written by `ARC`, 2026-12-16. No design choice was left for the user. The answer
 | Duplicate guard | Unique `(recipient_id, dedupe_key)`, insert with `ON CONFLICT DO NOTHING` | D13, J03, S11 (no request key needed: the event version is the key) | [data.md](data.md) → `dedupe_key` |
 | Stored text | None. The web renders the text; the read joins the current title and name | user Q9 | [data.md](data.md) → Normalization |
 | Delete strategy | Hard delete by the retention job only, after 90 days | D11, user Q5 | [data.md](data.md) → Delete strategy |
-| Permission | No new key. `requireAnyPerm` of the three role keys; scope by `recipient_id`; 404 for another person's id | S01, S05 | [api.md](api.md) → Gate |
+| Permission | `requirePerm(ticketing:notification:read)`; scope by `recipient_id`; 404 for another person's id (history: `requireAnyPerm` of the three role keys) | S01, S05 | [api.md](api.md) → Gate |
 | Seen race | `up_to_id` on the seen request | BR12 | [api.md](api.md) |
 | Activity log | The seen and read handlers are exempt from R002, with a reason in the exempt list | S02, R002 | [api.md](api.md) → Activity log |
 | Jobs | Two Job Schedulers with fixed ids and `tz` Asia/Jakarta, a `SET NX` lock each, one set-based statement each | J01, J03, J05, J07, J09 | [flow.md](flow.md) → Target job, Retention job |

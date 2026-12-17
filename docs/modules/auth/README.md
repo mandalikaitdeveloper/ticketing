@@ -39,7 +39,7 @@ Ticketing defines its keys (one key per action, such as `ticketing:ticket:*` and
 
 - In: SSO login, callback, refresh, logout to Ticketing and ERP, back-channel logout, 12 h session
   limit, session cleanup, `GET /api/app/me`, the dashboard greeting, the read-only profile.
-- Out: password login, local accounts, roles that Ticketing assigns (see [department](../department/README.md) BR1, BR2), profile edit, a session list screen.
+- Out: password login, local accounts, keys that Ticketing assigns (see [department](../department/README.md) BR1, BR2), profile edit, a session list screen.
 
 ## Business rules
 

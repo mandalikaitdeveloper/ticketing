@@ -27,14 +27,14 @@ stateDiagram-v2
 | resolve | T12 | `in_progress`, assigned | `resolved` | worker | the version matches; text; files | one `solution` entry; `resolved_at` = now; `close_allowed_at` = now + 5 working days; `first_responded_at` if null; one `resolved` change, version +1; activity log `UPDATE` | planned |
 | reopen | T13 | `resolved` | `in_progress` | Requester (owner) | the version matches; text; files | one `explanation` entry; `resolved_at` and `close_allowed_at` null; one `reopened` change, version +1; activity log `UPDATE` | planned |
 | close | T14 | `resolved` | `closed` | worker or IT Admin | the version matches; now ≥ `close_allowed_at` | one `closed` change, version +1; activity log `UPDATE` | planned |
-| reply (changed S3) | – | `new`, `in_progress`, `waiting_requester` | same (except T10) | Requester (owner), worker, IT Admin | as S3 | one `reply` entry with `sender_role` = the derived role; for an IT sender `first_responded_at` if null; one `replied` change, version +1 | planned |
+| reply (changed S3) | – | `new`, `in_progress`, `waiting_requester` | same (except T10) | Requester (owner), worker, IT Admin | as S3 | one `reply` entry with `sender_role` = the label of the actor kind (a stored label, never an access source); for an IT sender `first_responded_at` if null; one `replied` change, version +1 | planned |
 
 ## Validator
 
 | Item | Decision |
 |---|---|
-| Key | `(status, assigned)` of ADR 0015, plus the actor kind of the caller. ADR 0016 adds the actor kind as an input, because the worker is defined by the assignment and not by the role (user Q2) |
-| Actor kinds | `requester` (the requester of the ticket, holding `ticket:reply-own`), `worker` (the assignee, holding `ticket:work` at the request), `it_admin` (holding `ticket:reply-all` or `ticket:close-all`). The kinds follow grants, not a role (rbac flow.md → Allowed actions). A person can be `worker` and `it_admin` at once: an IT Admin who is the assignee. The service passes the set of kinds |
+| Key | `(status, assigned)` of ADR 0015, plus the actor kind of the caller. ADR 0016 adds the actor kind as an input, because the worker is defined by the assignment and not by the keys alone (user Q2) |
+| Actor kinds | `requester` (the requester of the ticket, holding `ticketing:ticket:reply-own`), `worker` (the assignee, holding `ticketing:ticket:work` at the request), `it_admin` (holding `ticketing:ticket:reply-all` or `ticketing:ticket:close-all`). The kinds follow the keys that the person holds (rbac flow.md → Allowed actions). A person can be `worker` and `it_admin` at once: an IT Admin who is the assignee. The service passes the set of kinds |
 | Output | `transition(action, state, kinds)` returns the end status or throws. `allowedActions(state, kinds)` returns the actions of the table for the viewer |
 | Time guard | The grace period is not in the table: it reads the clock. The close service checks it after the validator (Order of checks) |
 | Web | The web never copies the table (FA01). It reads `allowed_actions`, `version`, and `close_allowed_at` |

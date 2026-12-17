@@ -30,7 +30,7 @@ logout change the directory, and their routes keep their contract (`docs/modules
 
 ## Access of an `is_system` account
 
-`requirePerm` lets an `is_system` account pass every non-actor key check (rbac BR8). So an `is_system` account, with or without keys, gets 200 on `GET /api/app/departments`, `PATCH /api/app/departments/:slug`, and `GET /api/app/persons` (user decision Q2, BR14). `GET /api/app/me` returns no role (replaced by the key list, rbac BR12). It never creates a ticket: `ticket:create` is an actor key. Only an account without the key and without `is_system` gets 403 on these endpoints.
+`requirePerm` lets an `is_system` account pass every non-actor key check (rbac BR8). So an `is_system` account, with or without keys, gets 200 on `GET /api/app/departments`, `PATCH /api/app/departments/:slug`, and `GET /api/app/persons` (user decision Q2, BR14). `GET /api/app/me` returns the key list only (rbac BR12). It never creates a ticket: `ticketing:ticket:create` is an actor key. Only an account without the key and without `is_system` gets 403 on these endpoints.
 
 ## `GET /api/app/me` change
 
@@ -38,9 +38,9 @@ logout change the directory, and their routes keep their contract (`docs/modules
 |---|---|
 | History | S1 added a `role` field from `deriveRole`. Replaced: the field is removed and the web reads the key list (rbac BR12, 2026-12-17) |
 | Why on `/me` | The shell needs the key list to choose the home page or the Akses Ditolak page. It reads one endpoint at start |
-| Contract compatibility (H06, L034) | The response schema is `.strict()`. The new field is additive. The only client is `apps/web`: it casts the answer to the DTO and does not parse it at runtime (`apps/web/src/features/me/me.service.ts`). The change and the web update ship in the same branch. No deployed second client exists. The change is not breaking for a request, and the web typecheck is the guard |
+| Contract compatibility (H06, L034) | The response schema is `.strict()`. The key list replaces the removed field in one contract lock. The only client is `apps/web`: it casts the answer to the DTO and does not parse it at runtime (`apps/web/src/features/me/me.service.ts`). The change and the web update ship in the same branch. No deployed second client exists. The change is not breaking for a request, and the web typecheck is the guard |
 | `perms` and `is_system` in the access token | Unchanged. The `role` claim of the token stays display text (`docs/modules/auth/api.md`) and carries no role |
-| 403 for a person without a role key | `/me` does not answer 403: it answers 200 with `role: null`, so the shell can show the Akses Ditolak page. Every role endpoint answers 403 through `requirePerm` (AC6, AC30). A person with a session and no key gets 403 on `GET /api/app/departments` |
+| 403 for a person without a Ticketing key | `/me` does not answer 403: it answers 200 with an empty key list, so the shell can show the Akses Ditolak page. Every guarded endpoint answers 403 through `requirePerm` (AC6, AC30). A person with a session and no key gets 403 on `GET /api/app/departments` |
 
 ## List query
 
@@ -59,9 +59,9 @@ logout change the directory, and their routes keep their contract (`docs/modules
 - The page size 20 and the URL params `search`, `page`, `take` come from `ui.md` → List state in
   the URL. The response is `PaginatedResponse<T, Q>` (D10).
 - Each department item names: `id`, `slug`, `display_name` (nullable), `created_at`.
-- Each person item names: `id`, `name`, `email`, `position`, `role` (derived), `department`
+- Each person item names: `id`, `name`, `email`, `position`, `department`
   (`slug` and `display_name`, or `null`), `last_login_at`. It never
-  names `sub`, a permission list, or a token (H04, BSEC004).
+  names `sub`, a permission list, a `role` field, or a token (H04, BSEC004, rbac BR1).
 
 ## Error cases
 
@@ -72,8 +72,8 @@ logout change the directory, and their routes keep their contract (`docs/modules
 | 404 | `NOT_FOUND` | `PATCH /departments/:slug` with an unknown slug | planned |
 | 422 | `VALIDATION_ERROR` | blank or over-long `display_name` (AC14); a control character in `display_name` or the `slug` path (one-line field, L202); an unknown body or query key (AB1); a bad `page` or `take` | planned |
 
-`PATCH` accepts a body with `display_name` only. A role, a key list, a division, or a department
-sent by a client is a 422, not an ignored field (AB1). The role and the division come from the
+`PATCH` accepts a body with `display_name` only. A key list, a division, or a department
+sent by a client is a 422, not an ignored field (AB1). The keys and the division come from the
 session and the ID token only.
 
 ## Contract changes

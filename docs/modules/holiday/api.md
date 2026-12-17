@@ -53,7 +53,7 @@ Not in S8: a holiday read for the IT Staff or the Requester (S11 calendar), an i
 | Status | Code | When | Status |
 |---|---|---|---|
 | 401 | `UNAUTHORIZED` | no session | planned |
-| 403 | `FORBIDDEN` | wrong role or key (BR1) | planned |
+| 403 | `FORBIDDEN` | missing key (BR1) | planned |
 | 404 | `HOLIDAY_NOT_FOUND` | a rename or delete of a date that is not a holiday | planned |
 | 409 | `HOLIDAY_DATE_TAKEN` | an add names one or more dates that are holidays already. `details.dates` lists every such date, earliest first (BR4, AC7, AC8) | planned |
 | 413 | `PAYLOAD_TOO_LARGE` | a body over 32 KiB on POST or PATCH (S06) | planned |

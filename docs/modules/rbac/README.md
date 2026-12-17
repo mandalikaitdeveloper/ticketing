@@ -9,7 +9,7 @@ Plans: [2026-12-17-rbac-per-action-keys](../../plans/2026-12-17-rbac-per-action-
 
 ## Purpose
 
-Ticketing has three role keys today. Each route checks a role key and then a derived role. This change moves
+Before this change, Ticketing had three role keys. Each route checked a role key and then a derived role. This change moved
 all authorization to one key for each action and each data scope. ERP-FLAMBOYAN holds the keys, and the ERP Jabatan
 presets equal FRM-IT-03 §IV. The change replaces decision 6 of [ADR 0012](../../architecture/0012-person-directory-and-roles.md)
 and closes gap C6 of [`frm-it-03-rev01.md`](../../prd/frm-it-03-rev01.md) §3.4.

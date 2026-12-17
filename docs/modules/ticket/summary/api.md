@@ -10,8 +10,8 @@ S7 adds no permission key (S1 BR11).
 
 | Gate | Chain | Used by |
 |---|---|---|
-| Counter gate (new) | `authenticate`, `requireAnyPerm(ticket:read-own, ticket:read-assigned, ticket:read-all)`, `validate("query", QueryTicketCountersSchema)`, then the service. The service finds the person row by the session `sub` (403 when none exists, as S5) | `GET /counters` |
-| IT Admin gate (S5, S12) | `authenticate`, `requirePerm(dashboard:read)`, `validate("query", QueryTicketDashboardSchema)` (the S12 schema, reused), then the service. No `bodyLimit`: a GET has no body | the four card endpoints |
+| Counter gate (new) | `authenticate`, `requireAnyPerm(ticketing:ticket:read-own, ticketing:ticket:read-assigned, ticketing:ticket:read-all)`, `validate("query", QueryTicketCountersSchema)`, then the service. The service finds the person row by the session `sub` (403 when none exists, as S5) | `GET /counters` |
+| Dashboard gate (S5, S12) | `authenticate`, `requirePerm(ticketing:dashboard:read)`, `validate("query", QueryTicketDashboardSchema)` (the S12 schema, reused), then the service. No `bodyLimit`: a GET has no body | the four card endpoints |
 
 Status: implemented (rbac, 2026-12-17). An `is_system` account passes both gates through `ticket:read-all` and `dashboard:read`, which are not actor keys. `ticket:read-own` and `ticket:read-assigned` are actor keys, so the bypass does not give them (rbac BR8). The service derives the counters from the key list (flow.md → Counter scope). A person with none of the three read keys gets 403 from `requireAnyPerm`, before any read. History: the gates used `ticketing:role:*` keys with `requireRole("it_admin")`; replaced by these keys.
 
@@ -20,10 +20,10 @@ Status: implemented (rbac, 2026-12-17). An `is_system` account passes both gates
 | Method | Path | Purpose (consumer) | Gate | Success | Errors | ACs | Status |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/app/tickets/counters` | The counters of the viewer's menu entries (ui.md → Sidebar counters: Counter load, the three counters) | Counter gate | 200 | 401, 403, 422 | AC1 to AC13 | planned |
-| GET | `/api/app/tickets/dashboard/status-counts` | The ticket count per status and the total (ui.md → Dasbor IT: Card Jumlah per Status, Muat Ulang) | IT Admin gate | 200 | 401, 403, 422 | AC14, AC15, AC18, AC19, AC21 | planned |
-| GET | `/api/app/tickets/dashboard/priority-counts` | The ticket count per priority, with no priority as one row, and the total (ui.md → Dasbor IT: Card Jumlah per Prioritas, Muat Ulang) | IT Admin gate | 200 | 401, 403, 422 | AC16, AC18, AC19, AC21 | planned |
-| GET | `/api/app/tickets/dashboard/category-counts` | The ticket count per category and the total (ui.md → Dasbor IT: Card Jumlah per Kategori, Muat Ulang) | IT Admin gate | 200 | 401, 403, 422 | AC17, AC18, AC19, AC21 | planned |
-| GET | `/api/app/tickets/dashboard/resolution-time` | The average resolution time over the last 30 days, in total and per priority, with the ticket counts (ui.md → Dasbor IT: Card Rata-rata Waktu Selesai, Muat Ulang) | IT Admin gate | 200 | 401, 403, 422 | AC18, AC19, AC21, AC24 to AC32 | planned |
+| GET | `/api/app/tickets/dashboard/status-counts` | The ticket count per status and the total (ui.md → Dasbor IT: Card Jumlah per Status, Muat Ulang) | Dashboard gate | 200 | 401, 403, 422 | AC14, AC15, AC18, AC19, AC21 | planned |
+| GET | `/api/app/tickets/dashboard/priority-counts` | The ticket count per priority, with no priority as one row, and the total (ui.md → Dasbor IT: Card Jumlah per Prioritas, Muat Ulang) | Dashboard gate | 200 | 401, 403, 422 | AC16, AC18, AC19, AC21 | planned |
+| GET | `/api/app/tickets/dashboard/category-counts` | The ticket count per category and the total (ui.md → Dasbor IT: Card Jumlah per Kategori, Muat Ulang) | Dashboard gate | 200 | 401, 403, 422 | AC17, AC18, AC19, AC21 | planned |
+| GET | `/api/app/tickets/dashboard/resolution-time` | The average resolution time over the last 30 days, in total and per priority, with the ticket counts (ui.md → Dasbor IT: Card Rata-rata Waktu Selesai, Muat Ulang) | Dashboard gate | 200 | 401, 403, 422 | AC18, AC19, AC21, AC24 to AC32 | planned |
 
 No S7 endpoint writes. None writes the activity log (R002 covers POST, PUT, PATCH, and DELETE only) (BR19, AC23).
 
@@ -38,7 +38,7 @@ No S7 endpoint writes. None writes the activity log (R002 covers POST, PUT, PATC
 | `GET /dashboard/resolution-time` | query: none | `overall` (`average_minutes`, `ticket_count`); `by_priority`: exactly 3, in the order `high`, `medium`, `low`, each `priority`, `average_minutes`, `ticket_count`; `period_start`; `generated_at` |
 
 - `QueryTicketCountersSchema` (new) and `QueryTicketDashboardSchema` (S12, `packages/shared/src/ticket/dashboard/dashboard.schema.ts`, reused for the four cards) are strict empty objects. Any parameter gives 422 (AB2, AC13).
-- A counter is null when the viewer does not see its entry (BR8, flow.md → Counter scope). The keys never change, so the strict answer has one shape for every role.
+- A counter is null when the viewer does not see its entry (BR8, flow.md → Counter scope). The keys never change, so the strict answer has one shape for every viewer.
 - Every answer schema is `.strict()` and is a DTO mapped from rows (H04). No answer holds a person, a ticket number, a title, a requester, or an email (BR17, AB5).
 - `count`, `total`, and `ticket_count` are whole numbers, 0 or more. In each count card, the sum of `count` equals `total` (BR11 to BR13).
 - `average_minutes` is a whole number, 0 or more, or null when its `ticket_count` is 0. It is the mean of the per-ticket seconds divided by 60, rounded half up (BR16, flow.md → Time).

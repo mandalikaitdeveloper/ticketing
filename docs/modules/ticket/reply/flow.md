@@ -31,7 +31,7 @@ In `resolved`, `closed`, `rejected`, and `cancelled`, a reply and a remove get 4
 | One `remove` row | A reply and a file follow one status rule (BR25), so one row serves both routes. The function `transition("remove", from)` returns `from` or throws 409 `INVALID_STATUS_TRANSITION` |
 | `allowed_actions` | The enum of the detail answer gains `reply` and `remove`. `new` gives `["edit", "cancel", "reply", "remove"]`. `in_progress` and `waiting_requester` give `["remove"]`. The four final statuses give `[]`. It is a UX hint. The server checks again at each write |
 | `removable` | Each reply and file in the thread answer carries `removable`. The service sets it from `allowed_actions`, the item state (not deleted), and the owner (the sender of the reply, or the requester for a create file). The web shows "Hapus" from it and copies no rule (FA01) |
-| Actor and owner | As in S2: the route guard checks the role, and the service scopes by the requester. The owner check of an item is the same scope (BR27) |
+| Actor and owner | As in S2: the route guard checks the key, and the service scopes by the requester. The owner check of an item is the same scope (BR27) |
 
 S5 and S6 add their rows to the same table. S6 adds `reply` rows for `in_progress` and `waiting_requester` (T10, T13) and the IT actor kinds.
 
