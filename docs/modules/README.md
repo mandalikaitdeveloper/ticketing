@@ -11,6 +11,7 @@ change to a kept module, writes `docs/modules/<module>/` with `module-documentat
 | `auth` | implemented | SSO session with ERP-FLAMBOYAN: login, callback, refresh, logout, back-channel logout, `GET /api/app/me` | [`auth/`](auth/README.md) |
 | `department` | planned | Roles (Requester, IT Staff, IT Admin) from ERP keys, the local person directory, departments per ERP division, the initial categories (slice S1) | [`department/`](department/README.md) |
 | `ticket` | planned | Tickets of the Requester: create with an idempotency key, own list, detail with history, edit and cancel while `new`, the status validator and the version (slice S2) | [`ticket/`](ticket/README.md) |
+| `rbac` | planned | Per-action and data-scope permission keys that replace the three role keys; ERP Jabatan presets equal to FRM-IT-03 §IV; key snapshot of the person directory (Rev.01 §2 row 6, gap C6) | [`rbac/`](rbac/README.md) |
 | `finished-goods`, `warehouse`, `outlet`, `fg-grouping` | removed | ERP catalog reads of the DRP foundation, removed by ADR 0011 | – |
 
 The foundation modules `activity-log` and `integration-client` are implemented and have no
