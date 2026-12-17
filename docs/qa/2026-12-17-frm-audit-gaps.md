@@ -179,7 +179,7 @@ QA sign-off: pending (Ragel Listiyono). Not signed while Q1 is open.
 
 ## Re-test 2026-12-17 (QA holder Mikael)
 
-Mikael Aditya N holds `QA` now (`docs/team.md`). The rows above are the first run of Ragel Listiyono and stay as they were. This section re-runs the failed and noted rows on the head of `main` and gives the status of the other findings.
+Mikael Aditya N holds `QA` now (`docs/team.md`). The BB and WB rows above are the first run of Ragel Listiyono and stay as they were. The Result line and the Status column of the Findings table follow this re-test. This section re-runs the failed and noted rows on the head of `main` and gives the status of the other findings.
 
 Head commit: `15f8245` (`main` after PR #143). Fix branches: `bugfix/sso-callback-log-redaction` (PR #136, Q1, Q2, Q3), `bugfix/ticket-history-clock-uploader` (PR #140, Q4, Q5), lesson L182 (Q6).
 
