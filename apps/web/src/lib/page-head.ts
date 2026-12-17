@@ -1,6 +1,8 @@
 import { brand } from "@/lib/brand";
 
 export const ACCESS_DENIED_TITLE = "Akses Ditolak";
+/** Tab title of a route whose param is bad: the page shows "Halaman tidak ditemukan" (`router.tsx`). */
+export const NOT_FOUND_TITLE = "Halaman Tidak Ditemukan";
 
 /**
  * `head` option of a page route: the tab title is "<brand> — <page name>" (Indonesian page name).
