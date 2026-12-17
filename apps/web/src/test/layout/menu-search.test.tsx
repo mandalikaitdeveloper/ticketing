@@ -159,11 +159,12 @@ describe("menu search dialog", () => {
         expect(screen.getByRole("option", { name: "Log Aktivitas Administrasi" })).toBeTruthy();
         expect(screen.getByRole("option", { name: "Departemen Pengaturan" })).toBeTruthy();
         expect(screen.getByRole("option", { name: "Tiket Saya Umum" })).toBeTruthy();
+        expect(screen.getByRole("option", { name: "Antrean Saya Umum" })).toBeTruthy();
         expect(screen.getByRole("option", { name: "Penugasan Tiket Umum" })).toBeTruthy();
         expect(screen.getByRole("option", { name: "Target Bawaan Pengaturan" })).toBeTruthy();
         expect(screen.getByRole("option", { name: "Profil Akun Saya" })).toBeTruthy();
         expect(screen.queryByRole("option", { name: /Data master/ })).toBeNull();
-        expect(screen.getAllByRole("option")).toHaveLength(8);
+        expect(screen.getAllByRole("option")).toHaveLength(9);
         expect(within(dialog).queryAllByRole("link")).toHaveLength(0);
     });
 

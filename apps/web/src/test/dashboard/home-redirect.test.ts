@@ -39,8 +39,15 @@ describe("Ticketing home", () => {
         expect(screen.queryByRole("heading", { name: "Dashboard" })).toBeNull();
     });
 
+    it("sends ticket:read-assigned to Antrean saya with its default search (AC70)", () => {
+        renderHome(makeSession({ permissions: [K.ticketReadOwn, K.ticketReadAssigned] }));
+        expect(navigate).toHaveBeenCalledExactlyOnceWith({
+            to: "/ticket/worklist", replace: true, search: { tab: "active", page: 1, take: 20 },
+        });
+        expect(screen.queryByRole("heading", { name: "Dashboard" })).toBeNull();
+    });
+
     it.each([
-        ["ticket:read-assigned (Antrean saya has no route before S6)", makeSession({ permissions: [K.ticketReadAssigned] })],
         ["another Ticketing key", makeSession({ permissions: [K.holidayRead] })],
         ["is_system without a key", makeSession({ is_system: true })],
     ])("shows the dashboard for %s", (_label, session) => {

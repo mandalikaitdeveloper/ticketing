@@ -39,7 +39,7 @@ const ALL_URLS = ["/", "/integration-client", "/activity-log", "/department"];
 
 describe("sidebar tree", () => {
     it("holds the ticket destinations alongside the foundation and department destinations", () => {
-        expect(titlesOf(SIDEBAR_GROUPS)).toEqual(["Dashboard", "Tiket Saya", "Penugasan Tiket", ...ALL_TITLES.slice(1), "Target Bawaan"]);
+        expect(titlesOf(SIDEBAR_GROUPS)).toEqual(["Dashboard", "Tiket Saya", "Antrean Saya", "Penugasan Tiket", ...ALL_TITLES.slice(1), "Target Bawaan"]);
     });
 
     it("has no Data master group: the catalog screens of the DRP foundation are removed (plan AC6)", () => {
@@ -49,7 +49,14 @@ describe("sidebar tree", () => {
 
     it("shows every destination to a person who holds every key", () => {
         const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom(getAllPermissionKeys()));
-        expect(titlesOf(groups)).toEqual(["Dashboard", "Tiket Saya", "Penugasan Tiket", ...ALL_TITLES.slice(1), "Target Bawaan"]);
+        expect(titlesOf(groups)).toEqual(["Dashboard", "Tiket Saya", "Antrean Saya", "Penugasan Tiket", ...ALL_TITLES.slice(1), "Target Bawaan"]);
+    });
+
+    it("shows Antrean Saya for ticket:read-assigned only, and reads the key, not a role (AC70)", () => {
+        const can = canFrom([PERMISSIONS.ticketing.ticketReadAssigned]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dashboard", "Antrean Saya"]);
+        const withoutKey = canFrom([PERMISSIONS.ticketing.ticketWork, PERMISSIONS.ticketing.ticketReadOwn, PERMISSIONS.ticketing.ticketCloseAssigned]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, withoutKey))).toEqual(["Dashboard", "Tiket Saya"]);
     });
 
     it("shows Tiket Saya for ticket:read-own only", () => {
@@ -63,7 +70,7 @@ describe("sidebar tree", () => {
     });
 
     it.each([
-        PERMISSIONS.ticketing.ticketCreate, PERMISSIONS.ticketing.ticketReadAssigned, PERMISSIONS.ticketing.ticketWork,
+        PERMISSIONS.ticketing.ticketCreate, PERMISSIONS.ticketing.ticketWork, PERMISSIONS.ticketing.ticketCloseAssigned,
     ])("hides every ticket and settings destination for %s", (permission) => {
         expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([permission])))).toEqual(["Dashboard"]);
     });
@@ -99,7 +106,7 @@ describe("sidebar tree", () => {
 
     it("links each item to its route and gives it an icon for the collapsed rail", () => {
         const leaves = SIDEBAR_GROUPS.flatMap((group) => group.items);
-        expect(leaves.map((item) => item.url)).toEqual(["/", "/ticket", "/ticket/assignment", ...ALL_URLS.slice(1), "/ticket/target-default"]);
+        expect(leaves.map((item) => item.url)).toEqual(["/", "/ticket", "/ticket/worklist", "/ticket/assignment", ...ALL_URLS.slice(1), "/ticket/target-default"]);
         for (const item of leaves) expect(item.icon).toBeDefined();
     });
 });
