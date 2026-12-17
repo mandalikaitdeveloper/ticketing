@@ -118,6 +118,8 @@ describe("env defaults", () => {
     test(".env.example uses the same values", () => {
         const example = readFileSync(examplePath, "utf8");
 
+        // NODE_ENV has no default, so the template must carry the local value.
+        expect(example).toMatch(/^NODE_ENV=development$/m);
         expect(example).toMatch(/^HOSTNAME=127\.0\.0\.1$/m);
         expect(example).toMatch(/^APP_NAME=Ticketing$/m);
         expect(example).toMatch(/^REFRESH_COOKIE_NAME=TICKETING-REFRESH-TOKEN$/m);

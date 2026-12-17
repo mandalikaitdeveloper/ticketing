@@ -17,6 +17,8 @@ After the contract lock, the source of truth is `@ticketing/shared` (`packages/s
 | GET | `/api/app/me` | Session identity: `sub`, `email`, `name`, `is_system`, `division`, `position`, `permissions`, `erp_profile_url` (`ERP_WEB_URL` + `/me`), `erp_web_url` | session | 200 | 401 | implemented (reworked) |
 | POST | `/api/auth/login` | Removed | – | 404 | – | implemented (removed) |
 
+`originGuard` is off only when `NODE_ENV` is `development` or `test`. `NODE_ENV` has no default, so a host that omits it does not start ([flow](flow.md#configuration)).
+
 The callback and the login start are browser navigations, not `apiFetch` calls. They answer
 with redirects, never with the JSON envelope. The back-channel endpoint answers with an empty
 body and `Cache-Control: no-store` (Back-Channel Logout 1.0 §2.8).

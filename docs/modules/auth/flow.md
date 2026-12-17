@@ -92,6 +92,8 @@ no `sid`. A token that matches no active session still answers 200.
 
 Production requires `https` for every URL above, as the ERP provider does.
 
+`NODE_ENV` has no default. It must be `development`, `test`, or `production`; a missing or other value stops the API and the worker at the start (FRM Rev.01 decision 7). The mode gates the origin guard, CORS, limiter blocking, the `secure` cookie flag, and the https check of the ERP URLs. Set `production` on every production host. `.env.example` sets `development` for local work.
+
 ### ERP client values (for the ERP admin)
 
 ERP needs one `IntegrationClient` for Ticketing (ADR 0011, ERP ADR 0006). The ERP admin creates it
