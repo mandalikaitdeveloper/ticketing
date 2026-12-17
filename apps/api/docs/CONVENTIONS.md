@@ -97,6 +97,16 @@ Rules:
 - A query param needs no check. The `sanitizer` middleware refuses a NUL there with 400 `INVALID_INPUT`.
 - Tests: `apps/api/src/test/ticket/ticket.text-nul.route.test.ts`, `ticket.text-control.route.test.ts`, and `packages/shared/src/lib/text.test.ts`.
 
+## Validation messages
+
+No Zod default (English) message may reach a user. Every request, query, and param schema in `@ticketing/shared` gives an Indonesian message on each failure of each field.
+
+- A missing, empty, or wrong-type value of a required field: "`<Field>` wajib diisi" (typed text) or "`<Field>` wajib dipilih" (a pick). A malformed value of a pick: "`<Field>` tidak valid".
+- A choice from a list uses `zChoice(values, label)` from `@ticketing/shared` (`enums.ts`). It gives "wajib dipilih" for an empty value and "tidak valid" for a value outside the list.
+- A list query takes `queryPage`, `queryTake(max)`, and `querySearch` from `lib/list-query.ts`. A body schema takes `rejectUnknownField`, a query or param schema takes `rejectUnknownKey`, for the unknown key and for an input of the wrong root type.
+- The label is the name the user sees on the screen. A schema that several endpoints share builds its messages from a label (`ticketTextRequest(label)`: "Isi balasan", "Pertanyaan", "Solusi", "Penjelasan").
+- Guard: `packages/shared/src/test/request-messages.test.ts` walks every request schema with bad input and fails on a Zod default message. A new schema is covered when its export name starts with `Request`, `Query`, or `Param`.
+
 ---
 
 ## `null` vs Field Absent vs Empty String
