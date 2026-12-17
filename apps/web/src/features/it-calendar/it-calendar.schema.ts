@@ -1,31 +1,16 @@
-import { z } from "zod";
-import { TicketTypeEnumSchema } from "@ticketing/shared/enums";
-import { zCalendarDate, zQueryBool } from "@ticketing/shared/lib/boundary";
-import { CalendarLabelEnumSchema } from "@ticketing/shared/it-calendar/it-calendar.schema";
+import type { z } from "zod";
 import { PERMISSIONS } from "@/shared/permissions";
 import { todayJakarta } from "./it-calendar.dates";
+import { CalendarSearchSchema, type CalendarViewDTO } from "./it-calendar.labels";
 
-export const CALENDAR_VIEWS = ["month", "week"] as const;
-export type CalendarViewDTO = (typeof CALENDAR_VIEWS)[number];
-
-// URL state of the screen (FD04). A bad value falls back to the default: a shared link never breaks the page.
-export const QueryCalendarViewSchema = z.object({
-    view: z.enum(CALENDAR_VIEWS).optional().catch(undefined),
-    date: zCalendarDate.optional().catch(undefined),
-    staff_id: z.guid().optional().catch(undefined),
-    label: CalendarLabelEnumSchema.optional().catch(undefined),
-    type: TicketTypeEnumSchema.optional().catch(undefined),
-    mine: zQueryBool.optional().catch(undefined),
-});
-
-export type CalendarSearch = Omit<z.infer<typeof QueryCalendarViewSchema>, "view" | "date"> & {
+export type CalendarSearch = Omit<z.infer<typeof CalendarSearchSchema>, "view" | "date"> & {
     view: CalendarViewDTO;
     date: string;
 };
 
 /** Parse the URL search and fill the defaults: `view=month`, `date` = today in Asia/Jakarta (Q11). `mine=false` is no filter. */
 export function parseCalendarSearch(input: unknown, now: Date = new Date()): CalendarSearch {
-    const parsed = QueryCalendarViewSchema.parse(input);
+    const parsed = CalendarSearchSchema.parse(input);
     return {
         ...parsed,
         view: parsed.view ?? "month",

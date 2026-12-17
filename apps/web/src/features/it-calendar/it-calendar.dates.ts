@@ -1,4 +1,4 @@
-import type { CalendarViewDTO } from "./it-calendar.schema";
+import type { CalendarViewDTO } from "./it-calendar.labels";
 
 // Calendar arithmetic on `YYYY-MM-DD` strings with Date.UTC: no local zone moves a day (ADR 0017).
 const DAY_MS = 24 * 60 * 60 * 1000;

@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatPeriod, shiftCalendarDate, todayJakarta } from "../it-calendar.dates";
-import { CALENDAR_VIEWS, type CalendarViewDTO } from "../it-calendar.schema";
+import { CALENDAR_VIEWS, type CalendarViewDTO } from "../it-calendar.labels";
 import { useCalendarEntries, useCalendarItStaff, useCalendarState, useIsPhone } from "../use.it-calendar";
 import { CalendarDayDialog } from "./calendar-day-dialog";
 import { CalendarFilters } from "./calendar-filters";

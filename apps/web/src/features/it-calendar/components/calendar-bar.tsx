@@ -35,10 +35,11 @@ export function CalendarBar({ segment, onOpen, block = false }: CalendarBarProps
         >
             {entry.label === "waiting_requester" ? <Clock aria-hidden="true" /> : null}
             {entry.label === "done" ? <Check aria-hidden="true" /> : null}
-            <span className="truncate">
+            <span className="min-w-0 truncate">
                 {entry.title} · {entry.assignee.name}
             </span>
-            <span className="sr-only">, {CALENDAR_LABEL_TEXT[entry.label]}</span>
+            {/* DS-A05: the status is visible text next to the color and icon; it truncates first when the bar is narrow. */}
+            <span className="ml-auto max-w-[45%] shrink truncate pl-1 text-[11px] font-semibold opacity-90">{CALENDAR_LABEL_TEXT[entry.label]}</span>
         </Button>
     );
 }

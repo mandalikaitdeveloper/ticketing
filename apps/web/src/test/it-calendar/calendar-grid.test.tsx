@@ -94,7 +94,10 @@ describe("CalendarMonthGrid", () => {
         for (const [label, text, tokenClass] of labels) {
             const bar = screen.getByRole("button", { name: new RegExp(`Tiket ${label}`) });
             expect(bar.className).toContain(tokenClass);
-            expect(within(bar).getByText(`, ${text}`)).toBeTruthy();
+            // DS-A05: the status is visible text in the bar, not only color or sr-only text.
+            const visible = within(bar).getByText(text);
+            expect(visible.className).not.toContain("sr-only");
+            expect(visible.className).toContain("truncate");
         }
     });
 

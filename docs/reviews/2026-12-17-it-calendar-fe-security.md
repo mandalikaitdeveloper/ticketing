@@ -32,7 +32,7 @@ A read-only screen. It has two GET services, a route with a `calendar:read` guar
 
 ## Findings
 
-- Low, accepted: the search schema `QueryCalendarViewSchema` is local to the feature, so `check:conventions` prints one F005 warning. It is URL state, not a wire schema. The wire schemas come from `@ticketing/shared`. Moving it to the shared package needs ARC.
+- Low, closed by dispatch 1: the URL search schema was `QueryCalendarViewSchema` in `it-calendar.schema.ts`, so `check:conventions` printed one F005 warning. It is now `CalendarSearchSchema` in `it-calendar.labels.ts` (URL state, same pattern as `CategorySearchSchema` of S8). It reuses the shared field schemas. The warning is gone.
 
 ## Remediation
 
@@ -40,7 +40,7 @@ None needed.
 
 ## Re-review
 
-Same checks on the final diff. The result is the same: no finding above low.
+Same checks on the final diff after dispatch 1 (`git diff 8cbe4f9..HEAD -- apps/web`). Two changes since the first run: the schema rename and move above, and the bar now shows the status label as visible text (DS-A05). Both touch no token, link, storage, redirect, or env code. Titles and labels still render as React text children. The grep for `dangerouslySetInnerHTML`, `innerHTML`, `localStorage`, `sessionStorage`, and `VITE_` over the feature is still empty. The result is the same: no finding. The F005 warning is gone.
 
 ## Scan
 
