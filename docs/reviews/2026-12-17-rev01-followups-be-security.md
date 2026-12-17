@@ -8,6 +8,8 @@ Findings: none of severity high or medium; three low notes F1 to F3 (accepted, s
 Remediation: none needed for the notes
 Re-review: the checklist and the walk below were run on the final diff `git diff ff521cc..HEAD -- apps/api`; the `bun run check:security` output is in the Scan section
 
+Status: PASS
+
 ## Routes reviewed
 
 No route is new and no gate changed. The file delete route keeps its S2 Requester gate and the own-ticket lock. The create, reply, and work post routes keep their gates; only the data of the attachment row changed.
@@ -66,4 +68,10 @@ Checklist walk on the final diff:
 
 ## Scan
 
-Pending: the `bun run check:security` line is recorded below after the run.
+`bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` (base `a781edf`):
+
+```
+security-quality: PASS (32 changed files, 1 security scope(s))
+```
+
+Before the `Status: PASS` line existed, the first run failed with `EVIDENCE Evidence must contain exact Status: PASS`. The line was added after every finding had its disposition.
