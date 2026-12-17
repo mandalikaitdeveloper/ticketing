@@ -13,7 +13,7 @@ type RouteOptions = {
     beforeLoad: (args: { context: { store: unknown } }) => void;
     validateSearch: (search: unknown) => unknown;
     loaderDeps: (args: { search: unknown }) => unknown;
-    loader: (args: { context: { queryClient: { ensureQueryData: (options: unknown) => unknown } }; deps: { search: unknown } }) => unknown;
+    loader: (args: { context: { queryClient: { query: (options: unknown) => unknown } }; deps: { search: unknown } }) => unknown;
 };
 const options = Route.options as unknown as RouteOptions;
 
@@ -38,8 +38,8 @@ describe("holiday route", () => {
     });
 
     test("the loader reads the list of the year in the URL", () => {
-        const ensureQueryData = vi.fn();
-        options.loader({ context: { queryClient: { ensureQueryData } }, deps: { search: { year: 2027 } } });
-        expect(ensureQueryData).toHaveBeenCalledWith({ queryKey: ["holiday", "list", { year: 2027 }] });
+        const query = vi.fn();
+        options.loader({ context: { queryClient: { query } }, deps: { search: { year: 2027 } } });
+        expect(query).toHaveBeenCalledWith({ queryKey: ["holiday", "list", { year: 2027 }], staleTime: "static" });
     });
 });

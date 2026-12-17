@@ -9,6 +9,6 @@ export const Route = createFileRoute("/(application)/holiday/")({
     beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.holidayRead),
     validateSearch: (search) => QueryHolidayListSchema.parse(search),
     loaderDeps: ({ search }) => ({ search }),
-    loader: ({ context, deps }) => context.queryClient.ensureQueryData(holidayQueries.list(deps.search)),
+    loader: ({ context, deps }) => context.queryClient.query({ ...holidayQueries.list(deps.search), staleTime: "static" }),
     component: HolidayPage,
 });

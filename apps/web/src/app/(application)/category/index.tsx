@@ -9,5 +9,5 @@ export const Route = createFileRoute("/(application)/category/")({
     beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.categoryManage),
     validateSearch: (search) => CategorySearchSchema.parse(search),
     component: CategoryPage,
-    loader: ({ context }) => context.queryClient.ensureQueryData(categoryQueries.list()),
+    loader: ({ context }) => context.queryClient.query({ ...categoryQueries.list(), staleTime: "static" }),
 });

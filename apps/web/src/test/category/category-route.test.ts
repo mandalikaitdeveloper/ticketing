@@ -12,7 +12,7 @@ import { Route } from "@/app/(application)/category/index";
 type RouteOptions = {
     beforeLoad: (args: { context: { store: unknown } }) => void;
     validateSearch: (search: unknown) => unknown;
-    loader: (args: { context: { queryClient: { ensureQueryData: (options: unknown) => unknown } } }) => unknown;
+    loader: (args: { context: { queryClient: { query: (options: unknown) => unknown } } }) => unknown;
 };
 const options = Route.options as unknown as RouteOptions;
 
@@ -32,8 +32,8 @@ describe("category route", () => {
     });
 
     test("the loader reads the one bounded list", () => {
-        const ensureQueryData = vi.fn();
-        options.loader({ context: { queryClient: { ensureQueryData } } });
-        expect(ensureQueryData).toHaveBeenCalledWith({ queryKey: ["category", "list"] });
+        const query = vi.fn();
+        options.loader({ context: { queryClient: { query } } });
+        expect(query).toHaveBeenCalledWith({ queryKey: ["category", "list"], staleTime: "static" });
     });
 });
