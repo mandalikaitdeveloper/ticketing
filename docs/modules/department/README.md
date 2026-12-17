@@ -106,6 +106,7 @@ The user changed the rules below on 2026-12-16 (round 2 Q11, and Q16). A `K` rul
 | Line 526: head and backup approver must have logged in before they can be chosen | none | Void. |
 | Lines 527-528: the requester cannot approve own ticket; a head's ticket goes to the backup approver | `R` | Void. |
 | Lines 529-530: the IT Admin picks another approver when none is set; the IT Admin can still reject an approved request | `R` | The first part is void. The IT Admin still rejects a ticket (T5, `docs/product-context.md`). |
+| §XII (SSO data table): "Jika SSO tidak mengirim departemen, Admin IT mengisi departemen setiap pengguna di Pengaturan" | `R` | Void. A person without an ERP division signs in normally and has no department (Q7: "use RBAC only", BR3, BR10). The IT Admin fills no department per person. Recorded 2026-12-17 (`docs/prd/frm-it-03-rev01.md` section 2 item 9). |
 | §XII: a session lasts 8 hours | `R` | Kept at 12 hours, as for every ERP satellite app (`docs/modules/auth/README.md` → BR6). The user confirmed the deviation on 2026-12-16 (Q16). The limit is the env value `SSO_SESSION_MAX_AGE_SEC`. |
 
 Also affected, outside S1 (flagged in "For ARC"): FRM-IT-03 §IV (the role Penyetuju), §V (approval "Wajib K" for Access and Project), §VI step 2, §VII (status "Menunggu persetujuan", T1 to the status, T2, T3, T4 from it, T16), §XVII (Persetujuan screen), and §XXII (test accounts K1 and K2). The line numbers are those of `/tmp/ticket-roles-department/frm-it-03.txt`, the text of FRM-IT-03 §VII (Aturan persetujuan).
