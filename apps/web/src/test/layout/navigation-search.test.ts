@@ -29,6 +29,7 @@ describe("navigation catalog", () => {
     it("lists every foundation destination once", () => {
         expect(catalog().map(entry => entry.item.url)).toEqual([
             "/",
+            "/it-calendar",
             "/integration-client",
             "/activity-log",
             "/me",

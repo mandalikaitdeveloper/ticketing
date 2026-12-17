@@ -35,11 +35,11 @@ function labelsOf(groups: SidebarGroupConfig[]): Array<string | undefined> {
     return groups.map((group) => group.label);
 }
 
-const ALL_TITLES = ["Dashboard", "Integrasi API", "Log Aktivitas"];
-const ALL_URLS = ["/", "/integration-client", "/activity-log"];
+const ALL_TITLES = ["Dashboard", "Kalender IT", "Integrasi API", "Log Aktivitas"];
+const ALL_URLS = ["/", "/it-calendar", "/integration-client", "/activity-log"];
 
 describe("sidebar tree", () => {
-    it("holds Dashboard, Integrasi API, and Log Aktivitas (ADR 0011 item 5)", () => {
+    it("holds Dashboard, Kalender IT, Integrasi API, and Log Aktivitas (ADR 0011 item 5, S11)", () => {
         expect(titlesOf(SIDEBAR_GROUPS)).toEqual(ALL_TITLES);
     });
 
@@ -62,6 +62,21 @@ describe("sidebar tree", () => {
         const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([]));
         expect(titlesOf(groups)).toEqual(["Dashboard"]);
         expect(labelsOf(groups)).toEqual([undefined]);
+    });
+
+    it("AC40: shows Kalender IT for ticketing:calendar:read, whatever other key the person holds", () => {
+        const requester = [PERMISSIONS.ticketing.calendarRead, PERMISSIONS.ticketing.ticketReadOwn];
+        const staff = [PERMISSIONS.ticketing.calendarRead, PERMISSIONS.ticketing.ticketReadAssigned];
+        const admin = [PERMISSIONS.ticketing.calendarRead, PERMISSIONS.ticketing.ticketReadAll];
+        for (const keys of [requester, staff, admin]) {
+            expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom(keys)))).toEqual(["Dashboard", "Kalender IT"]);
+        }
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([], true)))).toContain("Kalender IT");
+    });
+
+    it("AC40: hides Kalender IT for a person without ticketing:calendar:read", () => {
+        const noKey = [PERMISSIONS.ticketing.ticketReadOwn, PERMISSIONS.ticketing.categoryRead];
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom(noKey)))).toEqual(["Dashboard"]);
     });
 
     it("shows Integrasi API only for ticketing:integration:read", () => {

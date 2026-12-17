@@ -44,7 +44,7 @@ describe("shared navigation visibility", () => {
     it("shows every non-actor destination to an is_system account (BR8)", () => {
         const { result } = setup(user([], { is_system: true }));
         expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url))
-            .toEqual(["/", "/integration-client", "/activity-log"]);
+            .toEqual(["/", "/it-calendar", "/integration-client", "/activity-log"]);
     });
 
     it("gives the wildcard string no bypass", () => {

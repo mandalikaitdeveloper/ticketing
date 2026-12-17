@@ -1,4 +1,5 @@
 import {
+  CalendarDays,
   Home,
   History,
   PlugZap,
@@ -45,7 +46,15 @@ export type SidebarGroupConfig = {
  */
 export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
   {
-    items: [{ title: "Dashboard", url: "/", icon: Home }],
+    items: [
+      { title: "Dashboard", url: "/", icon: Home },
+      {
+        title: "Kalender IT",
+        url: "/it-calendar",
+        icon: CalendarDays,
+        perm: PERMISSIONS.ticketing.calendarRead,
+      },
+    ],
   },
   {
     label: "Administrasi",
