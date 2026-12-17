@@ -158,7 +158,7 @@ Status `draft` means the rule rests on the FRM or on a decision of an earlier sl
 
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
-| BR1 | "Antrean Saya" lists the tickets whose assignee is the logged-in person. It needs the IT Staff key. The tab Aktif holds `new`, `in_progress`, and `waiting_requester`. The tab Perlu Ditutup holds `resolved`. The tab Riwayat holds `closed`, `rejected`, and `cancelled`. No tab lists an unassigned ticket, and no action takes a ticket. | FRM-IT-03 §XVI, §XVII (Antrean saya), TG-05; user Q2 | guard + service | draft |
+| BR1 | "Antrean Saya" lists the tickets whose assignee is the logged-in person. It needs `ticket:read-assigned`. The tab Aktif holds `new`, `in_progress`, and `waiting_requester`. The tab Perlu Ditutup holds `resolved`. The tab Riwayat holds `closed`, `rejected`, and `cancelled`. No tab lists an unassigned ticket, and no action takes a ticket. | FRM-IT-03 §XVI, §XVII (Antrean saya), TG-05; user Q2 | guard + service | draft |
 | BR2 | Each tab of "Antrean Saya" is paged from the server: `page` from 1, `take` from 1 to 100, default 20. The list searches the number and the title, and filters by a status of the tab and by priority (D3). The tab Aktif orders by the nearest target first. The tabs Perlu Ditutup and Riwayat order by the latest change first. The number breaks a tie. | user Q3, D3; FRM-IT-03 §XVII, §XI no. 21; S2 BR14 | shared schema + service | clear |
 | BR3 | An IT Staff reads a ticket, its history, its thread, and its files only while the person is its assignee. Any other ticket gives 404, the same answer as a missing ticket. After a reassign the old assignee gets 404. The IT Admin reads any ticket. | FRM-IT-03 §IV ("Tugasnya"), TP-03, TG-06, WB-02; OWASP API1; S5 BR22 | service | draft |
 | BR4 | Start, request info, and resolve are done only by the assignee of the ticket, who holds `ticket:work` at the request. A holder of `ticket:work` who is not the assignee gets 404 on start (rbac BR5). A person without `ticket:work` gets 403 before any row read, whatever other keys the person holds. | FRM-IT-03 T7, T9, T12, §IV; user Q2; S5 AC16 | guard + service | clear |
@@ -184,7 +184,7 @@ Status `draft` means the rule rests on the FRM or on a decision of an earlier sl
 | BR24 | A ticket with the status `resolved` or `closed` shows "Tepat waktu" when its time of resolve is at or before the target, and "Lewat target" otherwise. A `rejected` or `cancelled` ticket shows no mark. A ticket closed without a response (S10 T15) has no time of resolve, so it shows no mark (flow.md → Lateness mark). The mark shows wherever the target shows: the detail, "Antrean Saya", "Penugasan Tiket", and "Tiket Saya". | FRM-IT-03 §VIII, §X (the Requester sees the mark), PR-09, WB-08 | service + web | assumption (A3) |
 | BR25 | After "Masih bermasalah" the old target stays until the IT Admin changes it (S5 change priority). A ticket whose target passed shows "Lewat target" at once. | FRM-IT-03 §VIII ("Jika tiket dibuka kembali, target lama berlaku"), WB-08 | service | draft |
 | BR26 | Every S6 change carries the `version` that the client read. A different version gives 409 `STALE_VERSION` and changes nothing. A wrong status gives 409 `INVALID_STATUS_TRANSITION`. The stale version wins. Two changes on one version: one succeeds, the other gets 409. | FRM-IT-03 NF-06, §XV; ADR 0013; S2 BR23, BR24 | conditional write + lock | draft |
-| BR27 | Each S6 change writes one history row in the same transaction as the change. The row holds the actor, the time, and the old and the new status. A target move (BR13) and a clear of the time of resolve (BR8) are in the row. If one write fails, nothing stays. | FRM-IT-03 §XV, NF-05, PR-10, §XI no. 18; ADR 0013; rule S17 | service transaction | draft |
+| BR27 | Each S6 change writes one history row in the same transaction as the change. The row holds the actor, the time, and the old and the new status. A target move (BR13) is in the row. The row of "Masih bermasalah" does not hold the cleared time of resolve (BR8): the time of the earlier `resolved` row is that time. If one write fails, nothing stays. | FRM-IT-03 §XV, NF-05, PR-10, §XI no. 18; ADR 0013; rule S17; user Q9 | service transaction | draft |
 | BR28 | A repeated request of one action (a double click, a retry) has one effect. A second request with the old version gets 409 `STALE_VERSION`, or the replay of S3 for a request with an idempotency key. No second history row, thread entry, or file exists. | FRM-IT-03 NF-06; S3 BR10; S5 BR15; rule S11 | service + DB constraint | draft |
 | BR29 | In "Tiket Saya" the tickets with the status `waiting_requester` come first, with the mark "Perlu tanggapan Anda". Inside each group the order of S2 BR14 stays: the latest change first, then the number. | user Q4; FRM-IT-03 §XVII (Tiket saya); S2 BR14 | service + web | clear |
 | BR30 | The question, the solution, the explanation, and every reply are plain text. A script or an HTML tag shows as text. | FRM-IT-03 NF-03, KM-04; S2 BR10; OWASP XSS Cheat Sheet | web + shared schema | draft |
@@ -192,7 +192,7 @@ Status `draft` means the rule rests on the FRM or on a decision of an earlier sl
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC70, white box BR1 to BR31. Persons: Rina and Dani (Requester), IT Admin A1, A2 (IT Admin key and IT Staff key), IT Staff S1 and S2, Eka (Requester key and IT Staff key, role IT Staff), Z (`is_system`, no role key). All times are Asia/Jakarta (UTC+7) unless a row says UTC. Dates: Monday 11 Jan 2027, Friday 15 Jan 2027, Saturday 16 Jan 2027, Monday 18 Jan 2027, Friday 22 Jan 2027. "T-n" is the ticket number n in a row. A fixture sets a status that S6 cannot reach yet in that test.
+QA scope: black box AC1 to AC70, white box BR1 to BR31. Persons: Rina and Dani (Requester), IT Admin A1, A2 (IT Admin key and IT Staff key), IT Staff S1 and S2, Eka (Requester keys and IT Staff keys), Z (`is_system`, no role key). All times are Asia/Jakarta (UTC+7) unless a row says UTC. Dates: Monday 11 Jan 2027, Friday 15 Jan 2027, Saturday 16 Jan 2027, Monday 18 Jan 2027, Friday 22 Jan 2027. "T-n" is the ticket number n in a row. A fixture sets a status that S6 cannot reach yet in that test.
 
 | ID | Rule | Given / when / then | Screen | Covered by |
 |---|---|---|---|---|
@@ -208,7 +208,7 @@ QA scope: black box AC1 to AC70, white box BR1 to BR31. Persons: Rina and Dani (
 | AC10 | BR4, BR5 | Given T-1 is `new` and assigned to S1 with version 2, when S1 starts it with version 2, then the status is `in_progress`, the version is 3, and the history has one more row with S1 as actor. | ticket detail, start confirm | route test + QA black box (PR-01) |
 | AC11 | BR4 | Given T-1 of AC10 before the start, when S2 starts it, then 404. When A1 (not the assignee) starts it, then 403. When Rina starts it, then 403. The status stays `new`. | - | route test |
 | AC12 | BR4 | Given T-10 is `new` and assigned to A2, when A2 starts it, then the status is `in_progress`. A2 sees T-10 in "Antrean Saya". | Antrean Saya, ticket detail | route test (Q2) |
-| AC13 | BR4 | Given T-1 is assigned to Eka, when Eka starts it, then 200. When Eka calls `GET /tickets` (Tiket Saya), then 403. | - | route test |
+| AC13 | BR4 | Given T-1 is assigned to Eka, when Eka starts it, then 200. When Eka calls `GET /tickets` (Tiket Saya), then 200 with her own tickets, because she also holds the Requester keys (rbac BR7). When S1 calls it, then 403. | - | route test |
 | AC14 | BR4 | Given T-1 is assigned to S1 and ERP removed the IT Staff key of S1 at the last login, when S1 starts T-1, then 403 and the status stays `new`. | - | route test |
 | AC15 | BR5 | Given one assigned ticket in each of the 7 statuses (fixtures), when the assignee starts each, then only the `new` ticket changes and 6 give 409. Given a `new` ticket with no assignee, when A1 starts it, then 403. | - | service test (WB-01) |
 | AC16 | BR6 | Given T-2 is `in_progress`, assigned to S1, when S1 requests info with no question or a question of only spaces, then 422 and the status stays. With the question "Mohon kirim foto layar error", then the status is `waiting_requester` and Rina reads the question in the thread. | request info dialog, ticket detail | route test + QA black box (PR-03) |
@@ -404,6 +404,10 @@ Candidates closed without a question:
 Round 3 (after the rebase on the S8 and S9 contracts, user answer 2026-12-16):
 
 - Q8 (does S6 skip the holidays of the S8 list in the grace period and in the target move) → A: option 1, "Ya, pakai daftar libur S8". A date of the holiday list is not a working day for both counts (FRM-IT-03 §VIII). The S6 `be` track starts after the S8 function `workingDayPredicate` exists. (user) Applied to BR13, BR22, AC33, AC53, weak point 2, `Decided before S6`, Non-goals. The example in the question named Thu 31 Dec; the correct moment is Fri 1 Jan 2027 10:00 (AC53).
+
+Round 4 (2026-12-17, user, SA Epheyy; BR27 and `flow.md` disagreed):
+
+- Q9 (does the history row of "Masih bermasalah" hold the cleared time of resolve) → A: no. The earlier `resolved` row already holds that time. (user) Applied to BR27.
 
 Design choices (asked by the design session, 2026-12-16; user answers):
 

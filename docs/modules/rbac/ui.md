@@ -45,6 +45,7 @@ Each entry shows when the person holds the key. An entry with two keys shows whe
 
 | Entry | Route | Key |
 |---|---|---|
+| Dashboard | `/` | no key: shows only when row 4 of "Home page by keys" matches (README BR12) |
 | Tiket saya | `/ticket` | `ticket:read-own` |
 | Antrean saya | `/ticket/worklist` | `ticket:read-assigned` |
 | Penugasan tiket | `/ticket/assignments` | `ticket:read-all` |
@@ -80,7 +81,7 @@ Sidebar @sidebar | Penugasan tiket @primary | Kalender IT | Dasbor IT | Pengatur
 
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Menu entries | `permissions` of the session | open → route of the entry | key of the entry (table above) | AC16, AC17 |
+| Menu entries | `permissions` and `is_system` of the session | open → route of the entry | key of the entry (table above) | AC16, AC17, AC24 |
 | Home resolver | `permissions` of the session | redirect → home page | see "Home page by keys" | AC16 |
 
 ### Akses Ditolak page

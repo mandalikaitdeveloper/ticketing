@@ -22,7 +22,7 @@ The detail route `/ticket/$number` is shared by the roles (S5 ui.md → Screens)
 
 | Place | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|
-| bell (top bar) | Show the count of unseen notifications | any of the three role keys, or `is_system` | open the panel (same) | planned |
+| bell (top bar) | Show the count of unseen notifications | `notification:read`, or `is_system` | open the panel (same) | planned |
 | notification panel (popover) | Show the 20 latest notifications and open one | same | mark all seen on open, mark one read on click (same) | planned |
 
 ## Elements
@@ -40,7 +40,7 @@ Sidebar @sidebar | Page title | Bell (3) @primary | Avatar
 | Bell button | icon only. `aria-label` "Notifikasi" plus the count, for example "Notifikasi, 3 belum dilihat". `Tooltip` "Notifikasi" (DS-B05) | open → notification panel | Requester, IT Staff, IT Admin | AC27 |
 | Count badge | `unseen_count`. Hidden at 0. "99+" above 99 | load and poll → `GET /api/app/notifications` every 60 seconds while the tab is visible, and at once when the tab is visible again | same | AC28, AC30, AC36 |
 
-The bell shows for every person whose session has one of the three role keys or `is_system` (BR10). A person without a role sees the S1 "Akses Ditolak" page and has no app shell, so no bell shows. A failed poll keeps the last count and shows no message. The next poll tries again.
+The bell shows for every person who holds `notification:read` and for an `is_system` account (BR10). A person without a Ticketing key sees the S1 "Akses Ditolak" page and has no app shell, so no bell shows. A failed poll keeps the last count and shows no message. The next poll tries again.
 
 ### Notification panel
 
@@ -110,7 +110,7 @@ The active menu entry comes from the role of the reader, as on every ticket deta
 
 ## Permission matrix
 
-| Action | Requester | IT Staff | IT Admin | No role key |
+| Action | Requester | IT Staff | IT Admin | No `notification:read` |
 |---|---|---|---|---|
 | see the bell and the count | allow | allow | allow | deny |
 | open the panel (list own) | allow | allow | allow | deny |
@@ -118,7 +118,7 @@ The active menu entry comes from the role of the reader, as on every ticket deta
 | mark own read | allow | allow | allow | deny |
 | read or mark a notification of another person | deny | deny | deny | deny |
 
-An `is_system` account passes the key check and acts like any role on its own notifications (README → Actors). It gets no IT Admin notification (BR4), so its panel shows the empty state.
+An `is_system` account passes the key check and acts on its own notifications (README → Actors). It gets no IT Admin notification (BR4), so its panel shows the empty state.
 
 ## List loading mode (user decision, FD04)
 

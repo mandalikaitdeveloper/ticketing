@@ -151,7 +151,7 @@ Status `draft` means the rule rests on the FRM or on a decision. Status `assumpt
 
 ### Fixture C (counters and counts)
 
-"Now" for the counter examples: Monday 18 Jan 2027 10:00 Asia/Jakarta. Persons: Rina and Dani (Requester), Staf S1 and Staf S2 (IT Staff), A1 (IT Admin), A2 (IT Admin with the IT Staff key), Z (`is_system`, no role key), Eka (Requester key and IT Staff key, derived role IT Staff). Categories: Akun dan akses, Aplikasi, Jaringan, Perangkat kerja, Lainnya, Email (active, no ticket), Printer lama (inactive), Faks (inactive, no ticket).
+"Now" for the counter examples: Monday 18 Jan 2027 10:00 Asia/Jakarta. Persons: Rina and Dani (Requester), Staf S1 and Staf S2 (IT Staff), A1 (IT Admin), A2 (IT Admin with the IT Staff key), Z (`is_system`, no role key), Eka (Requester keys and IT Staff keys). Categories: Akun dan akses, Aplikasi, Jaringan, Perangkat kerja, Lainnya, Email (active, no ticket), Printer lama (inactive), Faks (inactive, no ticket).
 
 | Ticket | Requester | Status | Assignee | Priority | Category | `close_allowed_at` (Asia/Jakarta) |
 |---|---|---|---|---|---|---|
@@ -178,7 +178,7 @@ Status `draft` means the rule rests on the FRM or on a decision. Status `assumpt
 | AC6 | BR4 | Given fixture C, when A1 loads the counters, then "Penugasan Tiket" shows 2 (TKT-1, TKT-2). TKT-3 (assigned), TKT-10 (`cancelled`), and TKT-11 (`rejected`) do not count | sidebar | service test + QA black box |
 | AC7 | BR1, BR3, BR4 | Given fixture C, when A2 loads the counters, then "Penugasan Tiket" shows 2 and "Antrean Saya" shows 1 (TKT-12). A2 has no "Tiket Saya" counter | sidebar | service test |
 | AC8 | BR1, BR8 | Given fixture C, when Z (`is_system`) loads the counters, then only "Penugasan Tiket" has a number (2). The "Antrean Saya" and "Tiket Saya" counters are null | sidebar | route test |
-| AC9 | BR8 | Given fixture C, when Rina reads the raw counter answer, then only the "Tiket Saya" counter has a number; the other two are null. When Eka reads it, then only the "Antrean Saya" counter has a number (0) | - | route test (exact keys) |
+| AC9 | BR8 | Given fixture C, when Rina reads the raw counter answer, then only the "Tiket Saya" counter has a number; the other two are null. When Eka reads it, then "Tiket Saya" and "Antrean Saya" each have a number (0), and "Penugasan Tiket" is null (rbac BR7) | - | route test (exact keys) |
 | AC10 | BR5 | Given a counter of 0, 1, 99, and 100, when the sidebar shows it, then 0 shows nothing, 1 shows "1", 99 shows "99", and 100 shows "99+" | sidebar | UI test |
 | AC11 | BR6 | Given fixture C, Rina has "Tiket Saya" 2 and Staf S1 asks for information on TKT-4, when 60 seconds pass with the tab visible, then Rina's counter shows 3 without a page change. The counter of Staf S1 shows 2 after its next load | sidebar | UI test (fake timer) + QA black box |
 | AC12 | BR6 | Given the tab is hidden, when 60 seconds pass, then no counter request goes out. When the tab is visible again, then one request goes out at once | sidebar | UI test (fake timer) |

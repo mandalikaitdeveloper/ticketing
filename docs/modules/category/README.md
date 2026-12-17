@@ -90,7 +90,7 @@ Conflicts with S1, S2, S3, or S5 decisions: none.
 
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
-| BR1 | Only the derived role IT Admin reads the settings list and changes a category. An `is_system` account has the same access. The IT Staff and the Requester get 403 on these settings. The S2 options read keeps its own gate. | FRM-IT-03 §XIV; S1 BR14; S5 BR1; OWASP API5 | guard | clear |
+| BR1 | Only a person who holds `category:manage` reads the settings list and changes a category. The IT Admin preset holds it. An `is_system` account has the same access, because it is not an actor key. A person without the key gets 403. The options read of the ticket forms needs `category:read` (rbac BR13). | FRM-IT-03 §XIV; S1 BR14; S5 BR1; rbac BR1, BR8, BR13; OWASP API5 | guard | clear |
 | BR2 | The IT Admin adds a category with a name and an optional order number. A new category is active. | FRM-IT-03 §V, §XVII; user Q7 | shared schema + service | clear |
 | BR3 | A name has 1 to 100 characters after the spaces at both ends are removed. It is unique among all categories, active and inactive, without regard to case. | S1 `data.md` (unique `lower(name)`, not blank, `VarChar(100)`) | shared schema + DB | clear |
 | BR4 | The order number is a whole number from 1 to 999. Without a number, a new category gets the highest current number plus 1, or 999 when the highest is 999. Two categories may have the same number. The form options and the settings list order by the number, then by the name. | user Q7; S2 `api.md:47` | shared schema + service | assumption (A1) |

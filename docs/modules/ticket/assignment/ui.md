@@ -10,7 +10,7 @@ The user answered the design choices D1 to D4 (README → Clarifications).
 
 ## Screen flow
 
-The IT Admin enters through the menu entry "Penugasan Tiket". The home page `/` also leads there: after the login the IT Admin lands on `/ticket/assignment`. An `is_system` account without a role key has the role IT Admin and uses the same entries. The IT Staff and the Requester have no entry and get 403 on a typed URL. The Requester keeps the S2 screens.
+The IT Admin enters through the menu entry "Penugasan Tiket". The home page `/` also leads there: after the login the IT Admin lands on `/ticket/assignment`. An `is_system` account uses the same menu entry, because `ticket:read-all` is not an actor key. Without a ticket key its home page is Dashboard ([rbac/ui.md](../../rbac/ui.md) → Home page by keys). The IT Staff and the Requester have no entry and get 403 on a typed URL. The Requester keeps the S2 screens.
 
 ```mermaid
 flowchart LR
@@ -37,7 +37,7 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 | Screen (README name) | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|---|
 | queue | `/ticket/assignment` (`app/(application)/ticket/assignment/index.tsx`) | The IT Admin finds tickets and decides who works on them | `ticket:read-all` | Tugaskan, Alihkan, Tolak Tiket (same) | planned |
-| ticket detail (S2 screen, changed) | `/ticket/$number` | The Requester reads an own ticket. The IT Admin reads any ticket and acts on it | the three read keys (`ticket:read-own`, `ticket:read-assigned`, `ticket:read-all`; the union applies) | Ubah, Batalkan Tiket (Requester, S2). Tugaskan, Alihkan, Ubah Jenis dan Kategori, Ubah Prioritas dan Target, Tolak Tiket (IT Admin key and role IT Admin) | planned |
+| ticket detail (S2 screen, changed) | `/ticket/$number` | The Requester reads an own ticket. The IT Admin reads any ticket and acts on it | the three read keys (`ticket:read-own`, `ticket:read-assigned`, `ticket:read-all`; the union applies) | Ubah, Batalkan Tiket (Requester, S2). Tugaskan, Alihkan, Ubah Jenis dan Kategori, Ubah Prioritas dan Target, Tolak Tiket (the key of each action, see below) | planned |
 | ticket list (S2 screen, no layout change) | `/ticket` | Shows the priority and the target that S5 sets | `ticket:read-own` | Buat Tiket (same) | planned |
 | assign dialog | on the queue and on `/ticket/$number` | Name the IT Staff, the priority, and the target of a `new` ticket | `ticket:assign` | Tugaskan (same) | planned |
 | reassign dialog | on the queue and on `/ticket/$number` | Move an assigned ticket to another IT Staff | `ticket:assign` | Alihkan (same) | planned |

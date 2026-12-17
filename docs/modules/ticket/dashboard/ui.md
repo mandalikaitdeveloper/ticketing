@@ -109,6 +109,6 @@ Each card loads on its own, so a failure of one card does not hide the others (D
 
 ## Build notes for the plan
 
-- The menu entry follows the S5 menu pattern: the derived role from `GET /api/app/me` and `<Can>` with the key (`docs/modules/department/flow.md`).
-- The route guard is the S5 guard for the IT Admin (`requirePermission` plus the role check).
+- The menu entry follows the S5 menu pattern: the key list of `GET /api/app/me` and `<Can>` with `dashboard:read` ([rbac/ui.md](../../rbac/ui.md) → Menu).
+- The route guard is the S5 guard for the IT Admin (`requirePermission` with `dashboard:read`).
 - The duration formats ("3 hari", "1 jam", "3 jam 15 menit") are one formatter with a logic test (AC9, AC13, AC14).

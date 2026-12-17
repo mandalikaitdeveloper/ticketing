@@ -14,7 +14,7 @@ integration client screens keep their layout; only their permission keys change 
 flowchart LR
   any["Any Ticketing route, no session"] -->|"guard"| erp["ERP login / authorize (ERP web)"]
   erp -->|"code"| cb["/api/auth/sso/callback"]
-  cb -->|"session started"| dash["/ → home page of the role"]
+  cb -->|"session started"| dash["/ → home page by keys"]
   cb -->|"refused or invalid"| err["/auth/sso-error"]
   err -->|"Coba lagi"| erp
   dash -->|"user menu: Profil"| me["/me Profil"]
@@ -25,13 +25,13 @@ flowchart LR
 ```
 
 Entry point: every user enters through the guard. ERP decides who may
-enter (plan BR13). Ticketing derives the role from the ERP keys (S1 BR1, BR2).
+enter (plan BR13). Ticketing reads the rights from the ERP keys (rbac BR1).
 
 ## Screens
 
 | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|
-| `/` (`app/(application)/index.tsx`) | Goes to the home page of the role; without a role, Akses Ditolak ([department/ui.md](../department/ui.md) → Screen flow). The foundation page is the greeting below | session | – | implemented |
+| `/` (`app/(application)/index.tsx`) | Goes to the home page by keys; without a Ticketing key, Akses Ditolak ([rbac/ui.md](../rbac/ui.md) → Home page by keys). The foundation page is the greeting below | session | – | implemented |
 | `/me` (`app/(application)/me/index.tsx`) | Profile, read-only | session | open the ERP profile | implemented |
 | `/auth/signed-out` (`app/(auth)/signed-out.tsx`) | Message after logout | none | Masuk lagi | implemented |
 | `/auth/sso-error` (`app/(auth)/sso-error.tsx`) | Message after a refused or failed SSO login | none | Coba lagi | implemented |
@@ -42,8 +42,9 @@ enter (plan BR13). Ticketing derives the role from the ERP keys (S1 BR1, BR2).
 
 ### Dashboard `/`
 
-Floorplan: initial page (one greeting, no list, no KPI; plan BR9). From S2, S5, and S6 each
-role lands on its own home page instead ([department/ui.md](../department/ui.md) → Screen flow).
+Floorplan: initial page (one greeting, no list, no KPI; plan BR9). From S2, S5, and S6 a
+holder of a ticket read key lands on another home page ([rbac/ui.md](../rbac/ui.md) → Home page by keys).
+The sidebar entry "Dashboard" shows only to a person who lands here (rbac BR12; user, 2026-12-17).
 
 ```wireframe
 Sidebar @sidebar | Dashboard @primary
@@ -121,12 +122,12 @@ Coba lagi @primary
 
 ## Permission matrix
 
-Ticketing assigns no role: it derives the role from the ERP keys ([department](../department/README.md) BR1 to BR3). The columns are ERP Jabatan by the Ticketing keys they hold. An `is_system`
-Jabatan passes every check and is not listed.
+Ticketing has no role: the rights come from the ERP keys ([rbac](../rbac/README.md) BR1). The columns are ERP Jabatan by the Ticketing keys they hold. An `is_system`
+Jabatan passes every non-actor key (rbac BR8) and is not listed.
 
 | Action (permission) | Ticketing user (`sso:ticketing:access` only) | Integration admin (`ticketing:integration:*`) | Auditor (`ticketing:activity-log:read`) |
 |---|---|---|---|
-| open the home page of a role (one role key) | deny (Akses Ditolak) | only with a role key | only with a role key |
+| open `/` (one Ticketing key) | deny (Akses Ditolak) | allow (greeting) | allow (greeting) |
 | open Profil (session) | allow | allow | allow |
 | Keluar (session) | allow | allow | allow |
 | read activity log (`ticketing:activity-log:read`) | deny | deny | allow |

@@ -146,13 +146,13 @@ Status `clear` means the user or a binding source decided it. `assumption (An)` 
 | BR1 | Each event in the table "Events and recipients" below writes one notification for each recipient listed for it. No other action writes a notification. | FRM-IT-03 §IX (`R`), NT-01, WB-12; user Q2 | service (recipient resolver) | clear |
 | BR2 | The actor of an event never gets a notification of that event, also when the actor is in a recipient group. | FRM-IT-03 §IX, NT-02; SA BR-19 | recipient resolver | clear |
 | BR3 | A person gets at most one notification per event, also when the person is in two recipient groups. | FRM-IT-03 NT-01 ("Setiap penerima ... mendapat notifikasi"); A2 | recipient resolver + DB constraint | assumption (A2) |
-| BR4 | "Every IT Admin" means each person whose row holds the IT Admin key at the last login. An `is_system` account without that key is not in the set. A key holder who never logged in has no row and gets nothing. | user Q3; S1 BR4, BR6 | recipient resolver | clear |
-| BR5 | The recipients are fixed when the event happens. A later change of keys, assignee, or role never adds, moves, or removes a notification. | FRM-IT-03 §XV (written in the event transaction); A3 | service | assumption (A3) |
+| BR4 | "Every IT Admin" means each person who holds `ticket:assign` at the last login (rbac BR10). An `is_system` account without that key is not in the set. A key holder who never logged in has no row and gets nothing. | user Q3; S1 BR4, BR6 | recipient resolver | clear |
+| BR5 | The recipients are fixed when the event happens. A later change of keys, assignee, or role never adds, moves, or removes a notification. One exception: the new assignee of a ticket that is already late gets "Target missed" (BR8). | FRM-IT-03 §XV (written in the event transaction); A3; user Q11 | service | assumption (A3) |
 | BR6 | The notifications of an event are written in the transaction of the event. If the write fails, the whole action fails and nothing changes. | FRM-IT-03 §XV (`R`); ADR 0013 | service transaction | clear |
 | BR7 | A repeat of the same event writes no second notification. A replay of an idempotent request, and a second run of a job, add nothing. | FRM-IT-03 §XV (`dedupe_key`), NF-07, HK-10 | DB constraint | clear |
-| BR8 | Every 5 minutes a job finds each ticket with an assignee, the status `new` or `in_progress`, and a target time in the past. It notifies the assigned IT Staff and every IT Admin once for each target value. A ticket in `waiting_requester` gets no target notification. | FRM-IT-03 §VIII, §IX, §XV; user Q1; A1 (interval) | job + DB constraint | assumption (A1) |
+| BR8 | Every 5 minutes a job finds each ticket with an assignee, the status `new` or `in_progress`, and a target time in the past. It notifies the assigned IT Staff and every IT Admin once for each target value. The IT Admins are fixed at the first run that writes "Target missed" for that target. A person who becomes an IT Admin later gets none for it. After a reassign with the same target, the new assignee gets one at the next run. A ticket in `waiting_requester` gets no target notification. | FRM-IT-03 §VIII, §IX, §XV; user Q1, Q11; A1 (interval) | job + DB constraint | assumption (A1); the fixed set of IT Admins is planned (`BE`) |
 | BR9 | When the target of a ticket changes and the new target passes too, the job notifies again for the new target. | FRM-IT-03 §XV ("satu notifikasi untuk setiap nilai target") | job | clear |
-| BR10 | Each person with a role key, and each `is_system` account, sees the bell in the top bar. A person without both gets 403 on the bell routes. | FRM-IT-03 §XIV ("Akses: Semua"); S1 BR3, BR14 | guard + web | clear |
+| BR10 | Each person who holds `notification:read`, and each `is_system` account, sees the bell in the top bar. A person without both gets 403 on the bell routes. | FRM-IT-03 §XIV ("Akses: Semua"); S1 BR3, BR14; rbac BR8 | guard + web | clear |
 | BR11 | The bell shows the count of the person's notifications that are not yet seen. No count shows at 0. Above 99 it shows "99+". | FRM-IT-03 §XIV, NT-03; Apple HIG; Oracle badge | service + web | clear |
 | BR12 | When the person opens the panel, every own notification becomes seen and the count goes to 0. An item stays unread until the person clicks it. | FRM-IT-03 §XIV (`POST .../seen`), NT-03 | service | clear |
 | BR13 | A click on an item marks that item read and opens its link. A second click changes nothing. | FRM-IT-03 §XIV (`POST .../{id}/read`), NT-03 | service | clear |
@@ -194,7 +194,7 @@ One action is one event. T9 is event 7 only, not also event 9. T10 is event 8 on
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC41, white box BR1 to BR23 (QA report in `docs/qa/`).
+QA scope: black box AC1 to AC43, white box BR1 to BR23 (QA report in `docs/qa/`).
 
 Persons: Rina and Dani are Requesters. A1 and A2 are IT Admins. S1 (name "Budi") and S2 are IT Staff. A3 holds the IT Admin key and the IT Staff key. Z is `is_system` with no role key. Nia holds the IT Admin key and never logged in. Oki has no role key and is not `is_system`. All persons except Nia logged in once. Times are Asia/Jakarta (UTC+7). Rows that rest on an ASSUMPTION say so in the last column.
 
@@ -241,6 +241,8 @@ Persons: Rina and Dani are Requesters. A1 and A2 are IT Admins. S1 (name "Budi")
 | AC39 | BR20 | Given a notification created 91 days ago and one created 89 days ago, when the retention job runs, then the first is gone and the second stays. | - | job test |
 | AC40 | BR21 | Given A1 got "Ticket created" for TKT-17, and ERP then removes the IT Admin key of A1 and gives the Requester key, when A1 logs in again and clicks the item, then the standard 404 page of the ticket shows. | notification panel | QA black box (A3) |
 | AC41 | BR23 | Given a ticket at priority `high` waits and the waiting job drops it twice, when the Requester reads the bell, then the first drop item has `priority` `medium` and the second has `low`. A `work_started` item has `priority` null. A reminder item has `priority` null. | bell | job test + service test |
+| AC42 | BR5, BR8 | Given the run of AC15 is done and A1 then reassigns TKT-7 to S2 with the same target, when the job runs again, then S2 gets one "Target missed" and S1, A1, and A2 get no new one. When A1 reassigns TKT-7 back to S1, then the next run writes nothing. | bell | job test |
+| AC43 | BR5, BR8 | Given the run of AC15 is done and a new person logs in for the first time with the IT Admin keys, when the job runs again, then that person gets no "Target missed" for the target of TKT-7. When TKT-7 gets a new target and that target passes, then that person gets one. | - | job test (planned, `BE`) |
 
 ## Abuse cases
 
@@ -317,6 +319,10 @@ Round 3:
 
 - Q9 (content of an item) → A: the event text with the number, the current title, and the time. The title is not stored. (user) Applied to BR15, AC33, AC34.
 - Q10 (interval of the target job) → no answer. Applied as ASSUMPTION A1.
+
+Round 4 (2026-12-17, user, SA Epheyy; after the docs-against-code check of `main` `b4140f0`):
+
+- Q11 (who gets "Target missed" when the assignee or the IT Admins change after the target passed) → A: the new assignee gets one, because that person is now responsible. A new IT Admin gets none for an old target. (user) Applied to BR5, BR8, AC42, AC43.
 
 ASSUMPTION rows (the start bundle shows them):
 

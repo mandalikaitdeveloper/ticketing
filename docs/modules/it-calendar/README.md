@@ -43,7 +43,7 @@ Employees ask the IT team again and again what IT works on now. The IT work cale
 
 ## Actors and permissions
 
-S11 adds no permission key (S1 BR11). The gate is the derived role.
+S11 added no permission key. The gate is now `calendar:read` (rbac BR2, 2026-12-17). History: the gate was the derived role.
 
 | Actor | Can | Permission key | Scope (S05) | Status |
 |---|---|---|---|---|
@@ -51,7 +51,7 @@ S11 adds no permission key (S1 BR11). The gate is the derived role.
 | IT Staff | Open the calendar. Filter by IT Staff, request type, and status label. See the extended fields of every shown ticket. "Buka tiket" follows the S6 detail rule (A1) | `ticketing:calendar:read` and `ticketing:ticket:read-assigned` (replaced `ticketing:role:it-staff`, rbac 2026-12-17) | all shown tickets | draft |
 | IT Admin | The same as IT Staff. "Buka tiket" on every ticket (S5 BR22) | `ticketing:calendar:read` and `ticketing:ticket:read-all` (replaced `ticketing:role:it-admin`, rbac 2026-12-17) | all shown tickets | draft |
 | `is_system` account | Passes the non-actor key `calendar:read` (S1 BR14); `can_open` follows the keys that it holds | none (bypass) | all shown tickets | draft |
-| Account without a role key | Nothing. 403 on the calendar read | none | none | draft |
+| Account without `calendar:read` | Nothing. 403 on the calendar read | none | none | draft |
 
 ## Scope
 
@@ -130,7 +130,7 @@ Conflicts with S1, S2, S5 decisions: weak point 3 (an S2 screen changes, recorde
 
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
-| BR1 | Every user with a derived role opens the calendar: Requester, IT Staff, IT Admin, and an `is_system` account (as IT Admin). An account without a role key gets 403. | FRM-IT-03 §IV, §X (`K`); S1 BR2, BR14 | guard | draft |
+| BR1 | A person opens the calendar with `calendar:read`. The three presets hold it. An `is_system` account passes, because it is not an actor key. An account without the key gets 403. | FRM-IT-03 §IV, §X (`K`); S1 BR2, BR14; rbac BR6, BR8 | guard | draft |
 | BR2 | The calendar shows tickets only, from the ticket data. It has no write action and no other kind of event. | FRM §X (`K`), §XVIII | service + web | draft |
 | BR3 | A ticket shows with one status label. "Dijadwalkan": status `new` with an assignee. "Dikerjakan": `in_progress`. "Menunggu pemohon": `waiting_requester`. "Selesai": `resolved`, and `closed` after a resolve (T14). Every other ticket does not show: `new` without an assignee, `rejected`, `cancelled`, and `closed` without a response (T15). | FRM §X (`K`), KL-02, KL-03; S1 Q11 | service | draft |
 | BR4 | A "Dijadwalkan" bar starts on the day of the latest assignment (T6 or T8) and ends on the day of the target. When the ticket is overdue, it ends today. | FRM §X; user Q4 | service | draft |
@@ -140,7 +140,7 @@ Conflicts with S1, S2, S5 decisions: weak point 3 (an S2 screen changes, recorde
 | BR8 | A request names a window `from` and `to` as dates. `to` is not before `from`. The window has at most 62 days, both ends included. A ticket shows when its bar has at least one day in the window. | FRM §XIV | shared schema + service | draft |
 | BR9 | Every viewer gets the title, the department ("Tanpa departemen" when empty), the IT Staff name, the status label, and the bar dates. The Requester of the ticket, the IT Staff, and the IT Admin also get the ticket number, the priority, and the "Lewat target" mark. Nobody gets the description, a reply, an attachment, the type, or the Requester identity in the calendar. The server leaves out every field that the viewer may not see. | FRM §X (`K`), §XV; user Q7; OWASP API3:2023 | service + shared schema | draft |
 | BR10 | "Buka tiket" shows only when the viewer may open the ticket detail under the detail rule of the ticket (S2, S5, S6). The server sends the answer with each item. | FRM §XVIII, KL-05; S5 BR22 | service | draft |
-| BR11 | The filters are: IT Staff, status label, request type, and "Tiket saya". The request type filter is for IT Staff and IT Admin only. "Tiket saya" is for the Requester only and keeps the own tickets. The server refuses a filter that the role does not have. The IT Staff filter offers every person with the IT Staff key at the last login, with id and name only. | FRM §XVIII; user Q3; S1 BR7 | guard + service | draft |
+| BR11 | The filters are: IT Staff, status label, request type, and "Tiket saya". The request type filter needs `ticket:read-assigned` or `ticket:read-all`. "Tiket saya" needs `ticket:read-own` and keeps the own tickets. The server refuses a filter without its key. The IT Staff filter offers every person who holds `ticket:work` at the last login, with id and name only. | FRM §XVIII; user Q3; S1 BR7; rbac BR10, BR14 | guard + service | draft |
 | BR12 | The desktop has a month view and a week view. A phone has a list per day. The week starts on Monday. Navigation has "Sebelumnya", "Berikutnya", and "Hari ini". | FRM §XVIII | web | draft |
 | BR13 | A holiday of the S8 list has a grey background and its name, in every view. | FRM §XVIII, KL-07; user Q1 | service + web | draft |
 | BR14 | A bar shows "<title> · <IT Staff name>". | FRM §XVIII | web | draft |

@@ -8,7 +8,7 @@ The calendar is one screen with two dialogs. It is read only (BR2). Every role u
 
 ```mermaid
 flowchart LR
-  menu(["Menu: Kalender IT (every role)"]) --> cal["/it-calendar"]
+  menu(["Menu: Kalender IT (calendar:read)"]) --> cal["/it-calendar"]
   cal -->|"bar: click or Enter"| sum{{"Summary dialog"}}
   cal -->|"+N lainnya"| day{{"Day dialog"}}
   day -->|"bar"| sum
@@ -22,7 +22,7 @@ Entry point: the menu item "Kalender IT" for the Requester, the IT Staff, and th
 
 | Screen (README name) | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|---|
-| Kalender IT | `/it-calendar` (`app/(application)/it-calendar/index.tsx`) | See the IT work of a month or a week | any of the three role keys, and a derived role | none (read only) | planned |
+| Kalender IT | `/it-calendar` (`app/(application)/it-calendar/index.tsx`) | See the IT work of a month or a week | `calendar:read` | none (read only) | planned |
 | summary dialog | on `/it-calendar` | The fields of one bar, and "Buka Tiket" | same | Buka Tiket (navigation only, when `can_open`) | planned |
 | day dialog | on `/it-calendar` | Every bar of one day of the month view | same | none | planned |
 | create ticket (S2) | `/ticket/new` | Changed: the helper text under "Judul" (BR19). Delta row 1 of the README | S2 | S2 | planned (S2 screen) |
@@ -122,7 +122,7 @@ Tutup @muted
 
 ## Permission matrix
 
-| Action | Requester | IT Staff | IT Admin | No role key |
+| Action | Requester | IT Staff | IT Admin | No `calendar:read` |
 |---|---|---|---|---|
 | open the calendar | allow | allow | allow | deny |
 | read the five fields of every shown ticket | allow | allow | allow | deny |
@@ -136,7 +136,7 @@ Tutup @muted
 | Buka Tiket on another person's ticket | deny | allow when assigned (S6 BR3), else deny | allow | deny |
 | change a ticket from the calendar | deny | deny | deny | deny |
 
-An `is_system` account without a role key has the IT Admin column (S1 BR14).
+The columns name the three Jabatan presets ([rbac README](../rbac/README.md)). A person with keys of several presets gets the union (rbac BR7). An `is_system` account without a key has the IT Admin column: `calendar:read` and `ticket:read-all` are not actor keys (rbac BR8).
 
 ## List loading mode (user decision, FD04)
 
@@ -166,4 +166,4 @@ A URL with a filter that the role does not have (for example `type` for a Reques
 - Empty, with a filter: "Tidak ada pekerjaan yang cocok dengan filter." with "Atur Ulang" (DS-G06).
 - Load failed: the `Alert` with "Coba Lagi" (BR18).
 - Too many entries: the `Alert` of the table above (BR21, A2).
-- No role key: the shell shows the Akses Ditolak page (S1).
+- No Ticketing key: the shell shows the Akses Ditolak page (S1).
