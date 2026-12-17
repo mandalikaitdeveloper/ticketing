@@ -91,3 +91,8 @@ Notes:
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| self-review SA | T2 | claude:claude-opus-5-5 | 55c2df6 → 9bb062b | re-read the delta rows | 0 | BR13 has AC67 (5 refused names, 2 accepted); BR22 has AC36; BR10 has AC6 with the redacted values |
+| hand-off SA | T3 | claude:claude-opus-5-5 | 9bb062b | – | – | Docs delta 9bb062b; next ARC (Mikael, same session) |
+| self-review ARC | T4 | claude:claude-opus-5-5 | 9bb062b → 24d477e | plan checklist; rule IDs checked in `backend-dev-flow/references/rules.md` | 0 | S14 and N6 replaced by S03 and the file rule; QA=n/a recorded |
+| review-DESIGN+PLAN r1 | T4 | codex:gpt-6-luna medium | 24d477e | `codex exec -s read-only` | 0 | CHANGES REQUESTED, 3 findings (2 medium, 1 low), all fixed in 402bf4a; `docs/reviews/2026-12-17-frm-audit-gaps-design-r1.md` |
+| review-DESIGN+PLAN r2 | T4 | codex:gpt-6-luna medium | 402bf4a | `codex exec -s read-only` | 0 | APPROVED, 0 findings; `docs/reviews/2026-12-17-frm-audit-gaps-design-r2.md` |
