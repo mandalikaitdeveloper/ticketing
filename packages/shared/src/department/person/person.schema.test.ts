@@ -46,15 +46,14 @@ describe("ResponsePersonSchema", () => {
     name: "Rina",
     email: "rina@example.test",
     position: null,
-    role: "requester",
     department: { slug: "gudang", display_name: null },
     last_login_at: "2026-12-16T01:00:00.000Z",
     open_tickets: 0,
   };
 
-  test("accepts a person with and without a department and a role", () => {
+  test("accepts a person with and without a department", () => {
     expect(ResponsePersonSchema.safeParse(item).success).toBe(true);
-    expect(ResponsePersonSchema.safeParse({ ...item, department: null, role: null }).success).toBe(true);
+    expect(ResponsePersonSchema.safeParse({ ...item, department: null }).success).toBe(true);
     expect(ResponsePersonSchema.parse(item).last_login_at).toBeInstanceOf(Date);
   });
 
@@ -64,8 +63,10 @@ describe("ResponsePersonSchema", () => {
     }
   });
 
-  test("refuses a role outside the three roles", () => {
-    expect(ResponsePersonSchema.safeParse({ ...item, role: "admin" }).success).toBe(false);
+  test("has no role field (rbac BR1)", () => {
+    for (const role of ["requester", "it_admin", null]) {
+      expect(ResponsePersonSchema.safeParse({ ...item, role }).success).toBe(false);
+    }
   });
 
   test("holds open_tickets as a whole number of 0 or more (A7)", () => {

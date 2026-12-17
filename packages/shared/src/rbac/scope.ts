@@ -1,0 +1,45 @@
+// The data scope of a request, built from the held keys (docs/modules/rbac/flow.md → Effective keys, Data scope).
+// Pure functions. No import of `apps/`. The `is_system` rule lives here once (README BR8).
+import { getAllPermissions } from "./permissions.js";
+
+/** The keys that a session counts as held. An `is_system` account also counts every non-actor registry key. */
+export function effectiveKeys(input: { is_system: boolean; keys: readonly string[] }): string[] {
+  const bypass = input.is_system ? getAllPermissions().filter((p) => !p.actor).map((p) => p.key) : [];
+  return [...new Set([...input.keys, ...bypass])];
+}
+
+/** Rows a family of keys covers: every row, or the rows where the person is the Requester or the assignee. */
+export type TicketRowScope = { all: boolean; own: boolean; assigned: boolean };
+export type TicketScope = { read: TicketRowScope; reply: TicketRowScope; close: TicketRowScope };
+
+function rowScope(held: ReadonlySet<string>, keys: { own?: string; assigned?: string; all: string }): TicketRowScope {
+  return {
+    all: held.has(keys.all),
+    own: keys.own !== undefined && held.has(keys.own),
+    assigned: keys.assigned !== undefined && held.has(keys.assigned),
+  };
+}
+
+/**
+ * Data scope of the effective keys for the read, reply, and close families (BR3, BR4). Each family reads only
+ * its own keys. No key gives no rows (deny by default). An unknown key adds nothing.
+ */
+export function ticketScope(keys: readonly string[]): TicketScope {
+  const held = new Set(keys);
+  return {
+    read: rowScope(held, { own: "ticketing:ticket:read-own", assigned: "ticketing:ticket:read-assigned", all: "ticketing:ticket:read-all" }),
+    reply: rowScope(held, { own: "ticketing:ticket:reply-own", assigned: "ticketing:ticket:reply-assigned", all: "ticketing:ticket:reply-all" }),
+    close: rowScope(held, { assigned: "ticketing:ticket:close-assigned", all: "ticketing:ticket:close-all" }),
+  };
+}
+
+/** Whether the scope covers a ticket for the person: all rows, own as the Requester, or assigned as the assignee. */
+export function scopeCovers(
+  scope: TicketRowScope,
+  personId: string,
+  ticket: { requester_id: string; assignee_id: string | null },
+): boolean {
+  if (scope.all) return true;
+  if (scope.own && ticket.requester_id === personId) return true;
+  return scope.assigned && ticket.assignee_id === personId;
+}

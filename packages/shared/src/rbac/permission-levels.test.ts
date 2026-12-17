@@ -27,11 +27,22 @@ describe("permission levels", () => {
         expect(permissionLevel("ticketing:integration:manage")).toBe("full");
     });
 
-    test("the daily work roles are manage by override, the IT Admin role keeps full (N2)", () => {
-        expect(permissionLevel("ticketing:role:requester")).toBe("manage");
-        expect(permissionLevel("ticketing:role:it-staff")).toBe("manage");
-        expect(permissionLevel("ticketing:role:it-admin")).toBe("full");
-        expect(Object.keys(PERMISSION_LEVEL_OVERRIDES).sort()).toEqual(["ticketing:role:it-staff", "ticketing:role:requester"]);
+    test("the levels of the per-action keys follow README → Actors and permissions", () => {
+        for (const key of ["read-own", "read-assigned", "read-all"]) expect(permissionLevel(`ticketing:ticket:${key}`)).toBe("view");
+        for (const key of ["create", "update-own", "cancel-own", "reopen-own", "reply-own", "reply-assigned", "work", "close-assigned", "reply-all"]) {
+            expect(permissionLevel(`ticketing:ticket:${key}`)).toBe("manage");
+        }
+        for (const key of ["close-all", "assign", "reject", "reclassify"]) expect(permissionLevel(`ticketing:ticket:${key}`)).toBe("full");
+        for (const key of ["calendar:read", "notification:read", "category:read", "dashboard:read", "person:read", "holiday:read"]) {
+            expect(permissionLevel(`ticketing:${key}`)).toBe("view");
+        }
+        for (const key of ["category:manage", "holiday:manage", "target-default:manage", "department:manage"]) {
+            expect(permissionLevel(`ticketing:${key}`)).toBe("full");
+        }
+    });
+
+    test("no role override remains", () => {
+        expect(Object.keys(PERMISSION_LEVEL_OVERRIDES).some((key) => key.startsWith("ticketing:role:"))).toBe(false);
     });
 
     test("the default maps read keys to view, daily writes to manage, and the rest to full", () => {

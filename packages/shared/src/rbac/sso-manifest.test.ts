@@ -29,14 +29,26 @@ describe("ERP permission manifest", () => {
         })));
     });
 
-    test("lists exactly the 4 foundation keys and the 3 role keys, in the group Peran (AC17)", () => {
-        expect(manifest.permissions).toHaveLength(7);
-        const roles = manifest.permissions.filter((p) => p.group === "Peran");
-        expect(roles.map((p) => [p.key, p.level, p.depends_on])).toEqual([
-            ["ticketing:role:requester", "manage", []],
-            ["ticketing:role:it-staff", "manage", []],
-            ["ticketing:role:it-admin", "full", []],
-        ]);
+    test("lists 32 keys: the 4 foundation keys and the 28 per-action keys, and no role key (AC20, BR15)", () => {
+        expect(manifest.permissions).toHaveLength(32);
+        expect(manifest.permissions.some((p) => p.key.startsWith("ticketing:role:"))).toBe(false);
+        expect(manifest.permissions.some((p) => p.group === "Peran")).toBe(false);
+        expect(manifest.permissions.filter((p) => p.group === "Log Aktivitas" || p.group === "Integrasi")).toHaveLength(4);
+    });
+
+    test("lists the groups of the Jabatan editor, each at most 50 characters", () => {
+        expect([...new Set(manifest.permissions.map((p) => p.group))].sort()).toEqual(
+            ["Integrasi", "Log Aktivitas", "Pengaturan", "Tiket: Admin IT", "Tiket: Pemohon", "Tiket: Staf IT", "Umum"].sort(),
+        );
+    });
+
+    test("carries the level and the prerequisites of README → Actors and permissions", () => {
+        const byKey = new Map(manifest.permissions.map((p) => [p.key, p]));
+        expect(byKey.get("ticketing:ticket:read-own")).toMatchObject({ level: "view", depends_on: [] });
+        expect(byKey.get("ticketing:ticket:work")).toMatchObject({ level: "manage", depends_on: ["ticketing:ticket:read-assigned"] });
+        expect(byKey.get("ticketing:ticket:close-all")).toMatchObject({ level: "full", depends_on: ["ticketing:ticket:read-all"] });
+        expect(byKey.get("ticketing:ticket:assign")).toMatchObject({ level: "full", depends_on: ["ticketing:ticket:read-all"] });
+        expect(byKey.get("ticketing:category:manage")).toMatchObject({ level: "full", depends_on: ["ticketing:category:read"] });
     });
 
     test("never lists the app access key, which ERP sets itself", () => {

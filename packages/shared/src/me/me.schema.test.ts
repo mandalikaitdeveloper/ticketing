@@ -8,26 +8,23 @@ const valid = {
   is_system: false,
   division: "gudang",
   position: "staff",
-  permissions: ["ticketing:role:requester"],
+  permissions: ["ticketing:ticket:create", "ticketing:ticket:read-own"],
   erp_profile_url: "https://erp.example.test/me",
   erp_web_url: "https://erp.example.test",
-  role: "requester",
 };
 
 describe("ResponseMeSessionSchema", () => {
-  test("accepts each role and null", () => {
-    for (const role of ["requester", "it_staff", "it_admin", null]) {
-      expect(ResponseMeSessionSchema.safeParse({ ...valid, role }).success).toBe(true);
-    }
+  test("accepts the key list and has no role field (AC16)", () => {
+    expect(ResponseMeSessionSchema.safeParse(valid).success).toBe(true);
+    expect("role" in ResponseMeSessionSchema.shape).toBe(false);
   });
 
-  test("requires the role field: null means no role, a missing field is an error", () => {
-    const { role: _role, ...withoutRole } = valid;
-    expect(ResponseMeSessionSchema.safeParse(withoutRole).success).toBe(false);
+  test("accepts an empty key list: a person without a key still reads /me (AC17)", () => {
+    expect(ResponseMeSessionSchema.safeParse({ ...valid, permissions: [] }).success).toBe(true);
   });
 
-  test("rejects a role outside the three roles", () => {
-    for (const role of ["admin", "IT_ADMIN", "", 1]) {
+  test("refuses a role field: the schema stays strict (AC16)", () => {
+    for (const role of ["requester", null]) {
       expect(ResponseMeSessionSchema.safeParse({ ...valid, role }).success).toBe(false);
     }
   });

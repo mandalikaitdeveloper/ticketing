@@ -24,6 +24,22 @@ describe("permission dependencies", () => {
     });
 
 
+    test("an action key needs the read key of its scope (README column Needs)", () => {
+        for (const key of ["create", "update-own", "cancel-own", "reopen-own", "reply-own"]) {
+            expect(permissionPrerequisites(`ticketing:ticket:${key}`)).toEqual(["ticketing:ticket:read-own"]);
+        }
+        for (const key of ["reply-assigned", "work", "close-assigned"]) {
+            expect(permissionPrerequisites(`ticketing:ticket:${key}`)).toEqual(["ticketing:ticket:read-assigned"]);
+        }
+        for (const key of ["reply-all", "close-all", "assign", "reject", "reclassify"]) {
+            expect(permissionPrerequisites(`ticketing:ticket:${key}`)).toEqual(["ticketing:ticket:read-all"]);
+        }
+        for (const key of ["read-own", "read-assigned", "read-all"]) expect(permissionPrerequisites(`ticketing:ticket:${key}`)).toEqual([]);
+        for (const area of ["category", "holiday", "target-default", "department"]) {
+            expect(permissionPrerequisites(`ticketing:${area}:manage`)).toEqual([`ticketing:${area}:read`]);
+        }
+    });
+
     test("dependents are the reverse of prerequisites", () => {
         expect(permissionDependents("ticketing:integration:read")).toEqual(["ticketing:integration:manage"]);
         expect(permissionDependents("ticketing:activity-log:read")).toEqual(["ticketing:activity-log:clean"]);
