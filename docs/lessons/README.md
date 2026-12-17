@@ -208,7 +208,7 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L192 | 2026-12-17 | process | When a change removes a symbol, grep .agents/skills for it and fix each hit in the same plan. | grep, skills, for, removed, symbol | active |
 | L193 | 2026-12-17 | process | In a plan, the fe ownership row names apps/web/src/app/ as well as src/features/. | fe, ownership, names, app, folder | active |
 | L194 | 2026-12-17 | process | A RED run must fail on an assertion, not on a TypeError or an import error. | red, fails, on, assertion | active |
-| L195 | 2026-12-17 | process | Each parallel agent restores only its own files with git checkout -- <own path>, never cp from a backup. | parallel, restore, own, files | active |
+| L195 | 2026-12-17 | process | Restore only your own files: a session uses git checkout -- <own path>, a worker git apply -R; never cp. | parallel, restore, own, files | active |
 | L196 | 2026-12-17 | process | A forked docs agent writes files only; the owner commits with explicit paths, never git add -A. | fork, writes, owner, commits | active |
 | L197 | 2026-12-17 | review | In a docs-only plan that cites trial output, give reproduction commands and label each result observed. | docs, plan, trial, output, observed | active |
 | L198 | 2026-12-17 | review | Give a reviewer without node_modules the bun store path of the main checkout for package claims. | reviewer, needs, installed, package, path | active |

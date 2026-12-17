@@ -13,7 +13,7 @@ A `cp` restore replaces the whole file, including lines that another agent wrote
 
 ## Rule
 
-Each parallel agent restores only its own files with git checkout -- <own path>, never cp from a backup.
+Restore only your own files: a session uses git checkout -- <own path>, a worker git apply -R; never cp.
 
 ## Guard
 

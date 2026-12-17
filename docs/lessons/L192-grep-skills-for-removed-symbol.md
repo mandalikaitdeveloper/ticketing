@@ -17,7 +17,7 @@ When a change removes a symbol, grep .agents/skills for it and fix each hit in t
 
 ## Guard
 
-Line in `.agents/skills/feature-plan/SKILL.md` → Ownership rules, and the fixed line in `frontend-security-review`.
+Checklist line in `.agents/skills/feature-plan/SKILL.md` (a task that removes or renames a symbol greps `.agents/skills/` and `docs/`), and the fixed line in `frontend-security-review`.
 
 ## Evidence
 

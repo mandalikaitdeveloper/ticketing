@@ -352,8 +352,8 @@ names the owner.
 | Product status | `docs/prd/README.md` (the inline session or the orchestrator only) |
 
 Merge a conflict in one of these shared config files as a union of both sides, never by taking
-one side. Then rerun the exact-list tests (`sidebar.config.ts`, `routeTree.gen.ts`, the layout
-tests). The merge `0e7c85e` dropped the menu entries of S8 and S11 (L188).
+one side. The shared config files are `sidebar.config.ts` and `routeTree.gen.ts`. Then rerun the
+exact-list tests `navigation-search`, `use.navigation`, `menu-search`, and `sidebar.permissions`. The merge `0e7c85e` dropped the menu entries of S8 and S11 (L188).
 
 Each parallel agent restores only its own files: `git checkout -- <own path>` in a session, or
 `git apply -R` in a worker (L110). A `cp` back from a backup overwrites the edits of another

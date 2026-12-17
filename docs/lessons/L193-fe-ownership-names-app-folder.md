@@ -17,7 +17,7 @@ In a plan, the fe ownership row names apps/web/src/app/ as well as src/features/
 
 ## Guard
 
-Line in `.agents/skills/feature-plan/SKILL.md` → Ownership rules.
+The `fe` rule in `.agents/skills/feature-plan/SKILL.md` → Ownership rules and the `fe` row of `templates/plan.md` own `apps/web/src/app/`.
 
 ## Evidence
 

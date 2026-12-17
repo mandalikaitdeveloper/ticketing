@@ -191,7 +191,8 @@ One row per track. A worker writes only its `May write` paths.
 - `be` owns `apps/api/src/modules/application/<module>/` (the route registration in
   `<module>.route.ts` included), `apps/api/src/modules/application/app.routes.ts`, and
   `apps/api/src/test/<module>/`. The contract track never writes a route (flow §6.2).
-  `fe` owns its feature folder, its routes under `apps/web/src/app/(application)/<module>/`,
+  `fe` owns its feature folder, `apps/web/src/app/` (root layout and route files, such as
+  `__root.tsx` and `(application)/route.tsx`, not only `(application)/<module>/`),
   its tests under `apps/web/src/test/<module>/`, and the generated
   `apps/web/src/routeTree.gen.ts`. A plan that adds a permission key starts with the ERP
   registry (ADR 0007; `frontend-auth` Checklist A). The web app has no scope file to update.
@@ -227,6 +228,7 @@ One row per track. A worker writes only its `May write` paths.
 - [ ] No `fe` task can start before the contract SHA (Full with a frontend track).
 - [ ] Every file in §6.3 that the plan touches has one owner.
 - [ ] No two tracks list the same path.
+- [ ] A task that removes or renames a symbol: grep `.agents/skills/` and `docs/` for it, and list each hit as a plan task (L192).
 - [ ] Every acceptance criterion and every business rule from the module docs maps to a task's `Verification` (L007).
 - [ ] The records task updates the module docs, the PRD row, and Postman; no new UIT document.
 - [ ] `Execution Context` exists. Roster answers are copied; undecided fields and
