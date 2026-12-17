@@ -6,11 +6,13 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { formatPeriod, shiftCalendarDate, todayJakarta } from "../it-calendar.dates";
 import { CALENDAR_VIEWS, type CalendarViewDTO } from "../it-calendar.schema";
-import { useCalendarEntries, useCalendarState, useIsPhone } from "../use.it-calendar";
+import { useCalendarEntries, useCalendarItStaff, useCalendarState, useIsPhone } from "../use.it-calendar";
 import { CalendarDayDialog } from "./calendar-day-dialog";
+import { CalendarFilters } from "./calendar-filters";
 import { CalendarMonthGrid } from "./calendar-month-grid";
 import { CalendarEmpty, CalendarError, CalendarSkeleton, CalendarTooMany } from "./calendar-states";
 import { CalendarSummaryDialog } from "./calendar-summary-dialog";
+import { CalendarWeekAgenda } from "./calendar-week-agenda";
 import { CalendarWeekGrid } from "./calendar-week-grid";
 
 const VIEW_TEXT: Record<CalendarViewDTO, string> = { month: "Bulan", week: "Minggu" };
@@ -22,6 +24,7 @@ export function ItCalendarPage() {
     const view: CalendarViewDTO = isPhone ? "week" : state.search.view;
     const search = useMemo(() => ({ ...state.search, view }), [state.search, view]);
     const data = useCalendarEntries(search);
+    const staff = useCalendarItStaff();
     const today = todayJakarta();
     const [selected, setSelected] = useState<ResponseCalendarEntryDTO | null>(null);
     const [dayDate, setDayDate] = useState<string | null>(null);
@@ -42,6 +45,15 @@ export function ItCalendarPage() {
                 <h1 className="text-xl font-semibold">Kalender IT</h1>
                 <p className="text-sm text-muted-foreground">Pekerjaan tim IT dari tiket yang sudah ditugaskan.</p>
             </header>
+
+            <CalendarFilters
+                search={state.search}
+                access={state.access}
+                hasFilter={state.hasFilter}
+                staff={staff.staff ?? []}
+                onChange={state.setFilter}
+                onReset={state.resetFilters}
+            />
 
             <div className="flex flex-wrap items-center gap-2">
                 <Tooltip>
@@ -87,6 +99,8 @@ export function ItCalendarPage() {
                 <CalendarError onRetry={() => void data.refetch()} />
             ) : entries.length === 0 ? (
                 <CalendarEmpty hasFilter={state.hasFilter} onReset={state.resetFilters} />
+            ) : isPhone ? (
+                <CalendarWeekAgenda {...gridProps} />
             ) : view === "month" ? (
                 <CalendarMonthGrid {...gridProps} date={search.date} />
             ) : (
