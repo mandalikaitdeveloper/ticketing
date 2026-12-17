@@ -1,12 +1,9 @@
 import { z } from "zod";
 import { NotificationAudienceEnumSchema, NotificationTypeEnumSchema, TicketPriorityEnumSchema } from "../../enums.js";
 import { zDate, zQueryNumber } from "../../lib/boundary.js";
-import { rejectUnknownKey } from "../../lib/list-query.js";
+import { rejectUnknownField, rejectUnknownKey } from "../../lib/list-query.js";
 
 // Wire contract of the notification bell. Endpoints, gate, and error cases: docs/modules/notification/api.md.
-
-const rejectUnknownField = (issue: { code: string }): string | undefined =>
-  issue.code === "unrecognized_keys" ? "Field tidak dikenal" : undefined;
 
 export const NOTIFICATION_LIST_MAX = 20;
 

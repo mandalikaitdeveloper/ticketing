@@ -48,7 +48,7 @@ const wireDate = z.string().trim().superRefine((value, ctx) => {
 }).transform((value) => new Date(value));
 
 export const zDate = z
-  .union([z.date(), wireDate])
+  .union([z.date(), wireDate], { error: "Tanggal tidak valid" })
   .refine((d) => Number.isFinite(d.getTime()), { message: "Tanggal tidak valid" });
 
 // A request time: a full timestamp with an offset or Z. A date only or a time without an offset fails,
@@ -77,10 +77,10 @@ export const zQueryNumber = z
       .trim()
       .regex(/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)$/, "Harus berupa angka")
       .transform(Number),
-  ])
+  ], { error: "Harus berupa angka" })
   .pipe(z.number().finite("Harus berupa angka"));
 
 export const zQueryBool = z.preprocess(
   (v) => (v === "true" ? true : v === "false" ? false : v),
-  z.boolean(),
+  z.boolean({ message: "Harus berupa true atau false" }),
 );

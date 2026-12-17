@@ -1,16 +1,16 @@
 import { z } from "zod";
-import { zQueryNumber } from "./lib/boundary.js";
+import { queryPage, queryTake } from "./lib/list-query.js";
 
 /** UUID path param, e.g. GET /resource/:id */
 export const idParamSchema = z.object({
-  id: z.guid(),
+  id: z.guid({ message: "ID tidak valid" }),
 });
 export type IdParam = z.infer<typeof idParamSchema>;
 
 /** Standard pagination query with coercion + defaults. */
 export const paginationQuerySchema = z.object({
-  page: zQueryNumber.pipe(z.number().int().min(1)).default(1),
-  pageSize: zQueryNumber.pipe(z.number().int().min(1).max(100)).default(20),
+  page: queryPage.default(1),
+  pageSize: queryTake(100).default(20),
 });
 export type PaginationQuery = z.infer<typeof paginationQuerySchema>;
 
