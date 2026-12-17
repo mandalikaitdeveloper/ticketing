@@ -85,7 +85,7 @@ Result for the three presets (the preset test, README BR6, proves it):
 
 | Person | `new`, unassigned, own | `in_progress`, assigned to me |
 |---|---|---|
-| Pemohon (owner) | edit, cancel, reply | reply |
+| Pemohon (owner) | edit, cancel, reply, remove | reply, remove |
 | Staf IT (assignee) | - | reply, request_info, resolve |
 | Admin IT | assign, reject, change_type, reply | reassign, change_priority, change_target, reply |
 
