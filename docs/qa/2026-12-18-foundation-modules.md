@@ -2,7 +2,7 @@
 
 Date: 2026-12-18 · Branch: `docs/qa-foundation-modules` · Plan: [2026-12-18-foundation-modules-qa](../plans/2026-12-18-foundation-modules-qa.md)
 Modules: `activity-log`, `integration-client` (with the integration API auth), `dashboard` (greeting page, home redirect). These modules have no folder in `docs/modules/`. The rules come from the code and from [rbac](../modules/rbac/README.md) BR12, AC16, AC24 and [navigation](../modules/navigation.md) → Home page.
-Head commit: `4f1589f` (last code commit; only docs commits follow it) · Team mode: team · QA holder: Mikael (holds SA, ARC, BE, FE, QA)
+Head commit: `d6a79c1` (last code commit; only docs commits follow it) · Team mode: team · QA holder: Mikael (holds SA, ARC, BE, FE, QA)
 Result: PASS (automated rows; no manual browser run) · Sign-off: pending (delegated to the orchestrator)
 
 ## Environment
@@ -21,7 +21,7 @@ Test runs on base `8f36c97`, then on the final test files (exact results):
 | Web logic | `bun run --cwd apps/web test:logic src/test/activity-log src/test/integration-client src/test/dashboard src/test/auth/home-page.test.ts src/test/layout/sidebar.permissions.test.ts` | 14 files, 83 pass |
 | Web logic, menu hook | `bun run --cwd apps/web test:logic src/test/layout/use.navigation.test.tsx` | 1 file, 16 pass |
 | Web UI | `bun run --cwd apps/web test:ui src/test/activity-log src/test/integration-client src/test/dashboard src/test/layout/sidebar-nav.test.tsx` | 8 files, 32 pass |
-| Web UI, new tests | `bun run --cwd apps/web test:ui src/test/activity-log/clean-dialog.test.tsx src/test/integration-client/integration-client-detail-manage.test.tsx` | 2 files, 10 pass |
+| Web UI, new tests | `bun run --cwd apps/web test:ui src/test/activity-log/clean-dialog.test.tsx src/test/integration-client/integration-client-detail-manage.test.tsx` | 2 files, 11 pass |
 | API gate | `bun run --cwd apps/api gate` | exit 0 (22 arch tests pass, `tsc` clean) |
 | Web gate | `bun run --cwd apps/web gate` | exit 0 (118 files, 778 tests pass) |
 
@@ -69,7 +69,8 @@ No `ACn` rows exist for these modules. The "AC" column says `n/a`, except for th
 | BB29 | n/a | permission | Integration scope check | 403 `INTEGRATION_FORBIDDEN_SCOPE` for a missing scope or an empty list | as expected | PASS | `integration-scope.test.ts` (`requireScope`, `requireAnyScope`, 5 tests); `integration-routes.test.ts` → 3 tests |
 | BB30 | n/a | negative | Fake keys from one IP | The IP bucket fills; a valid key from the same IP is still served | as expected | PASS | `integration-auth.test.ts` → "global limiter skip (R2-F1/F3/F4)" (2 tests) |
 | BB31 | n/a | main | List, detail, form dialog, key dialog (web) | Reader sees rows and no create action; manage sees create; skeleton while loading; the form keeps typed text on refetch; Simpan sends an empty scope list; a pending key request cannot be dismissed | as expected | PASS | web `integration-client-list.test.tsx` (3), `integration-client-form-dialog.test.tsx` (4), `api-key-create-dialog.test.tsx` (2), `integration-client-detail.test.tsx` (1), `integration-client.form.test.ts` (5) |
-| BB32 | n/a | permission | Detail with the manage key (web) | Ubah, Tangguhkan, and Buat API Key show; a suspended client shows Aktifkan; Buat API Key is disabled at 2 active keys; Revoke asks for confirmation, then calls the action with code and prefix; a reader sees none of them | as expected | PASS | web `integration-client-detail-manage.test.tsx` (new, GAP Q3) (5 tests) |
+| BB32 | n/a | permission | Detail with the manage key (web) | Ubah, Tangguhkan, and Buat API Key show; a suspended client shows Aktifkan; Buat API Key is disabled at 2 active keys; Revoke asks for confirmation, then calls the action with code and prefix; a reader sees none of Ubah, Tangguhkan, Aktifkan, Buat API Key, and Revoke | as expected | PASS | web `integration-client-detail-manage.test.tsx` (new, GAP Q3) (5 tests) |
+| BB32a | n/a | state | Detail while the client is not loaded (web) | A loading status "Memuat client…"; no action button | as expected | PASS | web `integration-client-detail-manage.test.tsx` → "while the client is not loaded, the page shows a loading status and no action" |
 | BB33 | n/a | main | The secret never enters the web cache | The create key mutation does not write the secret into the query cache; reset clears it | as expected | PASS | web `use.integration-client.test.tsx` (3 tests) |
 | BB34 | n/a | main | Web service and query keys | Calls `/integration-clients` and its sub-resources | as expected | PASS | web `integration-client.service.test.ts` (3), `integration-client.queries.test.ts` (1) |
 
@@ -121,7 +122,7 @@ No `*-security.md` file is named for the FE screens of the activity log and of t
 
 This branch adds four test files and no product code. A new security review file is not needed.
 
-CODE review (another model family): the build of PR #170 has `docs/reviews/2026-12-18-audit-148-platform-code-r1.md` and `...-r2.md`. The review of the four new test files and of this report is in the QA final review record `docs/reviews/2026-12-18-foundation-modules-qa-r<N>.md`.
+CODE review (another model family): the build of PR #170 has `docs/reviews/2026-12-18-audit-148-platform-code-r1.md` and `...-r2.md`. The review of the four new test files and of this report is in the QA final review record `docs/reviews/2026-12-18-foundation-modules-qa-r1.md` (round 1: REVISE, two medium findings fixed in `d6a79c1`); the final round is recorded in `docs/reviews/2026-12-18-foundation-modules-qa-r2.md`.
 
 ## Findings
 
@@ -129,7 +130,7 @@ CODE review (another model family): the build of PR #170 has `docs/reviews/2026-
 |---|---|---|---|---|---|
 | Q1 | medium | BB3 | GAP: no test for the `search`, `email`, and `date_from` filters of the list. The screen offers all three. | QA (test-only) | fixed in `4f1589f` (`list-filters.test.ts`) |
 | Q2 | medium | BB14, BB15 | GAP: no test for the clean dialog. The dialog starts a permanent delete, and the "HAPUS SEMUA" check lives only in the form. | QA (test-only) | fixed in `4f1589f` (`clean-dialog.test.tsx`) |
-| Q3 | medium | BB32 | GAP: no test for the manage actions of the client detail (suspend, activate, revoke, key cap). | QA (test-only) | fixed in `4f1589f` (`integration-client-detail-manage.test.tsx`) |
+| Q3 | medium | BB32 | GAP: no test for the manage actions of the client detail (suspend, activate, revoke, key cap). | QA (test-only) | fixed in `4f1589f`, `d6a79c1` (`integration-client-detail-manage.test.tsx`) |
 | Q4 | medium | WB5 | GAP: only 3 of 6 mutations of the integration client had a test of their activity log row. Suspend, activate, and revoke had none. | QA (test-only) | fixed in `4f1589f` (`integration-client.audit.test.ts`) |
 | Q5 | low | WB7 | The `failed` event handler in `worker.ts:57` has no direct test. Its decision (`isFinalAttempt`) has one. | BE | open, accepted as low |
 | Q6 | low | WB19 | No test drives the per-client integration limiter to 429. | BE | open, accepted as low |
