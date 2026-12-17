@@ -12,6 +12,10 @@ import { z } from "zod";
  *   could forge a line in the activity log (S26, L139, E04).
  */
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
+const CONTROL_CHARACTERS_GLOBAL = /[\u0000-\u001f\u007f]/g;
+
+/** Remove every control character. For display text that comes from a trusted issuer (the ERP ID token), where a refusal would block a login. */
+export const stripControlCharacters = (value: string): string => value.replace(CONTROL_CHARACTERS_GLOBAL, "");
 
 export const noNul = (label: string) =>
   z.refine<string>((value) => !value.includes("\u0000"), { message: `${label} tidak boleh memuat karakter NUL.` });

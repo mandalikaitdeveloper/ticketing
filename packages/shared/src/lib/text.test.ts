@@ -1,6 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import { z } from "zod";
-import { noControlCharacters, noNul } from "./text.js";
+import { noControlCharacters, noNul, stripControlCharacters } from "./text.js";
+
+describe("stripControlCharacters", () => {
+  test("removes NUL, newline, tab, CR, and DEL, and keeps other text", () => {
+    expect(stripControlCharacters("a\u0000b\nc\td\re\u007ff é 日本")).toBe("abcdef é 日本");
+  });
+
+  test("gives the same answer on a second call (no regex state)", () => {
+    expect(stripControlCharacters("a\u0000b")).toBe("ab");
+    expect(stripControlCharacters("a\u0000b")).toBe("ab");
+  });
+});
 
 const messageOf = (schema: z.ZodType, value: unknown): string | undefined => {
   const result = schema.safeParse(value);
