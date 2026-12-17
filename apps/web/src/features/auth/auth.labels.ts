@@ -4,7 +4,7 @@ import type { SsoErrorReasonDTO } from "./auth.schema";
 export const SSO_ERROR_MESSAGES: Record<SsoErrorReasonDTO, string> = {
   access_denied: "Akun Anda tidak punya akses ke Ticketing. Hubungi admin ERP.",
   invalid_request: "Permintaan masuk tidak valid atau sudah kedaluwarsa. Coba lagi.",
-  provider_error: "ERP tidak bisa dihubungi. Coba lagi beberapa saat lagi.",
+  provider_error: "ERP tidak dapat dihubungi. Coba lagi beberapa saat lagi.",
 };
 
 const SSO_ERROR_GENERIC_MESSAGE = "Proses masuk tidak berhasil. Coba lagi.";

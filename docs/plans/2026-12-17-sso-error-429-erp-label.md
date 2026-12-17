@@ -16,7 +16,7 @@ Modules: [auth](../modules/auth/README.md)
 - Fix: a small wrapper in `sso.route.ts` for `/login` and `/callback`. It runs `ipLimit`, catches `AppError` with status 429, and answers `c.redirect(errorRedirect(...), 302)`. `errorRedirect` moves from `sso.controller.ts:22` to an export. `/backchannel-logout` keeps the plain limiter.
 - Test note: the limiter returns early when `NODE_ENV=test` (`rate.limit.ts:119`). The test flips `env.NODE_ENV` to `production` like `rate.limit.test.ts` `runLimiter`, sends 31 requests, and cleans `ratelimit:*:sso-*` keys.
 - Decision #8: label `provider_error` becomes "ERP tidak dapat dihubungi" (`auth.labels.ts:7`). Docs: `docs/modules/auth/ui.md:117`. The retry button exists: `SsoErrorPage` passes `actionLabel="Coba lagi"` to `AuthMessageCard`, which calls `startSsoLogin()`. No FE code change for the button.
-- Reason for the 429 redirect: PENDING user choice (see Plan stop). This plan assumes option D (no `reason`, generic text), which keeps the Bug tier.
+- Reason for the 429 redirect: option D, chosen by the user at the Plan stop. The URL has no `reason`; the page shows the generic text. No contract change, so the Bug tier holds.
 
 ## Tasks
 
@@ -28,11 +28,11 @@ Modules: [auth](../modules/auth/README.md)
 
 ## Execution Context
 
-- Plan approved: PENDING
+- Plan approved: user, 2026-12-17 (Plan stop, flow §5). Reason for the 429 redirect: option D (no `reason`, generic text).
 - Execution mode: 1 (after the Plan stop; flow §5)
 - Transport: inline. When the Main executor is not this session, hand the plan mini to that
   executor's session; it runs inline there. A plan mini never goes to the `orchestrator`
-- Main executor: PENDING
+- Main executor: claude:sonnet-5.5 (user, 2026-12-17)
 - Code reviewer: codex:gpt-6-luna medium
 - Review cap: 5
 - Finish: push + draft PR + CI check (wave 1 spec)
