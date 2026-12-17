@@ -98,7 +98,7 @@ sequenceDiagram
     A->>A: keep the keys that exist in the registry
     A->>D: one transaction: session, person row, replace person_permissions
     A-->>U: session; access token holds perms
-    Note over E,A: a Jabatan change in ERP ends the sessions (ERP BR13); the next login brings the new keys
+    Note over E,A: a Jabatan change in ERP ends the sessions (ERP BR21); the next login brings the new keys
 ```
 
 ## Holders of a key (jobs and lists)

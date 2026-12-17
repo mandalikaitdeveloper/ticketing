@@ -25,8 +25,8 @@ Do the steps in this order. Ticketing must not deploy before step 5.
 3. The admin applies the file. ERP writes one activity log row with the counts of added and retired keys (ERP BR28).
 4. The ERP admin builds or edits the Jabatan in the Hak Akses editor, one group "Ticketing": give each Jabatan the keys of its preset (below). A new key belongs to no Jabatan until the admin gives it (`sso.md:97`).
 5. Smoke check, part 1 (below). Then the developer deploys the Ticketing code and the migration. Then smoke check, part 2.
-6. Each person logs in again. ERP ends the sessions of a Jabatan when its keys change (ERP BR13), so the next login brings the new keys.
-7. After part 2 passes, the ERP admin removes the three retired role keys from each Jabatan that still holds them. ERP removes a retired key from the store when no Jabatan holds it.
+6. Each person logs in again. ERP ends the sessions of a Jabatan when its keys change (ERP BR21), so the next login brings the new keys.
+7. After part 2 passes, the ERP admin writes down which Jabatan holds which role key (this list is the rollback input). Then the admin removes the three retired role keys from those Jabatan. ERP removes a retired key from the store when no Jabatan holds it.
 
 If Ticketing deploys first, every person gets 403 on every ticket route until step 4 is done.
 
@@ -106,10 +106,12 @@ Use one test account for each preset. Run the check twice.
 
 ## Rollback
 
-1. Re-upload the old manifest (7 keys). ERP revives a retired role key that a Jabatan still holds (ERP BR26, AB15). The Jabatan that still store them get them back at the next login.
-2. Redeploy the previous Ticketing release. The migration drops three columns, so roll back the database from the backup taken before the deploy.
+1. Re-upload the old manifest (7 keys). ERP revives a retired role key that a Jabatan still holds (ERP BR26, AB15).
+2. If step 7 ran, ERP has removed the role keys that no Jabatan held. Re-uploading the old file makes them active again, but no Jabatan holds them. Give each role key back to the Jabatan on the list of step 7, before the redeploy.
+3. Redeploy the previous Ticketing release. The migration drops three columns, so roll back the database from the backup taken before the deploy.
+4. Each person logs in again. ERP ends the sessions of a Jabatan when its keys change (ERP BR21).
 
-Step 7 of the order removes the role keys from the Jabatan. Do step 7 only after smoke check part 2 passes. This keeps the rollback short.
+Do step 7 only after smoke check part 2 passes. Before step 7, rollback needs only items 1, 3, and 4.
 
 ## Not in this change
 

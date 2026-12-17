@@ -199,7 +199,7 @@ Out of scope:
 | BR14 | The calendar filter "request type" needs `ticket:read-assigned` or `ticket:read-all`. The filter "Tiket saya" needs `ticket:read-own`. The server refuses the filter otherwise. | Rev.01 §1 Calendar (S11 Q3) | service | planned |
 | BR15 | The ERP change goes first: ERP uploads the new manifest and the admin grants the presets before Ticketing deploys the code. The new manifest does not list the three role keys. ERP retires a role key that a Jabatan still holds. | user Q4 (2026-12-17); ERP `sso.md:94-102` | release order (document) | planned |
 | BR16 | The migration fills the new key snapshot of each existing person from the three old flags with the preset of the matching role. The next login replaces it with the real keys. | user Q4 | migration | planned |
-| BR17 | A key change in ERP reaches Ticketing at the next login. ERP ends the sessions of the Jabatan when its keys change. | department BR22; ERP BR13 | ERP + auth | planned |
+| BR17 | A key change in ERP reaches Ticketing at the next login. ERP ends the sessions of the Jabatan when its keys change. | department BR22; ERP BR21 (`docs/modules/sso/README.md:292`) | ERP + auth | planned |
 | BR18 | Every route has a route test for 401, 403 (key missing), and the scope. The test list comes from one table of route, key, and scope. | AGENTS.md → Testing policy | tests | planned |
 
 ## Acceptance criteria
