@@ -165,10 +165,11 @@ One rule per row, with its source. Status `draft` means the rule rests on the FR
 | BR21 | S5 adds the rows of T5, T6, and T8 to the S2 validator table. The S2 rows keep their meaning. Any other pair of status and action gets 409. | ADR 0013 decision 1; FRM-IT-03 NF-01, WB-01 | validator | draft |
 | BR22 | The IT Admin opens any ticket. From S6 the IT Staff opens the tickets assigned to that person, and any other ticket gives 404 (S6 BR3). A ticket number that does not exist gives 404. | FRM-IT-03 §IV; S2 BR12 (Requester scope only); S6 BR3 | service | draft |
 | BR23 | An `is_system` account has a person row from its login, like any person. Its action writes a history row with its own person as the actor. The IT Staff picker lists only holders of the IT Staff key, so the account is no assignee unless it holds that key. | user Q4b ("dia login erp saja sudah dipastikan punya akun"); S1 BR5, BR7 | service (login) + DB | clear |
+| BR24 | The default hours keep the order of the priorities: `high` ≤ `medium` ≤ `low`. Equal values are allowed. A save that breaks the order gets 422, the message names the field that is too big, and no value changes. The shared request schema holds the rule, so the web form and the API refuse the same save. The PUT carries all three values, so no other check is needed. A database that already holds a broken order (a save before BR24) still reads and proposes from its stored values (A14). The next valid save repairs it. | user decision 2026-12-17 (QA browser report F7); BR10 | shared schema | clear |
 
 ## Acceptance criteria
 
-QA scope: black box AC1 to AC71, white box BR1 to BR23. Persons: Rina and Dani (Requester, department `gudang`), IT Admin A1 and A2, IT Staff S1, S2, and S3 (S3 never logged in), Tono (IT Staff key removed at the last login), Eka (Requester key and IT Staff key), Z (`is_system`, no role key). All times are Asia/Jakarta (UTC+7) unless a row says UTC. Dates: Monday 11 Jan 2027, Friday 15 Jan 2027, Saturday 16 Jan 2027, Sunday 17 Jan 2027, Monday 18 Jan 2027. Rows that rest on an ASSUMPTION or an open question say "draft" in the last column.
+QA scope: black box AC1 to AC76, white box BR1 to BR24. Persons: Rina and Dani (Requester, department `gudang`), IT Admin A1 and A2, IT Staff S1, S2, and S3 (S3 never logged in), Tono (IT Staff key removed at the last login), Eka (Requester key and IT Staff key), Z (`is_system`, no role key). All times are Asia/Jakarta (UTC+7) unless a row says UTC. Dates: Monday 11 Jan 2027, Friday 15 Jan 2027, Saturday 16 Jan 2027, Sunday 17 Jan 2027, Monday 18 Jan 2027. Rows that rest on an ASSUMPTION or an open question say "draft" in the last column.
 
 | ID | Rule | Given / when / then | Screen | Covered by |
 |---|---|---|---|---|
@@ -242,6 +243,11 @@ QA scope: black box AC1 to AC71, white box BR1 to BR23. Persons: Rina and Dani (
 | AC68 | BR1 | Given Z (`is_system`, no role key) is logged in, when Z lists tickets (`GET /tickets`), creates, edits, or cancels a ticket, then each of the four Requester endpoints answers 403 before any scope check, and no ticket changes (user Q4c). | - | route test |
 | AC69 | BR23 | Given Z (`is_system`, no role key) logs in for the first time, then a person row exists for Z. When Z rejects Rina's `new` ticket with a reason, then the history row has Z as the actor and shows the name of Z. | ticket detail | service test |
 | AC70 | BR23, BR5 | Given Z has a person row and no IT Staff key, when A1 requests the IT Staff list, then Z is not in it. When A1 assigns a ticket to Z, then the answer is 422. | assign dialog | route test |
+| AC72 | BR24 | Given the defaults are 8, 24, and 48, when A1 saves `high` 100, `medium` 48, and `low` 24, then the answer is 422 with a message on `high_hours` and a message on `medium_hours`, and the values stay 8, 24, and 48. | settings | schema test + route test |
+| AC73 | BR24 | Given A1 saves `high` 30, `medium` 24, and `low` 48, then the answer is 422 with one message on `high_hours`. Given A1 saves `high` 8, `medium` 60, and `low` 48, then the answer is 422 with one message on `medium_hours`. No value changes. | settings | schema test + route test |
+| AC74 | BR24 | Given A1 saves `high` 24, `medium` 24, and `low` 24 (equal values), then the answer is 200 and the three values are stored. | settings | schema test + route test |
+| AC75 | BR24 | Given A1 saves `high` 6, `medium` 24, and `low` 720 (a valid order), then the answer is 200. Given no token, or S1 or Rina with a broken order, then the answer is 401 or 403, not 422. | settings | route test |
+| AC76 | BR24, A14 | Given the table holds `high` 100, `medium` 48, and `low` 24 (a save before BR24), when A1 reads the defaults, then the answer is 200 with those values. When A1 saves 8, 24, and 48, then the answer is 200 and the table holds the valid order. | settings | route test |
 | AC71 | BR12, BR13 | Given a ticket is `waiting_requester` (fixture) and assigned to S1, when A1 reassigns it to S2 with a new `target_at`, then the answer is 409 `INVALID_STATUS_TRANSITION` and nothing changes. Without `target_at` the reassign answers 200 (A2). | - | route test |
 
 ## Abuse cases
@@ -345,7 +351,7 @@ The slice rule of the parallel run forbids edits outside this folder. The `ARC` 
 | C1 | Problem and outcome | Clear | `Problem and impact`; `docs/prd/README.md` → S5 |
 | C2 | Actors, permissions, scope | Clear | IT Admin: FRM-IT-03 §IV; S1 BR2. `is_system`: user Q4, Q4b, Q4c; BR1, BR23. Requester sees the staff name: FRM-IT-03 §X, SA draft §2.1. IT Admin as assignee: S1 A1 |
 | C3 | Scope and non-goals | Clear | `Scope` and `Non-goals`; user Q1 (no new screen or status; replies S3, IT replies S6); user Q5 (settings screen in S5) |
-| C4 | Rules and examples | Clear | BR1 to BR23 each have an example (AC1 to AC71). Open details are ASSUMPTION rows A1 to A13 |
+| C4 | Rules and examples | Clear | BR1 to BR24 each have an example (AC1 to AC76). Open details are ASSUMPTION rows A1 to A13 |
 | C5 | Data, lifecycle, delete strategy | Clear | No deletion: S2 BR11, BR19. The assignee never goes empty: FRM-IT-03 §XI no. 9; a rejected ticket keeps it (A9). Reason limit 1000 (A4). Hours range 1 to 720 (A12). Person row of an `is_system` account: user Q4b |
 | C6 | States and transitions | Clear | T5, T6, and T8: FRM-IT-03 §VII, T16 void. Priority and target of a `new` assigned ticket: A1. Reassign dialog: A2. Type and category: A3. Tickets in no queue view: A6 |
 | C7 | UX flow and list mode | Clear | List mode, order, and search of the queue: ASSUMPTION A5, approved at Ready and recorded in `ui.md` → List loading mode. The order of the second tab is decided: latest change first (user D3, 2026-12-16). The screens are in `ui.md` |
@@ -354,7 +360,7 @@ The slice rule of the parallel run forbids edits outside this folder. The `ARC` 
 | C10 | Non-functional, privacy, compliance | Clear | Body 32 KiB and the global limiter (S2). Reason limit (A4). Staff name shown to the Requester: FRM-IT-03 §X; UU 27/2022 Pasal 16 ayat (2), secondary source |
 | C11 | Impact on modules and the contract | Clear | `Codebase findings` → Affected. The S1 person list gets an additive count (A7). S1 Q14 is superseded for `is_system` (S1 docs and plan change on the S1 branch). The S2 contract keeps a required actor |
 | C12 | Terminology | Clear | "Sub kanban" is not a term: it means replies (user Q1). New terms "assign", "reassign", "assignee", and "queue": ASSUMPTION A10 |
-| C13 | Completion signal | Clear | AC1 to AC71 name their test or QA case |
+| C13 | Completion signal | Clear | AC1 to AC76 name their test or QA case |
 
 ## Clarifications
 
@@ -396,6 +402,7 @@ ASSUMPTION rows (the start bundle shows them):
 - ASSUMPTION A8 (target cap): no cap on how far in the future a target may be. The history is the control. Source: [Guessing]. Applied to AB9.
 - ASSUMPTION A9 (rejected ticket): it keeps its assignee, and the history shows it. Source: [Guessing]; FRM-IT-03 §XI no. 9. Applied to BR19.
 - ASSUMPTION A10 (terms): "assign" ("Tugaskan"), "reassign" ("Alihkan"), "assignee", and "queue" ("Penugasan tiket") enter `docs/product-context.md` at the records step. Source: FRM-IT-03 §II, §XVII. Applied to C12.
+- ASSUMPTION A14 (a stored order that is already broken): no data migration and no read-time repair. A database may hold a broken order from a save before BR24. The read returns the stored values and the proposal uses the stored hours of the chosen priority. No code reads two priorities together, so nothing breaks. The IT Admin repairs it with one valid save. Source: user decision 2026-12-17; code check of `target-default.service.ts` and `ticket.service.ts`. Applied to BR24, AC76.
 - ASSUMPTION A12 (range of the default hours): a whole number of hours from 1 to 720. Source: [Guessing]; the FRM gives no range (§VIII). Applied to BR10, AC29.
 - ASSUMPTION A11 ("bebas diubah", Q2): the IT Admin may change the proposed target to any time later than the time of the request. A past time stays refused. Source: FRM-IT-03 TG-03 (W: "Isi target yang sudah lewat → Ditolak"); user Q2. Applied to BR7, BR8, AC18.
 - ASSUMPTION A13 (an IT Admin acts on a ticket that the same person created earlier as a Requester): allowed. The history shows the actor. FRM-IT-03 names no separation of duties. Source: [Guessing]. Applied to `SOP decisions` (Separation of duties).
