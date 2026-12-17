@@ -72,6 +72,12 @@ describe("C10: every late site agrees (BR26)", () => {
         expect(isTicketLate("waiting_requester", target, NOW)).toBe(false);
         expect(targetMark({ status: "waiting_requester", assigned: true, target_at: target, resolved_at: null }, NOW)).toBeNull();
         expect((await readLate(NOW)).count).toBe(lateBefore);
+        const bar = calendarBar(
+            { status: "waiting_requester", assigned: true, target_at: target, assigned_at: new Date(NOW.getTime() - 86_400_000), started_at: new Date(NOW.getTime() - 86_400_000), resolved_at: null },
+            NOW,
+        );
+        expect(bar).not.toBeNull();
+        expect(bar?.is_overdue).toBe(false);
         await notifyTargetMissed(NOW);
         expect(await prisma.notification.count({ where: { ticket_number: ticket.number, type: "target_missed" } })).toBe(0);
     });
