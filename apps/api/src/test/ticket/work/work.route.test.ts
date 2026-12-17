@@ -7,7 +7,7 @@ import { ResponseTicketReplyCreateSchema } from "../../../modules/application/ti
 import { ResponseTicketWorklistSchema, ResponseTicketWorkResultSchema } from "../../../modules/application/ticket/work/work.schema.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
 import { createSessionToken } from "../../helpers/session.js";
-import { cleanupTickets, createPerson, exeBytes, insertAttachment, insertReply, insertTicket, multipartBody, pdfBytes, pngBytes, seedCategory, type TestPerson } from "../ticket.fixture.js";
+import { cleanupTickets, createPerson, exeBytes, insertAttachment, insertReply, insertTicket, multipartBody, pdfBytes, pngBytes, presetKeys, seedCategory, type TestPerson } from "../ticket.fixture.js";
 
 // S6 T17: the routes, gates, and activity log of the work endpoints (AC1 to AC70, AB1 to AB17). Prefix `twr-`.
 const PREFIX = "twr-";
@@ -41,13 +41,13 @@ const form = (version: number, body = "Isi teks", files: Parameters<typeof multi
 
 beforeAll(async () => {
     const spec: Record<Who, { keys: string[]; person: Parameters<typeof createPerson>[2]; system?: boolean }> = {
-        rina: { keys: [P.roleRequester], person: { name: "Rina", departmentSlug: `${PREFIX}gudang` } },
-        dani: { keys: [P.roleRequester], person: { name: "Dani", departmentSlug: `${PREFIX}gudang` } },
-        s1: { keys: [P.roleItStaff], person: { name: "S1", keys: { it_staff: true } } },
-        s2: { keys: [P.roleItStaff], person: { name: "S2", keys: { it_staff: true } } },
-        eka: { keys: [P.roleRequester, P.roleItStaff], person: { name: "Eka", keys: { requester: true, it_staff: true } } },
-        a1: { keys: [P.roleItAdmin], person: { name: "A1", keys: { it_admin: true } } },
-        a2: { keys: [P.roleItAdmin, P.roleItStaff], person: { name: "A2", keys: { it_admin: true, it_staff: true } } },
+        rina: { keys: presetKeys({ requester: true }), person: { name: "Rina", departmentSlug: `${PREFIX}gudang` } },
+        dani: { keys: presetKeys({ requester: true }), person: { name: "Dani", departmentSlug: `${PREFIX}gudang` } },
+        s1: { keys: presetKeys({ it_staff: true }), person: { name: "S1", keys: { it_staff: true } } },
+        s2: { keys: presetKeys({ it_staff: true }), person: { name: "S2", keys: { it_staff: true } } },
+        eka: { keys: presetKeys({ requester: true, it_staff: true }), person: { name: "Eka", keys: { requester: true, it_staff: true } } },
+        a1: { keys: presetKeys({ it_admin: true }), person: { name: "A1", keys: { it_admin: true } } },
+        a2: { keys: presetKeys({ it_admin: true, it_staff: true }), person: { name: "A2", keys: { it_admin: true, it_staff: true } } },
         z: { keys: [], person: { name: "Z", isSystem: true, keys: {} }, system: true },
         norole: { keys: [P.activityLogRead], person: { name: "NoRole", keys: {} } },
         lost: { keys: [], person: { name: "Lost", keys: {} } },
@@ -172,9 +172,9 @@ describe("the reader routes admit the IT roles with a scope (AC7, AC8, AC9)", ()
         }
     });
 
-    test("the IT Staff has no list of own requests: GET /tickets gives 403 for S1 and for Eka (AC13)", async () => {
+    test("the list of own requests follows `ticket:read-own`: 403 for S1, 200 for Eka who also holds the Requester preset (AC13)", async () => {
         expect((await call("GET", "", tokens.s1)).status).toBe(403);
-        expect((await call("GET", "", tokens.eka)).status).toBe(403);
+        expect((await call("GET", "", tokens.eka)).status).toBe(200);
     });
 
     test("a link of a file of the assigned ticket works for the assignee (AC24 to AC26 reader gate)", async () => {

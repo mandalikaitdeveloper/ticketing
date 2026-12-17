@@ -1,6 +1,8 @@
 import { Prisma } from "@prisma/client";
+import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
 import prisma from "../../../../../config/prisma.js";
 import { businessNow } from "../../../../../lib/clock.js";
+import { holdsKeySql } from "../../../../../lib/persons-holding.js";
 
 /**
  * Write `target_missed` for every active ticket that is late: `target_at < now`, and a target equal to `now` is not late (BR26, ADR 0020
@@ -23,7 +25,7 @@ export async function notifyTargetMissed(now: Date = businessNow()): Promise<num
         CROSS JOIN LATERAL (
             SELECT t.assignee_id AS recipient_id, 'assignee' AS audience
             UNION ALL
-            SELECT p.id, 'it_admin' FROM persons p WHERE p.holds_it_admin_key AND p.id <> t.assignee_id
+            SELECT p.id, 'it_admin' FROM persons p WHERE ${holdsKeySql(PERMISSIONS.ticketing.ticketAssign, Prisma.sql`p.id`)} AND p.id <> t.assignee_id
         ) r
         WHERE t.status IN ('new'::"TicketStatus", 'in_progress'::"TicketStatus")
           AND t.assignee_id IS NOT NULL

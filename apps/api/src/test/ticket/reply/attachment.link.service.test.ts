@@ -4,9 +4,13 @@ import { env } from "../../../config/env.js";
 import prisma from "../../../config/prisma.js";
 import { logger } from "../../../lib/logger.js";
 import { ResponseTicketAttachmentLinkSchema } from "../../../modules/application/ticket/reply/reply.schema.js";
-import { deleteAttachment, issueAttachmentLink } from "../../../modules/application/ticket/reply/reply.service.js";
+import { deleteAttachment, issueAttachmentLink as issueAttachmentLinkWith } from "../../../modules/application/ticket/reply/reply.service.js";
+import type { SessionActor } from "../../../modules/application/ticket/ticket.utils.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
-import { cleanupTickets, createPerson, insertAttachment, insertReply, insertTicket, lockWaiters, seedCategory, waitUntil, type TestPerson } from "../ticket.fixture.js";
+import {
+    ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, cleanupTickets, createPerson, insertAttachment, insertReply, insertTicket, lockWaiters, seedCategory, waitUntil,
+    type TestPerson,
+} from "../ticket.fixture.js";
 
 // T17: the link (AC33 to AC37, AC52, AC54 to AC59, AC62, AB8, AB19, AB24, BR21). Prefix `tal-`.
 const PREFIX = "tal-";
@@ -28,6 +32,9 @@ afterEach(async () => {
     await cleanupTickets(PREFIX);
 });
 
+/** A call with no session reads as the Requester (the preset of the first S3 tests). */
+const issueAttachmentLink = (sub: string, number: number, attachmentId: string, session: SessionActor = REQUESTER_SESSION) =>
+    issueAttachmentLinkWith(sub, number, attachmentId, session);
 const refused = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => error);
 const linksOf = (attachmentId: string) => prisma.ticketAttachmentLink.findMany({ where: { attachment_id: attachmentId } });
 const allLinks = () => prisma.ticketAttachmentLink.count();
@@ -261,7 +268,7 @@ describe("issueAttachmentLink: the reader scope of the IT roles (S6 T12, AC7, AC
     test("the assignee opens a file of the assigned ticket and a link row names that person", async () => {
         const { ticket, file } = await assignedSetup(s1);
 
-        const result = await issueAttachmentLink(s1.sub, ticket.number, file.id, "it_staff");
+        const result = await issueAttachmentLink(s1.sub, ticket.number, file.id, STAFF_SESSION);
 
         expect(ResponseTicketAttachmentLinkSchema.safeParse(result).success).toBe(true);
         expect((await linksOf(file.id)).map((row) => row.person_id)).toEqual([s1.person.id]);
@@ -273,9 +280,9 @@ describe("issueAttachmentLink: the reader scope of the IT roles (S6 T12, AC7, AC
         const mine = await assignedSetup(s1);
 
         const results = [
-            await refused(issueAttachmentLink(s1.sub, theirs.ticket.number, theirs.file.id, "it_staff")),
-            await refused(issueAttachmentLink(s1.sub, open.ticket.number, open.file.id, "it_staff")),
-            await refused(issueAttachmentLink(s1.sub, mine.ticket.number, crypto.randomUUID(), "it_staff")),
+            await refused(issueAttachmentLink(s1.sub, theirs.ticket.number, theirs.file.id, STAFF_SESSION)),
+            await refused(issueAttachmentLink(s1.sub, open.ticket.number, open.file.id, STAFF_SESSION)),
+            await refused(issueAttachmentLink(s1.sub, mine.ticket.number, crypto.randomUUID(), STAFF_SESSION)),
         ];
 
         for (const result of results) expect(result).toMatchObject({ statusCode: 404, code: "ATTACHMENT_NOT_FOUND" });
@@ -286,16 +293,16 @@ describe("issueAttachmentLink: the reader scope of the IT roles (S6 T12, AC7, AC
         const { ticket, file } = await assignedSetup(s1);
         await prisma.ticket.update({ where: { number: ticket.number }, data: { assignee_id: s2.person.id } });
 
-        expect(await refused(issueAttachmentLink(s1.sub, ticket.number, file.id, "it_staff"))).toMatchObject({ statusCode: 404 });
-        expect((await issueAttachmentLink(s2.sub, ticket.number, file.id, "it_staff")).url).toBeString();
+        expect(await refused(issueAttachmentLink(s1.sub, ticket.number, file.id, STAFF_SESSION))).toMatchObject({ statusCode: 404 });
+        expect((await issueAttachmentLink(s2.sub, ticket.number, file.id, STAFF_SESSION)).url).toBeString();
     });
 
     test("AC9: the IT Admin opens a file of any ticket, assigned or not", async () => {
         const open = await assignedSetup(null);
         const assigned = await assignedSetup(s2);
 
-        expect((await issueAttachmentLink(admin.sub, open.ticket.number, open.file.id, "it_admin")).url).toBeString();
-        expect((await issueAttachmentLink(admin.sub, assigned.ticket.number, assigned.file.id, "it_admin")).url).toBeString();
+        expect((await issueAttachmentLink(admin.sub, open.ticket.number, open.file.id, ADMIN_SESSION)).url).toBeString();
+        expect((await issueAttachmentLink(admin.sub, assigned.ticket.number, assigned.file.id, ADMIN_SESSION)).url).toBeString();
     });
 
     test("a Requester call keeps the S3 scope: Dani gets 404 for the file of Rina", async () => {

@@ -34,13 +34,15 @@ describe("resetDatabase", () => {
         await prisma.person.create({
             data: {
                 sub: "reset-person", email: "person@test.local", name: "Reset Person", is_system: false, department_id: department.id,
-                holds_requester_key: true, holds_it_staff_key: false, holds_it_admin_key: false, last_login_at: new Date(),
+                last_login_at: new Date(),
+                permissions: { create: [{ permission_key: "ticketing:ticket:create" }] },
             },
         });
 
         await resetDatabase();
 
         expect(await prisma.person.count()).toBe(0);
+        expect(await prisma.personPermission.count()).toBe(0);
         expect(await prisma.department.count()).toBe(0);
         expect(await prisma.category.count()).toBe(5);
     });
@@ -49,7 +51,7 @@ describe("resetDatabase", () => {
         const person = await prisma.person.create({
             data: {
                 sub: "reset-requester", email: "requester@test.local", name: "Reset Requester", is_system: false,
-                holds_requester_key: true, holds_it_staff_key: false, holds_it_admin_key: false, last_login_at: new Date(),
+                last_login_at: new Date(),
             },
         });
         const category = await prisma.category.findFirstOrThrow({ orderBy: { sort_order: "asc" } });
@@ -77,7 +79,7 @@ describe("resetDatabase", () => {
         const person = await prisma.person.create({
             data: {
                 sub: "reset-replier", email: "replier@test.local", name: "Reset Replier", is_system: false,
-                holds_requester_key: true, holds_it_staff_key: false, holds_it_admin_key: false, last_login_at: new Date(),
+                last_login_at: new Date(),
             },
         });
         const category = await prisma.category.findFirstOrThrow({ orderBy: { sort_order: "asc" } });
@@ -192,7 +194,7 @@ async function seedTicketAfterReset() {
     const person = await prisma.person.create({
         data: {
             sub: "reset-requester-2", email: "requester2@test.local", name: "Reset Requester 2", is_system: false,
-            holds_requester_key: true, holds_it_staff_key: false, holds_it_admin_key: false, last_login_at: new Date(),
+            last_login_at: new Date(),
         },
     });
     const category = await prisma.category.findFirstOrThrow({ orderBy: { sort_order: "asc" } });

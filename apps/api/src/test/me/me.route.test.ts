@@ -3,7 +3,7 @@ import app from "../../app.js";
 import { env } from "../../config/env.js";
 import prisma from "../../config/prisma.js";
 import { encryptAccess } from "../../lib/paseto.js";
-import { PERMISSIONS } from "../../lib/permissions.js";
+import { PRESET_REQUESTER } from "@ticketing/shared/rbac/permission-presets";
 import { ResponseMeSessionSchema } from "../../modules/application/me/me.schema.js";
 import { erpProfileUrl } from "../../modules/application/me/me.service.js";
 import { createSessionToken } from "../helpers/session.js";
@@ -30,40 +30,45 @@ describe("GET /api/app/me", () => {
             sub: session.sub, email: "dev@erp.local", name: "Dev", is_system: true,
             division: "it", position: "lead", permissions: ["ticketing:integration:read"],
             erp_profile_url: erpProfileUrl(env.ERP_WEB_URL), erp_web_url: env.ERP_WEB_URL,
-            role: "it_admin",
         });
     });
 
-    const requester = PERMISSIONS.ticketing.roleRequester;
-    const itStaff = PERMISSIONS.ticketing.roleItStaff;
-    const itAdmin = PERMISSIONS.ticketing.roleItAdmin;
-
-    test.each([
-        ["AC1: Requester key only", { permissions: [requester] }, "requester"],
-        ["AC2: IT Staff key only", { permissions: [itStaff] }, "it_staff"],
-        ["AC3: IT Admin key only", { permissions: [itAdmin] }, "it_admin"],
-        ["AC4: the three role keys give IT Admin", { permissions: [requester, itStaff, itAdmin] }, "it_admin"],
-        ["AC5: Requester and IT Staff keys give IT Staff", { permissions: [requester, itStaff] }, "it_staff"],
-        ["AC7: no division, Requester key", { permissions: [requester], division: null }, "requester"],
-        ["AC22: is_system without a role key gives IT Admin", { permissions: [], is_system: true }, "it_admin"],
-        ["AC22: is_system with the Requester key keeps the key order", { permissions: [requester], is_system: true }, "requester"],
-        ["AC24: the IT division gives no extra role", { permissions: [requester], division: "it" }, "requester"],
-    ] as const)("role: %s", async (_name, options, expected) => {
-        const { accessToken } = await createSessionToken({ is_system: false, ...options, permissions: [...options.permissions] });
+    test("AC16: Rina (Requester preset) gets the key list and no role field", async () => {
+        const { accessToken } = await createSessionToken({ is_system: false, permissions: [...PRESET_REQUESTER] });
 
         const res = await get(accessToken);
 
         expect(res.status).toBe(200);
-        expect((await res.json()).data.role).toBe(expected);
+        const data = (await res.json()).data;
+        expect("role" in data).toBe(false);
+        expect([...data.permissions].sort()).toEqual([...PRESET_REQUESTER].sort());
     });
 
-    test("AC6: no role key and not is_system gives 200 with role null", async () => {
-        const { accessToken } = await createSessionToken({ is_system: false, permissions: ["ticketing:activity-log:read"] });
+    test("AC17: Noa (no Ticketing key) gets 200 with an empty key list", async () => {
+        const { accessToken } = await createSessionToken({ is_system: false, permissions: [] });
 
         const res = await get(accessToken);
 
         expect(res.status).toBe(200);
-        expect(ResponseMeSessionSchema.parse((await res.json()).data).role).toBeNull();
+        const data = ResponseMeSessionSchema.parse((await res.json()).data);
+        expect(data.permissions).toEqual([]);
+    });
+
+    test("AC17: Noa gets 403 on a guarded route", async () => {
+        const { accessToken } = await createSessionToken({ is_system: false, permissions: [] });
+
+        const res = await app.request("/api/app/tickets", { headers: { Authorization: `Bearer ${accessToken}` } });
+
+        expect(res.status).toBe(403);
+    });
+
+    test("the strict contract refuses a `role` field", () => {
+        const base = {
+            sub: "s", email: "e", name: "n", is_system: false, division: null, position: null, permissions: [],
+            erp_profile_url: "http://x/me", erp_web_url: "http://x",
+        };
+        expect(ResponseMeSessionSchema.safeParse(base).success).toBe(true);
+        expect(ResponseMeSessionSchema.safeParse({ ...base, role: "it_admin" }).success).toBe(false);
     });
 
     describe("AC33: division is the department display name (C5, department BR23)", () => {

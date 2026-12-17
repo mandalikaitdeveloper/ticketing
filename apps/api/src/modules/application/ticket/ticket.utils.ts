@@ -1,5 +1,5 @@
 import type { TicketPriorityDTO, TicketReplyKindDTO, TicketStatusDTO, TicketTypeDTO } from "@ticketing/shared/enums";
-import type { TicketingRole } from "@ticketing/shared/rbac/roles";
+import { PERMISSIONS, type PermissionKey } from "@ticketing/shared/rbac/permissions";
 import { isTicketLate } from "@ticketing/shared/ticket/ticket-late";
 import type { TicketTargetMarkEnumDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { ConflictError } from "../../../lib/errors.js";
@@ -10,25 +10,26 @@ import { addWorkingDays, type WorkingDayPredicate } from "../../../lib/working-t
  * The status validator of the ticket (ADR 0013 decision 1, ADR 0015 decisions 6 to 8, flow.md → Validator).
  * One table. The key is the pair `(status, assigned)`: `assigned` is true when `assignee_id` is not null.
  * The S2 rows (create, edit, cancel), the S3 rows (reply, remove), the S5 rows, and the S6 rows (start, request_info, resolve,
- * reopen, close) are here. Later slices add the rows of their own endpoints, with their tests. The row order is the order of
- * `allowed_actions`. Pure: no Prisma, no class. The web never copies this table; it reads `allowed_actions` from the detail.
+ * reopen, close) are here. The row order is the order of `allowed_actions`. Pure: no Prisma, no class. The web never copies this
+ * table; it reads `allowed_actions` from the detail.
  *
- * The actor kinds (ADR 0016, flow.md → Validator): `requester` is the Requester of the ticket, `worker` is the assignee who
- * holds a real IT Staff key, `it_admin` is the IT Admin role. One person can hold two kinds (an IT Admin who is the worker).
+ * Who may run a row (rbac flow.md → Allowed actions): each row names grants, a key and a relation to the ticket. No role exists.
  */
 export type TransitionAction =
     | "create" | "edit" | "cancel" | "reply" | "remove"
     | "assign" | "reject" | "reassign" | "change_type" | "change_priority" | "change_target"
     | "start" | "request_info" | "resolve" | "reopen" | "close" | "close_without_response";
 
-/** The S6 actions and the S10 close without a response. A call that names one of them must pass the actor kinds of the caller. */
+/** The S6 actions and the S10 close without a response. A call that names one of them must pass the grants of the caller. */
 export type WorkAction = "start" | "request_info" | "resolve" | "reopen" | "close" | "close_without_response";
 
 /** What the validator reads of a ticket. The service reads `assigned` from `assignee_id` under the row lock. */
 export type TicketState = { status: TicketStatusDTO; assigned: boolean };
 
 type Assignment = "none" | "assigned" | "any";
-export type ActorKind = "requester" | "worker" | "it_admin";
+/** How the person must relate to the ticket for the key to count (rbac flow.md → Allowed actions). */
+type Relation = "own" | "assigned" | "all" | "none";
+export type Grant = { key: PermissionKey; relation: Relation };
 
 type TransitionRow = {
     action: TransitionAction;
@@ -37,34 +38,41 @@ type TransitionRow = {
     assignment: Assignment;
     /** `null` keeps the status of the ticket. */
     to: TicketStatusDTO | null;
-    /** The kinds that may run the action: one match is enough. */
-    actors: readonly ActorKind[];
+    /** One granted key is enough. */
+    grants: readonly Grant[];
 };
 
 const LIVE: readonly TicketStatusDTO[] = ["new", "in_progress", "waiting_requester"];
 
+const own = (key: PermissionKey): Grant => ({ key, relation: "own" });
+const assigned = (key: PermissionKey): Grant => ({ key, relation: "assigned" });
+const all = (key: PermissionKey): Grant => ({ key, relation: "all" });
+const K = PERMISSIONS.ticketing;
+const REPLY_GRANTS = [own(K.ticketReplyOwn), assigned(K.ticketReplyAssigned), all(K.ticketReplyAll)] as const;
+const CLOSE_GRANTS = [assigned(K.ticketCloseAssigned), all(K.ticketCloseAll)] as const;
+
 const TRANSITIONS: readonly TransitionRow[] = [
-    { action: "create", from: null, assignment: "none", to: "new", actors: ["requester"] },
-    { action: "edit", from: ["new"], assignment: "none", to: "new", actors: ["requester"] },
-    { action: "cancel", from: ["new"], assignment: "none", to: "cancelled", actors: ["requester"] },
-    // S3 BR4, BR5 and S6 BR12, BR14: a reply keeps the status in the three live statuses, for the Requester, the worker, and the
-    // IT Admin. The answer of the Requester on `waiting_requester` moves the status in the reply service (T10 of the plan, flow.md → Answer).
-    { action: "reply", from: LIVE, assignment: "any", to: null, actors: ["requester", "worker", "it_admin"] },
+    { action: "create", from: null, assignment: "none", to: "new", grants: [{ key: K.ticketCreate, relation: "none" }] },
+    { action: "edit", from: ["new"], assignment: "none", to: "new", grants: [own(K.ticketUpdateOwn)] },
+    { action: "cancel", from: ["new"], assignment: "none", to: "cancelled", grants: [own(K.ticketCancelOwn)] },
+    // S3 BR4, BR5 and S6 BR12, BR14: a reply keeps the status in the three live statuses. The grant is the reply key of the scope
+    // that covers the ticket. The answer of the Requester on `waiting_requester` moves the status in the reply service.
+    { action: "reply", from: LIVE, assignment: "any", to: null, grants: REPLY_GRANTS },
     // S3 BR25: one row for a reply and a file. It leaves the status as it is.
-    { action: "remove", from: LIVE, assignment: "any", to: null, actors: ["requester"] },
-    { action: "assign", from: ["new"], assignment: "none", to: "new", actors: ["it_admin"] },
-    { action: "reject", from: ["new"], assignment: "any", to: "rejected", actors: ["it_admin"] },
-    { action: "reassign", from: LIVE, assignment: "assigned", to: null, actors: ["it_admin"] },
-    { action: "change_type", from: ["new"], assignment: "none", to: null, actors: ["it_admin"] },
-    { action: "change_priority", from: LIVE, assignment: "assigned", to: null, actors: ["it_admin"] },
-    { action: "change_target", from: ["new", "in_progress"], assignment: "assigned", to: null, actors: ["it_admin"] },
-    { action: "start", from: ["new"], assignment: "assigned", to: "in_progress", actors: ["worker"] },
-    { action: "request_info", from: ["in_progress"], assignment: "assigned", to: "waiting_requester", actors: ["worker"] },
-    { action: "resolve", from: ["in_progress"], assignment: "assigned", to: "resolved", actors: ["worker"] },
-    { action: "reopen", from: ["resolved"], assignment: "assigned", to: "in_progress", actors: ["requester"] },
-    { action: "close", from: ["resolved"], assignment: "assigned", to: "closed", actors: ["worker", "it_admin"] },
+    { action: "remove", from: LIVE, assignment: "any", to: null, grants: [own(K.ticketReplyOwn)] },
+    { action: "assign", from: ["new"], assignment: "none", to: "new", grants: [all(K.ticketAssign)] },
+    { action: "reject", from: ["new"], assignment: "any", to: "rejected", grants: [all(K.ticketReject)] },
+    { action: "reassign", from: LIVE, assignment: "assigned", to: null, grants: [all(K.ticketAssign)] },
+    { action: "change_type", from: ["new"], assignment: "none", to: null, grants: [all(K.ticketReclassify)] },
+    { action: "change_priority", from: LIVE, assignment: "assigned", to: null, grants: [all(K.ticketAssign)] },
+    { action: "change_target", from: ["new", "in_progress"], assignment: "assigned", to: null, grants: [all(K.ticketAssign)] },
+    { action: "start", from: ["new"], assignment: "assigned", to: "in_progress", grants: [assigned(K.ticketWork)] },
+    { action: "request_info", from: ["in_progress"], assignment: "assigned", to: "waiting_requester", grants: [assigned(K.ticketWork)] },
+    { action: "resolve", from: ["in_progress"], assignment: "assigned", to: "resolved", grants: [assigned(K.ticketWork)] },
+    { action: "reopen", from: ["resolved"], assignment: "assigned", to: "in_progress", grants: [own(K.ticketReopenOwn)] },
+    { action: "close", from: ["resolved"], assignment: "assigned", to: "closed", grants: CLOSE_GRANTS },
     // S10 BR1: the worker or the IT Admin closes a silent ticket. The time guard (`no_response_close_at`) is not here: the service checks it.
-    { action: "close_without_response", from: ["waiting_requester"], assignment: "assigned", to: "closed", actors: ["worker", "it_admin"] },
+    { action: "close_without_response", from: ["waiting_requester"], assignment: "assigned", to: "closed", grants: CLOSE_GRANTS },
 ];
 
 const INVALID_TRANSITION = "INVALID_STATUS_TRANSITION";
@@ -75,64 +83,77 @@ const assignmentMatches = (rule: Assignment, assigned: boolean): boolean =>
 const startsFrom = (row: TransitionRow, state: TicketState): boolean =>
     row.from !== null && row.from.includes(state.status) && assignmentMatches(row.assignment, state.assigned);
 
-const actedBy = (row: TransitionRow, kinds: readonly ActorKind[]): boolean => row.actors.some((kind) => kinds.includes(kind));
+const grantedBy = (row: TransitionRow, grants: ReadonlySet<string>): boolean => row.grants.some((grant) => grants.has(grant.key));
 
 const refused = () => new ConflictError("Aksi tidak dapat dilakukan pada status tiket ini", INVALID_TRANSITION);
 
 /**
- * Return the end status, or throw 409 INVALID_STATUS_TRANSITION (BR21, BR22). `state` is `null` for a create.
- * An S6 action needs the `kinds` of the caller. An older action takes none: its service has checked the role at the gate
- * (S2, S3, S5), so the old calls keep their answers. A kind outside the row gives the same 409, as a last guard. The
- * 403 for a worker action of a person who is not the worker is the service step 2 (flow.md → Order of checks).
+ * The granted keys of a person on one ticket (flow.md → Allowed actions). A grant holds when the effective keys hold the key and
+ * the relation holds: `own` = the person is the Requester, `assigned` = the person is the assignee, `all` and `none` need nothing more.
+ * `ticket` is `null` for an action that starts from no ticket (create).
  */
-export function transition(action: WorkAction, state: TicketState | null, kinds: readonly ActorKind[]): TicketStatusDTO;
-export function transition(action: TransitionAction, state: TicketState | null, kinds?: readonly ActorKind[]): TicketStatusDTO;
-export function transition(action: TransitionAction, state: TicketState | null, kinds?: readonly ActorKind[]): TicketStatusDTO {
+export function grantsOf(
+    effectiveKeys: readonly string[],
+    personId: string,
+    ticket: { requester_id: string; assignee_id: string | null } | null,
+): ReadonlySet<string> {
+    const held = new Set(effectiveKeys);
+    const granted = new Set<string>();
+    for (const row of TRANSITIONS) {
+        for (const grant of row.grants) {
+            if (!held.has(grant.key)) continue;
+            const relationHolds =
+                grant.relation === "all" || grant.relation === "none" ||
+                (ticket !== null && (grant.relation === "own" ? ticket.requester_id === personId : ticket.assignee_id === personId));
+            if (relationHolds) granted.add(grant.key);
+        }
+    }
+    return granted;
+}
+
+/**
+ * Return the end status, or throw 409 INVALID_STATUS_TRANSITION (BR21, BR22). `state` is `null` for a create.
+ * A call that passes `grants` also needs one row grant in the set, as a last guard. A call without `grants` checks the status only:
+ * its service has checked the key at the gate and the scope in the row lock. The 403 for a worker action of a person who is not
+ * the worker is the service step 2 (flow.md → Order of checks).
+ */
+export function transition(action: WorkAction, state: TicketState | null, grants: ReadonlySet<string>): TicketStatusDTO;
+export function transition(action: TransitionAction, state: TicketState | null, grants?: ReadonlySet<string>): TicketStatusDTO;
+export function transition(action: TransitionAction, state: TicketState | null, grants?: ReadonlySet<string>): TicketStatusDTO {
     const row = TRANSITIONS.find((item) => item.action === action);
     const allowed = row !== undefined && (row.from === null ? state === null : state !== null && startsFrom(row, state));
-    if (!row || !allowed || (kinds !== undefined && !actedBy(row, kinds))) throw refused();
+    if (!row || !allowed || (grants !== undefined && !grantedBy(row, grants))) throw refused();
     // `to: null` is a self-loop: the status stays (S3 reply and remove, S5 reassign and the change actions).
     return row.to ?? state!.status;
 }
 
-/** What a write service reads of the session beyond the person: the derived role and the real IT Staff key (N5). */
-export type SessionActor = { role: TicketingRole | null; holdsItStaffKey: boolean };
-
-/** What `actorKindsOf` reads of the caller and of the ticket. */
-export type ActorKindInput = {
-    role: TicketingRole | null;
-    personId: string;
-    /** The Requester of the ticket. Left out where the reader is never a Requester (the IT Admin queue). */
-    requesterId?: string;
-    assigneeId: string | null;
-    /** True when the session holds the IT Staff key as a real key (`holdsItStaffKey`). The IT Staff role implies it. */
-    holdsItStaffKey: boolean;
-};
+/** What a service reads of the session: the effective keys (`effectiveKeys`, README BR8). A body never names a key. */
+export type SessionActor = { keys: readonly string[] };
 
 /**
- * The actor kinds of the caller on one ticket (flow.md → Validator). The Requester kind needs the role Requester and the own
- * ticket. The worker kind needs the assignment and a real IT Staff key: the IT Staff role, or an IT Admin who holds the key (Q2).
- * The IT Admin kind needs the role. One person can hold two kinds.
+ * The actions of the table that start from `state` and are granted, in table order, once each. A UX hint: the server checks
+ * again at each write (AC34).
  */
-export function actorKindsOf(input: ActorKindInput): ActorKind[] {
-    const kinds: ActorKind[] = [];
-    if (input.role === "requester" && input.requesterId === input.personId) kinds.push("requester");
-    const worker = input.assigneeId === input.personId && (input.role === "it_staff" || (input.role === "it_admin" && input.holdsItStaffKey));
-    if (worker) kinds.push("worker");
-    if (input.role === "it_admin") kinds.push("it_admin");
-    return kinds;
+export function allowedActions(state: TicketState, grants: ReadonlySet<string>): Exclude<TransitionAction, "create">[] {
+    return TRANSITIONS.flatMap((row) => (row.action !== "create" && grantedBy(row, grants) && startsFrom(row, state) ? [row.action] : []));
 }
 
-/** The kinds that a role alone gives. An IT Staff is a worker only by the assignment, so the role gives none (S6 BR4). */
-const KINDS_OF_ROLE: Record<TicketingRole, readonly ActorKind[]> = { requester: ["requester"], it_staff: [], it_admin: ["it_admin"] };
+/** True when one grant of the action row is in the set. The status is not checked. A last guard for a service that locked the row. */
+export function canAct(action: TransitionAction, grants: ReadonlySet<string>): boolean {
+    const row = TRANSITIONS.find((item) => item.action === action);
+    return row !== undefined && grantedBy(row, grants);
+}
+
+/** The label that a thread row stores for its sender (`ticket_replies.sender_role`, CHECK `ticket_replies_kind_sender`). Not a permission. */
+export type SenderRole = "requester" | "it_staff" | "it_admin";
 
 /**
- * The actions of the table that start from `state` and belong to the viewer, in table order, once each. The viewer is the
- * list of actor kinds, or a role for the callers that know only the role. A UX hint: the server checks again at each write (AC34).
+ * The thread label of a reply sender, from the key that granted the reply: the own key gives `requester`, the all key gives
+ * `it_admin`, the assigned key gives `it_staff`. A work action (question, solution) is always `it_staff`: the assignee.
  */
-export function allowedActions(state: TicketState, viewer: readonly ActorKind[] | TicketingRole | null): Exclude<TransitionAction, "create">[] {
-    const kinds = viewer === null ? [] : typeof viewer === "string" ? KINDS_OF_ROLE[viewer] : viewer;
-    return TRANSITIONS.flatMap((row) => (row.action !== "create" && actedBy(row, kinds) && startsFrom(row, state) ? [row.action] : []));
+export function replySenderRole(grants: ReadonlySet<string>): SenderRole {
+    if (grants.has(PERMISSIONS.ticketing.ticketReplyOwn)) return "requester";
+    return grants.has(PERMISSIONS.ticketing.ticketReplyAll) ? "it_admin" : "it_staff";
 }
 
 /** What `targetMark` reads of a ticket: the state, the target, and the time of the resolve. */

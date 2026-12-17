@@ -1,12 +1,10 @@
 import type { Context } from "hono";
-import { deriveRole, type TicketingRole } from "@ticketing/shared/rbac/roles";
 import { logActivity } from "../../../lib/activity-logger.js";
 import { sendSuccess } from "../../../lib/api.response.js";
 import { ValidationError } from "../../../lib/errors.js";
 import { getValidated } from "../../../lib/validator.js";
-import { holdsItStaffKey } from "../../../middleware/permission.js";
-import type { RequestUser } from "../../../types/index.js";
 import { readMultipart } from "./internal/multipart.shared.js";
+import { sessionActor, sessionSub } from "./internal/session.shared.js";
 import * as ticketService from "./ticket.service.js";
 import { RequestTicketCreateSchema } from "./ticket.schema.js";
 import type {
@@ -15,20 +13,7 @@ import type {
     RequestTicketCancelDTO, RequestTicketEditDTO,
 } from "./ticket.schema.js";
 
-/** The session `sub` is the only identity the service gets (S05, S10). A body never names the requester. */
-const sessionSub = (c: Context): string => (c.get("user") as RequestUser).id;
-
-/**
- * The role of the viewer, derived from the session at each request (BR1). The reader gate lets only the three roles through,
- * so the fallback `requester` is the narrowest scope and never widens a read.
- */
-const viewerRole = (c: Context): TicketingRole => {
-    const user = c.get("user") as RequestUser;
-    return deriveRole({ is_system: user.is_system, permissions: user.perms ?? [] }) ?? "requester";
-};
-
-/** The real IT Staff key of the session: with the role IT Admin it adds the worker actions to a read (S6 Q2). */
-const readContext = (c: Context) => ({ holdsItStaffKey: holdsItStaffKey(c.get("user") as RequestUser) });
+// The session `sub` is the only identity the service gets (S05, S10). The effective keys come from the session, never from a body.
 
 export const listHandler = async (c: Context) => {
     const query = getValidated<QueryTicketDTO>(c, "query");
@@ -39,13 +24,13 @@ export const categoriesHandler = async (c: Context) => sendSuccess(c, await tick
 
 export const detailHandler = async (c: Context) => {
     const { number } = getValidated<ParamTicketDTO>(c, "param");
-    return sendSuccess(c, await ticketService.getTicket(sessionSub(c), number, viewerRole(c), readContext(c)), 200);
+    return sendSuccess(c, await ticketService.getTicket(sessionSub(c), number, sessionActor(c)), 200);
 };
 
 export const changesHandler = async (c: Context) => {
     const { number } = getValidated<ParamTicketDTO>(c, "param");
     const query = getValidated<QueryTicketChangeDTO>(c, "query");
-    return sendSuccess(c, await ticketService.listTicketChanges(sessionSub(c), number, query, viewerRole(c)), 200);
+    return sendSuccess(c, await ticketService.listTicketChanges(sessionSub(c), number, query, sessionActor(c)), 200);
 };
 
 /**
@@ -58,7 +43,7 @@ export const createHandler = async (c: Context) => {
     const { fields, files } = await readMultipart(c);
     const parsed = RequestTicketCreateSchema.safeParse(fields);
     if (!parsed.success) throw new ValidationError("Validasi gagal", parsed.error.issues);
-    const ticket = await ticketService.createTicket(sessionSub(c), parsed.data, files);
+    const ticket = await ticketService.createTicket(sessionSub(c), parsed.data, sessionActor(c), files);
     if (!ticket.replayed) await logActivity(c, "CREATE", `Tiket TKT-${ticket.number}`);
     return sendSuccess(c, ticket, ticket.replayed ? 200 : 201);
 };
@@ -67,7 +52,7 @@ export const createHandler = async (c: Context) => {
 export const editHandler = async (c: Context) => {
     const { number } = getValidated<ParamTicketDTO>(c, "param");
     const body = getValidated<RequestTicketEditDTO>(c, "json");
-    const { ticket, changed } = await ticketService.editTicket(sessionSub(c), number, body);
+    const { ticket, changed } = await ticketService.editTicket(sessionSub(c), number, body, sessionActor(c));
     if (changed) await logActivity(c, "UPDATE", `Ubah tiket TKT-${number}`);
     return sendSuccess(c, ticket, 200);
 };
@@ -75,7 +60,7 @@ export const editHandler = async (c: Context) => {
 export const cancelHandler = async (c: Context) => {
     const { number } = getValidated<ParamTicketDTO>(c, "param");
     const body = getValidated<RequestTicketCancelDTO>(c, "json");
-    const ticket = await ticketService.cancelTicket(sessionSub(c), number, body);
+    const ticket = await ticketService.cancelTicket(sessionSub(c), number, body, sessionActor(c));
     await logActivity(c, "UPDATE", `Batalkan tiket TKT-${number}`);
     return sendSuccess(c, ticket, 200);
 };
@@ -84,7 +69,7 @@ export const cancelHandler = async (c: Context) => {
 
 export const queueHandler = async (c: Context) => {
     const query = getValidated<QueryTicketAssignmentDTO>(c, "query");
-    return sendSuccess(c, await ticketService.listAssignmentQueue(sessionSub(c), query, readContext(c)), 200);
+    return sendSuccess(c, await ticketService.listAssignmentQueue(sessionSub(c), query, sessionActor(c)), 200);
 };
 
 export const suggestionHandler = async (c: Context) => {
@@ -97,7 +82,7 @@ export const suggestionHandler = async (c: Context) => {
 export const assignHandler = async (c: Context) => {
     const { number } = getValidated<ParamTicketDTO>(c, "param");
     const body = getValidated<ParsedTicketAssignDTO>(c, "json");
-    const ticket = await ticketService.assignTicket(sessionSub(c), number, body);
+    const ticket = await ticketService.assignTicket(sessionSub(c), number, body, sessionActor(c));
     await logActivity(c, "UPDATE", `Tugaskan tiket TKT-${number}`);
     return sendSuccess(c, ticket, 200);
 };
@@ -105,7 +90,7 @@ export const assignHandler = async (c: Context) => {
 export const reassignHandler = async (c: Context) => {
     const { number } = getValidated<ParamTicketDTO>(c, "param");
     const body = getValidated<ParsedTicketReassignDTO>(c, "json");
-    const ticket = await ticketService.reassignTicket(sessionSub(c), number, body);
+    const ticket = await ticketService.reassignTicket(sessionSub(c), number, body, sessionActor(c));
     await logActivity(c, "UPDATE", `Alihkan tiket TKT-${number}`);
     return sendSuccess(c, ticket, 200);
 };
@@ -113,7 +98,7 @@ export const reassignHandler = async (c: Context) => {
 export const rejectHandler = async (c: Context) => {
     const { number } = getValidated<ParamTicketDTO>(c, "param");
     const body = getValidated<ParsedTicketRejectDTO>(c, "json");
-    const ticket = await ticketService.rejectTicket(sessionSub(c), number, body);
+    const ticket = await ticketService.rejectTicket(sessionSub(c), number, body, sessionActor(c));
     await logActivity(c, "UPDATE", `Tolak tiket TKT-${number}`);
     return sendSuccess(c, ticket, 200);
 };
@@ -122,7 +107,7 @@ export const rejectHandler = async (c: Context) => {
 export const changeTypeHandler = async (c: Context) => {
     const { number } = getValidated<ParamTicketDTO>(c, "param");
     const body = getValidated<ParsedTicketChangeTypeDTO>(c, "json");
-    const { ticket, changed } = await ticketService.changeTicketType(sessionSub(c), number, body);
+    const { ticket, changed } = await ticketService.changeTicketType(sessionSub(c), number, body, sessionActor(c));
     if (changed) await logActivity(c, "UPDATE", `Ubah jenis tiket TKT-${number}`);
     return sendSuccess(c, ticket, 200);
 };
@@ -130,7 +115,7 @@ export const changeTypeHandler = async (c: Context) => {
 export const changePriorityHandler = async (c: Context) => {
     const { number } = getValidated<ParamTicketDTO>(c, "param");
     const body = getValidated<ParsedTicketChangePriorityDTO>(c, "json");
-    const { ticket, changed } = await ticketService.changeTicketPriority(sessionSub(c), number, body);
+    const { ticket, changed } = await ticketService.changeTicketPriority(sessionSub(c), number, body, sessionActor(c));
     if (changed) await logActivity(c, "UPDATE", `Ubah prioritas tiket TKT-${number}`);
     return sendSuccess(c, ticket, 200);
 };

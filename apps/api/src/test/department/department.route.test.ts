@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import app from "../../app.js";
 import prisma from "../../config/prisma.js";
+import { PRESET_IT_ADMIN, PRESET_IT_STAFF, PRESET_REQUESTER } from "@ticketing/shared/rbac/permission-presets";
 import { PERMISSIONS } from "../../lib/permissions.js";
 import { ResponseDepartmentListSchema, ResponseDepartmentSchema } from "../../modules/application/department/department.schema.js";
 import { createSessionToken } from "../helpers/session.js";
@@ -12,17 +13,19 @@ const get = (path: string, token?: string) => app.request(`${BASE}${path}`, { he
 const patch = (slug: string, token: string | undefined, body: unknown) =>
     app.request(`${BASE}/${slug}`, { method: "PATCH", headers: json(token), body: JSON.stringify(body) });
 
-const tokens = {} as Record<"admin" | "staff" | "requester" | "norole" | "systemNoKey" | "systemKeys", string>;
+const tokens = {} as Record<"admin" | "staff" | "requester" | "norole" | "reader" | "manager" | "systemNoKey" | "systemKeys", string>;
 
 beforeAll(async () => {
     const make = (email: string, options: Parameters<typeof createSessionToken>[0]) =>
         createSessionToken({ email: `drt-${email}@test.local`, ...options }).then((result) => result.accessToken);
-    tokens.admin = await make("admin", { permissions: [PERMISSIONS.ticketing.roleItAdmin] });
-    tokens.staff = await make("staff", { permissions: [PERMISSIONS.ticketing.roleItStaff] });
-    tokens.requester = await make("requester", { permissions: [PERMISSIONS.ticketing.roleRequester] });
+    tokens.admin = await make("admin", { permissions: [...PRESET_IT_ADMIN] });
+    tokens.staff = await make("staff", { permissions: [...PRESET_IT_STAFF] });
+    tokens.requester = await make("requester", { permissions: [...PRESET_REQUESTER] });
     tokens.norole = await make("norole", { permissions: [PERMISSIONS.ticketing.activityLogRead] });
+    tokens.reader = await make("reader", { permissions: [PERMISSIONS.ticketing.departmentRead] });
+    tokens.manager = await make("manager", { permissions: [PERMISSIONS.ticketing.departmentManage] });
     tokens.systemNoKey = await make("sys-nokey", { is_system: true, permissions: [] });
-    tokens.systemKeys = await make("sys-keys", { is_system: true, permissions: [PERMISSIONS.ticketing.roleRequester] });
+    tokens.systemKeys = await make("sys-keys", { is_system: true, permissions: [...PRESET_REQUESTER] });
 });
 
 beforeEach(async () => {
@@ -40,11 +43,17 @@ describe("GET /api/app/departments", () => {
         expect((await get("")).status).toBe(401);
     });
 
-    test.each([["a Requester", "requester"], ["an IT Staff", "staff"], ["a person with no role key", "norole"]] as const)(
+    test.each([
+        ["a Requester", "requester"], ["an IT Staff", "staff"], ["a person with no department key", "norole"], ["a person with department:manage only", "manager"],
+    ] as const)(
         "403 for %s (AC6, AC25, AC30)", async (_label, who) => {
             expect((await get("", tokens[who])).status).toBe(403);
         },
     );
+
+    test("200 for a person with exactly department:read", async () => {
+        expect((await get("?search=drt-", tokens.reader)).status).toBe(200);
+    });
 
     test("200 for the IT Admin, in the shared list schema, with search and paging", async () => {
         const res = await get("?search=drt-&take=1&page=2", tokens.admin);
@@ -69,12 +78,18 @@ describe("PATCH /api/app/departments/:slug", () => {
         expect((await patch("drt-gudang", undefined, { display_name: "Gudang" })).status).toBe(401);
     });
 
-    test.each([["a Requester", "requester"], ["an IT Staff", "staff"], ["a person with no role key", "norole"]] as const)(
+    test.each([
+        ["a Requester", "requester"], ["an IT Staff", "staff"], ["a person with no department key", "norole"], ["a person with department:read only", "reader"],
+    ] as const)(
         "403 for %s and the name does not change (AB2)", async (_label, who) => {
             expect((await patch("drt-gudang", tokens[who], { display_name: "Hacked" })).status).toBe(403);
             expect((await prisma.department.findUniqueOrThrow({ where: { slug: "drt-gudang" } })).display_name).toBeNull();
         },
     );
+
+    test("200 for a person with exactly department:manage", async () => {
+        expect((await patch("drt-gudang", tokens.manager, { display_name: "Gudang" })).status).toBe(200);
+    });
 
     test("AC13: 200 sets the name, parses with the shared schema, and leaves the other rows", async () => {
         const res = await patch("drt-gudang", tokens.admin, { display_name: "  Gudang  " });

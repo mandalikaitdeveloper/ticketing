@@ -8,11 +8,11 @@ import { ParamDepartmentSchema, QueryDepartmentSchema, RequestDepartmentSchema }
 
 const departmentRoute = new Hono<{ Variables: { user: RequestUser } }>();
 
-// BR16: only the IT Admin reads and renames. An is_system account passes requirePerm (N3).
-departmentRoute.get("/", requirePerm(PERMISSIONS.ticketing.roleItAdmin), validate("query", QueryDepartmentSchema), listHandler);
+// `department:read` lists, `department:manage` renames (api.md → Guard per route).
+departmentRoute.get("/", requirePerm(PERMISSIONS.ticketing.departmentRead), validate("query", QueryDepartmentSchema), listHandler);
 departmentRoute.patch(
     "/:slug",
-    requirePerm(PERMISSIONS.ticketing.roleItAdmin),
+    requirePerm(PERMISSIONS.ticketing.departmentManage),
     validate("param", ParamDepartmentSchema),
     validate("json", RequestDepartmentSchema),
     renameHandler,

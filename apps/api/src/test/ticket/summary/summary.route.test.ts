@@ -15,7 +15,7 @@ import {
 } from "../../../modules/application/ticket/summary/summary.schema.js";
 import { createSessionToken } from "../../helpers/session.js";
 import { resetDatabase } from "../../setup.js";
-import { seedFixtureC, ticketStatementsOf, type FixtureC } from "./summary.fixture.js";
+import { keysOfC, PRESETS_C, seedFixtureC, ticketStatementsOf, type FixtureC } from "./summary.fixture.js";
 
 // S7 T11: the routes and gates of the five reads (AC8, AC9, AC13, AC18, AC19, AC21, AC23, AB1, AB2, AB4, AB5, AB9). Prefix `tsrt-`.
 const PREFIX = "tsrt-";
@@ -44,19 +44,15 @@ beforeEach(async () => {
         where: { number: fx.tickets["TKT-7"]!.number },
         data: { resolved_at: new Date("2099-01-18T03:00:00.000Z"), close_allowed_at: new Date("2099-01-25T03:00:00.000Z") },
     });
-    const keys: Record<keyof FixtureC["people"], string[]> = {
-        rina: [P.roleRequester], dani: [P.roleRequester], s1: [P.roleItStaff], s2: [P.roleItStaff], a1: [P.roleItAdmin],
-        a2: [P.roleItAdmin, P.roleItStaff], z: [], eka: [P.roleRequester, P.roleItStaff],
-    };
-    for (const [who, list] of Object.entries(keys) as [keyof FixtureC["people"], string[]][]) {
+    for (const who of Object.keys(PRESETS_C) as (keyof FixtureC["people"])[]) {
         const { sub } = fx.people[who];
-        tokens[who] = (await createSessionToken({ sub, email: emailOf(sub), permissions: list, is_system: who === "z" })).accessToken;
+        tokens[who] = (await createSessionToken({ sub, email: emailOf(sub), permissions: keysOfC(who), is_system: PRESETS_C[who].isSystem })).accessToken;
     }
-    // A person with a key that is no role key, and a session whose person row does not exist.
+    // A person with a key that is no ticket read key, and a session whose person row does not exist.
     const norole = `${PREFIX}norole`;
     tokens.norole = (await createSessionToken({ sub: norole, email: emailOf(norole), permissions: [P.activityLogRead] })).accessToken;
     const ghost = `${PREFIX}ghost`;
-    tokens.ghost = (await createSessionToken({ sub: ghost, email: emailOf(ghost), permissions: [P.roleRequester] })).accessToken;
+    tokens.ghost = (await createSessionToken({ sub: ghost, email: emailOf(ghost), permissions: [P.ticketReadOwn] })).accessToken;
 });
 afterEach(async () => {
     await resetDatabase();
@@ -74,7 +70,7 @@ describe("GET /counters: the gate", () => {
         expect((await call("/counters")).status).toBe(401);
     });
 
-    test("403 for a person with no role key and no is_system", async () => {
+    test("403 for a person with no ticket read key and no is_system", async () => {
         const { result, statements } = await ticketStatementsOf(() => call("/counters", tokens.norole));
         expect(result.status).toBe(403);
         expect(statements).toHaveLength(0);
@@ -87,14 +83,15 @@ describe("GET /counters: the gate", () => {
     });
 });
 
-describe("GET /counters: the null pattern of the six role columns (AC7, AC8, AC9, AB3)", () => {
+describe("GET /counters: the null pattern of the six key sets (AC7, AC8, AC9, AB3, rbac BR3)", () => {
     const matrix: Array<[keyof FixtureC["people"], Record<"my_tickets" | "worklist" | "assignment_queue", number | null>]> = [
         ["rina", { my_tickets: 2, worklist: null, assignment_queue: null }],
         ["s1", { my_tickets: null, worklist: 3, assignment_queue: null }],
         ["a1", { my_tickets: null, worklist: null, assignment_queue: 2 }],
         ["a2", { my_tickets: null, worklist: 1, assignment_queue: 2 }],
         ["z", { my_tickets: null, worklist: null, assignment_queue: 2 }],
-        ["eka", { my_tickets: null, worklist: 0, assignment_queue: null }],
+        // Eka holds read-own and read-assigned: each counter needs its own read key, so no role is derived (rbac BR3).
+        ["eka", { my_tickets: 0, worklist: 0, assignment_queue: null }],
     ];
     for (const [who, expected] of matrix) {
         test(`200 for ${who}: ${JSON.stringify(expected)}, with exactly the four keys`, async () => {
@@ -108,9 +105,9 @@ describe("GET /counters: the null pattern of the six role columns (AC7, AC8, AC9
         });
     }
 
-    test("AB9: a Staff session that lost the IT Staff key gets worklist null at the next request", async () => {
+    test("AB9: a Staff session that lost the read-assigned key gets worklist null at the next request", async () => {
         const { sub } = fx.people.s1;
-        const lost = (await createSessionToken({ sub, email: emailOf(sub), permissions: [P.roleRequester] })).accessToken;
+        const lost = (await createSessionToken({ sub, email: emailOf(sub), permissions: [P.ticketReadOwn] })).accessToken;
 
         const data = await dataOf(await call("/counters", lost));
 
@@ -146,7 +143,7 @@ describe("the four card endpoints (AB1, AB2, AB5, AC18, AC19, AC21)", () => {
                 expect(statements).toHaveLength(0);
             });
 
-            test("403 for a person with no role key", async () => {
+            test("403 for a person without dashboard:read", async () => {
                 expect((await call(path, tokens.norole)).status).toBe(403);
             });
 

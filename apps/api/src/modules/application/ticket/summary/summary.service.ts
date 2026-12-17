@@ -1,5 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { TICKET_PRIORITY, TICKET_STATUS, type TicketPriorityDTO, type TicketStatusDTO } from "@ticketing/shared/enums";
+import { ticketScope } from "@ticketing/shared/rbac/scope";
 import prisma from "../../../../config/prisma.js";
 import { businessNow } from "../../../../lib/clock.js";
 import { requirePerson } from "../ticket.service.js";
@@ -29,22 +30,23 @@ type CounterRule = { key: CounterKey; filter: Prisma.Sql; column: Prisma.Sql };
 
 /**
  * The counters of the menu entries of the viewer (BR2 to BR4, BR7, BR8). The scope comes from the session snapshot only.
- * A counter that does not apply is null and is not read (flow.md → Counter scope). The rules equal the entry rules of the menu (ADR 0022 decision 2):
- * "Tiket Saya" for the derived role Requester, "Antrean Saya" for a real IT Staff key, "Penugasan Tiket" for the derived role IT Admin.
+ * A counter that does not apply is null and is not read (flow.md → Counter scope). Each counter needs its read key (ADR 0022 decision 2, rbac BR3):
+ * "Tiket Saya" needs `ticket:read-own`, "Antrean Saya" needs `ticket:read-assigned`, "Penugasan Tiket" needs `ticket:read-all`.
  */
 export async function getTicketCounters(sub: string, session: SessionActor, now: Date = businessNow()): Promise<ResponseTicketCountersDTO> {
     const person = await requirePerson(sub);
+    const read = ticketScope(session.keys).read;
     const rules: CounterRule[] = [];
-    if (session.role === "requester") {
+    if (read.own) {
         const filter = Prisma.sql`requester_id = ${person.id} AND status IN (${statusList(REQUESTER_ATTENTION_STATUSES)})`;
         rules.push({ key: "my_tickets", filter, column: Prisma.sql`count(*) FILTER (WHERE ${filter}) AS my_tickets` });
     }
-    if (session.holdsItStaffKey) {
+    if (read.assigned) {
         const filter = Prisma.sql`assignee_id = ${person.id} AND (status IN (${statusList(WORKER_ACTIVE_STATUSES)})
             OR (status = 'resolved'::"TicketStatus" AND close_allowed_at <= ${now}))`;
         rules.push({ key: "worklist", filter, column: Prisma.sql`count(*) FILTER (WHERE ${filter}) AS worklist` });
     }
-    if (session.role === "it_admin") {
+    if (read.all) {
         const filter = Prisma.sql`status = 'new'::"TicketStatus" AND assignee_id IS NULL`;
         rules.push({ key: "assignment_queue", filter, column: Prisma.sql`count(*) FILTER (WHERE ${filter}) AS assignment_queue` });
     }

@@ -1,7 +1,9 @@
 import type { TicketPriorityDTO } from "@ticketing/shared/enums";
+import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
 import prisma from "../../../../../config/prisma.js";
 import { businessNow } from "../../../../../lib/clock.js";
 import { logger } from "../../../../../lib/logger.js";
+import { personIdsHolding } from "../../../../../lib/persons-holding.js";
 import { workingDayPredicate, type WorkingDayPredicate } from "../../../../../lib/working-time.js";
 import { loadHolidayDates } from "../../internal/holiday-window.shared.js";
 import { resolveRecipients } from "../../notification/notification.service.js";
@@ -69,8 +71,7 @@ async function drop(rows: readonly DropRow[], now: Date, isWorkingDay: WorkingDa
                 before: { priority: row.old_priority }, after: { priority: row.new_priority, next_priority_drop_at: row.drop_at },
             })),
         });
-        const admins = await tx.person.findMany({ where: { holds_it_admin_key: true }, select: { id: true } });
-        const adminIds = admins.map((person) => person.id);
+        const adminIds = await personIdsHolding(tx, PERMISSIONS.ticketing.ticketAssign);
         await tx.notification.createMany({
             data: updated.flatMap((row) =>
                 resolveRecipients(

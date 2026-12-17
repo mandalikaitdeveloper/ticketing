@@ -3,10 +3,10 @@ import { Client } from "pg";
 import { env } from "../../config/env.js";
 import prisma from "../../config/prisma.js";
 import { ResponseTicketCreateSchema } from "../../modules/application/ticket/ticket.schema.js";
-import { createTicket } from "../../modules/application/ticket/ticket.service.js";
+import { createTicket as createTicketAs } from "../../modules/application/ticket/ticket.service.js";
 import { createRequestHash } from "../../modules/application/ticket/ticket.utils.js";
 import {
-    cleanupTickets, createBody, createCategory, createPerson, lockWaiters, seedCategory, waitUntil, withFailingChangeInsert,
+    cleanupTickets, REQUESTER_SESSION, createBody, createCategory, createPerson, lockWaiters, seedCategory, waitUntil, withFailingChangeInsert,
     type TestPerson,
 } from "./ticket.fixture.js";
 
@@ -28,7 +28,9 @@ afterEach(async () => {
     await cleanupTickets(PREFIX);
 });
 
-const countByKey = (person: TestPerson, key: string) => prisma.ticket.count({ where: { requester_id: person.person.id, idempotency_key: key } });
+/** Every actor of this file is a Requester: the call passes the Requester session. */
+const createTicket = (sub: string, input: Parameters<typeof createTicketAs>[1]) => createTicketAs(sub, input, REQUESTER_SESSION);
+const countByKey =(person: TestPerson, key: string) => prisma.ticket.count({ where: { requester_id: person.person.id, idempotency_key: key } });
 const historyOf = (number: number) => prisma.ticketChange.findMany({ where: { ticket_number: number }, orderBy: { version: "asc" } });
 
 describe("createTicket", () => {

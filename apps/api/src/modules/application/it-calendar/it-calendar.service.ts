@@ -1,11 +1,13 @@
 import { Prisma } from "@prisma/client";
-import type { TicketingRole } from "@ticketing/shared/rbac/roles";
+import { ticketScope } from "@ticketing/shared/rbac/scope";
 import { canOpenTicketDetail } from "@ticketing/shared/ticket/ticket-access";
 import prisma from "../../../config/prisma.js";
 import { addCalendarDays, fromCalendarDate, toCalendarDate } from "../../../lib/calendar-date.js";
 import { businessNow } from "../../../lib/clock.js";
 import { ForbiddenError, ValidationError } from "../../../lib/errors.js";
 import { logger } from "../../../lib/logger.js";
+import { PERMISSIONS } from "../../../lib/permissions.js";
+import { holdersOf } from "../../../lib/persons-holding.js";
 import { jakartaDayStart, jakartaToday } from "../../../lib/working-time.js";
 import {
     CALENDAR_ENTRIES_MAX,
@@ -40,15 +42,21 @@ async function requirePerson(sub: string): Promise<{ id: string }> {
     return person;
 }
 
-const filterForbidden = () => new ForbiddenError("Penyaring ini tidak tersedia untuk peran Anda.", "CALENDAR_FILTER_FORBIDDEN");
+const filterForbidden = () => new ForbiddenError("Penyaring ini tidak tersedia untuk akses Anda.", "CALENDAR_FILTER_FORBIDDEN");
+
+/** True when the keys give a read scope on assigned or all tickets: the staff view of the calendar (README BR14). */
+const readsWork = (keys: readonly string[]): boolean => {
+    const read = ticketScope(keys).read;
+    return read.all || read.assigned;
+};
 
 /**
- * The filter that a role does not have is refused before any ticket read (BR11, AB2). The request type is for the IT Staff and the
- * IT Admin. "Tiket saya" (`mine=true`) is for the Requester. `mine=false` is no filter.
+ * The filter that the keys do not allow is refused before any ticket read (BR14, AB2). The request type needs `ticket:read-assigned`
+ * or `ticket:read-all`. "Tiket saya" (`mine=true`) needs `ticket:read-own`. `mine=false` is no filter.
  */
-function assertFilterAllowed(role: TicketingRole, query: QueryCalendarEntriesDTO): void {
-    if (query.type !== undefined && role === "requester") throw filterForbidden();
-    if (query.mine === true && role !== "requester") throw filterForbidden();
+function assertFilterAllowed(keys: readonly string[], query: QueryCalendarEntriesDTO): void {
+    if (query.type !== undefined && !readsWork(keys)) throw filterForbidden();
+    if (query.mine === true && !ticketScope(keys).read.own) throw filterForbidden();
 }
 
 type CandidateInput = {
@@ -128,10 +136,10 @@ export function candidateQuery(input: CandidateInput): Prisma.Sql {
         LIMIT ${CALENDAR_ENTRIES_MAX + 1}`;
 }
 
-function toEntry(row: CandidateRow, bar: NonNullable<ReturnType<typeof calendarBar>>, role: TicketingRole, viewerId: string): ResponseCalendarEntryDTO {
+function toEntry(row: CandidateRow, bar: NonNullable<ReturnType<typeof calendarBar>>, keys: readonly string[], viewerId: string): ResponseCalendarEntryDTO {
     const ticket = { requester_id: row.requester_id, assignee_id: row.assignee_id };
-    // The Requester of the ticket, the IT Staff, and the IT Admin get the extended fields. Every other viewer gets null (BR9, ADR 0019 decision 2).
-    const extended = role === "it_admin" || role === "it_staff" || row.requester_id === viewerId;
+    // The Requester of the ticket and a viewer with `ticket:read-assigned` or `ticket:read-all` get the extended fields. Every other viewer gets null (BR9, ADR 0019 decision 2).
+    const extended = readsWork(keys) || row.requester_id === viewerId;
     return {
         title: row.title,
         department: row.department_slug === null ? null : { slug: row.department_slug, display_name: row.department_display_name },
@@ -139,7 +147,7 @@ function toEntry(row: CandidateRow, bar: NonNullable<ReturnType<typeof calendarB
         label: bar.label,
         start_date: bar.start_date,
         end_date: bar.end_date,
-        can_open: canOpenTicketDetail(role, viewerId, ticket),
+        can_open: canOpenTicketDetail(keys, viewerId, ticket),
         detail: extended && row.priority !== null ? { number: row.number, priority: row.priority, is_overdue: bar.is_overdue } : null,
     };
 }
@@ -150,12 +158,12 @@ function toEntry(row: CandidateRow, bar: NonNullable<ReturnType<typeof calendarB
  */
 export async function listEntries(
     sub: string,
-    role: TicketingRole,
+    keys: readonly string[],
     query: QueryCalendarEntriesDTO,
     now: Date = businessNow(),
 ): Promise<ResponseCalendarEntriesDTO> {
     const person = await requirePerson(sub);
-    assertFilterAllowed(role, query);
+    assertFilterAllowed(keys, query);
 
     const statuses = query.label === undefined ? Object.values(STATUSES_OF_LABEL).flat() : STATUSES_OF_LABEL[query.label];
     const rows = await prisma.$queryRaw<CandidateRow[]>(
@@ -188,16 +196,16 @@ export async function listEntries(
     const entries: ResponseCalendarEntryDTO[] = [];
     for (const row of rows) {
         const bar = calendarBar({ ...row, assigned: true }, now);
-        if (bar !== null && barTouchesWindow(bar, query.from, query.to)) entries.push(toEntry(row, bar, role, person.id));
+        if (bar !== null && barTouchesWindow(bar, query.from, query.to)) entries.push(toEntry(row, bar, keys, person.id));
     }
     return { entries, holidays: holidayRows.map((row) => ({ date: toCalendarDate(row.date), name: row.name })) };
 }
 
-/** The options of the IT Staff filter: every person with the IT Staff key at the last login, id and name only (BR11, A4, AB7). */
+/** The options of the IT Staff filter: every person who holds `ticket:work` at the last login, id and name only (BR11, A4, AB7). */
 export async function listItStaff(sub: string): Promise<ResponseCalendarItStaffDTO> {
     await requirePerson(sub);
     const items = await prisma.person.findMany({
-        where: { holds_it_staff_key: true },
+        where: holdersOf(PERMISSIONS.ticketing.ticketWork),
         select: { id: true, name: true },
         orderBy: [{ name: "asc" }, { id: "asc" }],
         take: IT_STAFF_MAX + 1,

@@ -3,6 +3,7 @@ import prisma from "../../../config/prisma.js";
 import { ResponseTicketSchema } from "../../../modules/application/ticket/ticket.schema.js";
 import { closeTicket, type WorkSession } from "../../../modules/application/ticket/work/work.service.js";
 import {
+    ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, sessionOf,
     cleanupTickets, createPerson, insertTicket, raceOnHeldLock, seedCategory, withFailingChangeInsert, type TestPerson,
 } from "../ticket.fixture.js";
 
@@ -22,9 +23,9 @@ let a1: TestPerson;
 let z: TestPerson;
 let category: Awaited<ReturnType<typeof seedCategory>>;
 
-const STAFF: WorkSession = { role: "it_staff", holdsItStaffKey: true };
-const ADMIN: WorkSession = { role: "it_admin", holdsItStaffKey: false };
-const REQUESTER: WorkSession = { role: "requester", holdsItStaffKey: false };
+const STAFF: WorkSession = STAFF_SESSION;
+const ADMIN: WorkSession = ADMIN_SESSION;
+const REQUESTER: WorkSession = REQUESTER_SESSION;
 
 beforeEach(async () => {
     rina = await createPerson(PREFIX, "rina", { name: "Rina", departmentSlug: `${PREFIX}gudang` });
@@ -84,10 +85,10 @@ describe("closeTicket: who closes (AC47, AC48, AC49)", () => {
         expect(await stored(ticket.number)).toMatchObject({ status: "resolved", version: 7 });
     });
 
-    test("a session with no role gives 403", async () => {
+    test("a session with no key gives 403", async () => {
         const ticket = await resolvedFor(5);
 
-        expect(await failure(closeTicket(s1.sub, ticket.number, { version: 7 }, { role: null, holdsItStaffKey: false }, AFTER_GRACE))).toMatchObject({ statusCode: 403 });
+        expect(await failure(closeTicket(s1.sub, ticket.number, { version: 7 }, sessionOf([]), AFTER_GRACE))).toMatchObject({ statusCode: 403 });
     });
 });
 

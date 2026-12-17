@@ -5,7 +5,7 @@ import { postReply } from "../../../modules/application/ticket/reply/reply.servi
 import { changeTicketPriority, reassignTicket } from "../../../modules/application/ticket/ticket.service.js";
 import { requestInfo, type WorkSession } from "../../../modules/application/ticket/work/work.service.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
-import { cleanupTickets, createPerson, insertTicket, seedCategory, type TestPerson } from "../ticket.fixture.js";
+import { ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, cleanupTickets, createPerson, insertTicket, seedCategory, type TestPerson } from "../ticket.fixture.js";
 
 // S10 T12: the writers of the wait schedule (AC1 to AC6, AC11, AC16 to AC18, BR2, BR3, BR9 to BR11, BR13). Prefix `tsc-`.
 // Every case passes `now`; the cases without `now` run in `clock-default.offset.test.ts` (N6).
@@ -20,7 +20,7 @@ let a1: TestPerson;
 let category: Awaited<ReturnType<typeof seedCategory>>;
 let fake: FakeStorage;
 
-const STAFF: WorkSession = { role: "it_staff", holdsItStaffKey: true };
+const STAFF: WorkSession = STAFF_SESSION;
 
 beforeEach(async () => {
     fake = installFakeStorage();
@@ -163,7 +163,7 @@ describe("the answer ends the schedule (AC11, BR9)", () => {
     test("AC11: Rina answers on Tue 12 Jan 10:00: `in_progress`, the three moments and the flag cleared, the priority stays", async () => {
         const ticket = await waiting(20, "high", true);
 
-        await postReply(rina.sub, ticket.number, input(4), [], undefined, wib("2027-01-12T10:00:00"));
+        await postReply(rina.sub, ticket.number, input(4), [], REQUESTER_SESSION, wib("2027-01-12T10:00:00"));
 
         expect(await stored(ticket.number)).toMatchObject({
             status: "in_progress", priority: "high", priority_reminder_at: null, next_priority_drop_at: null, no_response_close_at: null,
@@ -184,7 +184,7 @@ describe("the answer ends the schedule (AC11, BR9)", () => {
     test("AC16: a reassign without a priority keeps them", async () => {
         const ticket = await waiting(22, "high");
 
-        await reassignTicket(a1.sub, ticket.number, { assignee_id: s2.person.id, version: 4 }, wib("2027-01-14T10:00:00"));
+        await reassignTicket(a1.sub, ticket.number, { assignee_id: s2.person.id, version: 4 }, ADMIN_SESSION, wib("2027-01-14T10:00:00"));
 
         expect(await moments(ticket.number)).toEqual({
             reminder: iso("2027-01-15T10:00:00"), drop: iso("2027-01-18T10:00:00"), close: iso("2027-01-18T10:00:00"), dropped: false,
@@ -196,7 +196,7 @@ describe("change priority and reassign inside a wait (AC17, AC18, BR11)", () => 
     test("AC17: `medium` to `high` keeps both moments, the close moment, and the flag", async () => {
         const ticket = await waiting(30, "medium", true);
 
-        await changeTicketPriority(a1.sub, ticket.number, { priority: "high", version: 4 }, wib("2027-01-13T10:00:00"));
+        await changeTicketPriority(a1.sub, ticket.number, { priority: "high", version: 4 }, ADMIN_SESSION, wib("2027-01-13T10:00:00"));
 
         expect(await moments(ticket.number)).toEqual({
             reminder: iso("2027-01-15T10:00:00"), drop: iso("2027-01-18T10:00:00"), close: iso("2027-01-18T10:00:00"), dropped: true,
@@ -207,7 +207,7 @@ describe("change priority and reassign inside a wait (AC17, AC18, BR11)", () => 
     test("AC18: to `low` on Tue 12 Jan 14:00 clears the reminder and the drop moments and keeps the close moment", async () => {
         const ticket = await waiting(31, "high");
 
-        await changeTicketPriority(a1.sub, ticket.number, { priority: "low", version: 4 }, wib("2027-01-12T14:00:00"));
+        await changeTicketPriority(a1.sub, ticket.number, { priority: "low", version: 4 }, ADMIN_SESSION, wib("2027-01-12T14:00:00"));
 
         expect(await moments(ticket.number)).toEqual({ reminder: null, drop: null, close: iso("2027-01-18T10:00:00"), dropped: false });
     });
@@ -215,7 +215,7 @@ describe("change priority and reassign inside a wait (AC17, AC18, BR11)", () => 
     test("AC18: from `low` to `high` on Wed 13 Jan 09:00 sets reminder Tue 19 Jan 09:00 and drop Wed 20 Jan 09:00; the close moment stays", async () => {
         const ticket = await waiting(32, "low");
 
-        await changeTicketPriority(a1.sub, ticket.number, { priority: "high", version: 4 }, wib("2027-01-13T09:00:00"));
+        await changeTicketPriority(a1.sub, ticket.number, { priority: "high", version: 4 }, ADMIN_SESSION, wib("2027-01-13T09:00:00"));
 
         expect(await moments(ticket.number)).toEqual({
             reminder: iso("2027-01-19T09:00:00"), drop: iso("2027-01-20T09:00:00"), close: iso("2027-01-18T10:00:00"), dropped: false,
@@ -226,7 +226,7 @@ describe("change priority and reassign inside a wait (AC17, AC18, BR11)", () => 
         await prisma.holiday.create({ data: { date: new Date("2027-01-14T00:00:00.000Z"), name: `${PREFIX}rise` } });
         const ticket = await waiting(33, "low");
 
-        await changeTicketPriority(a1.sub, ticket.number, { priority: "medium", version: 4 }, wib("2027-01-13T09:00:00"));
+        await changeTicketPriority(a1.sub, ticket.number, { priority: "medium", version: 4 }, ADMIN_SESSION, wib("2027-01-13T09:00:00"));
 
         expect(await moments(ticket.number)).toMatchObject({ reminder: iso("2027-01-20T09:00:00"), drop: iso("2027-01-21T09:00:00") });
     });
@@ -235,8 +235,8 @@ describe("change priority and reassign inside a wait (AC17, AC18, BR11)", () => 
         const high = await waiting(34, "high");
         const low = await waiting(35, "low");
 
-        await reassignTicket(a1.sub, high.number, { assignee_id: s2.person.id, priority: "low", version: 4 }, wib("2027-01-12T14:00:00"));
-        await reassignTicket(a1.sub, low.number, { assignee_id: s2.person.id, priority: "high", version: 4 }, wib("2027-01-13T09:00:00"));
+        await reassignTicket(a1.sub, high.number, { assignee_id: s2.person.id, priority: "low", version: 4 }, ADMIN_SESSION, wib("2027-01-12T14:00:00"));
+        await reassignTicket(a1.sub, low.number, { assignee_id: s2.person.id, priority: "high", version: 4 }, ADMIN_SESSION, wib("2027-01-13T09:00:00"));
 
         expect(await moments(high.number)).toEqual({ reminder: null, drop: null, close: iso("2027-01-18T10:00:00"), dropped: false });
         expect(await moments(low.number)).toEqual({
@@ -247,7 +247,7 @@ describe("change priority and reassign inside a wait (AC17, AC18, BR11)", () => 
     test("a priority change outside a wait writes no moment", async () => {
         const ticket = await inProgress(36, "low");
 
-        await changeTicketPriority(a1.sub, ticket.number, { priority: "high", version: 3 }, wib("2027-01-13T09:00:00"));
+        await changeTicketPriority(a1.sub, ticket.number, { priority: "high", version: 3 }, ADMIN_SESSION, wib("2027-01-13T09:00:00"));
 
         expect(await moments(ticket.number)).toEqual({ reminder: null, drop: null, close: null, dropped: false });
     });

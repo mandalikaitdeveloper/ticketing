@@ -1,7 +1,9 @@
 import { Prisma } from "@prisma/client";
 import { TICKET_LATE_STATUSES, TICKET_OPEN_STATUSES } from "@ticketing/shared/enums";
+import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
 import prisma from "../../../../config/prisma.js";
 import { businessNow } from "../../../../lib/clock.js";
+import { holdsKeySql } from "../../../../lib/persons-holding.js";
 import type {
     ResponseTicketDashboardFirstResponseDTO, ResponseTicketDashboardLateDTO, ResponseTicketDashboardWorkloadDTO,
 } from "./dashboard.schema.js";
@@ -69,13 +71,13 @@ type WorkloadRow = { id: string; name: string; is_it_staff: boolean; open_count:
  */
 export async function readWorkload(now: Date = businessNow()): Promise<ResponseTicketDashboardWorkloadDTO> {
     const rows = await prisma.$queryRaw<WorkloadRow[]>(Prisma.sql`
-        SELECT p.id, p.name, p.holds_it_staff_key AS is_it_staff,
+        SELECT p.id, p.name, ${holdsKeySql(PERMISSIONS.ticketing.ticketWork, Prisma.sql`p.id`)} AS is_it_staff,
                (count(t.number))::int AS open_count,
                (count(t.number) FILTER (WHERE t.status IN (${statusList(TICKET_LATE_STATUSES)}) AND t.target_at < ${utc(now)}))::int AS late_count
         FROM persons p
         LEFT JOIN tickets t ON t.assignee_id = p.id AND t.status IN (${statusList(TICKET_OPEN_STATUSES)})
-        GROUP BY p.id, p.name, p.holds_it_staff_key
-        HAVING p.holds_it_staff_key OR count(t.number) > 0
+        GROUP BY p.id, p.name
+        HAVING ${holdsKeySql(PERMISSIONS.ticketing.ticketWork, Prisma.sql`p.id`)} OR count(t.number) > 0
         ORDER BY open_count DESC, late_count DESC, p.name ASC, p.id ASC`);
     return {
         items: rows.map((row) => ({

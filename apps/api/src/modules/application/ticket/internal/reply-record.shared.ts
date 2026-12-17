@@ -1,5 +1,4 @@
 import type { Prisma } from "@prisma/client";
-import type { TicketingRole } from "@ticketing/shared/rbac/roles";
 import prisma from "../../../../config/prisma.js";
 import { ConflictError } from "../../../../lib/errors.js";
 import { decideReplay } from "../../../../lib/idempotency.js";
@@ -31,11 +30,11 @@ export type ReplyRow = Prisma.TicketReplyGetPayload<{ select: typeof REPLY_SELEC
  * One reply item, mapped from the row (H04). `removable` is true for a live item of the viewer while the validator allows
  * `remove` to the Requester for the ticket state (BR25, BR27). The web shows "Hapus" from it and copies no rule (FA01).
  * Only a plain Requester `reply` is removable (S6 BR17): a question, a solution, an explanation, and an IT reply never are.
- * `role` is the role of the viewer; the write routes of S3 are Requester routes, so it defaults to the Requester.
+ * `grants` is the granted keys of the viewer on this ticket (`grantsOf`): `remove` needs `ticket:reply-own` and the own ticket.
  */
-export function toReplyItem(row: ReplyRow, viewerId: string, state: TicketState, role: TicketingRole = "requester"): ResponseTicketReplyDTO {
+export function toReplyItem(row: ReplyRow, viewerId: string, state: TicketState, grants: ReadonlySet<string>): ResponseTicketReplyDTO {
     const mine = row.sender_id === viewerId && row.kind === "reply" && row.sender_role === "requester"
-        && allowedActions(state, role).includes("remove");
+        && allowedActions(state, grants).includes("remove");
     return {
         id: row.id,
         sender: { name: row.sender.name },
@@ -71,10 +70,10 @@ export type Replayed = { replay: ResponseTicketReplyCreateDTO } | null;
 
 /** Apply the replay rule to a stored reply. A replay gives the answer, a conflict throws 409, no reply gives `null`. */
 export function applyReplayRule(
-    stored: StoredReply | null, hash: string, number: number, personId: string, state: TicketState, role: TicketingRole = "requester",
+    stored: StoredReply | null, hash: string, number: number, personId: string, state: TicketState, grants: ReadonlySet<string>,
 ): Replayed {
     const found = decideStored(stored, hash, number);
-    return found === null ? null : { replay: { ...toReplyItem(found, personId, state, role), replayed: true } };
+    return found === null ? null : { replay: { ...toReplyItem(found, personId, state, grants), replayed: true } };
 }
 
 /** The state that the validator reads, from a ticket row: the status and whether an assignee exists (S5, ADR 0015). */

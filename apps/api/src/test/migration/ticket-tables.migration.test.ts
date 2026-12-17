@@ -26,8 +26,8 @@ type Fixture = { person: string; category: string };
 async function seedFixture(): Promise<Fixture> {
     const person = crypto.randomUUID();
     await client.query(
-        `INSERT INTO persons (id, sub, email, name, is_system, holds_requester_key, holds_it_staff_key, holds_it_admin_key, last_login_at, created_at, updated_at)
-         VALUES ($1, $2, 'p@test.local', 'Rina', false, true, false, false, ${NOW}, ${NOW}, ${NOW})`,
+        `INSERT INTO persons (id, sub, email, name, is_system, last_login_at, created_at, updated_at)
+         VALUES ($1, $2, 'p@test.local', 'Rina', false, ${NOW}, ${NOW}, ${NOW})`,
         [person, `sub-${person}`],
     );
     const { rows } = await client.query<{ id: string }>("SELECT id FROM categories ORDER BY sort_order LIMIT 1");

@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import prisma from "../../../config/prisma.js";
 import { ResponseTicketReplyListSchema } from "../../../modules/application/ticket/reply/reply.schema.js";
-import { listReplies } from "../../../modules/application/ticket/reply/reply.service.js";
+import { listReplies as listRepliesWith } from "../../../modules/application/ticket/reply/reply.service.js";
+import type { SessionActor } from "../../../modules/application/ticket/ticket.utils.js";
 import { ResponseTicketChangeListSchema } from "../../../modules/application/ticket/ticket.schema.js";
 import { listTicketChanges } from "../../../modules/application/ticket/ticket.service.js";
-import { cleanupTickets, createPerson, insertAttachment, insertReply, insertTicket, seedCategory, type TestPerson } from "../ticket.fixture.js";
+import {
+    ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, cleanupTickets, createPerson, insertAttachment, insertReply, insertTicket, seedCategory, type TestPerson,
+} from "../ticket.fixture.js";
 
 // T15: the thread read (AC12 to AC14, AC40, AC42, AC46, AC63). Prefix `trr-`.
 const PREFIX = "trr-";
@@ -12,6 +15,10 @@ const PREFIX = "trr-";
 let rina: TestPerson;
 let dani: TestPerson;
 let category: Awaited<ReturnType<typeof seedCategory>>;
+
+/** A call with no session reads as the Requester (the preset of the first S3 tests). */
+const listReplies = (sub: string, number: number, query: Parameters<typeof listRepliesWith>[2], session: SessionActor = REQUESTER_SESSION) =>
+    listRepliesWith(sub, number, query, session);
 
 const query = (overrides: { page?: number; take?: number } = {}) => ({ page: 1, take: 20, ...overrides });
 
@@ -198,7 +205,7 @@ describe("history rows of S3 (AC46)", () => {
             ],
         });
 
-        const result = await listTicketChanges(rina.sub, ticket.number, { page: 1, take: 20 });
+        const result = await listTicketChanges(rina.sub, ticket.number, { page: 1, take: 20 }, REQUESTER_SESSION);
 
         expect(ResponseTicketChangeListSchema.safeParse(result).success).toBe(true);
         expect(result.items.map((item) => [item.type, item.actor?.name])).toEqual([
@@ -244,25 +251,25 @@ describe("listReplies: the reader scope and the S6 items (S6 T12)", () => {
         const theirs = await insertTicket(rina, category, { assignee_id: s2.person.id });
         const open = await insertTicket(rina, category);
 
-        expect((await listReplies(s1.sub, mine.number, query(), "it_staff")).total).toBe(0);
-        await notFound(listReplies(s1.sub, theirs.number, query(), "it_staff"));
-        await notFound(listReplies(s1.sub, open.number, query(), "it_staff"));
-        await notFound(listReplies(s1.sub, 999_999_902, query(), "it_staff"));
+        expect((await listReplies(s1.sub, mine.number, query(), STAFF_SESSION)).total).toBe(0);
+        await notFound(listReplies(s1.sub, theirs.number, query(), STAFF_SESSION));
+        await notFound(listReplies(s1.sub, open.number, query(), STAFF_SESSION));
+        await notFound(listReplies(s1.sub, 999_999_902, query(), STAFF_SESSION));
     });
 
     test("AC8, AB3: after a reassign the old assignee gets 404", async () => {
         const ticket = await insertTicket(rina, category, { assignee_id: s1.person.id });
-        expect((await listReplies(s1.sub, ticket.number, query(), "it_staff")).total).toBe(0);
+        expect((await listReplies(s1.sub, ticket.number, query(), STAFF_SESSION)).total).toBe(0);
 
         await prisma.ticket.update({ where: { number: ticket.number }, data: { assignee_id: s2.person.id } });
 
-        await notFound(listReplies(s1.sub, ticket.number, query(), "it_staff"));
+        await notFound(listReplies(s1.sub, ticket.number, query(), STAFF_SESSION));
     });
 
     test("AC9: the IT Admin reads the thread of any ticket", async () => {
         const open = await insertTicket(rina, category);
 
-        expect((await listReplies(admin.sub, open.number, query(), "it_admin")).total).toBe(0);
+        expect((await listReplies(admin.sub, open.number, query(), ADMIN_SESSION)).total).toBe(0);
     });
 
     test("S3 stays: Dani gets 404 for the ticket of Rina, and a Requester call keeps the default role", async () => {
@@ -279,7 +286,7 @@ describe("listReplies: the reader scope and the S6 items (S6 T12)", () => {
         await insertReply(ticket, s1, { body: "S", version: 4, senderRole: "it_staff", kind: "solution" });
         await insertReply(ticket, rina, { body: "E", version: 5, senderRole: "requester", kind: "explanation" });
 
-        const result = await listReplies(s1.sub, ticket.number, query(), "it_staff");
+        const result = await listReplies(s1.sub, ticket.number, query(), STAFF_SESSION);
 
         expect(result.items.map((item) => [item.body, item.kind, item.sender_role])).toEqual([
             ["Q", "question", "it_staff"], ["A", "reply", "requester"], ["S", "solution", "it_staff"], ["E", "explanation", "requester"],
@@ -305,7 +312,7 @@ describe("listReplies: the reader scope and the S6 items (S6 T12)", () => {
         await insertReply(ticket, rina, { body: "Explain", version: 4, senderRole: "requester", kind: "explanation" });
 
         const asRequester = await listReplies(rina.sub, ticket.number, query());
-        const asStaff = await listReplies(s1.sub, ticket.number, query(), "it_staff");
+        const asStaff = await listReplies(s1.sub, ticket.number, query(), STAFF_SESSION);
 
         expect(asRequester.items.map((item) => [item.body, item.removable])).toEqual([["IT", false], ["Plain", true], ["Explain", false]]);
         expect(asStaff.items.every((item) => item.removable === false)).toBe(true);

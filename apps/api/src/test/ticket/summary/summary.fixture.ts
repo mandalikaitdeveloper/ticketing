@@ -1,10 +1,9 @@
 import { spyOn } from "bun:test";
 import type { Category, Ticket } from "@prisma/client";
 import { Client as PgClient } from "pg";
-import { deriveRole } from "@ticketing/shared/rbac/roles";
 import prisma from "../../../config/prisma.js";
 import type { SessionActor } from "../../../modules/application/ticket/ticket.utils.js";
-import { createCategory, createPerson, insertTicket, type TestPerson } from "../ticket.fixture.js";
+import { createCategory, createPerson, insertTicket, presetKeys, sessionOf, type TestPerson } from "../ticket.fixture.js";
 
 /**
  * Fixture C of the S7 README (AC1 to AC23). The counts are global, so the tests of this slice call `resetDatabase()` before each case:
@@ -66,16 +65,23 @@ export type FixtureC = {
     tickets: Record<string, Ticket>;
 };
 
-/** The session snapshot of a person as the controller reads it: the derived role and the real IT Staff key (never the `is_system` bypass). */
-export const sessionOf = (who: TestPerson): SessionActor => ({
-    role: deriveRole({
-        is_system: who.person.is_system,
-        holds_requester_key: who.person.holds_requester_key,
-        holds_it_staff_key: who.person.holds_it_staff_key,
-        holds_it_admin_key: who.person.holds_it_admin_key,
-    }),
-    holdsItStaffKey: who.person.holds_it_staff_key,
-});
+/** The presets each person of fixture C holds. Eka holds the Requester and the IT Staff presets (a union of keys, no derived role). */
+export const PRESETS_C: Record<keyof FixtureC["people"], { keys: { requester?: boolean; it_staff?: boolean; it_admin?: boolean }; isSystem: boolean }> = {
+    rina: { keys: { requester: true }, isSystem: false },
+    dani: { keys: { requester: true }, isSystem: false },
+    s1: { keys: { it_staff: true }, isSystem: false },
+    s2: { keys: { it_staff: true }, isSystem: false },
+    a1: { keys: { it_admin: true }, isSystem: false },
+    a2: { keys: { it_admin: true, it_staff: true }, isSystem: false },
+    z: { keys: {}, isSystem: true },
+    eka: { keys: { requester: true, it_staff: true }, isSystem: false },
+};
+
+/** The keys that the token of a person of fixture C carries (the preset keys, never the `is_system` bypass). */
+export const keysOfC = (who: keyof FixtureC["people"]): string[] => presetKeys(PRESETS_C[who].keys);
+
+/** The session snapshot of a person of fixture C as the controller reads it: the effective keys (the `is_system` bypass adds the non-actor keys). */
+export const sessionOfC = (who: keyof FixtureC["people"]): SessionActor => sessionOf(keysOfC(who), PRESETS_C[who].isSystem);
 
 /**
  * The "query log" of the plan (D09): the text of every statement that reaches the database while `run` works. The Prisma adapter sends each
@@ -99,15 +105,17 @@ export async function ticketStatementsOf<T>(run: () => Promise<T>): Promise<{ re
 }
 
 export async function seedFixtureC(prefix: string): Promise<FixtureC> {
+    const make = (label: keyof FixtureC["people"], name: string) =>
+        createPerson(prefix, label, { name, keys: PRESETS_C[label].keys, isSystem: PRESETS_C[label].isSystem });
     const people = {
-        rina: await createPerson(prefix, "rina", { name: "Rina" }),
-        dani: await createPerson(prefix, "dani", { name: "Dani" }),
-        s1: await createPerson(prefix, "s1", { name: "Staf S1", keys: { it_staff: true } }),
-        s2: await createPerson(prefix, "s2", { name: "Staf S2", keys: { it_staff: true } }),
-        a1: await createPerson(prefix, "a1", { name: "A1", keys: { it_admin: true } }),
-        a2: await createPerson(prefix, "a2", { name: "A2", keys: { it_admin: true, it_staff: true } }),
-        z: await createPerson(prefix, "z", { name: "Z", isSystem: true, keys: {} }),
-        eka: await createPerson(prefix, "eka", { name: "Eka", keys: { requester: true, it_staff: true } }),
+        rina: await make("rina", "Rina"),
+        dani: await make("dani", "Dani"),
+        s1: await make("s1", "Staf S1"),
+        s2: await make("s2", "Staf S2"),
+        a1: await make("a1", "A1"),
+        a2: await make("a2", "A2"),
+        z: await make("z", "Z"),
+        eka: await make("eka", "Eka"),
     };
     const byName = async (name: string): Promise<Category> => prisma.category.findFirstOrThrow({ where: { name } });
     const categories = {

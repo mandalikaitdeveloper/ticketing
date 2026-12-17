@@ -1,6 +1,8 @@
 import type { Prisma } from "@prisma/client";
+import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
 import prisma from "../../../../config/prisma.js";
 import { ForbiddenError, NotFoundError } from "../../../../lib/errors.js";
+import { personIdsHolding } from "../../../../lib/persons-holding.js";
 import {
     NOTIFICATION_LIST_MAX, TICKET_EVENT_TYPES,
     type RequestNotificationSeenDTO, type ResolvedRecipient, type ResponseNotificationDTO, type ResponseNotificationListDTO,
@@ -81,8 +83,8 @@ export async function notifyTicketEvent(tx: Prisma.TransactionClient, event: Tic
     if (event.type === "priority_dropped") throw new Error("Event priority_dropped needs a priority: the waiting job writes it, not notifyTicketEvent");
     let itAdminIds: string[] = [];
     if (needsItAdminSet(event)) {
-        const admins = await tx.person.findMany({ where: { holds_it_admin_key: true }, select: { id: true } });
-        itAdminIds = admins.map((person) => person.id);
+        // The "IT Admin" recipients are the holders of `ticket:assign` at the last login (rbac BR10).
+        itAdminIds = await personIdsHolding(tx, PERMISSIONS.ticketing.ticketAssign);
     }
     const recipients = resolveRecipients(event, itAdminIds);
     if (recipients.length === 0) return;
