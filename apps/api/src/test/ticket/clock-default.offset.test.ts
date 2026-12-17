@@ -275,6 +275,24 @@ suite("the summary, dashboard, and calendar routes read the business clock (C1, 
         expect(Math.abs(Date.parse(data["generated_at"] as string) - testTime())).toBeLessThan(120_000);
     });
 
+    test("the resolution-time card counts a ticket resolved inside the window of the test time", async () => {
+        // Resolved 1 day before the test time: inside the window of the test time, far after the real time, so the real clock counts nothing.
+        const resolvedAt = new Date(testTime() - DAY);
+        const ticket = await insertTicket(rina, category, {
+            number: BASE_NUMBER + 23, status: "resolved", assignee_id: s1.person.id, priority: "high",
+            resolved_at: resolvedAt, close_allowed_at: new Date(resolvedAt.getTime() + 5 * DAY),
+        });
+        // History rows take the real clock by default (ADR 0021), so the `assigned` row gets an explicit time.
+        await prisma.ticketChange.create({
+            data: { ticket_number: ticket.number, type: "assigned", version: 2, actor_id: a1.person.id, after: {}, created_at: new Date(resolvedAt.getTime() - 3 * 3_600_000) },
+        });
+
+        const data = await get("/api/app/tickets/dashboard/resolution-time", a1, [P.roleItAdmin]);
+
+        expect(data["overall"]).toEqual({ average_minutes: 180, ticket_count: 1 });
+        expect(Math.abs(Date.parse(data["period_start"] as string) - (testTime() - 30 * DAY))).toBeLessThan(120_000);
+    });
+
     test("the late card of the dashboard lists a ticket whose target lies between the two times", async () => {
         const ticket = await insertTicket(rina, category, { number: BASE_NUMBER + 22, status: "in_progress", assignee_id: s1.person.id, target_at: between() });
 
