@@ -2,7 +2,7 @@
 
 Skill: frontend-security-review
 Scope: apps/web/src/features/ticket/work, apps/web/src/features/ticket/components, apps/web/src/features/ticket/reply, apps/web/src/app/(application)/ticket/worklist.tsx, apps/web/src/app/(application)/index.tsx, apps/web/src/components/layout/sidebar.config.ts, apps/web/src/features/auth/home-page.ts
-Findings: none open. One a11y finding fixed during the build (not a security finding): the dialog textarea and the reply composer used the same DOM id `body`; the dialog field is now `text` (`work-form.schema.ts`).
+Findings: none open. One a11y finding fixed during the build (not a security finding): the dialog textarea and the reply composer used the same DOM id `body`; the dialog passes its own id `work-text-body` to `TextareaForm` and keeps the field name `body`.
 Remediation: not needed for security. Checked items:
 
 - FS01 authorization: the route `/ticket/worklist` guards with `requirePermission(ticketReadAssigned)`; the sidebar entry has `perm: ticketReadAssigned`; each work button and menu item reads `usePermissions().has(...)` (ticketWork, ticketCloseAssigned or ticketCloseAll, ticketReopenOwn) together with `allowed_actions`. Keys match the backend `requirePerm` in `work.route.ts` and `reply.route.ts` (worklist: read-assigned; start, request-info, resolve: work; reopen: reopen-own; close and close-without-response: close-assigned or close-all). Keys come from `PERMISSIONS`; no raw string. Home page `/` uses `homeFor` on session keys.
