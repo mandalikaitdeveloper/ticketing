@@ -1,0 +1,61 @@
+# QA: dashboard-entry-d4
+
+Date: 2026-12-18 · Branch: `bugfix/dashboard-entry-d4` · Plan: [2026-12-18-dashboard-entry-d4](../plans/2026-12-18-dashboard-entry-d4.md)
+Modules: [rbac](../modules/rbac/README.md), [navigation](../modules/navigation.md)
+Head commit: `8bdcb7a` · Team mode: team · QA holder: Mikael (holds SA, ARC, BE, FE, QA)
+Result: PENDING (user black box sign-off) · Sign-off: pending
+
+## Environment
+
+- API: none · Web: none (Vitest only; the user chose no browser run for this change) · Database: none
+- Accounts per role: fixtures only (`makeSession`); the presets come from `@ticketing/shared/rbac/permission-presets`
+- Tools: Vitest 5 with jsdom, `bun run --cwd apps/web test:logic` and `test:ui`
+
+## Black box
+
+Cases from rbac AC24, run through the hook `useNavigation` and the component `SidebarNav`.
+
+| ID | AC | Type | Steps | Expected | Actual | Result | Evidence |
+|---|---|---|---|---|---|---|---|
+| BB1 | AC24 | main | Session with the Pemohon preset; read the sidebar | No entry "Dashboard" | No `/` link | PASS | `use.navigation.test.tsx` → "hides Dashboard for Pemohon preset" |
+| BB2 | AC24 | main | Staf IT preset | No entry "Dashboard" | No `/` link | PASS | same file → "hides Dashboard for Staf IT preset" |
+| BB3 | AC24 | main | Admin IT preset | No entry "Dashboard" | No `/` link | PASS | same file → "hides Dashboard for Admin IT preset" |
+| BB4 | AC24 | boundary | Every pair of presets, all three presets, only `ticket:read-own` | No entry "Dashboard" | No `/` link | PASS | same file → the `hides Dashboard for %s` rows |
+| BB5 | AC24 | main | Only `activity-log:read` | Entry shows, opens `/` | Links `/` and `/activity-log` | PASS | same file → "shows Dashboard for a person who holds only a foundation key" |
+| BB6 | AC24 | main | `is_system` without a key | Entry shows | `/` is the first link | PASS | same file → "shows Dashboard for an is_system account without a ticket key, though the bypass adds ticket:read-all"; `sidebar-nav.test.tsx` → "shows Dashboard to an is_system account without a ticket key (AC24)" |
+| BB7 | AC24 | negative | `is_system` with `ticket:read-own` | No entry "Dashboard" | No `/` link | PASS | `use.navigation.test.tsx` → "hides Dashboard for an is_system account that holds a ticket read key" |
+| BB8 | AC24 | negative | Person with no key (Akses ditolak) | No entry "Dashboard" | Sidebar empty | PASS | `use.navigation.test.tsx` → "keeps the own-account link and shows no sidebar entry without permissions" |
+| BB9 | AC24 | main | Menu search catalog | Lists `/` only when the entry shows | Matches | PASS | `use.navigation.test.tsx` → "keeps the menu search in step: the catalog lists / only when the entry shows" |
+
+## White box
+
+| ID | BR / AC | Code location | Path or branch | Test that proves it | Result | Note |
+|---|---|---|---|---|---|---|
+| WB1 | BR12 | `apps/web/src/components/layout/sidebar.config.ts` `isItemAllowed` | `item.home` equals the given kind: show. Other kind or none: hide (fail closed) | `sidebar.permissions.test.ts` → "home gate of the entry Dashboard (D4, BR12)" (four hide kinds, unknown kind, greeting kind) | PASS | |
+| WB2 | BR12 | `apps/web/src/components/layout/use.navigation.ts` | No session gives no kind. The kind comes from `homeFor` on the session keys, not the effective keys | `use.navigation.test.tsx` → BB6 and BB7 (the bypass adds `ticket:read-all`, the kind stays `dashboard`) | PASS | One home rule: `homeFor` is the only copy |
+| WB3 | BR12 | `use.navigation.ts` `useMemo` | The memo depends on `user`, so a changed session updates the menu | `use.navigation.test.tsx` → "updates visible menus after permission changes" | PASS | |
+| WB4 | BR12 | `sidebar-nav.tsx`, `menu-search.tsx` | Both read `useNavigation`; the active-entry logic is unchanged | `sidebar-nav.test.tsx` (all rows), `menu-search.test.tsx` (all rows), `navigation-search.test.ts` | PASS | Those tests set a session with a foundation key; assertions are unchanged |
+
+## Security review
+
+| Track | Evidence file | High/medium open | Result |
+|---|---|---|---|
+| fe | `docs/reviews/2026-12-18-dashboard-entry-d4-security.md` | 0 | PASS |
+
+CODE review (another model family): `codex:gpt-6-luna`, round 1, verdict APPROVED after one low finding fixed, record `docs/reviews/2026-12-18-dashboard-entry-d4-r1.md`.
+
+Gates run in this session: `bun run --cwd apps/web gate` exit 0; `test:logic` exit 0; `test:ui` exit 0; `check:security` PASS. `build` did not run: no route or config changed.
+
+## Findings
+
+| ID | Severity | Found in | Description | Owner position | Status |
+|---|---|---|---|---|---|
+| Q1 | low | Code review r1 | The preset table lacked two combinations | FE | fixed in `8bdcb7a` |
+
+## Sign-off
+
+- [x] Every BB and WB row is PASS.
+- [x] No high or medium finding is open.
+- [x] No password, token, cookie, or reset link appears in the evidence.
+
+QA sign-off: pending. Black box sign-off (team mode): pending, the user signs.
