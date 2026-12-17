@@ -36,3 +36,9 @@ Modules: `ticket/assignment` (`target-default`), contract `packages/shared/src/t
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| RED | T1 | claude:sonnet | 8c7f65f | `bun test packages/shared/src/ticket/target-default` | 1 | AC72 `expect(success).toBe(false)` received true; AC73 received undefined |
+| T1 | T1 | claude:sonnet | 8c7f65f → 1bdb462 | `bun test packages/shared/src/ticket/target-default`; `bun run --cwd packages/shared gate` | 0; 0 | 9 pass |
+| T2 | T2 | claude:sonnet | 8c7f65f → 1bdb462 | `bun run --cwd apps/api test src/test/ticket/target-default` | 0 | 32 pass (route tests written after the schema: the RED is the T1 schema test) |
+| verify | T1, T2 | claude:sonnet | 5561fcd | `check:bun`; `apps/api gate`; `apps/api test` (full); `check-parity --strict`; `check:security` | 0; 0; 0; 0; 0 | 2614 pass, 51 skip, 0 fail; parity ok; 7 files, 0 security scopes |
+| review-CODE r1 | T1, T2 | codex:gpt-6-luna medium | 1bdb462 | `codex exec -s read-only` | 0 | CHANGES REQUESTED (1): service test order; fixed in 5561fcd; `docs/reviews/2026-12-17-target-default-order-code-r1.md` |
+| review-QA r2 | QA | codex:gpt-6-luna medium | 7629eec | `codex exec -s read-only` | 0 | CHANGES REQUESTED (4): 3 accepted (QA report titles and head), 1 rejected with evidence; `docs/reviews/2026-12-17-target-default-order-code-r2.md` |
