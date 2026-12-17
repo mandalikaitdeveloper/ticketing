@@ -7,15 +7,18 @@ import { jakartaToday } from "../../lib/working-time.js";
 import { addHolidays } from "../../modules/application/holiday/holiday.service.js";
 import { deleteExpiredNotifications } from "../../modules/application/ticket/notification/jobs/notification-retention.service.js";
 import { notifyTargetMissed } from "../../modules/application/ticket/notification/jobs/target-missed.service.js";
-import { postReply } from "../../modules/application/ticket/reply/reply.service.js";
+import { deleteAttachment, deleteReply, postReply } from "../../modules/application/ticket/reply/reply.service.js";
 import {
-    assignTicket, changeTicketPriority, getTicket, reassignTicket, suggestTarget,
+    assignTicket, cancelTicket, changeTicketPriority, changeTicketType, createTicket, editTicket, getTicket, reassignTicket, rejectTicket, suggestTarget,
 } from "../../modules/application/ticket/ticket.service.js";
 import { runTicketWaiting } from "../../modules/application/ticket/work/jobs/ticket-waiting.service.js";
-import { closeTicket, closeWithoutResponse, requestInfo, resolveTicket, startTicket, type WorkSession } from "../../modules/application/ticket/work/work.service.js";
+import {
+    closeTicket, closeWithoutResponse, reopenTicket, requestInfo, resolveTicket, startTicket, type WorkSession,
+} from "../../modules/application/ticket/work/work.service.js";
+import { installFakeStorage, type FakeStorage } from "../helpers/fake-storage.js";
 import { createSessionToken } from "../helpers/session.js";
 import { insertCalendarTicket } from "../it-calendar/it-calendar.fixture.js";
-import { cleanupTickets, createPerson, insertTicket, seedCategory, type TestPerson } from "./ticket.fixture.js";
+import { cleanupTickets, createBody, createPerson, insertAttachment, insertReply, insertTicket, seedCategory, type TestPerson } from "./ticket.fixture.js";
 
 // T10 (BR22): every ticket service reads the business clock when the caller passes no `now`.
 // This file runs only inside the child process of `clock-default.test.ts`, which sets `TEST_CLOCK_AT` 400 days after the real
@@ -454,5 +457,214 @@ suite("history rows read the business clock (AC37, BR25)", () => {
         expect(entry).toBeDefined();
         expect(entry!.start_date <= entry!.end_date).toBe(true);
         expect(entry!.end_date >= addCalendarDays(day, -5)).toBe(true);
+    });
+});
+
+// Q2 of the QA report rev01-followups (AC37, BR25): each of the 15 `ticket_changes` writer sites runs under the test time, and the
+// `created_at` of its row is read. A writer that falls back to the database default (the real clock, 400 days earlier) fails here.
+// One case for each of the 19 row types the 15 sites write. No case passes `now` (N6), so each site takes its default clock.
+suite("every history writer site stamps its row with the business clock (Q2, AC37, BR25)", () => {
+    const REQUESTER: WorkSession = { role: "requester", holdsItStaffKey: false };
+    let fake: FakeStorage;
+    let other: Awaited<ReturnType<typeof seedCategory>>;
+    beforeEach(async () => {
+        fake = installFakeStorage();
+        other = await prisma.category.findFirstOrThrow({ where: { is_active: true, id: { not: category.id } }, orderBy: { sort_order: "asc" } });
+    });
+    afterEach(async () => {
+        fake.restore();
+        await prisma.storageCleanup.deleteMany();
+    });
+
+    let next = 40;
+    const numberFor = () => BASE_NUMBER + next++;
+    const target = () => new Date(testTime() + 3 * DAY);
+
+    type Case = { site: string; type: string; run: () => Promise<number> };
+    const CASES: Case[] = [
+        { site: "ticket.service.ts createTicket", type: "created", run: async () => (await createTicket(rina.sub, createBody(category.id))).number },
+        {
+            site: "ticket.service.ts editTicket", type: "edited",
+            run: async () => {
+                const t = await insertTicket(rina, category, { number: numberFor() });
+                await editTicket(rina.sub, t.number, { title: "Judul baru", type: "incident", category_id: category.id, description: "Fixture description", version: 1 });
+                return t.number;
+            },
+        },
+        {
+            site: "ticket.service.ts cancelTicket", type: "cancelled",
+            run: async () => {
+                const t = await insertTicket(rina, category, { number: numberFor() });
+                await cancelTicket(rina.sub, t.number, { version: 1 });
+                return t.number;
+            },
+        },
+        {
+            site: "ticket.service.ts assignTicket", type: "assigned",
+            run: async () => {
+                const t = await insertTicket(rina, category, { number: numberFor() });
+                await assignTicket(a1.sub, t.number, { assignee_id: s1.person.id, priority: "high", target_at: target(), version: 1 });
+                return t.number;
+            },
+        },
+        {
+            site: "ticket.service.ts reassignTicket", type: "reassigned",
+            run: async () => {
+                const t = await insertTicket(rina, category, { number: numberFor(), status: "in_progress", assignee_id: s1.person.id, target_at: target() });
+                await reassignTicket(a1.sub, t.number, { assignee_id: s2.person.id, version: 1 });
+                return t.number;
+            },
+        },
+        {
+            site: "ticket.service.ts rejectTicket", type: "rejected",
+            run: async () => {
+                const t = await insertTicket(rina, category, { number: numberFor() });
+                await rejectTicket(a1.sub, t.number, { reason: "Bukan ranah IT", version: 1 });
+                return t.number;
+            },
+        },
+        {
+            site: "ticket.service.ts changeTicketType", type: "reclassified",
+            run: async () => {
+                const t = await insertTicket(rina, category, { number: numberFor() });
+                await changeTicketType(a1.sub, t.number, { type: "service", category_id: other.id, version: 1 });
+                return t.number;
+            },
+        },
+        {
+            site: "ticket.service.ts changeTicketPriority", type: "reprioritized",
+            run: async () => {
+                const t = await insertTicket(rina, category, { number: numberFor(), status: "in_progress", assignee_id: s1.person.id, target_at: target() });
+                await changeTicketPriority(a1.sub, t.number, { priority: "low", version: 1 });
+                return t.number;
+            },
+        },
+        {
+            site: "reply.service.ts bumpVersionWithChange (deleteReply)", type: "reply_deleted",
+            run: async () => {
+                const t = await insertTicket(rina, category, { number: numberFor(), version: 3 });
+                const reply = await insertReply(t, rina, { version: 3 });
+                await deleteReply(rina.sub, t.number, reply.id, { version: 3 });
+                return t.number;
+            },
+        },
+        {
+            site: "reply.service.ts bumpVersionWithChange (deleteAttachment)", type: "attachment_deleted",
+            run: async () => {
+                const t = await insertTicket(rina, category, { number: numberFor(), version: 3 });
+                const file = await insertAttachment(t, { name: "awal.png" });
+                fake.objects.set(file.object_key, { bytes: new Uint8Array([1]), contentType: "image/png", lastModified: new Date() });
+                await deleteAttachment(rina.sub, t.number, file.id, { version: 3 });
+                return t.number;
+            },
+        },
+        {
+            site: "reply.service.ts postReply (reply)", type: "replied",
+            run: async () => {
+                const t = await insertTicket(rina, category, { number: numberFor() });
+                await postReply(rina.sub, t.number, input(1), []);
+                return t.number;
+            },
+        },
+        {
+            site: "reply.service.ts postReply (answer to a wait)", type: "answered",
+            run: async () => {
+                const t = await insertTicket(rina, category, {
+                    number: numberFor(), status: "waiting_requester", assignee_id: s1.person.id, target_at: new Date(testTime() + 5 * DAY),
+                    waiting_since: new Date(testTime() - 2 * 3_600_000),
+                });
+                await postReply(rina.sub, t.number, input(1), []);
+                return t.number;
+            },
+        },
+        {
+            site: "work.service.ts startTicket", type: "started",
+            run: async () => {
+                const t = await insertTicket(rina, category, { number: numberFor(), assignee_id: s1.person.id, target_at: target() });
+                await startTicket(s1.sub, t.number, { version: 1 }, STAFF);
+                return t.number;
+            },
+        },
+        {
+            site: "work.service.ts closeTicket", type: "closed",
+            run: async () => {
+                const t = await insertTicket(rina, category, {
+                    number: numberFor(), status: "resolved", assignee_id: s1.person.id,
+                    resolved_at: new Date(testTime() - 6 * DAY), close_allowed_at: new Date(testTime() - DAY),
+                });
+                await closeTicket(s1.sub, t.number, { version: 1 }, STAFF);
+                return t.number;
+            },
+        },
+        {
+            site: "work.service.ts closeWithoutResponse", type: "closed_no_response",
+            run: async () => {
+                const t = await insertTicket(rina, category, {
+                    number: numberFor(), status: "waiting_requester", assignee_id: s1.person.id, priority: "low", version: 4,
+                    waiting_since: new Date(testTime() - 6 * DAY), target_at: new Date(testTime() + 5 * DAY),
+                });
+                await prisma.ticket.update({ where: { number: t.number }, data: { no_response_close_at: new Date(testTime() - 3_600_000) } });
+                await closeWithoutResponse(s1.sub, t.number, { reason: "Tidak ada jawaban", version: 4 }, STAFF);
+                return t.number;
+            },
+        },
+        {
+            site: "work.service.ts postTextAction (request_info)", type: "info_requested",
+            run: async () => {
+                const t = await insertTicket(rina, category, { number: numberFor(), status: "in_progress", assignee_id: s1.person.id, priority: "high" });
+                await requestInfo(s1.sub, t.number, input(1), [], STAFF);
+                return t.number;
+            },
+        },
+        {
+            site: "work.service.ts postTextAction (resolve)", type: "resolved",
+            run: async () => {
+                const t = await insertTicket(rina, category, { number: numberFor(), status: "in_progress", assignee_id: s1.person.id });
+                await resolveTicket(s1.sub, t.number, input(1), [], STAFF);
+                return t.number;
+            },
+        },
+        {
+            site: "work.service.ts postTextAction (reopen)", type: "reopened",
+            run: async () => {
+                const t = await insertTicket(rina, category, {
+                    number: numberFor(), status: "resolved", assignee_id: s1.person.id,
+                    resolved_at: new Date(testTime() - DAY), close_allowed_at: new Date(testTime() + 4 * DAY),
+                });
+                await reopenTicket(rina.sub, t.number, input(1), [], REQUESTER);
+                return t.number;
+            },
+        },
+        {
+            site: "ticket-waiting.service.ts drop (createMany)", type: "priority_dropped",
+            run: async () => {
+                const t = await insertTicket(rina, category, {
+                    number: numberFor(), status: "waiting_requester", assignee_id: s1.person.id, priority: "high", version: 4, waiting_since: new Date(),
+                });
+                const drop = between();
+                await prisma.ticket.update({
+                    where: { number: t.number },
+                    data: { priority_reminder_at: new Date(drop.getTime() - DAY), next_priority_drop_at: drop, no_response_close_at: drop },
+                });
+                await runTicketWaiting();
+                return t.number;
+            },
+        },
+    ];
+
+    test("the table names 15 writer sites and 19 row types", () => {
+        // The text in brackets names the branch of a site that writes more than one type. 8 sites in `ticket.service.ts`, 2 in
+        // `reply.service.ts`, 4 in `work.service.ts`, and the job: 14 `create` calls and one `createMany` (QA Q2).
+        const sites = new Set(CASES.map((item) => item.site.replace(/ \(.*\)$/, "")));
+        expect(sites.size).toBe(15);
+        expect(CASES).toHaveLength(19);
+        expect(new Set(CASES.map((item) => item.type)).size).toBe(19);
+    });
+
+    test.each(CASES.map((item) => [item.site, item.type, item.run] as const))("%s writes `%s` with the test time", async (_site, type, run) => {
+        const number = await run();
+
+        const row = await prisma.ticketChange.findFirstOrThrow({ where: { ticket_number: number, type: type as never }, orderBy: { version: "desc" } });
+        expect(Math.abs(row.created_at.getTime() - testTime())).toBeLessThan(120_000);
     });
 });

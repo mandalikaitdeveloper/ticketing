@@ -941,6 +941,17 @@ describe("POST /api/app/tickets/:number/change-type", () => {
         expect(await adminRows()).toHaveLength(1);
     });
 
+    test("AC65, BR33: the answer of the first reclassify already holds type_category_locked true, as the next read does (Q1)", async () => {
+        const other = await prisma.category.findFirstOrThrow({ where: { is_active: true, id: { not: category.id } }, orderBy: { sort_order: "asc" } });
+        const ticket = await insertTicket(rina, category);
+
+        const answer = await dataOf(await call("POST", `/${ticket.number}/change-type`, tokens.admin, { type: "service", category_id: other.id, version: 1 }));
+        const read = await dataOf(await call("GET", `/${ticket.number}`, tokens.admin));
+
+        expect(answer.type_category_locked).toBe(true);
+        expect(read.type_category_locked).toBe(true);
+    });
+
     test("a change with no new value gives 200, keeps the version, and writes no activity row (S02)", async () => {
         const ticket = await insertTicket(rina, category);
 

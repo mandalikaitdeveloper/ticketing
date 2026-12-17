@@ -41,6 +41,12 @@ describe("notifyTicketEvent", () => {
         expect(list.some((row) => [z.person.id, nia.person.id, rina.person.id, staff.person.id].includes(row.recipient_id))).toBe(false);
     });
 
+    it("refuses priority_dropped and writes no row: that notice needs a priority and only the waiting job writes it (BR23, WB8)", async () => {
+        const before = (await rows()).length;
+        await expect(run(event({ type: "priority_dropped", version: 9, actor_id: null, actor_role: null }))).rejects.toThrow("priority_dropped");
+        expect((await rows()).length).toBe(before);
+    });
+
     it("writes nothing new on a second call with the same event (BR7)", async () => {
         const before = (await rows()).length;
         await run(event({ type: "ticket_created", version: 1, actor_id: rina.person.id, actor_role: "requester", assignee_id: null }));

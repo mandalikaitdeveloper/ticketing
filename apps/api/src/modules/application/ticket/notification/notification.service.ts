@@ -77,6 +77,8 @@ const NAMES_STAFF: ReadonlySet<string> = new Set<TicketEventType>(["ticket_assig
  */
 export async function notifyTicketEvent(tx: Prisma.TransactionClient, event: TicketEvent): Promise<void> {
     if (!isTicketEventType(event.type)) throw new Error(`Unknown notification event type: ${event.type}`);
+    // A `priority_dropped` notice carries the new level (BR23), and this writer sets no priority. Only the waiting job writes it.
+    if (event.type === "priority_dropped") throw new Error("Event priority_dropped needs a priority: the waiting job writes it, not notifyTicketEvent");
     let itAdminIds: string[] = [];
     if (needsItAdminSet(event)) {
         const admins = await tx.person.findMany({ where: { holds_it_admin_key: true }, select: { id: true } });

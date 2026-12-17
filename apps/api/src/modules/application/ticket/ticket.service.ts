@@ -834,12 +834,13 @@ export async function changeTicketType(
         const updated = await tx.ticket.update({
             where: { number },
             data: { type: body.type, category_id: category.id, version: { increment: 1 } },
-            select: DETAIL_SELECT,
+            select: { version: true },
         });
         await tx.ticketChange.create({
             data: { created_at: businessNow(), ticket_number: number, type: "reclassified", version: updated.version, actor_id: person.id, before, after },
         });
-        return { ticket: toTicketDetail(updated, "it_admin"), changed: true };
+        // Read the ticket after the history row exists: the answer holds `type_category_locked` from that row (BR33).
+        return { ticket: toTicketDetail(await tx.ticket.findUniqueOrThrow({ where: { number }, select: DETAIL_SELECT }), "it_admin"), changed: true };
     }, TX_OPTIONS);
 }
 
