@@ -109,7 +109,7 @@ export function DepartmentList() {
                 )}
             </section>
             {department && (
-                <Can perm={PERMISSIONS.ticketing.roleItAdmin}>
+                <Can perm={PERMISSIONS.ticketing.departmentManage}>
                     <DepartmentRenameDialog department={department} onClose={() => setDepartment(null)} onCloseAutoFocus={restoreFocus} />
                 </Can>
             )}

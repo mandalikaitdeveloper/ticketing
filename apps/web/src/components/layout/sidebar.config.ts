@@ -9,7 +9,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { PERMISSIONS, type PermissionKey } from "@/shared/permissions";
-import type { TicketingRole } from "@ticketing/shared/rbac/roles";
 
 export type SidebarItemConfig = {
   title?: string;
@@ -34,7 +33,6 @@ export type SidebarItemConfig = {
   perm?: PermissionKey | PermissionKey[];
   /** Every listed permission is required in addition to the existing any-of `perm` gate. */
   allOf?: readonly PermissionKey[];
-  role?: TicketingRole;
   items?: SidebarItemConfig[];
 };
 
@@ -53,8 +51,8 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
   {
     items: [
       { title: "Dashboard", url: "/", icon: Home },
-      { title: "Tiket Saya", url: "/ticket", icon: Ticket, role: "requester", perm: PERMISSIONS.ticketing.roleRequester },
-      { title: "Penugasan Tiket", url: "/ticket/assignment", icon: ClipboardList, role: "it_admin", perm: PERMISSIONS.ticketing.roleItAdmin },
+      { title: "Tiket Saya", url: "/ticket", icon: Ticket, perm: PERMISSIONS.ticketing.ticketReadOwn },
+      { title: "Penugasan Tiket", url: "/ticket/assignment", icon: ClipboardList, perm: PERMISSIONS.ticketing.ticketReadAll },
     ],
   },
   {
@@ -81,9 +79,9 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
         title: "Departemen",
         url: "/department",
         icon: Building2,
-        perm: PERMISSIONS.ticketing.roleItAdmin,
+        perm: PERMISSIONS.ticketing.departmentRead,
       },
-      { title: "Target Bawaan", url: "/ticket/target-default", icon: Timer, role: "it_admin", perm: PERMISSIONS.ticketing.roleItAdmin },
+      { title: "Target Bawaan", url: "/ticket/target-default", icon: Timer, perm: PERMISSIONS.ticketing.targetDefaultRead },
     ],
   },
 ];
@@ -113,9 +111,8 @@ export function isSidebarLeafActive(item: SidebarItemConfig, pathname: string, s
 /** Predicate supplied by the caller (wraps `usePermissions().hasAny`). */
 export type PermPredicate = (perm: PermissionKey | PermissionKey[]) => boolean;
 
-function isItemAllowed(item: SidebarItemConfig, can: PermPredicate, role?: TicketingRole | null): boolean {
+function isItemAllowed(item: SidebarItemConfig, can: PermPredicate): boolean {
   return (
-    (item.role === undefined || item.role === role) &&
     (item.perm === undefined || can(item.perm)) &&
     (item.allOf === undefined || item.allOf.every((key) => can(key)))
   );
@@ -142,7 +139,6 @@ function pruneOrphanLabels(items: SidebarItemConfig[]): SidebarItemConfig[] {
 export function filterSidebarItems(
   items: SidebarItemConfig[],
   can: PermPredicate,
-  role?: TicketingRole | null,
 ): SidebarItemConfig[] {
   const kept: SidebarItemConfig[] = [];
 
@@ -151,10 +147,10 @@ export function filterSidebarItems(
       kept.push(item);
       continue;
     }
-    if (!isItemAllowed(item, can, role)) continue;
+    if (!isItemAllowed(item, can)) continue;
 
     if (item.items?.length) {
-      const children = filterSidebarItems(item.items, can, role);
+      const children = filterSidebarItems(item.items, can);
       if (children.some((c) => c.url || c.items?.length)) {
         kept.push({ ...item, items: children });
       }
@@ -170,12 +166,11 @@ export function filterSidebarItems(
 export function filterSidebarGroups(
   groups: SidebarGroupConfig[],
   can: PermPredicate,
-  role?: TicketingRole | null,
 ): SidebarGroupConfig[] {
   return groups
     .map((group) => ({
       ...group,
-      items: filterSidebarItems(group.items, can, role),
+      items: filterSidebarItems(group.items, can),
     }))
     .filter((group) => group.items.some((i) => i.url || i.items?.length));
 }

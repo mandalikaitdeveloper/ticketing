@@ -25,7 +25,7 @@ const department = { id: "d1", slug: "gudang", display_name: null, created_at: n
 function setup(query: QueryDepartmentDTO = { page: 1, take: 20 }, admin = true) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const store = createStore();
-    store.set(currentUserAtom, makeSession({ permissions: admin ? [PERMISSIONS.ticketing.roleItAdmin] : [] }));
+    store.set(currentUserAtom, makeSession({ permissions: admin ? [PERMISSIONS.ticketing.departmentManage] : [] }));
     router.search.mockReturnValue(query);
     render(<Provider store={store}><QueryClientProvider client={client}><DepartmentList /></QueryClientProvider></Provider>);
 }

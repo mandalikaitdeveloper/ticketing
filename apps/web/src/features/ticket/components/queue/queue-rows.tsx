@@ -1,7 +1,6 @@
 import { Fragment, useMemo, useRef } from "react";
 import { Ellipsis } from "lucide-react";
 import type { QueryTicketAssignmentDTO, ResponseTicketAssignmentItemDTO, ResponseTicketAssignmentListDTO } from "@ticketing/shared/ticket/ticket.schema";
-import { Can } from "@/components/auth/can";
 import { Button } from "@/components/ui/button";
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -9,6 +8,7 @@ import {
 import { DataTable } from "@/components/ui/table/data";
 import { DataTablePagination } from "@/components/ui/table/data-table-pagination";
 import type { DataTableColumnDef } from "@/components/ui/table/table-features";
+import { usePermissions } from "@/features/auth/use.permissions";
 import { ParseDate } from "@/lib/utils";
 import { PERMISSIONS } from "@/shared/permissions";
 import { TICKET_PRIORITY_LABELS, TICKET_TYPE_LABELS, ticketNumber } from "../../ticket.labels";
@@ -20,19 +20,20 @@ type Row = ResponseTicketAssignmentItemDTO;
 type OpenAction = (action: QueueAction, row: Row, trigger: HTMLButtonElement | null) => void;
 const pageLengths = [10, 20, 50, 100];
 const actions = [
-    { action: "assign", label: "Tugaskan" },
-    { action: "reassign", label: "Alihkan" },
-    { action: "reject", label: "Tolak Tiket" },
+    { action: "assign", label: "Tugaskan", perm: PERMISSIONS.ticketing.ticketAssign },
+    { action: "reassign", label: "Alihkan", perm: PERMISSIONS.ticketing.ticketAssign },
+    { action: "reject", label: "Tolak Tiket", perm: PERMISSIONS.ticketing.ticketReject },
 ] as const;
 
 function RowActions({ row, onAction }: { row: Row; onAction: OpenAction }) {
     const trigger = useRef<HTMLButtonElement>(null);
     const routedToDialog = useRef(false);
-    const allowed = actions.filter(({ action }) => row.allowed_actions.includes(action));
+    const { has } = usePermissions();
+    const allowed = actions.filter(({ action, perm }) => row.allowed_actions.includes(action) && has(perm));
     if (!allowed.length) return null;
 
     return (
-        <Can perm={PERMISSIONS.ticketing.roleItAdmin}>
+        <>
             <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                     <Button ref={trigger} type="button" aria-label={`Pilih aksi ${ticketNumber(row.number)}`} variant="ghost" size="icon">
@@ -55,7 +56,7 @@ function RowActions({ row, onAction }: { row: Row; onAction: OpenAction }) {
                     ))}
                 </DropdownMenuContent>
             </DropdownMenu>
-        </Can>
+        </>
     );
 }
 

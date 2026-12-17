@@ -41,10 +41,11 @@ describe("shared navigation visibility", () => {
         expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url)).toEqual(["/"]);
     });
 
-    it("shows every non-actor destination to an is_system account (BR8)", () => {
+    it("shows every non-actor destination to an is_system account, and no actor destination (BR8)", () => {
         const { result } = setup(user([], { is_system: true }));
+        // Tiket Saya needs ticket:read-own, an actor key: the system account never gets it.
         expect(result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.url))
-            .toEqual(["/", "/integration-client", "/activity-log"]);
+            .toEqual(["/", "/ticket/assignment", "/integration-client", "/activity-log", "/department", "/ticket/target-default"]);
     });
 
     it("gives the wildcard string no bypass", () => {

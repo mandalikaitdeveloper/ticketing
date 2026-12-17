@@ -9,7 +9,7 @@ import type { jotaiStore } from "@/lib/store";
 import { PERMISSIONS } from "@/shared/permissions";
 
 export function requireDepartmentPermission(store: typeof jotaiStore) {
-    requirePermission(store, PERMISSIONS.ticketing.roleItAdmin);
+    requirePermission(store, PERMISSIONS.ticketing.departmentRead);
 }
 
 export const Route = createFileRoute("/(application)/department/")({

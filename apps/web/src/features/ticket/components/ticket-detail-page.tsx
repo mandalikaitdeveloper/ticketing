@@ -1,5 +1,4 @@
 import { Link } from "@tanstack/react-router";
-import { useAtomValue } from "jotai";
 import { useRef, useState, type ReactNode } from "react";
 import type { ResponseTicketDTO, TicketActionEnumDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { Can } from "@/components/auth/can";
@@ -7,7 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePageTitle } from "@/components/providers/page-title";
-import { currentUserAtom } from "@/features/auth/auth.store";
+import { usePermissions } from "@/features/auth/use.permissions";
 import { ApiClientError } from "@/lib/api";
 import { isAuthError } from "@/lib/list-page";
 import { ParseDate } from "@/lib/utils";
@@ -26,12 +25,13 @@ import { AssignmentDialog } from "./assignment/assignment-dialog";
 import { ChangeTypeDialog } from "./assignment/change-type-dialog";
 import { RejectDialog } from "./assignment/reject-dialog";
 
+/** Each action shows when the response lists it (relation and status) and the person holds its key (rbac ui.md). */
 const adminActions = [
-    { kind: "assign", label: "Tugaskan", variant: "default" },
-    { kind: "reassign", label: "Alihkan", variant: "outline" },
-    { kind: "change_type", label: "Ubah Jenis dan Kategori", variant: "outline" },
-    { kind: "change_priority", label: "Ubah Prioritas dan Target", variant: "outline" },
-    { kind: "reject", label: "Tolak Tiket", variant: "destructive" },
+    { kind: "assign", label: "Tugaskan", variant: "default", perm: PERMISSIONS.ticketing.ticketAssign },
+    { kind: "reassign", label: "Alihkan", variant: "outline", perm: PERMISSIONS.ticketing.ticketAssign },
+    { kind: "change_type", label: "Ubah Jenis dan Kategori", variant: "outline", perm: PERMISSIONS.ticketing.ticketReclassify },
+    { kind: "change_priority", label: "Ubah Prioritas dan Target", variant: "outline", perm: PERMISSIONS.ticketing.ticketAssign },
+    { kind: "reject", label: "Tolak Tiket", variant: "destructive", perm: PERMISSIONS.ticketing.ticketReject },
 ] as const;
 
 function TicketBackLink({ admin }: { admin: boolean }) {
@@ -57,7 +57,8 @@ export function TicketDetailPage({ number, page, onHistoryPageChange, replyPage 
     onReplyPageChange?: (page: number) => void;
 }) {
     usePageTitle(ticketNumber(number));
-    const admin = useAtomValue(currentUserAtom)?.role === "it_admin";
+    // Only the back link and the 404 text depend on this: the person who reads every ticket returns to the assignment queue.
+    const admin = usePermissions().has(PERMISSIONS.ticketing.ticketReadAll);
     const query = useTicket(number);
     const [action, setAction] = useState<{ kind: TicketActionEnumDTO; ticket: ResponseTicketDTO } | null>(null);
     const [removal, setRemoval] = useState<{ target: ReplyDeleteTarget; version: number } | null>(null);
@@ -96,8 +97,8 @@ export function TicketDetailPage({ number, page, onHistoryPageChange, replyPage 
         : ticket.status === "cancelled" ? "Tiket dibatalkan. Tidak ada tindakan lanjutan."
             : ticket.status === "rejected" ? "Tiket ditolak. Tidak ada tindakan lanjutan." : undefined;
     const actionsReady = !query.isError && !query.isFetching;
-    const canEdit = !admin && actionsReady && ticket.allowed_actions.includes("edit");
-    const canCancel = !admin && actionsReady && ticket.allowed_actions.includes("cancel");
+    const canEdit = actionsReady && ticket.allowed_actions.includes("edit");
+    const canCancel = actionsReady && ticket.allowed_actions.includes("cancel");
     const adminDialog = { onClose: () => setAction(null), onCloseAutoFocus: restoreFocus, onMissing: () => { void query.refetch(); } };
     function beginRemoval(target: ReplyDeleteTarget, element: HTMLButtonElement) {
         if (!ticket) return;
@@ -124,14 +125,14 @@ export function TicketDetailPage({ number, page, onHistoryPageChange, replyPage 
                             trigger.current = event.currentTarget;
                             setAction({ kind: "cancel", ticket });
                         }}>Batalkan Tiket</Button>}
-                        {admin && actionsReady && <Can perm={PERMISSIONS.ticketing.roleItAdmin}>
-                            {adminActions.filter(({ kind }) => ticket.allowed_actions.includes(kind)).map(({ kind, label, variant }) => (
-                                <Button key={kind} type="button" variant={variant} onClick={(event) => {
+                        {actionsReady && adminActions.filter(({ kind }) => ticket.allowed_actions.includes(kind)).map(({ kind, label, variant, perm }) => (
+                            <Can key={kind} perm={perm}>
+                                <Button type="button" variant={variant} onClick={(event) => {
                                     trigger.current = event.currentTarget;
                                     setAction({ kind, ticket });
                                 }}>{label}</Button>
-                            ))}
-                        </Can>}
+                            </Can>
+                        ))}
                     </div>
                 </div>
             </header>
@@ -166,7 +167,7 @@ export function TicketDetailPage({ number, page, onHistoryPageChange, replyPage 
             </section>
             <nav aria-label="Bagian tiket" className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-primary">
                 <a className="hover:underline" href="#deskripsi">Deskripsi</a>
-                {!admin && <a className="hover:underline" href="#balasan">Balasan</a>}
+                <a className="hover:underline" href="#balasan">Balasan</a>
                 <a className="hover:underline" href="#riwayat">Riwayat</a>
             </nav>
             {ticket.status === "rejected" && ticket.reject_reason && <section className="space-y-2 rounded-md border bg-card p-4">
@@ -176,18 +177,18 @@ export function TicketDetailPage({ number, page, onHistoryPageChange, replyPage 
             <section id="deskripsi" className="scroll-mt-4 space-y-2 rounded-md border bg-card p-4">
                 <h2 className="font-semibold">Deskripsi</h2>
                 <p className="whitespace-pre-wrap break-words text-sm">{ticket.description}</p>
-                {!admin && ticket.attachments.length > 0 && <div className="space-y-2 pt-2">
+                {ticket.attachments.length > 0 && <div className="space-y-2 pt-2">
                     <h3 className="text-sm font-semibold">Lampiran</h3>
                     <AttachmentList number={ticket.number} files={ticket.attachments} onRemove={beginRemoval} />
                 </div>}
             </section>
-            {!admin && <ReplyThread ticket={ticket} page={replyPage} onPageChange={(next) => onReplyPageChange?.(next)} onRemove={beginRemoval} />}
+            <ReplyThread ticket={ticket} page={replyPage} onPageChange={(next) => onReplyPageChange?.(next)} onRemove={beginRemoval} />
             <TicketHistory number={number} page={page} onPageChange={onHistoryPageChange} />
             {action?.kind === "edit" && <TicketEditDialog ticket={action.ticket} onClose={() => setAction(null)} onCloseAutoFocus={restoreFocus} />}
             {action?.kind === "cancel" && <TicketCancelDialog ticket={action.ticket} onClose={() => setAction(null)} onCloseAutoFocus={restoreFocus} />}
-            {admin && action?.kind === "reject" && <RejectDialog ticket={action.ticket} {...adminDialog} />}
-            {admin && action?.kind === "change_type" && <ChangeTypeDialog ticket={action.ticket} {...adminDialog} />}
-            {admin && (action?.kind === "assign" || action?.kind === "reassign" || action?.kind === "change_priority") &&
+            {action?.kind === "reject" && <RejectDialog ticket={action.ticket} {...adminDialog} />}
+            {action?.kind === "change_type" && <ChangeTypeDialog ticket={action.ticket} {...adminDialog} />}
+            {(action?.kind === "assign" || action?.kind === "reassign" || action?.kind === "change_priority") &&
                 <AssignmentDialog action={action.kind} ticket={action.ticket} {...adminDialog} />}
             {removal && <ReplyDeleteDialog number={number} version={removal.version} target={removal.target}
                 onClose={() => setRemoval(null)} onCloseAutoFocus={restoreFocus} />}

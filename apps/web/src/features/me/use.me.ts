@@ -5,7 +5,3 @@ import { meQueries } from "./me.queries";
 export function useMe() {
     return useQuery(meQueries.session());
 }
-
-export function useMeRole() {
-    return useMe().data?.role;
-}

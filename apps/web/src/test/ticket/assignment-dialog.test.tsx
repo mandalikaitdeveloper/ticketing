@@ -21,10 +21,10 @@ beforeEach(() => {
     stubFormObservers();
     vi.mocked(directory.list).mockResolvedValue({
         items: [{
-            id: staffId, name: "Nina", email: "nina@example.test", position: null, role: "it_staff",
+            id: staffId, name: "Nina", email: "nina@example.test", position: null,
             department: null, last_login_at: new Date(), open_tickets: 2,
         }, {
-            id: previousStaffId, name: "Adi", email: "adi@example.test", position: null, role: "it_staff",
+            id: previousStaffId, name: "Adi", email: "adi@example.test", position: null,
             department: null, last_login_at: new Date(), open_tickets: 4,
         }],
         page: 1, take: 100, total: 2, query: { it_staff: true, page: 1, take: 100 },

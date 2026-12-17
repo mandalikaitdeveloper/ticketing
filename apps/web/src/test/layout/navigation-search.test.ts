@@ -29,9 +29,12 @@ describe("navigation catalog", () => {
     it("lists every destination once", () => {
         expect(catalog().map(entry => entry.item.url)).toEqual([
             "/",
+            "/ticket",
+            "/ticket/assignment",
             "/integration-client",
             "/activity-log",
             "/department",
+            "/ticket/target-default",
             "/me",
         ]);
     });

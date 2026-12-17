@@ -18,7 +18,7 @@ it("resets unsaved edits and submits only valid replacement hours", async () => 
     vi.mocked(service.save).mockResolvedValue({ ...initial, high_hours: 12 });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const store = createStore();
-    store.set(currentUserAtom, makeSession({ permissions: [PERMISSIONS.ticketing.roleItAdmin] }));
+    store.set(currentUserAtom, makeSession({ permissions: [PERMISSIONS.ticketing.targetDefaultManage] }));
     render(<Provider store={store}><QueryClientProvider client={client}><TargetDefaultPage /></QueryClientProvider></Provider>);
 
     const high = await screen.findByRole("spinbutton", { name: /Tinggi/ });

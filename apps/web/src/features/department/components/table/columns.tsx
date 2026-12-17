@@ -30,7 +30,7 @@ export function departmentColumns(onRename: (department: ResponseDepartmentDTO, 
             id: "actions",
             header: "Aksi",
             cell: ({ row: { original: department } }) => (
-                <Can perm={PERMISSIONS.ticketing.roleItAdmin}>
+                <Can perm={PERMISSIONS.ticketing.departmentManage}>
                     <Button type="button" size="sm" variant="outline"
                         aria-label={`Ubah Nama ${department.display_name ?? department.slug}`}
                         onClick={(event) => onRename(department, event.currentTarget)}>

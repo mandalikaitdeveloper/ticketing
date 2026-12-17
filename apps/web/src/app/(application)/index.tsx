@@ -1,24 +1,31 @@
 import { createFileRoute, Navigate } from "@tanstack/react-router";
 import { usePageTitle } from "@/components/providers/page-title";
-import { brand } from "@/lib/brand";
-import { ROLE_LABELS } from "@/features/me/me.labels";
-import { useMeRole } from "@/features/me/use.me";
+import { Skeleton } from "@/components/ui/skeleton";
+import { homeFor } from "@/features/auth/home-page";
+import { useMe } from "@/features/me/use.me";
 import { defaultAssignmentSearch } from "@/features/ticket/ticket.queries";
+import { brand } from "@/lib/brand";
 
 export const Route = createFileRoute("/(application)/")({
     component: Home,
 });
 
+/**
+ * Home resolver: the first matching key decides the home page (docs/modules/rbac/ui.md → Home page by keys).
+ * It reads the keys of the session, not the effective keys, so an `is_system` account without a ticket key
+ * sees the dashboard. It waits for `/me` and never redirects before the keys are known.
+ */
 function Home() {
-    const role = useMeRole();
-    if (role === "requester") return <Navigate to="/ticket" replace />;
-    if (role === "it_admin") return <Navigate to="/ticket/assignment" search={defaultAssignmentSearch} replace />;
+    const session = useMe().data;
+    if (!session) return <div role="status" aria-label="Memuat" aria-busy="true"><Skeleton className="h-24 w-full max-w-xl" /></div>;
+    const home = homeFor(session.permissions, session.is_system);
+    if (home.kind === "assignments") return <Navigate to="/ticket/assignment" search={defaultAssignmentSearch} replace />;
+    if (home.kind === "mine") return <Navigate to="/ticket" replace />;
     return <Dashboard />;
 }
 
 export function Dashboard() {
     usePageTitle("Dashboard");
-    const role = useMeRole();
     const today = new Date().toLocaleDateString("id-ID", {
         day: "numeric",
         month: "long",
@@ -37,7 +44,6 @@ export function Dashboard() {
                 <p className="text-sm text-muted-foreground">
                     Selamat datang di {brand.name} &middot; per {today}
                 </p>
-                {role && <p className="text-sm text-muted-foreground">Anda masuk sebagai {ROLE_LABELS[role]}</p>}
             </div>
         </div>
     );

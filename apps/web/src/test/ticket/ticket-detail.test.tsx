@@ -37,10 +37,13 @@ beforeEach(() => {
 });
 afterEach(() => { vi.resetAllMocks(); vi.unstubAllGlobals(); });
 
-function setup(admin = false) {
+const K = PERMISSIONS.ticketing;
+const adminKeys = [K.ticketReadAll, K.ticketAssign, K.ticketReject, K.ticketReclassify, K.ticketReplyAll];
+
+function setup(permissions: string[] = []) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const store = createStore();
-    if (admin) store.set(currentUserAtom, makeSession({ permissions: [PERMISSIONS.ticketing.roleItAdmin] }));
+    if (permissions.length) store.set(currentUserAtom, makeSession({ permissions }));
     render(<Provider store={store}><QueryClientProvider client={client}>
         <TicketDetailPage number={1087} page={1} onHistoryPageChange={vi.fn()} />
     </QueryClientProvider></Provider>);
@@ -48,14 +51,29 @@ function setup(admin = false) {
 }
 
 describe("ticket detail", () => {
-    it("shows administrative actions from the response and leaves the requester thread unqueried", async () => {
-        vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: ["assign", "reject", "edit"] }));
-        setup(true);
+    it("shows administrative actions from the response and the key that backs each one", async () => {
+        vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: ["assign", "reject", "change_type", "reply"] }));
+        setup(adminKeys);
         expect(await screen.findByRole("button", { name: "Tugaskan" })).toBeTruthy();
         expect(screen.getByRole("button", { name: "Tolak Tiket" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Ubah Jenis dan Kategori" })).toBeTruthy();
         expect(screen.getByRole("link", { name: "Penugasan Tiket" })).toBeTruthy();
         expect(screen.queryByRole("button", { name: "Ubah" })).toBeNull();
-        expect(replies.list).not.toHaveBeenCalled();
+    });
+
+    it("hides an action whose key the person lacks, even when the response lists it", async () => {
+        vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: ["assign", "reject", "change_type"] }));
+        setup([K.ticketReadAll, K.ticketAssign]);
+        expect(await screen.findByRole("button", { name: "Tugaskan" })).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "Tolak Tiket" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Ubah Jenis dan Kategori" })).toBeNull();
+    });
+
+    it("reads the reply thread of a person who holds ticket:read-all", async () => {
+        vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: ["reply"] }));
+        setup(adminKeys);
+        expect(await screen.findByRole("heading", { name: /Balasan/ })).toBeTruthy();
+        expect(replies.list).toHaveBeenCalled();
     });
 
     it("shows the assignee and history details to the requester", async () => {

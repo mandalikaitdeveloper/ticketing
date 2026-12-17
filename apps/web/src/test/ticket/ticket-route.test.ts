@@ -21,8 +21,15 @@ function setup(path: string, permissions: string[], is_system = false) {
     return createRouter({ routeTree, context: { store, queryClient }, history: createMemoryHistory({ initialEntries: [path] }) });
 }
 
+const K = PERMISSIONS.ticketing;
+
+/** `requirePermission` redirects to `/`; the loader of the guarded route never runs. */
+function expectRedirectedHome(router: ReturnType<typeof setup>) {
+    expect(router.state.location.pathname).toBe("/");
+}
+
 describe("S5 assignment routes", () => {
-    const admin = PERMISSIONS.ticketing.roleItAdmin;
+    const admin = K.ticketReadAll;
 
     it("sends the assigned queue filters to the loader", async () => {
         const query = { view: "assigned", priority: "high", page: 2, take: 20 } as const;
@@ -33,14 +40,23 @@ describe("S5 assignment routes", () => {
         expect(service.assignments).toHaveBeenCalledExactlyOnceWith(query);
     });
 
-    it.each(["/ticket/assignment", "/ticket/target-default"])("rejects a requester at %s before fetching data", async (path) => {
-        const router = setup(path, [PERMISSIONS.ticketing.roleRequester]);
+    it.each([
+        ["/ticket/assignment", [K.ticketReadOwn, K.ticketCreate, K.targetDefaultRead]],
+        ["/ticket/target-default", [K.ticketReadOwn, K.ticketReadAll, K.targetDefaultManage]],
+    ])("redirects a person without the key of %s before fetching data", async (path, permissions) => {
+        const router = setup(path, permissions);
         await router.load();
-        expect(router.state.matches.at(-1)?.error).toMatchObject({ status: 403 });
+        expectRedirectedHome(router);
         expect(service.assignments).not.toHaveBeenCalled();
     });
 
-    it("allows the system admin to read the shared detail route", async () => {
+    it("lets target-default:read open the target default route", async () => {
+        const router = setup("/ticket/target-default", [K.targetDefaultRead]);
+        await router.load();
+        expect(router.state.location.pathname).toBe("/ticket/target-default");
+    });
+
+    it("allows the system account to read the shared detail route", async () => {
         vi.mocked(service.detail).mockResolvedValue(makeTicket());
         const router = setup("/ticket/1087", [], true);
         await router.load();
@@ -51,25 +67,37 @@ describe("S5 assignment routes", () => {
 });
 
 describe("S2 ticket routes", () => {
-    it.each(["/ticket", "/ticket/new", "/ticket/1087"])("blocks non-requesters before calling the API at %s", async (path) => {
-        const router = setup(path, [PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff]);
+    it.each([
+        ["/ticket", [K.ticketCreate, K.ticketReadAssigned, K.ticketWork]],
+        ["/ticket/new", [K.ticketReadOwn, K.ticketReadAll]],
+        ["/ticket/1087", [K.ticketCreate, K.ticketWork, K.ticketReplyOwn]],
+    ])("redirects a person without the key of %s before calling the API", async (path, permissions) => {
+        const router = setup(path, permissions);
         await router.load();
-        expect(router.state.matches.at(-1)?.error).toMatchObject({ status: 403 });
+        expectRedirectedHome(router);
         expect(service.list).not.toHaveBeenCalled();
         expect(service.detail).not.toHaveBeenCalled();
+    });
+
+    it.each([K.ticketReadOwn, K.ticketReadAssigned, K.ticketReadAll])("opens the detail route with the read key %s", async (key) => {
+        vi.mocked(service.detail).mockResolvedValue(makeTicket());
+        const router = setup("/ticket/1087", [key]);
+        await router.load();
+        expect(router.state.matches.at(-1)?.status).toBe("success");
+        expect(service.detail).toHaveBeenCalledExactlyOnceWith(1087);
     });
 
     it("passes the validated query to the list loader", async () => {
         const query = { search: "TKT-1087", status: "new" as const, page: 2, take: 20 };
         vi.mocked(service.list).mockResolvedValue({ items: [], total: 0, page: 2, take: 20, query });
-        const router = setup("/ticket?search=TKT-1087&status=new&page=2&take=20", [PERMISSIONS.ticketing.roleRequester]);
+        const router = setup("/ticket?search=TKT-1087&status=new&page=2&take=20", [K.ticketReadOwn]);
         await router.load();
         expect(service.list).toHaveBeenCalledExactlyOnceWith(query);
         expect(router.state.matches.at(-1)?.status).toBe("success");
     });
 
     it("keeps the create route distinct from the numeric detail route", async () => {
-        const permissions = [PERMISSIONS.ticketing.roleRequester];
+        const permissions = [K.ticketCreate, K.ticketReadOwn];
         const create = setup("/ticket/new", permissions);
         await create.load();
         expect(create.state.matches.at(-1)?.routeId).toBe("/(application)/ticket/new");

@@ -11,15 +11,15 @@ describe("department route guard", () => {
         expect(() => requireDepartmentPermission(createStore())).not.toThrow();
     });
 
-    it.each([makeSession(), makeSession({ permissions: [PERMISSIONS.ticketing.roleRequester] }),
-        makeSession({ permissions: [PERMISSIONS.ticketing.roleItStaff] })])("redirects users without the IT Admin grant", (session) => {
+    it.each([makeSession(), makeSession({ permissions: [PERMISSIONS.ticketing.ticketReadOwn] }),
+        makeSession({ permissions: [PERMISSIONS.ticketing.departmentManage] })])("redirects users without department:read", (session) => {
         const store = createStore();
         store.set(currentUserAtom, session);
         expect(() => requireDepartmentPermission(store)).toThrow();
     });
 
-    it.each([makeSession({ permissions: [PERMISSIONS.ticketing.roleItAdmin] }),
-        makeSession({ is_system: true })])("allows IT Admin and system accounts", (session) => {
+    it.each([makeSession({ permissions: [PERMISSIONS.ticketing.departmentRead] }),
+        makeSession({ is_system: true })])("allows department:read and system accounts", (session) => {
         const store = createStore();
         store.set(currentUserAtom, session);
         expect(() => requireDepartmentPermission(store)).not.toThrow();

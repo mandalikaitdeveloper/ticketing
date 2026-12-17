@@ -15,7 +15,7 @@ vi.mock("@/lib/api", () => ({ apiFetch: mocks.apiFetch }));
 vi.mock("@/lib/brand", () => ({ brand: { name: "Ticketing" } }));
 vi.mock("@/features/auth/use.permissions", () => ({ usePermissions: mocks.usePermissions }));
 
-function renderDashboard(session = makeSession({ role: "requester" })) {
+function renderDashboard(session = makeSession({ permissions: ["ticketing:holiday:read"] })) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
     client.setQueryData(meQueries.session().queryKey, session);
     render(
@@ -55,15 +55,8 @@ describe("dashboard greeting (plan AC10)", () => {
         expect(client.isFetching()).toBe(0);
     });
 
-    it.each([
-        ["requester", "Pemohon"], ["it_staff", "Staf IT"], ["it_admin", "Admin IT"],
-    ] as const)("shows the %s role from the session", (role, label) => {
-        renderDashboard(makeSession({ role }));
-        expect(screen.getByText(`Anda masuk sebagai ${label}`)).toBeTruthy();
-    });
-
-    it("shows Admin IT for a system account without a role key", () => {
+    it("shows no role line: Ticketing has no role (BR1)", () => {
         renderDashboard(makeSession({ is_system: true }));
-        expect(screen.getByText("Anda masuk sebagai Admin IT")).toBeTruthy();
+        expect(screen.queryByText(/Anda masuk sebagai/)).toBeNull();
     });
 });

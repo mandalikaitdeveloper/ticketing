@@ -41,8 +41,8 @@ describe("sidebar navigation", () => {
         expect(current.map((link) => link.getAttribute("href"))).toEqual(["/activity-log"]);
     });
 
-    it("shows the Pengaturan destination to IT Admin", () => {
-        state.permissions = [PERMISSIONS.ticketing.roleItAdmin];
+    it("shows the Pengaturan destination for department:read", () => {
+        state.permissions = [PERMISSIONS.ticketing.departmentRead];
         render(<SidebarNav />);
         expect(linkNames()).toEqual(["Dashboard", "Departemen"]);
         expect(screen.getByText("Pengaturan")).toBeTruthy();

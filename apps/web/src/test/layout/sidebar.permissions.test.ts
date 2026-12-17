@@ -9,11 +9,10 @@ import {
 } from "@/components/layout/sidebar.config";
 import { PERMISSIONS, getAllPermissionKeys } from "@/shared/permissions";
 
-/** Any-of semantics, like `usePermissions().hasAny`; `isSuperAdmin` stands for "holds every key" in these fixtures. */
-function canFrom(perms: string[], isSuperAdmin = false): PermPredicate {
+/** Any-of semantics, like `usePermissions().hasAny`. */
+function canFrom(perms: string[]): PermPredicate {
     const set = new Set(perms);
     return (perm) => {
-        if (isSuperAdmin) return true;
         const keys = Array.isArray(perm) ? perm : [perm];
         return keys.some((k) => set.has(k));
     };
@@ -48,31 +47,38 @@ describe("sidebar tree", () => {
         expect(SIDEBAR_GROUPS.some((group) => group.label === "Data master")).toBe(false);
     });
 
-    it("hides the requester destination when the role has not loaded", () => {
+    it("shows every destination to a person who holds every key", () => {
         const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom(getAllPermissionKeys()));
-        expect(titlesOf(groups)).toEqual(ALL_TITLES);
-        expect(groups.flatMap((group) => group.items).map((item) => item.url)).toEqual(ALL_URLS);
+        expect(titlesOf(groups)).toEqual(["Dashboard", "Tiket Saya", "Penugasan Tiket", ...ALL_TITLES.slice(1), "Target Bawaan"]);
     });
 
-    it("keeps the requester destination hidden from a system account without a requester role", () => {
-        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([], true)))).toEqual(ALL_TITLES);
+    it("shows Tiket Saya for ticket:read-own only", () => {
+        const can = canFrom([PERMISSIONS.ticketing.ticketReadOwn]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dashboard", "Tiket Saya"]);
     });
 
-    it("shows Tiket Saya only when the role and grant both match", () => {
-        const can = canFrom([PERMISSIONS.ticketing.roleRequester]);
-        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can, "requester"))).toEqual(["Dashboard", "Tiket Saya"]);
-        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can, "it_staff"))).toEqual(["Dashboard"]);
-        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([]), "requester"))).toEqual(["Dashboard"]);
+    it("shows Penugasan Tiket for ticket:read-all only", () => {
+        const can = canFrom([PERMISSIONS.ticketing.ticketReadAll]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dashboard", "Penugasan Tiket"]);
     });
 
-    it.each([PERMISSIONS.ticketing.roleRequester, PERMISSIONS.ticketing.roleItStaff])("hides Pengaturan for %s", (permission) => {
+    it.each([
+        PERMISSIONS.ticketing.ticketCreate, PERMISSIONS.ticketing.ticketReadAssigned, PERMISSIONS.ticketing.ticketWork,
+    ])("hides every ticket and settings destination for %s", (permission) => {
         expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([permission])))).toEqual(["Dashboard"]);
     });
 
-    it("shows the assignment and target destinations to IT Admin", () => {
-        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.roleItAdmin]), "it_admin");
-        expect(titlesOf(groups)).toEqual(["Dashboard", "Penugasan Tiket", "Departemen", "Target Bawaan"]);
-        expect(labelsOf(groups)).toEqual([undefined, "Pengaturan"]);
+    it("shows Departemen for department:read and Target Bawaan for target-default:read", () => {
+        const department = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.departmentRead]));
+        expect(titlesOf(department)).toEqual(["Dashboard", "Departemen"]);
+        const target = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.targetDefaultRead]));
+        expect(titlesOf(target)).toEqual(["Dashboard", "Target Bawaan"]);
+        expect(labelsOf(target)).toEqual([undefined, "Pengaturan"]);
+    });
+
+    it("does not show Departemen for department:manage alone", () => {
+        const can = canFrom([PERMISSIONS.ticketing.departmentManage]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dashboard"]);
     });
 
     it("shows only Dashboard for a user with no permissions and hides the empty groups", () => {
