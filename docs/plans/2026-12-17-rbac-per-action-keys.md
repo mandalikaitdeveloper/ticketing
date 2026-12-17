@@ -95,8 +95,8 @@ T7 and T11 touch the old migration tests under `apps/api/src/test/migration/`; o
 - Plan approved: user, 2026-12-17 (start bundle in the tab of this track). Code tasks wait for the merge of wave 1.
 - Plan stop and start bundle: approved by the user 2026-12-17 (blanket instruction via the orchestrator), mode 1. This PR holds docs only; the code tasks are the next feature.
 - Execution mode: 1 (Full execution; user, 2026-12-17)
-- Transport: `PENDING` (`inline` | `cli` | `orca`; the orchestrator of the code wave decides)
-- Orchestrator: `PENDING`
+- Transport: `orca` (orchestrator decision, 2026-12-17)
+- Orchestrator: claude:claude-opus-5-5, the main Ticketing session of Mikael (coordinates, merges, writes the migration SQL and the ledger)
 - Doc author: claude:claude-sonnet-5-5 (Mikael)
 - Doc reviewer: codex:gpt-6-luna, effort medium, read-only (roster of wave 1, 2026-12-17)
 - Main executor (contract): claude:claude-sonnet-5-5 (user, 2026-12-17)
@@ -106,12 +106,13 @@ T7 and T11 touch the old migration tests under `apps/api/src/test/migration/`; o
 - Finish: push + draft PR, `gh pr ready`, poll `ci-ok`; the orchestrator merges (wave 1 rule)
 - GitHub tracking: no (user, 2026-12-17)
 - Team mode: team (`origin/main`)
-- Positions: SA=Mikael; ARC=Mikael; BE=Mikael; FE=Mikael; QA=Ragel
+- Positions: SA=Mikael; ARC=Mikael; BE=Mikael; FE=Mikael; QA=Mikael (`team:whoami` lists Mikael as a QA holder; user, 2026-12-17: Mikael signs off QA. Mikael built the tracks, so the QA final review goes to the agent reviewer, `docs/team.md` → Review rules 4)
 - QA report: `docs/qa/<YYYY-MM-DD>-rbac-per-action-keys.md` (black box AC1 to AC23, white box BR1 to BR18)
 - Contract SHA: `PENDING`
 - Fork SHA (track worktrees start here): `PENDING`
-- Base commit: `PENDING` (`main` after wave 1; the plan was written at `a781edf`)
-- Environment per track (development database, test database, `REDIS_DB` index, API port, Vite port): `PENDING` (named by the orchestrator at execution; never `ticketing` or `ticketing_test`)
+- Base commit: `5b46f76` (`main` after wave 1 and its QA reports; the plan was written at `a781edf`)
+- Environment per track (development database, test database, `REDIS_DB` dev/test on port 6390, command scope): contract = `ticketing_rbac_contract_be`, `ticketing_rbac_contract_be_test`, 2/3, `packages/shared` tests and `test:migration`; be = `ticketing_rbac_be`, `ticketing_rbac_be_test`, 8/9, API tests; fe = no database and no Redis index, Vitest only. No API or Vite dev server runs
+- Open FE branches (L181 check, 2026-12-17): Kujangga's draft PRs #89, #103, #104, #107 read `roles.ts`, `user.role`, and `requireRole`. User decision 2026-12-17: RBAC merges first; those branches rebase onto the per-action keys after it. The orchestrator hands Kujangga a migration note
 
 ## Ledger
 
