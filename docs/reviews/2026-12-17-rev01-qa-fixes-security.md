@@ -37,6 +37,8 @@ Scope added: `src/test/middleware/origin.production.test.ts`, `src/test/ticket/c
 
 `bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` printed: `security-quality: PASS (8 changed files, 1 security scope(s))` (base 15f8245, head `93a572c`, source and evidence committed before the scan, L158). The scan reads the whole diff `base..head`. Its 8 files are 5 under `apps/api/src/` (`ticket.service.ts`, `notification.service.ts`, three test files) plus 3 docs files (the plan mini, the edited plan of `rev01-gaps-c5-c10`, this record). The docs files hold no code, so the security scope is the 5 API files.
 
+Continuation scan: head `44e651b`, same command, printed `security-quality: PASS (15 changed files, 1 security scope(s))`. The 15 files are the 8 above plus the code review records, the tests of the continuation, `.env.example`, and the auth README.
+
 ### Coverage (owasp.md)
 - Idempotency: n/a: no create or post endpoint changed.
 - Race conditions: found none. The read after the write runs in the same transaction that holds the ticket row lock (`lockTicketForAdmin`).
