@@ -3,7 +3,7 @@
 Date: 2026-12-18 · Branch: `bugfix/dashboard-entry-d4` · Plan: [2026-12-18-dashboard-entry-d4](../plans/2026-12-18-dashboard-entry-d4.md)
 Modules: [rbac](../modules/rbac/README.md), [navigation](../modules/navigation.md)
 Head commit: `8bdcb7a` · Team mode: team · QA holder: Mikael (holds SA, ARC, BE, FE, QA)
-Result: PENDING (user black box sign-off) · Sign-off: pending
+Result: PASS (automated BB and WB rows; no manual browser run) · Sign-off: pending
 
 ## Environment
 
@@ -13,7 +13,7 @@ Result: PENDING (user black box sign-off) · Sign-off: pending
 
 ## Black box
 
-Cases from rbac AC24, run through the hook `useNavigation` and the component `SidebarNav`.
+Cases from rbac AC24, run as automated tests through the hook `useNavigation` and the component `SidebarNav`. This is not a manual run in the web app.
 
 | ID | AC | Type | Steps | Expected | Actual | Result | Evidence |
 |---|---|---|---|---|---|---|---|
@@ -58,5 +58,6 @@ Gates run in this session: `bun run --cwd apps/web gate` exit 0; `test:logic` ex
 - [x] Every BB and WB row is PASS (test titles checked against the test files after QA review round 1).
 - [x] No high or medium finding is open.
 - [x] No password, token, cookie, or reset link appears in the evidence.
+- [ ] Manual black box run in the web app: not done. The BB rows are automated component and hook tests (Vitest). The user chose no browser run for this change.
 
-QA sign-off: pending. Black box sign-off (team mode): pending, the user signs.
+QA sign-off: pending (the QA holder signs; the user decides at the end stop).
