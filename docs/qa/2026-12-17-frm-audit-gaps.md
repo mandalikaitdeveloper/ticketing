@@ -3,7 +3,7 @@
 Date: 2026-12-17 · Branch: `bugfix/frm-audit-gaps` (merged, PR #130) · Plan: [2026-12-17-frm-audit-gaps](../plans/2026-12-17-frm-audit-gaps.md)
 Modules: [ticket/automation](../modules/ticket/automation/README.md), [ticket/reply](../modules/ticket/reply/README.md), [auth](../modules/auth/README.md), [it-calendar](../modules/it-calendar/README.md)
 Head commit: `5798b1f` (merge of PR #130 into `main`; PR head `71c8369`) · Team mode: team · QA holder: Ragel Listiyono
-Result: FAIL (DRAFT, one medium finding open: Q1) · Sign-off: pending
+Result: PASS after the re-test of 2026-12-17 (QA holder Mikael; see "Re-test"). The first run (Ragel Listiyono) was FAIL with one medium finding, Q1, now fixed. · Sign-off: pending (Mikael Aditya N)
 
 > DRAFT. The QA holder has not signed this report. PR #130 was merged before this report existed (Q6).
 
@@ -146,12 +146,12 @@ CODE review (another model family): `codex:gpt-6-luna`, round 2, verdict APPROVE
 
 | ID | Severity | Found in | Description | Owner position | Status |
 |---|---|---|---|---|---|
-| Q1 | medium | BB36, WB15 | With `LOG_LEVEL` `http` or more verbose, the request log still holds `code`, `state`, and `session_state` of the SSO callback in clear text. `apps/api/src/app.ts:74` (`honoLogger`) writes `<-- GET /api/auth/sso/callback?code=…` and the `-->` line. `requestLogger` redacts only its own line. With the default `LOG_LEVEL=info` no line holds the values (BB35). BR10 says "never"; the Rev.01 record says C3 is fixed. | BE | open |
-| Q2 | low | BB30, WB13 | A valid file whose name is longer than 255 characters is refused with "bukan PDF, JPG, PNG, atau TXT". BR17 says the name is cut to 255. The cut removes the extension before the check (`document-file.ts:62`, `:79`). Only a crafted request can send such a name. `docs/modules/ticket/reply/data.md:123` ("An empty result becomes `lampiran` …") also no longer matches the upload path. | BE (code), SA (BR17 or AC67 text) | open |
-| Q3 | low | BB37 | `REDACTED_QUERY_KEYS` matches the exact lower-case key (`request.logger.ts:16`, `:19`). `CODE`, `State`, and `SESSION_STATE` stay in clear text. A conforming provider never sends these names. | BE | open |
-| Q4 | low | WB3, WB5 | AC36 has no route case under the test clock for `priority-counts`, `category-counts`, `workload`, and `first-response`. A return to `new Date()` in those four handlers passes the suite. | BE | open |
-| Q5 | low | White box read | Ticket services outside the diff still read the real clock: `ticket/reply/reply.service.ts:97`, `:135` (`deleted_at`); `ticket/notification/notification.service.ts:143`, `:155` (`seen_at`, `read_at`); `ticket/notification/jobs/notification-retention.service.ts:16`; `ticket/attachment-cleanup/attachment-cleanup.service.ts:89`. BR22 says "every now that a ticket service or a ticket job writes or compares". Not in the scope of C1. The module docs or ADR 0021 must name them as exceptions, or a later branch must change them. | ARC | open |
-| Q6 | low (process) | Plan ledger, PR #130 | PR #130 was merged on 2026-12-17 11:48 WIB with no QA report and no T13 ledger row. `branch-finish` §1 and `docs/qa/README.md` require a PASS report before the end stop in team mode on Standard. Needs a lesson (`lessons-learned`). | ARC | open |
+| Q1 | medium | BB36, WB15 | With `LOG_LEVEL` `http` or more verbose, the request log still holds `code`, `state`, and `session_state` of the SSO callback in clear text. `apps/api/src/app.ts:74` (`honoLogger`) writes `<-- GET /api/auth/sso/callback?code=…` and the `-->` line. `requestLogger` redacts only its own line. With the default `LOG_LEVEL=info` no line holds the values (BB35). BR10 says "never"; the Rev.01 record says C3 is fixed. | BE | fixed in `65470c4` and `7ffa002` (PR #136); re-tested 2026-12-17: BB36, WB15 PASS |
+| Q2 | low | BB30, WB13 | A valid file whose name is longer than 255 characters is refused with "bukan PDF, JPG, PNG, atau TXT". BR17 says the name is cut to 255. The cut removes the extension before the check (`document-file.ts:62`, `:79`). Only a crafted request can send such a name. `docs/modules/ticket/reply/data.md:123` ("An empty result becomes `lampiran` …") also no longer matches the upload path. | BE (code), SA (BR17 or AC67 text) | fixed in `ed2b961` and `bb5784e` (PR #136); re-tested 2026-12-17: BB30, WB13 PASS |
+| Q3 | low | BB37 | `REDACTED_QUERY_KEYS` matches the exact lower-case key (`request.logger.ts:16`, `:19`). `CODE`, `State`, and `SESSION_STATE` stay in clear text. A conforming provider never sends these names. | BE | fixed in `65470c4` (PR #136); re-tested 2026-12-17: BB37 PASS |
+| Q4 | low | WB3, WB5 | AC36 has no route case under the test clock for `priority-counts`, `category-counts`, `workload`, and `first-response`. A return to `new Date()` in those four handlers passes the suite. | BE | fixed in `deb306a` (PR #140); checked 2026-12-17 (see "Re-test") |
+| Q5 | low | White box read | Ticket services outside the diff still read the real clock: `ticket/reply/reply.service.ts:97`, `:135` (`deleted_at`); `ticket/notification/notification.service.ts:143`, `:155` (`seen_at`, `read_at`); `ticket/notification/jobs/notification-retention.service.ts:16`; `ticket/attachment-cleanup/attachment-cleanup.service.ts:89`. BR22 says "every now that a ticket service or a ticket job writes or compares". Not in the scope of C1. The module docs or ADR 0021 must name them as exceptions, or a later branch must change them. | ARC | fixed in `64089fb` (PR #140: ADR 0021 → Exceptions); checked 2026-12-17 (see "Re-test") |
+| Q6 | low (process) | Plan ledger, PR #130 | PR #130 was merged on 2026-12-17 11:48 WIB with no QA report and no T13 ledger row. `branch-finish` §1 and `docs/qa/README.md` require a PASS report before the end stop in team mode on Standard. Needs a lesson (`lessons-learned`). | ARC | fixed in `912d40f` (lesson L182); checked 2026-12-17 (see "Re-test") |
 
 A FAIL goes back to the owner position (`docs/team.md` → Hand-offs). QA changes no code. The fix of Q1 needs a new `bugfix/` branch, because `bugfix/frm-audit-gaps` is merged.
 
@@ -176,3 +176,64 @@ Proposed plan ledger row (not added; the plan is merged):
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
 QA sign-off: pending (Ragel Listiyono). Not signed while Q1 is open.
+
+## Re-test 2026-12-17 (QA holder Mikael)
+
+Mikael Aditya N holds `QA` now (`docs/team.md`). The rows above are the first run of Ragel Listiyono and stay as they were. This section re-runs the failed and noted rows on the head of `main` and gives the status of the other findings.
+
+Head commit: `15f8245` (`main` after PR #143). Fix branches: `bugfix/sso-callback-log-redaction` (PR #136, Q1, Q2, Q3), `bugfix/ticket-history-clock-uploader` (PR #140, Q4, Q5), lesson L182 (Q6).
+
+### Re-test environment
+
+- Server A: `127.0.0.1:4110`, `NODE_ENV=test`, `DEPLOYMENT_STAGE=test`, `TEST_CLOCK_AT=2028-01-21T05:00:00Z`, `LOG_LEVEL=http`. Server D: `127.0.0.1:4111`, `NODE_ENV=development`, `LOG_LEVEL=http`. One start at a time on 4111. Both stopped after the run.
+- `NODE_ENV` has no default since PR #133 (auth BR11). The first run started a server without it, so a re-run needs an explicit value. The `test` format prints the log message only. The `development` format also prints the metadata of `requestLogger`, so D covers the metadata line and A covers the `honoLogger` lines.
+- Database `ticketing_qa_followups`, `REDIS_DB` 8, Redis port 6390; storage stand-in on `127.0.0.1:9110`. The rate limiter is off in `NODE_ENV=test` (`rate.limit.ts:119`).
+- Every request carried markers (`QMK…`) in place of real values. The search counted the marker text in the whole server log, both lines of Hono and the metadata of `requestLogger`.
+
+### Re-run cases
+
+| ID | AC | Type | Steps | Expected | Actual | Result | Evidence |
+|---|---|---|---|---|---|---|---|
+| BB30 | BR17 | boundary | A reply with a PDF named by 255, 256, and 300 characters ending in `.pdf` (and `.PDF`); 300 characters of `é`; 200 emoji plus `.png`; 300 characters plus `.jpeg` (JPEG bytes). Read the stored name | The name is cut to 255 code points and keeps its extension; the file is stored | 201 for all. Stored length 255 for the 256-, 300-, and `é` names; each ends in its extension (`.pdf`, `.PDF`, `é.pdf`, `.jpeg`); the emoji name (204 points) is whole, no broken character | PASS | database read (lengths only) |
+| BB30b | BR17, AC67 | negative | 300 characters with no dot; with the tail `.verylongext1` (more than 10); with `.txt` on PDF bytes | 422, nothing stored | 422 `File ke-1 bukan PDF, JPG, PNG, atau TXT` ×3; 0 rows stored | PASS | response excerpt |
+| BB36 | AC6, BR10 | negative | Callback with markers in `code`, `state`, `session_state` plus the burst of 40 and the 3,000-character `code`; search the **whole** log at `LOG_LEVEL=http` on A and on D | No marker in any line | A: 4 lines hold a marker, all from a key outside BR10 (see BB37 and the note below). D: 6 lines, the same two keys. **0 lines hold the value of `code`, `state`, or `session_state`**. The `<--` and `-->` lines show `code=[REDACTED]&state=[REDACTED]&session_state=[REDACTED]` | PASS | log search |
+| BB37 | AC6 | boundary | `?CODE=…&State=…&SESSION_STATE=…` | Redacted, whatever the case | `<-- GET …/callback?CODE=[REDACTED]&State=[REDACTED]&SESSION_STATE=[REDACTED]`; metadata `"CODE": "[REDACTED]"`, `"State": "[REDACTED]"` | PASS | log excerpt |
+| BB37b | AC6 | boundary | The Q1 key forms below | No marker | 0 marker lines (table below) | PASS | log search |
+| WB13 | BR13, BR17 | – | `apps/api/src/lib/document-file.ts:61`, `:71-78` (`cutKeepingExtension`): cuts the text before the last dot by code point and keeps a tail of up to 10 characters | The name is cut to 255 and keeps the extension | `lib/document-file.test.ts:128-160` → `describe("checkDocumentFile: a name longer than 255 characters (BR17, Q2)")`: `test.each([255, 256, 300, 5000])` accepts and keeps `.pdf`; "keeps the extension in its own case, and .jpeg for JPEG"; "cuts by code point: an emoji at the cut is never split"; "still refuses a long name with a wrong extension or none" | PASS | `reply.post.service.test.ts` has the route-level case |
+| WB15 | BR10, AC6 | – | `apps/api/src/app.ts:74` → `honoLogger((str) => logger.http(redactQueryInLine(str)))`; `request.logger.ts:53-59` | Every Hono line goes through the redaction | `app/log-redaction.test.ts:23` (both lines; the spies read the message and the metadata of every level), `:34` (other values stay readable), `:42` (the 400 case), `:49-92` (case, percent-encoded key, semicolon, brackets, repeated key) | PASS | The test reads the whole app, not `requestLogger` alone |
+
+Q1 key forms (BB36, BB37b). Each form went to `GET /api/auth/sso/callback`. A value is a marker. "Lines" are the lines of the whole log of server D that hold the marker, `<--` and `-->` lines and metadata. The first forms also ran on A with the same result.
+
+| Form | Example shape | Lines |
+|---|---|---|
+| Plain | `?code=M&state=M&session_state=M&iss=https://erp.example` | 0; `iss` stays readable |
+| Upper and mixed case | `?CODE=M&State=M&SESSION_STATE=M` | 0 |
+| Semicolon after another key | `?x=1;code=M` and `?x=1;state=M;session_state=M` | 0; the metadata shows `"x": "1;code=[REDACTED]"` |
+| Semicolon first | `?code=M;state=M` | 0 |
+| Bracket key | `?code[]=M&state[0]=M&session_state[a]=M`, `?code[a][b]=M` | 0; the metadata keeps the key `code[]` with `[REDACTED]` |
+| Encoded bracket | `?code%5B%5D=M&state%5b0%5d=M&session_state%5B%5D=M` | 0 |
+| Percent-encoded key | `?%63ode=M&st%61te=M`, `?session%5Fstate=M`, `?%43ODE=M` | 0 |
+| Repeated key | `?code=M&code=M` | 0 |
+| Mixed separators | `?x=1;code=M&y=2;state=M;z=3&session_state=M` | 0 |
+| After another value | `?iss=https://erp.example;code=M` | 0 |
+| Empty value, no `=`, space in a bracket | `?code&state=&session_state=M`, `?code[a b]=M` | 0 |
+| Long value | `code` of 3,000 characters (400) | 0 |
+| Other path | `/api/app/tickets/counters?code=M&state=M` (401) | 0 |
+
+Note (BB36, BB37): two keys outside BR10 stay readable by design. `?code+x=M` is the key `code x`, not `code`. `?error_description=M` is provider text, and BR10 names three keys only. The `state` value in the same request is redacted. QA records both and opens no finding.
+
+### Status of the other findings
+
+| Finding | Check on `15f8245` | Result |
+|---|---|---|
+| Q4 (AC36, four handlers) | `ticket/clock-default.offset.test.ts:326-370` names the four handlers (`priority-counts`, `category-counts`, `workload`, `first-response`); a return to `new Date()` fails on `generated_at`. Live on A: all five cards (and `status-counts`) answered `generated_at` `2028-01-21T05:08:55Z`, the test time | PASS |
+| Q5 (real-clock sites) | `docs/architecture/0021-ticket-waiting-automation.md` → "Exceptions: the ticket sites that keep the real clock" lists six sites with a reason each. The code comments point there (`reply.service.ts:97`, `:136`, `:174`; `notification.service.ts:143`, `:156`; `attachment-cleanup.service.ts:89`). Live on A: `deleted_at` of a deleted reply holds the real time while its history row holds the test time, as the ADR says | PASS |
+| Q6 (process) | `docs/lessons/L182-standard-merge-needs-qa-pass.md` (active) and `POLICY.md` → Manual merge rule item 4. The guard is text only ("No script check yet", L182). PR #133 was merged with a user override noted in its PR comment; its QA report is `docs/qa/2026-12-17-rev01-followups.md` | PASS (process) |
+
+### Re-test result
+
+Result: PASS. BB30, BB36, BB37, WB13, and WB15 pass. Q1 to Q3 are fixed. Q4 and Q5 are fixed. Q6 has its lesson. No high or medium finding is open in this report. The new report `2026-12-17-rev01-followups.md` has its own finding (Q1 there, medium).
+
+Counts on `15f8245`: `bun run --cwd apps/api test` `2568 pass, 31 skip, 0 fail` (2599 tests, 152 files); `bun run --cwd apps/api gate` exit 0 (conventions `0 error, 0 warn`, arch 15 pass, `tsc` clean); `test:migration` `165 pass, 0 fail`.
+
+Sign-off after the re-test: pending (Mikael Aditya N). The user signs. The boxes above stay unticked.
