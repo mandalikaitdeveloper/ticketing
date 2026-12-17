@@ -29,15 +29,15 @@ const typeText = (name: RegExp, value: string) => fireEvent.change(screen.getByR
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const cases = [
-    { name: "request info", label: /Pertanyaan/, submit: "Kirim Pertanyaan", busy: "Mengirim...", fn: service.requestInfo,
+    { name: "request info", label: /Pertanyaan/, word: "Pertanyaan", submit: "Kirim Pertanyaan", busy: "Mengirim...", fn: service.requestInfo,
         render: (h: { onClose: () => void; onMissing: () => void }) => <RequestInfoDialog ticket={ticket} {...h} /> },
-    { name: "resolve", label: /Solusi/, submit: "Tandai Selesai", busy: "Menyimpan...", fn: service.resolve,
+    { name: "resolve", label: /Solusi/, word: "Solusi", submit: "Tandai Selesai", busy: "Menyimpan...", fn: service.resolve,
         render: (h: { onClose: () => void; onMissing: () => void }) => <ResolveDialog ticket={ticket} {...h} /> },
-    { name: "still broken", label: /Penjelasan/, submit: "Kirim", busy: "Mengirim...", fn: service.reopen,
+    { name: "still broken", label: /Penjelasan/, word: "Penjelasan", submit: "Kirim", busy: "Mengirim...", fn: service.reopen,
         render: (h: { onClose: () => void; onMissing: () => void }) => <StillBrokenDialog ticket={ticket} {...h} /> },
 ] as const;
 
-describe.each(cases)("$name dialog", ({ label, submit, busy, fn, render: element }) => {
+describe.each(cases)("$name dialog", ({ label, word, submit, busy, fn, render: element }) => {
     it("sends the body, the version, one key, and no file, then closes (AC16, AC19, AC21)", async () => {
         vi.mocked(fn).mockResolvedValueOnce(okResult);
         const { onClose } = setup(element);
@@ -66,7 +66,19 @@ describe.each(cases)("$name dialog", ({ label, submit, busy, fn, render: element
         const { onClose } = setup(element);
         typeText(label, "   ");
         fireEvent.click(screen.getByRole("button", { name: submit }));
-        expect(await screen.findByText("Isi balasan wajib diisi")).toBeTruthy();
+        expect(await screen.findByText(`${word} wajib diisi`)).toBeTruthy();
+        expect(screen.queryByText(/Isi balasan/)).toBeNull();
+        expect(fn).not.toHaveBeenCalled();
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    // QA r4: the Minta Info dialog showed the reply label ("Isi balasan ...") under the field Pertanyaan.
+    it("names its own field in the control character message, never the reply label", async () => {
+        const { onClose } = setup(element);
+        typeText(label, "a\u0001b");
+        fireEvent.click(screen.getByRole("button", { name: submit }));
+        expect(await screen.findByText(new RegExp(`^${word} tidak boleh memuat karakter kontrol`))).toBeTruthy();
+        expect(screen.queryByText(/Isi balasan/)).toBeNull();
         expect(fn).not.toHaveBeenCalled();
         expect(onClose).not.toHaveBeenCalled();
     });
