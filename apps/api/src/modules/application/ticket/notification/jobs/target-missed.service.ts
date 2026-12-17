@@ -8,7 +8,10 @@ import { holdsKeySql } from "../../../../../lib/persons-holding.js";
  * Write `target_missed` for every active ticket that is late: `target_at < now`, and a target equal to `now` is not late (BR26, ADR 0020
  * decision 3, `isTicketLate`; flow.md → Target job). One set-based statement (D04, D09):
  * the assignee first, then every IT Admin that is not the assignee (BR3, BR4), one row for each person. The IT Admins are fixed
- * at the first run of a target: when any row of that target exists, a later run adds only the assignee (BR5, BR8, D1). The unique key
+ * at the first run of a target: when any row of that target exists, a later run adds only the assignee (BR5, BR8, D1). The guard
+ * reads the rows of the statement snapshot, so it relies on the Redis lock of the worker: two runs at the same moment (a direct
+ * call, or a lock that expired) could both write the set of their moment. The retention job can delete the rows of a target
+ * that is still late; the next run then writes the current set again (flow.md → Target job). The unique key
  * `(recipient_id, dedupe_key)` with `ON CONFLICT DO NOTHING` makes a second run, a retry, and a parallel run write nothing new
  * (BR7, J03). `waiting_requester` is not selected: the target stops while the ticket waits (AC17).
  *
