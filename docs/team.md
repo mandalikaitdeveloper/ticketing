@@ -20,7 +20,7 @@ the plans already written.
 
 | Code | Position | Holder | Git email | GitHub login |
 |---|---|---|---|---|
-| `SA` | System Analyst | Mikael, Kujangga | mikaeladityan.99@gmail.com, kujanggumelar@gmail.com, 77563399+kujangga@users.noreply.github.com | mikaeladityan, kujangga |
+| `SA` | System Analyst | Mikael, Kujangga, Epheyy | mikaeladityan.99@gmail.com, kujanggumelar@gmail.com, 77563399+kujangga@users.noreply.github.com, 157876986+Epheyy@users.noreply.github.com | mikaeladityan, kujangga, epheyy |
 | `ARC` | System Architect | Mikael | mikaeladityan.99@gmail.com | mikaeladityan |
 | `BE` | Backend developer | Mikael | mikaeladityan.99@gmail.com | mikaeladityan |
 | `FE` | Frontend developer | Mikael, Kujangga | mikaeladityan.99@gmail.com, kujanggumelar@gmail.com, 77563399+kujangga@users.noreply.github.com | mikaeladityan, kujangga |
@@ -30,9 +30,11 @@ the plans already written.
   decisions of 2026-12-17, not from `ERP-FLAMBOYAN/docs/team.md`. Mikael runs the QA final
   review only on a track that Mikael did not build (Review rules item 4).
 - Kujangga holds `SA` and `FE`.
+- Epheyy holds `SA`. The user added Epheyy to the Ticketing roster on 2026-12-17. The email and
+  login come from the `SA` row of `ERP-FLAMBOYAN/docs/team.md`.
 - Ragel Listiyono holds `QA`.
 - The identities come from `ERP-FLAMBOYAN/docs/team.md` (2026-12-16). Each holder sets
-  `git config user.email` to the registered address. Ragel uses the GitHub noreply address.
+  `git config user.email` to the registered address. Epheyy and Ragel use the GitHub noreply address.
 
 - One person can hold several positions, for example `ARC` and `BE`. Write the same name and
   the same email on each row.
