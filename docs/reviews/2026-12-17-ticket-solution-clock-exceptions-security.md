@@ -73,4 +73,8 @@ Checklist walk on the final diff:
 
 ## Scan
 
-To be filled after the commit of this file: `bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD`.
+`bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` (base `eae88bf`, run on `cb4ef96`):
+
+```
+security-quality: PASS (17 changed files, 1 security scope(s))
+```
