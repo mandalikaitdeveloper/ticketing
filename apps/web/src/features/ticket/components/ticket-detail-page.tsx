@@ -10,7 +10,8 @@ import { usePageTitle } from "@/components/providers/page-title";
 import { usePermissions } from "@/features/auth/use.permissions";
 import { ApiClientError } from "@/lib/api";
 import { isAuthError } from "@/lib/list-page";
-import { ParseDate } from "@/lib/utils";
+import { STICKY_PAGE_HEADER } from "@/lib/page-sticky";
+import { cn, ParseDate } from "@/lib/utils";
 import { PERMISSIONS } from "@/shared/permissions";
 import { ticketNote, ticketNumber, TICKET_PRIORITY_LABELS, TICKET_TYPE_LABELS } from "../ticket.labels";
 import { defaultAssignmentSearch } from "../ticket.queries";
@@ -130,7 +131,7 @@ export function TicketDetailPage({ number, page, onHistoryPageChange, replyPage 
     return (
         <div className="flex min-w-0 flex-col gap-4">
             {/* DS-F06: the title, the status, and the page actions stay visible during scroll. */}
-            <header className="sticky top-0 z-10 space-y-3 bg-background pb-3">
+            <header className={cn("space-y-3 pb-3", STICKY_PAGE_HEADER)}>
                 <TicketBackLink target={back} />
                 <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0 space-y-2">

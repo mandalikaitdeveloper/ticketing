@@ -106,7 +106,11 @@ describe("detail header actions for the worker (AC10, AC16, AC19, AC47)", () => 
         setup(worker);
         const heading = await screen.findByRole("heading", { level: 1, name: "TKT-1087 VPN gudang" });
         const header = heading.closest("header") as HTMLElement;
-        for (const name of ["sticky", "top-0", "bg-background"]) expect(header.className).toContain(name);
+        // Sticky from md up only: at 375 px the header is 216 px tall (27% of the screen). The offset equals the shell padding (md:p-6).
+        const tokens = header.className.split(/\s+/);
+        for (const token of ["md:sticky", "md:-top-6", "md:bg-background"]) expect(tokens).toContain(token);
+        expect(tokens).not.toContain("sticky");
+        expect(tokens).not.toContain("top-0");
     });
 
     it("keeps at most 5 facts in every key-fact group while it waits for the requester (DS-F03)", async () => {

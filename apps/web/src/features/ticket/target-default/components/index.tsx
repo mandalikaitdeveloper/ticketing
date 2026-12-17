@@ -13,6 +13,8 @@ import { InputForm } from "@/components/ui/form/input";
 import { Form } from "@/components/ui/form/main";
 import { Skeleton } from "@/components/ui/skeleton";
 import { isAuthError } from "@/lib/list-page";
+import { STICKY_PAGE_FOOTER } from "@/lib/page-sticky";
+import { cn } from "@/lib/utils";
 import { handleApiFormError } from "@/lib/utils/error";
 import { PERMISSIONS } from "@/shared/permissions";
 import { useFormTargetDefaults, useTargetDefaults } from "../use.target-default";
@@ -60,7 +62,7 @@ function TargetDefaultForm({ saved }: { saved: ResponseTargetDefaultDTO }) {
             {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
             <Can perm={PERMISSIONS.ticketing.targetDefaultManage}>
                 {/* DS-F06: the page actions stay visible during scroll. */}
-                <div className="sticky bottom-0 z-10 flex flex-wrap justify-end gap-2 border-t bg-card pt-4">
+                <div className={cn("flex flex-wrap justify-end gap-2 border-t bg-card pt-4", STICKY_PAGE_FOOTER)}>
                     <Button type="button" variant="outline" disabled={busy || !form.formState.isDirty} onClick={() => form.reset(saved)}>Batal</Button>
                     <Button type="submit" variant="success" disabled={busy || !form.formState.isDirty}>{busy ? "Menyimpan..." : "Simpan"}</Button>
                 </div>

@@ -57,9 +57,10 @@ describe("Buat Tiket", () => {
     it("keeps the action footer sticky at the bottom of the scroll area (DS-F06)", () => {
         setup();
         const footer = screen.getByRole("button", { name: "Buat Tiket" }).parentElement as HTMLElement;
-        expect(footer.className).toContain("sticky");
-        expect(footer.className).toContain("bottom-0");
-        expect(footer.className).toContain("bg-background");
+        const tokens = footer.className.split(/\s+/);
+        // The offsets equal the padding of the shell (p-4 md:p-6), so the footer sits flush at the bottom (QA r4).
+        for (const token of ["sticky", "-bottom-4", "md:-bottom-6", "bg-background"]) expect(tokens).toContain(token);
+        expect(tokens).not.toContain("bottom-0");
     });
 
     // R3-3, WAI-ARIA radio group: ArrowDown and ArrowRight move to the next radio AND select it; ArrowUp and ArrowLeft go back.

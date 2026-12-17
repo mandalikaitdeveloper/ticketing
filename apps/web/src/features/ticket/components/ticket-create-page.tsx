@@ -1,6 +1,8 @@
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useRef, useState } from "react";
+import { STICKY_PAGE_FOOTER } from "@/lib/page-sticky";
+import { cn } from "@/lib/utils";
 import { useSetAtom } from "jotai";
 import { useForm, useWatch } from "react-hook-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -97,7 +99,7 @@ export function TicketCreatePage() {
                 <TicketAttachmentsField files={files} error={fileError} disabled={busy} onChange={setFiles} onError={setFileError} />
                 {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
                 {/* DS-F06: the page actions stay visible while the form scrolls inside the shell. */}
-                <div className="sticky bottom-0 z-10 flex justify-end gap-2 border-t bg-background py-3">
+                <div className={cn("flex justify-end gap-2 border-t bg-background pt-4", STICKY_PAGE_FOOTER)}>
                     <Button type="button" variant="outline" disabled={busy} onClick={() => void navigate({ to: "/ticket" })}>Batal</Button>
                     <Button type="submit" variant="success" disabled={busy || categories.isPending || categories.isError || !categories.data?.items.length}>
                         {busy ? "Menyimpan..." : "Buat Tiket"}
