@@ -37,4 +37,10 @@ Modules: `ticket/notification` (target job), tests of `ticket/dashboard` (AC27)
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
 | RED | T1 | claude:sonnet | 6bf9409 | `bun run --cwd apps/api test src/test/ticket/notification/target-missed.service.test.ts` | 1 | AC43 `expect(await notifyTargetMissed(NOW)).toBe(0)`, received 1 |
-| T1, T2 | T1, T2 | claude:sonnet | 6bf9409 → (this commit) | the same file, the notification worker and scheduler tests, the dashboard first-response test | 0 | 46 pass, 0 fail |
+| T1, T2 | T1, T2 | claude:sonnet | 6bf9409 → 0fcba87 | the same file, the notification worker and scheduler tests, the dashboard first-response test | 0 | 46 pass, 0 fail |
+| mutation | T2 | claude:sonnet | 0fcba87 | assignee branch set to `WHERE false`, then the same file; restored with `git checkout --` | 1 | AC42 and 10 more cases fail; 2 pass (L009) |
+| verify | T1, T2 | claude:sonnet | 0fcba87 | `check:bun`; `apps/api gate`; `apps/api test` (full); `check-parity --strict`; `check:security` | 0; 0; 0; 0; 0 (after the evidence file `ba4480c`) | 2786 pass, 51 skip, 0 fail; parity ok; security PASS (8 files, 1 scope) |
+| review-CODE r1 | T1 | codex:gpt-6-luna medium | ba4480c | `codex exec -s read-only` | 0 | CHANGES REQUESTED (2): F1 rejected with evidence (worker lock), F2 documented limit; `docs/reviews/2026-12-18-target-missed-recipients-code-r1.md` |
+| review-QA r2 | QA | codex:gpt-6-luna medium | 64ad1d6 | `codex exec -s read-only` | 0 | CHANGES REQUESTED (3, accepted); `...-code-r2.md` |
+| review-QA r3 | QA | codex:gpt-6-luna medium | c055b5d | `codex exec -s read-only` | 0 | CHANGES REQUESTED (2, accepted); `...-code-r3.md` |
+| review-QA r4 | QA | codex:gpt-6-luna medium | 1790979 | `codex exec -s read-only` | 0 | APPROVED, 0 findings; `...-code-r4.md` |

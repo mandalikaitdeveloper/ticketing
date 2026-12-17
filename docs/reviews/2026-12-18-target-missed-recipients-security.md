@@ -76,4 +76,10 @@ Checklist walk on the final diff:
 
 ## Scan
 
-To be filled with the output of `bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` after this file is committed.
+`bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` (base `6bf9409`, run on `ba4480c`, the commit that added this file):
+
+```
+security-quality: PASS (8 changed files, 1 security scope(s))
+```
+
+After CODE review round 1, the service gained a doc comment only (`f5f12f3`). No behavior changed; the checklist above still holds. The scan is run again on the final commit before the PR.
