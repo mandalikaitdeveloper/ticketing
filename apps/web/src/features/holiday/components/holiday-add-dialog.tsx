@@ -1,3 +1,4 @@
+import { parseISO } from "date-fns";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CalendarPlus } from "lucide-react";
@@ -27,6 +28,9 @@ export function HolidayAddDialog({ year, onOpenChange }: Props) {
         resolver: zodResolver(HolidayCreateFormSchema),
         defaultValues: toHolidayCreateFormValues(),
     });
+    // A range ends near its start: once a start date is picked, the end picker opens at that month.
+    const startDate = form.watch("start_date");
+    const endMonth = startDate ? parseISO(startDate) : defaultMonth;
 
     const onSubmit = async (values: HolidayCreateFormValues) => {
         try {
@@ -56,7 +60,7 @@ export function HolidayAddDialog({ year, onOpenChange }: Props) {
                 <Form methods={form} onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
                     <DatePickerForm name="start_date" control={form.control} label="Tanggal Mulai" required defaultMonth={defaultMonth}
                         error={form.formState.errors.start_date} />
-                    <DatePickerForm name="end_date" control={form.control} label="Tanggal Selesai (opsional)" clearable defaultMonth={defaultMonth}
+                    <DatePickerForm name="end_date" control={form.control} label="Tanggal Selesai (opsional)" clearable defaultMonth={endMonth}
                         description="Satu tanggal atau rentang sampai 14 hari." error={form.formState.errors.end_date} />
                     <InputForm name="name" control={form.control} label="Nama Hari Libur" placeholder="Hari Raya Natal" error={form.formState.errors.name} />
                     {form.formState.errors.root?.message && <p role="alert" className="text-[11px] text-destructive">{form.formState.errors.root.message}</p>}

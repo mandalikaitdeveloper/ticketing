@@ -31,7 +31,7 @@ interface DatePickerFormProps<
     onChange?: (date: string) => void;
     /** Fired when a clearable field is emptied by its inline clear button. */
     onClear?: () => void;
-    /** Month where the calendar opens while the field is empty. A selected date wins. Absent: the calendar opens at today. */
+    /** Month where the calendar opens while the field is empty. A picked date wins: then the calendar opens at its month. Absent: the calendar opens at today, as before. */
     defaultMonth?: Date;
 }
 
@@ -119,7 +119,9 @@ export function DatePickerForm<
                                 <Calendar
                                     mode="single"
                                     selected={field.value ? parseISO(field.value) : undefined}
-                                    defaultMonth={field.value ? undefined : defaultMonth}
+                                    // react-day-picker opens at `month || defaultMonth || today` and ignores `selected`.
+                                    // With a `defaultMonth` the picker therefore opens at the picked date, never at a stale default.
+                                    defaultMonth={defaultMonth && field.value ? parseISO(field.value) : defaultMonth}
                                     onSelect={(date) => {
                                         if (date) {
                                             // Simpan dalam format string YYYY-MM-DD untuk kompatibilitas form

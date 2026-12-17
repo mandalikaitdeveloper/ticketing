@@ -162,6 +162,19 @@ describe("HolidayPage add dialog picker month (holiday ui.md: the picker opens a
         await openStartPicker(2026);
         expect(await screen.findByText(/Desember 2026/)).toBeTruthy();
     });
+
+    test("the end picker opens at the month of the picked start date", async () => {
+        await openStartPicker(2026);
+        fireEvent.click(await screen.findByRole("button", { name: /bulan berikutnya|next month/i }));
+        expect(await screen.findByText(/Januari 2027/)).toBeTruthy();
+        const day = screen.getAllByRole("gridcell").find((cell) => cell.textContent === "20");
+        fireEvent.click(within(day as HTMLElement).getByRole("button"));
+        const dialog = screen.getByRole("dialog");
+        fireEvent.click(within(dialog).getByRole("button", { name: "Tanggal Selesai (opsional)" }));
+        // The month grid is named by its month, so the text of the start button (a date in January) cannot match it.
+        expect(await screen.findByRole("grid", { name: /Januari 2027/ })).toBeTruthy();
+        expect(screen.queryByRole("grid", { name: /Desember 2026/ })).toBeNull();
+    });
 });
 
 describe("HolidayPage add dialog", () => {

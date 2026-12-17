@@ -99,11 +99,19 @@ describe("DatePickerForm defaultMonth", () => {
         expect(screen.getByTestId("default-month").textContent).toBe("undefined");
     });
 
+    // react-day-picker opens at `month || defaultMonth || today`: `selected` never picks the month. So with a
+    // `defaultMonth` and a value, the picker passes the month of the value itself.
     it("lets the selected date win: a field with a value opens at its own month", () => {
         render(<MonthHarness value="2026-08-27" defaultMonth={new Date(2027, 0, 1)} />);
         fireEvent.click(screen.getByRole("button", { name: "Tanggal" }));
-        expect(screen.getByTestId("default-month").textContent).toBe("undefined");
+        expect(screen.getByTestId("default-month").textContent).toBe("2026-8");
         expect(screen.getByTestId("selected-date").textContent).toBe("2026-8-27");
+    });
+
+    it("changes nothing for a field with a value when defaultMonth is absent", () => {
+        render(<MonthHarness value="2026-08-27" />);
+        fireEvent.click(screen.getByRole("button", { name: "Tanggal" }));
+        expect(screen.getByTestId("default-month").textContent).toBe("undefined");
     });
 });
 
