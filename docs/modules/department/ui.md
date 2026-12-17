@@ -22,7 +22,7 @@ flowchart LR
   edit -->|"Batal"| list
 ```
 
-The keys decide the home page after the login, and `/` goes there (FRM-IT-03 §XVI; [rbac/ui.md](../rbac/ui.md) → Home page by keys). The Requester lands on `/ticket` (S2 D2). The IT Staff lands on `/ticket/worklist` (S6 BR31). The IT Admin lands on `/ticket/assignment` (S5 D1). The greeting below stays the home page of an `is_system` account without a ticket key, and of a person with other keys only. Only a holder of `department:read` uses `list`.
+The keys decide the home page after the login, and `/` goes there (FRM-IT-03 §XVI; [rbac/ui.md](../rbac/ui.md) → Home page by keys). The Requester lands on `/ticket` (S2 D2). The IT Staff lands on `/ticket/worklist` (S6 BR31). The IT Admin lands on `/ticket/assignment` (S5 D1). The greeting below stays the home page of an `is_system` account without a ticket key, and of a person with other keys only. Only a holder of `ticketing:department:read` uses `list`.
 
 ## Screens
 
@@ -47,9 +47,9 @@ The S1 menu shows only screens that exist (user, Q10). The foundation entries ke
 | Administrasi → Integrasi API, Log Aktivitas (exist) | persons with their foundation keys | `ticketing:integration:read`, `ticketing:activity-log:read` | – |
 | Tiket Saya (S2) | Requester | [ticket/ui.md](../ticket/ui.md) → Menu and home | AC29 |
 | Penugasan Tiket, Pengaturan → Target Bawaan (S5) | a holder of `ticketing:ticket:read-all` (the IT Admin preset) | [assignment/ui.md](../ticket/assignment/ui.md) → Menu and home | – |
-| Antrean Saya (S6) | a holder of `ticket:read-assigned` | [work/ui.md](../ticket/work/ui.md) → Menu and home | – |
+| Antrean Saya (S6) | a holder of `ticketing:ticket:read-assigned` | [work/ui.md](../ticket/work/ui.md) → Menu and home | – |
 | Pengaturan → Hari Libur, Pengaturan → Kategori (S8, after Target Bawaan) | IT Admin | [holiday/ui.md](../holiday/ui.md), [category/ui.md](../category/ui.md) → Menu | – |
-| Kalender IT (S11) | a holder of `calendar:read` | [it-calendar/ui.md](../it-calendar/ui.md) | – |
+| Kalender IT (S11) | a holder of `ticketing:calendar:read` | [it-calendar/ui.md](../it-calendar/ui.md) | – |
 | Dasbor IT (S7, S12, after Penugasan Tiket) | IT Admin | [dashboard/ui.md](../ticket/dashboard/ui.md) → Menu | – |
 
 ## Elements
@@ -101,13 +101,13 @@ Table @table
 
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Title and description | fixed text | – | `department:read` | AC18 |
-| Search | `search` (the typed text) | filter → `GET /api/app/departments?search&page&take` | `department:read` | AC13 |
-| Table toolbar | count of departments (`total`) | reload → `GET /api/app/departments` (same request) | `department:read` | AC12 |
-| Row: Departemen (first data column, bold) | `display_name`, or the `slug` when no name is set; the `slug` below it when a name is set | – | `department:read` | AC12, AC13 |
-| Row: Status | pill "Belum Diberi Nama" when `display_name` is empty | – | `department:read` | AC13 |
-| Row: Ubah Nama (button, last column) | – | → Ubah Nama Departemen dialog | `department:manage` | AC13 |
-| Pager | `page`, `take`, `total` | – | `department:read` | AC12 |
+| Title and description | fixed text | – | `ticketing:department:read` | AC18 |
+| Search | `search` (the typed text) | filter → `GET /api/app/departments?search&page&take` | `ticketing:department:read` | AC13 |
+| Table toolbar | count of departments (`total`) | reload → `GET /api/app/departments` (same request) | `ticketing:department:read` | AC12 |
+| Row: Departemen (first data column, bold) | `display_name`, or the `slug` when no name is set; the `slug` below it when a name is set | – | `ticketing:department:read` | AC12, AC13 |
+| Row: Status | pill "Belum Diberi Nama" when `display_name` is empty | – | `ticketing:department:read` | AC13 |
+| Row: Ubah Nama (button, last column) | – | → Ubah Nama Departemen dialog | `ticketing:department:manage` | AC13 |
+| Pager | `page`, `take`, `total` | – | `ticketing:department:read` | AC12 |
 
 The department list has no column for head or backup (BR12, AC18). Every row has one action, so the row uses a direct button, not a menu (DS-G04).
 
@@ -124,10 +124,10 @@ Batal @muted | Simpan @primary
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Kode (read only) | `slug` | – | `department:manage` | AC13 |
-| Nama Departemen (input, required) | `display_name` (the current name; empty when none; maximum 200 characters) | – | `department:manage` | AC13, AC14 |
-| Simpan (primary) | `display_name` | `PATCH /api/app/departments/:slug` | `department:manage` | AC13, AC14, AC25, AC30 |
-| Batal | – | closes the dialog; changes nothing | `department:manage` | – |
+| Kode (read only) | `slug` | – | `ticketing:department:manage` | AC13 |
+| Nama Departemen (input, required) | `display_name` (the current name; empty when none; maximum 200 characters) | – | `ticketing:department:manage` | AC13, AC14 |
+| Simpan (primary) | `display_name` | `PATCH /api/app/departments/:slug` | `ticketing:department:manage` | AC13, AC14, AC25, AC30 |
+| Batal | – | closes the dialog; changes nothing | `ticketing:department:manage` | – |
 
 Focus starts in the Nama Departemen field. Closing the dialog changes nothing. The dialog has one primary action (DS-B01).
 
@@ -141,10 +141,10 @@ The columns name the three Jabatan presets ([rbac README](../rbac/README.md)). A
 | open `/` (session and one Ticketing key, or `is_system`) | allow (goes to `/ticket`) | allow (goes to `/ticket/worklist`) | allow (goes to `/ticket/assignment`) | allow (greeting) | deny |
 | see the Akses Ditolak page (session, no Ticketing key, no `is_system`) | deny | deny | deny | deny | allow |
 | Keluar (session) | allow | allow | allow | allow | allow |
-| open the department list (`department:read`) | deny | deny | allow | allow | deny |
-| change the display name of a department (`department:manage`) | deny | deny | allow | allow | deny |
-| read the person lists, API only (`person:read`) | deny | deny | allow | allow | deny |
-| create a ticket (S2 note: no screen or endpoint in S1; `ticket:create`, an actor key, so `is_system` does not pass it) | allow in S2 | deny | deny | deny | deny |
+| open the department list (`ticketing:department:read`) | deny | deny | allow | allow | deny |
+| change the display name of a department (`ticketing:department:manage`) | deny | deny | allow | allow | deny |
+| read the person lists, API only (`ticketing:person:read`) | deny | deny | allow | allow | deny |
+| create a ticket (S2 note: no screen or endpoint in S1; `ticketing:ticket:create`, an actor key, so `is_system` does not pass it) | allow in S2 | deny | deny | deny | deny |
 
 The web guard is a UX control. The backend `requirePerm` is the authority (BR21, AC30).
 

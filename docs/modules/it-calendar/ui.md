@@ -9,7 +9,7 @@ The calendar is one screen with two dialogs. It is read only (BR2). Every holder
 
 ```mermaid
 flowchart LR
-  menu(["Menu: Kalender IT (calendar:read)"]) --> cal["/it-calendar"]
+  menu(["Menu: Kalender IT (ticketing:calendar:read)"]) --> cal["/it-calendar"]
   cal -->|"bar: click or Enter"| sum{{"Summary dialog"}}
   cal -->|"+N lainnya"| day{{"Day dialog"}}
   day -->|"bar"| sum
@@ -123,7 +123,7 @@ Tutup @muted
 
 ## Permission matrix
 
-| Action | Requester | IT Staff | IT Admin | No `calendar:read` |
+| Action | Requester | IT Staff | IT Admin | No `ticketing:calendar:read` |
 |---|---|---|---|---|
 | open the calendar | allow | allow | allow | deny |
 | read the five fields of every shown ticket | allow | allow | allow | deny |
@@ -137,7 +137,7 @@ Tutup @muted
 | Buka Tiket on another person's ticket | deny | allow when assigned (S6 BR3), else deny | allow | deny |
 | change a ticket from the calendar | deny | deny | deny | deny |
 
-The columns name the three Jabatan presets ([rbac README](../rbac/README.md)). A person with keys of several presets gets the union (rbac BR7). An `is_system` account without a key has the IT Admin column: `calendar:read` and `ticket:read-all` are not actor keys (rbac BR8).
+The columns name the three Jabatan presets ([rbac README](../rbac/README.md)). A person with keys of several presets gets the union (rbac BR7). An `is_system` account without a key has the IT Admin column: `ticketing:calendar:read` and `ticketing:ticket:read-all` are not actor keys (rbac BR8).
 
 ## List loading mode (user decision, FD04)
 

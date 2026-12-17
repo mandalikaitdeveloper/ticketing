@@ -36,23 +36,23 @@ Names in the first column are the `Screen` names of README → Acceptance criter
 
 | Screen (README name) | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|---|
-| queue | `/ticket/assignment` (`app/(application)/ticket/assignment/index.tsx`) | The IT Admin finds tickets and decides who works on them | `ticket:read-all` | Tugaskan, Alihkan, Tolak Tiket (same) | planned |
-| ticket detail (S2 screen, changed) | `/ticket/$number` | The Requester reads an own ticket. The IT Admin reads any ticket and acts on it | the three read keys (`ticket:read-own`, `ticket:read-assigned`, `ticket:read-all`; the union applies) | Ubah, Batalkan Tiket (Requester, S2). Tugaskan, Alihkan, Ubah Jenis dan Kategori, Ubah Prioritas dan Target, Tolak Tiket (the key of each action, see below) | planned |
-| ticket list (S2 screen, no layout change) | `/ticket` | Shows the priority and the target that S5 sets | `ticket:read-own` | Buat Tiket (same) | planned |
-| assign dialog | on the queue and on `/ticket/$number` | Name the IT Staff, the priority, and the target of a `new` ticket | `ticket:assign` | Tugaskan (same) | planned |
-| reassign dialog | on the queue and on `/ticket/$number` | Move an assigned ticket to another IT Staff | `ticket:assign` | Alihkan (same) | planned |
-| reject dialog | on the queue and on `/ticket/$number` | Reject a `new` ticket with a reason | `ticket:reject` | Tolak Tiket (same) | planned |
-| edit priority dialog | on `/ticket/$number` | Change the priority and the target of an assigned ticket | `ticket:assign` | Simpan (same) | planned |
-| change type dialog | on `/ticket/$number` | Change the request type and the category of a `new` ticket with no assignee | `ticket:reclassify` | Simpan (same) | planned |
-| settings | `/ticket/target-default` (`app/(application)/ticket/target-default.tsx`) | Set the default target hours per priority | `target-default:read`; Simpan needs `target-default:manage` | Simpan (same) | planned |
+| queue | `/ticket/assignment` (`app/(application)/ticket/assignment/index.tsx`) | The IT Admin finds tickets and decides who works on them | `ticketing:ticket:read-all` | Tugaskan, Alihkan, Tolak Tiket (same) | planned |
+| ticket detail (S2 screen, changed) | `/ticket/$number` | The Requester reads an own ticket. The IT Admin reads any ticket and acts on it | the three read keys (`ticketing:ticket:read-own`, `ticketing:ticket:read-assigned`, `ticketing:ticket:read-all`; the union applies) | Ubah, Batalkan Tiket (Requester, S2). Tugaskan, Alihkan, Ubah Jenis dan Kategori, Ubah Prioritas dan Target, Tolak Tiket (the key of each action, see below) | planned |
+| ticket list (S2 screen, no layout change) | `/ticket` | Shows the priority and the target that S5 sets | `ticketing:ticket:read-own` | Buat Tiket (same) | planned |
+| assign dialog | on the queue and on `/ticket/$number` | Name the IT Staff, the priority, and the target of a `new` ticket | `ticketing:ticket:assign` | Tugaskan (same) | planned |
+| reassign dialog | on the queue and on `/ticket/$number` | Move an assigned ticket to another IT Staff | `ticketing:ticket:assign` | Alihkan (same) | planned |
+| reject dialog | on the queue and on `/ticket/$number` | Reject a `new` ticket with a reason | `ticketing:ticket:reject` | Tolak Tiket (same) | planned |
+| edit priority dialog | on `/ticket/$number` | Change the priority and the target of an assigned ticket | `ticketing:ticket:assign` | Simpan (same) | planned |
+| change type dialog | on `/ticket/$number` | Change the request type and the category of a `new` ticket with no assignee | `ticketing:ticket:reclassify` | Simpan (same) | planned |
+| settings | `/ticket/target-default` (`app/(application)/ticket/target-default.tsx`) | Set the default target hours per priority | `ticketing:target-default:read`; Simpan needs `ticketing:target-default:manage` | Simpan (same) | planned |
 
-"IT Admin keys" means the key of the action: `ticket:read-all` (queue), `ticket:assign`, `ticket:reject`, `ticket:reclassify`, `target-default:read`, `target-default:manage`. An `is_system` account passes these non-actor keys (rbac BR8). No role exists (rbac BR1; history: replaced `ticketing:role:it-admin`, rbac 2026-12-17).
+"IT Admin keys" means the key of the action: `ticketing:ticket:read-all` (queue), `ticketing:ticket:assign`, `ticketing:ticket:reject`, `ticketing:ticket:reclassify`, `ticketing:target-default:read`, `ticketing:target-default:manage`. An `is_system` account passes these non-actor keys (rbac BR8). No role exists (rbac BR1; history: replaced `ticketing:role:it-admin`, rbac 2026-12-17).
 
 ### Menu and home (BR1, D1)
 
 | Entry | Shown to | Permission | AC |
 |---|---|---|---|
-| Penugasan Tiket | a person who holds `ticket:read-all`, including an `is_system` account (non-actor key) | `ticket:read-all` | AC1, AC4 |
+| Penugasan Tiket | a person who holds `ticketing:ticket:read-all`, including an `is_system` account (non-actor key) | `ticketing:ticket:read-all` | AC1, AC4 |
 | Pengaturan → Target Bawaan (next to "Departemen" of S1) | the same | the same | AC27, AC29 |
 | Home page `/` | the IT Admin goes to `/ticket/assignment` (FRM-IT-03 §XVI). The IT Staff goes to `/ticket/worklist` (S6 BR31). The Requester goes to `/ticket` (S2 D2) | session | AC1 |
 
@@ -259,10 +259,10 @@ The columns name the three Jabatan presets ([rbac README](../../rbac/README.md))
 
 | Action (permission) | Requester | IT Staff | IT Admin | `is_system` |
 |---|---|---|---|---|
-| see the entries "Penugasan Tiket" and "Target Bawaan", and open the queue (`ticket:read-all`, `target-default:read`) | deny (403) | deny (403) | allow | allow |
+| see the entries "Penugasan Tiket" and "Target Bawaan", and open the queue (`ticketing:ticket:read-all`, `ticketing:target-default:read`) | deny (403) | deny (403) | allow | allow |
 | open the detail of an own ticket (ticket reader gate) | allow | allow when assigned, else deny (404) | allow | allow |
 | open the detail of another person's ticket (same) | deny (404) | allow when assigned, else deny (404) | allow | allow |
-| assign a ticket (`ticket:assign`) | deny (403) | deny (403) | allow | allow |
+| assign a ticket (`ticketing:ticket:assign`) | deny (403) | deny (403) | allow | allow |
 | assign a ticket that is not `new` or has an assignee (same) | deny (403) | deny (403) | deny (409) | deny (409) |
 | reassign a ticket (same) | deny (403) | deny (403) | allow | allow |
 | reassign a ticket in a status that the validator does not list (same) | deny (403) | deny (403) | deny (409) | deny (409) |
