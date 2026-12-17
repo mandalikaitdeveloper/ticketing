@@ -3,7 +3,7 @@
 Date: 2026-12-18 · Branch: `bugfix/dashboard-entry-d4` · Plan: [2026-12-18-dashboard-entry-d4](../plans/2026-12-18-dashboard-entry-d4.md)
 Modules: [rbac](../modules/rbac/README.md), [navigation](../modules/navigation.md)
 Head commit: `8bdcb7a` · Team mode: team · QA holder: Mikael (holds SA, ARC, BE, FE, QA)
-Result: PASS (automated BB and WB rows; no manual browser run) · Sign-off: pending
+Result: PASS (automated BB and WB rows; no manual browser run) · Sign-off: Mikael Aditya N, 2026-12-18
 
 ## Environment
 
@@ -58,6 +58,6 @@ Gates run in this session: `bun run --cwd apps/web gate` exit 0; `test:logic` ex
 - [x] Every BB and WB row is PASS (test titles checked against the test files after QA review round 1).
 - [x] No high or medium finding is open.
 - [x] No password, token, cookie, or reset link appears in the evidence.
-- [ ] Manual black box run in the web app: not done. The BB rows are automated component and hook tests (Vitest). The user chose no browser run for this change.
+- [ ] Manual black box run in the web app: not done. The BB rows are automated component and hook tests (Vitest). The orchestrator spec set no browser run for this change; the menu rule is covered by the hook and component tests.
 
-QA sign-off: pending (the QA holder signs; the user decides at the end stop).
+QA sign-off: Mikael Aditya N, 2026-12-18 (the user signed in the orchestrator session after QA final review r4 was APPROVED and `ci-ok` was green on `9321165`).
