@@ -1,6 +1,6 @@
 # Ticket summary: menu counters and dashboard counts
 
-Status: planned ([plan](../../../plans/2026-12-16-ticket-dashboard.md), approved 2026-12-16)
+Status: implemented ([plan](../../../plans/2026-12-16-ticket-dashboard.md), approved 2026-12-16; BE merged in PR #113, FE in PR #162 `52b6c74`; QA PASS in [`ticket-fe-takeover`](../../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18)
 Owner modules: backend `apps/api/src/modules/application/ticket/summary/`, contract `packages/shared/src/ticket/summary/`, frontend `apps/web/src/features/ticket/summary/` and the sidebar in `apps/web/src/components/layout/`
 Base path: `/api/app/tickets` (`/counters`, `/dashboard/status-counts`, `/dashboard/priority-counts`, `/dashboard/category-counts`, `/dashboard/resolution-time`); web route `/ticket/dashboard` (S12)
 Decision record: [ADR 0022](../../../architecture/0022-menu-counters-and-resolution-time.md)

@@ -1,7 +1,9 @@
 # RBAC per-action and data-scope keys — UI
 
+Status: implemented (same as the [README](README.md); QA PASS in [`rbac-per-action-keys`](../../qa/2026-12-17-rbac-per-action-keys.md) and [`ticket-fe-takeover`](../../qa/2026-12-17-ticket-fe-takeover.md); FE merged in PR #162, `52b6c74`).
+
 Design rules: `docs/DESIGN.md`. Feature code: `apps/web/src/features/auth/`, `apps/web/src/components/layout/`, `apps/web/src/components/auth/`.
-QA report (black box per AC): `docs/qa/<date>-rbac-per-action-keys.md` (position `QA`, outside this branch).
+QA report (black box per AC): `docs/qa/2026-12-17-rbac-per-action-keys.md`.
 
 This change adds no screen. It changes what gates a screen: the menu, the home page, the buttons, and the Akses Ditolak page read the key list of
 `GET /api/app/me` and never a role (README BR12). The screens themselves belong to the `ticket`, `department`, `category`, `holiday`, and `it-calendar` module docs.

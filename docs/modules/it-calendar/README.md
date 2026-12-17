@@ -1,6 +1,6 @@
 # IT work calendar
 
-Status: contract-locked (2026-12-16, contract `f17697e`). Plan: [2026-12-16-it-calendar](../../plans/2026-12-16-it-calendar.md).
+Status: implemented (contract `f17697e`; BE merged in PR #117, FE in PR #162 `52b6c74`; QA PASS in [`ticket-fe-takeover`](../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18). Plan: [2026-12-16-it-calendar](../../plans/2026-12-16-it-calendar.md).
 Owner modules: backend `apps/api/src/modules/application/it-calendar/`, contract `packages/shared/src/it-calendar/`, frontend `apps/web/src/features/it-calendar/`
 Base path: `/api/app/it-calendar` (web route `/it-calendar`)
 Decision record: [ADR 0019](../../architecture/0019-it-work-calendar-read.md)

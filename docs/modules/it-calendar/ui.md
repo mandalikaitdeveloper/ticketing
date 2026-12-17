@@ -1,6 +1,8 @@
 # IT work calendar — UI
 
-Design rules: `docs/DESIGN.md`. Feature code: `apps/web/src/features/it-calendar/`. Route: `apps/web/src/app/(application)/it-calendar/`. QA report (black box per AC): `docs/qa/<YYYY-MM-DD>-it-calendar.md`. Rules: [README](README.md). Endpoints: [api.md](api.md).
+Status: implemented (same as the [README](README.md); QA PASS in [`ticket-fe-takeover`](../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18; FE merged in PR #162, `52b6c74`).
+
+Design rules: `docs/DESIGN.md`. Feature code: `apps/web/src/features/it-calendar/`. Route: `apps/web/src/app/(application)/it-calendar/`. QA report (black box per AC): `docs/qa/2026-12-17-ticket-fe-takeover.md`. Rules: [README](README.md). Endpoints: [api.md](api.md).
 
 The calendar is one screen with two dialogs. It is read only (BR2). Every holder of `ticketing:calendar:read` uses the same screen. The server sends only the fields that the keys of the viewer allow. So the screen hides nothing by key except the filter controls (BR9, BR11).
 

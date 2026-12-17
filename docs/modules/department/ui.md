@@ -1,6 +1,8 @@
 # Department — UI
 
-Design rules: `docs/DESIGN.md`. Technical files: [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Feature code: `apps/web/src/features/department/` (provisional). Routes: `apps/web/src/app/(application)/` (provisional). QA report (black box per AC): `docs/qa/2026-12-16-ticket-roles-department.md`.
+Status: implemented (same as the [README](README.md); QA PASS in [`ticket-fe-takeover`](../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18; FE merged in PR #162, `52b6c74`).
+
+Design rules: `docs/DESIGN.md`. Technical files: [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Feature code: `apps/web/src/features/department/` (provisional). Routes: `apps/web/src/app/(application)/` (provisional). QA report (black box per AC): `docs/qa/2026-12-17-ticket-fe-takeover.md`.
 
 This file holds the SA requirements for the screens of slice S1: the Screen flow, the Elements, and the Permission matrix. `ARC` derives `api.md` from the endpoint cells and `data.md` from the data names. The README is the source of the rules (`BRn`) and the examples (`ACn`).
 
