@@ -3,7 +3,7 @@
 Date: 2026-12-18 · Branch: `docs/qa-foundation-modules` · Plan: [2026-12-18-foundation-modules-qa](../plans/2026-12-18-foundation-modules-qa.md)
 Modules: `activity-log`, `integration-client` (with the integration API auth), `dashboard` (greeting page, home redirect). These modules have no folder in `docs/modules/`. The rules come from the code and from [rbac](../modules/rbac/README.md) BR12, AC16, AC24 and [navigation](../modules/navigation.md) → Home page.
 Head commit: `d6a79c1` (last code commit; only docs commits follow it) · Team mode: team · QA holder: Mikael (holds SA, ARC, BE, FE, QA)
-Result: PASS (automated rows; no manual browser run) · Sign-off: pending (delegated to the orchestrator)
+Result: PASS (automated rows; no manual browser run) · Sign-off: Mikael Aditya N, 2026-12-18 (delegated: the user authorized the orchestrator on 2026-12-18 to finish and merge all Ticketing work without confirmation; QA final review APPROVED on `1ec4468`)
 
 ## Environment
 
@@ -147,4 +147,4 @@ Process note for Q1 to Q4: the new tests check behavior that already exists. The
 - [x] No high or medium finding is open.
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
-QA sign-off: pending (delegated to the orchestrator).
+QA sign-off: Mikael Aditya N, 2026-12-18 (delegated: the user authorized the orchestrator on 2026-12-18 to finish and merge all Ticketing work without confirmation; QA final review APPROVED on `1ec4468`)
