@@ -3,7 +3,7 @@
 Date: 2026-12-17 · Branch: `bugfix/schema-messages-id` · Plan: [2026-12-17-schema-messages-id](../plans/2026-12-17-schema-messages-id.md)
 Modules: [ticket](../modules/ticket/README.md), [ticket work](../modules/ticket/work/README.md)
 Head commit: `d7c3b9a` (code) · Team mode: team · QA holder: Mikael (QA)
-Result: PENDING (the user signs the black box) · Sign-off: pending
+Result: PASS · Sign-off: Mikael Aditya N, 2026-12-17
 
 ## Environment
 
@@ -64,4 +64,4 @@ QA final review (another model family): `codex:gpt-6-luna`, round 1 on `4ac7ba0`
 - [x] No high or medium finding is open.
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
-QA sign-off: pending. Black box sign-off (team mode): pending (the user).
+QA sign-off: Mikael Aditya N, 2026-12-17. Black box sign-off (team mode): Mikael Aditya N, 2026-12-17 (given in the orchestrator session).
