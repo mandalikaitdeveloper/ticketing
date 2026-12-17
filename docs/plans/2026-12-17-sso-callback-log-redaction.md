@@ -1,0 +1,62 @@
+# Plan: SSO callback query in every log line; keep the extension when a file name is cut
+
+Date: 2026-12-17 · Branch: `bugfix/sso-callback-log-redaction` (flow §2.0) · Tier: Bug · Job: bugfix
+Modules: [auth](../modules/auth/README.md), [ticket/reply](../modules/ticket/reply/README.md)
+
+## Brief
+
+- Goal: close QA findings Q1 (medium), Q3 (low), and Q2 (low) of [the QA report](../qa/2026-12-17-frm-audit-gaps.md) (PR #132, QA Ragel, result FAIL).
+- Expected result: no log line at any level holds a `code`, `state`, or `session_state` value (BR10). The key match ignores case. A valid file with a name over 255 characters is stored with the name cut to 255 and the extension kept (BR17).
+- Non-goals: `modules/auth/sso/`, `config/env.ts`, `middleware/origin.ts` (A1), ticket clock files (A3), Q4, Q5, Q6 of the report. No contract, schema, or migration change.
+
+## Design
+
+- Q1 symptom: with `LOG_LEVEL` `http` or more verbose, `GET /api/auth/sso/callback?code=…&state=…&session_state=…` appears in clear text in the lines `<-- GET <path>?<query>` and `--> GET <path>?<query> <status> <time>` (QA BB36, WB15: 100 lines). Default `info`: no line (BB35).
+- Q1 expected result: BR10 says "never"; source is the QA report and the user's task text.
+- Q1 root cause: `apps/api/src/app.ts:74` passes `(str) => logger.http(str)` to Hono's `logger`. Hono builds the path from `url.slice(url.indexOf("/", 8))` (`hono/dist/middleware/logger/index.js`), so the line holds the full query. `SENSITIVE_KEY` in `lib/logger.ts:5` redacts metadata keys, not the message string.
+- Q1 fix: export `redactQueryInLine(line)` from `middleware/request.logger.ts`. It rewrites the value of each redacted key in the query of a log line. `app.ts:74` calls it. The key test is one shared helper, so `redactQuery` and the line function use one rule (DRY, no second key list).
+- Q3 root cause: `REDACTED_QUERY_KEYS.has(key)` at `request.logger.ts:19` matches the exact lower-case key. Fix: compare `key.toLowerCase()`. The line function also decodes the key (`%63ode` is `code`).
+- Q2 symptom: a PDF with a 256-character name `….pdf` gets 422 "bukan PDF, JPG, PNG, atau TXT". Root cause: `baseFileName` cuts to 255 code points (`document-file.ts:62`) before `hasMatchingExtension` reads the extension (`:79`). The cut removes `.pdf`.
+- Q2 expected result: BR17 wins (user decision 2026-12-17): shorten the base name, keep the extension, then check the extension. Fix: `baseFileName` cuts the text before the last dot and keeps the extension (the dot plus at most 9 code points). A longer tail is no extension and falls back to a plain cut.
+- Q2 docs: `docs/modules/ticket/reply/data.md:123` says "cuts the result to 255 characters". It must say the extension stays. SA text, holder Mikael.
+- Files outside the plan stay as they are. `app.ts` changes the import line and line 74 only, so the merge with track A1 stays clean.
+
+## Tasks
+
+| # | Track | Owner | Layer | Files | REQUIRED SKILL | Verification | Depends |
+|---|---|---|---|---|---|---|---|
+| T1 | be | BE | middleware, app wiring (Q1, Q3) | `apps/api/src/middleware/request.logger.ts`, `apps/api/src/app.ts`, `apps/api/src/test/app/log-redaction.test.ts` (new), `apps/api/src/test/middleware/request.logger.test.ts` | `backend-testing` | `bun run --cwd apps/api test src/test/app/log-redaction.test.ts src/test/middleware/request.logger.test.ts` (fails first: 6 fail) | – |
+| T2 | be | BE | lib (Q2) | `apps/api/src/lib/document-file.ts`, `apps/api/src/test/lib/document-file.test.ts`, `apps/api/src/test/ticket/reply/reply.post.service.test.ts` | `backend-testing` | `bun run --cwd apps/api test src/test/lib/document-file.test.ts src/test/ticket/reply/reply.post.service.test.ts` (fails first: 7 fail) | – |
+| T3 | docs | SA | module doc (Q2) | `docs/modules/ticket/reply/data.md` | `module-documentation` | The text names the cut and the kept extension; no build or test (docs only) | T2 |
+| T4 | be | BE | gates | `docs/reviews/2026-12-17-sso-callback-log-redaction-security.md`, `docs/reviews/2026-12-17-sso-callback-log-redaction-code-branch-r<N>.md` | `backend-security-review`, `backend-code-review` | `bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD` PASS; CODE review APPROVED | T1, T2, T3 |
+| T5 | be | BE | finish | – | `backend-verify`, `branch-finish` | `backend-verify` on the final commit; push; draft PR; `ci-ok` green | T4 |
+
+Test cases of T1: the whole app (`app.request` on the callback, spies on every logger level) shows no marker for lower-case keys, upper-case keys, percent-encoded keys, repeated keys, and a 3,000-character `code`. Other query values stay readable in the line. T2: boundary 255, 256, 300, 5000 characters ending `.pdf` with PDF bytes gives `ok`, name length 255, ends `.pdf`; `.PDF` and `.jpeg` keep their case; an emoji at the cut is not split; a wrong or missing extension is still refused; the service stores `original_name` of at most 255 characters.
+
+The RED run exists: 13 tests fail on `5798b1f`-based code (`/tmp/frm-wave1/log/red.txt`). The test files wait in `/tmp/frm-wave1/log/` until the Plan stop (flow §5), then move into T1 and T2.
+
+## Execution Context
+
+- Plan approved: PENDING
+- Execution mode: 1 (after the Plan stop; flow §5)
+- Transport: inline
+- Main executor: PENDING (chosen by the user at the Plan stop)
+- Code reviewer: codex:gpt-6-luna, effort medium (read-only), stage CODE
+- Review cap: 5 (bugfix)
+- Finish: push + draft PR, `gh pr ready`, CI check until `ci-ok` is green; the orchestrator merges
+- Team mode: team (`origin/main`)
+- Positions: SA=Mikael; ARC=Mikael; BE=Mikael; FE=Mikael; QA=Ragel (out of scope; "QA re-test: Ragel (BB30, BB36, BB37, WB13, WB15)" goes into the PR body)
+
+## Ledger
+
+Format: `docs/ai-development-flow.md` §7.
+
+| Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
+|---|---|---|---|---|---|---|
+| RED | T1, T2 | claude:claude-sonnet-5-5 | a781edf | `bun run --cwd apps/api test` on the four test files | 1 | 13 fail, 100 pass; the Q1, Q3, Q2 cases fail for the cause above |
+
+## Record
+
+QA report: n/a — the QA holder (Ragel) re-tests BB30, BB36, BB37, WB13, WB15 after the merge; QA is out of scope of this track.
+
+Lessons: none yet. Candidate: a check of the "whole app" log (not one middleware) for each BR that says "never" in a log.
