@@ -47,11 +47,11 @@ S11 added no permission key. The gate is `ticketing:calendar:read` (rbac BR2, 20
 
 | Actor | Can | Permission key | Scope (S05) | Status |
 |---|---|---|---|---|
-| Requester | Open the calendar. Filter by IT Staff, status label, and "Tiket saya". See five fields of every shown ticket, and the number, priority, and "Lewat target" mark of own tickets. "Buka tiket" on own tickets only | `ticketing:calendar:read` and `ticketing:ticket:read-own` (replaced `ticketing:role:requester`, rbac 2026-12-17) | all shown tickets (five fields); own tickets (extended fields) | draft |
-| IT Staff | Open the calendar. Filter by IT Staff, request type, and status label. See the extended fields of every shown ticket. "Buka tiket" follows the S6 detail rule (A1) | `ticketing:calendar:read` and `ticketing:ticket:read-assigned` (replaced `ticketing:role:it-staff`, rbac 2026-12-17) | all shown tickets | draft |
-| IT Admin | The same as IT Staff. "Buka tiket" on every ticket (S5 BR22) | `ticketing:calendar:read` and `ticketing:ticket:read-all` (replaced `ticketing:role:it-admin`, rbac 2026-12-17) | all shown tickets | draft |
-| `is_system` account | Passes the non-actor key `ticketing:calendar:read` (rbac BR8); `can_open` follows the keys that it holds | none (bypass) | all shown tickets | draft |
-| Account without `ticketing:calendar:read` | Nothing. 403 on the calendar read | none | none | draft |
+| Requester | Open the calendar. Filter by IT Staff, status label, and "Tiket saya". See five fields of every shown ticket, and the number, priority, and "Lewat target" mark of own tickets. "Buka tiket" on own tickets only | `ticketing:calendar:read` and `ticketing:ticket:read-own` (replaced `ticketing:role:requester`, rbac 2026-12-17) | all shown tickets (five fields); own tickets (extended fields) | implemented |
+| IT Staff | Open the calendar. Filter by IT Staff, request type, and status label. See the extended fields of every shown ticket. "Buka tiket" follows the S6 detail rule (A1) | `ticketing:calendar:read` and `ticketing:ticket:read-assigned` (replaced `ticketing:role:it-staff`, rbac 2026-12-17) | all shown tickets | implemented |
+| IT Admin | The same as IT Staff. "Buka tiket" on every ticket (S5 BR22) | `ticketing:calendar:read` and `ticketing:ticket:read-all` (replaced `ticketing:role:it-admin`, rbac 2026-12-17) | all shown tickets | implemented |
+| `is_system` account | Passes the non-actor key `ticketing:calendar:read` (rbac BR8); `can_open` follows the keys that it holds | none (bypass) | all shown tickets | implemented |
+| Account without `ticketing:calendar:read` | Nothing. 403 on the calendar read | none | none | implemented |
 
 ## Scope
 
@@ -130,30 +130,30 @@ Conflicts with S1, S2, S5 decisions: weak point 3 (an S2 screen changes, recorde
 
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
-| BR1 | A person opens the calendar with `ticketing:calendar:read`. The three presets hold it. An `is_system` account passes, because it is not an actor key. An account without the key gets 403. | FRM-IT-03 §IV, §X (`K`); S1 BR2, BR14; rbac BR6, BR8 | guard | draft |
-| BR2 | The calendar shows tickets only, from the ticket data. It has no write action and no other kind of event. | FRM §X (`K`), §XVIII | service + web | draft |
-| BR3 | A ticket shows with one status label. "Dijadwalkan": status `new` with an assignee. "Dikerjakan": `in_progress`. "Menunggu pemohon": `waiting_requester`. "Selesai": `resolved`, and `closed` after a resolve (T14). Every other ticket does not show: `new` without an assignee, `rejected`, `cancelled`, and `closed` without a response (T15). | FRM §X (`K`), KL-02, KL-03; S1 Q11 | service | draft |
-| BR4 | A "Dijadwalkan" bar starts on the day of the latest assignment (T6 or T8) and ends on the day of the target. When the ticket is overdue, it ends today. | FRM §X; user Q4 | service | draft |
-| BR5 | A "Dikerjakan" or "Menunggu pemohon" bar starts on the day of the first start of process (T7) and ends on the day of the target. When the ticket is overdue, it ends today. | FRM §X; user Q5, Q6 | service | draft |
-| BR6 | A "Selesai" bar starts on the day of the first start of process and ends on the day of the last resolve (T12). | FRM §X; user Q5 | service | draft |
-| BR7 | "Overdue" is the "Lewat target" mark of S6, with no rule of its own. "Today" and every bar day are calendar days in Asia/Jakarta. | user Q6; S2 BR18; ADR 0015 decision 4 | service | draft |
-| BR8 | A request names a window `from` and `to` as dates. `to` is not before `from`. The window has at most 62 days, both ends included. A ticket shows when its bar has at least one day in the window. | FRM §XIV | shared schema + service | draft |
-| BR9 | Every viewer gets the title, the department ("Tanpa departemen" when empty), the IT Staff name, the status label, and the bar dates. The Requester of the ticket, the IT Staff, and the IT Admin also get the ticket number, the priority, and the "Lewat target" mark. Nobody gets the description, a reply, an attachment, the type, or the Requester identity in the calendar. The server leaves out every field that the viewer may not see. | FRM §X (`K`), §XV; user Q7; OWASP API3:2023 | service + shared schema | draft |
-| BR10 | "Buka tiket" shows only when the viewer may open the ticket detail under the detail rule of the ticket (S2, S5, S6). The server sends the answer with each item. | FRM §XVIII, KL-05; S5 BR22 | service | draft |
-| BR11 | The filters are: IT Staff, status label, request type, and "Tiket saya". The request type filter needs `ticketing:ticket:read-assigned` or `ticketing:ticket:read-all`. "Tiket saya" needs `ticketing:ticket:read-own` and keeps the own tickets. The server refuses a filter without its key. The IT Staff filter offers every person who holds `ticketing:ticket:work` at the last login, with id and name only. | FRM §XVIII; user Q3; S1 BR7; rbac BR10, BR14 | guard + service | draft |
-| BR12 | The desktop has a month view and a week view. A phone has a list per day. The week starts on Monday. Navigation has "Sebelumnya", "Berikutnya", and "Hari ini". | FRM §XVIII | web | draft |
-| BR13 | A holiday of the S8 list has a grey background and its name, in every view. | FRM §XVIII, KL-07; user Q1 | service + web | draft |
-| BR14 | A bar shows "<title> · <IT Staff name>". | FRM §XVIII | web | draft |
-| BR15 | A month cell shows at most three bars. The rest shows as "+N lainnya". | FRM §XVIII | web | draft |
-| BR16 | A click or Enter on a bar opens a summary with the fields of BR9 that the viewer has. The bars are reachable by keyboard. | FRM §XVIII | web | draft |
-| BR17 | The URL holds the view, the date, and the filters. The same URL in a new tab shows the same calendar. | FRM §XVIII, KL-07 | web | draft |
-| BR18 | An empty window shows "Belum ada pekerjaan IT pada periode ini." A failed read shows a short message and "Coba lagi". | FRM §XVIII, KL-08 | web | draft |
-| BR19 | The create form of S2 shows under "Judul": "Judul dapat dilihat semua karyawan di kalender IT. Jangan menulis data rahasia." It shows from V1. | FRM §X (`R`), §XVII; user Q2 | web (S2 screen) | draft |
-| BR20 | The menu "Kalender IT" shows for every holder of `ticketing:calendar:read`. | FRM §XVI | web | draft |
-| BR21 | One answer holds at most 2 000 items. A window with more items is refused, and the screen asks for a smaller view or a filter (A2). | user Q8; OWASP API4:2023 | service | draft |
-| BR22 | The title shows as text, never as HTML, in the bar and in the summary. | FRM §XV, BB-38; S2 BR10 | web | draft |
-| BR23 | The IT Staff name is the current name of the assignee. | S5 history read (current name); FRM §X | service | draft |
-| BR24 | Each status label has its color from the existing status tokens and always its text. | FRM §XIX | web | draft |
+| BR1 | A person opens the calendar with `ticketing:calendar:read`. The three presets hold it. An `is_system` account passes, because it is not an actor key. An account without the key gets 403. | FRM-IT-03 §IV, §X (`K`); S1 BR2, BR14; rbac BR6, BR8 | guard | implemented |
+| BR2 | The calendar shows tickets only, from the ticket data. It has no write action and no other kind of event. | FRM §X (`K`), §XVIII | service + web | implemented |
+| BR3 | A ticket shows with one status label. "Dijadwalkan": status `new` with an assignee. "Dikerjakan": `in_progress`. "Menunggu pemohon": `waiting_requester`. "Selesai": `resolved`, and `closed` after a resolve (T14). Every other ticket does not show: `new` without an assignee, `rejected`, `cancelled`, and `closed` without a response (T15). | FRM §X (`K`), KL-02, KL-03; S1 Q11 | service | implemented |
+| BR4 | A "Dijadwalkan" bar starts on the day of the latest assignment (T6 or T8) and ends on the day of the target. When the ticket is overdue, it ends today. | FRM §X; user Q4 | service | implemented |
+| BR5 | A "Dikerjakan" or "Menunggu pemohon" bar starts on the day of the first start of process (T7) and ends on the day of the target. When the ticket is overdue, it ends today. | FRM §X; user Q5, Q6 | service | implemented |
+| BR6 | A "Selesai" bar starts on the day of the first start of process and ends on the day of the last resolve (T12). | FRM §X; user Q5 | service | implemented |
+| BR7 | "Overdue" is the "Lewat target" mark of S6, with no rule of its own. "Today" and every bar day are calendar days in Asia/Jakarta. | user Q6; S2 BR18; ADR 0015 decision 4 | service | implemented |
+| BR8 | A request names a window `from` and `to` as dates. `to` is not before `from`. The window has at most 62 days, both ends included. A ticket shows when its bar has at least one day in the window. | FRM §XIV | shared schema + service | implemented |
+| BR9 | Every viewer gets the title, the department ("Tanpa departemen" when empty), the IT Staff name, the status label, and the bar dates. The Requester of the ticket, the IT Staff, and the IT Admin also get the ticket number, the priority, and the "Lewat target" mark. Nobody gets the description, a reply, an attachment, the type, or the Requester identity in the calendar. The server leaves out every field that the viewer may not see. | FRM §X (`K`), §XV; user Q7; OWASP API3:2023 | service + shared schema | implemented |
+| BR10 | "Buka tiket" shows only when the viewer may open the ticket detail under the detail rule of the ticket (S2, S5, S6). The server sends the answer with each item. | FRM §XVIII, KL-05; S5 BR22 | service | implemented |
+| BR11 | The filters are: IT Staff, status label, request type, and "Tiket saya". The request type filter needs `ticketing:ticket:read-assigned` or `ticketing:ticket:read-all`. "Tiket saya" needs `ticketing:ticket:read-own` and keeps the own tickets. The server refuses a filter without its key. The IT Staff filter offers every person who holds `ticketing:ticket:work` at the last login, with id and name only. | FRM §XVIII; user Q3; S1 BR7; rbac BR10, BR14 | guard + service | implemented |
+| BR12 | The desktop has a month view and a week view. A phone has a list per day. The week starts on Monday. Navigation has "Sebelumnya", "Berikutnya", and "Hari ini". | FRM §XVIII | web | implemented |
+| BR13 | A holiday of the S8 list has a grey background and its name, in every view. | FRM §XVIII, KL-07; user Q1 | service + web | implemented |
+| BR14 | A bar shows "<title> · <IT Staff name>". | FRM §XVIII | web | implemented |
+| BR15 | A month cell shows at most three bars. The rest shows as "+N lainnya". | FRM §XVIII | web | implemented |
+| BR16 | A click or Enter on a bar opens a summary with the fields of BR9 that the viewer has. The bars are reachable by keyboard. | FRM §XVIII | web | implemented |
+| BR17 | The URL holds the view, the date, and the filters. The same URL in a new tab shows the same calendar. | FRM §XVIII, KL-07 | web | implemented |
+| BR18 | An empty window shows "Belum ada pekerjaan IT pada periode ini." A failed read shows a short message and "Coba lagi". | FRM §XVIII, KL-08 | web | implemented |
+| BR19 | The create form of S2 shows under "Judul": "Judul dapat dilihat semua karyawan di kalender IT. Jangan menulis data rahasia." It shows from V1. | FRM §X (`R`), §XVII; user Q2 | web (S2 screen) | implemented |
+| BR20 | The menu "Kalender IT" shows for every holder of `ticketing:calendar:read`. | FRM §XVI | web | implemented |
+| BR21 | One answer holds at most 2 000 items. A window with more items is refused, and the screen asks for a smaller view or a filter (A2). | user Q8; OWASP API4:2023 | service | implemented |
+| BR22 | The title shows as text, never as HTML, in the bar and in the summary. | FRM §XV, BB-38; S2 BR10 | web | implemented |
+| BR23 | The IT Staff name is the current name of the assignee. | S5 history read (current name); FRM §X | service | implemented |
+| BR24 | Each status label has its color from the existing status tokens and always its text. | FRM §XIX | web | implemented |
 
 ## Acceptance criteria
 
@@ -229,14 +229,14 @@ QA scope: report needed: black box AC1–AC47 (KL-01 to KL-08 of FRM §XXIII; Wa
 
 | ID | Case | Attack | Expected result | Rule | Test | Status |
 |---|---|---|---|---|---|---|
-| AB1 | Field leak across viewers | Dani reads the calendar and inspects the raw API answer for the ticket of Rina | Only the five fields. No number, priority, mark, type, description, reply, attachment, or Requester | BR9, S09 | route test (compare answers of Dani, Rina, S1) | draft |
-| AB2 | Inference by a filter | Rina sends the type filter `access` to find access requests of others | Refused (403), no item | BR11 | route test | draft |
-| AB3 | Huge window | A client sends `from` 2000-01-01 and `to` 2099-12-31 | 422, no query runs | BR8 | route test | draft |
-| AB4 | Number enumeration through "Buka tiket" | Dani opens `/ticket/1` by hand after he saw the bar | 404 from the S2 detail rule. The calendar gives no number to Dani | BR9, BR10, S2 BR12 | route test (S2) | draft |
-| AB5 | Script in a title | A Requester writes HTML or a script in the title | Shown as text in the bar and the summary | BR22 | UI test | draft |
-| AB6 | Tampered key hints | A client adds `role=it_admin`, `viewer=…`, or `fields=…` to the query | 422 (strict query). The server reads the keys from the session | BR1, BR9 | route test | draft |
-| AB7 | Staff list as a directory dump | A Requester reads the IT Staff filter list to collect emails or Jabatan | The list has id and name only | BR11 | route test | draft |
-| AB8 | Dense window | A client asks a window with more than 2 000 items | Refused, no oversized answer | BR21 | service test | draft |
+| AB1 | Field leak across viewers | Dani reads the calendar and inspects the raw API answer for the ticket of Rina | Only the five fields. No number, priority, mark, type, description, reply, attachment, or Requester | BR9, S09 | route test (compare answers of Dani, Rina, S1) | implemented |
+| AB2 | Inference by a filter | Rina sends the type filter `access` to find access requests of others | Refused (403), no item | BR11 | route test | implemented |
+| AB3 | Huge window | A client sends `from` 2000-01-01 and `to` 2099-12-31 | 422, no query runs | BR8 | route test | implemented |
+| AB4 | Number enumeration through "Buka tiket" | Dani opens `/ticket/1` by hand after he saw the bar | 404 from the S2 detail rule. The calendar gives no number to Dani | BR9, BR10, S2 BR12 | route test (S2) | implemented |
+| AB5 | Script in a title | A Requester writes HTML or a script in the title | Shown as text in the bar and the summary | BR22 | UI test | implemented |
+| AB6 | Tampered key hints | A client adds `role=it_admin`, `viewer=…`, or `fields=…` to the query | 422 (strict query). The server reads the keys from the session | BR1, BR9 | route test | implemented |
+| AB7 | Staff list as a directory dump | A Requester reads the IT Staff filter list to collect emails or Jabatan | The list has id and name only | BR11 | route test | implemented |
+| AB8 | Dense window | A client asks a window with more than 2 000 items | Refused, no oversized answer | BR21 | service test | implemented |
 
 ## SOP decisions
 

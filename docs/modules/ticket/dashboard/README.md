@@ -123,7 +123,7 @@ Status `draft` means the rule rests on the FRM or on a decision. Status `assumpt
 |---|---|---|---|---|
 | BR1 | The page "Dasbor IT" and its data need `dashboard:read`. The IT Admin preset holds it. An `is_system` account passes, because it is not an actor key. A person without the key gets 403, whatever other keys the person holds. The menu entry "Dasbor IT" follows the same key. The home page of the IT Admin stays the queue. | FRM-IT-03 §IV, §XVI, DB-04; S1 BR2, BR14; S5 BR1, D1; rbac BR7, BR8; OWASP API5; user Q8 | guard + web | clear |
 | BR2 | S12 creates the page "Dasbor IT" with three cards in this order: Lewat Target, Beban Kerja Staf, Rata-rata Respons Pertama. Each card shows a number at the top (a KPI tile). The cards Lewat Target and Beban Kerja Staf also show their list below the tiles. S7 puts its four cards above these three (S7 BR10). | user Q2, D2; FRM-IT-03 §XVII | web | clear |
-| BR3 | A ticket is late when its status is `new` or `in_progress` and the time now is later than its target time. A ticket with the status `waiting_requester`, `resolved`, `closed`, `rejected`, or `cancelled` is never late on the dashboard. A ticket without a target is never late. A target equal to the time now is not late. | FRM-IT-03 §VIII "Penanda keterlambatan", WB-08; SA draft BR-09 | service | draft |
+| BR3 | A ticket is late when its status is `new` or `in_progress` and the time now is later than its target time. A ticket with the status `waiting_requester`, `resolved`, `closed`, `rejected`, or `cancelled` is never late on the dashboard. A ticket without a target is never late. A target equal to the time now is not late. | FRM-IT-03 §VIII "Penanda keterlambatan", WB-08; SA draft BR-09 | service | implemented |
 | BR4 | The card Lewat Target shows the count of all late tickets and at most five of them: the earliest target first, then the lower ticket number. Each row shows the ticket number, the title, the assigned IT Staff, the target time, and the late time. A click on a row opens the ticket detail. | FRM-IT-03 §XVII; user Q4 | service + web | clear |
 | BR5 | The late time is the time now minus the target time, in calendar time. It is shown in days and hours, or in minutes when it is less than one hour. | S5 Q2 (calendar hours); A1 | web | assumption (A1) |
 | BR6 | The card Beban Kerja Staf has one row for each person who holds the IT Staff key at the last login. It also has one row for each other person who is the assignee of an open ticket, with the mark "Bukan Staf IT lagi". A person without the IT Staff key and without an open ticket has no row. | user Q3, Q7; S1 BR7 | service | clear |
@@ -132,9 +132,9 @@ Status `draft` means the rule rests on the FRM or on a decision. Status `assumpt
 | BR9 | The first response time of a ticket is the fact that S6 records (FRM-IT-03 WB-09: the first IT reply; a resolve without a reply uses the time of the solution). S12 does not define it. The S12 contract lock follows the S6 contract lock. | user Q1; PRD → S6 scope; FRM-IT-03 WB-09 | design + plan | clear |
 | BR10 | Every number is computed from the current data at the moment of the read. S12 stores no counter, no flag, and no snapshot. | A3 | service | assumption (A3) |
 | BR11 | The page loads its data when it opens, again when the browser window gets the focus, and when the IT Admin presses "Muat Ulang". It shows the time of its data. It has no timer. Times show in Asia/Jakarta. | S2 BR18; A4 | web | assumption (A4) |
-| BR12 | The page reads only. It changes no ticket and writes no history row. | FRM-IT-03 §XVII; scope | route (GET only) | draft |
+| BR12 | The page reads only. It changes no ticket and writes no history row. | FRM-IT-03 §XVII; scope | route (GET only) | implemented |
 | BR13 | The answer holds only the fields that the cards show. It holds no email, no `sub`, no permission flag, no requester, and no description. | OWASP API3:2023; UU 27/2022 Pasal 16 ayat (2) (secondary); A6 | shared schema + service | assumption (A6) |
-| BR14 | A late ticket counts in the card Lewat Target whoever its assignee is, also when the assignee lost the IT Staff key. | BR3; user Q7 | service | draft |
+| BR14 | A late ticket counts in the card Lewat Target whoever its assignee is, also when the assignee lost the IT Staff key. | BR3; user Q7 | service | implemented |
 | BR15 | The card reads the target that the ticket holds now. When S6 moves the target after a wait, the card uses the moved target. | FRM-IT-03 §VIII point 8; SA draft BR-10; A5 | service | assumption (A5) |
 
 ## Acceptance criteria
@@ -192,14 +192,14 @@ Permissions and data about persons are in scope. Each row becomes one test.
 
 | ID | Case | Attack | Expected result | Rule | Test | Status |
 |---|---|---|---|---|---|---|
-| AB1 | Missing key | A person without `ticketing:dashboard:read` (a Requester preset, an IT Staff preset, or both) calls the dashboard API | 403 for each. The key check runs before any read | BR1 | route test | planned |
-| AB2 | Query tampering | The call adds `scope=all`, `take=10000`, `assignee_id`, or any unknown parameter | 422. The schema is strict and takes no parameter | BR1, BR12 | route test | planned |
-| AB3 | Excess data | The client reads the raw answer to find email, `sub`, key flags, the requester, or the description | None of them is in the answer | BR13 | route test (exact keys) | planned |
-| AB4 | Expensive read | The client calls the API many times a second | The global limiter answers 429. Each read returns at most 5 late rows and one row per IT Staff | BR4, BR6; S2 BR31 | route test | planned |
-| AB5 | Old number taken as current | A page stays open for hours | The page shows the time of its data and loads again on focus | BR11 | UI test | planned |
-| AB6 | Hidden lateness | The IT Admin moves the target of a late ticket to the future | The ticket leaves the card. The S5 history shows the change and the actor (S5 AB9) | BR3; S5 BR16 | QA black box | planned |
+| AB1 | Missing key | A person without `ticketing:dashboard:read` (a Requester preset, an IT Staff preset, or both) calls the dashboard API | 403 for each. The key check runs before any read | BR1 | route test | implemented |
+| AB2 | Query tampering | The call adds `scope=all`, `take=10000`, `assignee_id`, or any unknown parameter | 422. The schema is strict and takes no parameter | BR1, BR12 | route test | implemented |
+| AB3 | Excess data | The client reads the raw answer to find email, `sub`, key flags, the requester, or the description | None of them is in the answer | BR13 | route test (exact keys) | implemented |
+| AB4 | Expensive read | The client calls the API many times a second | The global limiter answers 429. Each read returns at most 5 late rows and one row per IT Staff | BR4, BR6; S2 BR31 | route test | implemented |
+| AB5 | Old number taken as current | A page stays open for hours | The page shows the time of its data and loads again on focus | BR11 | UI test | implemented |
+| AB6 | Hidden lateness | The IT Admin moves the target of a late ticket to the future | The ticket leaves the card. The S5 history shows the change and the actor (S5 AB9) | BR3; S5 BR16 | QA black box | implemented |
 | AB7 | Gamed first response | An IT Staff sends a short first reply only to lower the average | The reply counts as S6 defines it. The history and the reply show it. S12 shows no per-staff average (A8) | BR8, BR9 | QA black box | assumption (A8) |
-| AB8 | Stored script | A ticket title or a person name holds HTML or script | The card shows it as text | BR4, BR6; S2 BR10 | UI test | planned |
+| AB8 | Stored script | A ticket title or a person name holds HTML or script | The card shows it as text | BR4, BR6; S2 BR10 | UI test | implemented |
 
 ## SOP decisions
 
