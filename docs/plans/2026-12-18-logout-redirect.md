@@ -36,7 +36,7 @@ bfcache: a `pageshow` listener reloads a page restored while the logout or the S
 - Execution mode: 1 (after the Plan stop; flow §5)
 - Transport: inline
 - Main executor: T1 kujangga (model not recorded); T2, T3 claude:claude-opus-5-5
-- Code reviewer: codex:gpt-6.2-astra medium
+- Code reviewer: codex:gpt-6-luna medium (user choice, 2026-12-18)
 - Review cap: 5
 - Finish: push + PR merge, when CI and QA pass (user, 2026-12-18)
 - Team mode: team
