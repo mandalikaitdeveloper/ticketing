@@ -13,7 +13,7 @@ import {
     git,
     holderOf,
     parseTeam,
-    policyFromMain,
+    policyFromStaging,
     positionsOf,
     tableUnder,
 } from "./team-config.ts";
@@ -227,10 +227,11 @@ function arg(name: string): string | undefined {
 }
 
 if (import.meta.main) {
-    // Fetch origin/main first, for every form of the call: the released state and the holders
-    // come from it (docs/team.md → Work queue).
-    const policy = policyFromMain();
-    if (!policy.fetched) console.log("note: origin/main tidak terjangkau — status rilis dari salinan terakhir");
+    // Fetch first, for every form of the call. The holders come from origin/staging (origin/main
+    // before staging exists). The released state comes from origin/main (docs/team.md → Work queue).
+    const policy = policyFromStaging();
+    Bun.spawnSync(["git", "fetch", "--quiet", "origin", "main"]); // the release state; a failure keeps the last copy
+    if (!policy.fetched) console.log(`note: ${policy.ref} tidak terjangkau — status dari salinan terakhir`);
     const team = parseTeam(await readFile("docs/team.md", "utf8"));
     const rows = deriveQaPassed(parseFeatures(await readFile("docs/prd/README.md", "utf8")));
     const holder = (o: QueueOwner) => (o === "USER" ? "user" : holderOf(team, o));
@@ -243,9 +244,9 @@ if (import.meta.main) {
         }
         owners = [position as QueueOwner];
     } else if (process.argv.includes("--mine")) {
-        // The holders come from origin/main, never from the working tree (docs/team.md → Position guard).
+        // The holders come from the staging policy, never from the working tree (docs/team.md → Position guard).
         if (!policy.config) {
-            console.error(`docs/team.md di origin/main tidak bisa dibaca (${policy.error ?? "unknown"})`);
+            console.error(`docs/team.md di ${policy.ref} tidak bisa dibaca (${policy.error ?? "unknown"})`);
             process.exit(1);
         }
         if (policy.config.mode === "solo") {
