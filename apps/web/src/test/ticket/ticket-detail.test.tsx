@@ -90,6 +90,98 @@ describe("ticket detail", () => {
         expect(screen.queryByRole("button", { name: "Ubah" })).toBeNull();
     });
 
+    // Planned start (ADR 0024, assignment ui.md → Ticket detail): the two targets have their own facts group (DS-F03).
+    describe("Jadwal (WIB)", () => {
+        const start = new Date("2027-01-12T06:00:00Z"); // Tuesday 12 Jan 2027, 13.00 WIB
+        const finish = new Date("2027-01-13T08:00:00Z"); // Wednesday 13 Jan 2027, 15.00 WIB
+        const assignee = { id: "staff-1", name: "Nina" };
+        const group = async (name: string) => within((await screen.findByRole("heading", { name })).closest("section") as HTMLElement);
+        const fact = (scope: ReturnType<typeof within>, label: string) => scope.getByText(label).closest("div") as HTMLElement;
+
+        it("AC77: shows both targets in WIB, and Penanganan keeps the first response without a target", async () => {
+            vi.mocked(service.detail).mockResolvedValue(makeTicket({
+                assignee, priority: "high", planned_start_at: start, target_at: finish, allowed_actions: [],
+            }));
+            setup();
+            const schedule = await group("Jadwal (WIB)");
+            expect(within(fact(schedule, "Target Mulai")).getByText("Selasa, 12 Jan 2027, 13.00")).toBeTruthy();
+            expect(within(fact(schedule, "Target Selesai")).getByText("Rabu, 13 Jan 2027, 15.00")).toBeTruthy();
+            const handling = await group("Penanganan");
+            expect(handling.getByText("Respons pertama")).toBeTruthy();
+            expect(handling.queryByText("Target")).toBeNull();
+        });
+
+        it("AC91: an older assignment without a start reads Belum ditetapkan and keeps its finish", async () => {
+            vi.mocked(service.detail).mockResolvedValue(makeTicket({
+                assignee, priority: "high", planned_start_at: null, target_at: finish, allowed_actions: [],
+            }));
+            setup();
+            const schedule = await group("Jadwal (WIB)");
+            expect(within(fact(schedule, "Target Mulai")).getByText("Belum ditetapkan")).toBeTruthy();
+            expect(within(fact(schedule, "Target Selesai")).getByText("Rabu, 13 Jan 2027, 15.00")).toBeTruthy();
+        });
+
+        it("shows the lateness mark beside the finish only", async () => {
+            vi.mocked(service.detail).mockResolvedValue(makeTicket({
+                assignee, priority: "high", planned_start_at: start, target_at: finish, target_mark: "overdue", allowed_actions: [],
+            }));
+            setup();
+            const schedule = await group("Jadwal (WIB)");
+            expect(within(fact(schedule, "Target Selesai")).getByText("Lewat target")).toBeTruthy();
+            expect(within(fact(schedule, "Target Mulai")).queryByText("Lewat target")).toBeNull();
+            expect(schedule.getAllByText("Lewat target")).toHaveLength(1);
+        });
+
+        it("AC85: a ticket in progress keeps the planned start", async () => {
+            vi.mocked(service.detail).mockResolvedValue(makeTicket({
+                status: "in_progress", assignee, priority: "high", planned_start_at: start, target_at: finish,
+                first_responded_at: new Date("2027-01-11T03:00:00Z"), allowed_actions: [],
+            }));
+            setup();
+            const schedule = await group("Jadwal (WIB)");
+            expect(within(fact(schedule, "Target Mulai")).getByText("Selasa, 12 Jan 2027, 13.00")).toBeTruthy();
+        });
+
+        it("AC86: the history shows the old and the new start in WIB, apart from the finish", async () => {
+            vi.mocked(service.detail).mockResolvedValue(makeTicket({ assignee, allowed_actions: [] }));
+            vi.mocked(service.changes).mockResolvedValueOnce({
+                items: [
+                    { type: "reassigned", version: 3, created_at: createdAt, actor: { name: "Dimas" },
+                        before: { assignee: { id: "staff-0", name: "Adi" }, planned_start_at: "2027-01-12T06:00:00.000Z" },
+                        after: { assignee, planned_start_at: "2027-01-12T10:00:00.000Z" } },
+                    { type: "assigned", version: 2, created_at: createdAt, actor: { name: "Dimas" },
+                        before: { assignee: null, planned_start_at: null },
+                        after: { assignee: { id: "staff-0", name: "Adi" }, planned_start_at: "2027-01-12T06:00:00.000Z", target_at: "2027-01-13T08:00:00.000Z" } },
+                ],
+                total: 2, page: 1, take: 20, query: { page: 1, take: 20 },
+            });
+            setup();
+            const history = await group("Riwayat");
+            const reassigned = (await history.findByText("Dialihkan")).closest("tr") as HTMLElement;
+            expect(within(reassigned).getByText("Target Mulai")).toBeTruthy();
+            expect(within(reassigned).getByText("12 Jan 2027, 13.00 → 12 Jan 2027, 17.00")).toBeTruthy();
+            expect(within(reassigned).queryByText("Target Selesai")).toBeNull();
+            const assigned = history.getByText("Ditugaskan").closest("tr") as HTMLElement;
+            expect(within(assigned).getByText("– → 12 Jan 2027, 13.00")).toBeTruthy();
+            expect(within(assigned).getByText("Target Selesai")).toBeTruthy();
+            expect(within(assigned).getByText("– → 13 Jan 2027, 15.00")).toBeTruthy();
+        });
+
+        it("hides a start line whose two values are the same instant", async () => {
+            vi.mocked(service.detail).mockResolvedValue(makeTicket({ assignee, allowed_actions: [] }));
+            vi.mocked(service.changes).mockResolvedValueOnce({
+                items: [{ type: "reprioritized", version: 3, created_at: createdAt, actor: { name: "Dimas" },
+                    before: { priority: "low", planned_start_at: "2027-01-12T06:00:00.000Z" },
+                    after: { priority: "high", planned_start_at: "2027-01-12T06:00:00.000Z" } }],
+                total: 1, page: 1, take: 20, query: { page: 1, take: 20 },
+            });
+            setup();
+            const history = await group("Riwayat");
+            expect(await history.findByText("Rendah → Tinggi")).toBeTruthy();
+            expect(history.queryByText("Target Mulai")).toBeNull();
+        });
+    });
+
     // QA r2: the API compares the target by the millisecond, the screen shows the minute. A change inside one minute
     // read "Target 16 Des 2026, 10.00 → 16 Des 2026, 10.00".
     describe("history rows of a target change", () => {
@@ -149,7 +241,8 @@ describe("ticket detail", () => {
         vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: [] }));
         setup();
         expect(await screen.findByText("TKT-1087")).toBeTruthy();
-        expect(screen.getByText("Belum ditetapkan")).toBeTruthy();
+        // The priority and the planned start both fall back to the same text for a ticket that nobody assigned yet.
+        expect(screen.getAllByText("Belum ditetapkan")).toHaveLength(2);
         expect(screen.getByText("gudang")).toBeTruthy();
         expect(screen.getByText("Menunggu ditinjau tim IT.")).toBeTruthy();
         expect(await screen.findByText(/VPN lama → VPN gudang/)).toBeTruthy();
