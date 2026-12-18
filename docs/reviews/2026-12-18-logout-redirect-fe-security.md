@@ -3,8 +3,10 @@
 Skill: frontend-security-review
 Scope: apps/web/src/features/auth, apps/web/src/app/(application)/route.tsx, apps/web/src/components/layout/logout-menu-item.tsx
 Findings: The API can return the Ticketing callback when ERP discovery fails. Automatic login in that case could reuse a live ERP session.
-Remediation: Show the provider error for a direct callback or an invalid end-session URL. Keep automatic login behind the existing SSO attempt limit.
-Re-review: The 111 focused tests passed. They cover concurrent 401 responses, hidden form submission, failed logout, provider fallback and automatic login.
+Remediation: Show the incomplete-logout page for the callback fallback or an invalid end-session URL. Keep automatic login behind the existing SSO attempt limit.
+Review r1 (QA, 2026-12-18): The fallback check compared the origin, so a different configured origin or a trailing slash missed it. The fallback page also offered "Coba Lagi" while the ERP session could still be active.
+Remediation r1: Match the fallback by path only, with a trailing slash removed. Show `reason=logout_incomplete`: a warning that the ERP session can still be active, with no login action.
+Re-review: The auth logic (94) and auth and layout UI (71) tests passed after r1. Earlier, the 111 focused tests passed. They cover concurrent 401 responses, hidden form submission, failed logout, provider fallback and automatic login.
 Status: PASS
 
 The spinner reads a browser-only logout flag. The flag holds no credentials.

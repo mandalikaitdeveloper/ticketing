@@ -38,6 +38,17 @@ describe("SsoErrorPage", () => {
     expect(screen.queryByText(/hack/)).toBeNull();
   });
 
+  it("warns that the ERP session can still be active and offers no login for logout_incomplete", () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { assign });
+    render(<SsoErrorPage reason="logout_incomplete" />);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Keluar belum selesai" })).toBeTruthy();
+    expect(screen.getByText(/Sesi ERP Anda mungkin masih aktif/)).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(assign).not.toHaveBeenCalled();
+  });
+
   it("sends the browser to the SSO login when the user clicks 'Coba Lagi'", () => {
     const assign = vi.fn();
     vi.stubGlobal("location", { assign });

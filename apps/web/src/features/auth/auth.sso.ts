@@ -7,6 +7,9 @@ import { endingSessionAtom } from "./auth.store";
 const SSO_LOGIN_PATH = "/api/auth/sso/login";
 const SSO_ERROR_PATH = "/auth/sso-error?reason=provider_error";
 const SIGNED_OUT_PATH = "/auth/signed-out";
+/** Web-only reason: the API never sends it. ERP was not reached, so its session can still be active. */
+export const LOGOUT_INCOMPLETE_REASON = "logout_incomplete";
+const LOGOUT_INCOMPLETE_PATH = `/auth/sso-error?reason=${LOGOUT_INCOMPLETE_REASON}`;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 
 // Loop breaker: the SSO login runs without a user click when the session is missing. If the
@@ -129,16 +132,18 @@ export function redirectToSsoLogin(returnTo?: string | null): Promise<never> {
  * Follow the `end_session_url` of the logout response with a hidden POST form, so that the
  * `id_token_hint` never sits in a URL (browser history, proxy logs; FS02). The ERP end-session
  * endpoint accepts POST. If the API returns the local callback as a fallback, ERP has
- * not ended its session. Starting SSO automatically could sign the user straight back in.
+ * not ended its session. Starting SSO automatically could sign the user straight back in, so
+ * the browser shows the incomplete-logout page, which has no login action.
  */
 export function goToEndSession(endSessionUrl: string): void {
   if (!isHttpUrl(endSessionUrl)) {
-    window.location.replace(SSO_ERROR_PATH);
+    window.location.replace(LOGOUT_INCOMPLETE_PATH);
     return;
   }
   const url = new URL(endSessionUrl);
-  if (url.origin === window.location.origin && url.pathname === SIGNED_OUT_PATH) {
-    window.location.replace(SSO_ERROR_PATH);
+  // Compare the path only: the configured callback origin can differ from the page origin.
+  if (url.pathname.replace(/\/+$/, "") === SIGNED_OUT_PATH) {
+    window.location.replace(LOGOUT_INCOMPLETE_PATH);
     return;
   }
   const form = document.createElement("form");

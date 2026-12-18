@@ -100,7 +100,7 @@ describe("useActionAuth.logout", () => {
     expect(store.get(currentUserAtom)).toEqual(makeSession());
   });
 
-  it("clears the session and shows the provider error when the end-session URL is not http(s)", async () => {
+  it("clears the session and shows the incomplete-logout page when the end-session URL is not http(s)", async () => {
     vi.spyOn(authService, "logout").mockResolvedValue({ end_session_url: "javascript:alert(1)" });
     const { qc, store, replace, hook } = setup();
     qc.setQueryData(["me", "session"], makeSession());
@@ -109,7 +109,7 @@ describe("useActionAuth.logout", () => {
       hook.result.current.logout.mutate();
     });
 
-    await waitFor(() => expect(replace.mock.calls).toEqual([["/auth/sso-error?reason=provider_error"]]));
+    await waitFor(() => expect(replace.mock.calls).toEqual([["/auth/sso-error?reason=logout_incomplete"]]));
     expect(store.get(accessTokenAtom)).toBeNull();
     expect(store.get(currentUserAtom)).toBeNull();
     expect(qc.getQueryData(["me", "session"])).toBeUndefined();

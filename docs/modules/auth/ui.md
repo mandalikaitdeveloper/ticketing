@@ -93,7 +93,9 @@ A centered spinner hides the current screen during logout. A failed request rest
 ### Logout callback `/auth/signed-out`
 
 ERP returns the browser here after logout. The same spinner stays visible while the browser replaces the callback with the SSO login URL.
-If the API cannot provide the ERP end-session URL, Ticketing shows the provider error and waits for a manual retry.
+If the API cannot provide the ERP end-session URL, Ticketing shows the incomplete-logout message.
+The API then returns `ERP_POST_LOGOUT_REDIRECT_URI` instead. Ticketing finds it by the path `/auth/signed-out` only,
+because the configured origin can differ from the page origin.
 
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
@@ -116,6 +118,19 @@ Coba lagi @primary
 |---|---|---|---|---|
 | Message | `reason`: `access_denied` → "Akun Anda tidak punya akses ke Ticketing. Hubungi admin ERP."; `invalid_request` → "Permintaan masuk tidak valid atau sudah kedaluwarsa. Coba lagi."; `provider_error` → "ERP tidak dapat dihubungi. Coba lagi beberapa saat lagi." (FRM §XII, LG-07; `docs/prd/frm-it-03-rev01.md` section 2 item 8); a missing or unknown `reason` → "Proses masuk tidak berhasil. Coba lagi." (never renders the value) | – | none | AC8, AC12, AC13, AC14, AC15, AC18 |
 | Coba lagi | – | starts a new login: browser to `GET /api/auth/sso/login` | none | AC12 |
+
+`reason=logout_incomplete` is a web-only value; the API never sends it. The Ticketing session has
+ended, but ERP was not reached, so the ERP session can still be active. The page has no login
+action: on a shared computer, a new login could reuse the ERP session of the previous user.
+
+```wireframe
+Card: Keluar belum selesai
+Anda sudah keluar dari Ticketing, tetapi ERP tidak dapat dihubungi. Sesi ERP Anda mungkin masih aktif. Tutup browser agar akun Anda tidak dipakai orang lain. @muted
+```
+
+| Element | Data shown (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Message | `reason=logout_incomplete` → the text above | – (no action) | none | AC24 |
 
 ## Permission matrix
 

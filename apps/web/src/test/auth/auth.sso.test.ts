@@ -5,6 +5,7 @@ import { goToEndSession, ssoLoginUrl, startSsoLogin } from "@/features/auth/auth
 const LOGIN = "http://localhost:4000/api/auth/sso/login";
 const ERROR_PAGE = "/auth/sso-error?reason=provider_error";
 const SIGNED_OUT = "/auth/signed-out";
+const LOGOUT_INCOMPLETE = "/auth/sso-error?reason=logout_incomplete";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -97,14 +98,24 @@ describe("goToEndSession", () => {
     expect(assign.mock.calls.flat().join("|")).not.toContain("id_token_hint");
   });
 
-  it.each(["javascript:alert(1)", "data:text/html,x", "not a url", `https://ticketing.example${SIGNED_OUT}`])(
-    "shows the provider error without posting or restarting login for %s",
+  // The API falls back to ERP_POST_LOGOUT_REDIRECT_URI when ERP is unreachable. Its origin can differ from the
+  // page origin (localhost vs 127.0.0.1, a proxy host), so only the path identifies the fallback.
+  it.each([
+    "javascript:alert(1)",
+    "data:text/html,x",
+    "not a url",
+    `https://ticketing.example${SIGNED_OUT}`,
+    `https://ticketing.example${SIGNED_OUT}/`,
+    `http://127.0.0.1:4001${SIGNED_OUT}`,
+    `https://proxy.example${SIGNED_OUT}?state=x`,
+  ])(
+    "shows the incomplete-logout page without posting or restarting login for %s",
     (url) => {
       const { assign, replace, submit } = stubBrowser();
 
       goToEndSession(url);
 
-      expect(replace.mock.calls).toEqual([[ERROR_PAGE]]);
+      expect(replace.mock.calls).toEqual([[LOGOUT_INCOMPLETE]]);
       expect(assign).not.toHaveBeenCalled();
       expect(submit).not.toHaveBeenCalled();
     },
