@@ -34,7 +34,7 @@ Stop before any code when one of these fails:
 - [ ] Every task row has `REQUIRED SKILL` and `Verification`. If not, stop and fix the plan.
       A `hand-off` row has `none (hand-off)`, and the `QA` self-review row has
       `none (QA checklist: docs/qa/README.md)`. Both load no skill (`feature-plan` → Task rules).
-- [ ] You are on the plan's branch or worktree, not `main` or `staging`.
+- [ ] You are on the plan's branch or worktree, not `dev`, `staging`, or `main`.
 - [ ] `Transport` is recorded. Who checks it:
       - **Controlling session** (the user opened it): `inline` → continue. `cli` or `orca` → use
         `orchestrator`. `PENDING` or empty → stop and ask the `start-feature` step 4 run-shape

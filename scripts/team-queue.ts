@@ -14,7 +14,7 @@ import {
     type TeamConfig,
     type TeamPolicy,
     holderOf,
-    policyFromStaging,
+    policyFromDev,
     positionsOf,
     tableUnder,
 } from "./team-config.ts";
@@ -142,10 +142,26 @@ export function qaPassedWithSignOff(report: string): boolean {
     return name.length > 0 && !/[<>|]/.test(name) && !/^(-+|tbd|n\/?a|pending|none|name)$/i.test(name);
 }
 
-/** The file at origin/main, or undefined when origin/main does not have it. */
-function readOnMain(path: string): string | undefined {
+/**
+ * The dev commit of the newest release: the `Source: dev@<sha>` line of the newest commit on
+ * origin/main that has one (the promote workflow writes it). `main` holds no docs, so the released
+ * source is that dev commit. Returns undefined before the first release.
+ */
+export function releasedDevSha(cwd?: string): string | undefined {
     try {
-        return git(["show", `origin/main:${path}`]);
+        const message = git(["log", "-1", "--extended-regexp", "--grep=^Source: dev@[0-9a-f]{40}$", "--format=%B", "origin/main"], cwd);
+        return /^Source: dev@([0-9a-f]{40})$/m.exec(message)?.[1];
+    } catch {
+        return undefined;
+    }
+}
+
+/** The file in the released dev commit, or undefined when nothing is released or it does not have the file. */
+function readReleased(path: string): string | undefined {
+    const sha = releasedDevSha();
+    if (!sha) return undefined;
+    try {
+        return git(["show", `${sha}:${path}`]);
     } catch {
         return undefined;
     }
@@ -156,34 +172,36 @@ export function headCommitOf(report: string): string | undefined {
     return report.match(/^Head commit:\s*`?([0-9a-f]{7,40})`?/m)?.[1];
 }
 
-/** True when `sha` is an ancestor of origin/main (it is merged). */
-function onMain(sha: string): boolean {
-    return Bun.spawnSync(["git", "merge-base", "--is-ancestor", sha, "origin/main"]).exitCode === 0;
+/** True when `sha` is in the released dev commit (an ancestor of it, or equal): the release holds it. */
+function inRelease(sha: string): boolean {
+    const released = releasedDevSha();
+    return released !== undefined && Bun.spawnSync(["git", "merge-base", "--is-ancestor", sha, released]).exitCode === 0;
 }
 
 /**
  * Nobody writes `qa-passed`. A `qa` row whose plan's QA report has a final PASS and the sign-off
  * becomes `qa-passed` with `Next: USER`. The row shows as `implemented` only when all of these
  * hold:
- * - The report at origin/main has the final PASS and the sign-off.
+ * - The report in the released dev commit has the final PASS and the sign-off.
  * - It signs the same `Head commit:` as the report in the checkout.
- * - That commit is an ancestor of origin/main.
+ * - That commit is in the released dev commit.
+ * The released dev commit is the newest `Source: dev@<sha>` line on origin/main (`releasedDevSha`).
  * An old PASS report for another commit never proves the release.
  */
 export function deriveQaPassed(
     rows: FeatureRow[],
     read = readText,
-    readMain: (path: string) => string | undefined = readOnMain,
-    merged: (sha: string) => boolean = onMain,
+    readRelease: (path: string) => string | undefined = readReleased,
+    merged: (sha: string) => boolean = inRelease,
 ): FeatureRow[] {
     return rows.map((row) => {
         if (row.status !== "qa" || !row.plan) return row;
         const report = qaReportOf(read(row.plan));
         const local = report ? read(report) : undefined;
         if (!report || !local || !qaPassedWithSignOff(local)) return row;
-        const main = readMain(report);
+        const released = readRelease(report);
         const head = headCommitOf(local);
-        if (main && qaPassedWithSignOff(main) && head && headCommitOf(main) === head && merged(head)) {
+        if (released && qaPassedWithSignOff(released) && head && headCommitOf(released) === head && merged(head)) {
             return { ...row, status: "implemented", next: [] };
         }
         return { ...row, status: "qa-passed", next: ["USER"] };
@@ -214,7 +232,7 @@ export function render(rows: FeatureRow[], owners: QueueOwner[], holder: (o: Que
     return out.join("\n");
 }
 
-/** The team config for holders and mode: the staging policy, never the working tree. Fails closed. */
+/** The team config for holders and mode: the dev policy, never the working tree. Fails closed. */
 export function holderConfig(policy: TeamPolicy): TeamConfig {
     if (!policy.config) throw new Error(`docs/team.md di ${policy.ref} tidak bisa dibaca (${policy.error ?? "unknown"})`);
     return policy.config;
@@ -234,9 +252,9 @@ function arg(name: string): string | undefined {
 }
 
 if (import.meta.main) {
-    // Fetch first, for every form of the call. The holders come from origin/staging (origin/main
-    // before staging exists). The released state comes from origin/main (docs/team.md → Work queue).
-    const policy = policyFromStaging();
+    // Fetch first, for every form of the call. The holders come from origin/dev (older refs before dev
+    // exists). The released state comes from the `Source: dev@` line on origin/main (docs/team.md → Work queue).
+    const policy = policyFromDev();
     Bun.spawnSync(["git", "fetch", "--quiet", "origin", "main"]); // the release state; a failure keeps the last copy
     if (!policy.fetched) console.log(`note: ${policy.ref} tidak terjangkau — status dari salinan terakhir`);
     let team: TeamConfig;

@@ -2,30 +2,28 @@ import { expect, test } from "bun:test";
 
 import { baseRef, prBaseBranch } from "../branch-base";
 
-test("work branches use staging as the PR base", () => {
-    for (const prefix of ["feature", "bugfix", "refactor", "chore", "docs"]) {
-        expect(prBaseBranch(`${prefix}/short-name`)).toBe("staging");
+test("every work branch and every hotfix branch uses dev as the PR base", () => {
+    for (const prefix of ["feature", "bugfix", "hotfix", "refactor", "chore", "docs"]) {
+        expect(prBaseBranch(`${prefix}/short-name`)).toBe("dev");
     }
 });
 
-test("hotfix branches and staging (the release PR) use main", () => {
-    expect(prBaseBranch("hotfix/prod-down")).toBe("main");
-    expect(prBaseBranch("staging")).toBe("main");
+test("dev, staging, and main have no PR base", () => {
+    for (const branch of ["dev", "staging", "main"]) {
+        expect(() => prBaseBranch(branch)).toThrow("long-lived branch");
+        expect(() => baseRef(branch, () => true)).toThrow("long-lived branch");
+    }
 });
 
-test("main uses staging: the only PR with head main is the back-merge", () => {
-    expect(prBaseBranch("main")).toBe("staging");
-    expect(baseRef("main", () => true)).toBe("origin/staging");
+test("baseRef returns origin/dev", () => {
+    expect(baseRef("feature/x", () => true)).toBe("origin/dev");
+    expect(baseRef("hotfix/x", () => true)).toBe("origin/dev");
 });
 
-test("baseRef returns the remote ref of the PR base", () => {
-    expect(baseRef("feature/x", () => true)).toBe("origin/staging");
-    expect(baseRef("hotfix/x", () => true)).toBe("origin/main");
-    expect(baseRef("staging", () => true)).toBe("origin/main");
-});
-
-test("baseRef falls back to origin/main while origin/staging does not exist", () => {
+test("baseRef falls back to origin/staging, then origin/main, while origin/dev does not exist", () => {
+    const stagingAndMain = (ref: string) => ref === "origin/staging" || ref === "origin/main";
     const onlyMain = (ref: string) => ref === "origin/main";
-    expect(baseRef("feature/x", onlyMain)).toBe("origin/main");
+    expect(baseRef("feature/x", stagingAndMain)).toBe("origin/staging");
     expect(baseRef("hotfix/x", onlyMain)).toBe("origin/main");
+    expect(baseRef("feature/x", () => false)).toBe("origin/dev");
 });

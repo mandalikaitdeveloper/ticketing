@@ -21,7 +21,7 @@
 //
 // Every command except `help` needs the origin remote and a token. Track PRs in split mode pass
 // --base <feature branch>; the final PR uses the default base of the head branch
-// (scripts/branch-base.ts: staging for a work branch, main for hotfix/).
+// (scripts/branch-base.ts: dev for every work branch, hotfix/ included).
 
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";

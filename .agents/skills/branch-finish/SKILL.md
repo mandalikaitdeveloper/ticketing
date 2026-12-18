@@ -5,7 +5,7 @@ description: 'Closes a branch: one full verify on the final commit, security and
 
 # Branch Finish
 
-**Team mode position:** `QA` for the final PR to its base (`staging`, or `main` for `hotfix/` and the release PR); the track position for a track PR. The
+**Team mode position:** `QA` for the final PR to its base (`dev`); the track position for a track PR. The
 final PR holds the work of several positions. CI checks it as an integration PR: each commit
 counts for the login of the track PR that brought it in (`docs/team.md` → Position guard).
 Run `bun run team:whoami` first. Another position's work gets
@@ -34,7 +34,7 @@ the refusal of `docs/team.md` → Position guard, even when the user insists.
   is closed by its `Security:` section; the code review gate by the `bug-fix` §7 review file at
   the final commit (or `Review: none (user decision)`, or the user's hotfix decision).
 - [ ] `git status --short` is clean, or shows only files you will commit now.
-- [ ] The branch has a job-type prefix (`docs/ai-development-flow.md` §2.0), never `main` or `staging`:
+- [ ] The branch has a job-type prefix (`docs/ai-development-flow.md` §2.0), never `dev`, `staging`, or `main`:
       `bun scripts/check-protected-branch.ts --branch "$(git branch --show-current)"` exits 0.
 - [ ] Team mode: `bun run check:positions -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD`
       exits 0. It is advisory, by commit email. The CI `positions` job decides with the PR author
@@ -195,7 +195,7 @@ End the body with the attribution line that the session's commit and PR instruct
 
 ## 6. Merge
 
-The user merges. GitHub does not enforce `ci-ok` on `main` or `staging`. Before you call a PR ready to
+The user merges. GitHub does not enforce `ci-ok` on `dev`. Before you call a PR ready to
 merge, check each `POLICY.md` → Manual merge rule item and report its evidence:
 
 - the `ci-ok` result on the head commit, with each skipped job named;
@@ -225,7 +225,7 @@ section in full, after the QA sign-off.
 
 ## Never
 
-- Push to `main` or `staging`, or force-push a shared branch.
+- Push to `dev`, `staging`, or `main`, or force-push a shared branch.
 - Call a PR ready to merge while one Manual merge rule item fails.
 - Mark the PR ready for review when the readiness is below `Ready for PR`.
 - Delete branches or worktrees without the user's go-ahead. The repo's auto-delete on merge

@@ -86,7 +86,7 @@ sequenceDiagram
     ARC-->>QA: hand-off (records commit)
     QA->>QA: full verify once, CODE branch review, final security review, black box, white box, QA report
     QA->>U: end stop with QA sign-off
-    U->>U: merge <branch> to its PR base (staging)
+    U->>U: merge <branch> to its PR base (dev)
 ```
 
 ### Ownership per position
@@ -122,7 +122,7 @@ Every new holder starts the same way, then follows the entry of the position.
 
 1. Set the identity: `git config user.email <email>`.
 2. Run `bun run team:whoami`. On `posisi belum terdaftar`, send the registration request
-   (§Position guard) to `ARC` and wait until the rows are on `staging`.
+   (§Position guard) to `ARC` and wait until the rows are on `dev`.
 3. Run `bun run team:queue --mine` to see the modules waiting for you.
 4. Start the entry of the position:
 
@@ -158,10 +158,10 @@ checks every commit.
 
 **Identity.** At session start the agent runs `bun run team:whoami`. It maps
 `git config user.email` to the positions in §Positions. `team:whoami` reads `Mode:` and
-§Positions from `origin/staging` (`git fetch origin staging`, then `git show origin/staging:docs/team.md`).
-Before `origin/staging` exists, it reads `origin/main` (`scripts/team-config.ts`; flow §2.0.1).
+§Positions from `origin/dev` (`git fetch origin dev`, then `git show origin/dev:docs/team.md`).
+Before `origin/dev` exists, it reads `origin/staging`, then `origin/main` (`scripts/team-config.ts`; flow §2.0.1).
 It never reads the working tree, so a local edit of this file unlocks nothing. When the fetch
-fails in team mode, it reports `origin/staging tidak terjangkau` (`origin/main …` before `staging` exists), and the agent stays read-only.
+fails in team mode, it reports `origin/dev tidak terjangkau` (`origin/staging …` or `origin/main …` before `dev` exists), and the agent stays read-only.
 Solo mode at the last fetched ref proceeds with a note.
 
 | `team:whoami` output | The agent does |
@@ -169,7 +169,7 @@ Solo mode at the last fetched ref proceeds with a note.
 | `user.email belum diatur` | Ask the user to run `git config user.email <email>`. Edit nothing until it is set |
 | `posisi belum terdaftar — jalankan start-feature` | Ask the position question below. Write the registration request for `ARC`. Stay read-only |
 | `memegang: <codes>` | Act only for these positions |
-| `origin/staging tidak terjangkau` or `tidak bisa dibaca` | Say so. Stay read-only until `git fetch origin staging` works |
+| `origin/dev tidak terjangkau` or `tidak bisa dibaca` | Say so. Stay read-only until `git fetch origin dev` works |
 
 The position question, as one multi-select choice (Claude Code `AskUserQuestion`):
 
@@ -192,7 +192,7 @@ Posisi: <codes>. Mohon commit ke docs/team.md lewat branch docs/.
 
 `ARC` commits the rows on a `docs/` branch (reviewer rule of flow §2.0). Before the switch to
 `team`, while no `ARC` holder exists, the repo owner does it. The rows count only after they
-reach `staging`: `check:positions` reads the base revision.
+reach `dev`: `check:positions` reads the base revision.
 
 **Refusal.** When the user asks for work that a position they do not hold owns, the agent
 refuses. A user instruction does not override this; only a commit to `docs/team.md` that
@@ -305,7 +305,7 @@ and `apps/api/src/test/setup.ts` are contract and backend data files
 | `BE`, `FE` | `ARC` (records) | Affected tests, type check, and security gate green; on Full also the track peer CODE review `APPROVED`. `ARC` merges the track PR into `<branch>` and writes the `hand-off <track>` ledger row there. After the last track, `ARC` sets the row to `built` in the same commit |
 | `ARC` (records) | `QA` | Module docs status, PRD row, and Postman committed on `<branch>`. Then `QA` runs the full gate once (`orchestrator` O7 baseline) and coordinates the CODE branch review, then the QA report. No other position runs the full gate |
 | `QA` | User | QA sign-off in the end stop |
-| User | `staging` (then `main` at a release) | The user merges (`POLICY.md` → Manual merge rule) |
+| User | `dev` (then `staging` and `main` through the promote workflow) | The user merges (`POLICY.md` → Manual merge rule) |
 
 Every hand-off sets the next status and the `Next` position of the module row in
 `docs/prd/README.md` in the same commit (§Work queue). One position writes a row at a time.
@@ -348,7 +348,7 @@ tracks build against the same types.
 | Plan | One author | `ARC`. Every task row names its owner position |
 | Contract lock | Backend executor | `ARC` commits it. `BE` and `FE` start at the hand-off SHA. A contract change can break callers in BE- or FE-owned paths. `ARC` lists each one with its type error in the hand-off. The track baseline accepts only those errors, and the first task of the owning track fixes them (flow §6.2 step 4, `feature-execute` §2) |
 | Worktrees | One per agent track | `SA` and `ARC` work on `<branch>`. `BE` uses `<branch>-be` and `FE` uses `<branch>-fe`. Both start from the hand-off SHA. That is the contract SHA, or the Fork SHA (the approved plan commit) without a contract lock (§6.2, `orchestrator` O5). `QA` reads the integrated `<branch>` and writes only `docs/qa/`, its review records in `docs/reviews/`, and its rows in the plan ledger |
-| Pull requests | One PR per feature | One PR per track into `<branch>`, reviewed by the peer developer; then one PR from `<branch>` to `staging` (flow §2.0.1) |
+| Pull requests | One PR per feature | One PR per track into `<branch>`, reviewed by the peer developer; then one PR from `<branch>` to `dev` (flow §2.0.1) |
 | Code review gate | Another model family | Peer developer, with an agent reviewer of another model family under them. QA final review last |
 | QA report | Required on Standard and Full when an endpoint, screen, or form changes. The agent fills white box; the user signs black box | Required on Standard and Full. `QA` fills both parts and signs off |
 | Contract change after the lock | Backend executor edits, frontend pauses | `ARC` edits. `FE` rebases on the new SHA, runs the type check, and says so in the track PR |

@@ -3,8 +3,11 @@
 // (docs/ai-development-flow.md §8.2): branch-finish runs `--branch <name>` before a push.
 // validatePush also reads `git push --porcelain`-style rows on stdin.
 
-/** Long-lived branches. Nobody pushes to them: every change arrives through a PR. */
-export const PROTECTED_BRANCHES = ["main", "staging"] as const;
+/**
+ * Long-lived branches. Nobody pushes to them. `dev` changes only through a merged PR.
+ * `staging` and `main` change only through the promote workflow (docs/ai-development-flow.md §2.0.1).
+ */
+export const PROTECTED_BRANCHES = ["dev", "staging", "main"] as const;
 
 /** Branch prefixes per job type (docs/ai-development-flow.md §2.0). */
 export const JOB_PREFIXES = ["feature", "bugfix", "hotfix", "refactor", "chore", "docs"] as const;
@@ -13,7 +16,7 @@ const ZERO_OID = /^0+$/;
 
 export function validateBranch(name: string): string[] {
     if ((PROTECTED_BRANCHES as readonly string[]).includes(name)) {
-        return [`Direct push to ${name} is prohibited; use a PR.`];
+        return [`Direct push to ${name} is prohibited; ${name === "dev" ? "use a PR" : "only the promote workflow writes it"}.`];
     }
     if (BRANCH.test(`refs/heads/${name}`)) return [];
     const prefixes = JOB_PREFIXES.map((p) => `${p}/`).join(", ");
@@ -35,7 +38,7 @@ export function validatePush(input: string): string[] {
             continue;
         }
         if (protectedRefs.has(remoteRef)) {
-            errors.push(`Direct push to ${remoteRef} is prohibited; use a PR.`);
+            errors.push(`Direct push to ${remoteRef} is prohibited; ${remoteRef === "refs/heads/dev" ? "use a PR" : "only the promote workflow writes it"}.`);
             continue;
         }
         // A deletion (local oid all zeros) and a tag need no job-type prefix.

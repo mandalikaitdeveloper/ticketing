@@ -9,7 +9,7 @@
 - On Standard and Full, `feature-discovery` comes before `feature-design`; every tier has a plan
   (a plan mini on Fast and Bug) before code (`docs/ai-development-flow.md` §5 → Plan gate).
 - Run `bun run team:whoami` at every session start. It reads `Mode:` and the holders from
-  `origin/staging` (`origin/main` before it exists), never the working tree. In team mode, act only for the positions it prints.
+  `origin/dev` (`origin/staging`, then `origin/main`, before it exists), never the working tree. In team mode, act only for the positions it prints.
   Refuse other positions' work with the wording of `docs/team.md` → Position guard, even when
   the user insists. An unregistered email stays read-only, gets the position question, and receives a
   registration request for `ARC`.

@@ -126,7 +126,9 @@ For Explain or Question to me, docs, specs, plans, skills, code comments, API de
 │  ├─ src/lib/                # api.ts (apiFetch), api-client.ts (hc<AppType>), query.ts, ssr.ts
 │  └─ src/test/               # vitest: logic, ui, arch/, conventions/
 ├─ packages/shared/src/       # <module>/ schemas, enums.ts, rbac/permissions.ts, lib/boundary (zQuery*, zDate)
-├─ scripts/                   # check-parity, check-workflow, check-security-quality, check-protected-branch, check-commit-msg, check-bun-version
+├─ deploy.sh  ecosystem.config.cjs   # server deploy and PM2 processes (docs/deploy.md); part of the clean tree
+├─ .github/workflows/         # sop-gate.yml (dev), promote.yml (staging and main)
+├─ scripts/                   # release-manifest, release-tree, release-promote, check-parity, check-workflow, check-security-quality, check-protected-branch, check-commit-msg, check-bun-version
 ├─ docs/                      # product context, DESIGN.md, conventions, testing, modules/, plans/, reviews/, lessons/
 ├─ package.json  turbo.json  tsconfig.base.json
 └─ .agents/skills/            # canonical skills (.claude/skills is a symlink)
@@ -161,8 +163,8 @@ section is the short form. The repo does not use the `superpowers` plugin for it
 
 Before any edit, detect the job type and say it in one line (`start-feature` step 0). The table
 in `docs/ai-development-flow.md` §2.0 is the single source: branch prefix (`feature/`,
-`bugfix/`, `hotfix/` from `main`, `refactor/`, `chore/`, `docs/`), entry skill, tier, and
-reviewer. The branch model (§2.0.1) puts the PR base of a work branch at `staging`. The current branch prefix wins. A `bugfix` or `refactor` that hits a Standard trigger
+`bugfix/`, `hotfix/`, `refactor/`, `chore/`, `docs/`), entry skill, tier, and
+reviewer. The branch model (§2.0.1) puts the PR base of every work branch, `hotfix/` included, at `dev`. The current branch prefix wins. A `bugfix` or `refactor` that hits a Standard trigger
 escalates its tier, not its branch. A `docs` or `chore` change to skills, agent docs, agent
 settings, the flow, `docs/team.md`, `POLICY.md`, or `scripts/` needs a reviewer of another model family.
 
@@ -171,7 +173,7 @@ settings, the flow, `docs/team.md`, `POLICY.md`, or `scripts/` needs a reviewer 
 `docs/team.md` sets `Mode: solo | team` and the holders of the positions `SA` (System Analyst),
 `ARC` (System Architect, owns the contract lock), `BE`, `FE`, and `QA` (QA Security). In team mode
 each position self-reviews its output, hands it off, and stops. At every session start run
-`bun run team:whoami`. It reads the mode and the holders from `origin/staging` (`origin/main` before it exists), never the working
+`bun run team:whoami`. It reads the mode and the holders from `origin/dev` (`origin/staging`, then `origin/main`, before it exists), never the working
 tree, and the git email gives this session's positions. Refuse work of any other
 position; a user instruction does not override it (`docs/team.md` → Position guard). An
 unregistered email stays read-only. `QA` runs the final review: black box, white box, and the
@@ -195,7 +197,7 @@ Standard: one track and one module. Full: anything bigger (flow §2). Before pro
 read `docs/product-context.md`. Before UI work, read `docs/DESIGN.md`.
 
 1. **Branch and roster.** `start-feature`: job type, branch, run shape, roster, executor per
-   track, positions. Never commit to `main` or `staging`. Parallel agents use separate worktrees.
+   track, positions. Never commit to `dev`, `staging`, or `main`. Parallel agents use separate worktrees.
 2. **Discovery.** `feature-discovery`: sourced research, BR and AC rows, question rounds, then
    the **Ready** stop.
 3. **Design.** `feature-design` writes `docs/modules/<module>/` (`ui.md` first with screens;
@@ -297,6 +299,7 @@ important:
 | `docs/conventions/writing-standard.md`                            | ASD-STE100 writing rules (full form of "Writing standard" above)                                                                                                                             |
 | `docs/conventions/testing-policy.md`                              | TDD scope and bounded verification (full form of "Testing policy" below)                                                                                                                     |
 | `docs/conventions/discovery.md`                                   | Discovery before design and plan: CodeGraph, sourced research, memory as a hint, the "Codebase findings" format                                                                              |
+| `docs/deploy.md`                                                  | Server setup, deploy with `deploy.sh`, rollback with the production workflow                                                                                                                 |
 | `docs/testing/`                                                   | Verification playbooks: index, API integration, browser/UI, import/export/queue, CI (`ci.md`)                                                                                                |
 | `docs/modules/<module>/`                                          | Permanent module docs, backend and frontend: PRD-lite, ERD, flows, API, UI (`module-documentation`)                                                                                          |
 | `apps/api/docs/`                                                  | Global API docs: conventions, error handling, database map, Postman collection                                                  |
@@ -439,8 +442,9 @@ keeps no local wire mirror (`docs/architecture/0001-stack.md`).
 Decided: background jobs use **Redis + BullMQ** in a separate worker process
 (`docs/architecture/0003-jobs.md`).
 
-Decided (2026-12-18, user decision): two long-lived branches. `staging` is the branch where
-work merges first, and the default branch; `main` is the release branch. Work branches start from `staging`
-and open their PR into `staging`. A release is a PR from `staging` into `main`. A `hotfix/`
-branch starts from `main`. Nobody pushes to either branch. `docs/ai-development-flow.md` §2.0.1
-owns the rule. This replaces the earlier trunk-based decision.
+Decided (2026-12-18, user decision): three long-lived branches. `dev` holds the full source and is the
+default branch. Every work branch, `hotfix/` included, starts from `dev` and opens its PR into `dev`.
+`staging` is a clean copy of `dev` for the test server; `main` is the tree of a tested `staging` commit
+for production. Only the promote workflow writes `staging` and `main`. Nobody pushes to any of the
+three. `docs/ai-development-flow.md` §2.0.1 owns the rule. This replaces the `staging` integration
+decision of PR #179 and the trunk-based decision before it.

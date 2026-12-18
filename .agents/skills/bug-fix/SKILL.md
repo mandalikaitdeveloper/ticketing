@@ -9,8 +9,8 @@ No fix before the cause is known. A guess that makes the symptom go away usually
 
 ## 1. Branch
 
-On `staging` or `main`: run `start-feature` steps 0–3. They create `bugfix/<short-name>` from `staging`, or `hotfix/<short-name>`
-from `main` for a production emergency, before the first commit. Inside `feature-execute`, stay on the
+On `dev`, `staging`, or `main`: run `start-feature` steps 0–3. They create `bugfix/<short-name>`, or `hotfix/<short-name>`
+for a production emergency, both from `dev`, before the first commit. Inside `feature-execute`, stay on the
 plan's branch and run §2–§6 only. Skip §7–§8: the task's `Verification` and the track gates cover
 the fix, and the ledger row holds the root cause (flow §8). The plan is approved there, so §3
 writes the failing test on the branch.

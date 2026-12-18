@@ -1,9 +1,10 @@
 name: SOP Gate
 
-# Enforces the monorepo gate on every push to main or staging and every ready PR into either
-# (docs/ai-development-flow.md §2.0). A draft PR runs no job; marking it ready starts the run.
-# `changes` (scripts/ci-changes.ts) decides which heavy jobs a PR needs; a push to main or
-# staging runs all of them. `ci-ok` is the one check to read before a merge (docs/testing/ci.md, POLICY.md).
+# Enforces the monorepo gate on every push to dev and every ready PR into dev
+# (docs/ai-development-flow.md §2.0.1). `staging` and `main` hold no scripts or tests, so the gate
+# does not run there. A draft PR runs no job; marking it ready starts the run.
+# `changes` (scripts/ci-changes.ts) decides which heavy jobs a PR needs; a push to dev
+# runs all of them. A green push to dev starts promote.yml. `ci-ok` is the one check to read before a merge (docs/testing/ci.md, POLICY.md).
 #   changes:             path filter, outputs gate / api / web / migration.
 #   workflow:            always: workflow check, script and skill tests, script typecheck. The
 #                         repo installs no Git hooks (docs/ai-development-flow.md §8.2).
@@ -22,9 +23,9 @@ name: SOP Gate
 
 on:
   push:
-    branches: [main, staging]
+    branches: [dev]
   pull_request:
-    branches: [main, staging]
+    branches: [dev]
     types: [opened, synchronize, reopened, ready_for_review, edited]
 
 concurrency:
@@ -439,7 +440,7 @@ jobs:
           echo "backend-integration=$RUN_API/$API frontend-ui=$RUN_WEB/$WEB backend-migration=$RUN_MIGRATION/$MIGRATION"
           test "$CHANGES" = "success"
           test "$WORKFLOW" = "success"
-          # positions runs on every non-draft PR; a push to main or staging skips it.
+          # positions runs on every non-draft PR; a push to dev skips it.
           if [ "$EVENT" = "pull_request" ]; then test "$POSITIONS" = "success"; else test "$POSITIONS" = "skipped"; fi
           test "$SECURITY" = "success"
           # A job passes, or is skipped only when the filter output for it is exactly "false".

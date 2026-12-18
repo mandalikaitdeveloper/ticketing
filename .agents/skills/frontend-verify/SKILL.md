@@ -99,7 +99,7 @@ Notes:
   Tailwind arbitrary value, such as `w-[--x]` (L047). Print builders (`*-print.ts`, `print-report`) are exempt from 6a–6c
   and 6g (DS-P01). Test files are exempt except from 6d.
 - **Step 7.** The scan diffs the merge base of the PR base and `HEAD` against `HEAD`.
-  Without `--base`, the script uses `GITHUB_BASE_SHA`, then local `main`. A change to
+  Without `--base`, the script uses `GITHUB_BASE_SHA`, then the PR base (`origin/dev`). A change to
   production source under `apps/web/src/` needs the evidence file
   `docs/reviews/YYYY-MM-DD-<topic>-fe-security.md` from
   `frontend-security-review`. It also scans for FSEC001–FSEC004 (Web Storage tokens,

@@ -8,7 +8,7 @@
 //   bun scripts/check-positions.ts --whoami                      positions of this session
 // The policy (Mode, holders, path ownership) never comes from the working tree. With --base it is
 // docs/team.md at the BASE revision, so a change cannot grant itself a position in the same change.
-// --whoami reads docs/team.md at origin/staging (origin/main before staging exists). The docs/team.md guard runs in both modes.
+// --whoami reads docs/team.md at origin/dev (origin/staging, then origin/main, before dev exists). The docs/team.md guard runs in both modes.
 import {
     type TeamPolicy,
     type Position,
@@ -18,7 +18,7 @@ import {
     holderOf,
     ownersOf,
     parseTeam,
-    policyFromStaging,
+    policyFromDev,
     positionsOf,
     positionsOfLogin,
     splitNul,
@@ -375,7 +375,7 @@ export interface Whoami {
     positions: Position[];
 }
 
-/** Positions of this session, from the staging policy (origin/staging, else origin/main; never the working tree). */
+/** Positions of this session, from the dev policy (origin/dev, else origin/staging, else origin/main; never the working tree). */
 export function whoami(policy: TeamPolicy, email: string): Whoami {
     const config = policy.config;
     if (!config) {
@@ -456,7 +456,7 @@ function arg(name: string): string | undefined {
 
 if (import.meta.main) {
     if (process.argv.includes("--whoami")) {
-        const result = whoami(policyFromStaging(), currentEmail());
+        const result = whoami(policyFromDev(), currentEmail());
         console.log(result.message);
         process.exit(result.ok ? 0 : 1);
     }
