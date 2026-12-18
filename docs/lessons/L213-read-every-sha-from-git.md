@@ -1,6 +1,6 @@
-# L213 — Read every SHA you write from git
+# L213 — Copy commit IDs from git
 
-Date: 2026-12-19 · Area: process · Source: incident · Status: active
+Date: 2026-12-19 · Area: process · Source: execution · Status: active
 Keywords: SHA, commit id, ledger, plan, placeholder, memory, git rev-parse, review record
 
 ## Symptom
@@ -21,4 +21,4 @@ None. `review-loop.md` binds a review to a SHA, but no script checks that a cite
 
 ## Evidence
 
-`docs/plans/2026-12-18-ticket-multi-assignee.md` (both fixed before commit); the session transcript of 2026-12-18.
+Both ids were caught before their commit, so git holds no trace of them. Session tool output, 2026-12-18 and 2026-12-19: `git log --oneline origin/dev..HEAD` listed `5950a67 docs(ticket): discovery of multiple IT staff per ticket`, and the replace step then printed `replaced 3` for `db6a8b6`. Before the records commit, the fix step printed `fixed with 04f671c8`, and `grep -c f1c0a8b` printed `0`. The corrected rows are in `docs/plans/2026-12-18-ticket-multi-assignee.md` (ledger rows `self-review SA` and `records`).
