@@ -28,7 +28,7 @@ file; they are "files with one writer" (flow §6.3).
 |---|---|---|
 | `dev` | `vite dev --port 4001` | Local dev server; drive the browser on `:4001` |
 | `build` | `vite build` | Production build with the Nitro plugin |
-| `start` | `bun dist/server/index.mjs` | Run the built server |
+| `start` | `bun .output/server/index.mjs` | Run the built server |
 | `test` | `vitest run` | Every suite (base config) |
 | `test:logic` | `vitest run --config vitest.logic.config.ts` | Logic suite (in the gate) |
 | `test:ui` | `vitest run --config vitest.ui.config.ts` | Component suite (CI job `frontend-ui`) |
