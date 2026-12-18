@@ -11,7 +11,7 @@ import { addCalendarDays, fromCalendarDate, toCalendarDate } from "../../../lib/
 import { businessNow } from "../../../lib/clock.js";
 import { logger } from "../../../lib/logger.js";
 import { jakartaToday, proposeTarget, workingDayPredicate, type WorkingDayPredicate } from "../../../lib/working-time.js";
-import type { TicketPriorityDTO, TicketTypeDTO } from "@ticketing/shared/enums";
+import type { TicketPriorityDTO } from "@ticketing/shared/enums";
 import type {
     ParsedTicketAssignDTO, ParsedTicketChangePriorityDTO, ParsedTicketChangeTypeDTO, ParsedTicketReassignDTO, ParsedTicketRejectDTO,
     QueryTicketAssignmentDTO, QueryTicketChangeDTO, QueryTicketDTO, QueryTicketTargetSuggestionDTO, RequestTicketCancelDTO,
@@ -394,8 +394,7 @@ export async function getTicket(
 
 /**
  * The target proposal of one priority for one ticket (api.md → Target proposal, BR8, BR9). A read: it ignores the status.
- * The default hours come from the table at each call, so a change shows at once (BR10). A `project` or `procurement` ticket gets no time
- * (AC21; ticket BR40, AC71).
+ * The default hours come from the table at each call, so a change shows at once (BR10). A `project` ticket gets no time (AC21).
  * `now` is an argument so a test passes a fixed value (N7). A missing default row is a server error, never an invented value.
  */
 export async function suggestTarget(
@@ -420,13 +419,10 @@ export async function suggestTarget(
     // A data fault, not a client error: a plain Error reaches the unhandled path of errorHandler, which logs it and answers a generic 500 (E04).
     if (!defaults) throw new Error(`ticket_target_defaults row is missing for priority ${query.priority}`);
     const hours = defaults.resolution_hours;
-    if (MANUAL_TARGET_TYPES.has(ticket.type)) return { priority: query.priority, hours, suggested_at: null };
+    if (ticket.type === "project") return { priority: query.priority, hours, suggested_at: null };
     const isWorkingDay = workingDayPredicate(new Set(holidayRows.map((row) => toCalendarDate(row.date))));
     return { priority: query.priority, hours, suggested_at: proposeWithHolidays(now, hours, isWorkingDay) };
 }
-
-/** The types whose target the IT Admin types by hand: no proposal (assignment BR8, ticket BR40). */
-const MANUAL_TARGET_TYPES: ReadonlySet<TicketTypeDTO> = new Set<TicketTypeDTO>(["project", "procurement"]);
 
 /** 400 days cover the 720 hours of the largest default (30 days) and the 366 steps of the guard (ADR 0017 decision 4, flow.md 4a). */
 const HOLIDAY_READ_DAYS = 400;

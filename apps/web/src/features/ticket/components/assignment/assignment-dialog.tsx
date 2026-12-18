@@ -2,7 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useSetAtom } from "jotai";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
-import { TICKET_PRIORITY, TicketPriorityEnumSchema, type TicketTypeDTO } from "@ticketing/shared/enums";
+import { TICKET_PRIORITY, TicketPriorityEnumSchema } from "@ticketing/shared/enums";
 import type { ResponseTicketAssignmentItemDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -30,11 +30,6 @@ const copy = {
     change_priority: { title: "Ubah Prioritas dan Target", confirm: "Simpan", busy: "Menyimpan..." },
 } as const;
 const priorityOptions = TICKET_PRIORITY.map((value) => ({ value, label: TICKET_PRIORITY_LABELS[value] }));
-// The types without a target proposal: the IT Admin types the target (assignment BR8, ticket BR40).
-const manualTargetHelp: Partial<Record<TicketTypeDTO, string>> = {
-    project: "Tiket proyek tidak punya usulan. Isi target sendiri.",
-    procurement: "Tiket pengadaan tidak punya usulan. Isi target sendiri.",
-};
 
 export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, onMissing }: AssignmentDialogProps & {
     action: TargetAction;
@@ -166,7 +161,7 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
                                 disabled={busy || targetLocked} onValueChange={keepManualTarget} />
                         </div>
                         {targetLocked && <p className="text-xs text-muted-foreground">Target tidak dapat diubah saat tiket menunggu pemohon.</p>}
-                        {!targetLocked && manualTargetHelp[ticket.type] && <p className="text-xs text-muted-foreground">{manualTargetHelp[ticket.type]}</p>}
+                        {!targetLocked && ticket.type === "project" && <p className="text-xs text-muted-foreground">Tiket proyek tidak punya usulan. Isi target sendiri.</p>}
                         {proposing && <p role="status" className="text-xs text-muted-foreground">Memuat usulan target...</p>}
                         {proposalIssue && <p role="alert" className="text-sm">Usulan tidak dapat dimuat. Isi target sendiri.</p>}
                     </fieldset>

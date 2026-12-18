@@ -16,7 +16,7 @@ import { decideStored, findReplyByKey } from "../internal/reply-record.shared.js
 import { notifyTicketEvent } from "../notification/notification.service.js";
 import type { RequestTicketReplyDTO } from "../reply/reply.schema.js";
 import { DETAIL_SELECT, TX_OPTIONS, assertTicketNumber, requirePerson, scopeSql, scopeWhere, searchFilter, staleVersion, ticketNotFound, viewerGrants, toTicketDetail } from "../ticket.service.js";
-import { allowedActions, canAct, closeOpenFlags, grantsOf, replyRequestHash, targetMark, transition, waitScheduleFrom, type SessionActor, type SenderRole, type WorkAction } from "../ticket.utils.js";
+import { allowedActions, canAct, closeOpenFlags, grantsOf, replyRequestHash, targetMark, transition, waitScheduleFrom, type SessionActor, type SenderRole, type TransitionAction, type WorkAction } from "../ticket.utils.js";
 import type { ResponseTicketDTO } from "../ticket.schema.js";
 import type {
     QueryTicketWorklistDTO, RequestTicketCloseDTO, RequestTicketCloseNoResponseDTO, RequestTicketStartDTO, ResponseTicketWorklistDTO, ResponseTicketWorkResultDTO,

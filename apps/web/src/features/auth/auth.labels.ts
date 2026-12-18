@@ -14,7 +14,3 @@ export function ssoErrorMessage(reason: string | undefined): string {
   const known = SsoErrorReasonSchema.safeParse(reason);
   return known.success ? SSO_ERROR_MESSAGES[known.data] : SSO_ERROR_GENERIC_MESSAGE;
 }
-
-export const LOGOUT_INCOMPLETE_TITLE = "Keluar belum selesai";
-export const LOGOUT_INCOMPLETE_MESSAGE =
-  "Anda sudah keluar dari Ticketing, tetapi ERP tidak dapat dihubungi. Sesi ERP Anda mungkin masih aktif. Tutup browser agar akun Anda tidak dipakai orang lain.";

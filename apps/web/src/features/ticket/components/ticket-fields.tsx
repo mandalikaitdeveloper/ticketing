@@ -10,13 +10,11 @@ import { TICKET_TYPE_LABELS, TITLE_PUBLIC_TEXT, TYPE_CATEGORY_LOCKED_TEXT } from
 import type { TicketFieldsValues } from "../ticket-form.schema";
 import { useTicketCategories } from "../use.ticket";
 
-// One example per type (ticket BR38, ui.md → Software request types and categories). No example names a device repair.
 const examples: Record<TicketTypeDTO, string> = {
-    incident: "Transaksi POS gagal disimpan, laporan ERP tidak muncul",
-    service: "Tambah kolom di laporan, ubah alur persetujuan cuti di HRIS",
-    access: "Akun baru atau tambah hak menu di ERP, POS, HRIS",
-    project: "Modul baru, integrasi POS ke ERP, aplikasi baru",
-    procurement: "Lisensi software, langganan aplikasi, laptop atau server baru",
+    incident: "Printer mati, VPN gagal, lupa kata sandi",
+    service: "Pasang aplikasi, pindah perangkat",
+    access: "Akses baru ke menu ERP atau folder bersama",
+    project: "Aplikasi baru, fitur baru, laporan baru",
 };
 
 export const ticketTypeOptions = TICKET_TYPE.map((value) => ({ value, label: TICKET_TYPE_LABELS[value], description: examples[value] }));

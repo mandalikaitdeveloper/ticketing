@@ -1,14 +1,13 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
 import { useAtomValue } from "jotai";
-import { Activity, useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Sidebar } from "@/components/layout/sidebar";
 import { Topbar } from "@/components/layout/topbar";
 import { MenuSearch } from "@/components/layout/menu-search";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { bootstrapSession } from "@/features/auth/auth.guard";
-import { reloadIfRestoredWhileLeaving } from "@/features/auth/auth.sso";
-import { currentUserAtom, endingSessionAtom } from "@/features/auth/auth.store";
-import { AccessDeniedPage, LogoutSpinner } from "@/features/auth/components";
+import { currentUserAtom } from "@/features/auth/auth.store";
+import { AccessDeniedPage } from "@/features/auth/components";
 import { homeFor } from "@/features/auth/home-page";
 import { cn } from "@/lib/utils";
 import { isEditableTarget } from "@/lib/keyboard";
@@ -38,20 +37,8 @@ function isAccessDenied(user: { permissions: readonly string[]; is_system: boole
  */
 function AppShellGate() {
     const user = useAtomValue(currentUserAtom);
-    const endingSession = useAtomValue(endingSessionAtom);
-    useEffect(() => {
-        window.addEventListener("pageshow", reloadIfRestoredWhileLeaving);
-        return () => window.removeEventListener("pageshow", reloadIfRestoredWhileLeaving);
-    }, []);
-    return (
-        <>
-            {endingSession && <LogoutSpinner />}
-            {/* Preserve unsaved form state if the logout request fails. */}
-            <Activity mode={endingSession ? "hidden" : "visible"}>
-                {isAccessDenied(user) ? <AccessDeniedPage /> : <AppLayout />}
-            </Activity>
-        </>
-    );
+    if (isAccessDenied(user)) return <AccessDeniedPage />;
+    return <AppLayout />;
 }
 
 function AppLayout() {
