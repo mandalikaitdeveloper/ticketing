@@ -10,3 +10,5 @@ Status: PASS
 The spinner reads a browser-only logout flag. The flag holds no credentials.
 The ERP end-session form keeps the token hint in the POST body.
 The callback uses the configured login endpoint without a return path or URL parameters from the browser.
+
+`security-quality: PASS (12 changed files, 1 security scope(s))`
