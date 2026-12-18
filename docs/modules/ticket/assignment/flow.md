@@ -179,3 +179,60 @@ S5 has no queue, no job, and no call to another feature's service.
 | Open count | relation count inside the S1 person service | One query for the page of persons. It reads `tickets` through the relation. It imports no ticket service | planned |
 | Person row of an `is_system` account | login (S1 amendment) | The login writes a person row for every account (user Q4b). S5 relies on it for the history actor | planned (S1 branch) |
 | Sidebar entries and home redirect | web | The menu reads the key list of `GET /api/app/me`. A holder of `ticket:read-all` and `ticket:assign` gets "Penugasan Tiket" and "Pengaturan → Target Bawaan". The home redirect follows D1 | planned |
+
+## Planned start and finish
+
+Status: planned (`docs/plans/2026-12-18-ticket-target-start.md`). Rules: [README → Planned start and finish](README.md#planned-start-and-finish). Decision record: [ADR 0024](../../../architecture/0024-ticket-planned-start.md). No new queue, job, notification, or cross-module call.
+
+### Validator row
+
+| Action | From status | Assignment | To | Grant | Added by |
+|---|---|---|---|---|---|
+| change_start | `new` | assigned | same status | `ticket:assign` (all) | ADR 0024 |
+
+A request that carries a start (`start_mode`) is checked as `change_start`, also inside a reassign or a change of priority, as `change_target` is today (ADR 0015 decision 8). No transition returns a ticket to `new` (`ticket.utils.ts` → `TRANSITIONS`), so a reopen never unlocks the start (BR30). `allowed_actions` lists `change_start` so the dialogs show the start read-only after work begins. The assign action sets the start itself and needs no `change_start`.
+
+### Order of checks (additions)
+
+The S5 order holds. Step 4 gains these rules, after the staff check:
+
+| Order | Check | Code | Applies to |
+|---|---|---|---|
+| 4b-1 | Resolve the start: `now` gives the request `now`; `scheduled` gives `planned_start_at`; absent keeps the stored value (null for an older ticket) | none | assign, reassign, change priority |
+| 4b-2 | A changed scheduled start is later than `now` (BR26, AC80). `now` passes by definition | 422 on `planned_start_at` | same |
+| 4b-3 | A changed finish is later than `now` (BR7, unchanged) | 422 on `target_at` | same |
+| 4b-4 | While the status is `new` and the resulting start is not null, the resulting finish is later than the resulting start (BR26, AC81). Runs also when only the start changed (AC88) | 422 on `target_at` | same |
+
+"Changed" compares the instant with the stored instant. The mode `now` always counts as changed. The 409 of `change_start` comes at step 3, so a start on a started ticket refuses the whole request before any field rule (AC87). The version check at step 2 comes before it (AB20, AC92).
+
+### Write shape and history
+
+The write stays one locked transaction (S5 → Write shape). `now` is read once per call and is the stored start for the mode `now` (AC79). The history rows:
+
+| `type` | Start in `before` | Start in `after` |
+|---|---|---|
+| `assigned` | `planned_start_at: null` | the stored start |
+| `reassigned`, `reprioritized` | the old start (null for an older ticket), only when changed | the new start, only when changed |
+
+A reassign that only changes the staff keeps the start and records no start key (AC86). A change of priority with only a new start is a `reprioritized` row with the start keys alone. The type name stays: a new history type would add an `ALTER TYPE` for no reader that needs it.
+
+### Target proposal (changed)
+
+| Step | Detail |
+|---|---|
+| 1 | The dialog asks `GET /target-suggestion?priority=&start_at=` with the scheduled start. With "Mulai sekarang" it omits `start_at` |
+| 2 | The service sets the anchor to `start_at`, or to `now` when absent |
+| 3 | It reads the holiday dates from the Jakarta day of the anchor for 400 days with `loadHolidayDates(anchor)` (ADR 0017 decision 4) |
+| 4 | A `project` ticket answers `suggested_at: null` (BR28). Another type answers `proposeTarget(anchor, hours, isWorkingDay)` (AC82, AC83) |
+| 5 | The answer echoes `start_at` (the anchor). The web drops an answer whose anchor or priority no longer matches the form (BR31) |
+
+### Web flow (changed)
+
+| Case | Decision |
+|---|---|
+| Finish source | The form tracks whether the finish is automatic or manual. A proposal fills an automatic finish only. A manual finish is never overwritten (BR31, AC88) |
+| Proposal trigger | A change of priority, start mode, or start time asks again, keyed by priority and anchor. A late answer for an old key is ignored |
+| Invalid finish | The form shows "Target selesai harus setelah target mulai." and keeps both values. The server checks again (step 4b-4) |
+| Failed proposal | The form shows "Usulan tidak dapat dimuat. Isi target sendiri." and leaves the finish editable (AC89) |
+| Start read-only | When `allowed_actions` lacks `change_start`, the start shows read-only and the request carries no start |
+| After save | Invalidate the detail, the queue, the history, and the calendar entries queries |

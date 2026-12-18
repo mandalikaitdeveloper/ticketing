@@ -111,3 +111,19 @@ The read writes no activity log: it is a GET, and S02 applies to mutating handle
 | S8 holidays | read of the S8 table | data.md → Facts read from other slices | waits for S8 |
 
 No BullMQ job. No call to ERP.
+
+## Planned start and finish
+
+Status: planned (`docs/plans/2026-12-18-ticket-target-start.md`). Rules: [assignment BR29, BR34, BR35](../ticket/assignment/README.md#planned-start-and-finish). Decision record: [ADR 0024](../../architecture/0024-ticket-planned-start.md) decision 6.
+
+Bar start per label (changes the scheduled row only):
+
+| Label | Start instant | Change |
+|---|---|---|
+| `scheduled` (`new` with an assignee) | `planned_start_at`, else the latest `assigned` or `reassigned` time | new: the planned start comes first (AC84, AC91) |
+| `in_progress`, `waiting_requester` | the earliest `started` time, else the latest assignment time | none: an early start moves the bar to the actual day (AC85, BR35) |
+| `done` | the earliest `started` time, else the latest assignment time | none |
+
+- The end day keeps the existing rules (target day, or today when overdue). The planned start precedes the target while the ticket is `new` (assignment flow.md → step 4b-4), so the scheduled bar never starts after its end. Rule 4 of Bar dates still clamps it.
+- The answer shape does not change. The entry still has no time field, so the exact planned time stays in the ticket detail (AB21, BR9).
+- `candidateQuery` and `calendarBar` both use the new start. One test proves that they agree for a planned start inside and outside the window.

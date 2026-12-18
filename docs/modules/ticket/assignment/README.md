@@ -601,3 +601,4 @@ Use January 2027 and WIB. Each example starts with an independent ticket. The as
 | Q7 What happens to a manual finish? | Keep it and flag conflicts. |
 | Q8 How do older assignments appear? | Show an unset start in detail. Keep the latest assignment day on scheduled bars. |
 | Q9 What starts the bar after work begins? | Actual start. Keep the plan in detail. |
+| Q10 (ARC design, user 2026-12-18) After an early start, may the finish move before the planned start? | Yes. After work begins, a finish change only needs to follow the save time. Before work begins, BR26 holds. |
