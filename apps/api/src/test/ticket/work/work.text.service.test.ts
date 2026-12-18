@@ -11,7 +11,7 @@ import {
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
 import {
     ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, presetKeys, sessionOf,
-    cleanupTickets, createPerson, exeBytes, insertReply, insertTicket, jpgBytes, pdfBytes, pngBytes, raceOnHeldLock, seedCategory, upload,
+    addHelpers, cleanupTickets, createPerson, exeBytes, insertReply, insertTicket, jpgBytes, pdfBytes, pngBytes, raceOnHeldLock, seedCategory, upload,
     withFailingChangeInsert, type TestPerson,
 } from "../ticket.fixture.js";
 
@@ -68,6 +68,22 @@ const resolvedTicket = (offset: number, overrides: Parameters<typeof insertTicke
         number: BASE_NUMBER + offset, status: "resolved", assignee_id: s1.person.id, version: 5,
         resolved_at: MON, close_allowed_at: new Date("2027-01-18T03:00:00.000Z"), ...overrides,
     });
+
+describe("requestInfo and resolveTicket: a helper is not the PIC (AC95, AB22)", () => {
+    test("AB22: a helper gets 404 on request info and on resolve; the ticket and the thread stay as they are", async () => {
+        const ticket = await inProgress(95);
+        await addHelpers(ticket, s2);
+
+        const info = await failure(requestInfo(s2.sub, ticket.number, input(3), [], STAFF, MON));
+        const resolved = await failure(resolveTicket(s2.sub, ticket.number, input(3), [], STAFF, MON));
+
+        expect(info).toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+        expect(resolved).toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+        expect(await stored(ticket.number)).toMatchObject({ status: "in_progress", version: 3 });
+        expect(await entries(ticket.number)).toHaveLength(0);
+        expect(await changes(ticket.number)).toHaveLength(1);
+    });
+});
 
 describe("requestInfo (AC16, AC17, AC18, AC43)", () => {
     test("AC16: S1 asks a question: a `question` entry, waiting_requester, waiting_since = now, version +1, one `info_requested` row", async () => {

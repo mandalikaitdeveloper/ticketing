@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import prisma from "../../../config/prisma.js";
 import { notifyTargetMissed } from "../../../modules/application/ticket/notification/jobs/target-missed.service.js";
-import { createPerson, insertTicket, seedCategory } from "../ticket.fixture.js";
+import { addHelpers, createPerson, insertTicket, seedCategory } from "../ticket.fixture.js";
 import { cleanupNotifications, clearTicketsOnly, createNotificationWorld, recipientsOf, type NotificationWorld } from "./notification.fixture.js";
 
 // T14: the target job service. `now` is an argument, so no test mocks the clock. Fixture prefix `ntt-`.
@@ -34,6 +34,14 @@ describe("notifyTargetMissed", () => {
         expect(await recipientsOf(ticket.number, "target_missed", world)).toEqual(ADMINS);
         const rows = await prisma.notification.findMany({ where: { ticket_number: ticket.number } });
         expect(rows.every((row) => row.dedupe_key === `target_missed:${ticket.number}:t${PAST.getTime()}` && row.staff_id === null)).toBe(true);
+    });
+
+    test("AC101: a helper of the ticket gets no target_missed notice: only the PIC and the IT Admin do (BR43)", async () => {
+        const ticket = await insertTicket(world.rina, category, { status: "in_progress", assignee_id: world.s1.person.id, target_at: PAST });
+        await addHelpers(ticket, world.s2);
+        expect(await notifyTargetMissed(NOW)).toBe(4);
+        expect(await recipientsOf(ticket.number, "target_missed", world)).toEqual(ADMINS);
+        expect(await prisma.notification.count({ where: { ticket_number: ticket.number, recipient_id: world.s2.person.id } })).toBe(0);
     });
 
     test("AC16: a second run adds nothing", async () => {

@@ -4,7 +4,7 @@ import { ResponseTicketSchema } from "../../../modules/application/ticket/ticket
 import { closeTicket, type WorkSession } from "../../../modules/application/ticket/work/work.service.js";
 import {
     ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, sessionOf,
-    cleanupTickets, createPerson, insertTicket, raceOnHeldLock, seedCategory, withFailingChangeInsert, type TestPerson,
+    addHelpers, cleanupTickets, createPerson, insertTicket, raceOnHeldLock, seedCategory, withFailingChangeInsert, type TestPerson,
 } from "../ticket.fixture.js";
 
 // S6 T14: close (AC47 to AC55, AC61, AC64, AB2, AB7, AB9, AB10, AB17). Prefix `twc-`. Explicit numbers start at 840500.
@@ -49,6 +49,19 @@ const resolvedFor = (offset: number, overrides: Parameters<typeof insertTicket>[
 const stored = (number: number) => prisma.ticket.findUniqueOrThrow({ where: { number } });
 const history = (number: number) => prisma.ticketChange.findMany({ where: { ticket_number: number }, orderBy: { version: "asc" } });
 const failure = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => error);
+
+describe("closeTicket: a helper is not the PIC (AC95, AB22)", () => {
+    test("AB22: a helper with the close-assigned key gets 404 on close, and the ticket stays resolved", async () => {
+        const ticket = await resolvedFor(90);
+        await addHelpers(ticket, s2);
+
+        const error = await failure(closeTicket(s2.sub, ticket.number, { version: 7 }, STAFF, AFTER_GRACE));
+
+        expect(error).toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+        expect(await stored(ticket.number)).toMatchObject({ status: "resolved", version: 7 });
+        expect(await history(ticket.number)).toHaveLength(1);
+    });
+});
 
 describe("closeTicket: who closes (AC47, AC48, AC49)", () => {
     test("AC47: the assignee closes after the grace period with the version and no reason: closed, version +1, one `closed` row", async () => {

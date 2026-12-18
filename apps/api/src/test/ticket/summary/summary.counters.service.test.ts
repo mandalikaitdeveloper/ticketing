@@ -3,7 +3,7 @@ import prisma from "../../../config/prisma.js";
 import { ResponseTicketCountersSchema } from "../../../modules/application/ticket/summary/summary.schema.js";
 import { getTicketCounters } from "../../../modules/application/ticket/summary/summary.service.js";
 import { resetDatabase } from "../../setup.js";
-import { createPerson, REQUESTER_SESSION, sessionOf } from "../ticket.fixture.js";
+import { addHelpers, createPerson, insertTicket, REQUESTER_SESSION, seedCategory, sessionOf } from "../ticket.fixture.js";
 import { jakarta, NOW_C, seedFixtureC, sessionOfC, ticketStatementsOf, type FixtureC } from "./summary.fixture.js";
 
 // S7 T8: the menu counters (AC1 to AC9, BR2 to BR4, BR7, BR8). The counts are global, so each case starts from an empty database.
@@ -173,5 +173,59 @@ describe("getTicketCounters: the person row", () => {
         const counters = await read("dani");
         // Rina holds 2 tickets that count for a Requester; Dani sees only his own 1.
         expect(counters.my_tickets).toBe(1);
+    });
+});
+
+describe("getTicketCounters: helpers (AC100, BR45)", () => {
+    const BASE = 990_100;
+    const teamTicket = async (offset: number, overrides: Parameters<typeof insertTicket>[2]) => {
+        const ticket = await insertTicket(fx.people.rina, await seedCategory(), { number: BASE + offset, assignee_id: fx.people.s2.person.id, ...overrides });
+        await addHelpers(ticket, fx.people.s1);
+        return ticket;
+    };
+
+    test("AC100: a new ticket and an in_progress ticket of a helper add one each to Antrean Saya", async () => {
+        const before = (await read("s1")).worklist as number;
+
+        await teamTicket(1, { status: "new" });
+        await teamTicket(2, { status: "in_progress" });
+
+        expect((await read("s1")).worklist).toBe(before + 2);
+    });
+
+    test("AC100: a waiting, a resolved, and a closed ticket of a helper add nothing, also when the close moment has passed", async () => {
+        const before = (await read("s1")).worklist as number;
+
+        await teamTicket(3, { status: "waiting_requester" });
+        await teamTicket(4, { status: "resolved", resolved_at: jakarta(10, 9), close_allowed_at: jakarta(11, 9) });
+        await teamTicket(5, { status: "closed", resolved_at: jakarta(10, 9), close_allowed_at: jakarta(11, 9) });
+
+        expect((await read("s1")).worklist).toBe(before);
+    });
+
+    test("AC100: a resolved ticket of the PIC past its close moment counts for the PIC only", async () => {
+        const before = (await read("s2")).worklist as number;
+
+        await teamTicket(6, { status: "resolved", resolved_at: jakarta(10, 9), close_allowed_at: jakarta(11, 9) });
+
+        expect((await read("s2")).worklist).toBe(before + 1);
+    });
+
+    test("AC100: a helper removed from the ticket stops counting at once", async () => {
+        const before = (await read("s1")).worklist as number;
+        const ticket = await teamTicket(7, { status: "in_progress" });
+        expect((await read("s1")).worklist).toBe(before + 1);
+
+        await prisma.ticketHelper.deleteMany({ where: { ticket_number: ticket.number } });
+
+        expect((await read("s1")).worklist).toBe(before);
+    });
+
+    test("D09: the counter is still one statement with a helper in the scope", async () => {
+        await teamTicket(8, { status: "in_progress" });
+
+        const { statements } = await ticketStatementsOf(() => read("s1"));
+
+        expect(statements).toHaveLength(1);
     });
 });

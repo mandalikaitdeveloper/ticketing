@@ -17,7 +17,7 @@ import { addWorkingDays, type WorkingDayPredicate } from "../../../lib/working-t
  */
 export type TransitionAction =
     | "create" | "edit" | "cancel" | "reply" | "remove"
-    | "assign" | "reject" | "reassign" | "change_type" | "change_priority" | "change_target" | "change_start"
+    | "assign" | "reject" | "reassign" | "change_type" | "change_priority" | "change_target" | "change_start" | "change_helpers"
     | "start" | "request_info" | "resolve" | "reopen" | "close" | "close_without_response";
 
 /** The S6 actions and the S10 close without a response. A call that names one of them must pass the grants of the caller. */
@@ -27,8 +27,11 @@ export type WorkAction = "start" | "request_info" | "resolve" | "reopen" | "clos
 export type TicketState = { status: TicketStatusDTO; assigned: boolean };
 
 type Assignment = "none" | "assigned" | "any";
-/** How the person must relate to the ticket for the key to count (rbac flow.md → Allowed actions). */
-type Relation = "own" | "assigned" | "all" | "none";
+/**
+ * How the person must relate to the ticket for the key to count (rbac flow.md → Allowed actions). `assigned` is the PIC only.
+ * `team` is the PIC or a helper (ADR 0025): the reply family uses it, the work and close families keep `assigned`.
+ */
+type Relation = "own" | "assigned" | "team" | "all" | "none";
 export type Grant = { key: PermissionKey; relation: Relation };
 
 type TransitionRow = {
@@ -46,9 +49,10 @@ const LIVE: readonly TicketStatusDTO[] = ["new", "in_progress", "waiting_request
 
 const own = (key: PermissionKey): Grant => ({ key, relation: "own" });
 const assigned = (key: PermissionKey): Grant => ({ key, relation: "assigned" });
+const team = (key: PermissionKey): Grant => ({ key, relation: "team" });
 const all = (key: PermissionKey): Grant => ({ key, relation: "all" });
 const K = PERMISSIONS.ticketing;
-const REPLY_GRANTS = [own(K.ticketReplyOwn), assigned(K.ticketReplyAssigned), all(K.ticketReplyAll)] as const;
+const REPLY_GRANTS = [own(K.ticketReplyOwn), team(K.ticketReplyAssigned), all(K.ticketReplyAll)] as const;
 const CLOSE_GRANTS = [assigned(K.ticketCloseAssigned), all(K.ticketCloseAll)] as const;
 
 const TRANSITIONS: readonly TransitionRow[] = [
@@ -69,6 +73,9 @@ const TRANSITIONS: readonly TransitionRow[] = [
     // ADR 0024 decision 3: the planned start changes only while work has not begun. No transition returns to `new`, so a reopen
     // never unlocks it, and a reject (a `rejected` status) locks it too. A request with a start is checked as this action (BR30).
     { action: "change_start", from: ["new"], assignment: "assigned", to: null, grants: [all(K.ticketAssign)] },
+    // ADR 0025 decision 5: the helpers change while the ticket is live and has a PIC. A request with `helper_ids` is checked as this action,
+    // also when the list does not differ.
+    { action: "change_helpers", from: LIVE, assignment: "assigned", to: null, grants: [all(K.ticketAssign)] },
     { action: "start", from: ["new"], assignment: "assigned", to: "in_progress", grants: [assigned(K.ticketWork)] },
     { action: "request_info", from: ["in_progress"], assignment: "assigned", to: "waiting_requester", grants: [assigned(K.ticketWork)] },
     { action: "resolve", from: ["in_progress"], assignment: "assigned", to: "resolved", grants: [assigned(K.ticketWork)] },
@@ -92,26 +99,33 @@ const refused = () => new ConflictError("Aksi tidak dapat dilakukan pada status 
 
 /**
  * The granted keys of a person on one ticket (flow.md → Allowed actions). A grant holds when the effective keys hold the key and
- * the relation holds: `own` = the person is the Requester, `assigned` = the person is the assignee, `all` and `none` need nothing more.
- * `ticket` is `null` for an action that starts from no ticket (create).
+ * the relation holds: `own` = the person is the Requester, `assigned` = the person is the PIC, `team` = the PIC or a helper,
+ * `all` and `none` need nothing more. `ticket` is `null` for an action that starts from no ticket (create).
  */
+export type TicketRelationInput = { requester_id: string; assignee_id: string | null; helper_ids: readonly string[] };
+
 export function grantsOf(
     effectiveKeys: readonly string[],
     personId: string,
-    ticket: { requester_id: string; assignee_id: string | null } | null,
+    ticket: TicketRelationInput | null,
 ): ReadonlySet<string> {
     const held = new Set(effectiveKeys);
     const granted = new Set<string>();
     for (const row of TRANSITIONS) {
         for (const grant of row.grants) {
             if (!held.has(grant.key)) continue;
-            const relationHolds =
-                grant.relation === "all" || grant.relation === "none" ||
-                (ticket !== null && (grant.relation === "own" ? ticket.requester_id === personId : ticket.assignee_id === personId));
-            if (relationHolds) granted.add(grant.key);
+            if (relationHolds(grant.relation, personId, ticket)) granted.add(grant.key);
         }
     }
     return granted;
+}
+
+function relationHolds(relation: Relation, personId: string, ticket: TicketRelationInput | null): boolean {
+    if (relation === "all" || relation === "none") return true;
+    if (ticket === null) return false;
+    if (relation === "own") return ticket.requester_id === personId;
+    if (relation === "team") return ticket.assignee_id === personId || ticket.helper_ids.includes(personId);
+    return ticket.assignee_id === personId;
 }
 
 /**

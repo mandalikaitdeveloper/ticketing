@@ -21,7 +21,7 @@ import type {
 import {
     ATTACHMENT_SELECT, assertFileCount, attachmentRows, checkFiles, discardObjects, fileHashParts, storeFiles, toAttachmentItem, type UploadedFile,
 } from "./internal/attachment.shared.js";
-import { notifyTicketEvent } from "./notification/notification.service.js";
+import { notifyHelperChanges, notifyTicketEvent } from "./notification/notification.service.js";
 import { loadHolidayDates } from "./internal/holiday-window.shared.js";
 import { holdersOf } from "../../../lib/persons-holding.js";
 import {
@@ -45,6 +45,8 @@ export const DETAIL_SELECT = {
     department: { select: { slug: true, display_name: true } },
     requester: { select: { id: true, name: true } },
     assignee: { select: { id: true, name: true } },
+    // The helpers of the ticket (ADR 0025), joined to `persons` in the same query. The mapper sorts them by name.
+    helpers: { select: { person: { select: { id: true, name: true } } } },
     priority: true,
     target_at: true,
     planned_start_at: true,
@@ -106,9 +108,10 @@ function solutionOf(row: TicketDetailRow): ResponseTicketDTO["solution"] {
 
 /**
  * The detail answer of one ticket, mapped field by field from the row (H04). `grants` filters `allowed_actions`: the granted keys of
- * the caller on this ticket (`viewerGrants`). `now` is read once by the caller (BR23).
+ * the caller on this ticket (`viewerGrants`). `viewerId` is the person of the session: it decides `viewer_relation`.
+ * `now` is read once by the caller (BR23).
  */
-export function toTicketDetail(row: TicketDetailRow, grants: ReadonlySet<string>, now: Date = businessNow()): ResponseTicketDTO {
+export function toTicketDetail(row: TicketDetailRow, grants: ReadonlySet<string>, viewerId: string, now: Date = businessNow()): ResponseTicketDTO {
     const state = { status: row.status, assigned: row.assignee !== null };
     const actions = allowedActions(state, grants);
     return {
@@ -121,6 +124,8 @@ export function toTicketDetail(row: TicketDetailRow, grants: ReadonlySet<string>
         department: row.department,
         requester: row.requester,
         assignee: row.assignee,
+        helpers: helpersOf(row),
+        viewer_relation: viewerRelationOf(row, viewerId),
         reject_reason: rejectReason(row),
         priority: row.priority,
         target_at: row.target_at,
@@ -146,13 +151,29 @@ export function toTicketDetail(row: TicketDetailRow, grants: ReadonlySet<string>
     };
 }
 
+/** The order of every helper list: by name, then by id so a tie never changes the order (L140). */
+export const byNameThenId = (left: { id: string; name: string }, right: { id: string; name: string }): number =>
+    left.name < right.name ? -1 : left.name > right.name ? 1 : left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
+
+/** The helpers of a detail row as `{ id, name }`, sorted by name. */
+const helpersOf = (row: TicketDetailRow): { id: string; name: string }[] => row.helpers.map((helper) => helper.person).sort(byNameThenId);
+
+/** How the viewer relates to the ticket: the Requester, the PIC, a helper, or none (ADR 0025 decision 4). */
+function viewerRelationOf(row: TicketDetailRow, viewerId: string): ResponseTicketDTO["viewer_relation"] {
+    if (row.requester.id === viewerId) return "requester";
+    if (row.assignee?.id === viewerId) return "pic";
+    return row.helpers.some((helper) => helper.person.id === viewerId) ? "helper" : "none";
+}
+
 /** The detail answer for the session person: `toTicketDetail` with the grants of the person on this ticket. */
 export const detailOf = (row: TicketDetailRow, session: SessionActor, personId: string, now?: Date): ResponseTicketDTO =>
-    toTicketDetail(row, viewerGrants(row, session, personId), now);
+    toTicketDetail(row, viewerGrants(row, session, personId), personId, now);
 
 /** The granted keys of the session person on the ticket of a detail row. The source of `allowed_actions` (BR11). */
 export const viewerGrants = (row: TicketDetailRow, session: SessionActor, personId: string): ReadonlySet<string> =>
-    grantsOf(session.keys, personId, { requester_id: row.requester.id, assignee_id: row.assignee?.id ?? null });
+    grantsOf(session.keys, personId, {
+        requester_id: row.requester.id, assignee_id: row.assignee?.id ?? null, helper_ids: row.helpers.map((helper) => helper.person.id),
+    });
 
 const categoryRefused = () =>
     new ValidationError("Validasi gagal", [{ code: "custom", path: ["category_id"], message: "Kategori tidak valid" }]);
@@ -178,7 +199,7 @@ async function findReplay(requesterId: string, key: string, hash: string, sessio
     if (decision === "conflict") {
         throw new ConflictError("Kunci idempotensi sudah dipakai untuk permintaan lain", "IDEMPOTENCY_CONFLICT");
     }
-    return { ...toTicketDetail(found, viewerGrants(found, session, requesterId)), replayed: true };
+    return { ...toTicketDetail(found, viewerGrants(found, session, requesterId), requesterId), replayed: true };
 }
 
 export const ticketNotFound = () => new NotFoundError("Tiket tidak ditemukan", "TICKET_NOT_FOUND");
@@ -277,6 +298,21 @@ const QUEUE_SELECT = {
     department: { select: { slug: true, display_name: true } },
 } satisfies Prisma.TicketSelect;
 
+/**
+ * The helpers of a page of tickets, by ticket number, in one statement that joins `persons` (D09, L132: the numbers go in as one array
+ * parameter). Prisma would add a second query for the names. The lists are not sorted here: the caller sorts by name.
+ */
+async function helpersOfTickets(numbers: readonly number[]): Promise<Map<number, { id: string; name: string }[]>> {
+    const byTicket = new Map<number, { id: string; name: string }[]>();
+    if (numbers.length === 0) return byTicket;
+    const rows = await prisma.$queryRaw<{ ticket_number: number; id: string; name: string }[]>`
+        SELECT h.ticket_number, p.id, p.name
+        FROM ticket_helpers h JOIN persons p ON p.id = h.person_id
+        WHERE h.ticket_number = ANY(${[...numbers]}::int[])`;
+    for (const row of rows) byTicket.set(row.ticket_number, [...(byTicket.get(row.ticket_number) ?? []), { id: row.id, name: row.name }]);
+    return byTicket;
+}
+
 /** What a read needs beyond the session: one clock value for the page (BR23). */
 export type ReadContext = { now?: Date };
 
@@ -299,12 +335,16 @@ export async function listAssignmentQueue(
         ...(unassigned
             ? { assignee_id: null, status: query.status ?? "new" }
             : {
-                  assignee_id: query.assignee_id ?? { not: null },
+                  assignee_id: { not: null },
                   ...(query.status ? { status: query.status } : {}),
                   ...(query.priority ? { priority: query.priority } : {}),
               }),
         ...(query.type ? { type: query.type } : {}),
         ...searchFilter(query.search),
+        // AC106: the staff filter matches the PIC or a helper. It sits in `AND`, because `searchFilter` owns the top-level `OR`.
+        ...(!unassigned && query.assignee_id !== undefined
+            ? { AND: [{ OR: [{ assignee_id: query.assignee_id }, { helpers: { some: { person_id: query.assignee_id } } }] }] }
+            : {}),
     };
     const { skip, take } = GetPagination(query.page, query.take);
     const [rows, total] = await Promise.all([
@@ -317,6 +357,8 @@ export async function listAssignmentQueue(
         }),
         prisma.ticket.count({ where }),
     ]);
+    // The helpers of the page, in one batched read (D09, AC106). An unassigned ticket has no helper, so that view skips the read.
+    const helpersOfRow = unassigned ? new Map<number, { id: string; name: string }[]>() : await helpersOfTickets(rows.map((row) => row.number));
     const items = rows.map((row) => ({
         number: row.number,
         title: row.title,
@@ -330,12 +372,16 @@ export async function listAssignmentQueue(
         no_response_close_at: row.no_response_close_at,
         ...closeOpenFlags(row, now),
         assignee: row.assignee,
+        helpers: [...(helpersOfRow.get(row.number) ?? [])].sort(byNameThenId),
         requester: row.requester,
         department: row.department,
         version: row.version,
         allowed_actions: allowedActions(
             { status: row.status, assigned: row.assignee !== null },
-            grantsOf(session.keys, person.id, { requester_id: row.requester_id, assignee_id: row.assignee?.id ?? null }),
+            grantsOf(session.keys, person.id, {
+                requester_id: row.requester_id, assignee_id: row.assignee?.id ?? null,
+                helper_ids: (helpersOfRow.get(row.number) ?? []).map((helper) => helper.id),
+            }),
         ),
         created_at: row.created_at,
         updated_at: row.updated_at,
@@ -354,10 +400,20 @@ export type ScopeFamily = "read" | "reply" | "close";
 export function scopeWhere(session: SessionActor, family: ScopeFamily, personId: string): Prisma.TicketWhereInput {
     const scope = ticketScope(session.keys)[family];
     if (scope.all) return {};
-    return { OR: [...(scope.own ? [{ requester_id: personId }] : []), ...(scope.assigned ? [{ assignee_id: personId }] : [])] };
+    // `team` is the PIC or a helper (ADR 0025 decision 3): the helper test is a relation filter. This read takes no row lock.
+    return {
+        OR: [
+            ...(scope.own ? [{ requester_id: personId }] : []),
+            ...(scope.assigned ? [{ assignee_id: personId }] : []),
+            ...(scope.team ? [{ assignee_id: personId }, { helpers: { some: { person_id: personId } } }] : []),
+        ],
+    };
 }
 
-/** The same scope as a tagged SQL fragment for a locked read. It starts with `AND`, so it follows a `WHERE number = ...` condition. */
+/**
+ * The same scope as a tagged SQL fragment for a locked read. It starts with `AND`, so it follows a `WHERE number = ...` condition.
+ * It covers `own`, `assigned` (the PIC), and `all`. It never names helpers: use `lockScopeSql` for a family that holds `team`.
+ */
 export function scopeSql(session: SessionActor, family: ScopeFamily, personId: string): Prisma.Sql {
     const scope = ticketScope(session.keys)[family];
     if (scope.all) return Prisma.empty;
@@ -368,11 +424,45 @@ export function scopeSql(session: SessionActor, family: ScopeFamily, personId: s
     return parts.length === 0 ? Prisma.sql`AND FALSE` : Prisma.sql`AND (${Prisma.join(parts, " OR ")})`;
 }
 
+/**
+ * The row condition of a locking read of the read or reply family (flow.md → Lock, then read helpers). The helper test never goes into
+ * the locking statement: a family that holds `team` locks by number alone, and `requireScopeAfterLock` decides after the helper read.
+ * A family without `team` keeps its own condition, so a Requester never locks the ticket of another person.
+ */
+export function lockScopeSql(session: SessionActor, family: ScopeFamily, personId: string): Prisma.Sql {
+    const scope = ticketScope(session.keys)[family];
+    return scope.all || scope.team ? Prisma.empty : scopeSql(session, family, personId);
+}
+
+/** The helper ids of a ticket, read in a query of its own. Call it after the lock of the ticket row (flow.md → Lock, then read helpers). */
+export async function readHelperIds(tx: Pick<Prisma.TransactionClient, "ticketHelper">, number: number): Promise<string[]> {
+    return (await tx.ticketHelper.findMany({ where: { ticket_number: number }, select: { person_id: true } })).map((row) => row.person_id);
+}
+
+/**
+ * The scope check after the ticket lock (ADR 0025 decision 3, AB25). It reads the helper rows when the family holds `team`, so a helper
+ * removed while this call waited for the lock is refused. It throws `notFound` when the family does not cover the ticket, and returns the
+ * helper ids for the grants of the caller. The ticket row is the locked one: the caller read `requester_id` and `assignee_id` after the lock.
+ */
+export async function requireScopeAfterLock(
+    tx: Pick<Prisma.TransactionClient, "ticketHelper">,
+    session: SessionActor,
+    family: ScopeFamily,
+    personId: string,
+    ticket: { number: number; requester_id: string; assignee_id: string | null },
+    notFound: () => Error = ticketNotFound,
+): Promise<string[]> {
+    const scope = ticketScope(session.keys)[family];
+    const helperIds = scope.team ? await readHelperIds(tx, ticket.number) : [];
+    if (!scopeCovers(scope, personId, { requester_id: ticket.requester_id, assignee_id: ticket.assignee_id, helper_ids: helperIds })) throw notFound();
+    return helperIds;
+}
+
 /** The read scope as a filter (S6 BR2 to BR4). */
 export const readerScope = (session: SessionActor, personId: string): Prisma.TicketWhereInput => scopeWhere(session, "read", personId);
 
 /** One ticket row against the read scope of the session. A missing number and a ticket out of scope give the same 404. */
-const canRead = (session: SessionActor, personId: string, ticket: { requester_id: string; assignee_id: string | null }): boolean =>
+const canRead = (session: SessionActor, personId: string, ticket: { requester_id: string; assignee_id: string | null; helper_ids: readonly string[] }): boolean =>
     scopeCovers(ticketScope(session.keys).read, personId, ticket);
 
 /**
@@ -389,10 +479,12 @@ export async function getTicket(
     assertTicketNumber(number);
     const row = await prisma.ticket.findUnique({ where: { number }, select: DETAIL_SELECT });
     // One scope function decides (rbac flow.md → Data scope): a missing number and a ticket out of scope give the same 404.
-    if (!row || !canRead(session, person.id, { requester_id: row.requester.id, assignee_id: row.assignee?.id ?? null })) {
+    if (!row || !canRead(session, person.id, {
+        requester_id: row.requester.id, assignee_id: row.assignee?.id ?? null, helper_ids: row.helpers.map((helper) => helper.person.id),
+    })) {
         throw ticketNotFound();
     }
-    return toTicketDetail(row, viewerGrants(row, session, person.id), context.now);
+    return toTicketDetail(row, viewerGrants(row, session, person.id), person.id, context.now);
 }
 
 /**
@@ -463,17 +555,33 @@ const asRecord = (value: Prisma.JsonValue | null): Record<string, unknown> | nul
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** The id of the `assignee` reference inside a before or after object, or `null`. */
-const assigneeIdOf = (values: Record<string, unknown> | null): string | null => {
-    const reference = values?.["assignee"];
-    return isRecord(reference) && typeof reference["id"] === "string" ? reference["id"] : null;
-};
+/** The id of a `{ id, name }` reference, or `null`. */
+const referenceIdOf = (reference: unknown): string | null => (isRecord(reference) && typeof reference["id"] === "string" ? reference["id"] : null);
 
-/** Put the current name into the `assignee` reference. The stored name stays when the person no longer exists (S1 A6, BR16). */
-function withCurrentAssigneeName(values: Record<string, unknown> | null, names: ReadonlyMap<string, string>): Record<string, unknown> | null {
-    const id = assigneeIdOf(values);
-    const current = id === null ? undefined : names.get(id);
-    return values !== null && id !== null && current !== undefined ? { ...values, assignee: { id, name: current } } : values;
+/** The person ids that a before or after object names: the `assignee` reference and each entry of `helpers` (ADR 0025 decision 6). */
+function personIdsOf(values: Record<string, unknown> | null): string[] {
+    const helpers = values?.["helpers"];
+    const ids = [referenceIdOf(values?.["assignee"]), ...(Array.isArray(helpers) ? helpers.map(referenceIdOf) : [])];
+    return ids.filter((id): id is string => id !== null);
+}
+
+/**
+ * Put the current name into the `assignee` reference and into each `helpers` entry, in the stored order. The stored name stays
+ * when the person row is not in `names` (S1 A6, BR16).
+ */
+function withCurrentNames(values: Record<string, unknown> | null, names: ReadonlyMap<string, string>): Record<string, unknown> | null {
+    if (values === null) return values;
+    const renamed = (reference: unknown): unknown => {
+        const id = referenceIdOf(reference);
+        const current = id === null ? undefined : names.get(id);
+        return id !== null && current !== undefined ? { id, name: current } : reference;
+    };
+    const helpers = values["helpers"];
+    return {
+        ...values,
+        ...(values["assignee"] !== undefined ? { assignee: renamed(values["assignee"]) } : {}),
+        ...(Array.isArray(helpers) ? { helpers: helpers.map(renamed) } : {}),
+    };
 }
 
 /**
@@ -488,8 +596,17 @@ export async function listTicketChanges(
 ): Promise<ResponseTicketChangeListDTO> {
     const person = await requirePerson(sub);
     assertTicketNumber(number);
-    const own = await prisma.ticket.findUnique({ where: { number }, select: { requester_id: true, assignee_id: true } });
-    if (!own || !canRead(session, person.id, own)) throw ticketNotFound();
+    // Fast path: no lock. A caller outside the scope gets 404 before it can take a lock on the row (S22, D14).
+    const visible = await prisma.ticket.findFirst({ where: { number, ...scopeWhere(session, "read", person.id) }, select: { number: true } });
+    if (!visible) throw ticketNotFound();
+    // Lock by number (a short `FOR SHARE`), then read the helpers in a second query: a helper removed while this call waits is refused
+    // (flow.md → Lock, then read helpers). The page reads below need no lock.
+    await prisma.$transaction(async (tx) => {
+        const [locked] = await tx.$queryRaw<{ requester_id: string; assignee_id: string | null }[]>`
+            SELECT requester_id, assignee_id FROM tickets WHERE number = ${number} ${lockScopeSql(session, "read", person.id)} FOR SHARE`;
+        if (!locked) throw ticketNotFound();
+        await requireScopeAfterLock(tx, session, "read", person.id, { number, ...locked });
+    }, TX_OPTIONS);
     const { skip, take } = GetPagination(query.page, query.take);
     const [rows, total] = await Promise.all([
         prisma.ticketChange.findMany({
@@ -502,17 +619,18 @@ export async function listTicketChanges(
         prisma.ticketChange.count({ where: { ticket_number: number } }),
     ]);
     const parsed = rows.map((row) => ({ row, before: asRecord(row.before), after: asRecord(row.after) ?? {} }));
-    const assigneeIds = [...new Set(parsed.flatMap(({ before, after }) => [assigneeIdOf(before), assigneeIdOf(after)]).filter((id): id is string => id !== null))];
-    const people = assigneeIds.length === 0
+    // Every PIC and helper of the page, in one read (D09).
+    const personIds = [...new Set(parsed.flatMap(({ before, after }) => [...personIdsOf(before), ...personIdsOf(after)]))];
+    const people = personIds.length === 0
         ? []
-        : await prisma.person.findMany({ where: { id: { in: assigneeIds } }, select: { id: true, name: true } });
+        : await prisma.person.findMany({ where: { id: { in: personIds } }, select: { id: true, name: true } });
     const names = new Map(people.map((item) => [item.id, item.name]));
     const items = parsed.map(({ row, before, after }) => ({
         type: row.type,
         version: row.version,
         actor: row.actor,
-        before: withCurrentAssigneeName(before, names),
-        after: withCurrentAssigneeName(after, names) ?? {},
+        before: withCurrentNames(before, names),
+        after: withCurrentNames(after, names) ?? {},
         created_at: row.created_at,
     }));
     return { items, total, page: query.page, take, query };
@@ -694,6 +812,66 @@ async function requireEligibleStaff(tx: Prisma.TransactionClient, id: string) {
     return staff;
 }
 
+type HelperPerson = { id: string; name: string };
+
+/** What a save does to the helpers of a ticket: the sets before and after (by name) and the people added and removed. */
+type HelperPlan = { before: HelperPerson[]; next: HelperPerson[]; added: HelperPerson[]; removed: HelperPerson[]; changed: boolean };
+
+const helperRefused = () => fieldRefused("helper_ids", "Pendamping tidak valid");
+
+/**
+ * The helper rows of a locked ticket, by name. Read after the lock, in a query of its own (flow.md → Lock, then read helpers):
+ * a helper removed while this call waited for the lock is not in the answer.
+ */
+async function readHelpers(tx: Prisma.TransactionClient, number: number): Promise<HelperPerson[]> {
+    const rows = await tx.ticketHelper.findMany({ where: { ticket_number: number }, select: { person: { select: { id: true, name: true } } } });
+    return rows.map((row) => row.person).sort(byNameThenId);
+}
+
+/**
+ * The helpers after a request (flow.md → Write shape, ADR 0025 decision 4). `requested` is `helper_ids` of the body. When it is absent,
+ * `keepWhenAbsent` keeps the current set (reassign, change priority) or starts from none (assign); the new PIC always leaves the set.
+ * A sent list needs: no repeated id, no PIC, and the IT Staff key for each id that is new on this ticket (A16: a person who
+ * lost the key stays). Any other case is 422 on `helper_ids`, before any write (AC94, AB24).
+ */
+async function planHelpers(
+    tx: Prisma.TransactionClient,
+    input: { current: readonly HelperPerson[]; requested: readonly string[] | undefined; pic_id: string; keepWhenAbsent: boolean },
+): Promise<HelperPlan> {
+    const { current, requested, pic_id: picId } = input;
+    const currentIds = new Set(current.map((person) => person.id));
+    const nextIds = requested ?? (input.keepWhenAbsent ? current.map((person) => person.id).filter((id) => id !== picId) : []);
+    if (new Set(nextIds).size !== nextIds.length || nextIds.includes(picId)) throw helperRefused();
+    const addedIds = nextIds.filter((id) => !currentIds.has(id));
+    // One read for every new id (D09). A missing row, a person without the work key, and an id in another letter case give a short list.
+    const staff = addedIds.length === 0
+        ? []
+        : await tx.person.findMany({ where: { id: { in: addedIds }, ...holdersOf(PERMISSIONS.ticketing.ticketWork) }, select: { id: true, name: true } });
+    if (staff.length !== addedIds.length) throw helperRefused();
+
+    const keptIds = new Set(nextIds);
+    const next = [...current.filter((person) => keptIds.has(person.id)), ...staff].sort(byNameThenId);
+    const removed = current.filter((person) => !keptIds.has(person.id));
+    return { before: [...current], next, added: [...staff].sort(byNameThenId), removed, changed: staff.length > 0 || removed.length > 0 };
+}
+
+/** Delete the removed rows and insert the added rows: two statements at most (D09). Call it before the ticket update, so the answer reads the new set. */
+async function writeHelpers(tx: Prisma.TransactionClient, number: number, plan: HelperPlan): Promise<void> {
+    if (plan.removed.length > 0) {
+        await tx.ticketHelper.deleteMany({ where: { ticket_number: number, person_id: { in: plan.removed.map((person) => person.id) } } });
+    }
+    if (plan.added.length > 0) {
+        await tx.ticketHelper.createMany({ data: plan.added.map((person) => ({ ticket_number: number, person_id: person.id })) });
+    }
+}
+
+/** The `helpers` entry of a history row (old and new lists as `{ id, name }`, by name) when the set changed (ADR 0025 decision 6). */
+function recordHelpers(before: Record<string, Prisma.InputJsonValue | null>, after: Record<string, Prisma.InputJsonValue | null>, plan: HelperPlan): void {
+    if (!plan.changed) return;
+    before["helpers"] = plan.before.map((person) => ({ id: person.id, name: person.name }));
+    after["helpers"] = plan.next.map((person) => ({ id: person.id, name: person.name }));
+}
+
 /** BR7: the target is later than the time of the request. `now` is read once by the caller (N7). */
 function requireTargetAfter(target: Date, now: Date): void {
     if (target.getTime() <= now.getTime()) throw fieldRefused("target_at", "Target harus lebih dari waktu sekarang.");
@@ -786,25 +964,31 @@ export async function assignTicket(
         const start = resolveStart(body, null, now);
         requireTargetAfter(body.target_at, now);
         requireFinishAfterStart("new", start.next, body.target_at);
+        // An unassigned ticket has no helper (the trigger `tickets_pic_not_helper`), so the set starts empty.
+        const helpers = await planHelpers(tx, { current: [], requested: body.helper_ids, pic_id: staff.id, keepWhenAbsent: false });
 
+        await writeHelpers(tx, number, helpers);
         const updated = await tx.ticket.update({
             where: { number },
             data: { assignee_id: staff.id, priority: body.priority, target_at: body.target_at, planned_start_at: start.next, version: { increment: 1 } },
             select: DETAIL_SELECT,
         });
+        const before: Record<string, Prisma.InputJsonValue | null> = { assignee: null, priority: null, target_at: null, planned_start_at: null };
+        const after: Record<string, Prisma.InputJsonValue | null> = {
+            assignee: { id: staff.id, name: staff.name }, priority: body.priority, target_at: body.target_at.toISOString(),
+            planned_start_at: start.next?.toISOString() ?? null,
+        };
+        recordHelpers(before, after, helpers);
         await tx.ticketChange.create({
-            data: {
-                created_at: now, ticket_number: number, type: "assigned", version: updated.version, actor_id: person.id,
-                before: { assignee: null, priority: null, target_at: null, planned_start_at: null },
-                after: {
-                    assignee: { id: staff.id, name: staff.name }, priority: body.priority, target_at: body.target_at.toISOString(),
-                    planned_start_at: start.next?.toISOString() ?? null,
-                },
-            },
+            data: { created_at: now, ticket_number: number, type: "assigned", version: updated.version, actor_id: person.id, before, after },
         });
         await notifyTicketEvent(tx, {
             type: "ticket_assigned", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: "it_admin",
             requester_id: current.requester_id, assignee_id: staff.id,
+        });
+        await notifyHelperChanges(tx, {
+            ticket_number: number, version: updated.version, actor_id: person.id, pic_id: staff.id,
+            added_ids: helpers.added.map((item) => item.id), removed_ids: helpers.removed.map((item) => item.id),
         });
         return detailOf(updated, session, person.id, now);
     }, TX_OPTIONS);
@@ -834,19 +1018,24 @@ export async function reassignTicket(
         if (body.target_at !== undefined) transition("change_target", state);
         // ADR 0024 decision 3: a request with a start is checked as `change_start`, so work that began gives 409 before any field rule (AC87).
         if (body.start_mode !== undefined) transition("change_start", state);
+        if (body.helper_ids !== undefined) transition("change_helpers", state);
 
         const staff = await requireEligibleStaff(tx, body.assignee_id);
         if (staff.id === current.assignee?.id) throw fieldRefused("assignee_id", "Staf IT sama dengan penanggung jawab saat ini");
         const schedule = resolveSchedule(current, body, now);
         const nextTarget = schedule.target;
         const priorityChanged = body.priority !== undefined && body.priority !== current.priority;
+        // BR41: the old PIC leaves the ticket and is not a helper. An absent list keeps the helpers minus the new PIC.
+        const helpers = await planHelpers(tx, { current: await readHelpers(tx, number), requested: body.helper_ids, pic_id: staff.id, keepWhenAbsent: true });
 
         const before: Record<string, Prisma.InputJsonValue | null> = { assignee: current.assignee ? { id: current.assignee.id, name: current.assignee.name } : null };
         const after: Record<string, Prisma.InputJsonValue | null> = { assignee: { id: staff.id, name: staff.name } };
         if (priorityChanged) { before["priority"] = current.priority; after["priority"] = body.priority ?? null; }
         if (schedule.targetChanged && nextTarget !== undefined) { before["target_at"] = current.target_at?.toISOString() ?? null; after["target_at"] = nextTarget.toISOString(); }
         if (schedule.startChanged) { before["planned_start_at"] = current.planned_start_at?.toISOString() ?? null; after["planned_start_at"] = schedule.start?.toISOString() ?? null; }
+        recordHelpers(before, after, helpers);
 
+        await writeHelpers(tx, number, helpers);
         const updated = await tx.ticket.update({
             where: { number },
             data: {
@@ -864,6 +1053,10 @@ export async function reassignTicket(
         await notifyTicketEvent(tx, {
             type: "ticket_reassigned", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: "it_admin",
             requester_id: current.requester_id, assignee_id: staff.id, previous_assignee_id: current.assignee?.id ?? null,
+        });
+        await notifyHelperChanges(tx, {
+            ticket_number: number, version: updated.version, actor_id: person.id, pic_id: staff.id,
+            added_ids: helpers.added.map((item) => item.id), removed_ids: helpers.removed.map((item) => item.id),
         });
         return detailOf(updated, session, person.id, now);
     }, TX_OPTIONS);
@@ -967,7 +1160,7 @@ export async function changeTicketPriority(
     body: ParsedTicketChangePriorityDTO,
     session: SessionActor,
     now: Date = businessNow(),
-): Promise<{ ticket: ResponseTicketDTO; changed: boolean; priorityChanged?: boolean; scheduleChanged?: boolean }> {
+): Promise<{ ticket: ResponseTicketDTO; changed: boolean; priorityChanged?: boolean; scheduleChanged?: boolean; helpersChanged?: boolean }> {
     const person = await requirePerson(sub);
     const holidays = await holidaysForRise(number, body.priority, now);
 
@@ -978,19 +1171,29 @@ export async function changeTicketPriority(
         if (body.priority !== undefined) transition("change_priority", state);
         if (body.target_at !== undefined) transition("change_target", state);
         if (body.start_mode !== undefined) transition("change_start", state);
+        // ADR 0025 decision 5: a request with `helper_ids` is checked as `change_helpers`, also when the list does not differ.
+        if (body.helper_ids !== undefined) transition("change_helpers", state);
 
         const nextPriority = body.priority;
         const schedule = resolveSchedule(current, body, now);
         const nextTarget = schedule.target;
         const priorityChanged = nextPriority !== undefined && nextPriority !== current.priority;
-        if (!priorityChanged && !schedule.targetChanged && !schedule.startChanged) return unchangedDetail(tx, number, session, person.id, now);
+        const picId = current.assignee?.id;
+        // The transition above needs a PIC for `change_helpers`; `picId` is read for the type only.
+        const helpers = body.helper_ids !== undefined && picId !== undefined
+            ? await planHelpers(tx, { current: await readHelpers(tx, number), requested: body.helper_ids, pic_id: picId, keepWhenAbsent: true })
+            : null;
+        const helpersChanged = helpers?.changed === true;
+        if (!priorityChanged && !schedule.targetChanged && !schedule.startChanged && !helpersChanged) return unchangedDetail(tx, number, session, person.id, now);
 
         const before: Record<string, Prisma.InputJsonValue | null> = {};
         const after: Record<string, Prisma.InputJsonValue | null> = {};
         if (priorityChanged) { before["priority"] = current.priority; after["priority"] = nextPriority; }
         if (schedule.targetChanged && nextTarget !== undefined) { before["target_at"] = current.target_at?.toISOString() ?? null; after["target_at"] = nextTarget.toISOString(); }
         if (schedule.startChanged) { before["planned_start_at"] = current.planned_start_at?.toISOString() ?? null; after["planned_start_at"] = schedule.start?.toISOString() ?? null; }
+        if (helpers !== null) recordHelpers(before, after, helpers);
 
+        if (helpers !== null) await writeHelpers(tx, number, helpers);
         const updated = await tx.ticket.update({
             where: { number },
             data: {
@@ -1004,11 +1207,18 @@ export async function changeTicketPriority(
         await tx.ticketChange.create({
             data: { created_at: now, ticket_number: number, type: "reprioritized", version: updated.version, actor_id: person.id, before, after },
         });
+        if (helpers !== null && picId !== undefined) {
+            await notifyHelperChanges(tx, {
+                ticket_number: number, version: updated.version, actor_id: person.id, pic_id: picId,
+                added_ids: helpers.added.map((item) => item.id), removed_ids: helpers.removed.map((item) => item.id),
+            });
+        }
         return {
             ticket: detailOf(updated, session, person.id, now),
             changed: true,
             priorityChanged,
             scheduleChanged: schedule.targetChanged || schedule.startChanged,
+            helpersChanged,
         };
     }, TX_OPTIONS);
 }

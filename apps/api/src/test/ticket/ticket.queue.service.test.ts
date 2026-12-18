@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { Client as PgClient } from "pg";
 import prisma from "../../config/prisma.js";
+import { PERMISSIONS } from "../../lib/permissions.js";
 import { ResponseTicketAssignmentListSchema, type QueryTicketAssignmentDTO } from "../../modules/application/ticket/ticket.schema.js";
 import { listAssignmentQueue as listQueue, type ReadContext } from "../../modules/application/ticket/ticket.service.js";
 import type { SessionActor } from "../../modules/application/ticket/ticket.utils.js";
-import { ADMIN_SESSION, cleanupTickets, createPerson, insertTicket, presetKeys, seedCategory, sessionOf, type TestPerson } from "./ticket.fixture.js";
+import { ADMIN_SESSION, addHelpers, cleanupTickets, createPerson, insertTicket, presetKeys, seedCategory, sessionOf, type TestPerson } from "./ticket.fixture.js";
 
 /** The queue as the IT Admin reads it (preset keys only), unless a test passes another session. */
 const listAssignmentQueue = (sub: string, queryValue: QueryTicketAssignmentDTO, session: SessionActor = ADMIN_SESSION, context: ReadContext = {}) =>
@@ -170,7 +171,7 @@ describe("listAssignmentQueue: the row", () => {
         });
         expect(assigned).toMatchObject({
             requester: { name: "Rina" }, assignee: { id: staffA.person.id, name: "Staff A" }, priority: "medium", version: 3,
-            allowed_actions: ["reply", "reject", "reassign", "change_priority", "change_target", "change_start"],
+            allowed_actions: ["reply", "reject", "reassign", "change_priority", "change_target", "change_start", "change_helpers"],
         });
     });
 
@@ -265,6 +266,107 @@ describe("listAssignmentQueue: search (S2 N11 shape)", () => {
     });
 });
 
+describe("listAssignmentQueue: helpers (AC106, BR46)", () => {
+    test("AC106: an item lists its helpers sorted by name; an item with none lists an empty array", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "Tim", assignee_id: staffA.person.id });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "Sendiri", assignee_id: staffA.person.id });
+        await addHelpers({ number: BASE_NUMBER + 1 }, staffB, dani);
+
+        const result = await listAssignmentQueue(admin.sub, query({ view: "assigned" }));
+
+        expect(ResponseTicketAssignmentListSchema.safeParse(result).success).toBe(true);
+        const byTitle = new Map(result.items.map((item) => [item.title, item.helpers]));
+        expect(byTitle.get("Sendiri")).toEqual([]);
+        expect(byTitle.get("Tim")).toEqual([{ id: dani.person.id, name: "Dani" }, { id: staffB.person.id, name: "Staff B" }]);
+    });
+
+    test("AC106: the assignee_id filter matches the PIC or a helper, and no other ticket", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "Pic A", assignee_id: staffA.person.id });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "Helper A", assignee_id: staffB.person.id });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 3, title: "Not A", assignee_id: staffB.person.id });
+        await addHelpers({ number: BASE_NUMBER + 2 }, staffA);
+
+        const result = await listAssignmentQueue(admin.sub, query({ view: "assigned", assignee_id: staffA.person.id }));
+
+        expect(titles(result).sort()).toEqual(["Helper A", "Pic A"]);
+        expect(result.total).toBe(2);
+    });
+
+    test("AC106: the filter keeps the other filters: a search and a status narrow the PIC-or-helper match", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "Printer A", assignee_id: staffA.person.id });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "Printer B", assignee_id: staffB.person.id });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 3, title: "Laptop B", assignee_id: staffB.person.id });
+        await addHelpers({ number: BASE_NUMBER + 2 }, staffA);
+        await addHelpers({ number: BASE_NUMBER + 3 }, staffA);
+
+        const result = await listAssignmentQueue(admin.sub, query({ view: "assigned", assignee_id: staffA.person.id, search: "printer" }));
+
+        expect(titles(result).sort()).toEqual(["Printer A", "Printer B"]);
+    });
+
+    test("AC106: the cost stays constant: 12 rows with helpers add one batched read, not one per row", async () => {
+        for (let index = 0; index < 12; index += 1) {
+            await insertTicket(rina, category, { number: BASE_NUMBER + index, assignee_id: staffA.person.id });
+            await addHelpers({ number: BASE_NUMBER + index }, staffB, dani);
+        }
+        const statements: string[] = [];
+        const original = PgClient.prototype.query;
+        const spy = spyOn(PgClient.prototype, "query").mockImplementation(function (this: PgClient, ...args: unknown[]) {
+            const first = args[0];
+            statements.push(typeof first === "string" ? first : String((first as { text?: string }).text));
+            return (original as (...a: unknown[]) => unknown).apply(this, args);
+        } as never);
+
+        try {
+            const result = await listAssignmentQueue(admin.sub, query({ view: "assigned" }));
+
+            expect(result.items).toHaveLength(12);
+            expect(result.items.every((item) => item.helpers.length === 2)).toBe(true);
+            expect(statements.filter((sql) => /FROM ticket_helpers/.test(sql))).toHaveLength(1);
+            expect(statements.length).toBeLessThanOrEqual(7);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
+    test("AC106: a viewer without reply-all gets reply only on the row where the viewer is a helper, and no PIC action on either row", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "Helper row", status: "in_progress", assignee_id: staffA.person.id });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "Other row", status: "in_progress", assignee_id: staffA.person.id });
+        await addHelpers({ number: BASE_NUMBER + 1 }, admin);
+        const session = sessionOf([PERMISSIONS.ticketing.ticketReadAll, PERMISSIONS.ticketing.ticketReplyAssigned, PERMISSIONS.ticketing.ticketWork]);
+
+        const result = await listAssignmentQueue(admin.sub, query({ view: "assigned" }), session);
+
+        const actionsOf = (title: string) => result.items.find((item) => item.title === title)?.allowed_actions ?? [];
+        expect(actionsOf("Helper row")).toContain("reply");
+        expect(actionsOf("Other row")).not.toContain("reply");
+        for (const title of ["Helper row", "Other row"]) {
+            expect(actionsOf(title)).not.toContain("request_info");
+            expect(actionsOf(title)).not.toContain("resolve");
+        }
+    });
+
+    test("D09: the unassigned view reads no helper rows", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1 });
+        const statements: string[] = [];
+        const original = PgClient.prototype.query;
+        const spy = spyOn(PgClient.prototype, "query").mockImplementation(function (this: PgClient, ...args: unknown[]) {
+            const first = args[0];
+            statements.push(typeof first === "string" ? first : String((first as { text?: string }).text));
+            return (original as (...a: unknown[]) => unknown).apply(this, args);
+        } as never);
+
+        try {
+            const result = await listAssignmentQueue(admin.sub, query({ view: "unassigned" }));
+
+            expect(result.items).toHaveLength(1);
+            expect(statements.filter((sql) => /FROM ticket_helpers/.test(sql))).toHaveLength(0);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+});
+
 describe("listAssignmentQueue: cost (D09, T09)", () => {
     test("12 rows cost a fixed number of statements: the person, one list read, and one count (no N+1)", async () => {
         for (let index = 0; index < 12; index += 1) await insertTicket(rina, category, { number: BASE_NUMBER + index });
@@ -282,7 +384,8 @@ describe("listAssignmentQueue: cost (D09, T09)", () => {
             expect(result.items).toHaveLength(12);
             expect(statements.filter((sql) => /FROM "public"\."tickets"/.test(sql))).toHaveLength(2); // findMany + count
             // Requester, department, and assignee come with the page: a join or one batched read, never one read per row.
-            expect(statements.length).toBeLessThanOrEqual(6);
+            // The person, the list read, the count, and the one batched read of the helpers (ADR 0025, AC106).
+            expect(statements.length).toBeLessThanOrEqual(7);
         } finally {
             spy.mockRestore();
         }
@@ -348,8 +451,8 @@ describe("listAssignmentQueue: the S6 fields of a row (AC48, AC55, AC57, AC59)",
         const withoutKey = await listAssignmentQueue(admin.sub, query({ view: "assigned" }), ADMIN_SESSION);
 
         const actionsOf = (result: typeof withKey, title: string) => result.items.find((item) => item.title === title)?.allowed_actions;
-        expect(actionsOf(withKey, "own work")).toEqual(["reply", "reassign", "change_priority", "change_target", "request_info", "resolve"]);
-        expect(actionsOf(withKey, "other work")).toEqual(["reply", "reassign", "change_priority", "change_target"]);
-        expect(actionsOf(withoutKey, "own work")).toEqual(["reply", "reassign", "change_priority", "change_target"]);
+        expect(actionsOf(withKey, "own work")).toEqual(["reply", "reassign", "change_priority", "change_target", "change_helpers", "request_info", "resolve"]);
+        expect(actionsOf(withKey, "other work")).toEqual(["reply", "reassign", "change_priority", "change_target", "change_helpers"]);
+        expect(actionsOf(withoutKey, "own work")).toEqual(["reply", "reassign", "change_priority", "change_target", "change_helpers"]);
     });
 });

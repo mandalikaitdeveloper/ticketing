@@ -5,7 +5,7 @@ import { ResponseTicketSchema, type ParsedTicketChangePriorityDTO } from "../../
 import { changeTicketPriority as changeTicketPriorityAs } from "../../modules/application/ticket/ticket.service.js";
 import { startTicket } from "../../modules/application/ticket/work/work.service.js";
 import {
-    ADMIN_SESSION, STAFF_SESSION, cleanupTickets, createPerson, insertTicket, raceOnHeldLock, seedCategory, staffKeys, withFailingChangeInsert, type TestPerson,
+    ADMIN_SESSION, STAFF_SESSION, addHelpers, cleanupTickets, createPerson, helperIdsOf, insertTicket, raceOnHeldLock, seedCategory, staffKeys, withFailingChangeInsert, type TestPerson,
 } from "./ticket.fixture.js";
 
 // Fixture prefix `trp-`: cleanup deletes only these rows. `NOW` is Monday 11 Jan 2027, 10.00 in Asia/Jakarta (N7: a fixed clock).
@@ -62,6 +62,163 @@ describe("changeTicketPriority: one clock per request (F2)", () => {
 
         expect(changed).toBe(false);
         expect(result.target_mark).toBeNull();
+    });
+});
+
+describe("changeTicketPriority: helpers (AC98, AC105, BR43)", () => {
+    const staffOf = (label: string, name: string) => createPerson(PREFIX, label, { name, keys: staffKeys });
+    const noticeRecipients = async (number: number, type: "ticket_helper_added" | "ticket_helper_removed") =>
+        (await prisma.notification.findMany({ where: { ticket_number: number, type } })).map((row) => row.recipient_id).sort();
+
+    test("AC98: helper_ids alone replaces the helpers of an in_progress ticket; one reprioritized row holds old and new lists by name", async () => {
+        const adi = await staffOf("adi", "Adi");
+        const bima = await staffOf("bima", "Bima");
+        const citra = await staffOf("citra", "Citra");
+        const ticket = await assigned({ status: "in_progress", version: 3 });
+        await addHelpers(ticket, adi, bima);
+
+        const { ticket: result, changed } = await changeTicketPriority(admin.sub, ticket.number, { helper_ids: [bima.person.id, citra.person.id], version: 3 }, NOW);
+
+        expect(changed).toBe(true);
+        expect(ResponseTicketSchema.safeParse(result).success).toBe(true);
+        expect(result).toMatchObject({ version: 4, priority: "high" });
+        expect(result.helpers).toEqual([{ id: bima.person.id, name: "Bima" }, { id: citra.person.id, name: "Citra" }]);
+        expect(await helperIdsOf(ticket.number)).toEqual([bima.person.id, citra.person.id].sort());
+        const row = (await history(ticket.number)).at(-1);
+        expect(row).toMatchObject({
+            type: "reprioritized", version: 4,
+            before: { helpers: [{ id: adi.person.id, name: "Adi" }, { id: bima.person.id, name: "Bima" }] },
+            after: { helpers: [{ id: bima.person.id, name: "Bima" }, { id: citra.person.id, name: "Citra" }] },
+        });
+        expect(row?.before).not.toHaveProperty("priority");
+    });
+
+    test("AC98: an empty list removes every helper, and a waiting_requester ticket accepts the change", async () => {
+        const adi = await staffOf("adi", "Adi");
+        const ticket = await assigned({ status: "waiting_requester", version: 3 });
+        await addHelpers(ticket, adi);
+
+        const { changed } = await changeTicketPriority(admin.sub, ticket.number, { helper_ids: [], version: 3 }, NOW);
+
+        expect(changed).toBe(true);
+        expect(await helperIdsOf(ticket.number)).toEqual([]);
+    });
+
+    test("AC98: the same list changes nothing: changed false, no history row, version stays", async () => {
+        const adi = await staffOf("adi", "Adi");
+        const bima = await staffOf("bima", "Bima");
+        const ticket = await assigned({ status: "in_progress", version: 3 });
+        await addHelpers(ticket, adi, bima);
+
+        const { changed } = await changeTicketPriority(admin.sub, ticket.number, { helper_ids: [bima.person.id, adi.person.id], version: 3 }, NOW);
+
+        expect(changed).toBe(false);
+        expect(await history(ticket.number)).toHaveLength(1);
+        expect((await stored(ticket.number)).version).toBe(3);
+    });
+
+    test.each(["resolved", "closed", "rejected", "cancelled"] as const)("AC98: a request with helper_ids on a %s ticket gives 409, even with an unchanged list", async (status) => {
+        const adi = await staffOf("adi", "Adi");
+        const ticket = await assigned({
+            status, version: 4,
+            ...(status === "closed" ? { resolved_at: NOW, close_allowed_at: new Date(NOW.getTime() + 5 * 86_400_000) } : {}),
+        });
+        await addHelpers(ticket, adi);
+
+        const error = await failure(changeTicketPriority(admin.sub, ticket.number, { helper_ids: [adi.person.id], version: 4 }, NOW));
+
+        expect(error).toMatchObject({ statusCode: 409, code: "INVALID_STATUS_TRANSITION" });
+        expect(await helperIdsOf(ticket.number)).toEqual([adi.person.id]);
+    });
+
+    test("AC94: a non-IT person, the PIC, and a repeated id give 422 on helper_ids and save nothing", async () => {
+        const dani = await createPerson(PREFIX, "dani", { name: "Dani" });
+        const ok = await staffOf("ok", "Ok");
+        const ticket = await assigned({ status: "in_progress", version: 3 });
+
+        for (const helperIds of [[dani.person.id], [staff.person.id], [ok.person.id, ok.person.id]]) {
+            const error = await failure(changeTicketPriority(admin.sub, ticket.number, { helper_ids: helperIds, version: 3 }, NOW));
+            expect(error).toMatchObject({ statusCode: 422, details: [expect.objectContaining({ path: ["helper_ids"] })] });
+        }
+        expect(await helperIdsOf(ticket.number)).toEqual([]);
+        expect((await stored(ticket.number)).version).toBe(3);
+    });
+
+    test("A16: a helper who lost the IT Staff key stays when the list is sent again; only an added id needs the key", async () => {
+        const gone = await createPerson(PREFIX, "gone", { name: "Gone", keys: { requester: true } });
+        const ok = await staffOf("ok", "Ok");
+        const ticket = await assigned({ status: "in_progress", version: 3 });
+        await addHelpers(ticket, gone);
+
+        await changeTicketPriority(admin.sub, ticket.number, { helper_ids: [gone.person.id, ok.person.id], version: 3 }, NOW);
+
+        expect(await helperIdsOf(ticket.number)).toEqual([gone.person.id, ok.person.id].sort());
+    });
+
+    test("BR43: an added helper gets ticket_helper_added and a removed helper gets ticket_helper_removed; the actor gets none", async () => {
+        const adi = await staffOf("adi", "Adi");
+        const bima = await staffOf("bima", "Bima");
+        const ticket = await assigned({ status: "in_progress", version: 3 });
+        await addHelpers(ticket, adi);
+
+        await changeTicketPriority(admin.sub, ticket.number, { helper_ids: [bima.person.id], version: 3 }, NOW);
+
+        expect(await noticeRecipients(ticket.number, "ticket_helper_added")).toEqual([bima.person.id]);
+        expect(await noticeRecipients(ticket.number, "ticket_helper_removed")).toEqual([adi.person.id]);
+        const rows = await prisma.notification.findMany({ where: { ticket_number: ticket.number, type: { in: ["ticket_helper_added", "ticket_helper_removed"] } } });
+        expect(rows.every((row) => row.audience === "helper" && row.staff_id === null && row.dedupe_key.endsWith(`:${ticket.number}:v4`))).toBe(true);
+        expect(rows.some((row) => row.recipient_id === admin.person.id)).toBe(false);
+    });
+
+    test("BR43: the actor is no recipient when the actor is a helper", async () => {
+        const adi = await staffOf("adi", "Adi");
+        const ticket = await assigned({ status: "in_progress", version: 3 });
+        await addHelpers(ticket, admin, adi);
+
+        await changeTicketPriority(admin.sub, ticket.number, { helper_ids: [], version: 3 }, NOW);
+
+        expect(await helperIdsOf(ticket.number)).toEqual([]);
+        const rows = await prisma.notification.findMany({ where: { ticket_number: ticket.number, type: "ticket_helper_removed" } });
+        expect(rows.map((row) => row.recipient_id)).toEqual([adi.person.id]);
+        expect(rows.some((row) => row.recipient_id === admin.person.id)).toBe(false);
+    });
+
+    test("AC105: a stale version saves nothing: the helpers, the history, and the version stay", async () => {
+        const adi = await staffOf("adi", "Adi");
+        const ticket = await assigned({ status: "in_progress", version: 3 });
+
+        const error = await failure(changeTicketPriority(admin.sub, ticket.number, { helper_ids: [adi.person.id], version: 2 }, NOW));
+
+        expect(error).toMatchObject({ statusCode: 409, code: "STALE_VERSION" });
+        expect(await helperIdsOf(ticket.number)).toEqual([]);
+        expect(await history(ticket.number)).toHaveLength(1);
+    });
+
+    test("AC105 and D14: two admins save different lists on one version at a held lock: one wins, one STALE_VERSION, one history row", async () => {
+        const adi = await staffOf("adi", "Adi");
+        const bima = await staffOf("bima", "Bima");
+        const ticket = await assigned({ status: "in_progress", version: 3 });
+
+        const results = await raceOnHeldLock(ticket.number, 2, () => [
+            changeTicketPriority(admin.sub, ticket.number, { helper_ids: [adi.person.id], version: 3 }, NOW),
+            changeTicketPriority(admin.sub, ticket.number, { helper_ids: [bima.person.id], version: 3 }, NOW),
+        ]);
+
+        expect(results.filter((item) => item.status === "fulfilled")).toHaveLength(1);
+        expect(results.filter((item) => item.status === "rejected")).toMatchObject([{ reason: { statusCode: 409, code: "STALE_VERSION" } }]);
+        expect((await helperIdsOf(ticket.number))).toHaveLength(1);
+        expect((await history(ticket.number)).filter((row) => row.type === "reprioritized")).toHaveLength(1);
+    });
+
+    test("D08: a failed history insert rolls the helper rows back", async () => {
+        const adi = await staffOf("adi", "Adi");
+        const ticket = await assigned({ status: "in_progress", version: 3 });
+
+        const error = await failure(withFailingChangeInsert(() => changeTicketPriority(admin.sub, ticket.number, { helper_ids: [adi.person.id], version: 3 }, NOW)));
+
+        expect(error).not.toBeNull();
+        expect(await helperIdsOf(ticket.number)).toEqual([]);
+        expect((await stored(ticket.number)).version).toBe(3);
     });
 });
 

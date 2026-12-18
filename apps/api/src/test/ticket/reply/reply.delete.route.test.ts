@@ -6,7 +6,7 @@ import { ResponseTicketReplySchema } from "../../../modules/application/ticket/r
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
 import { createSessionToken } from "../../helpers/session.js";
 import { PRESET_REQUESTER } from "@ticketing/shared/rbac/permission-presets";
-import { cleanupTickets, insertAttachment, insertReply, insertTicket, seedCategory } from "../ticket.fixture.js";
+import { addHelpers, cleanupTickets, createPerson, insertAttachment, insertReply, insertTicket, presetKeys, seedCategory } from "../ticket.fixture.js";
 import { REFUSED, clearTickets, createRouteWorld, type RouteWorld } from "./reply.route.fixture.js";
 
 // T19: the two delete routes (AC2, AC3, AC34 to AC36, AC43 to AC45, AC47 to AC50, AC53, AB1, AB2, AB10, AB16, AB20).
@@ -68,6 +68,26 @@ describe("the gate of the two delete routes", () => {
         expect((await del(filePath(ticket.number, replyFile.id), world.tokens[who], { version: 3 })).status).toBe(403);
         expect((await prisma.ticketReply.findUniqueOrThrow({ where: { id: reply.id } })).deleted_at).toBeNull();
         expect((await prisma.ticketAttachment.findUniqueOrThrow({ where: { id: replyFile.id } })).deleted_at).toBeNull();
+        expect(fake.deletes).toEqual([]);
+    });
+
+    test("BR38: a helper who also holds the Requester keys gets 404 on each route, for a reply and a file of the PIC and of the own, and nothing changes", async () => {
+        const pic = await createPerson(PREFIX, "pic", { name: "Pic", keys: { it_staff: true } });
+        const helper = await createPerson(PREFIX, "helper", { name: "Helper", keys: { it_staff: true, requester: true } });
+        const token = (await createSessionToken({ sub: helper.sub, email: world.email("eka"), permissions: presetKeys({ requester: true, it_staff: true }) })).accessToken;
+        const ticket = await insertTicket(world.rina, category, { status: "in_progress", assignee_id: pic.person.id, version: 3 });
+        await addHelpers(ticket, helper);
+        const picReply = await insertReply(ticket, pic, { version: 3 });
+        const picFile = await insertAttachment(ticket, { replyId: picReply.id });
+        const ownReply = await insertReply(ticket, helper, { version: 2 });
+        const ownFile = await insertAttachment(ticket, { replyId: ownReply.id });
+
+        for (const reply of [picReply, ownReply]) expect((await del(replyPath(ticket.number, reply.id), token, { version: 3 })).status).toBe(404);
+        for (const file of [picFile, ownFile]) expect((await del(filePath(ticket.number, file.id), token, { version: 3 })).status).toBe(404);
+
+        expect(await prisma.ticketReply.count({ where: { ticket_number: ticket.number, deleted_at: null } })).toBe(2);
+        expect(await prisma.ticketAttachment.count({ where: { ticket_number: ticket.number, deleted_at: null } })).toBe(2);
+        expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).version).toBe(3);
         expect(fake.deletes).toEqual([]);
     });
 

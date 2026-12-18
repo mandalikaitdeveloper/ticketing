@@ -4,7 +4,7 @@ import { ResponseTicketDashboardLateSchema } from "../../../modules/application/
 import { readLate } from "../../../modules/application/ticket/dashboard/dashboard.service.js";
 import { postReply } from "../../../modules/application/ticket/reply/reply.service.js";
 import { targetMark } from "../../../modules/application/ticket/ticket.utils.js";
-import { cleanupTickets, insertTicket, REQUESTER_SESSION } from "../ticket.fixture.js";
+import { addHelpers, cleanupTickets, insertTicket, REQUESTER_SESSION } from "../ticket.fixture.js";
 import {
     insertAssigned, jakarta, NOW, recordStatements, seedCast, seedReadmeTickets, ticketNumber, type Cast,
 } from "./dashboard.fixture.js";
@@ -22,6 +22,19 @@ afterEach(async () => {
 });
 
 const numbers = (result: Awaited<ReturnType<typeof readLate>>): number[] => result.items.map((item) => item.number);
+
+describe("readLate: helpers (AC104)", () => {
+    test("AC104: a late ticket with helpers counts once, and its row names the PIC, never a helper", async () => {
+        const late = await insertAssigned(cast, 301, "in_progress", cast.s1, jakarta("2027-01-15T10:00"));
+        await addHelpers(late, cast.s2, cast.s3);
+
+        const result = await readLate(NOW);
+
+        expect(result.count).toBe(1);
+        expect(result.items).toHaveLength(1);
+        expect(result.items[0]?.assignee).toEqual({ id: cast.s1.person.id, name: "Staf S1" });
+    });
+});
 
 describe("readLate: the README fixtures (BR3, BR4, BR14)", () => {
     beforeEach(async () => {
