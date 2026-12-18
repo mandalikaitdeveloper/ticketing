@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Component, type ReactNode } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -57,6 +58,13 @@ async function chooseNina() {
     await waitFor(() => expect(staff).toHaveProperty("disabled", false));
     fireEvent.click(staff);
     fireEvent.click(await screen.findByRole("option", { name: /Nina \(2 tiket terbuka\)/ }));
+}
+
+/** The remove control of a helper chip is locked while the staff list loads (F3); click it once it is unlocked. */
+async function removeHelper(name: RegExp | string) {
+    const remove = await screen.findByRole("button", { name });
+    await waitFor(() => expect(remove.getAttribute("aria-disabled")).toBeNull());
+    fireEvent.click(remove);
 }
 
 /** The submit button is disabled until the staff options load; click it once it is enabled. */
@@ -693,7 +701,7 @@ describe("assignment form: PIC and Pendamping", () => {
         it("AC98: removing the last helper sends an empty list", async () => {
             vi.mocked(service.changePriority).mockResolvedValueOnce(ticket());
             const onClose = setup("change_priority", ticket());
-            fireEvent.click(await screen.findByRole("button", { name: /Hapus Citra/ }));
+            await removeHelper(/Hapus Citra/);
             fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
             await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
             expect(service.changePriority).toHaveBeenCalledExactlyOnceWith(1087, { helper_ids: [], version: 7 });
@@ -711,12 +719,52 @@ describe("assignment form: PIC and Pendamping", () => {
             expect(service.changePriority).toHaveBeenCalledExactlyOnceWith(1087, { priority: "low", version: 7 });
         });
 
+        it("a 500 on the staff list shows Coba Lagi, and the button loads the staff again", async () => {
+            vi.mocked(directory.list).mockRejectedValue(new ApiClientError(500, "Server error"));
+            setup("change_priority", ticket());
+            expect(await screen.findByText("Staf IT tidak dapat dimuat.")).toBeTruthy();
+            expect(directory.list).toHaveBeenCalledTimes(1);
+            const retry = screen.getByRole("button", { name: "Coba Lagi" });
+            await waitFor(() => expect(retry).toHaveProperty("disabled", false));
+            fireEvent.click(retry);
+            await waitFor(() => expect(directory.list).toHaveBeenCalledTimes(2));
+        });
+
+        it("a 401 on the staff list goes to the error boundary, not to a read-only Pendamping (F5)", async () => {
+            vi.spyOn(console, "error").mockImplementation(() => undefined);
+            vi.mocked(directory.list).mockRejectedValue(new ApiClientError(401, "Unauthorized"));
+            class Boundary extends Component<{ children: ReactNode }, { status?: number }> {
+                state: { status?: number } = {};
+                static getDerivedStateFromError(error: unknown) { return { status: error instanceof ApiClientError ? error.status : 0 }; }
+                render() { return this.state.status === undefined ? this.props.children : `boundary:${this.state.status}`; }
+            }
+            const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+            render(<Provider store={createStore()}><QueryClientProvider client={client}><Boundary>
+                <AssignmentDialog action="change_priority" ticket={ticket()} onClose={vi.fn()} />
+            </Boundary></QueryClientProvider></Provider>);
+            expect(await screen.findByText("boundary:401")).toBeTruthy();
+        });
+
+        it("A16: a saved helper who left the IT staff list stays visible by name and can be removed", async () => {
+            const eko = { id: "44444444-4444-4444-8444-444444444444", name: "Eko" };
+            vi.mocked(service.changePriority).mockResolvedValueOnce(ticket());
+            const onClose = setup("change_priority", makeTicket({
+                status: "in_progress", version: 7, priority: "high", target_at: target, assignee: adi, helpers: [citra, eko],
+                allowed_actions: ["change_priority"],
+            }));
+            await removeHelper("Hapus Eko");
+            expect(screen.queryByRole("button", { name: "Hapus Eko" })).toBeNull();
+            fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+            await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+            expect(service.changePriority).toHaveBeenCalledExactlyOnceWith(1087, { helper_ids: [citraId], version: 7 });
+        });
+
         it.each([[["helper_ids"]], [["helper_ids", 0]]])("AC94: a 422 on %j shows Pendamping tidak valid at the field", async (path) => {
             vi.mocked(service.changePriority).mockRejectedValueOnce(
                 new ApiClientError(422, "Validasi gagal", { details: [{ path, message: "Pendamping tidak valid" }] }),
             );
             const onClose = setup("change_priority", ticket());
-            fireEvent.click(await screen.findByRole("button", { name: /Hapus Citra/ }));
+            await removeHelper(/Hapus Citra/);
             fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
             expect(await screen.findByText("Pendamping tidak valid")).toBeTruthy();
             expect(onClose).not.toHaveBeenCalled();
