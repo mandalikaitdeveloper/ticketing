@@ -80,3 +80,5 @@ Q1 to Q6 map to BR35 to BR44. AC67 to AC78 name a screen and a check. AB17 and A
 | T2 first run | T2 | claude:opus-5.5 | 3874701 | `bun run --cwd apps/api test:migration` | 1 | 4 fail: the stored list was the S1 fixture, because `resetDatabase()` of `ticket-notification.migration.test.ts` runs first. Lesson L210 |
 | T2 | T2 | claude:opus-5.5 | 3874701 → (this commit) | `bun run --cwd apps/api test:migration` | 0 | 179 pass, 0 fail |
 | mutation | T2 | claude:opus-5.5 | (this commit) | step 2 removed from the move file, then the new test file; restored with `cp` | 1 | the "erp next to Aplikasi" case fails; 8 pass (L009) |
+| RED | T3 | claude:opus-5.5 | aa76761 | `bun run --cwd apps/api test src/test/ticket/ticket.suggestion.service.test.ts` | 1 | ticket AC71: `suggested_at` was `2027-01-11T11:00:00.000Z`, expected null |
+| T3 | T3 | claude:opus-5.5 | aa76761 → (this commit) | the suggestion file; then `ticket.route.test.ts`, `ticket.queue.service.test.ts`, `it-calendar.route.test.ts`; `apps/api gate` | 0; 0; 0 | 21 pass; 236 pass, 0 fail; conventions, arch, typecheck green. No lesson |
