@@ -29,7 +29,7 @@ The relation "assigned" (`assignee_id = person`) serves four purposes today: the
 
 ## Consequences
 
-- One migration: the table, its FKs, the index on `person_id` (worklist and counts), two deferred constraint triggers, two values of `NotificationType`, and one value of `NotificationAudience`. No CHECK changes.
+- Two migrations. `20261218150844_ticket_helpers`: the table, its FKs, the index on `person_id` (worklist and counts), two deferred constraint triggers, two values of `NotificationType`, and one value of `NotificationAudience`. `20261218160000_ticket_helpers_live_row`: `ticket_helpers_need_pic` skips a row deleted later in the same transaction. No CHECK changes.
 - Reads that filter "my tickets" add an `EXISTS` on `ticket_helpers`. The queue and the calendar read the helpers of a page in one batched query (D09).
 - Existing tickets have no helper rows (A17).
 
