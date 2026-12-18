@@ -11,7 +11,7 @@ import { startSession } from "../../modules/auth/auth.service.js";
 import { startTicket } from "../../modules/application/ticket/work/work.service.js";
 import {
     ADMIN_SESSION, addHelpers, cleanupTickets, createCategory, createPerson, insertAttachment, insertChange, insertReply, insertTicket, presetKeys,
-    REQUESTER_SESSION, seedCategory, sessionOf, STAFF_SESSION, type TestPerson,
+    REQUESTER_SESSION, seedCategory, sessionOf, STAFF_SESSION, lockWaiters, waitUntil, type TestPerson,
 } from "./ticket.fixture.js";
 
 /** An IT Admin who also holds the work key (the ERP admin adds it to a person who also works tickets). */
@@ -100,6 +100,29 @@ describe("getTicket and listTicketChanges: helpers (AC95, AC96, AC102, AC105, AB
             await holder.query("ROLLBACK").catch(() => undefined);
             await holder.end();
         }
+    });
+
+    test("AB25: a helper removed while the history read waits for the ticket lock gets 404", async () => {
+        const helper = await staffOf("helper", "Helper");
+        const { ticket } = await teamTicket([helper]);
+        let release!: () => void;
+        const released = new Promise<void>((resolve) => { release = resolve; });
+        let taken!: () => void;
+        const lockTaken = new Promise<void>((resolve) => { taken = resolve; });
+        const holder = prisma.$transaction(async (tx) => {
+            await tx.$queryRaw`SELECT number FROM tickets WHERE number = ${ticket.number} FOR UPDATE`;
+            taken();
+            await released;
+            await tx.ticketHelper.deleteMany({ where: { ticket_number: ticket.number } });
+        }, { timeout: 20_000 });
+        await lockTaken;
+
+        const call = listTicketChanges(helper.sub, ticket.number, changeQuery(), STAFF_SESSION).then(() => null, (error: unknown) => error);
+        await waitUntil(async () => (await lockWaiters()) >= 1);
+        release();
+        await holder;
+
+        expect(await call).toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
     });
 
     test("AC95: a helper without the read-assigned key gets 404", async () => {
