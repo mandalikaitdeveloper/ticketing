@@ -67,15 +67,7 @@ sequenceDiagram
     E->>E: end the ERP session of the sid; queue back-channel logout tokens (ERP BR13)
     E-->>U: 302 /auth/signed-out
     E-)A: POST /api/auth/sso/backchannel-logout (session already ended: 200, no change)
-    U->>W: /auth/signed-out shows a spinner
-    W->>A: location.replace GET /api/auth/sso/login (counts as one SSO attempt)
-    A-->>U: 302 ERP authorize: the ERP login form, because the ERP session has ended
 ```
-
-If ERP discovery fails, the API returns `ERP_POST_LOGOUT_REDIRECT_URI` as `end_session_url`. The web app
-matches it by the path `/auth/signed-out`, posts nothing, and replaces the page with
-`/auth/sso-error?reason=logout_incomplete` ([ui.md](ui.md) → SSO error). The ERP session can still be
-active, so the web app does not start a login.
 
 ## Back-channel logout (ERP → Ticketing)
 

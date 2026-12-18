@@ -9,6 +9,8 @@ Modules: [auth](../modules/auth/README.md)
 - Expected result: a spinner covers the screen during logout, and the browser goes to the ERP
   login without a click (AC24, AC25 as changed by the user on PR #186).
 - Non-goals: no API, permission, cookie, or `@ticketing/shared` contract change.
+- Follow-up: the `flow.md` logout section (ARC) and the `buildEndSessionUrl` comment (BE) move to a
+  separate PR by their holder. The `positions` check refuses them in a PR by an SA and FE holder.
 
 ## Design
 
@@ -28,7 +30,7 @@ bfcache: a `pageshow` listener reloads a page restored while the logout or the S
 |---|---|---|---|---|---|---|---|
 | T1 | fe | FE | auth flow + shell | `apps/web/src/features/auth/`, `apps/web/src/app/(application)/route.tsx`, `apps/web/src/components/layout/logout-menu-item.tsx`, tests in `apps/web/src/test/auth/`, `apps/web/src/test/layout/` | `frontend-auth`, `frontend-testing` | `bun run --cwd apps/web test:ui src/test/auth src/test/layout` (fails first) | – |
 | T2 | fe | FE | review r1 fixes | `auth.sso.ts`, `auth.labels.ts`, `components/sso-error-page.tsx`, `components/auth-message-card.tsx`, `route.tsx`, tests | `frontend-auth`, `frontend-testing` | `bun run --cwd apps/web test:logic src/test/auth/auth.sso.test.ts` (fails first) | T1 |
-| T3 | docs | FE | docs | `docs/modules/auth/{README,flow,ui}.md`, `apps/api/src/modules/auth/sso/sso.service.ts` (comment) | `module-documentation` | read the diff | T2 |
+| T3 | docs | FE | docs | `docs/modules/auth/{README,ui}.md` | `module-documentation` | read the diff | T2 |
 
 ## Execution Context
 
@@ -48,7 +50,7 @@ bfcache: a `pageshow` listener reloads a page restored while the logout or the S
 |---|---|---|---|---|---|---|
 | build | T1 | kujangga | `5931ff9` → `3a18e1b` | CI `SOP Gate` run 50273001295 | 0 | `ci-ok` green |
 | build | T2 | claude:claude-opus-5-5 | `3a18e1b` → `6b5c5cf` | `bun run --cwd apps/web gate`; `bun run --cwd apps/web test:ui` | 0 | 786 logic, 679 UI tests passed |
-| security | T1–T3 | claude:claude-opus-5-5 | `6b5c5cf` | `bun run check:security -- --base 5931ff9 --head HEAD` | 0 | `security-quality: PASS (18 changed files, 2 security scope(s))` |
+| security | T1–T3 | claude:claude-opus-5-5 | `6b5c5cf` | `bun run check:security -- --base 5931ff9 --head HEAD` | 0 | `security-quality: PASS` (see the r1 split row) |
 | self-review FE | T1–T3 | claude:claude-opus-5-5 | `6b5c5cf` | diff read against `frontend-dev-flow` rules | – | no open finding |
 
 ## Record

@@ -148,8 +148,7 @@ export function logLoginFailure(failure: SsoLoginFailure): void {
 
 /**
  * The ERP end-session URL for "Keluar" (RP-Initiated Logout 1.0). The Ticketing session has ended already, so an ERP
- * that cannot be reached must not fail the logout. The fallback is the post-logout redirect URI: the web app detects
- * its path and shows the incomplete-logout page, because the ERP session can still be active.
+ * that cannot be reached must not fail the logout: the browser then goes to the signed-out page directly.
  */
 export async function buildEndSessionUrl(idToken: string): Promise<string> {
     try {
