@@ -9,7 +9,7 @@ Verdict: REVISE (two low findings). BR20 itself was found accurate.
 - **R2-1 (low), wrong test path:** accepted. The test is `apps/api/src/test/lib/s3.test.ts`. The BR20 row and the r1 record now name it.
 - **R2-2 (low), the raw s1 reply suggests `planned`:** rejected. Raw replies stay verbatim (`.agents/prompt-review.md` → Author response contract); the disposition above them gives the decision.
 
-No high or medium finding is open. The review closes at r2 (two rounds; flow §7 cap).
+No high or medium finding is open. The fix commit gets a delta round (r3).
 
 ## Raw reply
 
