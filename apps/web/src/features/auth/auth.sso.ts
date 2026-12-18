@@ -1,10 +1,15 @@
 import { isHttpUrl } from "@/lib/safe-url";
 import { backendOrigin } from "@/lib/ssr";
+import { jotaiStore } from "@/lib/store";
+import { endingSessionAtom } from "./auth.store";
 
 // Browser navigation to the API (not an apiFetch call): the API answers with a redirect to ERP.
 const SSO_LOGIN_PATH = "/api/auth/sso/login";
 const SSO_ERROR_PATH = "/auth/sso-error?reason=provider_error";
 const SIGNED_OUT_PATH = "/auth/signed-out";
+/** Web-only reason: the API never sends it. ERP was not reached, so its session can still be active. */
+export const LOGOUT_INCOMPLETE_REASON = "logout_incomplete";
+const LOGOUT_INCOMPLETE_PATH = `/auth/sso-error?reason=${LOGOUT_INCOMPLETE_REASON}`;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 
 // Loop breaker: the SSO login runs without a user click when the session is missing. If the
@@ -75,20 +80,22 @@ export function clearSsoAttempts(): void {
 }
 
 let leaving = false;
-let endingSession = false;
 
-/**
- * Call it when the user starts the logout. Until the browser follows the end-session URL, a 401 of another
- * request (a poll in flight) must not start the SSO login: that navigation races the end-session POST and
- * can end at the ERP login instead of the signed-out page (F8).
- */
+/** Keep the spinner and the 401 guard active until the browser leaves. */
 export function beginEndSession(): void {
-  endingSession = true;
+  jotaiStore.set(endingSessionAtom, true);
 }
 
-/** The logout failed and the user stays signed in: allow the SSO login again. */
 export function cancelEndSession(): void {
-  endingSession = false;
+  jotaiStore.set(endingSessionAtom, false);
+}
+
+/**
+ * `pageshow` listener. The back-forward cache restores a page with its memory: the logout spinner
+ * and the `leaving` flag stay on, and no guard runs again. A reload runs the session bootstrap.
+ */
+export function reloadIfRestoredWhileLeaving(event: PageTransitionEvent): void {
+  if (event.persisted && (leaving || jotaiStore.get(endingSessionAtom))) window.location.reload();
 }
 
 /**
@@ -98,25 +105,26 @@ export function cancelEndSession(): void {
  * starts the login by hand (FS04). One page navigates once: parallel 401 responses call this
  * several times and count as one attempt.
  */
-export function autoSsoLogin(returnTo?: string | null): void {
-  if (leaving || endingSession) return;
+export function autoSsoLogin(returnTo?: string | null, navigation: "assign" | "replace" = "assign"): void {
+  // A concurrent 401 must not start login before ERP finishes ending the session.
+  if (leaving || jotaiStore.get(endingSessionAtom)) return;
   leaving = true;
   const now = Date.now();
   const attempts = readAttempts(now);
   if (attempts === null) {
-    window.location.assign(SSO_ERROR_PATH);
+    window.location[navigation](SSO_ERROR_PATH);
     return;
   }
   if (attempts.length >= MAX_ATTEMPTS) {
     writeAttempts([]);
-    window.location.assign(SSO_ERROR_PATH);
+    window.location[navigation](SSO_ERROR_PATH);
     return;
   }
   if (!writeAttempts([...attempts, now])) {
-    window.location.assign(SSO_ERROR_PATH);
+    window.location[navigation](SSO_ERROR_PATH);
     return;
   }
-  startSsoLogin(returnTo);
+  window.location[navigation](ssoLoginUrl(returnTo));
 }
 
 /**
@@ -131,15 +139,21 @@ export function redirectToSsoLogin(returnTo?: string | null): Promise<never> {
 /**
  * Follow the `end_session_url` of the logout response with a hidden POST form, so that the
  * `id_token_hint` never sits in a URL (browser history, proxy logs; FS02). The ERP end-session
- * endpoint accepts POST. Only an http(s) URL is used. Any other value shows the signed-out
- * page: the Ticketing session has already ended.
+ * endpoint accepts POST. If the API returns the local callback as a fallback, ERP has
+ * not ended its session. Starting SSO automatically could sign the user straight back in, so
+ * the browser shows the incomplete-logout page, which has no login action.
  */
 export function goToEndSession(endSessionUrl: string): void {
   if (!isHttpUrl(endSessionUrl)) {
-    window.location.assign(SIGNED_OUT_PATH);
+    window.location.replace(LOGOUT_INCOMPLETE_PATH);
     return;
   }
   const url = new URL(endSessionUrl);
+  // Compare the path only: the configured callback origin can differ from the page origin.
+  if (url.pathname.replace(/\/+$/, "") === SIGNED_OUT_PATH) {
+    window.location.replace(LOGOUT_INCOMPLETE_PATH);
+    return;
+  }
   const form = document.createElement("form");
   form.method = "post";
   form.action = `${url.origin}${url.pathname}`;

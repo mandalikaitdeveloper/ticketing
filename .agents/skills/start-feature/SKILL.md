@@ -119,6 +119,11 @@ Do not create a new branch.
   git worktree add --no-track ../ticketing-<short-name> -b <prefix>/<short-name> origin/<base>
   ```
 
+  A new worktree has no `node_modules` and no `apps/api/dist`. Run `bun install` before any test,
+  script test, or type check, then `bun run --cwd apps/api build` before the web typecheck. Without
+  `bun install`, `bun test scripts` fails on `Cannot find package 'vitest'` and looks like a broken
+  `dev` (L024).
+
   A new worktree has no `apps/api/.env` and no `apps/api/.env.test` (both are gitignored).
   Copy them from the main checkout before the first backend command. Then:
   1. Point `.env` `DATABASE_URL` at a development database for this worktree, for example
