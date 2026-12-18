@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TICKET_CHANGE_TYPE, TICKET_REPLY_KIND, TICKET_STATUS, TICKET_TYPE } from "@ticketing/shared/enums";
 import { TICKET_TARGET_MARK, TICKET_WORKLIST_TABS } from "@ticketing/shared/ticket/ticket.schema";
 import {
-    closeWaitText, formatPlannedStart, formatWaitMoment, PLANNED_START_UNSET, TICKET_CHANGE_LABELS, TICKET_REPLY_KIND_LABELS, TICKET_STATUS_LABELS,
+    assigneeWithHelpers, closeWaitText, formatPlannedStart, helperNames, formatWaitMoment, PLANNED_START_UNSET, TICKET_CHANGE_LABELS, TICKET_REPLY_KIND_LABELS, TICKET_STATUS_LABELS,
     TICKET_TARGET_MARK_LABELS, TICKET_TYPE_LABELS, TICKET_WORKLIST_TAB_LABELS, ticketNote, ticketNumber,
 } from "@/features/ticket/ticket.labels";
 import { makeTicket } from "./ticket.fixture";
@@ -97,5 +97,23 @@ describe("ticketNote (next-actor message)", () => {
         expect(ticketNote(makeTicket({ status: "closed" }), false)).toBe("Tiket ditutup. Tidak ada tindakan lanjutan.");
         expect(ticketNote(makeTicket({ status: "closed", close_reason: "Tidak ada jawaban" }), false)).toBe(
             "Tiket ditutup tanpa tanggapan. Tidak ada tindakan lanjutan.");
+    });
+});
+
+describe("helper labels (AC102, AC105, AC106)", () => {
+    const andi = { id: "a", name: "Andi" };
+    const citra = { id: "c", name: "Citra" };
+    const budi = { id: "b", name: "Budi" };
+
+    it("lists the helper names in the order of the answer, and an empty list shows a dash", () => {
+        expect(helperNames([andi, citra])).toBe("Andi, Citra");
+        expect(helperNames([])).toBe("–");
+    });
+
+    it("AC106: shows the PIC with the number of helpers, and only the name without helpers", () => {
+        expect(assigneeWithHelpers(budi, [andi, citra])).toBe("Budi +2");
+        expect(assigneeWithHelpers(budi, [andi])).toBe("Budi +1");
+        expect(assigneeWithHelpers(budi, [])).toBe("Budi");
+        expect(assigneeWithHelpers(null, [])).toBe("–");
     });
 });

@@ -24,6 +24,16 @@ export const TICKET_TYPE_LABELS: Record<TicketTypeDTO, string> = {
     procurement: "Pengadaan",
 };
 
+/** The helper names in the order of the answer, or a dash for an empty list (AC102, AC105). */
+export const helperNames = (helpers: readonly { name: string }[]): string =>
+    helpers.length ? helpers.map((helper) => helper.name).join(", ") : "–";
+
+/** The PIC with the number of helpers: "Budi +2" (AC106). A dash without a PIC. */
+export function assigneeWithHelpers(assignee: { name: string } | null, helpers: readonly unknown[]): string {
+    if (!assignee) return "–";
+    return helpers.length ? `${assignee.name} +${helpers.length}` : assignee.name;
+}
+
 export const TICKET_PRIORITY_LABELS: Record<TicketPriorityDTO, string> = {
     high: "Tinggi",
     medium: "Sedang",

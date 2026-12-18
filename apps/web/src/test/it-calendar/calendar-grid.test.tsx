@@ -9,6 +9,7 @@ const entry = (title: string, start: string, end: string, over: Partial<Response
     title,
     department: null,
     assignee: { id: "11111111-1111-4111-8111-111111111111", name: "Rani Pratama" },
+    helpers: [],
     label: "scheduled",
     start_date: start,
     end_date: end,
@@ -81,6 +82,13 @@ describe("CalendarMonthGrid", () => {
         const { container } = setup([entry('<img src=x onerror="alert(1)">', "2027-01-11", "2027-01-11")]);
         expect(container.querySelector("img")).toBeNull();
         expect(screen.getByText(/<img src=x onerror="alert\(1\)"> · Rani Pratama/)).toBeTruthy();
+    });
+
+    test("AC103: a bar shows the PIC with +N for N helpers, and the name alone without helpers", () => {
+        const helpers = [{ id: "a", name: "Andi" }, { id: "c", name: "Citra" }];
+        setup([entry("Printer gudang", "2027-01-11", "2027-01-11", { helpers }), entry("Scanner kantor", "2027-01-12", "2027-01-12")]);
+        expect(screen.getByRole("button", { name: /^Printer gudang · Rani Pratama \+2/ })).toBeTruthy();
+        expect(screen.getByRole("button", { name: /^Scanner kantor · Rani Pratama(?! \+)/ })).toBeTruthy();
     });
 
     test("AC45: each label has its text and its token class", () => {

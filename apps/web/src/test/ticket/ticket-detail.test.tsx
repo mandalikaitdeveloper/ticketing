@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Provider, createStore } from "jotai";
 import type { ReactNode } from "react";
@@ -88,6 +88,55 @@ describe("ticket detail", () => {
         expect(await screen.findByText("Ditugaskan ke Nina. Menunggu pekerjaan dimulai.")).toBeTruthy();
         expect(await screen.findByText("– → Nina")).toBeTruthy();
         expect(screen.queryByRole("button", { name: "Ubah" })).toBeNull();
+    });
+
+    // Multiple IT staff (assignment ui.md → Multiple IT staff per ticket).
+    describe("PIC and Pendamping", () => {
+        const budi = { id: "staff-b", name: "Budi" };
+        const andi = { id: "staff-a", name: "Andi" };
+        const citra = { id: "staff-c", name: "Citra" };
+        const dewi = { id: "staff-d", name: "Dewi" };
+        const handlingFact = async () => within((await screen.findByRole("heading", { name: "Penanganan" })).closest("section") as HTMLElement)
+            .getByText("Staf IT").closest("div") as HTMLElement;
+
+        it("AC93, AC102: shows 'Budi (PIC)' and 'Pendamping: Andi, Citra' to the requester", async () => {
+            vi.mocked(service.detail).mockResolvedValue(makeTicket({
+                assignee: budi, helpers: [andi, citra], viewer_relation: "requester", priority: "high", allowed_actions: [],
+            }));
+            setup([K.ticketReadOwn]);
+            const fact = within(await handlingFact());
+            expect(fact.getByText("Budi (PIC)")).toBeTruthy();
+            expect(fact.getByText("Pendamping: Andi, Citra")).toBeTruthy();
+        });
+
+        it("shows no Pendamping line without helpers, and 'Belum ditugaskan' without a PIC", async () => {
+            vi.mocked(service.detail).mockResolvedValue(makeTicket({ assignee: budi, helpers: [], allowed_actions: [] }));
+            setup([K.ticketReadOwn]);
+            const fact = within(await handlingFact());
+            expect(fact.getByText("Budi (PIC)")).toBeTruthy();
+            expect(fact.queryByText(/Pendamping/)).toBeNull();
+            cleanup();
+            vi.mocked(service.detail).mockResolvedValue(makeTicket({ assignee: null, helpers: [], allowed_actions: [] }));
+            setup([K.ticketReadOwn]);
+            expect(within(await handlingFact()).getByText("Belum ditugaskan")).toBeTruthy();
+        });
+
+        it("AC105: the history shows the helpers before and after, and a dash for an empty list", async () => {
+            vi.mocked(service.detail).mockResolvedValue(makeTicket({ assignee: budi, helpers: [andi, dewi], allowed_actions: [] }));
+            vi.mocked(service.changes).mockResolvedValueOnce({
+                items: [
+                    { type: "reprioritized", version: 3, created_at: createdAt, actor: { name: "Dimas" },
+                        before: { helpers: [andi, citra] }, after: { helpers: [andi, dewi] } },
+                    { type: "reprioritized", version: 2, created_at: createdAt, actor: { name: "Dimas" },
+                        before: { helpers: [] }, after: { helpers: [andi] } },
+                ],
+                total: 2, page: 1, take: 20, query: { page: 1, take: 20 },
+            });
+            setup([K.ticketReadOwn]);
+            const history = (await screen.findByRole("heading", { name: "Riwayat" })).closest("section") as HTMLElement;
+            const lines = (await within(history).findAllByText(/^Pendamping:/)).map((line) => line.closest("li")?.textContent);
+            expect(lines).toEqual(["Pendamping: Andi, Citra → Andi, Dewi", "Pendamping: – → Andi"]);
+        });
     });
 
     // Planned start (ADR 0024, assignment ui.md → Ticket detail): the two targets have their own facts group (DS-F03).

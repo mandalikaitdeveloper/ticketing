@@ -1,6 +1,7 @@
 import { Check, Clock } from "lucide-react";
 import type { ResponseCalendarEntryDTO } from "@ticketing/shared/it-calendar/it-calendar.schema";
 import { Button } from "@/components/ui/button";
+import { assigneeWithHelpers } from "@/features/ticket/ticket.labels";
 import { cn } from "@/lib/utils";
 import { CALENDAR_LABEL_CLASS, CALENDAR_LABEL_TEXT } from "../it-calendar.labels";
 import type { CalendarSegment } from "./calendar-layout";
@@ -13,7 +14,7 @@ interface CalendarBarProps {
 }
 
 /**
- * One bar: "title · assignee" over the label color (DS-C08, DS-A05). The title is plain text, so markup in it never runs (AC43).
+ * One bar: "title · assignee +N" (N helpers, AC103) over the label color (DS-C08, DS-A05). The title is plain text, so markup in it never runs (AC43).
  * A bar that crosses a week edge continues on the next row; the continued part is not a second Tab stop.
  */
 export function CalendarBar({ segment, onOpen, block = false }: CalendarBarProps) {
@@ -37,7 +38,7 @@ export function CalendarBar({ segment, onOpen, block = false }: CalendarBarProps
             {entry.label === "waiting_requester" ? <Clock aria-hidden="true" /> : null}
             {entry.label === "done" ? <Check aria-hidden="true" /> : null}
             <span className="min-w-0 truncate">
-                {entry.title} · {entry.assignee.name}
+                {entry.title} · {assigneeWithHelpers(entry.assignee, entry.helpers)}
             </span>
             {/* DS-A05: the status is visible text next to the color and icon; it truncates first when the bar is narrow. */}
             <span className="ml-auto max-w-[45%] shrink truncate pl-1 text-[11px] font-semibold opacity-90">{CALENDAR_LABEL_TEXT[entry.label]}</span>

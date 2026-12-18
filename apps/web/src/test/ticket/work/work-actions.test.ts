@@ -90,7 +90,11 @@ describe("backTarget", () => {
         expect(backTarget(holds(K.ticketReadAll, K.ticketReadAssigned))).toBe("assignment");
         expect(backTarget(holds(K.ticketReadAssigned))).toBe("worklist");
         expect(backTarget(holds(K.ticketReadAssigned, K.ticketReadOwn))).toBe("mine");
-        expect(backTarget(holds(K.ticketReadAssigned, K.ticketReadOwn), ["start"])).toBe("worklist");
+        expect(backTarget(holds(K.ticketReadAssigned, K.ticketReadOwn), "pic")).toBe("worklist");
+        // AC95: a helper holds the same two keys and gets the IT view, although the answer lists no work action.
+        expect(backTarget(holds(K.ticketReadAssigned, K.ticketReadOwn), "helper")).toBe("worklist");
+        expect(backTarget(holds(K.ticketReadAssigned, K.ticketReadOwn), "requester")).toBe("mine");
+        expect(backTarget(holds(K.ticketReadAssigned, K.ticketReadOwn), "none")).toBe("mine");
         expect(backTarget(holds(K.ticketReadOwn))).toBe("mine");
     });
 });

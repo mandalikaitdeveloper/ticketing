@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DatePickerForm } from "@/components/ui/form/date-picker";
 import { Form } from "@/components/ui/form/main";
+import { MultiSelectForm } from "@/components/ui/form/multi.select";
 import { RadioGroupForm } from "@/components/ui/form/radio-group";
 import { SelectForm } from "@/components/ui/form/select";
 import { TimeFieldForm } from "@/components/ui/form/time-field";
@@ -17,20 +18,22 @@ import { isAuthError } from "@/lib/list-page";
 import { personLabels } from "@/lib/person-label";
 import { parseWibTarget, toWibFields } from "@/lib/wib-datetime";
 import { notificationAtom } from "@/shared/store";
-import { assignmentFieldsSchema, changedStart, changedTarget, targetOrderError, type AssignmentFields } from "../../assignment-form.schema";
+import {
+    assignmentFieldsSchema, changedHelpers, changedStart, changedTarget, targetOrderError, withoutPerson, type AssignmentFields,
+} from "../../assignment-form.schema";
 import { formatWaitMoment, TICKET_PRIORITY_LABELS, ticketNumber } from "../../ticket.labels";
 import { useFormTicketAssign, useFormTicketChangePriority, useFormTicketReassign, useTicketTargetSuggestion } from "../../use.ticket";
 import { assignmentFormError, type AssignmentDialogProps } from "./dialog-feedback";
 
 type TargetAction = "assign" | "reassign" | "change_priority";
 type TargetTicket = Pick<ResponseTicketAssignmentItemDTO,
-    "number" | "title" | "assignee" | "priority" | "type" | "target_at" | "planned_start_at" | "version" | "allowed_actions">;
+    "number" | "title" | "assignee" | "helpers" | "priority" | "type" | "target_at" | "planned_start_at" | "version" | "allowed_actions">;
 /** `auto`: a proposal replaces the finish. `manual`: the person owns the finish and a proposal only shows as help (BR31). */
 type FinishSource = "auto" | "manual";
 const copy = {
     assign: { title: "Tugaskan Tiket", confirm: "Tugaskan", busy: "Menugaskan..." },
     reassign: { title: "Alihkan Tiket", confirm: "Alihkan", busy: "Mengalihkan..." },
-    change_priority: { title: "Ubah Prioritas dan Target", confirm: "Simpan", busy: "Menyimpan..." },
+    change_priority: { title: "Ubah Penugasan", confirm: "Simpan", busy: "Menyimpan..." },
 } as const;
 const priorityOptions = TICKET_PRIORITY.map((value) => ({ value, label: TICKET_PRIORITY_LABELS[value] }));
 const startModeOptions = [{ value: "now", label: "Mulai sekarang" }, { value: "scheduled", label: "Jadwalkan" }] as const;
@@ -59,14 +62,21 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
         needsStaff, requiresTarget: action === "assign",
         requiresStart: startEditable && values.start_mode === "scheduled" && (action === "assign" || previous.start_date !== ""),
     }))(values, context, options);
+    // Alihkan and Ubah Penugasan open with the saved helpers (AC98, AC99).
+    const savedHelperIds = ticket.helpers.map((helper) => helper.id);
     const form = useForm<AssignmentFields>({
         resolver,
-        defaultValues: { priority: ticket.priority ?? undefined, start_mode: action === "assign" ? "now" : "scheduled", ...previous },
+        defaultValues: {
+            priority: ticket.priority ?? undefined, start_mode: action === "assign" ? "now" : "scheduled", ...previous,
+            helper_ids: savedHelperIds,
+        },
     });
-    const staff = useStaffOptions(needsStaff);
+    // Every dialog loads the staff: the PIC field and the Pendamping field both read it.
+    const staff = useStaffOptions(true);
     const staffLabels = personLabels(staff.data?.items ?? []);
-    const staffOptions = (staff.data?.items ?? []).filter((person) => person.id !== ticket.assignee?.id)
-        .map((person) => ({ value: person.id, label: `${staffLabels.get(person.id) ?? person.name} (${person.open_tickets} tiket terbuka)` }));
+    const toOption = (person: { id: string; name: string; open_tickets: number }) =>
+        ({ value: person.id, label: `${staffLabels.get(person.id) ?? person.name} (${person.open_tickets} tiket terbuka)` });
+    const staffOptions = (staff.data?.items ?? []).filter((person) => person.id !== ticket.assignee?.id).map(toOption);
     const assign = useFormTicketAssign(ticket.number);
     const reassign = useFormTicketReassign(ticket.number);
     const changePriority = useFormTicketChangePriority(ticket.number);
@@ -86,8 +96,20 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
     const values = form.watch();
     // While an automatic finish waits for its proposal, the old value is not judged yet.
     const orderError = proposing && finishSource === "auto" ? undefined : targetOrderError(values, ticket, previous, { startEditable });
+    // The PIC is never a helper. Ubah Penugasan keeps the PIC of the ticket; the other two take the one chosen now.
+    const picId = needsStaff ? values.assignee_id : ticket.assignee?.id;
+    // A saved helper stays an option, also when the person left the IT staff list (A16).
+    const listedStaff = staff.data?.items ?? [];
+    const helperOptions = [
+        ...listedStaff.map(toOption),
+        ...ticket.helpers.filter((helper) => !listedStaff.some((person) => person.id === helper.id)).map((helper) => ({ value: helper.id, label: helper.name })),
+    ].filter((option) => option.value.toLowerCase() !== picId?.toLowerCase());
 
-    if (needsStaff && isAuthError(staff.error)) throw staff.error;
+    // Tugaskan and Alihkan cannot work without the staff list. Ubah Penugasan can survive a 403 (no person:read): the Pendamping
+    // field stays read-only instead. A 401 is an expired session in every dialog.
+    if (isAuthError(staff.error) && (needsStaff || (staff.error instanceof ApiClientError && staff.error.status === 401))) {
+        throw staff.error;
+    }
     if (authError) throw authError;
 
     function setFinishSource(next: FinishSource) {
@@ -201,16 +223,20 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
         }
         // The message sits beside the finish already (`orderError`); the save waits for a fix.
         if (targetOrderError(submitted, ticket, previous, { startEditable })) return;
+        // Reassign and change-priority send the list only when it differs from the saved one (AC98, AC99).
+        const helper_ids = changedHelpers(submitted.helper_ids, savedHelperIds);
         const changes = {
             ...(submitted.priority !== ticket.priority && { priority: submitted.priority }),
             ...(target_at && { target_at }),
             ...start.start,
+            ...(helper_ids && { helper_ids }),
         };
         submitting.current = true;
         try {
             if (action === "assign" && submitted.assignee_id && target_at && start.start) {
                 await assign.mutateAsync({
-                    assignee_id: submitted.assignee_id, priority: submitted.priority, target_at, ...start.start, version: ticket.version,
+                    assignee_id: submitted.assignee_id, priority: submitted.priority, target_at, ...start.start,
+                    ...(submitted.helper_ids.length > 0 && { helper_ids: submitted.helper_ids }), version: ticket.version,
                 });
             } else if (action === "reassign" && submitted.assignee_id) {
                 await reassign.mutateAsync({ assignee_id: submitted.assignee_id, ...changes, version: ticket.version });
@@ -222,11 +248,28 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
             onClose();
         } catch (failure) {
             assignmentFormError(failure, form.setError, onClose, onMissing,
-                { target_at: "target_date", planned_start_at: "start_date", start_mode: "start_mode" });
+                { target_at: "target_date", planned_start_at: "start_date", start_mode: "start_mode", helper_ids: "helper_ids" });
         } finally {
             submitting.current = false;
         }
     }
+
+    // An item rule ("helper_ids.1", not a guid) reports on the item, so the field shows the first item message when the list has none.
+    const helperIssues = form.formState.errors.helper_ids;
+    const helperError = helperIssues?.message ? helperIssues : Array.isArray(helperIssues) ? helperIssues.find(Boolean) : undefined;
+
+    const helperField = (
+        <div className="space-y-2">
+            <MultiSelectForm name="helper_ids" control={form.control} label="Pendamping" options={helperOptions}
+                placeholder="Pilih pendamping" isLoading={staff.isPending} disabled={busy || staff.isError}
+                error={helperError} />
+            {!needsStaff && staff.isError && <div className="text-sm">
+                <p role="alert">Staf IT tidak dapat dimuat.</p>
+                <Button type="button" size="sm" variant="link" disabled={staff.isFetching}
+                    onClick={() => void staff.refetch()}>Coba Lagi</Button>
+            </div>}
+        </div>
+    );
 
     return (
         <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
@@ -237,10 +280,11 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
                 </DialogHeader>
                 <Form methods={form} noValidate onSubmit={form.handleSubmit(submit)} className="grid gap-4">
                     {needsStaff && <div className="space-y-2">
-                        <SelectForm name="assignee_id" control={form.control} label="Staf IT" options={staffOptions}
+                        <SelectForm name="assignee_id" control={form.control} label="PIC" options={staffOptions}
                             placeholder="Pilih staf IT" searchPlaceholder="Cari staf IT" emptyMessage="Staf IT tidak ditemukan"
                             canSearching required isLoading={staff.isPending}
-                            disabled={busy || staff.isError || !staffOptions.length} error={form.formState.errors.assignee_id} />
+                            disabled={busy || staff.isError || !staffOptions.length} error={form.formState.errors.assignee_id}
+                            onValueChange={(personId) => form.setValue("helper_ids", withoutPerson(form.getValues("helper_ids"), personId))} />
                         {staff.isError && <div className="text-sm">
                             <p role="alert">Staf IT tidak dapat dimuat.</p>
                             <Button type="button" size="sm" variant="link" disabled={staff.isFetching}
@@ -248,6 +292,7 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
                         </div>}
                         {staff.isSuccess && !staffOptions.length && <p role="status" className="text-sm text-muted-foreground">Tidak ada staf IT</p>}
                     </div>}
+                    {needsStaff && helperField}
                     <RadioGroupForm name="priority" control={form.control} label="Prioritas" options={priorityOptions}
                         disabled={busy} onValueChange={() => void propose()} />
                     {startEditable ? (
@@ -287,7 +332,8 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
                             <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={applyProposal}>Gunakan usulan</Button>
                         </div>}
                     </fieldset>
-                    {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
+                    {!needsStaff && helperField}
+                    {form.formState.errors.root?.message &&<p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
                     <DialogFooter>
                         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Batal</Button>
                         <Button type="submit" disabled={busy || proposing || (needsStaff && (!staffOptions.length || staff.isError))}>

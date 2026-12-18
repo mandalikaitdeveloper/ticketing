@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react";
 import { Ellipsis } from "lucide-react";
 import type { QueryTicketWorklistDTO, ResponseTicketWorklistDTO, ResponseTicketWorklistItemDTO } from "@ticketing/shared/ticket/work/work.schema";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -26,7 +27,8 @@ function RowActions({ row, onAction }: { row: Row; onAction: WorklistOpenAction 
     const routedToDialog = useRef(false);
     const tip = useTooltipFocusReturn();
     const { has } = usePermissions();
-    const entries = workMenuEntries(row, has);
+    // A helper works through replies only: the row has no work action, whatever the answer lists (AC100, AB22).
+    const entries = row.role === "helper" ? [] : workMenuEntries(row, has);
     if (!entries.length) return null;
 
     return (
@@ -57,6 +59,16 @@ function RowActions({ row, onAction }: { row: Row; onAction: WorklistOpenAction 
 
 const departmentLabel = (row: Row) => row.department?.display_name ?? row.department?.slug ?? "Tanpa departemen";
 
+/** The ticket link, and the badge "Pendamping" when the person helps and is not the PIC (AC100). */
+function TicketCell({ row }: { row: Row }) {
+    return (
+        <div className="flex min-w-0 flex-wrap items-start gap-2">
+            <TicketRowLink row={row} />
+            {row.role === "helper" && <Badge variant="secondary">Pendamping</Badge>}
+        </div>
+    );
+}
+
 function TargetCell({ row }: { row: Row }) {
     return (
         <div className="flex flex-wrap items-center gap-2 whitespace-normal">
@@ -77,7 +89,7 @@ export function WorklistRows({ data, tab, onAction, onPageChange, onPageSizeChan
     onPageSizeChange: (take: number) => void;
 }) {
     const columns = useMemo<DataTableColumnDef<Row>[]>(() => [
-        { id: "ticket", header: "Tiket", enableHiding: false, cell: ({ row }) => <TicketRowLink row={row.original} /> },
+        { id: "ticket", header: "Tiket", enableHiding: false, cell: ({ row }) => <TicketCell row={row.original} /> },
         { id: "requester", header: "Pemohon", cell: ({ row }) => <div className="whitespace-normal">
             {row.original.requester.name}
             <p className="text-xs text-muted-foreground">{departmentLabel(row.original)}</p>
@@ -102,7 +114,7 @@ export function WorklistRows({ data, tab, onAction, onPageChange, onPageSizeChan
                     {data.items.map((row) => (
                         <li key={row.number} className="space-y-2 p-3">
                             <div className="flex items-start justify-between gap-2">
-                                <TicketRowLink row={row} />
+                                <TicketCell row={row} />
                                 <RowActions row={row} onAction={onAction} />
                             </div>
                             <div className="flex flex-wrap items-center gap-2">
