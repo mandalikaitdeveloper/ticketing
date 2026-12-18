@@ -83,7 +83,7 @@ Notes:
 
 ## Execution Context
 
-- Execution mode: `PENDING`
+- Execution mode: `1` (Full execution; start bundle approved by the user 2026-12-18, design `14280f6` and plan `75013e3`)
 - Transport: `cli` (`ORCA_TERMINAL_HANDLE` unset)
 - Orchestrator: `claude:claude-opus-5-5` (this session)
 - Doc author: `claude:claude-opus-5-5` (ARC Mikael)
