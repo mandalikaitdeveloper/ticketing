@@ -36,9 +36,9 @@ describe("suggestTarget: the default hours and the working-time function", () =>
         const low = await suggestTarget(admin.sub, ticket.number, { priority: "low" }, now);
 
         expect(ResponseTicketTargetSuggestionSchema.safeParse(high).success).toBe(true);
-        expect(high).toEqual({ priority: "high", hours: 8, suggested_at: wib("2027-01-11T18:00:00") });
-        expect(medium).toEqual({ priority: "medium", hours: 24, suggested_at: wib("2027-01-12T10:00:00") });
-        expect(low).toEqual({ priority: "low", hours: 48, suggested_at: wib("2027-01-13T10:00:00") });
+        expect(high).toEqual({ priority: "high", hours: 8, start_at: now, suggested_at: wib("2027-01-11T18:00:00") });
+        expect(medium).toEqual({ priority: "medium", hours: 24, start_at: now, suggested_at: wib("2027-01-12T10:00:00") });
+        expect(low).toEqual({ priority: "low", hours: 48, start_at: now, suggested_at: wib("2027-01-13T10:00:00") });
     });
 
     test("AC21: a project ticket gives suggested_at null and still names the hours (BR8)", async () => {
@@ -46,7 +46,7 @@ describe("suggestTarget: the default hours and the working-time function", () =>
 
         const result = await suggestTarget(admin.sub, ticket.number, { priority: "medium" }, wib("2027-01-11T10:00:00"));
 
-        expect(result).toEqual({ priority: "medium", hours: 24, suggested_at: null });
+        expect(result).toEqual({ priority: "medium", hours: 24, start_at: wib("2027-01-11T10:00:00"), suggested_at: null });
     });
 
     test("ticket AC71: a procurement ticket gives suggested_at null and still names the hours (ticket BR40)", async () => {
@@ -54,7 +54,7 @@ describe("suggestTarget: the default hours and the working-time function", () =>
 
         const result = await suggestTarget(admin.sub, ticket.number, { priority: "high" }, wib("2027-01-11T10:00:00"));
 
-        expect(result).toEqual({ priority: "high", hours: 8, suggested_at: null });
+        expect(result).toEqual({ priority: "high", hours: 8, start_at: wib("2027-01-11T10:00:00"), suggested_at: null });
     });
 
     test("AC23: Friday 10.00 with medium and low both give Monday 10.00, and high gives Friday 18.00", async () => {
@@ -101,7 +101,7 @@ describe("suggestTarget: defaults, ticket, and session", () => {
         try {
             const result = await suggestTarget(admin.sub, ticket.number, { priority: "high" }, wib("2027-01-11T10:00:00"));
 
-            expect(result).toEqual({ priority: "high", hours: 6, suggested_at: wib("2027-01-11T16:00:00") });
+            expect(result).toEqual({ priority: "high", hours: 6, start_at: wib("2027-01-11T10:00:00"), suggested_at: wib("2027-01-11T16:00:00") });
             expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).target_at).toEqual(stored);
         } finally {
             await prisma.ticketTargetDefault.update({ where: { priority: "high" }, data: { resolution_hours: 8 } });
@@ -189,7 +189,7 @@ describe("suggestTarget: holidays (S8)", () => {
 
         const result = await suggestTarget(admin.sub, ticket.number, { priority: "low" }, wib("2026-12-23T10:00:00"));
 
-        expect(result).toEqual({ priority: "low", hours: 48, suggested_at: wib("2026-12-28T10:00:00") });
+        expect(result).toEqual({ priority: "low", hours: 48, start_at: wib("2026-12-23T10:00:00"), suggested_at: wib("2026-12-28T10:00:00") });
     });
 
     test("AC16: Friday 15 Jan 2027 20.00 with high and the holiday 18 Jan gives Tuesday 19 Jan 04.00", async () => {
@@ -251,7 +251,7 @@ describe("suggestTarget: holidays (S8)", () => {
         try {
             const result = await suggestTarget(admin.sub, ticket.number, { priority: "high" }, wib("2027-01-11T10:00:00"));
 
-            expect(result).toEqual({ priority: "high", hours: 8, suggested_at: null });
+            expect(result).toEqual({ priority: "high", hours: 8, start_at: wib("2027-01-11T10:00:00"), suggested_at: null });
             expect(warn).toHaveBeenCalledTimes(1);
         } finally {
             warn.mockRestore();

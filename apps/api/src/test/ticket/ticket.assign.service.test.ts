@@ -27,7 +27,7 @@ let category: Awaited<ReturnType<typeof seedCategory>>;
 const assignTicket = (sub: string, number: number, input: ParsedTicketAssignDTO, now: Date, session: SessionActor = ADMIN_SESSION) =>
     assignTicketAs(sub, number, input, session, now);
 const body = (overrides: Partial<ParsedTicketAssignDTO> = {}): ParsedTicketAssignDTO => ({
-    assignee_id: s1.person.id, priority: "high", target_at: TARGET, version: 1, ...overrides,
+    assignee_id: s1.person.id, priority: "high", target_at: TARGET, start_mode: "now", version: 1, ...overrides,
 });
 const stored = (number: number) => prisma.ticket.findUniqueOrThrow({ where: { number } });
 const history = (number: number) => prisma.ticketChange.findMany({ where: { ticket_number: number }, orderBy: { version: "asc" } });

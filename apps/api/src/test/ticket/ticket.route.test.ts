@@ -118,7 +118,7 @@ const FUTURE = "2099-01-01T03:00:00.000Z";
 const ADMIN_REQUESTS = (number: number): Request[] => [
     ["queue", "GET", "/assignments"],
     ["suggestion", "GET", `/${number}/target-suggestion?priority=high`],
-    ["assign", "POST", `/${number}/assign`, { assignee_id: assignable.person.id, priority: "high", target_at: FUTURE, version: 1 }],
+    ["assign", "POST", `/${number}/assign`, { assignee_id: assignable.person.id, priority: "high", target_at: FUTURE, start_mode: "now", version: 1 }],
     ["reassign", "POST", `/${number}/reassign`, { assignee_id: assignable.person.id, version: 1 }],
     ["reject", "POST", `/${number}/reject`, { reason: "Alasan", version: 1 }],
     ["change-type", "POST", `/${number}/change-type`, { type: "service", category_id: category.id, version: 1 }],
@@ -239,7 +239,7 @@ describe("the gate of the ticket endpoints", () => {
     });
 
     test("AB1: the role check runs before the ticket lookup: a Requester gets 403, not 404, for a missing number", async () => {
-        const res = await call("POST", "/999999999/assign", tokens.rina, { assignee_id: assignable.person.id, priority: "high", target_at: FUTURE, version: 1 });
+        const res = await call("POST", "/999999999/assign", tokens.rina, { assignee_id: assignable.person.id, priority: "high", target_at: FUTURE, start_mode: "now", version: 1 });
 
         expect(res.status).toBe(403);
     });
@@ -709,7 +709,7 @@ describe("POST /api/app/tickets/:number/cancel", () => {
 
 // ---- S5: the IT Admin endpoints (T18) ----
 
-const assignBody = (overrides: Record<string, unknown> = {}) => ({ assignee_id: assignable.person.id, priority: "high", target_at: FUTURE, version: 1, ...overrides });
+const assignBody = (overrides: Record<string, unknown> = {}) => ({ assignee_id: assignable.person.id, priority: "high", target_at: FUTURE, start_mode: "now", version: 1, ...overrides });
 const adminRows = (who: Who = "admin") => prisma.loggingActivity.findMany({ where: { email: emails(who), activity: "UPDATE" } });
 const stored = (number: number) => prisma.ticket.findUniqueOrThrow({ where: { number } });
 const history = (number: number) => prisma.ticketChange.findMany({ where: { ticket_number: number }, orderBy: { version: "asc" } });
@@ -845,7 +845,7 @@ describe("POST /api/app/tickets/:number/assign", () => {
 
         expect(res.status).toBe(422);
         const paths = await pathsOf(res);
-        expect([...paths].sort()).toEqual(["assignee_id", "priority", "target_at", "version"]);
+        expect([...paths].sort()).toEqual(["assignee_id", "priority", "start_mode", "target_at", "version"]);
     });
 
     test.each([

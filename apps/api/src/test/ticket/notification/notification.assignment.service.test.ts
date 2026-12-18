@@ -24,7 +24,7 @@ afterAll(async () => {
     await cleanupNotifications(PREFIX);
 });
 
-const assignBody = (assigneeId: string, version = 1) => ({ assignee_id: assigneeId, priority: "high" as const, target_at: TARGET, version });
+const assignBody = (assigneeId: string, version = 1) => ({ assignee_id: assigneeId, priority: "high" as const, target_at: TARGET, start_mode: "now" as const, version });
 const count = () => prisma.notification.count({ where: { ticket: { requester: { sub: { startsWith: PREFIX } } } } });
 
 describe("ticket_rejected (AC3, AC4)", () => {

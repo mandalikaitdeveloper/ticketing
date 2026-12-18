@@ -48,6 +48,7 @@ export const DETAIL_SELECT = {
     assignee: { select: { id: true, name: true } },
     priority: true,
     target_at: true,
+    planned_start_at: true,
     first_responded_at: true,
     resolved_at: true,
     close_allowed_at: true,
@@ -124,6 +125,7 @@ export function toTicketDetail(row: TicketDetailRow, grants: ReadonlySet<string>
         reject_reason: rejectReason(row),
         priority: row.priority,
         target_at: row.target_at,
+        planned_start_at: row.planned_start_at,
         target_mark: targetMark({ ...state, target_at: row.target_at, resolved_at: row.resolved_at }, now),
         first_responded_at: row.first_responded_at,
         resolved_at: row.resolved_at,
@@ -263,6 +265,7 @@ const QUEUE_SELECT = {
     type: true,
     priority: true,
     target_at: true,
+    planned_start_at: true,
     close_allowed_at: true,
     resolved_at: true,
     no_response_close_at: true,
@@ -322,6 +325,7 @@ export async function listAssignmentQueue(
         type: row.type,
         priority: row.priority,
         target_at: row.target_at,
+        planned_start_at: row.planned_start_at,
         target_mark: targetMark({ status: row.status, assigned: row.assignee !== null, target_at: row.target_at, resolved_at: row.resolved_at }, now),
         close_allowed_at: row.close_allowed_at,
         no_response_close_at: row.no_response_close_at,
@@ -420,9 +424,9 @@ export async function suggestTarget(
     // A data fault, not a client error: a plain Error reaches the unhandled path of errorHandler, which logs it and answers a generic 500 (E04).
     if (!defaults) throw new Error(`ticket_target_defaults row is missing for priority ${query.priority}`);
     const hours = defaults.resolution_hours;
-    if (MANUAL_TARGET_TYPES.has(ticket.type)) return { priority: query.priority, hours, suggested_at: null };
+    if (MANUAL_TARGET_TYPES.has(ticket.type)) return { priority: query.priority, hours, start_at: now, suggested_at: null };
     const isWorkingDay = workingDayPredicate(new Set(holidayRows.map((row) => toCalendarDate(row.date))));
-    return { priority: query.priority, hours, suggested_at: proposeWithHolidays(now, hours, isWorkingDay) };
+    return { priority: query.priority, hours, start_at: now, suggested_at: proposeWithHolidays(now, hours, isWorkingDay) };
 }
 
 /** The types whose target the IT Admin types by hand: no proposal (assignment BR8, ticket BR40). */
