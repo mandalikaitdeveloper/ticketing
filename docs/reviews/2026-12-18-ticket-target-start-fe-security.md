@@ -54,4 +54,8 @@ Status: PASS
 
 ## Scan
 
-Run after the commit of this file (L158). The output is added in the next commit.
+`bun run check:security -- --base a8e4f077fa088cfa50b22d4ce626d9034c146ada --head HEAD` (merge base of `dev`, run on `c4e36e4`, the commit that added this file; L158):
+
+```
+security-quality: PASS (46 changed files, 1 security scope(s))
+```
