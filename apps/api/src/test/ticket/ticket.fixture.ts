@@ -78,7 +78,7 @@ export const createBody = (categoryId: string, overrides: Partial<RequestTicketC
 
 type TicketOverrides = Partial<Pick<
     Ticket,
-    "number" | "title" | "description" | "type" | "status" | "version" | "updated_at" | "assignee_id" | "priority" | "target_at"
+    "number" | "title" | "description" | "type" | "status" | "version" | "updated_at" | "assignee_id" | "priority" | "target_at" | "planned_start_at"
     | "waiting_since" | "first_responded_at" | "resolved_at" | "close_allowed_at"
 >>;
 
@@ -102,13 +102,19 @@ function workValues(overrides: TicketOverrides): Pick<Ticket, "waiting_since" | 
  * A fixture that sets `assignee_id` gets a priority and a target by default. One or two values without an assignee throw here,
  * so a wrong fixture fails with a clear message and not with a constraint error.
  */
-function assignmentValues(overrides: TicketOverrides): Pick<TicketOverrides, "assignee_id" | "priority" | "target_at"> {
-    const { assignee_id, priority, target_at } = overrides;
+function assignmentValues(overrides: TicketOverrides): Pick<TicketOverrides, "assignee_id" | "priority" | "target_at" | "planned_start_at"> {
+    const { assignee_id, priority, target_at, planned_start_at } = overrides;
     if (assignee_id === undefined || assignee_id === null) {
-        if (priority != null || target_at != null) throw new Error("fixture: a priority or a target needs an assignee_id (tickets_assignment_complete)");
+        if (priority != null || target_at != null || planned_start_at != null) {
+            throw new Error("fixture: a priority, a target, or a planned start needs an assignee_id (tickets_assignment_complete, tickets_planned_start_assigned)");
+        }
         return {};
     }
-    return { assignee_id, priority: priority ?? "high", target_at: target_at ?? new Date(Date.now() + 86_400_000) };
+    return {
+        assignee_id, priority: priority ?? "high", target_at: target_at ?? new Date(Date.now() + 86_400_000),
+        // A planned start is null unless a test sets it: an older assignment has none (BR34).
+        ...(planned_start_at != null ? { planned_start_at } : {}),
+    };
 }
 
 /** A ticket row with its `created` history row, written straight through Prisma. Used to start a test from any status. */

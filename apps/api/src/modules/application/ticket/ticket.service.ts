@@ -661,6 +661,7 @@ const ADMIN_LOCK_SELECT = {
     type: true,
     priority: true,
     target_at: true,
+    planned_start_at: true,
     assignee: { select: { id: true, name: true } },
     category: { select: { id: true, name: true } },
 } satisfies Prisma.TicketSelect;
@@ -690,6 +691,47 @@ async function requireEligibleStaff(tx: Prisma.TransactionClient, id: string) {
 /** BR7: the target is later than the time of the request. `now` is read once by the caller (N7). */
 function requireTargetAfter(target: Date, now: Date): void {
     if (target.getTime() <= now.getTime()) throw fieldRefused("target_at", "Target harus lebih dari waktu sekarang.");
+}
+
+/** The start fields of a request after `validate(...)`. The shared schema pairs them (api.md → Start inputs). */
+type StartInput = { start_mode?: "now" | "scheduled" | undefined; planned_start_at?: Date | undefined };
+
+/**
+ * The planned start after the request (flow.md → Planned start and finish, steps 4b-1 and 4b-2, BR26, BR30). Without a mode the stored
+ * start stays. `now` stores the request time and always counts as a change. `scheduled` compares the instant with the stored one: an
+ * unchanged value, even a past one, passes. A changed value must be later than `now`. `now` is read once by the caller (N7).
+ */
+function resolveStart(input: StartInput, stored: Date | null, now: Date): { next: Date | null; changed: boolean } {
+    if (input.start_mode === undefined) return { next: stored, changed: false };
+    if (input.start_mode === "now") return { next: now, changed: true };
+    const scheduledAt = input.planned_start_at;
+    if (scheduledAt === undefined) throw fieldRefused("planned_start_at", "Waktu mulai wajib diisi");
+    const changed = scheduledAt.getTime() !== stored?.getTime();
+    if (changed && scheduledAt.getTime() <= now.getTime()) throw fieldRefused("planned_start_at", "Target mulai harus lebih dari waktu sekarang.");
+    return { next: scheduledAt, changed };
+}
+
+/**
+ * Step 4b-4 and the CHECK `tickets_planned_start_order` (ADR 0024 decision 4, Q10): while the status is `new` and a start exists, the
+ * finish is later than the start. After work begins the rule ends, so a finish may precede the planned start.
+ */
+function requireFinishAfterStart(status: LockedTicket["status"], start: Date | null, finish: Date | null): void {
+    if (status === "new" && start !== null && finish !== null && finish.getTime() <= start.getTime()) {
+        throw fieldRefused("target_at", "Target selesai harus setelah target mulai.");
+    }
+}
+
+/**
+ * The schedule fields of a reassign or a change of priority (steps 4b-1 to 4b-4). A value equal to the stored one is no change.
+ * The order check runs when the start or the finish changed, also when only the start moved (AC88).
+ */
+function resolveSchedule(current: LockedTicket, input: StartInput & { target_at?: Date | undefined }, now: Date) {
+    const start = resolveStart(input, current.planned_start_at, now);
+    const nextTarget = input.target_at;
+    const targetChanged = nextTarget !== undefined && nextTarget.getTime() !== current.target_at?.getTime();
+    if (nextTarget !== undefined && targetChanged) requireTargetAfter(nextTarget, now);
+    if (start.changed || targetChanged) requireFinishAfterStart(current.status, start.next, nextTarget ?? current.target_at);
+    return { start: start.next, startChanged: start.changed, target: nextTarget, targetChanged };
 }
 
 /**
@@ -734,18 +776,24 @@ export async function assignTicket(
         if (current.version !== body.version) throw staleVersion();
         transition("assign", stateOf(current));
         const staff = await requireEligibleStaff(tx, body.assignee_id);
+        // 4b-1 and 4b-2: `now` stores the request time, `scheduled` must be later than `now`. The ticket is `new`, so 4b-4 always applies.
+        const start = resolveStart(body, null, now);
         requireTargetAfter(body.target_at, now);
+        requireFinishAfterStart("new", start.next, body.target_at);
 
         const updated = await tx.ticket.update({
             where: { number },
-            data: { assignee_id: staff.id, priority: body.priority, target_at: body.target_at, version: { increment: 1 } },
+            data: { assignee_id: staff.id, priority: body.priority, target_at: body.target_at, planned_start_at: start.next, version: { increment: 1 } },
             select: DETAIL_SELECT,
         });
         await tx.ticketChange.create({
             data: {
                 created_at: now, ticket_number: number, type: "assigned", version: updated.version, actor_id: person.id,
-                before: { assignee: null, priority: null, target_at: null },
-                after: { assignee: { id: staff.id, name: staff.name }, priority: body.priority, target_at: body.target_at.toISOString() },
+                before: { assignee: null, priority: null, target_at: null, planned_start_at: null },
+                after: {
+                    assignee: { id: staff.id, name: staff.name }, priority: body.priority, target_at: body.target_at.toISOString(),
+                    planned_start_at: start.next?.toISOString() ?? null,
+                },
             },
         });
         await notifyTicketEvent(tx, {
@@ -778,25 +826,28 @@ export async function reassignTicket(
         transition("reassign", state);
         if (body.priority !== undefined) transition("change_priority", state);
         if (body.target_at !== undefined) transition("change_target", state);
+        // ADR 0024 decision 3: a request with a start is checked as `change_start`, so work that began gives 409 before any field rule (AC87).
+        if (body.start_mode !== undefined) transition("change_start", state);
 
         const staff = await requireEligibleStaff(tx, body.assignee_id);
         if (staff.id === current.assignee?.id) throw fieldRefused("assignee_id", "Staf IT sama dengan penanggung jawab saat ini");
-        const nextTarget = body.target_at;
-        const targetChanged = nextTarget !== undefined && nextTarget.getTime() !== current.target_at?.getTime();
-        if (nextTarget !== undefined && targetChanged) requireTargetAfter(nextTarget, now);
+        const schedule = resolveSchedule(current, body, now);
+        const nextTarget = schedule.target;
         const priorityChanged = body.priority !== undefined && body.priority !== current.priority;
 
         const before: Record<string, Prisma.InputJsonValue | null> = { assignee: current.assignee ? { id: current.assignee.id, name: current.assignee.name } : null };
         const after: Record<string, Prisma.InputJsonValue | null> = { assignee: { id: staff.id, name: staff.name } };
         if (priorityChanged) { before["priority"] = current.priority; after["priority"] = body.priority ?? null; }
-        if (targetChanged) { before["target_at"] = current.target_at?.toISOString() ?? null; after["target_at"] = nextTarget.toISOString(); }
+        if (schedule.targetChanged && nextTarget !== undefined) { before["target_at"] = current.target_at?.toISOString() ?? null; after["target_at"] = nextTarget.toISOString(); }
+        if (schedule.startChanged) { before["planned_start_at"] = current.planned_start_at?.toISOString() ?? null; after["planned_start_at"] = schedule.start?.toISOString() ?? null; }
 
         const updated = await tx.ticket.update({
             where: { number },
             data: {
                 assignee_id: staff.id,
                 ...(priorityChanged && body.priority !== undefined ? { priority: body.priority, ...(await waitSchedulePatch(tx, current, body.priority, now, holidays)) } : {}),
-                ...(targetChanged ? { target_at: nextTarget } : {}),
+                ...(schedule.targetChanged ? { target_at: nextTarget } : {}),
+                ...(schedule.startChanged ? { planned_start_at: schedule.start } : {}),
                 version: { increment: 1 },
             },
             select: DETAIL_SELECT,
@@ -920,24 +971,26 @@ export async function changeTicketPriority(
         const state = stateOf(current);
         if (body.priority !== undefined) transition("change_priority", state);
         if (body.target_at !== undefined) transition("change_target", state);
+        if (body.start_mode !== undefined) transition("change_start", state);
 
         const nextPriority = body.priority;
-        const nextTarget = body.target_at;
+        const schedule = resolveSchedule(current, body, now);
+        const nextTarget = schedule.target;
         const priorityChanged = nextPriority !== undefined && nextPriority !== current.priority;
-        const targetChanged = nextTarget !== undefined && nextTarget.getTime() !== current.target_at?.getTime();
-        if (nextTarget !== undefined && targetChanged) requireTargetAfter(nextTarget, now);
-        if (!priorityChanged && !targetChanged) return unchangedDetail(tx, number, session, person.id);
+        if (!priorityChanged && !schedule.targetChanged && !schedule.startChanged) return unchangedDetail(tx, number, session, person.id);
 
         const before: Record<string, Prisma.InputJsonValue | null> = {};
         const after: Record<string, Prisma.InputJsonValue | null> = {};
         if (priorityChanged) { before["priority"] = current.priority; after["priority"] = nextPriority; }
-        if (targetChanged) { before["target_at"] = current.target_at?.toISOString() ?? null; after["target_at"] = nextTarget.toISOString(); }
+        if (schedule.targetChanged && nextTarget !== undefined) { before["target_at"] = current.target_at?.toISOString() ?? null; after["target_at"] = nextTarget.toISOString(); }
+        if (schedule.startChanged) { before["planned_start_at"] = current.planned_start_at?.toISOString() ?? null; after["planned_start_at"] = schedule.start?.toISOString() ?? null; }
 
         const updated = await tx.ticket.update({
             where: { number },
             data: {
                 ...(priorityChanged && nextPriority !== undefined ? { priority: nextPriority, ...(await waitSchedulePatch(tx, current, nextPriority, now, holidays)) } : {}),
-                ...(targetChanged ? { target_at: nextTarget } : {}),
+                ...(schedule.targetChanged ? { target_at: nextTarget } : {}),
+                ...(schedule.startChanged ? { planned_start_at: schedule.start } : {}),
                 version: { increment: 1 },
             },
             select: DETAIL_SELECT,

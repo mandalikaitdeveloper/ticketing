@@ -9,7 +9,7 @@ import { addWorkingDays, type WorkingDayPredicate } from "../../../lib/working-t
 /**
  * The status validator of the ticket (ADR 0013 decision 1, ADR 0015 decisions 6 to 8, flow.md → Validator).
  * One table. The key is the pair `(status, assigned)`: `assigned` is true when `assignee_id` is not null.
- * The S2 rows (create, edit, cancel), the S3 rows (reply, remove), the S5 rows, and the S6 rows (start, request_info, resolve,
+ * The S2 rows (create, edit, cancel), the S3 rows (reply, remove), the S5 rows (and change_start, ADR 0024), and the S6 rows (start, request_info, resolve,
  * reopen, close) are here. The row order is the order of `allowed_actions`. Pure: no Prisma, no class. The web never copies this
  * table; it reads `allowed_actions` from the detail.
  *
@@ -17,7 +17,7 @@ import { addWorkingDays, type WorkingDayPredicate } from "../../../lib/working-t
  */
 export type TransitionAction =
     | "create" | "edit" | "cancel" | "reply" | "remove"
-    | "assign" | "reject" | "reassign" | "change_type" | "change_priority" | "change_target"
+    | "assign" | "reject" | "reassign" | "change_type" | "change_priority" | "change_target" | "change_start"
     | "start" | "request_info" | "resolve" | "reopen" | "close" | "close_without_response";
 
 /** The S6 actions and the S10 close without a response. A call that names one of them must pass the grants of the caller. */
@@ -66,6 +66,9 @@ const TRANSITIONS: readonly TransitionRow[] = [
     { action: "change_type", from: ["new"], assignment: "none", to: null, grants: [all(K.ticketReclassify)] },
     { action: "change_priority", from: LIVE, assignment: "assigned", to: null, grants: [all(K.ticketAssign)] },
     { action: "change_target", from: ["new", "in_progress"], assignment: "assigned", to: null, grants: [all(K.ticketAssign)] },
+    // ADR 0024 decision 3: the planned start changes only while work has not begun. No transition returns to `new`, so a reopen
+    // never unlocks it, and a reject (a `rejected` status) locks it too. A request with a start is checked as this action (BR30).
+    { action: "change_start", from: ["new"], assignment: "assigned", to: null, grants: [all(K.ticketAssign)] },
     { action: "start", from: ["new"], assignment: "assigned", to: "in_progress", grants: [assigned(K.ticketWork)] },
     { action: "request_info", from: ["in_progress"], assignment: "assigned", to: "waiting_requester", grants: [assigned(K.ticketWork)] },
     { action: "resolve", from: ["in_progress"], assignment: "assigned", to: "resolved", grants: [assigned(K.ticketWork)] },

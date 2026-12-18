@@ -3,8 +3,9 @@ import { TICKET_STATUS } from "@ticketing/shared/enums";
 import prisma from "../../config/prisma.js";
 import { ResponseTicketSchema, type ParsedTicketChangePriorityDTO } from "../../modules/application/ticket/ticket.schema.js";
 import { changeTicketPriority as changeTicketPriorityAs } from "../../modules/application/ticket/ticket.service.js";
+import { startTicket } from "../../modules/application/ticket/work/work.service.js";
 import {
-    ADMIN_SESSION, cleanupTickets, createPerson, insertTicket, raceOnHeldLock, seedCategory, staffKeys, withFailingChangeInsert, type TestPerson,
+    ADMIN_SESSION, STAFF_SESSION, cleanupTickets, createPerson, insertTicket, raceOnHeldLock, seedCategory, staffKeys, withFailingChangeInsert, type TestPerson,
 } from "./ticket.fixture.js";
 
 // Fixture prefix `trp-`: cleanup deletes only these rows. `NOW` is Monday 11 Jan 2027, 10.00 in Asia/Jakarta (N7: a fixed clock).
@@ -182,6 +183,147 @@ describe("changeTicketPriority: integrity", () => {
         const results = await raceOnHeldLock(ticket.number, 2, () => [
             changeTicketPriority(admin.sub, ticket.number, body({ priority: "low" }), NOW),
             changeTicketPriority(admin.sub, ticket.number, body({ priority: "medium" }), NOW),
+        ]);
+
+        expect(results.filter((item) => item.status === "fulfilled")).toHaveLength(1);
+        expect(results.filter((item) => item.status === "rejected")).toMatchObject([{ reason: { statusCode: 409, code: "STALE_VERSION" } }]);
+        expect((await history(ticket.number)).filter((row) => row.type === "reprioritized")).toHaveLength(1);
+    });
+});
+
+// ---- Planned start and finish (ADR 0024, BR26, BR30, BR32, AC86, AC87, AB20) ----
+const WIB = (iso: string): Date => new Date(`${iso}+07:00`);
+const refusedOn = (field: string) => ({ statusCode: 422, details: [expect.objectContaining({ path: [field] })] });
+/** The fixtures below hold the planned start Tuesday 12 Jan 2027, 13.00 WIB, and the finish Wednesday 13 Jan, 15.00 WIB. */
+const START = WIB("2027-01-12T13:00:00");
+const FINISH = WIB("2027-01-13T15:00:00");
+const scheduled = (overrides: Parameters<typeof insertTicket>[2] = {}) => assigned({ planned_start_at: START, target_at: FINISH, ...overrides });
+
+describe("changeTicketPriority: the planned start", () => {
+    test("a start alone is a reprioritized row with the start keys only; the priority and the finish stay", async () => {
+        const ticket = await scheduled();
+        const next = WIB("2027-01-12T15:00:00");
+
+        const { ticket: result, changed } = await changeTicketPriority(admin.sub, ticket.number, { start_mode: "scheduled", planned_start_at: next, version: 2 }, NOW);
+
+        expect(changed).toBe(true);
+        expect(result).toMatchObject({ priority: "high", version: 3 });
+        expect(result.planned_start_at).toEqual(next);
+        expect(result.target_at).toEqual(FINISH);
+        const row = (await history(ticket.number)).at(-1)!;
+        expect(row).toMatchObject({ type: "reprioritized", version: 3 });
+        expect(row.before).toEqual({ planned_start_at: START.toISOString() });
+        expect(row.after).toEqual({ planned_start_at: next.toISOString() });
+    });
+
+    test("a priority alone keeps the start and records no start key", async () => {
+        const ticket = await scheduled();
+
+        const { ticket: result } = await changeTicketPriority(admin.sub, ticket.number, body(), NOW);
+
+        expect(result.planned_start_at).toEqual(START);
+        const row = (await history(ticket.number)).at(-1)!;
+        expect(row.before).toEqual({ priority: "high" });
+        expect(row.after).toEqual({ priority: "low" });
+    });
+
+    test("BR26: start_mode now stores the request time and counts as a change even on an unchanged priority", async () => {
+        const ticket = await scheduled();
+
+        const { ticket: result, changed } = await changeTicketPriority(admin.sub, ticket.number, { priority: "high", start_mode: "now", version: 2 }, NOW);
+
+        expect(changed).toBe(true);
+        expect(result.planned_start_at).toEqual(NOW);
+        const row = (await history(ticket.number)).at(-1)!;
+        expect(row.before).toEqual({ planned_start_at: START.toISOString() });
+        expect(row.after).toEqual({ planned_start_at: NOW.toISOString() });
+    });
+
+    test("BR30: the stored start sent again changes nothing: 200, the version stays, no history row", async () => {
+        const ticket = await scheduled();
+
+        const { changed, ticket: result } = await changeTicketPriority(admin.sub, ticket.number, { start_mode: "scheduled", planned_start_at: START, version: 2 }, NOW);
+
+        expect(changed).toBe(false);
+        expect(result.version).toBe(2);
+        expect(await history(ticket.number)).toHaveLength(1);
+    });
+
+    test("AC87, BR30: a start on an in_progress ticket gives 409 and changes nothing", async () => {
+        const ticket = await scheduled({ status: "in_progress", version: 3 });
+
+        const error = await failure(changeTicketPriority(admin.sub, ticket.number, { start_mode: "scheduled", planned_start_at: WIB("2027-01-12T15:00:00"), version: 3 }, NOW));
+
+        expect(error).toMatchObject({ statusCode: 409, code: "INVALID_STATUS_TRANSITION" });
+        expect(await stored(ticket.number)).toMatchObject({ version: 3, planned_start_at: START });
+        expect(await history(ticket.number)).toHaveLength(1);
+    });
+
+    test("AC87: a priority change alone still works on an in_progress ticket and keeps the planned start", async () => {
+        const ticket = await scheduled({ status: "in_progress", version: 3 });
+
+        const { ticket: result } = await changeTicketPriority(admin.sub, ticket.number, body({ version: 3 }), NOW);
+
+        expect(result).toMatchObject({ status: "in_progress", priority: "low", version: 4 });
+        expect(result.planned_start_at).toEqual(START);
+    });
+
+    test("BR30, AC80: a new past start gives 422 on planned_start_at", async () => {
+        const ticket = await scheduled();
+
+        const error = await failure(changeTicketPriority(admin.sub, ticket.number, { start_mode: "scheduled", planned_start_at: WIB("2027-01-11T09:59:00"), version: 2 }, NOW));
+
+        expect(error).toMatchObject(refusedOn("planned_start_at"));
+        expect(await stored(ticket.number)).toMatchObject({ version: 2, planned_start_at: START });
+    });
+
+    test("AC88: a start that moves after the stored finish gives 422 on target_at while the status is new", async () => {
+        const ticket = await scheduled();
+
+        const error = await failure(changeTicketPriority(admin.sub, ticket.number, { start_mode: "scheduled", planned_start_at: WIB("2027-01-14T09:00:00"), version: 2 }, NOW));
+
+        expect(error).toMatchObject(refusedOn("target_at"));
+        expect(await stored(ticket.number)).toMatchObject({ version: 2, planned_start_at: START, target_at: FINISH });
+    });
+
+    test("start_mode now on a new ticket whose finish is already past gives 422 on target_at (finish after start)", async () => {
+        const ticket = await scheduled({ planned_start_at: null, target_at: WIB("2027-01-11T09:00:00") });
+
+        const error = await failure(changeTicketPriority(admin.sub, ticket.number, { start_mode: "now", version: 2 }, NOW));
+
+        expect(error).toMatchObject(refusedOn("target_at"));
+    });
+
+    test("Q10: a finish before the planned start passes on in_progress and gives 422 on new", async () => {
+        const started = await scheduled({ status: "in_progress", version: 3 });
+        const fresh = await scheduled();
+        const earlyFinish = WIB("2027-01-11T18:00:00");
+
+        const { ticket: result } = await changeTicketPriority(admin.sub, started.number, { target_at: earlyFinish, version: 3 }, NOW);
+        const error = await failure(changeTicketPriority(admin.sub, fresh.number, { target_at: earlyFinish, version: 2 }, NOW));
+
+        expect(result.target_at).toEqual(earlyFinish);
+        expect(error).toMatchObject(refusedOn("target_at"));
+    });
+
+    test("AB20: a form that kept version 2 sends a start after the staff member started work: 409 STALE_VERSION, and the start, staff, and history stay", async () => {
+        const ticket = await scheduled();
+        await startTicket(staff.sub, ticket.number, { version: 2 }, STAFF_SESSION, NOW);
+        const before = await history(ticket.number);
+
+        const error = await failure(changeTicketPriority(admin.sub, ticket.number, { start_mode: "scheduled", planned_start_at: WIB("2027-01-12T15:00:00"), version: 2 }, NOW));
+
+        expect(error).toMatchObject({ statusCode: 409, code: "STALE_VERSION" });
+        expect(await stored(ticket.number)).toMatchObject({ status: "in_progress", assignee_id: staff.person.id, planned_start_at: START });
+        expect(await history(ticket.number)).toHaveLength(before.length);
+    });
+
+    test("AC92: two admins save different starts on one version at a held lock: one wins, one STALE_VERSION, one reprioritized row", async () => {
+        const ticket = await scheduled();
+
+        const results = await raceOnHeldLock(ticket.number, 2, () => [
+            changeTicketPriority(admin.sub, ticket.number, { start_mode: "scheduled", planned_start_at: WIB("2027-01-12T14:00:00"), version: 2 }, NOW),
+            changeTicketPriority(admin.sub, ticket.number, { start_mode: "scheduled", planned_start_at: WIB("2027-01-12T15:00:00"), version: 2 }, NOW),
         ]);
 
         expect(results.filter((item) => item.status === "fulfilled")).toHaveLength(1);

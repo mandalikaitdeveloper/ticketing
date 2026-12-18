@@ -110,6 +110,15 @@ describe("transition: the S5 rows (flow.md → Validator)", () => {
         expect(statusesAllowing("change_target", false)).toEqual([]);
     });
 
+    test("AC87, BR30: change_start is allowed only from new with an assignee, so work, a wait, a resolve, and a reject lock it", () => {
+        expect(statusesAllowing("change_start", true)).toEqual(["new"]);
+        expect(statusesAllowing("change_start", false)).toEqual([]);
+        for (const status of ["in_progress", "waiting_requester", "resolved", "closed", "rejected", "cancelled"] as const) {
+            expect(() => transition("change_start", state(status, true))).toThrow(REFUSED);
+        }
+        expect(transition("change_start", state("new", true))).toBe("new");
+    });
+
     test("every action keeps the status, except cancel and reject", () => {
         expect(transition("change_priority", state("waiting_requester", true))).toBe("waiting_requester");
         expect(transition("change_target", state("in_progress", true))).toBe("in_progress");
@@ -212,8 +221,18 @@ describe("allowedActions", () => {
         expect(allowedActions(state("new", false), ADMIN)).toEqual(["reply", "assign", "reject", "change_type"]);
     });
 
-    test("the IT Admin gets reply, reject, reassign, change_priority, and change_target for a new assigned ticket", () => {
-        expect(allowedActions(state("new", true), ADMIN)).toEqual(["reply", "reject", "reassign", "change_priority", "change_target"]);
+    test("the IT Admin gets reply, reject, reassign, change_priority, change_target, and change_start for a new assigned ticket", () => {
+        expect(allowedActions(state("new", true), ADMIN)).toEqual(["reply", "reject", "reassign", "change_priority", "change_target", "change_start"]);
+    });
+
+    test("the IT Admin gets no change_start after work begins (AC87)", () => {
+        expect(allowedActions(state("in_progress", true), ADMIN)).not.toContain("change_start");
+        expect(allowedActions(state("waiting_requester", true), ADMIN)).not.toContain("change_start");
+    });
+
+    test("a Requester and a worker never get change_start (AB19)", () => {
+        expect(allowedActions(state("new", true), REQUESTER)).not.toContain("change_start");
+        expect(allowedActions(state("new", true), WORKER)).not.toContain("change_start");
     });
 
     test("the IT Admin gets no change_target in waiting_requester (AC41)", () => {
@@ -345,7 +364,7 @@ describe("allowedActions: the kinds of the viewer (S6)", () => {
     });
 
     test("an IT Admin who is the worker gets the union of both rows, once each, in table order", () => {
-        expect(allowedActions(state("new", true), BOTH)).toEqual(["reply", "reject", "reassign", "change_priority", "change_target", "start"]);
+        expect(allowedActions(state("new", true), BOTH)).toEqual(["reply", "reject", "reassign", "change_priority", "change_target", "change_start", "start"]);
         expect(allowedActions(state("in_progress", true), BOTH)).toEqual(["reply", "reassign", "change_priority", "change_target", "request_info", "resolve"]);
         expect(allowedActions(state("resolved", true), BOTH)).toEqual(["close"]);
     });

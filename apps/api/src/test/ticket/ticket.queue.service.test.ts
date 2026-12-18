@@ -170,8 +170,29 @@ describe("listAssignmentQueue: the row", () => {
         });
         expect(assigned).toMatchObject({
             requester: { name: "Rina" }, assignee: { id: staffA.person.id, name: "Staff A" }, priority: "medium", version: 3,
-            allowed_actions: ["reply", "reject", "reassign", "change_priority", "change_target"],
+            allowed_actions: ["reply", "reject", "reassign", "change_priority", "change_target", "change_start"],
         });
+    });
+
+    test("the row returns planned_start_at: null for an older assignment and the stored instant for a scheduled one (BR34)", async () => {
+        const start = new Date("2027-01-12T06:00:00.000Z");
+        await insertTicket(rina, category, { number: BASE_NUMBER + 230, title: "Older", assignee_id: staffA.person.id, target_at: new Date("2027-01-13T06:00:00.000Z") });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 231, title: "Scheduled", assignee_id: staffA.person.id, planned_start_at: start, target_at: new Date("2027-01-13T06:00:00.000Z") });
+
+        const items = (await listAssignmentQueue(admin.sub, query({ view: "assigned" }))).items;
+
+        expect(items.find((item) => item.title === "Older")?.planned_start_at).toBeNull();
+        expect(items.find((item) => item.title === "Scheduled")?.planned_start_at).toEqual(start);
+    });
+
+    test("change_start is listed for a new ticket with an assignee and not after work begins (AC87)", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 232, title: "Not started", assignee_id: staffA.person.id });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 233, title: "Started", status: "in_progress", assignee_id: staffA.person.id });
+
+        const items = (await listAssignmentQueue(admin.sub, query({ view: "assigned" }))).items;
+
+        expect(items.find((item) => item.title === "Not started")?.allowed_actions).toContain("change_start");
+        expect(items.find((item) => item.title === "Started")?.allowed_actions).not.toContain("change_start");
     });
 
     test("the row never names a requester id, a description, or an idempotency key (H04)", async () => {
