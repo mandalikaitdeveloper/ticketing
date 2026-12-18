@@ -32,4 +32,4 @@ missing `docs/team.md` item 6 and the folded index row.
 
 Second case (2026-12-18, `feature/ticket-target-start`): one shell call ran a failing fix script, the commit, and the review launch. The commit held only a review record, and PLAN review r3 reviewed an empty delta (`docs/reviews/2026-12-18-ticket-target-start-plan-r3.md`).
 
-Third case (2026-12-18, `feature/ticket-multi-assignee`): the same chained call stopped after the first file of six; DESIGN review r3 checked one fix only (`docs/reviews/2026-12-18-ticket-multi-assignee-design-r3.md`). The orchestrator now edits, checks `git diff --stat`, commits, checks `git show --stat`, and only then launches the reviewer, each in its own call.
+Third case (2026-12-18, `feature/ticket-multi-assignee`): the same chained call stopped after the first file of six. DESIGN review r3 checked one fix only (`docs/reviews/2026-12-18-ticket-multi-assignee-design-r3.md`). Now each step runs in its own call: edit, `git diff --stat`, commit, `git show --stat`, then the review launch.
