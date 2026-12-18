@@ -47,7 +47,7 @@ const filterForbidden = () => new ForbiddenError("Penyaring ini tidak tersedia u
 /** True when the keys give a read scope on assigned or all tickets: the staff view of the calendar (README BR14). */
 const readsWork = (keys: readonly string[]): boolean => {
     const read = ticketScope(keys).read;
-    return read.all || read.assigned;
+    return read.all || read.team;
 };
 
 /**
@@ -107,7 +107,11 @@ export function candidateQuery(input: CandidateInput): Prisma.Sql {
     // The work follows the tickets resolved since `from` plus the open ones: about 10 to 12 ms at 10 000 tickets (N7), and a new index is a
     // migration through `ARC` when the plan passes the threshold (data.md → Data rules).
     const filters: Prisma.Sql[] = [Prisma.sql`(${Prisma.join(shown, " OR ")})`];
-    if (input.staff_id !== undefined) filters.push(Prisma.sql`t.assignee_id = ${input.staff_id}`);
+    // AC103: the staff filter matches the PIC or a helper (ADR 0025 decision 8). The bar owner stays the PIC.
+    if (input.staff_id !== undefined) {
+        filters.push(Prisma.sql`(t.assignee_id = ${input.staff_id}
+            OR EXISTS (SELECT 1 FROM ticket_helpers h WHERE h.ticket_number = t.number AND h.person_id = ${input.staff_id}))`);
+    }
     if (input.type !== undefined) filters.push(Prisma.sql`t.type = ${input.type}::"TicketType"`);
     if (input.requester_id !== undefined) filters.push(Prisma.sql`t.requester_id = ${input.requester_id}`);
     const todayReaches = input.today_reaches_window ? Prisma.sql`TRUE` : Prisma.sql`FALSE`;
@@ -139,14 +143,35 @@ export function candidateQuery(input: CandidateInput): Prisma.Sql {
         LIMIT ${CALENDAR_ENTRIES_MAX + 1}`;
 }
 
-function toEntry(row: CandidateRow, bar: NonNullable<ReturnType<typeof calendarBar>>, keys: readonly string[], viewerId: string): ResponseCalendarEntryDTO {
-    const ticket = { requester_id: row.requester_id, assignee_id: row.assignee_id };
+type HelperPerson = { id: string; name: string };
+
+/**
+ * The helpers of the entries of one window, by ticket number, sorted by name: one statement that joins `persons` (D09, L132: the numbers
+ * go in as one array parameter). The same read as the queue of the ticket module, kept here because no feature imports another feature's service.
+ */
+async function helpersOfTickets(numbers: readonly number[]): Promise<Map<number, HelperPerson[]>> {
+    const byTicket = new Map<number, HelperPerson[]>();
+    if (numbers.length === 0) return byTicket;
+    const rows = await prisma.$queryRaw<{ ticket_number: number; id: string; name: string }[]>`
+        SELECT h.ticket_number, p.id, p.name
+        FROM ticket_helpers h JOIN persons p ON p.id = h.person_id
+        WHERE h.ticket_number = ANY(${[...numbers]}::int[])
+        ORDER BY p.name ASC, p.id ASC`;
+    for (const row of rows) byTicket.set(row.ticket_number, [...(byTicket.get(row.ticket_number) ?? []), { id: row.id, name: row.name }]);
+    return byTicket;
+}
+
+function toEntry(
+    row: CandidateRow, bar: NonNullable<ReturnType<typeof calendarBar>>, keys: readonly string[], viewerId: string, helpers: readonly HelperPerson[],
+): ResponseCalendarEntryDTO {
+    const ticket = { requester_id: row.requester_id, assignee_id: row.assignee_id, helper_ids: helpers.map((helper) => helper.id) };
     // The Requester of the ticket and a viewer with `ticket:read-assigned` or `ticket:read-all` get the extended fields. Every other viewer gets null (BR9, ADR 0019 decision 2).
     const extended = readsWork(keys) || row.requester_id === viewerId;
     return {
         title: row.title,
         department: row.department_slug === null ? null : { slug: row.department_slug, display_name: row.department_display_name },
         assignee: { id: row.assignee_id, name: row.assignee_name },
+        helpers: [...helpers],
         label: bar.label,
         start_date: bar.start_date,
         end_date: bar.end_date,
@@ -157,7 +182,7 @@ function toEntry(row: CandidateRow, bar: NonNullable<ReturnType<typeof calendarB
 
 /**
  * The bars and the holidays of one window for one viewer (api.md → entries). `now` is an argument (N6). Order of checks: the person row,
- * the filters of the role, the candidate read with its cap, then the holidays. Three reads in all, none per ticket (D09).
+ * the filters of the role, the candidate read with its cap, then the holidays and the helpers. Four reads in all, none per ticket (D09).
  */
 export async function listEntries(
     sub: string,
@@ -190,17 +215,23 @@ export async function listEntries(
         );
     }
 
-    const holidayRows = await prisma.holiday.findMany({
-        where: { date: { gte: fromCalendarDate(query.from), lte: fromCalendarDate(query.to) } },
-        orderBy: { date: "asc" },
-        select: { date: true, name: true },
-    });
-
-    const entries: ResponseCalendarEntryDTO[] = [];
+    const visible: Array<{ row: CandidateRow; bar: NonNullable<ReturnType<typeof calendarBar>> }> = [];
     for (const row of rows) {
         const bar = calendarBar({ ...row, assigned: true }, now);
-        if (bar !== null && barTouchesWindow(bar, query.from, query.to)) entries.push(toEntry(row, bar, keys, person.id));
+        if (bar !== null && barTouchesWindow(bar, query.from, query.to)) visible.push({ row, bar });
     }
+
+    // Two reads that need nothing from each other: the holidays of the window and the helpers of the entries (D09, one batched read each).
+    const [holidayRows, helpers] = await Promise.all([
+        prisma.holiday.findMany({
+            where: { date: { gte: fromCalendarDate(query.from), lte: fromCalendarDate(query.to) } },
+            orderBy: { date: "asc" },
+            select: { date: true, name: true },
+        }),
+        helpersOfTickets(visible.map(({ row }) => row.number)),
+    ]);
+
+    const entries = visible.map(({ row, bar }) => toEntry(row, bar, keys, person.id, helpers.get(row.number) ?? []));
     return { entries, holidays: holidayRows.map((row) => ({ date: toCalendarDate(row.date), name: row.name })) };
 }
 

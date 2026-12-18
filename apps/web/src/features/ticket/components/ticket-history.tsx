@@ -5,12 +5,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { isAuthError, outOfRangePage } from "@/lib/list-page";
 import { ParseDate, ParseDateSeconds } from "@/lib/utils";
-import { TICKET_CHANGE_LABELS, TICKET_PRIORITY_LABELS, TICKET_STATUS_LABELS, TICKET_TYPE_LABELS } from "../ticket.labels";
+import { helperNames, TICKET_CHANGE_LABELS, TICKET_PRIORITY_LABELS, TICKET_STATUS_LABELS, TICKET_TYPE_LABELS } from "../ticket.labels";
 import { useTicketChanges } from "../use.ticket";
 
 const pageSize = 20;
 const fields = {
     title: "Judul", description: "Deskripsi", type: "Jenis", category: "Kategori", assignee: "Staf IT",
+    // The one row label with a colon: ui.md → Riwayat writes "Pendamping: Andi, Citra → Andi, Dewi" (AC105).
+    helpers: "Pendamping:",
     // The start sits before the finish. "Mulai diproses" (the actual start) is its own row type and shows no field.
     priority: "Prioritas", planned_start_at: "Target Mulai", target_at: "Target Selesai", status: "Status", reason: "Alasan",
 } as const;
@@ -20,7 +22,14 @@ const displayedChanges = new Set([
     "edited", "assigned", "reassigned", "rejected", "reclassified", "reprioritized", "answered", "priority_dropped", "closed_no_response",
 ]);
 
+/** The names of a helper list of a history row. A missing or malformed list reads as empty. */
+function helperList(value: unknown): { name: string }[] {
+    if (!Array.isArray(value)) return [];
+    return value.flatMap((item) => (typeof item === "object" && item && "name" in item && typeof item.name === "string" ? [{ name: item.name }] : []));
+}
+
 function valueLabel(field: keyof typeof fields, value: unknown): string {
+    if (field === "helpers") return helperNames(helperList(value));
     if ((field === "category" || field === "assignee") && typeof value === "object" && value && "name" in value && typeof value.name === "string") {
         return value.name;
     }

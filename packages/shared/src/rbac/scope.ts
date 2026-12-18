@@ -8,14 +8,18 @@ export function effectiveKeys(input: { is_system: boolean; keys: readonly string
   return [...new Set([...input.keys, ...bypass])];
 }
 
-/** Rows a family of keys covers: every row, or the rows where the person is the Requester or the assignee. */
-export type TicketRowScope = { all: boolean; own: boolean; assigned: boolean };
+/**
+ * Rows a family of keys covers: every row, the rows of the Requester (`own`), the rows where the person is the PIC or a helper (`team`),
+ * or the rows where the person is the PIC only (`assigned`). Read and reply set `team`; close sets `assigned` (ADR 0025).
+ */
+export type TicketRowScope = { all: boolean; own: boolean; team: boolean; assigned: boolean };
 export type TicketScope = { read: TicketRowScope; reply: TicketRowScope; close: TicketRowScope };
 
-function rowScope(held: ReadonlySet<string>, keys: { own?: string; assigned?: string; all: string }): TicketRowScope {
+function rowScope(held: ReadonlySet<string>, keys: { own?: string; team?: string; assigned?: string; all: string }): TicketRowScope {
   return {
     all: held.has(keys.all),
     own: keys.own !== undefined && held.has(keys.own),
+    team: keys.team !== undefined && held.has(keys.team),
     assigned: keys.assigned !== undefined && held.has(keys.assigned),
   };
 }
@@ -27,19 +31,20 @@ function rowScope(held: ReadonlySet<string>, keys: { own?: string; assigned?: st
 export function ticketScope(keys: readonly string[]): TicketScope {
   const held = new Set(keys);
   return {
-    read: rowScope(held, { own: "ticketing:ticket:read-own", assigned: "ticketing:ticket:read-assigned", all: "ticketing:ticket:read-all" }),
-    reply: rowScope(held, { own: "ticketing:ticket:reply-own", assigned: "ticketing:ticket:reply-assigned", all: "ticketing:ticket:reply-all" }),
+    read: rowScope(held, { own: "ticketing:ticket:read-own", team: "ticketing:ticket:read-assigned", all: "ticketing:ticket:read-all" }),
+    reply: rowScope(held, { own: "ticketing:ticket:reply-own", team: "ticketing:ticket:reply-assigned", all: "ticketing:ticket:reply-all" }),
     close: rowScope(held, { assigned: "ticketing:ticket:close-assigned", all: "ticketing:ticket:close-all" }),
   };
 }
 
-/** Whether the scope covers a ticket for the person: all rows, own as the Requester, or assigned as the assignee. */
+/** Whether the scope covers a ticket for the person: all rows, own as the Requester, team as the PIC or a helper, or assigned as the PIC. */
 export function scopeCovers(
   scope: TicketRowScope,
   personId: string,
-  ticket: { requester_id: string; assignee_id: string | null },
+  ticket: { requester_id: string; assignee_id: string | null; helper_ids: readonly string[] },
 ): boolean {
   if (scope.all) return true;
   if (scope.own && ticket.requester_id === personId) return true;
+  if (scope.team && (ticket.assignee_id === personId || ticket.helper_ids.includes(personId))) return true;
   return scope.assigned && ticket.assignee_id === personId;
 }

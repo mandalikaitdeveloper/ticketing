@@ -13,7 +13,7 @@ import type { DataTableColumnDef } from "@/components/ui/table/table-features";
 import { usePermissions } from "@/features/auth/use.permissions";
 import { ParseDate } from "@/lib/utils";
 import { PERMISSIONS } from "@/shared/permissions";
-import { TICKET_PRIORITY_LABELS, TICKET_TYPE_LABELS, ticketNumber } from "../../ticket.labels";
+import { assigneeWithHelpers, TICKET_PRIORITY_LABELS, TICKET_TYPE_LABELS, ticketNumber } from "../../ticket.labels";
 import { WorkMenuItems } from "../../work/components/work-menu-items";
 import { workMenuEntries, type WorkAction } from "../../work/work-actions";
 import { TicketStatusPill } from "../status-pill";
@@ -97,7 +97,7 @@ const unassignedColumns: DataTableColumnDef<Row>[] = [
 ];
 const assignedColumns: DataTableColumnDef<Row>[] = [
     { id: "priority", header: "Prioritas", cell: ({ row }) => row.original.priority ? TICKET_PRIORITY_LABELS[row.original.priority] : "–" },
-    { id: "assignee", header: "Staf IT", cell: ({ row }) => row.original.assignee?.name ?? "–" },
+    { id: "assignee", header: "Staf IT", cell: ({ row }) => assigneeWithHelpers(row.original.assignee, row.original.helpers) },
     { id: "target", header: "Target", cell: ({ row }) => <span className="flex flex-wrap items-center gap-2 whitespace-normal">
         {row.original.target_at ? ParseDate(row.original.target_at) : "–"}
         <TargetMarkPill mark={row.original.target_mark} />
@@ -140,7 +140,7 @@ export function QueueRows({ data, view, onAction, onPageChange, onPageSizeChange
                             </div>
                             <p className="text-sm">{row.requester.name} · {departmentLabel(row)}</p>
                             {assigned && <p className="text-xs text-muted-foreground">
-                                {row.assignee?.name ?? "–"} · {row.priority ? TICKET_PRIORITY_LABELS[row.priority] : "–"}
+                                {assigneeWithHelpers(row.assignee, row.helpers)} · {row.priority ? TICKET_PRIORITY_LABELS[row.priority] : "–"}
                                 {row.target_at && ` · Target ${ParseDate(row.target_at)}`}
                             </p>}
                             {assigned && <TargetMarkPill mark={row.target_mark} />}

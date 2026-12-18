@@ -53,6 +53,11 @@ export const QueryTicketWorklistSchema = z.strictObject(
 });
 export type QueryTicketWorklistDTO = z.infer<typeof QueryTicketWorklistSchema>;
 
+// The part of the viewer on a worklist row: the PIC works the ticket, a helper only follows it (ADR 0025). Not a Prisma enum.
+export const TICKET_WORK_ROLE = ["pic", "helper"] as const;
+export const TicketWorkRoleEnumSchema = z.enum(TICKET_WORK_ROLE);
+export type TicketWorkRoleEnumDTO = z.infer<typeof TicketWorkRoleEnumSchema>;
+
 // One worklist row. An assigned ticket always has a priority and a target. No description, no ids (H04).
 export const ResponseTicketWorklistItemSchema = z.object({
   number: z.number().int().positive(),
@@ -62,6 +67,7 @@ export const ResponseTicketWorklistItemSchema = z.object({
   target_at: zDate,
   // BR24 and BR21
   target_mark: TicketTargetMarkEnumSchema.nullable(),
+  role: TicketWorkRoleEnumSchema,
   requester: z.object({ name: z.string() }).strict(),
   department: z.object({ slug: z.string(), display_name: z.string().nullable() }).strict().nullable(),
   version: z.number().int().positive(),

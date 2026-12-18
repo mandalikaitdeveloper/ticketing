@@ -32,4 +32,16 @@ export type TicketEvent = {
     priority_dropped_in_wait?: boolean;
 };
 
+/** The input of the helper notices (ADR 0025 decision 7). The helper types are not in `TICKET_EVENT_TYPES`: they have no fixed recipient rule. */
+export type HelperChange = {
+    ticket_number: number;
+    /** The ticket version after the save (the dedupe key holds it). */
+    version: number;
+    actor_id: string;
+    /** The PIC after the save: never a "removed" recipient, because that person gets the assigned notice. */
+    pic_id: string;
+    added_ids: readonly string[];
+    removed_ids: readonly string[];
+};
+
 export type ResolvedRecipient = { recipient_id: string; audience: NotificationAudienceDTO };

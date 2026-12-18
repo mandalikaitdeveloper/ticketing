@@ -70,14 +70,25 @@ type WorkloadRow = { id: string; name: string; is_it_staff: boolean; open_count:
  * breaks a tie of the name.
  */
 export async function readWorkload(now: Date = businessNow()): Promise<ResponseTicketDashboardWorkloadDTO> {
+    // ADR 0025 decision 8: `open_count` counts the open tickets where the person is the PIC or a helper, each (ticket, person) pair once:
+    // the two sources are disjoint (the trigger `tickets_pic_not_helper`) and the helper key is the pair. `late_count` reads the PIC pairs only (BR45).
     const rows = await prisma.$queryRaw<WorkloadRow[]>(Prisma.sql`
+        WITH pairs AS (
+            SELECT t.assignee_id AS person_id, t.number, TRUE AS is_pic, t.status, t.target_at
+            FROM tickets t
+            WHERE t.assignee_id IS NOT NULL AND t.status IN (${statusList(TICKET_OPEN_STATUSES)})
+            UNION ALL
+            SELECT h.person_id, t.number, FALSE AS is_pic, t.status, t.target_at
+            FROM ticket_helpers h JOIN tickets t ON t.number = h.ticket_number
+            WHERE t.status IN (${statusList(TICKET_OPEN_STATUSES)})
+        )
         SELECT p.id, p.name, ${holdsKeySql(PERMISSIONS.ticketing.ticketWork, Prisma.sql`p.id`)} AS is_it_staff,
-               (count(t.number))::int AS open_count,
-               (count(t.number) FILTER (WHERE t.status IN (${statusList(TICKET_LATE_STATUSES)}) AND t.target_at < ${utc(now)}))::int AS late_count
+               (count(x.number))::int AS open_count,
+               (count(x.number) FILTER (WHERE x.is_pic AND x.status IN (${statusList(TICKET_LATE_STATUSES)}) AND x.target_at < ${utc(now)}))::int AS late_count
         FROM persons p
-        LEFT JOIN tickets t ON t.assignee_id = p.id AND t.status IN (${statusList(TICKET_OPEN_STATUSES)})
+        LEFT JOIN pairs x ON x.person_id = p.id
         GROUP BY p.id, p.name
-        HAVING ${holdsKeySql(PERMISSIONS.ticketing.ticketWork, Prisma.sql`p.id`)} OR count(t.number) > 0
+        HAVING ${holdsKeySql(PERMISSIONS.ticketing.ticketWork, Prisma.sql`p.id`)} OR count(x.number) > 0
         ORDER BY open_count DESC, late_count DESC, p.name ASC, p.id ASC`);
     return {
         items: rows.map((row) => ({

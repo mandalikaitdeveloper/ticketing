@@ -1,4 +1,4 @@
-import type { TicketActionEnumDTO } from "@ticketing/shared/ticket/ticket.schema";
+import type { TicketActionEnumDTO, TicketViewerRelationEnumDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { PERMISSIONS, type PermissionKey } from "@/shared/permissions";
 import { closeWaitText } from "../ticket.labels";
 
@@ -79,11 +79,12 @@ export type BackTarget = "assignment" | "worklist" | "mine";
 
 /**
  * Where the detail returns to. The person who reads every ticket returns to the queue. A person with only the assigned key
- * returns to the worklist. A person with both Requester and IT Staff keys returns to the worklist when the answer lists a work action.
+ * returns to the worklist. A person with both Requester and IT Staff keys returns to the worklist when the answer says that
+ * the person is the PIC or a helper (`viewer_relation`, AC95). A helper has no work action, so the actions cannot decide it.
  */
-export function backTarget(has: (key: PermissionKey) => boolean, allowedActions: readonly TicketActionEnumDTO[] = []): BackTarget {
+export function backTarget(has: (key: PermissionKey) => boolean, viewerRelation?: TicketViewerRelationEnumDTO): BackTarget {
     if (has(K.ticketReadAll)) return "assignment";
     if (!has(K.ticketReadAssigned)) return "mine";
     if (!has(K.ticketReadOwn)) return "worklist";
-    return allowedActions.some((action) => ["start", "request_info", "resolve", "close", "close_without_response"].includes(action)) ? "worklist" : "mine";
+    return viewerRelation === "pic" || viewerRelation === "helper" ? "worklist" : "mine";
 }
