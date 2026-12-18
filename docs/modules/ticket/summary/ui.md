@@ -114,7 +114,7 @@ The duration format is the one formatter of S12 (`ui.md` → Build notes), exten
 | see the counter on "Penugasan Tiket" | allow | allow | deny | deny | deny | allow |
 | read the four S7 cards on `/ticket/dashboard` | allow | allow | deny | deny | deny | allow |
 
-"IT Admin" in the first column holds no IT Staff key. The column "Requester key + IT Staff key" holds the union of both presets (rbac BR7). A deny cell on a counter means the counter is null and does not show. A deny cell on the cards shows "Akses Ditolak" on the screen and 403 on the API.
+"IT Admin" in the first column holds no IT Staff key. The column "Requester key + IT Staff key" holds the union of both presets (rbac BR7). A deny cell on a counter means the counter is null and does not show. A deny cell on the cards means: the route guard redirects to `/`, and `/` opens the home page of the keys of the person (for example the IT Staff queue). The API gives 403 (History: "Akses Ditolak" before 2026-12-18, E2E report E1).
 
 ## List loading mode
 
@@ -138,7 +138,7 @@ None.
 | Region | Loading | Empty | Error | No permission |
 |---|---|---|---|---|
 | Sidebar counter | nothing shows until the first answer | nothing shows (0 or null) | keeps the last value, or nothing | nothing shows (null) |
-| Each S7 card | a skeleton in the place of the rows or the value | as the Elements rows | inside the card: `Alert` "Data tidak dapat dimuat." with the button "Coba Lagi" for that card. The other cards keep their data | the page shows "Akses Ditolak" (route guard, S12) |
+| Each S7 card | a skeleton in the place of the rows or the value | as the Elements rows | inside the card: `Alert` "Data tidak dapat dimuat." with the button "Coba Lagi" for that card. The other cards keep their data | the route guard redirects to `/`, and `/` opens the home page of the keys of the person (S12; History: "Akses Ditolak" before 2026-12-18, E2E report E1) |
 | "Muat Ulang" busy | as S12 | – | as above | – |
 
 ## Build notes for the plan
