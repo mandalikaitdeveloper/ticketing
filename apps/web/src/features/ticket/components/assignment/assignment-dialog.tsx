@@ -14,6 +14,7 @@ import { TimeFieldForm } from "@/components/ui/form/time-field";
 import { useStaffOptions } from "@/features/department/person/use.person";
 import { ApiClientError } from "@/lib/api";
 import { isAuthError } from "@/lib/list-page";
+import { personLabels } from "@/lib/person-label";
 import { toWibFields } from "@/lib/wib-datetime";
 import { notificationAtom } from "@/shared/store";
 import { assignmentFieldsSchema, changedTarget, type AssignmentFields } from "../../assignment-form.schema";
@@ -43,8 +44,9 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
         defaultValues: { priority: ticket.priority ?? undefined, ...previous },
     });
     const staff = useStaffOptions(needsStaff);
+    const staffLabels = personLabels(staff.data?.items ?? []);
     const staffOptions = (staff.data?.items ?? []).filter((person) => person.id !== ticket.assignee?.id)
-        .map((person) => ({ value: person.id, label: `${person.name} (${person.open_tickets} tiket terbuka)` }));
+        .map((person) => ({ value: person.id, label: `${staffLabels.get(person.id) ?? person.name} (${person.open_tickets} tiket terbuka)` }));
     const assign = useFormTicketAssign(ticket.number);
     const reassign = useFormTicketReassign(ticket.number);
     const changePriority = useFormTicketChangePriority(ticket.number);

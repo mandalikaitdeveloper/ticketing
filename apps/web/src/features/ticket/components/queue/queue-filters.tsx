@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { useStaffOptions } from "@/features/department/person/use.person";
 import { isAuthError } from "@/lib/list-page";
+import { personLabels } from "@/lib/person-label";
 import { TICKET_PRIORITY_LABELS, TICKET_STATUS_LABELS, TICKET_TYPE_LABELS } from "../../ticket.labels";
 import { FilterSelect } from "../filter-select";
 
@@ -24,6 +25,7 @@ export function QueueFilters({ query, search, setSearch, update, reset }: {
     const staff = useStaffOptions(assigned);
     if (assigned && isAuthError(staff.error)) throw staff.error;
     const people = staff.data?.items ?? [];
+    const staffLabels = personLabels(people);
 
     return (
         <div className="space-y-2">
@@ -43,7 +45,7 @@ export function QueueFilters({ query, search, setSearch, update, reset }: {
                         onChange={(priority) => update({ priority })} />
                     <FilterSelect label={staff.isPending ? "Memuat staf IT..." : "Semua staf IT"} value={query.assignee_id}
                         options={people.map((person) => person.id)}
-                        labels={Object.fromEntries(people.map((person) => [person.id, person.name]))}
+                        labels={Object.fromEntries(people.map((person) => [person.id, staffLabels.get(person.id) ?? person.name]))}
                         disabled={staff.isPending || staff.isError} onChange={(assignee_id) => update({ assignee_id })} />
                 </>}
                 {(queueHasFilters(query) || search.trim()) && <Button type="button" variant="ghost" onClick={reset}>Atur Ulang</Button>}
