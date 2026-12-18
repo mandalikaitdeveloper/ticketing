@@ -61,4 +61,4 @@ L137 check: `scripts/`, `apps/api/prisma/`, `packages/shared/scripts/`, and the 
 
 ## Category move of 2026-12-18
 
-The migration `20261218120000_ticket_software_types` changes the starting list to ERP, POS, HRIS, DRP, Lainnya. The steps and edge cases are in [ticket data.md](../ticket/data.md#software-request-types-and-categories-arc-2026-12-18). No column, CHECK or index changes. The rules of this folder stay.
+The migration `20261218101400_category_software_list` changes the starting list to ERP, POS, HRIS, DRP, Lainnya. The steps and edge cases are in [ticket data.md](../ticket/data.md#software-request-types-and-categories-arc-2026-12-18). No column, CHECK or index changes. The rules of this folder stay.

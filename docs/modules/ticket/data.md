@@ -127,7 +127,7 @@ The retention job of S1 (`docs/modules/department/data.md` → Delete strategy, 
 
 Rules: [README → Software request types and categories](README.md#software-request-types-and-categories) (BR35 to BR44). Plan: [`2026-12-18-ticket-software-types`](../../plans/2026-12-18-ticket-software-types.md).
 
-One migration `20261218120000_ticket_software_types`, created with `--create-only` because it holds hand SQL. No new column, table, or index.
+Two migrations, each one logical change (D01): `20261218101352_ticket_type_procurement` adds the enum value in its own migration (backend-database → a new enum value). `20261218101400_category_software_list` holds the hand SQL of the category move. No new column, table, or index.
 
 ### Enum change
 
@@ -136,13 +136,13 @@ One migration `20261218120000_ticket_software_types`, created with `--create-onl
 | `TicketType` | `TICKET_TYPE` | `incident`, `service`, `access`, `project`, `procurement` | planned |
 
 - `ALTER TYPE "TicketType" ADD VALUE IF NOT EXISTS 'procurement';` is additive. No stored row changes (BR36).
-- The design does not rely on how `prisma migrate deploy` groups the statements in transactions. PostgreSQL 12 and later accept `ADD VALUE` inside a transaction block, and the new value is usable only after the commit (H06). No statement of this migration uses the new value, so the file is safe with or without a transaction. T1 runs the deploy on the local PostgreSQL 18 and records the result. The migration test casts `'procurement'::"TicketType"` and inserts a `procurement` ticket after the deploy.
+- The design does not rely on how `prisma migrate deploy` groups the statements in transactions. PostgreSQL 12 and later accept `ADD VALUE` inside a transaction block, and the new value is usable only after the commit (H06). The enum migration holds only that statement, so it is safe with or without a transaction. T1 runs the deploy on the local PostgreSQL 18 and records the result. The migration test casts `'procurement'::"TicketType"` and inserts a `procurement` ticket after the deploy.
 - `procurement` goes last in `TICKET_TYPE`. The order of the array is the order of the radio group and of every type select (AC67).
 - `check-parity --strict` compares the two lists (D06).
 
 ### Category move (BR42 to BR44)
 
-The migration moves the category list once, in five statements. Every match uses `lower(name)`, the key of the unique index `categories_name_lower_key`. So a name that an IT Admin typed by hand in another case never fails the move (AC77).
+The migration `20261218101400_category_software_list` moves the category list once, in five statements. Every match uses `lower(name)`, the key of the unique index `categories_name_lower_key`. So a name that an IT Admin typed by hand in another case never fails the move (AC77).
 
 | Step | Statement | Rule |
 |---|---|---|
