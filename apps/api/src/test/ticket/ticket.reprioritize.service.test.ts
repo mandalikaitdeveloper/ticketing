@@ -42,6 +42,29 @@ afterEach(async () => {
     await prisma.ticket.deleteMany({ where: { number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
 });
 
+describe("changeTicketPriority: one clock per request (F2)", () => {
+    const now = new Date("2020-01-06T02:00:00.000Z");
+    const finish = new Date("2020-01-06T02:01:00.000Z");
+
+    test("F2: a changed ticket maps target_mark with the request now, not a second read of the business clock", async () => {
+        const ticket = await assigned({ target_at: finish, planned_start_at: now });
+
+        const { ticket: result, changed } = await changeTicketPriority(admin.sub, ticket.number, body(), now);
+
+        expect(changed).toBe(true);
+        expect(result.target_mark).toBeNull();
+    });
+
+    test("F2: an unchanged ticket maps target_mark with the request now too", async () => {
+        const ticket = await assigned({ target_at: finish, planned_start_at: now });
+
+        const { ticket: result, changed } = await changeTicketPriority(admin.sub, ticket.number, body({ priority: "high" }), now);
+
+        expect(changed).toBe(false);
+        expect(result.target_mark).toBeNull();
+    });
+});
+
 describe("changeTicketPriority: the write", () => {
     test("AC40: an in_progress ticket changes priority and target together: version +1, the history keeps old and new", async () => {
         const ticket = await assigned({ status: "in_progress", version: 3 });

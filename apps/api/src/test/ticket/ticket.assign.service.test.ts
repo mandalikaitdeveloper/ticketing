@@ -394,3 +394,15 @@ describe("assignTicket: the planned start", () => {
         expect(error).toMatchObject({ statusCode: 409, code: "STALE_VERSION" });
     });
 });
+
+describe("assignTicket: one clock per request (F2)", () => {
+    test("F2, AC79: target_mark follows the request now, not a second read of the business clock", async () => {
+        const ticket = await insertTicket(rina, category);
+        const now = WIB("2020-01-06T09:00:00");
+
+        // The finish is one minute after the request time. The business clock (real time, years later) is past it.
+        const result = await assignTicket(admin.sub, ticket.number, body({ target_at: WIB("2020-01-06T09:01:00"), start_mode: "now" }), now);
+
+        expect(result.target_mark).toBeNull();
+    });
+});

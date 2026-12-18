@@ -412,31 +412,27 @@ export async function suggestTarget(
     await requirePerson(sub);
     assertTicketNumber(number);
     const anchor = query.start_at ?? now;
-    if (!holidayWindowReadable(anchor)) throw fieldRefused("start_at", "Waktu mulai tidak valid");
-    // S8 (flow.md → Target proposal 4a, ADR 0024): one read of the holiday dates from the Jakarta day of the anchor for 400 days.
-    // A future start needs the window from its own day, not from today (AC83).
-    const [ticket, defaults, holidayDates] = await Promise.all([
+    const [ticket, defaults] = await Promise.all([
         prisma.ticket.findUnique({ where: { number }, select: { type: true } }),
         prisma.ticketTargetDefault.findUnique({ where: { priority: query.priority }, select: { resolution_hours: true } }),
-        loadHolidayDates(anchor),
     ]);
     if (!ticket) throw ticketNotFound();
     // A data fault, not a client error: a plain Error reaches the unhandled path of errorHandler, which logs it and answers a generic 500 (E04).
     if (!defaults) throw new Error(`ticket_target_defaults row is missing for priority ${query.priority}`);
     const hours = defaults.resolution_hours;
+    // A manual type reads no holiday and proposes no time, so any anchor of the contract is echoed (CODE review r1 F3).
     if (MANUAL_TARGET_TYPES.has(ticket.type)) return { priority: query.priority, hours, start_at: anchor, suggested_at: null };
+    if (!holidayWindowReadable(anchor)) throw fieldRefused("start_at", "Waktu mulai tidak valid");
+    // S8 (flow.md → Target proposal 4a, ADR 0024): one read of the holiday dates from the Jakarta day of the anchor for 400 days.
+    // A future start needs the window from its own day, not from today (AC83).
+    const holidayDates = await loadHolidayDates(anchor);
     return { priority: query.priority, hours, start_at: anchor, suggested_at: proposeWithHolidays(anchor, hours, workingDayPredicate(holidayDates)) };
 }
 
-/** The holiday read covers 400 days from the Jakarta day of the anchor (`loadHolidayDates`). Its last day must be a valid date, up to year 9999. */
-const HOLIDAY_WINDOW_DAYS = 400;
-const LAST_READABLE_DAY_MS = Date.UTC(9999, 11, 31);
-
+/** The holiday read needs the Jakarta day of the anchor as a 4-digit year. `loadHolidayDates` clamps the window end to the end of year 9999. */
 function holidayWindowReadable(anchor: Date): boolean {
     if (Number.isNaN(anchor.getTime())) return false;
-    const day = jakartaToday(anchor);
-    if (day.length !== 10) return false;
-    return Date.parse(`${day}T00:00:00.000Z`) + HOLIDAY_WINDOW_DAYS * 86_400_000 <= LAST_READABLE_DAY_MS;
+    return jakartaToday(anchor).length === 10;
 }
 
 /** The types whose target the IT Admin types by hand: no proposal (assignment BR8, ticket BR40). */
@@ -714,7 +710,7 @@ function resolveStart(input: StartInput, stored: Date | null, now: Date): { next
     const scheduledAt = input.planned_start_at;
     if (scheduledAt === undefined) throw fieldRefused("planned_start_at", "Waktu mulai wajib diisi");
     const changed = scheduledAt.getTime() !== stored?.getTime();
-    if (changed && scheduledAt.getTime() <= now.getTime()) throw fieldRefused("planned_start_at", "Target mulai harus lebih dari waktu sekarang.");
+    if (changed && scheduledAt.getTime() <= now.getTime()) throw fieldRefused("planned_start_at", "Pilih waktu mulai setelah waktu sekarang.");
     return { next: scheduledAt, changed };
 }
 
@@ -807,7 +803,7 @@ export async function assignTicket(
             type: "ticket_assigned", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: "it_admin",
             requester_id: current.requester_id, assignee_id: staff.id,
         });
-        return detailOf(updated, session, person.id);
+        return detailOf(updated, session, person.id, now);
     }, TX_OPTIONS);
 }
 
@@ -866,7 +862,7 @@ export async function reassignTicket(
             type: "ticket_reassigned", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: "it_admin",
             requester_id: current.requester_id, assignee_id: staff.id, previous_assignee_id: current.assignee?.id ?? null,
         });
-        return detailOf(updated, session, person.id);
+        return detailOf(updated, session, person.id, now);
     }, TX_OPTIONS);
 }
 
@@ -904,10 +900,10 @@ export async function rejectTicket(sub: string, number: number, body: ParsedTick
 
 /** The unchanged ticket as the viewer reads it, inside the transaction. A request that changes no value writes nothing (A1 of S2). */
 async function unchangedDetail(
-    tx: Prisma.TransactionClient, number: number, session: SessionActor, personId: string,
+    tx: Prisma.TransactionClient, number: number, session: SessionActor, personId: string, now?: Date,
 ): Promise<{ ticket: ResponseTicketDTO; changed: false }> {
     const row = await tx.ticket.findUniqueOrThrow({ where: { number }, select: DETAIL_SELECT });
-    return { ticket: detailOf(row, session, personId), changed: false };
+    return { ticket: detailOf(row, session, personId, now), changed: false };
 }
 
 /**
@@ -984,7 +980,7 @@ export async function changeTicketPriority(
         const schedule = resolveSchedule(current, body, now);
         const nextTarget = schedule.target;
         const priorityChanged = nextPriority !== undefined && nextPriority !== current.priority;
-        if (!priorityChanged && !schedule.targetChanged && !schedule.startChanged) return unchangedDetail(tx, number, session, person.id);
+        if (!priorityChanged && !schedule.targetChanged && !schedule.startChanged) return unchangedDetail(tx, number, session, person.id, now);
 
         const before: Record<string, Prisma.InputJsonValue | null> = {};
         const after: Record<string, Prisma.InputJsonValue | null> = {};
@@ -1006,7 +1002,7 @@ export async function changeTicketPriority(
             data: { created_at: now, ticket_number: number, type: "reprioritized", version: updated.version, actor_id: person.id, before, after },
         });
         return {
-            ticket: detailOf(updated, session, person.id),
+            ticket: detailOf(updated, session, person.id, now),
             changed: true,
             priorityChanged,
             scheduleChanged: schedule.targetChanged || schedule.startChanged,

@@ -42,6 +42,17 @@ afterEach(async () => {
     await prisma.ticket.deleteMany({ where: { number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
 });
 
+describe("reassignTicket: one clock per request (F2)", () => {
+    test("F2: target_mark follows the request now, not a second read of the business clock", async () => {
+        const now = new Date("2020-01-06T02:00:00.000Z");
+        const ticket = await assigned({ target_at: new Date("2020-01-06T02:01:00.000Z"), planned_start_at: now });
+
+        const result = await reassignTicket(admin.sub, ticket.number, body(), now);
+
+        expect(result.target_mark).toBeNull();
+    });
+});
+
 describe("reassignTicket: the write", () => {
     test("AC35: moves the ticket to another staff: status unchanged, version 3, the history names both staff", async () => {
         const ticket = await assigned();

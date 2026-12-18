@@ -45,7 +45,7 @@ const createAs = (token: string | undefined) =>
     (fields: Record<string, string | number | readonly (string | number)[]>, files: Parameters<typeof multipartBody>[1] = []) =>
         app.request(BASE, { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: multipartBody(fields, files) });
 const dataOf = async (res: Response) => (await res.json()).data;
-const errorOf = async (res: Response) => res.json() as Promise<{ code: string; details?: { path: unknown[] }[] }>;
+const errorOf = async (res: Response) => res.json() as Promise<{ code: string; details?: { path: unknown[]; message?: string }[] }>;
 
 beforeAll(async () => {
     const make = async (who: Who, sub: string, options: Omit<NonNullable<Parameters<typeof createSessionToken>[0]>, "sub" | "email">) => {
@@ -1250,7 +1250,9 @@ describe("the planned start on the write routes (N9)", () => {
         const res = await call("POST", `/${ticket.number}/assign`, tokens.admin, withStart({ planned_start_at: "2020-01-05T06:00:00.000Z" }));
 
         expect(res.status).toBe(422);
-        expect(await pathsOf(res)).toEqual(["planned_start_at"]);
+        const details = (await errorOf(res)).details ?? [];
+        expect(details.map((detail) => String(detail.path[0]))).toEqual(["planned_start_at"]);
+        expect(details[0]?.message).toBe("Pilih waktu mulai setelah waktu sekarang.");
         await untouched(ticket.number);
     });
 
@@ -1391,6 +1393,34 @@ describe("GET /api/app/tickets/:number/target-suggestion with start_at (N9)", ()
 
         expect(res.status).toBe(422);
         expect(await pathsOf(res)).toEqual(["start_at"]);
+    });
+
+    test("F3: a start on the last day of year 9999 (00.00Z) gives 200 for a nonproject ticket and null for a project ticket", async () => {
+        const nonproject = await insertTicket(rina, category);
+        const project = await insertTicket(rina, category, { type: "project" });
+        const query = `priority=high&start_at=${encodeURIComponent("9999-12-31T00:00:00Z")}`;
+
+        const first = await call("GET", `/${nonproject.number}/target-suggestion?${query}`, tokens.admin);
+        const second = await call("GET", `/${project.number}/target-suggestion?${query}`, tokens.admin);
+
+        expect(first.status).toBe(200);
+        expect(await dataOf(first)).toMatchObject({ hours: 8, start_at: "9999-12-31T00:00:00.000Z" });
+        expect(second.status).toBe(200);
+        expect(await dataOf(second)).toMatchObject({ hours: 8, start_at: "9999-12-31T00:00:00.000Z", suggested_at: null });
+    });
+
+    test("F3: a start at the end of year 9999 (23.59Z) gives 200 null for a project ticket and 422 on start_at for a nonproject ticket", async () => {
+        const nonproject = await insertTicket(rina, category);
+        const project = await insertTicket(rina, category, { type: "project" });
+        const query = `priority=high&start_at=${encodeURIComponent("9999-12-31T23:59:59Z")}`;
+
+        const first = await call("GET", `/${nonproject.number}/target-suggestion?${query}`, tokens.admin);
+        const second = await call("GET", `/${project.number}/target-suggestion?${query}`, tokens.admin);
+
+        expect(first.status).toBe(422);
+        expect(await pathsOf(first)).toEqual(["start_at"]);
+        expect(second.status).toBe(200);
+        expect(await dataOf(second)).toMatchObject({ start_at: "9999-12-31T23:59:59.000Z", suggested_at: null });
     });
 
     test("403 for a Requester", async () => {
