@@ -25,7 +25,7 @@ The cases run as automated route, service, and component tests at `4a38cd8`. Vis
 | BB6 | AC81 | boundary | Start 13:00, finish 12:59, 13:00, 13:01 | 12:59 and 13:00 refused on `target_at`; 13:01 accepted | As expected | PASS | `ticket.assign.service.test.ts` "AC81 …"; `ticket.route.test.ts` "AC81 …"; `assignment-target-field.test.ts` "AC81 …" |
 | BB7 | AC82 | main | Nonproject, 8 h default, start Mon 11 Jan 13:00 | Proposal 21:00 that day | 21:00, start echoed | PASS | `ticket.suggestion.service.test.ts` "AC82: an eight-hour default …" |
 | BB8 | AC82 | negative | Project and procurement tickets | No proposal; manual finish required | `suggested_at: null`; the dialog asks no proposal and shows the manual help | PASS | `ticket.suggestion.service.test.ts` "AC82: a project and a procurement …"; `assignment-dialog.test.tsx` |
-| BB9 | AC83 | boundary | Fri 15 Jan 20:00, 8 h, Monday holiday outside today's 400-day window | Tue 19 Jan 04:00 | Tue 19 Jan 04:00 | PASS | `ticket.suggestion.service.test.ts` "AC83 …" |
+| BB9 | AC83 | boundary | API as IT Admin at `4a38cd8`: holiday 2027-01-18 in the database; `GET /api/app/tickets/1/target-suggestion?priority=high&start_at=2027-01-15T20:00:00+07:00` | Tue 19 Jan 04:00 WIB | 200: `start_at` `2027-01-15T13:00:00.000Z`, `hours` 8, `suggested_at` `2027-01-18T21:00:00.000Z` (Tue 19 Jan 04:00 WIB) | PASS | `/tmp/target-start/visual/bb-api.txt`; also `ticket.suggestion.service.test.ts` "AC83 …" (holiday outside today's 400-day window) |
 | BB10 | AC84 | main | Assigned 11 Jan, planned 12–13 Jan; windows 11 Jan only and 12–13 Jan | No bar on 11 Jan; bar on 12–13 Jan | As expected; SQL and pure bar agree | PASS | `it-calendar.service.test.ts` "AC84 …", "N5 …"; `it-calendar.utils.test.ts` "AC84 …" |
 | BB11 | AC85 | main | Planned 12 Jan, staff starts 11 Jan | Bar starts 11 Jan; detail keeps 12 Jan; open calendar refreshes after the start | As expected | PASS | `it-calendar.service.test.ts` "AC85, BR35 …"; `ticket.read.service.test.ts` "AC85, BR27 …"; `use.work.test.tsx` (calendar invalidation) |
 | BB12 | AC86 | main | Reassign before work with a new start; reassign staff only | Both starts in history; staff-only keeps the start | As expected; history renders old and new in WIB | PASS | `ticket.reassign.service.test.ts` "AC86 …" (2); `assignment-dialog.test.tsx` "AC86 …" |
@@ -36,7 +36,7 @@ The cases run as automated route, service, and component tests at `4a38cd8`. Vis
 | BB17 | AC91 | main | Older assignment on 11 Jan without a start | Detail "Belum ditetapkan"; bar from 11 Jan | As expected | PASS | `it-calendar.service.test.ts` "AC91, BR34 …"; `ticket-detail.test.tsx` "AC91 …" |
 | BB18 | AC92 | race | Two admins save different starts on one version at a held lock | One wins, one `STALE_VERSION`, one history row | As expected | PASS | `ticket.reassign.service.test.ts` "AC92 …"; `ticket.reprioritize.service.test.ts` "AC92 …" |
 | BB19 | AB19 | permission | Requester sends valid targets to assign, reassign, change priority | 403; dates and history unchanged | As expected | PASS | `ticket.route.test.ts` "AB19 …" |
-| BB20 | AB20 | negative | Stale form changes the start after the staff member started | 409 `STALE_VERSION` before any field change | As expected | PASS | `ticket.reprioritize.service.test.ts` "AB20 …" |
+| BB20 | AB20 | negative | API at `4a38cd8`: IT Admin reads TKT-2 (version 2, `new`, `change_start` allowed); IT Staff `POST /2/start` (200, version 3); IT Admin `POST /2/change-priority` with version 2 and a new scheduled start; reread | 409 `STALE_VERSION`; nothing changes | 409 `STALE_VERSION`; reread: `in_progress`, version 3, start and staff unchanged. With version 3 the same request gives 409 `INVALID_STATUS_TRANSITION` (AC87) | PASS | `/tmp/target-start/visual/bb-api.txt`; also `ticket.reprioritize.service.test.ts` "AB20 …" |
 | BB21 | AB21 | permission | Calendar viewer without ticket access opens a scheduled bar | `can_open: false`, `detail: null`, no start time, no "Buka Tiket" | As expected | PASS | `it-calendar.service.test.ts` "AB21 …"; `apps/web/src/test/it-calendar/calendar-dialogs.test.tsx` (hidden "Buka Tiket", unchanged) |
 | BB22 | AC77–AC81 | visual | Assign dialog "Mulai sekarang" and "Jadwalkan" at 1280 and 390 px; detail at both widths | Elements of ui.md; pairs stack on narrow screens | As expected; see Q1 | PASS | `assign-now-*.png`, `assign-scheduled-*.png`, `detail-*.png`, `assign-scheduled-390-scrolled.png` |
 
@@ -44,7 +44,7 @@ The cases run as automated route, service, and component tests at `4a38cd8`. Vis
 
 | ID | BR / AC | Code location | Path or branch | Test that proves it | Result | Note |
 |---|---|---|---|---|---|---|
-| WB1 | BR25 | `packages/shared/src/ticket/ticket.schema.ts` (assign schema) | `start_mode` required; `planned_start_at` with `scheduled` only; null refused | `packages/shared/src/ticket/ticket.schema.test.ts` | PASS | |
+| WB1 | BR25 | `packages/shared/src/ticket/ticket.schema.ts:97` (assign), `:107` and `:121` (`checkStartPairing`) | `start_mode` required; `planned_start_at` with `scheduled` only; null refused | `ticket.schema.test.ts` "assign needs start_mode … (AC78)", "assign with scheduled needs planned_start_at … (AC77, AC78)", "assign with now refuses planned_start_at …", "planned_start_at null and a bad time are refused …" | PASS | |
 | WB2 | BR26 | `apps/api/src/modules/application/ticket/ticket.service.ts:710` `resolveStart` | `now` → request time, always changed; `scheduled` → later than now; absent → stored | `ticket.assign.service.test.ts` "AC79 …", "AC80 …"; `ticket.reassign.service.test.ts` "BR26 …" | PASS | |
 | WB3 | BR27 | `apps/api/src/modules/application/ticket/ticket.utils.ts:71` | `change_start` never moves status; `start` stays from `new` | `ticket.read.service.test.ts` "AC85, BR27 …" | PASS | |
 | WB4 | BR28 | `ticket.service.ts:406` `suggestTarget`, `:442` `MANUAL_TARGET_TYPES` | anchor = `start_at` or now; manual types null; holiday window from the anchor day (`:427`) | `ticket.suggestion.service.test.ts` "AC82 …", "AC83 …" | PASS | `procurement` added after PR #187 (ticket BR40) |
@@ -56,7 +56,7 @@ The cases run as automated route, service, and component tests at `4a38cd8`. Vis
 | WB10 | BR34 | migration `20261218105014_ticket_planned_start`; `it-calendar.service.ts:128` | null start allowed; scheduled bar `COALESCE(planned_start_at, assigned_at)` | `ticket-planned-start.migration.test.ts`; `it-calendar.service.test.ts` "AC91, BR34 …" | PASS | no backfill |
 | WB11 | BR35 | `it-calendar.service.ts:128`; `it-calendar.utils.ts` | after start: first `started` time; done unchanged | `it-calendar.utils.test.ts` "AC85, BR35 …", "BR35 …" | PASS | |
 | WB12 | Q10 | migration CHECK `tickets_planned_start_order`; `resolveSchedule` | order rule only while `new` | `ticket-planned-start.migration.test.ts` "… (Q10)"; `ticket.reassign.service.test.ts` "Q10 …"; `assignment-target-field.test.ts` "Q10 …" | PASS | |
-| WB13 | boundary | `packages/shared/src/lib/boundary.ts:57` | `zDateTime` normalized UTC within 1970..9999 | `packages/shared/src/lib/boundary.test.ts` | PASS | CODE branch r1 F2 |
+| WB13 | boundary | `packages/shared/src/lib/boundary.ts:57` | `zDateTime` normalized UTC within 1970..9999 | `boundary.test.ts` "refuses a value whose UTC instant is outside 1970-01-01 to 9999-12-31", "accepts the range edges and reads them back through zDate" | PASS | CODE branch r1 F2 |
 | WB14 | activity log | `apps/api/src/modules/application/ticket/ticket.controller.ts:121` | "Ubah prioritas / jadwal / prioritas dan jadwal" | `ticket.route.test.ts` (F2 of the BE security review) | PASS | |
 
 ## Security review
@@ -74,15 +74,16 @@ CODE review (another model family): `codex:gpt-6.2-astra` (medium). Tracks: be r
 
 | ID | Severity | Found in | Description | Owner position | Status |
 |---|---|---|---|---|---|
-| Q1 | low | BB22 | At 390 px the dialog footer (Batal, Tugaskan) is below the fold and reachable by scroll, not pinned. ui.md asks to "keep the footer accessible during scroll"; DESIGN.md has no sticky-footer rule | FE | accepted risk; follow-up candidate |
-| Q2 | low | CODE branch r1 F4 | History shows seconds only; a crafted sub-second start change shows equal text on both sides | FE | accepted risk |
-| Q3 | low | CODE fe r3, be r3 | Two weak test assertions (empty-proposal case after a failure; boundary at `.000Z`) | FE, BE | accepted risk |
-| Q4 | info | records | The Postman collection has no ticket request (gap since S2) | ARC | recorded in api.md; out of scope |
+| Q1 | low | BB22 | At 390 px the dialog footer (Batal, Tugaskan) is below the fold and reachable by scroll, not pinned. ui.md asks to "keep the footer accessible during scroll"; DESIGN.md has no sticky-footer rule | FE | open (low): the user accepts or asks a follow-up at the end stop |
+| Q2 | low | CODE branch r1 F4 | History shows seconds only; a crafted sub-second start change shows equal text on both sides | FE | open (low): the user accepts or asks a follow-up at the end stop |
+| Q3 | low | CODE fe r3, be r3 | Two weak test assertions (empty-proposal case after a failure; boundary at `.000Z`) | FE, BE | open (low): the user accepts or asks a follow-up at the end stop |
+
+Scope note: the Postman collection has no ticket request (a gap since S2). This change adds none; `assignment/api.md` records it.
 
 ## Sign-off
 
 - [x] Every BB and WB row is PASS.
-- [x] No high or medium finding is open.
+- [x] No high or medium finding is open. Q1–Q3 are low and open for the user's decision at the end stop.
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
 QA sign-off: Mikael (QA), 2026-12-18. The user confirms at the end stop.
