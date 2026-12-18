@@ -182,7 +182,7 @@ S5 has no queue, no job, and no call to another feature's service.
 
 ## Planned start and finish
 
-Status: planned (`docs/plans/2026-12-18-ticket-target-start.md`). Rules: [README → Planned start and finish](README.md#planned-start-and-finish). Decision record: [ADR 0024](../../../architecture/0024-ticket-planned-start.md). No new queue, job, notification, or cross-module call.
+Status: implemented (`docs/plans/2026-12-18-ticket-target-start.md`, branch `feature/ticket-target-start`, QA pending). Rules: [README → Planned start and finish](README.md#planned-start-and-finish). Decision record: [ADR 0024](../../../architecture/0024-ticket-planned-start.md). No new queue, job, notification, or cross-module call.
 
 ### Validator row
 

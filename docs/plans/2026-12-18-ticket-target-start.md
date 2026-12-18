@@ -102,6 +102,12 @@ Notes:
 - Base commit: `56c431e` (approved plan); dev `a8e4f07` (#187, `procurement`) merged at `370be8c` after the lock
 - Environment per track: contract = `ticketing_tstart_contract` / `ticketing_tstart_contract_test`, `REDIS_DB` 7 (dev) / 8 (test), this worktree; be = `ticketing_tstart_be` / `ticketing_tstart_be_test`, `REDIS_DB` 9 / 10, `../ticketing-target-start-be`; fe = Vitest only, no database, `../ticketing-target-start-fe`. Redis on port 6390; indexes 5 and 6 belong to other worktrees. After the be track settles, the orchestrator reuses the be slot for T21
 
+## Release note
+
+- New: every assignment has "Target Mulai" and "Target Selesai" (WIB). The IT work calendar starts a scheduled bar on the planned day.
+- After the deploy, users must reload open Ticketing tabs before the next assignment. An old tab sends the old assign body and gets 422.
+- The migration `20261218105014_ticket_planned_start` adds one nullable column and two CHECKs. Older assignments keep no planned start ("Belum ditetapkan").
+
 ## Ledger
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
@@ -141,3 +147,5 @@ Notes:
 | self-review FE | T17 | claude:sonnet (FE) | `94867aa` → `35d2056` | frontend-security-review checklist (worker report) | pass | `docs/reviews/2026-12-18-ticket-target-start-fe-security.md`, 3 low/info dispositioned |
 | hand-off be | T13 | claude:claude-opus-5-5 (ARC Mikael) | `32a167c` → `dbcc9d7` | `git merge --no-ff feature/ticket-target-start-be` | 0 | track CODE review APPROVED at r3 |
 | hand-off fe | T18 | claude:claude-opus-5-5 (ARC Mikael) | `2acb3de` → `d5eb2f5` | `git merge --no-ff feature/ticket-target-start-fe` | 0 | track CODE review APPROVED at r3; after merge: API and web typecheck 0, `check:parity` 0; PRD row `built` |
+| records | T19 | claude:claude-opus-5-5 (ARC Mikael) | `c93a0b2` → this commit | module docs `implemented`; ADR 0024 `Accepted`; PRD `qa`/`Next: QA`; release note; `postman:validate`; `git diff --check` | 0 / 0 | Postman has no ticket requests (gap since S2), so no body changed; recorded in api.md |
+| hand-off ARC | T20 | claude:claude-opus-5-5 (ARC Mikael) | this commit | – | – | next QA (Mikael): T21 full gate baseline, then CODE branch review, then the QA report |

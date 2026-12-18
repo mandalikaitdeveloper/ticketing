@@ -441,3 +441,13 @@ The existing scope matrix still applies. Each row assumes a visible ticket. The 
 | Start assigned work early with the staff preset | deny | allow | deny | deny |
 
 See [calendar requirements](../../it-calendar/ui.md#planned-start-and-finish) for calendar access and date selection.
+
+### Build notes for planned start and finish (ARC records, 2026-12-18)
+
+The build follows the requirements above, with these choices from the CODE review loop:
+
+- Input labels: "Tanggal Mulai", "Jam Mulai", "Tanggal Selesai", "Jam Selesai" (title case, as the other dialog labels).
+- On a manual finish, the proposal shows as helper text "Usulan: <tanggal>, <jam>" with the ghost button "Gunakan usulan" (flow.md → Web flow).
+- A proposal answer without a time shows "Tidak ada usulan target. Isi target sendiri.". A failed proposal keeps "Usulan tidak dapat dimuat. Isi target sendiri.".
+- `project` and `procurement` ask no proposal and show the existing manual-target help (ticket BR40).
+- The detail shows dates with the weekday ("Selasa, 12 Jan 2027, 13.00"), as AC59 requires. The history labels are "Target Mulai" and "Target Selesai".

@@ -498,7 +498,7 @@ None. Q1 to Q5 and the design choices D1 to D4 are answered (Clarifications).
 
 ## Planned start and finish
 
-**Status** — Ready, 2026-12-18. The implemented S5 rules above remain in force until release.
+**Status** — Implemented, 2026-12-18 (plan `docs/plans/2026-12-18-ticket-target-start.md`); QA pending. The implemented S5 rules above remain in force until release.
 This change extends S5 BR4, BR7, BR8, BR12, BR13, BR16 and BR18, and [S11 BR4](../../it-calendar/README.md#business-rules).
 
 ### Problem and impact

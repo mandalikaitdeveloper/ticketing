@@ -127,11 +127,11 @@ No release and no data exist before S7. So no stored row can violate the CHECK a
 
 ## Planned start and finish
 
-Status: planned (`docs/plans/2026-12-18-ticket-target-start.md`). Decision record: [ADR 0024](../../../architecture/0024-ticket-planned-start.md). Rules: [README → Planned start and finish](README.md#planned-start-and-finish).
+Status: implemented (`docs/plans/2026-12-18-ticket-target-start.md`, branch `feature/ticket-target-start`, QA pending). Decision record: [ADR 0024](../../../architecture/0024-ticket-planned-start.md). Rules: [README → Planned start and finish](README.md#planned-start-and-finish).
 
 | Prisma model (table) | Change | Key constraints | Indexes | Status |
 |---|---|---|---|---|
-| `Ticket` (`tickets`) | New column `planned_start_at` (`DateTime?`, UTC). "Target Mulai" on the screens. `target_at` stays "Target Selesai" | CHECK `tickets_planned_start_assigned`: `planned_start_at IS NULL OR assignee_id IS NOT NULL`. CHECK `tickets_planned_start_order`: `status <> 'new' OR planned_start_at IS NULL OR target_at > planned_start_at` (D13). The order CHECK ends when work begins (README → Q10) | none. The calendar reads the column on rows that the status index already selects (it-calendar data.md) | planned |
+| `Ticket` (`tickets`) | New column `planned_start_at` (`DateTime?`, UTC). "Target Mulai" on the screens. `target_at` stays "Target Selesai" | CHECK `tickets_planned_start_assigned`: `planned_start_at IS NULL OR assignee_id IS NOT NULL`. CHECK `tickets_planned_start_order`: `status <> 'new' OR planned_start_at IS NULL OR target_at > planned_start_at` (D13). The order CHECK ends when work begins (README → Q10) | none. The calendar reads the column on rows that the status index already selects (it-calendar data.md) | implemented |
 
 The migration is one logical change (D01), named `ticket_planned_start`. It is a `--create-only` migration for the two hand CHECKs. It adds the column and the CHECKs and changes no row. Every existing row has `planned_start_at` null, so both CHECKs hold. The wait shift writes `target_at` only on `waiting_requester` tickets, so it never meets the order CHECK. No backfill: BR34 forbids an invented start.
 

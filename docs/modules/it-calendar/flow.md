@@ -114,7 +114,7 @@ No BullMQ job. No call to ERP.
 
 ## Planned start and finish
 
-Status: planned (`docs/plans/2026-12-18-ticket-target-start.md`). Rules: [assignment BR29, BR34, BR35](../ticket/assignment/README.md#planned-start-and-finish). Decision record: [ADR 0024](../../architecture/0024-ticket-planned-start.md) decision 6.
+Status: implemented (`docs/plans/2026-12-18-ticket-target-start.md`, branch `feature/ticket-target-start`, QA pending). Rules: [assignment BR29, BR34, BR35](../ticket/assignment/README.md#planned-start-and-finish). Decision record: [ADR 0024](../../architecture/0024-ticket-planned-start.md) decision 6.
 
 Bar start per label (changes the scheduled row only):
 

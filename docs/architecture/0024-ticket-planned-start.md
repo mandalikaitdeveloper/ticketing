@@ -1,6 +1,6 @@
 # 0024 Planned start of a ticket assignment
 
-Status: Proposed (2026-12-18, ARC design of issue #183; branch `feature/ticket-target-start`). Amends 0015 (validator rows and proposal anchor) and 0019 (scheduled bar start). Module docs: `docs/modules/ticket/assignment/` → Planned start and finish, `docs/modules/it-calendar/`.
+Status: Accepted (2026-12-18, start bundle of `docs/plans/2026-12-18-ticket-target-start.md`; issue #183). Amends 0015 (validator rows and proposal anchor) and 0019 (scheduled bar start). Module docs: `docs/modules/ticket/assignment/` → Planned start and finish, `docs/modules/it-calendar/`.
 
 ## Context
 

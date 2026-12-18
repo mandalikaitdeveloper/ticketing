@@ -132,7 +132,7 @@ No S5 route skips the global limiter (S15, S2 BR31). The proposal read and the q
 
 ## Planned start and finish
 
-Status: planned (`docs/plans/2026-12-18-ticket-target-start.md`). Rules: [README → Planned start and finish](README.md#planned-start-and-finish). Decision record: [ADR 0024](../../../architecture/0024-ticket-planned-start.md). No new endpoint, gate, permission key, or error code.
+Status: implemented (`docs/plans/2026-12-18-ticket-target-start.md`, branch `feature/ticket-target-start`, QA pending). Rules: [README → Planned start and finish](README.md#planned-start-and-finish). Decision record: [ADR 0024](../../../architecture/0024-ticket-planned-start.md). No new endpoint, gate, permission key, or error code.
 
 | Method | Path | Change | ACs |
 |---|---|---|---|
@@ -155,6 +155,9 @@ Status: planned (`docs/plans/2026-12-18-ticket-target-start.md`). Rules: [README
 - While the ticket is `new`, the resulting finish must be later than the resulting start: 422 on `target_at` "Target selesai harus setelah target mulai." (AC81). After work begins, only BR7 applies (README → Q10).
 - A request that carries a start on a ticket that left `new` gives 409 `INVALID_STATUS_TRANSITION` and changes nothing, also inside a reassign (AC87). A stale version gives 409 `STALE_VERSION` first (AB20).
 - The proposal `start_at` may be any valid time, also a past one: the IT Admin may keep a past start (BR30). The holiday window starts at its Jakarta day.
+- The proposal refuses an anchor with 422 on `start_at` ("Waktu mulai tidak valid") when the anchor plus 400 days passes 9999-12-31T23:59:59.999Z, for every type. Every answer value then has a 4-digit year (CODE review be r2).
+- The activity log of `change-priority` names the changed part: "Ubah prioritas tiket TKT-<n>", "Ubah jadwal tiket TKT-<n>", or "Ubah prioritas dan jadwal tiket TKT-<n>".
+- Postman: the collection has no ticket request yet (a gap since S2). This change adds none; a later docs task adds the ticket folder.
 
 ### Contract changes for planned start
 
