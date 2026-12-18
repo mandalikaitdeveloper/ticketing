@@ -143,6 +143,23 @@ describe("ticket helpers migration (ticket_helpers)", () => {
             })).toBeNull();
         });
 
+        it("accepts, at commit, a helper row inserted and deleted in one transaction, with a PIC or without (live row, 20261218160000)", async () => {
+            const withoutPic = await inRollback(async (fixture) => {
+                await addHelper(fixture, fixture.helper);
+                await client.query("DELETE FROM ticket_helpers WHERE ticket_number = $1 AND person_id = $2", [fixture.ticket, fixture.helper]);
+                await atCommit();
+            });
+            const withPic = await afterCommit(
+                (fixture) => assign(fixture, fixture.pic),
+                async (fixture) => {
+                    await addHelper(fixture, fixture.helper);
+                    await client.query("DELETE FROM ticket_helpers WHERE ticket_number = $1 AND person_id = $2", [fixture.ticket, fixture.helper]);
+                },
+            );
+            expect(withoutPic).toBeNull();
+            expect(withPic).toBeNull();
+        });
+
         it("accepts the PIC and the first helper in one transaction, in either order (deferred)", async () => {
             expect(await inRollback(async (fixture) => {
                 await addHelper(fixture, fixture.helper);
