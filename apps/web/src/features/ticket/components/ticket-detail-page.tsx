@@ -40,7 +40,7 @@ const adminActions = [
     { kind: "assign", label: "Tugaskan", variant: "default", perm: PERMISSIONS.ticketing.ticketAssign },
     { kind: "reassign", label: "Alihkan", variant: "outline", perm: PERMISSIONS.ticketing.ticketAssign },
     { kind: "change_type", label: "Ubah Jenis dan Kategori", variant: "outline", perm: PERMISSIONS.ticketing.ticketReclassify },
-    { kind: "change_priority", label: "Ubah Prioritas dan Target", variant: "outline", perm: PERMISSIONS.ticketing.ticketAssign },
+    { kind: "change_priority", label: "Ubah Penugasan", variant: "outline", perm: PERMISSIONS.ticketing.ticketAssign },
     { kind: "reject", label: "Tolak Tiket", variant: "destructive", perm: PERMISSIONS.ticketing.ticketReject },
 ] as const;
 

@@ -271,7 +271,7 @@ describe("detail for an IT Admin who also works the ticket (ui.md → Lainnya)",
         expect(screen.getByRole("link", { name: "Penugasan Tiket" })).toBeTruthy();
         fireEvent.keyDown(screen.getByRole("button", { name: "Lainnya" }), { key: "Enter" });
         expect(await screen.findByRole("menuitem", { name: "Alihkan" })).toBeTruthy();
-        expect(screen.getByRole("menuitem", { name: "Ubah Prioritas dan Target" })).toBeTruthy();
+        expect(screen.getByRole("menuitem", { name: "Ubah Penugasan" })).toBeTruthy();
     });
 
     it("shows the S5 actions inline when the IT Admin has no work action", async () => {

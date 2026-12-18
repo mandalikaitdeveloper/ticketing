@@ -14,7 +14,12 @@ const AssignmentFieldsSchema = z.object({
     start_time: z.string(),
     target_date: z.string(),
     target_time: z.string(),
+    helper_ids: z.array(z.string()),
 });
+
+export const HELPER_INVALID_MESSAGE = "Pendamping tidak valid";
+// The same limit as the shared request schema (S22).
+const HELPERS_MAX = 100;
 
 /**
  * Form fields of the assign, reassign, and priority dialogs. Each required field has its own rule, so an empty submit
@@ -42,7 +47,26 @@ export const assignmentFieldsSchema = (
         target_time: requiresTarget
             ? z.string({ message: "Jam selesai wajib diisi" }).min(1, "Jam selesai wajib diisi")
             : z.string(),
+        helper_ids: z.array(z.string(), { message: HELPER_INVALID_MESSAGE }).max(HELPERS_MAX, HELPER_INVALID_MESSAGE),
+    }).superRefine((fields, ctx) => {
+        // The PIC is not a helper and a helper appears once (AC94). The server checks again (422 on `helper_ids`).
+        const ids = fields.helper_ids.map((id) => id.toLowerCase());
+        const pic = fields.assignee_id?.toLowerCase();
+        if ((pic !== undefined && ids.includes(pic)) || new Set(ids).size !== ids.length) {
+            ctx.addIssue({ code: "custom", path: ["helper_ids"], message: HELPER_INVALID_MESSAGE });
+        }
     });
+
+/** The helper list that a save sends, or nothing when the saved list stays the same (order and case do not count). */
+export function changedHelpers(next: readonly string[], saved: readonly string[]): string[] | undefined {
+    const savedIds = new Set(saved.map((id) => id.toLowerCase()));
+    const same = next.length === saved.length && next.every((id) => savedIds.has(id.toLowerCase()));
+    return same ? undefined : [...next];
+}
+
+/** A person who becomes the PIC leaves the helper list (AC99). */
+export const withoutPerson = (ids: readonly string[], personId: string): string[] =>
+    ids.filter((id) => id.toLowerCase() !== personId.toLowerCase());
 export const RejectFieldsSchema = RequestTicketRejectSchema.pick({ reason: true });
 export const ChangeTypeFieldsSchema = RequestTicketChangeTypeSchema.pick({ type: true, category_id: true });
 

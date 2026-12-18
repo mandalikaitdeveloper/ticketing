@@ -17,6 +17,8 @@ vi.mock("@/features/department/person/person.service", () => ({ list: vi.fn() })
 
 const staffId = "7fe500f9-e9fa-4e1a-8fa7-985bb6428df1";
 const previousStaffId = "fb8f53d5-9069-4ee1-8f83-6771d185629a";
+const citraId = "22222222-2222-4222-8222-222222222222";
+const dewiId = "33333333-3333-4333-8333-333333333333";
 const target = new Date("2099-12-16T12:30:00Z");
 
 beforeEach(() => {
@@ -28,13 +30,19 @@ beforeEach(() => {
         }, {
             id: previousStaffId, name: "Adi", email: "adi@example.test", position: null,
             department: null, last_login_at: new Date(), open_tickets: 4,
+        }, {
+            id: citraId, name: "Citra", email: "citra@example.test", position: null,
+            department: null, last_login_at: new Date(), open_tickets: 1,
+        }, {
+            id: dewiId, name: "Dewi", email: "dewi@example.test", position: null,
+            department: null, last_login_at: new Date(), open_tickets: 0,
         }],
-        page: 1, take: 100, total: 2, query: { it_staff: true, page: 1, take: 100 },
+        page: 1, take: 100, total: 4, query: { it_staff: true, page: 1, take: 100 },
     });
 });
 afterEach(() => { vi.resetAllMocks(); vi.unstubAllGlobals(); });
 
-function setup(action: "assign" | "reassign", ticket: ReturnType<typeof makeTicket>) {
+function setup(action: "assign" | "reassign" | "change_priority", ticket: ReturnType<typeof makeTicket>) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const store = createStore();
     const onClose = vi.fn();
@@ -45,7 +53,7 @@ function setup(action: "assign" | "reassign", ticket: ReturnType<typeof makeTick
 }
 
 async function chooseNina() {
-    const staff = await screen.findByRole("combobox", { name: /Staf IT/ });
+    const staff = await screen.findByRole("combobox", { name: /PIC/ });
     await waitFor(() => expect(staff).toHaveProperty("disabled", false));
     fireEvent.click(staff);
     fireEvent.click(await screen.findByRole("option", { name: /Nina \(2 tiket terbuka\)/ }));
@@ -73,7 +81,7 @@ describe("assignment form: every required field shows its message on submit (N5)
 
     it("assign: each message sits under its own field", async () => {
         setup("assign", makeTicket({ priority: null, assignee: null, target_at: null, allowed_actions: ["assign"] }));
-        const staff = await screen.findByRole("combobox", { name: /Staf IT/ });
+        const staff = await screen.findByRole("combobox", { name: /PIC/ });
         await submitWhenReady("Tugaskan");
         const own =(message: string, field: HTMLElement) =>
             screen.getByText(message).closest("div.w-full, div.flex-col")?.contains(field) ?? false;
@@ -123,7 +131,7 @@ describe("assignment form", () => {
         const onClose = setup("reassign", ticket);
         expect(screen.getByRole("textbox", { name: /Jam Selesai/ })).toHaveProperty("disabled", true);
         expect(screen.getByText("Tanggal Selesai")).toBeTruthy(); // DS-W02: a field label uses title case
-        const staff = await screen.findByRole("combobox", { name: /Staf IT/ });
+        const staff = await screen.findByRole("combobox", { name: /PIC/ });
         await waitFor(() => expect(staff).toHaveProperty("disabled", false));
         fireEvent.click(staff);
         expect(screen.queryByRole("option", { name: /Adi \(4 tiket terbuka\)/ })).toBeNull();
@@ -570,7 +578,7 @@ describe("assignment form: staff options with a shared name (E2)", () => {
             page: 1, take: 100, total: 3, query: { it_staff: true, page: 1, take: 100 },
         });
         setup("assign", makeTicket({ assignee: null }));
-        const staff = await screen.findByRole("combobox", { name: /Staf IT/ });
+        const staff = await screen.findByRole("combobox", { name: /PIC/ });
         await waitFor(() => expect(staff).toHaveProperty("disabled", false));
         fireEvent.click(staff);
         const labels = (await screen.findAllByRole("option")).map((option) => option.textContent);
@@ -579,5 +587,127 @@ describe("assignment form: staff options with a shared name (E2)", () => {
             "Staf Satu · staf2@example.test (3 tiket terbuka)",
             "Adi (1 tiket terbuka)",
         ]);
+    });
+});
+
+// Multiple IT staff (AC93, AC94, AC98, AC99; ui.md → Multiple IT staff per ticket, N12).
+describe("assignment form: PIC and Pendamping", () => {
+    const helperBox = () => screen.findByRole("combobox", { name: /Pendamping/ });
+    async function openHelpers() {
+        const box = await helperBox();
+        await waitFor(() => expect(box).toHaveProperty("disabled", false));
+        fireEvent.click(box);
+    }
+    async function chooseHelper(name: RegExp) {
+        await openHelpers();
+        fireEvent.click(await screen.findByRole("option", { name }));
+        fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    }
+    const citra = { id: citraId, name: "Citra" };
+    const nina = { id: staffId, name: "Nina" };
+    const adi = { id: previousStaffId, name: "Adi" };
+
+    it("AC93: Tugaskan sends the chosen helpers as helper_ids with the PIC", async () => {
+        vi.mocked(service.targetSuggestion).mockResolvedValueOnce({ priority: "high", hours: 8, start_at: new Date("2026-12-17T03:00:00Z"), suggested_at: target });
+        vi.mocked(service.assign).mockResolvedValueOnce(makeTicket({ version: 8 }));
+        const onClose = setup("assign", makeTicket({ version: 7, allowed_actions: ["assign"] }));
+        await chooseNina();
+        await chooseHelper(/Citra \(1 tiket terbuka\)/);
+        fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
+        await waitFor(() => expect(screen.getByRole("textbox", { name: /Jam Selesai/ })).toHaveProperty("value", "19:30"));
+        fireEvent.click(screen.getByRole("button", { name: "Tugaskan" }));
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+        expect(service.assign).toHaveBeenCalledExactlyOnceWith(1087, {
+            assignee_id: staffId, priority: "high", target_at: "2099-12-16T19:30:00+07:00", start_mode: "now", helper_ids: [citraId], version: 7,
+        });
+    });
+
+    it("the PIC is not an option of Pendamping, and Pendamping is optional", async () => {
+        setup("assign", makeTicket({ version: 7, allowed_actions: ["assign"] }));
+        await chooseNina();
+        expect((await helperBox()).textContent).toContain("Pilih pendamping");
+        await openHelpers();
+        expect(await screen.findByRole("option", { name: /Citra/ })).toBeTruthy();
+        expect(screen.queryByRole("option", { name: /Nina/ })).toBeNull();
+    });
+
+    it("AC99: choosing a person as PIC removes that person from Pendamping", async () => {
+        setup("assign", makeTicket({ version: 7, allowed_actions: ["assign"] }));
+        await chooseHelper(/Nina \(2 tiket terbuka\)/);
+        expect(screen.getByRole("button", { name: "Hapus Nina (2 tiket terbuka)" })).toBeTruthy();
+        await chooseNina();
+        expect(screen.queryByRole("button", { name: /Hapus Nina/ })).toBeNull();
+    });
+
+    it("AC99: Alihkan opens with the saved helpers and sends no helper_ids while they stay the same", async () => {
+        const ticket = makeTicket({
+            version: 7, priority: "high", target_at: target, assignee: adi, helpers: [citra], allowed_actions: ["reassign", "change_target"],
+        });
+        vi.mocked(service.reassign).mockResolvedValueOnce({ ...ticket, version: 8 });
+        const onClose = setup("reassign", ticket);
+        expect(await screen.findByRole("button", { name: /Hapus Citra/ })).toBeTruthy();
+        await chooseNina();
+        fireEvent.click(screen.getByRole("button", { name: "Alihkan" }));
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+        expect(service.reassign).toHaveBeenCalledExactlyOnceWith(1087, { assignee_id: staffId, version: 7 });
+    });
+
+    it("AC99: Alihkan to a saved helper takes that helper out of the list and sends the new list", async () => {
+        const ticket = makeTicket({
+            version: 7, priority: "high", target_at: target, assignee: adi, helpers: [nina, citra], allowed_actions: ["reassign", "change_target"],
+        });
+        vi.mocked(service.reassign).mockResolvedValueOnce({ ...ticket, version: 8 });
+        const onClose = setup("reassign", ticket);
+        await chooseNina();
+        expect(screen.queryByRole("button", { name: /Hapus Nina/ })).toBeNull();
+        fireEvent.click(screen.getByRole("button", { name: "Alihkan" }));
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+        expect(service.reassign).toHaveBeenCalledExactlyOnceWith(1087, { assignee_id: staffId, helper_ids: [citraId], version: 7 });
+    });
+
+    describe("Ubah Penugasan", () => {
+        const ticket = () => makeTicket({
+            status: "in_progress", version: 7, priority: "high", target_at: target, assignee: adi, helpers: [citra], allowed_actions: ["change_priority"],
+        });
+
+        it("AC98: opens with the title, loads the staff, shows the saved helpers, and has no PIC field", async () => {
+            setup("change_priority", ticket());
+            expect(await screen.findByRole("dialog", { name: /Ubah Penugasan TKT-1087/ })).toBeTruthy();
+            expect(await screen.findByRole("button", { name: /Hapus Citra/ })).toBeTruthy();
+            expect(directory.list).toHaveBeenCalledWith({ it_staff: true, take: 100 });
+            expect(screen.queryByRole("combobox", { name: /PIC/ })).toBeNull();
+            await openHelpers();
+            expect(await screen.findByRole("option", { name: /Dewi/ })).toBeTruthy();
+            expect(screen.queryByRole("option", { name: /Adi/ })).toBeNull();
+        });
+
+        it("AC98: sends only helper_ids with the version when only the helpers change", async () => {
+            vi.mocked(service.changePriority).mockResolvedValueOnce(ticket());
+            const onClose = setup("change_priority", ticket());
+            await chooseHelper(/Dewi \(0 tiket terbuka\)/);
+            fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+            await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+            expect(service.changePriority).toHaveBeenCalledExactlyOnceWith(1087, { helper_ids: [citraId, dewiId], version: 7 });
+        });
+
+        it("AC98: removing the last helper sends an empty list", async () => {
+            vi.mocked(service.changePriority).mockResolvedValueOnce(ticket());
+            const onClose = setup("change_priority", ticket());
+            fireEvent.click(await screen.findByRole("button", { name: /Hapus Citra/ }));
+            fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+            await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+            expect(service.changePriority).toHaveBeenCalledExactlyOnceWith(1087, { helper_ids: [], version: 7 });
+        });
+
+        it.each([[["helper_ids"]], [["helper_ids", 0]]])("AC94: a 422 on %j shows Pendamping tidak valid at the field", async (path) => {
+            vi.mocked(service.changePriority).mockRejectedValueOnce(
+                new ApiClientError(422, "Validasi gagal", { details: [{ path, message: "Pendamping tidak valid" }] }),
+            );
+            const onClose = setup("change_priority", ticket());
+            fireEvent.click(await screen.findByRole("button", { name: /Hapus Citra/ }));
+            fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+            expect(await screen.findByText("Pendamping tidak valid")).toBeTruthy();
+            expect(onClose).not.toHaveBeenCalled();
+        });
     });
 });

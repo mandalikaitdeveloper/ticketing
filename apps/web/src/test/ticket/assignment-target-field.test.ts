@@ -1,5 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { changedStart, changedTarget, targetOrderError } from "@/features/ticket/assignment-form.schema";
+import { changedHelpers, changedStart, changedTarget, targetOrderError, withoutPerson } from "@/features/ticket/assignment-form.schema";
+
+// Helpers of the three dialogs (AC98, AC99). Reassign and change-priority send the list only when it changed.
+describe("changedHelpers: what the helper list sends", () => {
+    it("the same list sends nothing, in any order", () => {
+        expect(changedHelpers(["a", "b"], ["b", "a"])).toBeUndefined();
+        expect(changedHelpers([], [])).toBeUndefined();
+    });
+
+    it("an added, removed, or replaced helper sends the whole new list", () => {
+        expect(changedHelpers(["a", "b"], ["a"])).toEqual(["a", "b"]);
+        expect(changedHelpers(["a"], ["a", "b"])).toEqual(["a"]);
+        expect(changedHelpers(["a", "c"], ["a", "b"])).toEqual(["a", "c"]);
+    });
+
+    it("AC98: removing the last helper sends an empty list", () => {
+        expect(changedHelpers([], ["a"])).toEqual([]);
+    });
+
+    it("compares ids without regard to case", () => {
+        expect(changedHelpers(["A"], ["a"])).toBeUndefined();
+    });
+});
+
+describe("withoutPerson: a person chosen as PIC leaves the helpers", () => {
+    it("drops the PIC and keeps the others in order", () => {
+        expect(withoutPerson(["a", "b", "c"], "b")).toEqual(["a", "c"]);
+    });
+
+    it("keeps the list when the PIC is not in it", () => {
+        expect(withoutPerson(["a"], "z")).toEqual(["a"]);
+    });
+});
 
 // Review of N5: the message of a bad target went on Tanggal Selesai even when the time was the bad part (DS-O04: the
 // message sits at the field and says how to fix it). `changedTarget` names the field that failed.
