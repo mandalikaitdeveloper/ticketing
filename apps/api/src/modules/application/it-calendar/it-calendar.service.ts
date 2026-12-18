@@ -182,7 +182,7 @@ function toEntry(
 
 /**
  * The bars and the holidays of one window for one viewer (api.md → entries). `now` is an argument (N6). Order of checks: the person row,
- * the filters of the role, the candidate read with its cap, then the holidays. Three reads in all, none per ticket (D09).
+ * the filters of the role, the candidate read with its cap, then the holidays and the helpers. Four reads in all, none per ticket (D09).
  */
 export async function listEntries(
     sub: string,

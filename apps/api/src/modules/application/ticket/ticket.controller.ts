@@ -22,9 +22,10 @@ function changedParts(changes: { priorityChanged?: boolean | undefined; schedule
         ...(changes.scheduleChanged ? ["jadwal"] : []),
         ...(changes.helpersChanged ? ["pendamping"] : []),
     ];
-    if (parts.length === 0) return "prioritas";
-    const last = parts.at(-1);
-    return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")}${parts.length > 2 ? "," : ""} dan ${last}`;
+    const [first] = parts;
+    if (first === undefined) return "prioritas";
+    if (parts.length === 1) return first;
+    return `${parts.slice(0, -1).join(", ")}${parts.length > 2 ? "," : ""} dan ${parts.at(-1)}`;
 }
 
 export const listHandler = async (c: Context) => {
