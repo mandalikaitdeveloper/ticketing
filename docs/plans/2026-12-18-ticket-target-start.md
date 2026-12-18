@@ -160,3 +160,5 @@ Notes:
 | self-review QA | T24 | claude:claude-opus-5-5 (QA Mikael) | `58fe5fd` | `docs/qa/README.md` checklist | pass | every AC has a BB row, every BR has a WB row, every finding has a status, no secret in the evidence |
 | review-QA final | r1 | codex:gpt-6.2-astra (medium) | `58fe5fd` | `codex exec -s read-only` | REVISE, 2 medium open (QA SHA; BB9 and BB20 only service evidence) | `docs/reviews/2026-12-18-ticket-target-start-qa-final-r1.md` |
 | qa fix | r1 | claude:claude-opus-5-5 (QA Mikael) | `58fe5fd` → this commit | API black box for BB9 and BB20 against the local API at `4a38cd8` (scratch personas, holiday 2027-01-18 seeded) | pass | `/tmp/target-start/visual/bb-api.txt`; WB1 and WB13 name lines and titles; Q1–Q3 open (low) for the user; Postman moved to a scope note |
+| review-QA final | r2 | codex:gpt-6.2-astra (medium) | `c22201b` | `codex exec -s read-only` | APPROVED, 0 high/medium; 2 low fixed in the record commit | `docs/reviews/2026-12-18-ticket-target-start-qa-final-r2.md` |
+| sign-off QA | T25 | claude:claude-opus-5-5 (QA Mikael) | `c22201b` | – | PASS | QA report signed; end stop to the user |
