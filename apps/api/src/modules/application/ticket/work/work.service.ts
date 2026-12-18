@@ -54,6 +54,7 @@ const WORKLIST_SELECT = {
     created_at: true,
     updated_at: true,
     requester_id: true,
+    assignee_id: true,
     requester: { select: { name: true } },
     department: { select: { slug: true, display_name: true } },
 } satisfies Prisma.TicketSelect;
@@ -75,8 +76,13 @@ export async function listWorklist(
 ): Promise<ResponseTicketWorklistDTO> {
     if (!ticketScope(session.keys).read.team) throw noWorklistKey();
     const person = await requirePerson(sub);
+    // ADR 0025 decision 8: the active and history tabs list the tickets where the person is the PIC or a helper. Perlu Ditutup stays PIC-only.
+    // The condition sits in `AND`, because `searchFilter` owns the top-level `OR`.
+    const mine: Prisma.TicketWhereInput = query.tab === "to_close"
+        ? { assignee_id: person.id }
+        : { OR: [{ assignee_id: person.id }, { helpers: { some: { person_id: person.id } } }] };
     const where: Prisma.TicketWhereInput = {
-        assignee_id: person.id,
+        AND: [mine],
         status: query.status !== undefined ? query.status : { in: [...TAB_STATUSES[query.tab]] },
         ...(query.priority ? { priority: query.priority } : {}),
         ...searchFilter(query.search),
@@ -89,6 +95,8 @@ export async function listWorklist(
     const items = rows.map((row) => {
         // The CHECK `tickets_assignment_complete` gives every assigned ticket a priority and a target. Null here is a data fault.
         if (row.priority === null || row.target_at === null) throw new Error(`ticket ${row.number} is assigned without a priority or a target`);
+        // The where clause matched the PIC or a helper row of the person: no read per row is needed to tell them apart (D09).
+        const role = row.assignee_id === person.id ? "pic" as const : "helper" as const;
         return {
             number: row.number,
             title: row.title,
@@ -96,13 +104,13 @@ export async function listWorklist(
             priority: row.priority,
             target_at: row.target_at,
             target_mark: targetMark({ status: row.status, assigned: true, target_at: row.target_at, resolved_at: row.resolved_at }, now),
-            role: "pic" as const,
+            role,
             requester: row.requester,
             department: row.department,
             version: row.version,
             allowed_actions: allowedActions(
                 { status: row.status, assigned: true },
-                grantsOf(session.keys, person.id, { requester_id: row.requester_id, assignee_id: person.id, helper_ids: [] }),
+                grantsOf(session.keys, person.id, { requester_id: row.requester_id, assignee_id: row.assignee_id, helper_ids: role === "helper" ? [person.id] : [] }),
             ),
             close_allowed_at: row.close_allowed_at,
             no_response_close_at: row.no_response_close_at,

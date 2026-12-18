@@ -4,7 +4,7 @@ import { ResponseTicketSchema } from "../../../modules/application/ticket/ticket
 import { startTicket, type WorkSession } from "../../../modules/application/ticket/work/work.service.js";
 import {
     ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, presetKeys, sessionOf,
-    cleanupTickets, createPerson, insertTicket, raceOnHeldLock, seedCategory, withFailingChangeInsert, type TestPerson,
+    addHelpers, cleanupTickets, createPerson, insertTicket, raceOnHeldLock, seedCategory, withFailingChangeInsert, type TestPerson,
 } from "../ticket.fixture.js";
 
 // S6 T14: start (AC10 to AC15, AB2, AB9, AB10, AB17, AC64). Prefix `tws-`. Explicit numbers start at 850000.
@@ -44,6 +44,19 @@ afterEach(async () => {
 const stored = (number: number) => prisma.ticket.findUniqueOrThrow({ where: { number } });
 const history = (number: number) => prisma.ticketChange.findMany({ where: { ticket_number: number }, orderBy: { version: "asc" } });
 const failure = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => error);
+
+describe("startTicket: a helper is not the PIC (AC95, AB22)", () => {
+    test("AB22: a helper who holds the work key gets 404 on start, and nothing changes", async () => {
+        const ticket = await insertTicket(rina, category, { assignee_id: s1.person.id, version: 2 });
+        await addHelpers(ticket, s2);
+
+        const error = await failure(startTicket(s2.sub, ticket.number, { version: 2 }, STAFF, NOW));
+
+        expect(error).toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+        expect(await stored(ticket.number)).toMatchObject({ status: "new", version: 2 });
+        expect(await history(ticket.number)).toHaveLength(1);
+    });
+});
 
 describe("startTicket: the happy path (AC10, AC12, AC13)", () => {
     test("AC10: S1 starts an assigned `new` ticket of version 2: in_progress, version 3, one `started` row by S1", async () => {

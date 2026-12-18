@@ -4,7 +4,7 @@ import { ResponseTicketSchema } from "../../../modules/application/ticket/ticket
 import { closeWithoutResponse, type WorkSession } from "../../../modules/application/ticket/work/work.service.js";
 import {
     ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION,
-    cleanupTickets, createPerson, insertTicket, raceOnHeldLock, seedCategory, withFailingChangeInsert, type TestPerson,
+    addHelpers, cleanupTickets, createPerson, insertTicket, raceOnHeldLock, seedCategory, withFailingChangeInsert, type TestPerson,
 } from "../ticket.fixture.js";
 
 // S10 T13: close without a response (AC19 to AC22, AC32, AB2, AB3, BR13 to BR15). Prefix `twn-`. Explicit numbers start at 857000.
@@ -63,6 +63,18 @@ const stored = (number: number) => prisma.ticket.findUniqueOrThrow({ where: { nu
 const history = (number: number) => prisma.ticketChange.findMany({ where: { ticket_number: number }, orderBy: { version: "asc" } });
 const failure = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => error);
 const body = (version: number, reason = REASON) => ({ reason, version });
+
+describe("closeWithoutResponse: a helper is not the PIC (AC95, AB22)", () => {
+    test("AB22: a helper gets 404 on the close without a response at the close moment, and the ticket stays waiting", async () => {
+        const ticket = await waitingTicket(90);
+        await addHelpers(ticket, s2);
+
+        const error = await failure(closeWithoutResponse(s2.sub, ticket.number, body(4), STAFF, AT_CLOSE));
+
+        expect(error).toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+        expect(await stored(ticket.number)).toMatchObject({ status: "waiting_requester", version: 4 });
+    });
+});
 
 describe("closeWithoutResponse: the close moment (AC19, AB2)", () => {
     test("AC19, AB2: at 09:59 the answer is 409 `RESPONSE_WAIT_ACTIVE` with the moment, and the ticket does not change", async () => {

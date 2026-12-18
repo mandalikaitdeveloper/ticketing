@@ -3,7 +3,7 @@ import { Client as PgClient } from "pg";
 import prisma from "../../../config/prisma.js";
 import { ResponseTicketWorklistSchema, type QueryTicketWorklistDTO } from "../../../modules/application/ticket/work/work.schema.js";
 import { listWorklist } from "../../../modules/application/ticket/work/work.service.js";
-import { ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, cleanupTickets, createPerson, insertTicket, presetKeys, seedCategory, sessionOf, type TestPerson } from "../ticket.fixture.js";
+import { ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, addHelpers, cleanupTickets, createPerson, insertTicket, presetKeys, seedCategory, sessionOf, type TestPerson } from "../ticket.fixture.js";
 
 // S6 T13: the worklist "Antrean Saya" (AC1 to AC6, D3). Prefix `twl-`. Explicit numbers start at 860000.
 const PREFIX = "twl-";
@@ -45,6 +45,101 @@ async function seedAc1() {
     await insertTicket(rina, category, { number: BASE_NUMBER + 7, title: "T-7", status: "cancelled", assignee_id: s1.person.id });
     await insertTicket(rina, category, { number: BASE_NUMBER + 8, title: "T-8", status: "in_progress", assignee_id: s2.person.id });
 }
+
+describe("listWorklist: helpers (AC100, AC95, BR45)", () => {
+    const resolved = { resolved_at: at(5), close_allowed_at: at(12) };
+    const rolesOf = (result: Awaited<ReturnType<typeof listWorklist>>) => result.items.map((item) => [item.title, item.role]).sort();
+
+    test("AC100: the active tab lists the tickets of the PIC and of the helper, with the role of the viewer on each row", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "Own", status: "in_progress", assignee_id: s2.person.id });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "Team", status: "new", assignee_id: s1.person.id });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 3, title: "Other", status: "new", assignee_id: s1.person.id });
+        await addHelpers({ number: BASE_NUMBER + 2 }, s2);
+
+        const result = await listWorklist(s2.sub, query(), staffSession);
+
+        expect(ResponseTicketWorklistSchema.safeParse(result).success).toBe(true);
+        expect(rolesOf(result)).toEqual([["Own", "pic"], ["Team", "helper"]]);
+        expect(result.total).toBe(2);
+    });
+
+    test("AC100: the history tab lists a closed ticket of a helper, and Perlu Ditutup never lists a ticket of a helper", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "Closed team", status: "closed", assignee_id: s1.person.id, ...resolved });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "Resolved team", status: "resolved", assignee_id: s1.person.id, ...resolved });
+        await addHelpers({ number: BASE_NUMBER + 1 }, s2);
+        await addHelpers({ number: BASE_NUMBER + 2 }, s2);
+
+        const history = await listWorklist(s2.sub, query({ tab: "history" }), staffSession);
+        const toClose = await listWorklist(s2.sub, query({ tab: "to_close" }), staffSession);
+        const picToClose = await listWorklist(s1.sub, query({ tab: "to_close" }), staffSession);
+
+        expect(rolesOf(history)).toEqual([["Closed team", "helper"]]);
+        expect(toClose.items).toEqual([]);
+        expect(titles(picToClose)).toEqual(["Resolved team"]);
+        expect(picToClose.items[0]?.role).toBe("pic");
+    });
+
+    test("AC95 and AC100: a row of a helper offers reply only; the row of the PIC keeps the work actions", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "Team", status: "in_progress", assignee_id: s1.person.id });
+        await addHelpers({ number: BASE_NUMBER + 1 }, s2);
+
+        const asHelper = await listWorklist(s2.sub, query(), staffSession);
+        const asPic = await listWorklist(s1.sub, query(), staffSession);
+
+        expect(asHelper.items[0]?.allowed_actions).toEqual(["reply"]);
+        expect(asPic.items[0]?.allowed_actions).toEqual(["reply", "request_info", "resolve"]);
+    });
+
+    test("AC100: the status and priority filters, the search, and the paging apply to helper rows too", async () => {
+        for (let index = 1; index <= 25; index += 1) {
+            await insertTicket(rina, category, { number: BASE_NUMBER + index, title: `Printer ${index}`, status: "in_progress", priority: index % 2 === 0 ? "high" : "low", assignee_id: s1.person.id });
+            await addHelpers({ number: BASE_NUMBER + index }, s2);
+        }
+
+        const first = await listWorklist(s2.sub, query(), staffSession);
+        const second = await listWorklist(s2.sub, query({ page: 2 }), staffSession);
+        const high = await listWorklist(s2.sub, query({ priority: "high" }), staffSession);
+        const found = await listWorklist(s2.sub, query({ search: "Printer 7" }), staffSession);
+
+        expect([first.items.length, second.items.length, first.total]).toEqual([20, 5, 25]);
+        expect(high.total).toBe(12);
+        expect(titles(found)).toEqual(["Printer 7"]);
+    });
+
+    test("AC100: a helper removed from the ticket loses the row at once", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "Team", status: "in_progress", assignee_id: s1.person.id });
+        await addHelpers({ number: BASE_NUMBER + 1 }, s2);
+        expect((await listWorklist(s2.sub, query(), staffSession)).total).toBe(1);
+
+        await prisma.ticketHelper.deleteMany({ where: { ticket_number: BASE_NUMBER + 1 } });
+
+        expect((await listWorklist(s2.sub, query(), staffSession)).total).toBe(0);
+    });
+
+    test("D09: a page with helper rows costs the same statements as a page without: one list read and one count", async () => {
+        for (let index = 1; index <= 12; index += 1) {
+            await insertTicket(rina, category, { number: BASE_NUMBER + index, status: "in_progress", assignee_id: s1.person.id });
+            await addHelpers({ number: BASE_NUMBER + index }, s2);
+        }
+        const statements: string[] = [];
+        const original = PgClient.prototype.query;
+        const spy = spyOn(PgClient.prototype, "query").mockImplementation(function (this: PgClient, ...args: unknown[]) {
+            const first = args[0];
+            statements.push(typeof first === "string" ? first : String((first as { text?: string }).text));
+            return (original as (...a: unknown[]) => unknown).apply(this, args);
+        } as never);
+
+        try {
+            const result = await listWorklist(s2.sub, query(), staffSession);
+
+            expect(result.items).toHaveLength(12);
+            expect(statements.filter((sql) => /FROM "public"\."tickets"/.test(sql))).toHaveLength(2);
+            expect(statements.length).toBeLessThanOrEqual(6);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+});
 
 describe("listWorklist: the tabs (AC1, AC2)", () => {
     test("AC1: Aktif holds T-1, T-2, T-3; Perlu Ditutup holds T-4; Riwayat holds T-5, T-6, T-7; T-8 of S2 shows in no tab", async () => {

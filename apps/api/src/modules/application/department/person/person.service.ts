@@ -1,4 +1,4 @@
-import type { Prisma } from "@prisma/client";
+import { Prisma } from "@prisma/client";
 import { TICKET_OPEN_STATUSES } from "@ticketing/shared/enums";
 import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
 import prisma from "../../../../config/prisma.js";
@@ -43,15 +43,23 @@ export const listPersons = async (
         prisma.person.count({ where }),
     ]);
 
-    // A7: tickets of the person as assignee in an open status. Derived, never stored. One grouped query for the page (D09).
+    // A7 and ADR 0025 decision 8: the open tickets of the person as the PIC or as a helper. Derived, never stored. One statement for the page
+    // (D09, L132: the ids go in as one array parameter). The two sources are disjoint (the trigger `tickets_pic_not_helper`), so each ticket counts once.
+    const openStatuses = Prisma.join(TICKET_OPEN_STATUSES.map((status) => Prisma.sql`${status}::"TicketStatus"`));
+    const personIds = rows.map((row) => row.id);
     const openCounts = rows.length === 0
         ? []
-        : await prisma.ticket.groupBy({
-              by: ["assignee_id"],
-              where: { assignee_id: { in: rows.map((row) => row.id) }, status: { in: [...TICKET_OPEN_STATUSES] } },
-              _count: { _all: true },
-          });
-    const openByPerson = new Map(openCounts.map((group) => [group.assignee_id, group._count._all]));
+        : await prisma.$queryRaw<{ person_id: string; open: number }[]>`
+            SELECT pairs.person_id, count(*)::int AS open
+            FROM (
+                SELECT t.assignee_id AS person_id FROM tickets t
+                WHERE t.assignee_id = ANY(${personIds}::text[]) AND t.status IN (${openStatuses})
+                UNION ALL
+                SELECT h.person_id FROM ticket_helpers h JOIN tickets t ON t.number = h.ticket_number
+                WHERE h.person_id = ANY(${personIds}::text[]) AND t.status IN (${openStatuses})
+            ) pairs
+            GROUP BY pairs.person_id`;
+    const openByPerson = new Map(openCounts.map((group) => [group.person_id, group.open]));
 
     const items = rows.map((row): ResponsePersonDTO => ({
         id: row.id,
