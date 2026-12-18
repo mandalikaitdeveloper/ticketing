@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { CalendarLabelEnumSchema, type CalendarLabelDTO } from "@ticketing/shared/it-calendar/it-calendar.schema";
-import { TicketTypeEnumSchema, type TicketPriorityDTO, type TicketTypeDTO } from "@ticketing/shared/enums";
+import { TicketTypeEnumSchema, type TicketPriorityDTO } from "@ticketing/shared/enums";
 import { zCalendarDate, zQueryBool } from "@ticketing/shared/lib/boundary";
 
 export const CALENDAR_VIEWS = ["month", "week"] as const;
@@ -36,11 +36,4 @@ export const CALENDAR_PRIORITY_TEXT: Record<TicketPriorityDTO, string> = {
     high: "Tinggi",
     medium: "Sedang",
     low: "Rendah",
-};
-
-export const CALENDAR_TYPE_TEXT: Record<TicketTypeDTO, string> = {
-    incident: "Gangguan",
-    service: "Permintaan Layanan",
-    access: "Permintaan Akses",
-    project: "Permintaan Proyek",
 };

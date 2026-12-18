@@ -1,11 +1,10 @@
 import { describe, expect, test } from "vitest";
 import { CALENDAR_LABEL } from "@ticketing/shared/it-calendar/it-calendar.schema";
-import { TICKET_PRIORITY, TICKET_TYPE } from "@ticketing/shared/enums";
+import { TICKET_PRIORITY } from "@ticketing/shared/enums";
 import {
     CALENDAR_LABEL_CLASS,
     CALENDAR_LABEL_TEXT,
     CALENDAR_PRIORITY_TEXT,
-    CALENDAR_TYPE_TEXT,
 } from "@/features/it-calendar/it-calendar.labels";
 
 describe("it-calendar.labels", () => {
@@ -28,8 +27,6 @@ describe("it-calendar.labels", () => {
 
     test("every priority and every type has a text", () => {
         for (const priority of TICKET_PRIORITY) expect(CALENDAR_PRIORITY_TEXT[priority]).toBeTruthy();
-        for (const type of TICKET_TYPE) expect(CALENDAR_TYPE_TEXT[type]).toBeTruthy();
         expect(CALENDAR_PRIORITY_TEXT.medium).toBe("Sedang");
-        expect(CALENDAR_TYPE_TEXT.incident).toBe("Gangguan");
     });
 });

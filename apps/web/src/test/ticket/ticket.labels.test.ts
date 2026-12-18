@@ -14,6 +14,12 @@ it("maps the locked ticket enums and formats the identifier", () => {
     expect(ticketNumber(42)).toBe("TKT-42");
 });
 
+it("ticket BR35, AC69: names the five request types for software work", () => {
+    expect(TICKET_TYPE_LABELS).toEqual({
+        incident: "Error Sistem", service: "Permintaan Perubahan", access: "Permintaan Akses", project: "Pengembangan Baru", procurement: "Pengadaan",
+    });
+});
+
 describe("history labels (docs/DESIGN.md DS-W02: event and history labels use sentence case)", () => {
     it("capitalizes only the first word of every history label", () => {
         for (const [type, label] of Object.entries(TICKET_CHANGE_LABELS)) {

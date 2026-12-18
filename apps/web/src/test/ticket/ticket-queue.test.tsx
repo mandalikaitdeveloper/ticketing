@@ -119,7 +119,7 @@ it("shows Tanpa departemen for a row without department", () => {
 it("writes the type filter to the URL search and resets the page to 1", async () => {
     stubFormObservers();
     renderPage({ view: "unassigned", page: 3, take: 20 });
-    await choose("Semua jenis permintaan", "Gangguan");
+    await choose("Semua jenis permintaan", "Error Sistem");
     expect(router.navigate).toHaveBeenCalledTimes(1);
     expect(lastSearch({ view: "unassigned", page: 3, take: 20 })).toEqual({ view: "unassigned", type: "incident", page: 1, take: 20 });
 });

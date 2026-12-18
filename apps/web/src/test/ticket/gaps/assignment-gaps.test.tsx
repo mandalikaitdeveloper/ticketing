@@ -105,6 +105,15 @@ describe("ticket assignment gaps: assign dialog", () => {
     });
 });
 
+describe("ticket assignment gaps: procurement (ticket BR40, AC71)", () => {
+    it("shows the procurement helper and proposes no target", async () => {
+        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "high", hours: 8, suggested_at: null });
+        setupDialog(makeTicket({ type: "procurement", version: 4, allowed_actions: ["assign"] }));
+        expect(screen.getByText("Tiket pengadaan tidak punya usulan. Isi target sendiri.")).toBeTruthy();
+        expect(screen.queryByText("Tiket proyek tidak punya usulan. Isi target sendiri.")).toBeNull();
+    });
+});
+
 describe("ticket assignment gaps: edit priority dialog on the detail", () => {
     const openPriorityDialog = async () => {
         fireEvent.click(await screen.findByRole("button", { name: "Ubah Prioritas dan Target" }));

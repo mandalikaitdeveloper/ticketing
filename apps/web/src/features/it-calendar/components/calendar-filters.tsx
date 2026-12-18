@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { SelectFilter } from "@/components/ui/form/select";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { CALENDAR_LABEL_TEXT, CALENDAR_TYPE_TEXT } from "../it-calendar.labels";
+import { TICKET_TYPE_LABELS } from "@/features/ticket/ticket.labels";
+import { CALENDAR_LABEL_TEXT } from "../it-calendar.labels";
 import type { CalendarFilterAccess, CalendarSearch } from "../it-calendar.schema";
 
 type FilterPatch = Partial<Pick<CalendarSearch, "staff_id" | "label" | "type" | "mine">>;
@@ -20,7 +21,8 @@ interface CalendarFiltersProps {
 }
 
 const LABEL_OPTIONS = CALENDAR_LABEL.map((value) => ({ value, label: CALENDAR_LABEL_TEXT[value] }));
-const TYPE_OPTIONS = TICKET_TYPE.map((value) => ({ value, label: CALENDAR_TYPE_TEXT[value] }));
+// The ticket label map is the one source of the type labels (ticket BR37, rule FA03).
+const TYPE_OPTIONS = TICKET_TYPE.map((value) => ({ value, label: TICKET_TYPE_LABELS[value] }));
 
 // The filter row (DS-O02, DS-O03): a control that the keys do not allow is hidden, not disabled. Each change writes the URL.
 export function CalendarFilters({ search, access, hasFilter, staff, onChange, onReset }: CalendarFiltersProps) {

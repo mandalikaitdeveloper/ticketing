@@ -37,7 +37,7 @@ function setup() {
 
 async function fillValidForm() {
     fireEvent.change(screen.getByRole("textbox", { name: /Judul/ }), { target: { value: " VPN " } });
-    fireEvent.click(screen.getByRole("radio", { name: "Gangguan" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Error Sistem" }));
     const categoryTrigger = screen.getByRole("combobox", { name: /Kategori/ });
     await waitFor(() => expect(categoryTrigger).toHaveProperty("disabled", false));
     fireEvent.click(categoryTrigger);
@@ -46,6 +46,20 @@ async function fillValidForm() {
 }
 
 describe("Buat Tiket", () => {
+    it("ticket AC67: Jenis Permintaan shows the five software types in order", () => {
+        setup();
+        const names = screen.getAllByRole("radio").map((radio) => document.getElementById(radio.getAttribute("aria-labelledby") ?? "")?.textContent);
+        expect(names).toEqual(["Error Sistem", "Permintaan Perubahan", "Permintaan Akses", "Pengembangan Baru", "Pengadaan"]);
+    });
+
+    it("ticket AC70: no example names a printer; Pengadaan names software and hardware", () => {
+        setup();
+        const form = document.body.textContent ?? "";
+        expect(form).not.toMatch(/printer/i);
+        expect(screen.getByText("Lisensi software, langganan aplikasi, laptop atau server baru")).toBeTruthy();
+        expect(screen.getByText("Transaksi POS gagal disimpan, laporan ERP tidak muncul")).toBeTruthy();
+    });
+
     it("AC39: tells under Judul that every employee sees the title in the IT calendar", () => {
         setup();
         const text = "Judul dapat dilihat semua karyawan di kalender IT. Jangan menulis data rahasia.";

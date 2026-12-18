@@ -47,7 +47,7 @@ describe("change type dialog", () => {
     it("sends the new type, the new category and the ticket version", async () => {
         vi.mocked(service.changeType).mockResolvedValueOnce(makeTicket({ version: 5 }));
         const { onClose } = setup();
-        fireEvent.click(screen.getByRole("radio", { name: /Permintaan Layanan/ }));
+        fireEvent.click(screen.getByRole("radio", { name: /Permintaan Perubahan/ }));
         await chooseOther();
         fireEvent.click(await readySubmit());
         await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
