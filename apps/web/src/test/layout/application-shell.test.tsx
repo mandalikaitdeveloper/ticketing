@@ -4,6 +4,7 @@ import { Provider, createStore } from "jotai";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { currentUserAtom, endingSessionAtom } from "@/features/auth/auth.store";
+import { jotaiStore } from "@/lib/store";
 import { PERMISSIONS } from "@/shared/permissions";
 import { makeSession } from "@/test/auth/session.fixture";
 
@@ -50,6 +51,21 @@ describe("(application) shell gate", () => {
     expect(screen.queryByRole("status")).toBeNull();
     expect(screen.getByRole("navigation", { name: "Sidebar" })).toBeTruthy();
     expect(screen.getByTestId("outlet")).toBe(outlet);
+  });
+
+  it("reloads the page when the browser restores it from the back-forward cache during logout", () => {
+    const reload = vi.fn();
+    vi.stubGlobal("location", { ...window.location, reload });
+    renderShell(makeSession({ permissions: [PERMISSIONS.ticketing.holidayRead] }));
+    jotaiStore.set(endingSessionAtom, true);
+
+    const event = new Event("pageshow");
+    Object.defineProperty(event, "persisted", { value: true });
+    act(() => void window.dispatchEvent(event));
+
+    expect(reload).toHaveBeenCalledTimes(1);
+    jotaiStore.set(endingSessionAtom, false);
+    vi.unstubAllGlobals();
   });
 
   it("shows Akses Ditolak, without the sidebar, for a session with no Ticketing key", () => {

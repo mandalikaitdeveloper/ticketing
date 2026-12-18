@@ -6,6 +6,7 @@ import { Topbar } from "@/components/layout/topbar";
 import { MenuSearch } from "@/components/layout/menu-search";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { bootstrapSession } from "@/features/auth/auth.guard";
+import { reloadIfRestoredWhileLeaving } from "@/features/auth/auth.sso";
 import { currentUserAtom, endingSessionAtom } from "@/features/auth/auth.store";
 import { AccessDeniedPage, LogoutSpinner } from "@/features/auth/components";
 import { homeFor } from "@/features/auth/home-page";
@@ -38,6 +39,10 @@ function isAccessDenied(user: { permissions: readonly string[]; is_system: boole
 function AppShellGate() {
     const user = useAtomValue(currentUserAtom);
     const endingSession = useAtomValue(endingSessionAtom);
+    useEffect(() => {
+        window.addEventListener("pageshow", reloadIfRestoredWhileLeaving);
+        return () => window.removeEventListener("pageshow", reloadIfRestoredWhileLeaving);
+    }, []);
     return (
         <>
             {endingSession && <LogoutSpinner />}

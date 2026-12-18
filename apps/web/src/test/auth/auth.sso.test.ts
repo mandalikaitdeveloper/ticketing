@@ -273,3 +273,61 @@ describe("autoSsoLogin loop breaker", () => {
     expect(JSON.parse([...storage.values()][0]!)).toEqual([Date.now()]);
   });
 });
+
+// A page restored from the back-forward cache keeps its in-memory state: the logout flag and the spinner.
+describe("reloadIfRestoredWhileLeaving", () => {
+  let reload: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    reload = vi.fn();
+    vi.stubGlobal("window", {
+      location: { assign: vi.fn(), replace: vi.fn(), reload },
+      sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    });
+  });
+
+  async function freshModules() {
+    vi.resetModules();
+    const sso = await import("@/features/auth/auth.sso");
+    const { jotaiStore } = await import("@/lib/store");
+    const { endingSessionAtom } = await import("@/features/auth/auth.store");
+    return { sso, jotaiStore, endingSessionAtom };
+  }
+
+  const pageshow = (persisted: boolean) => ({ persisted }) as PageTransitionEvent;
+
+  it("reloads a restored page while the logout is in progress", async () => {
+    const { sso } = await freshModules();
+    sso.beginEndSession();
+
+    sso.reloadIfRestoredWhileLeaving(pageshow(true));
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("reloads a restored page after it started the SSO login", async () => {
+    const { sso } = await freshModules();
+    sso.autoSsoLogin("/me");
+
+    sso.reloadIfRestoredWhileLeaving(pageshow(true));
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not reload a restored page that was not leaving", async () => {
+    const { sso } = await freshModules();
+
+    sso.reloadIfRestoredWhileLeaving(pageshow(true));
+
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("does not reload a normal page load", async () => {
+    const { sso, jotaiStore, endingSessionAtom } = await freshModules();
+    jotaiStore.set(endingSessionAtom, true);
+
+    sso.reloadIfRestoredWhileLeaving(pageshow(false));
+
+    expect(reload).not.toHaveBeenCalled();
+  });
+});

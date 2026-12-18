@@ -89,6 +89,7 @@ Section Jabatan: Divisi | Jabatan | Akses sistem @muted
 
 "Keluar" asks for confirmation only when the ticket form contains unsaved text.
 A centered spinner hides the current screen during logout. A failed request restores the screen and shows an error.
+If the browser restores the page from the back-forward cache during logout, the page reloads. The reload runs the session check again.
 
 ### Logout callback `/auth/signed-out`
 

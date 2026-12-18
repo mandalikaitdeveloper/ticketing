@@ -91,6 +91,14 @@ export function cancelEndSession(): void {
 }
 
 /**
+ * `pageshow` listener. The back-forward cache restores a page with its memory: the logout spinner
+ * and the `leaving` flag stay on, and no guard runs again. A reload runs the session bootstrap.
+ */
+export function reloadIfRestoredWhileLeaving(event: PageTransitionEvent): void {
+  if (event.persisted && (leaving || jotaiStore.get(endingSessionAtom))) window.location.reload();
+}
+
+/**
  * SSO login without a user click (no session, or the session expired). After 2 attempts in 30 s
  * it shows the SSO error page instead and resets the count. When the counter cannot be read or
  * written, the loop cannot be stopped, so it shows the SSO error page too: its retry button
