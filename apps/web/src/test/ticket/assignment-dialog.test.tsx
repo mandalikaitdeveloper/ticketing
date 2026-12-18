@@ -397,6 +397,32 @@ describe("assignment form: planned start and finish", () => {
         expect(time(/Jam Selesai/)).toHaveProperty("value", "");
     });
 
+    it("F5 r2: an edit restores the stored finish when an automatic finish is dropped, and a priority-only change saves without target_at", async () => {
+        vi.mocked(service.targetSuggestion)
+            .mockResolvedValueOnce({ ...answer(new Date("2026-12-29T03:00:00Z"), start28), priority: "low" })
+            .mockRejectedValueOnce(new ApiClientError(500, "Boom"))
+            .mockResolvedValueOnce(answer(null, start28))
+            .mockResolvedValueOnce(answer(null, start28));
+        vi.mocked(service.changePriority).mockResolvedValueOnce(editTicket({ version: 6 }));
+        const onClose = setupEdit("change_priority", editTicket());
+        fireEvent.click(screen.getByRole("radio", { name: "Rendah" }));
+        fireEvent.click(await screen.findByRole("button", { name: "Gunakan usulan" }));
+        expect(time(/Jam Selesai/)).toHaveProperty("value", "10:00");
+        fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
+        expect((await screen.findByRole("alert")).textContent).toBe("Usulan tidak dapat dimuat. Isi target sendiri.");
+        expect(time(/Jam Selesai/)).toHaveProperty("value", "16:00");
+        fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
+        expect(await screen.findByText("Tidak ada usulan target. Isi target sendiri.")).toBeTruthy();
+        expect(time(/Jam Selesai/)).toHaveProperty("value", "16:00");
+        fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
+        await waitFor(() => expect(screen.queryByText("Memuat usulan target...")).toBeNull());
+        await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Simpan" })); });
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+        const [, body] = vi.mocked(service.changePriority).mock.calls[0];
+        expect(body).not.toHaveProperty("target_at");
+        expect(body).toHaveProperty("priority");
+    });
+
     it("F5: a manual finish stays when the latest proposal fails", async () => {
         vi.mocked(service.targetSuggestion)
             .mockResolvedValueOnce(answer(new Date("2026-12-29T03:00:00Z")))

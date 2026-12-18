@@ -118,10 +118,11 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
     }
 
     // The latest proposal failed or is empty: an automatic finish from an earlier answer no longer fits the new priority.
+    // A new assignment clears it. An edit restores the stored finish, so a change of priority alone still saves.
     function dropAutomaticFinish() {
         if (finishSourceRef.current !== "auto") return false;
-        form.setValue("target_date", "");
-        form.setValue("target_time", "");
+        form.setValue("target_date", action === "assign" ? "" : previous.target_date);
+        form.setValue("target_time", action === "assign" ? "" : previous.target_time);
         return true;
     }
 
