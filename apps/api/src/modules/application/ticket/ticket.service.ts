@@ -596,6 +596,9 @@ export async function listTicketChanges(
 ): Promise<ResponseTicketChangeListDTO> {
     const person = await requirePerson(sub);
     assertTicketNumber(number);
+    // Fast path: no lock. A caller outside the scope gets 404 before it can take a lock on the row (S22, D14).
+    const visible = await prisma.ticket.findFirst({ where: { number, ...scopeWhere(session, "read", person.id) }, select: { number: true } });
+    if (!visible) throw ticketNotFound();
     // Lock by number (a short `FOR SHARE`), then read the helpers in a second query: a helper removed while this call waits is refused
     // (flow.md → Lock, then read helpers). The page reads below need no lock.
     await prisma.$transaction(async (tx) => {

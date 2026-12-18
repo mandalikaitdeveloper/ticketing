@@ -86,6 +86,24 @@ describe("issueAttachmentLink: helpers (AC96, AB23, AB25)", () => {
         expect(await linksOf(file.id)).toHaveLength(0);
     });
 
+    test("S22, D14: an IT Staff outside the team gets 404 without waiting for a held FOR UPDATE", async () => {
+        const { ticket, file } = await teamFile();
+        const holder = new Client({ connectionString: env.DATABASE_URL });
+        await holder.connect();
+        try {
+            await holder.query("BEGIN");
+            await holder.query("SELECT number FROM tickets WHERE number = $1 FOR UPDATE", [ticket.number]);
+            const call = refused(issueAttachmentLink(outsider.sub, ticket.number, file.id, STAFF_SESSION));
+            const outcome = await Promise.race([call, Bun.sleep(1_000).then(() => "waiting")]);
+
+            expect(outcome).toMatchObject({ statusCode: 404, code: "ATTACHMENT_NOT_FOUND" });
+        } finally {
+            await holder.query("ROLLBACK").catch(() => undefined);
+            await holder.end();
+        }
+        expect(await linksOf(file.id)).toHaveLength(0);
+    });
+
     test("AB25: a helper removed while the link request waits for the ticket lock gets 404 and no link row", async () => {
         const { ticket, file } = await teamFile();
         let release!: () => void;

@@ -174,6 +174,9 @@ export async function issueAttachmentLink(
     // The read scope of the keys (rbac BR4). A family with `team` locks by number alone and checks the helpers after the lock (AB25).
     const scope = lockScopeSql(session, "read", person.id);
     assertTicketNumber(number, attachmentNotFound);
+    // Fast path: no lock. A caller outside the scope gets 404 before it can take a lock on the row (S22, D14).
+    const visible = await prisma.ticket.findFirst({ where: { number, ...scopeWhere(session, "read", person.id) }, select: { number: true } });
+    if (!visible) throw attachmentNotFound();
     const file = await prisma.$transaction(async (tx) => {
         const [locked] = await tx.$queryRaw<{ number: number; requester_id: string; assignee_id: string | null }[]>`
             SELECT number, requester_id, assignee_id FROM tickets WHERE number = ${number} ${scope} FOR SHARE`;

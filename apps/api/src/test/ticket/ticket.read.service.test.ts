@@ -83,6 +83,25 @@ describe("getTicket and listTicketChanges: helpers (AC95, AC96, AC102, AC105, AB
         await expect(listTicketChanges(other.sub, ticket.number, changeQuery(), STAFF_SESSION)).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
     });
 
+    test("S22, D14: an IT Staff outside the team gets 404 on the history without waiting for a held FOR UPDATE", async () => {
+        const helper = await staffOf("helper", "Helper");
+        const other = await staffOf("other", "Other");
+        const { ticket } = await teamTicket([helper]);
+        const holder = new PgClient({ connectionString: process.env["DATABASE_URL"] });
+        await holder.connect();
+        try {
+            await holder.query("BEGIN");
+            await holder.query("SELECT number FROM tickets WHERE number = $1 FOR UPDATE", [ticket.number]);
+            const call = listTicketChanges(other.sub, ticket.number, changeQuery(), STAFF_SESSION).then(() => "answered", (error: unknown) => error);
+            const outcome = await Promise.race([call, Bun.sleep(1_000).then(() => "waiting")]);
+
+            expect(outcome).toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+        } finally {
+            await holder.query("ROLLBACK").catch(() => undefined);
+            await holder.end();
+        }
+    });
+
     test("AC95: a helper without the read-assigned key gets 404", async () => {
         const helper = await createPerson(PREFIX, "nokey", { name: "No Key", keys: { requester: true } });
         const { ticket } = await teamTicket([]);
