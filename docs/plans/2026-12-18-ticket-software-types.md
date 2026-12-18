@@ -7,7 +7,7 @@ Requirements: [ticket README → Software request types and categories](../modul
 ## Design
 
 - Contract (ARC): `TICKET_TYPE` and the Prisma enum `TicketType` get `procurement` as the last value. Additive, no field or code changes ([ticket api.md](../modules/ticket/api.md#software-request-types-and-categories-arc-2026-12-18)).
-- Migration (ARC): `20261218120000_ticket_software_types` adds the enum value and moves the category list in four `lower(name)` statements, safe for names typed by hand ([ticket data.md](../modules/ticket/data.md#software-request-types-and-categories-arc-2026-12-18)).
+- Migration (ARC): `20261218120000_ticket_software_types` adds the enum value and moves the category list in five `lower(name)` statements, safe for names typed by hand and for an "ERP" row next to "Aplikasi" ([ticket data.md](../modules/ticket/data.md#software-request-types-and-categories-arc-2026-12-18)).
 - Backend: the target proposal returns `suggested_at: null` for `project` and `procurement` (BR40). Nothing else in the API reads the type value.
 - Frontend: one label map (`TICKET_TYPE_LABELS`); the calendar imports it under FA03 and `CALENDAR_TYPE_TEXT` goes. New examples, no printer. The assign dialog helper for `procurement`.
 - Test fixture: `resetDatabase()` keeps the five S1 names (SA hand-off). Only the migration tests read the migrated list.
@@ -17,12 +17,31 @@ Requirements: [ticket README → Software request types and categories](../modul
 
 | # | Track | Owner | Layer | Files | REQUIRED SKILL | Rules | Verification | Depends |
 |---|---|---|---|---|---|---|---|---|
-| T1 | contract | ARC | shared enum + Prisma enum + migration | `packages/shared/src/enums.ts`, its test; `apps/api/prisma/schema.prisma`; `apps/api/prisma/migrations/20261218120000_ticket_software_types/migration.sql` | backend-database, backend-endpoint | BR35, BR36, BR42 to BR44, H06, D06 | RED shared test for `procurement`; `bun run --cwd packages/shared gate`; `prisma validate`; migrate deploy on the dev and test databases; `bun scripts/check-parity.ts --strict` | – |
-| T2 | be | BE | migration tests | `apps/api/src/test/migration/ticket-software-types.migration.test.ts`; AC26 case of `directory-tables.migration.test.ts` | backend-testing | AC74 to AC78 | `bun run --cwd apps/api test:migration` on a fresh `_test` database | T1 |
-| T3 | be | BE | service + tests | `ticket.service.ts` (`suggestTarget`); ticket, assignment and calendar tests | backend-testing | BR39 to BR41, AC68, AC71 to AC73, AB17, AB18 | RED on the suggestion test, then the touched test files pass | T1 |
-| T4 | fe | FE | labels, examples, filters, assign helper + tests | `ticket.labels.ts`, `ticket-fields.tsx`, `assignment-dialog.tsx`, `it-calendar.labels.ts`, `calendar-filters.tsx`; web tests | frontend-dev-flow, frontend-ui, frontend-testing | BR35 to BR38, BR41, AC67, AC69, AC70 | RED on the label and create page tests; `bun run --cwd apps/web gate`; `test:ui` | T1 |
+| T1 | contract | ARC | shared enum + Prisma enum + migration | `packages/shared/src/enums.ts`, its test; `apps/api/prisma/schema.prisma`; `apps/api/prisma/migrations/20261218120000_ticket_software_types/migration.sql` | backend-database, backend-endpoint | BR35, BR36, BR42 to BR44, H06, D06 | RED shared test for `procurement`; `bun run --cwd packages/shared gate`; `prisma validate`; `migrate deploy` on the worktree dev and test databases, then `SELECT 'procurement'::"TicketType"` on each; `bun scripts/check-parity.ts --strict` | – |
+| T2 | be | BE | migration tests | `apps/api/src/test/migration/ticket-software-types.migration.test.ts`; AC26 case of `directory-tables.migration.test.ts` | backend-testing | BR42 to BR44, AC74 to AC78, H06 | `bun run --cwd apps/api test:migration` on a fresh `_test` database (the worktree test database after `migrate deploy`) | T1 |
+| T3 | be | BE | service + tests | `ticket.service.ts` (`suggestTarget`); ticket, assignment and calendar tests (table below) | backend-testing | BR39 to BR41, AC68, AC71 to AC73, AB17, AB18 | RED on the suggestion test, then `bun run --cwd apps/api test <files of the table>` | T1 |
+| T4 | fe | FE | labels, examples, filters, assign helper + tests | `ticket.labels.ts`, `ticket-fields.tsx`, `assignment-dialog.tsx`, `it-calendar.labels.ts`, `calendar-filters.tsx`; web tests (table below) | frontend-dev-flow, frontend-ui, frontend-testing | BR35 to BR38, BR40, BR41, AC67, AC69 to AC73 (labels) | RED on the label and create page tests; `bun run --cwd apps/web gate`; `bun run --cwd apps/web test:ui` | T1 |
 | T5 | docs | ARC | module docs status | `docs/prd/README.md` row; README status lines | module-documentation | – | rows re-read against the code | T2–T4 |
 | T6 | all | QA | gates and hand-off | `docs/reviews/`, `docs/qa/` | backend-security-review, frontend-security-review, backend-verify, frontend-verify, branch-finish | – | security evidence; CODE review by codex; full backend and frontend verify; PR to `dev` and CI green | T1–T5 |
+
+## Verification per AC and AB
+
+| Case | Task | Test file | Check |
+|---|---|---|---|
+| AC67 | T4 | `apps/web/src/test/ticket/ticket-create-page.test.tsx` | five radio labels in order |
+| AC68, AB17 | T3 | `apps/api/src/test/ticket/ticket.route.test.ts` (or the create route file) | `procurement` → 201, `new`; `purchase` and `Pengadaan` → 422 on `type`, no row |
+| AC69 | T4 | `apps/web/src/test/ticket/ticket.labels.test.ts`; detail UI test | `incident` shows "Error Sistem" in the detail fact |
+| AC70 | T4 | `ticket-create-page.test.tsx` | no "Printer"; the Pengadaan example text |
+| AC71 | T3, T4 | assignment suggestion service test; assign dialog UI test | `suggested_at: null` for `procurement`; assign without `target_at` → 422; helper text shows |
+| AC72 | T3, T4 | change type route test; `ticket-history` UI test | `service` → `procurement` keeps `new`; history shows both labels |
+| AC73 | T3 | ticket list and queue service tests | filter `procurement` returns only those tickets |
+| AB18 | T3 | it-calendar route test | Requester + `type=procurement` → 403 `CALENDAR_FILTER_FORBIDDEN` |
+| AC74 | T2 | `ticket-software-types.migration.test.ts` | fresh DB: active rows ERP, POS, HRIS, DRP, Lainnya in order |
+| AC75 | T2 | same | old state with a "Jaringan" and an "Aplikasi" ticket, run the file: names "Jaringan" and "ERP"; "Jaringan" not active; plus the "ERP next to Aplikasi" edge |
+| AC76 | T2 | same | the settings order query (`sort_order`, `name`): five active, then the three old inactive rows |
+| AC77 | T2 | same | old state with "pos" typed by hand: the file succeeds; one active `lower(name) = 'pos'` named "POS" |
+| AC78 | T2 | same, plus category AC15 service test (existing) | after the move, the reactivate write makes "Jaringan" an active option again |
+| H06 | T2 | same | `'procurement'::"TicketType"` and a `procurement` ticket insert after the deploy |
 
 ## Open question for the user (before the release, not a build blocker)
 
