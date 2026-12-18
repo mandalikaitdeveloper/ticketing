@@ -1158,6 +1158,24 @@ describe("POST /api/app/tickets/:number/change-priority", () => {
         expect(await adminRows()).toHaveLength(0);
     });
 
+    test("F2: the activity text follows the changed fields (priority, schedule, or both)", async () => {
+        const ticket = await assignedTicket();
+
+        const responses = [
+            await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { priority: "low", version: 2 }),
+            await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { start_mode: "scheduled", planned_start_at: START, target_at: FINISH, version: 3 }),
+            await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { priority: "medium", target_at: "2099-01-07T08:00:00.000Z", version: 4 }),
+        ];
+
+        expect(responses.map((res) => res.status)).toEqual([200, 200, 200]);
+        const texts = (await adminRows()).sort((a, b) => a.id - b.id).map((row) => row.description);
+        expect(texts).toEqual([
+            `Ubah prioritas tiket TKT-${ticket.number}`,
+            `Ubah jadwal tiket TKT-${ticket.number}`,
+            `Ubah prioritas dan jadwal tiket TKT-${ticket.number}`,
+        ]);
+    });
+
     test("AB9: each change writes a history row, with no cap", async () => {
         const ticket = await assignedTicket();
 

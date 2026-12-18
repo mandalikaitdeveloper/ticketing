@@ -968,7 +968,7 @@ export async function changeTicketPriority(
     body: ParsedTicketChangePriorityDTO,
     session: SessionActor,
     now: Date = businessNow(),
-): Promise<{ ticket: ResponseTicketDTO; changed: boolean }> {
+): Promise<{ ticket: ResponseTicketDTO; changed: boolean; priorityChanged?: boolean; scheduleChanged?: boolean }> {
     const person = await requirePerson(sub);
     const holidays = await holidaysForRise(number, body.priority, now);
 
@@ -1005,7 +1005,12 @@ export async function changeTicketPriority(
         await tx.ticketChange.create({
             data: { created_at: now, ticket_number: number, type: "reprioritized", version: updated.version, actor_id: person.id, before, after },
         });
-        return { ticket: detailOf(updated, session, person.id), changed: true };
+        return {
+            ticket: detailOf(updated, session, person.id),
+            changed: true,
+            priorityChanged,
+            scheduleChanged: schedule.targetChanged || schedule.startChanged,
+        };
     }, TX_OPTIONS);
 }
 

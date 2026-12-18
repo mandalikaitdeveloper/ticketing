@@ -115,7 +115,10 @@ export const changeTypeHandler = async (c: Context) => {
 export const changePriorityHandler = async (c: Context) => {
     const { number } = getValidated<ParamTicketDTO>(c, "param");
     const body = getValidated<ParsedTicketChangePriorityDTO>(c, "json");
-    const { ticket, changed } = await ticketService.changeTicketPriority(sessionSub(c), number, body, sessionActor(c));
-    if (changed) await logActivity(c, "UPDATE", `Ubah prioritas tiket TKT-${number}`);
+    const { ticket, changed, priorityChanged, scheduleChanged } = await ticketService.changeTicketPriority(sessionSub(c), number, body, sessionActor(c));
+    if (changed) {
+        const subject = priorityChanged && scheduleChanged ? "prioritas dan jadwal" : scheduleChanged ? "jadwal" : "prioritas";
+        await logActivity(c, "UPDATE", `Ubah ${subject} tiket TKT-${number}`);
+    }
     return sendSuccess(c, ticket, 200);
 };
