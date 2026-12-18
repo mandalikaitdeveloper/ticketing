@@ -6,8 +6,8 @@ import { startSsoLogin } from "../auth.sso";
 interface AuthMessageCardProps {
   title: string;
   message: ReactNode;
-  /** Label of the one primary action; it starts a new SSO login. */
-  actionLabel: string;
+  /** Label of the one primary action; it starts a new SSO login. Omit it to show no action. */
+  actionLabel?: string;
 }
 
 /** Message page of the `(auth)` group: a centered card with one primary action and no sidebar. */
@@ -19,11 +19,13 @@ export function AuthMessageCard({ title, message, actionLabel }: AuthMessageCard
           <h1 className="text-xl leading-none font-semibold">{title}</h1>
           <CardDescription>{message}</CardDescription>
         </CardHeader>
-        <CardContent>
-          <Button type="button" onClick={() => startSsoLogin()}>
-            {actionLabel}
-          </Button>
-        </CardContent>
+        {actionLabel && (
+          <CardContent>
+            <Button type="button" onClick={() => startSsoLogin()}>
+              {actionLabel}
+            </Button>
+          </CardContent>
+        )}
       </Card>
     </main>
   );

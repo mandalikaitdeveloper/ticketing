@@ -7,6 +7,7 @@ import type { ResponseMeSessionDTO } from "./auth.schema";
 export const accessTokenAtom = atom<string | null>(null);
 export const accessTokenExpiresAtAtom = atom<number | null>(null); // epoch ms
 export const currentUserAtom = atom<ResponseMeSessionDTO | null>(null);
+export const endingSessionAtom = atom(false);
 
 export const isAuthenticatedAtom = atom((get) => !!get(accessTokenAtom));
 
