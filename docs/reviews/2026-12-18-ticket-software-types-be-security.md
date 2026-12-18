@@ -75,4 +75,10 @@ None needed.
 
 ## Scan
 
-See the next commit's run of `bun run check:security`; the output is copied below after it runs.
+`bun run check:security -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD` (base `97e2216`, run on the commit that added this file):
+
+```
+security-quality: PASS (35 changed files, 1 security scope(s))
+```
+
+The scan runs again on the final commit before the PR.
