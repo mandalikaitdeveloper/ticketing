@@ -1,6 +1,6 @@
 import { z } from "zod";
 import {
-    RequestTicketAssignSchema, RequestTicketChangeTypeSchema, RequestTicketRejectSchema,
+    RequestTicketAssignSchema, RequestTicketChangeTypeSchema, RequestTicketRejectSchema, TicketStartModeEnumSchema,
 } from "@ticketing/shared/ticket/ticket.schema";
 import { parseWibTarget } from "@/lib/wib-datetime";
 
@@ -8,6 +8,9 @@ import { parseWibTarget } from "@/lib/wib-datetime";
 const AssignmentFieldsSchema = z.object({
     priority: RequestTicketAssignSchema.shape.priority,
     assignee_id: RequestTicketAssignSchema.shape.assignee_id.optional(),
+    start_mode: TicketStartModeEnumSchema,
+    start_date: z.string(),
+    start_time: z.string(),
     target_date: z.string(),
     target_time: z.string(),
 });
@@ -17,13 +20,21 @@ const AssignmentFieldsSchema = z.object({
  * shows every message at once (QA r2 N5). A rule on the whole object does not do that: Zod 4 skips an object-level
  * refine when a field already has a type error, so the message of a field that was checked there never showed.
  * `requiresTarget` is true for "Tugaskan": the date and the time of the target are both required there.
+ * `requiresStart` is true while the start mode is "Jadwalkan" and the start has to be filled: the date and the time of the start are both required.
  */
 export const assignmentFieldsSchema = (
-    { needsStaff, requiresTarget }: { needsStaff: boolean; requiresTarget: boolean },
+    { needsStaff, requiresTarget, requiresStart = false }: { needsStaff: boolean; requiresTarget: boolean; requiresStart?: boolean },
 ): z.ZodType<AssignmentFields, AssignmentFields> =>
     z.object({
         priority: RequestTicketAssignSchema.shape.priority,
         assignee_id: needsStaff ? RequestTicketAssignSchema.shape.assignee_id : RequestTicketAssignSchema.shape.assignee_id.optional(),
+        start_mode: TicketStartModeEnumSchema,
+        start_date: requiresStart
+            ? z.string({ message: "Tanggal mulai wajib diisi" }).min(1, "Tanggal mulai wajib diisi")
+            : z.string(),
+        start_time: requiresStart
+            ? z.string({ message: "Jam mulai wajib diisi" }).min(1, "Jam mulai wajib diisi")
+            : z.string(),
         target_date: requiresTarget
             ? z.string({ message: "Tanggal target wajib diisi" }).min(1, "Tanggal target wajib diisi")
             : z.string(),
@@ -35,6 +46,8 @@ export const RejectFieldsSchema = RequestTicketRejectSchema.pick({ reason: true 
 export const ChangeTypeFieldsSchema = RequestTicketChangeTypeSchema.pick({ type: true, category_id: true });
 
 export type AssignmentFields = z.input<typeof AssignmentFieldsSchema>;
+export type StartRequest = { start_mode: "now" } | { start_mode: "scheduled"; planned_start_at: string };
+export type StartFieldName = "start_date" | "start_time";
 
 export function changedTarget(
     fields: Pick<AssignmentFields, "target_date" | "target_time">,
@@ -49,6 +62,58 @@ export function changedTarget(
     if (!target_at) return { error: "Isi tanggal target yang valid.", field: "target_date" };
     if (new Date(target_at).getTime() <= Date.now()) return { error: "Target harus lebih dari waktu sekarang.", field: "target_date" };
     return { target_at };
+}
+
+/**
+ * The start keys of the request, or an error on one field (ADR 0024). "Mulai sekarang" always counts as a change.
+ * A scheduled start that equals the stored start sends nothing and is not checked again, so an older ticket without a
+ * start, or a start that is now in the past, never blocks an unrelated edit (BR26 checks a changed start only).
+ * `required` is true for "Tugaskan", which always sends a start.
+ */
+export function changedStart(
+    fields: Pick<AssignmentFields, "start_mode" | "start_date" | "start_time">,
+    previous: Pick<AssignmentFields, "start_date" | "start_time">,
+    { locked, required, now = Date.now() }: { locked: boolean; required: boolean; now?: number },
+): { start?: StartRequest; error?: string; field?: StartFieldName } {
+    if (locked) return {};
+    if (fields.start_mode === "now") return { start: { start_mode: "now" } };
+    if (!required && fields.start_date === previous.start_date && fields.start_time === previous.start_time) return {};
+    if (!fields.start_date) return { error: "Tanggal mulai wajib diisi", field: "start_date" };
+    if (!fields.start_time) return { error: "Jam mulai wajib diisi", field: "start_time" };
+    if (!DATE_PATTERN.test(fields.start_date)) return { error: "Isi tanggal mulai yang valid.", field: "start_date" };
+    if (!TIME_PATTERN.test(fields.start_time)) return { error: "Isi jam mulai yang valid.", field: "start_time" };
+    const planned_start_at = parseWibTarget(fields.start_date, fields.start_time);
+    if (!planned_start_at) return { error: "Isi tanggal mulai yang valid.", field: "start_date" };
+    if (Date.parse(planned_start_at) <= now) return { error: "Pilih waktu mulai setelah waktu sekarang.", field: "start_date" };
+    return { start: { start_mode: "scheduled", planned_start_at } };
+}
+
+export const TARGET_ORDER_MESSAGE = "Target selesai harus setelah target mulai.";
+
+/**
+ * Finish after start (BR26, AC81, AC88). It compares the start and the finish that the save would leave: a changed part
+ * counts as typed, an unchanged part as stored. It checks nothing after work begins (`startEditable` false, Q10), for
+ * "Mulai sekarang" (the finish has to be after now anyway), or while a value is empty or malformed. The server checks again.
+ */
+export function targetOrderError(
+    fields: Pick<AssignmentFields, "start_mode" | "start_date" | "start_time" | "target_date" | "target_time">,
+    stored: { planned_start_at: Date | string | null; target_at: Date | string | null },
+    previous: Pick<AssignmentFields, "start_date" | "start_time" | "target_date" | "target_time">,
+    { startEditable }: { startEditable: boolean },
+): string | undefined {
+    if (!startEditable || fields.start_mode === "now") return;
+    const startUnchanged = fields.start_date === previous.start_date && fields.start_time === previous.start_time;
+    const finishUnchanged = fields.target_date === previous.target_date && fields.target_time === previous.target_time;
+    const start = startUnchanged ? instant(stored.planned_start_at) : instant(parseWibTarget(fields.start_date, fields.start_time));
+    const finish = finishUnchanged ? instant(stored.target_at) : instant(parseWibTarget(fields.target_date, fields.target_time));
+    if (start === undefined || finish === undefined) return;
+    return finish > start ? undefined : TARGET_ORDER_MESSAGE;
+}
+
+function instant(value: Date | string | null | undefined): number | undefined {
+    if (value === null || value === undefined) return;
+    const time = new Date(value).getTime();
+    return Number.isNaN(time) ? undefined : time;
 }
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;

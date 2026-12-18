@@ -95,8 +95,9 @@ describe("ticket assignment gaps: assign dialog", () => {
         expect(screen.getByText("Tiket proyek tidak punya usulan. Isi target sendiri.")).toBeTruthy();
         await chooseNina();
         fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
-        await waitFor(() => expect(service.targetSuggestion).toHaveBeenCalledWith(1087, { priority: "high" }));
-        await waitFor(() => expect(screen.queryByText("Memuat usulan target...")).toBeNull());
+        // The web asks no proposal for a type that has none (planned start N10); the finish stays open.
+        expect(service.targetSuggestion).not.toHaveBeenCalled();
+        expect(screen.queryByText("Memuat usulan target...")).toBeNull();
         expect(screen.getByRole("textbox", { name: /Jam Target/ })).toHaveProperty("value", "");
         fireEvent.click(screen.getByRole("button", { name: "Tugaskan" }));
         expect(await screen.findByText("Tanggal target wajib diisi")).toBeTruthy();
@@ -139,7 +140,9 @@ describe("ticket assignment gaps: edit priority dialog on the detail", () => {
         setupDetail(a1Keys);
         const dialog = await openPriorityDialog();
         fireEvent.click(dialog.getByRole("radio", { name: "Rendah" }));
-        await waitFor(() => expect(dialog.getByRole("textbox", { name: /Jam Target/ })).toHaveProperty("value", "10:00"));
+        // An edit opens with a manual finish (BR31): the proposal is only offered, and the person takes it.
+        fireEvent.click(await dialog.findByRole("button", { name: "Gunakan usulan" }));
+        expect(dialog.getByRole("textbox", { name: /Jam Target/ })).toHaveProperty("value", "10:00");
         fireEvent.click(dialog.getByRole("button", { name: "Simpan" }));
         await waitFor(() => expect(service.changePriority).toHaveBeenCalledOnce());
         expect(service.changePriority).toHaveBeenCalledWith(1087, { priority: "low", target_at: "2027-01-13T10:00:00+07:00", version: 5 });
