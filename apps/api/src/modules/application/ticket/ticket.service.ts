@@ -9,7 +9,7 @@ import { MAX_PG_INT, assertFitsPgInt, fitsPgInt } from "../../../lib/pg-int.js";
 import { GetPagination } from "../../../lib/utils/pagination.js";
 import { businessNow } from "../../../lib/clock.js";
 import { logger } from "../../../lib/logger.js";
-import { jakartaToday, proposeTarget, workingDayPredicate, type WorkingDayPredicate } from "../../../lib/working-time.js";
+import { proposeTarget, workingDayPredicate, type WorkingDayPredicate } from "../../../lib/working-time.js";
 import type { TicketPriorityDTO, TicketTypeDTO } from "@ticketing/shared/enums";
 import type {
     ParsedTicketAssignDTO, ParsedTicketChangePriorityDTO, ParsedTicketChangeTypeDTO, ParsedTicketReassignDTO, ParsedTicketRejectDTO,
@@ -420,19 +420,22 @@ export async function suggestTarget(
     // A data fault, not a client error: a plain Error reaches the unhandled path of errorHandler, which logs it and answers a generic 500 (E04).
     if (!defaults) throw new Error(`ticket_target_defaults row is missing for priority ${query.priority}`);
     const hours = defaults.resolution_hours;
-    // A manual type reads no holiday and proposes no time, so any anchor of the contract is echoed (CODE review r1 F3).
+    if (!anchorFitsContract(anchor)) throw fieldRefused("start_at", "Waktu mulai tidak valid");
     if (MANUAL_TARGET_TYPES.has(ticket.type)) return { priority: query.priority, hours, start_at: anchor, suggested_at: null };
-    if (!holidayWindowReadable(anchor)) throw fieldRefused("start_at", "Waktu mulai tidak valid");
     // S8 (flow.md → Target proposal 4a, ADR 0024): one read of the holiday dates from the Jakarta day of the anchor for 400 days.
     // A future start needs the window from its own day, not from today (AC83).
     const holidayDates = await loadHolidayDates(anchor);
     return { priority: query.priority, hours, start_at: anchor, suggested_at: proposeWithHolidays(anchor, hours, workingDayPredicate(holidayDates)) };
 }
 
-/** The holiday read needs the Jakarta day of the anchor as a 4-digit year. `loadHolidayDates` clamps the window end to the end of year 9999. */
-function holidayWindowReadable(anchor: Date): boolean {
-    if (Number.isNaN(anchor.getTime())) return false;
-    return jakartaToday(anchor).length === 10;
+/**
+ * Every answer value (the echo and `suggested_at`: at most 720 hours plus 366 guard steps after the anchor) must serialize as a 4-digit
+ * year, which `zDate` accepts. One rule for every type: the anchor plus 400 days stays in year 9999 (CODE review r2 F1, F2).
+ */
+const LAST_CONTRACT_INSTANT_MS = Date.UTC(9999, 11, 31, 23, 59, 59, 999);
+const ANCHOR_MARGIN_MS = 400 * 86_400_000;
+function anchorFitsContract(anchor: Date): boolean {
+    return anchor.getTime() + ANCHOR_MARGIN_MS <= LAST_CONTRACT_INSTANT_MS;
 }
 
 /** The types whose target the IT Admin types by hand: no proposal (assignment BR8, ticket BR40). */

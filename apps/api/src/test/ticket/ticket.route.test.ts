@@ -1386,41 +1386,36 @@ describe("GET /api/app/tickets/:number/target-suggestion with start_at (N9)", ()
         expect((await call("GET", `/${ticket.number}/target-suggestion?priority=high&${query}`, tokens.admin)).status).toBe(422);
     });
 
-    test("F1: a start at the end of year 9999 gives 422 on start_at, not 500", async () => {
-        const ticket = await insertTicket(rina, category);
+    test.each([
+        ["a nonproject ticket, 16.00Z on the last day of year 9999", {}, "9999-12-31T16:00:00Z"],
+        ["a project ticket, an offset that moves the instant into year 10000", { type: "project" as const }, "9999-12-31T23:59:59-01:00"],
+        ["a nonproject ticket, the end of year 9999", {}, "9999-12-31T23:59:59Z"],
+        ["a project ticket, the end of year 9999", { type: "project" as const }, "9999-12-31T23:59:59Z"],
+        ["a procurement ticket, the last day of year 9999", { type: "procurement" as const }, "9999-12-31T00:00:00Z"],
+    ])("F1, F2: %s gives 422 on start_at (anchor + 400 days passes year 9999)", async (_label, overrides, startAt) => {
+        const ticket = await insertTicket(rina, category, overrides);
 
-        const res = await call("GET", `/${ticket.number}/target-suggestion?priority=high&start_at=${encodeURIComponent("9999-12-31T23:59:59Z")}`, tokens.admin);
+        const res = await call("GET", `/${ticket.number}/target-suggestion?priority=high&start_at=${encodeURIComponent(startAt)}`, tokens.admin);
 
         expect(res.status).toBe(422);
         expect(await pathsOf(res)).toEqual(["start_at"]);
     });
 
-    test("F3: a start on the last day of year 9999 (00.00Z) gives 200 for a nonproject ticket and null for a project ticket", async () => {
-        const nonproject = await insertTicket(rina, category);
-        const project = await insertTicket(rina, category, { type: "project" });
-        const query = `priority=high&start_at=${encodeURIComponent("9999-12-31T00:00:00Z")}`;
+    test.each([
+        ["a normal anchor, nonproject", {}, "2099-01-05T13:00:00+07:00"],
+        ["a normal anchor, project", { type: "project" as const }, "2099-01-05T13:00:00+07:00"],
+        ["an anchor near the limit, nonproject", {}, "9998-11-01T00:00:00Z"],
+        ["an anchor near the limit, project", { type: "project" as const }, "9998-11-01T00:00:00Z"],
+        ["the last accepted anchor (limit minus 400 days), nonproject", {}, new Date(Date.UTC(9999, 11, 31, 23, 59, 59) - 400 * 86_400_000).toISOString()],
+        ["the last accepted anchor (limit minus 400 days), project", { type: "project" as const }, new Date(Date.UTC(9999, 11, 31, 23, 59, 59) - 400 * 86_400_000).toISOString()],
+    ])("F1, F2: %s gives 200 and the whole answer parses with the shared schema", async (_label, overrides, startAt) => {
+        const ticket = await insertTicket(rina, category, overrides);
 
-        const first = await call("GET", `/${nonproject.number}/target-suggestion?${query}`, tokens.admin);
-        const second = await call("GET", `/${project.number}/target-suggestion?${query}`, tokens.admin);
+        const res = await call("GET", `/${ticket.number}/target-suggestion?priority=high&start_at=${encodeURIComponent(startAt)}`, tokens.admin);
 
-        expect(first.status).toBe(200);
-        expect(await dataOf(first)).toMatchObject({ hours: 8, start_at: "9999-12-31T00:00:00.000Z" });
-        expect(second.status).toBe(200);
-        expect(await dataOf(second)).toMatchObject({ hours: 8, start_at: "9999-12-31T00:00:00.000Z", suggested_at: null });
-    });
-
-    test("F3: a start at the end of year 9999 (23.59Z) gives 200 null for a project ticket and 422 on start_at for a nonproject ticket", async () => {
-        const nonproject = await insertTicket(rina, category);
-        const project = await insertTicket(rina, category, { type: "project" });
-        const query = `priority=high&start_at=${encodeURIComponent("9999-12-31T23:59:59Z")}`;
-
-        const first = await call("GET", `/${nonproject.number}/target-suggestion?${query}`, tokens.admin);
-        const second = await call("GET", `/${project.number}/target-suggestion?${query}`, tokens.admin);
-
-        expect(first.status).toBe(422);
-        expect(await pathsOf(first)).toEqual(["start_at"]);
-        expect(second.status).toBe(200);
-        expect(await dataOf(second)).toMatchObject({ start_at: "9999-12-31T23:59:59.000Z", suggested_at: null });
+        expect(res.status).toBe(200);
+        const parsed = ResponseTicketTargetSuggestionSchema.safeParse(await dataOf(res));
+        expect(parsed.success).toBe(true);
     });
 
     test("403 for a Requester", async () => {

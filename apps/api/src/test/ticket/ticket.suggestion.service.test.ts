@@ -351,7 +351,7 @@ describe("suggestTarget: the planned start as the anchor", () => {
         }
     });
 
-    test("F1: an anchor whose 400-day holiday window cannot be read gives 422 on start_at, before any holiday read", async () => {
+    test("F1, F2: an anchor whose anchor + 400 days passes year 9999 gives 422 on start_at, before any holiday read", async () => {
         const ticket = await insertTicket(rina, category);
         const findMany = spyOn(prisma.holiday, "findMany");
 
