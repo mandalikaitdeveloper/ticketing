@@ -170,7 +170,9 @@ const mergeBase = (): string => {
     // The PR base (scripts/branch-base.ts, flow §2.0.1), then the older fallbacks.
     const branch = git(["rev-parse", "--abbrev-ref", "HEAD"])?.trim() ?? "";
     const prBase = baseRef(branch, (ref) => git(["rev-parse", "--verify", "--quiet", `refs/remotes/${ref}`]) !== null);
-    const candidates = baseArg ? [baseArg] : [prBase, "origin/main", "main"];
+    // A push that creates a branch sends an all-zero `before`; compare with HEAD^, as check:security does.
+    const given = baseArg && /^0+$/.test(baseArg) ? "HEAD^" : baseArg;
+    const candidates = given ? [given] : [prBase, "origin/main", "main"];
     for (const ref of candidates) {
         const mb = git(["merge-base", ref, "HEAD"]);
         if (mb) return mb.trim();
