@@ -203,10 +203,10 @@ Status: planned (`docs/plans/2026-12-18-ticket-multi-assignee.md`). Rules: [READ
 
 | Type | Audience | Recipient | Link | Dedupe key |
 |---|---|---|---|---|
-| `ticket_helper_added` | `helper` | each added helper, except the actor | `/ticket/<n>` | `ticket_helper_added:<n>:v<version>:<person>` |
-| `ticket_helper_removed` | `helper` | each removed helper, except the actor and except the new PIC of the same save | Antrean Saya | `ticket_helper_removed:<n>:v<version>:<person>` |
+| `ticket_helper_added` | `helper` | each added helper, except the actor | `/ticket/<n>` | `ticket_helper_added:<n>:v<version>` |
+| `ticket_helper_removed` | `helper` | each removed helper, except the actor and except the new PIC of the same save | Antrean Saya | `ticket_helper_removed:<n>:v<version>` |
 
-`staff_id` is null for both types, so the CHECK `notifications_staff_by_type` holds unchanged.
+`staff_id` is null for both types, so the CHECK `notifications_staff_by_type` holds unchanged. The key follows `notification.service.ts:94` and is unique per recipient (`@@unique([recipient_id, dedupe_key])`), so it fits `VARCHAR(64)`.
 
 ### Contract changes for helpers
 
