@@ -39,3 +39,8 @@ Positions: SA=n/a; ARC=Mikael; BE=n/a; FE=n/a; QA=n/a — QA report: n/a — no 
 
 | Date | Who | Step | Result |
 |---|---|---|---|
+| 2026-12-18 | Claude Sonnet (worker) | T1 `a2c0b9e` | `check-protected-branch` refuses `staging` and `main`; test added |
+| 2026-12-18 | Claude Sonnet (worker) | T4 `894de4d` | `scripts/branch-base.ts` is the one PR-base rule; verify scripts and `gh.ts` use it |
+| 2026-12-18 | Claude Sonnet (worker) | T3 `13b292d` | Team policy from `origin/staging`, fallback `origin/main`; tests for both |
+| 2026-12-18 | Claude Sonnet (worker) | T2 `e15c970` | SOP Gate triggers for `main` and `staging` |
+| 2026-12-18 | Claude Sonnet (worker) | T5 `4df2187` | Docs and skills: flow §2.0.1 owns the model; others cite it |
