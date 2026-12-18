@@ -45,7 +45,7 @@ const createAs = (token: string | undefined) =>
     (fields: Record<string, string | number | readonly (string | number)[]>, files: Parameters<typeof multipartBody>[1] = []) =>
         app.request(BASE, { method: "POST", headers: token ? { Authorization: `Bearer ${token}` } : {}, body: multipartBody(fields, files) });
 const dataOf = async (res: Response) => (await res.json()).data;
-const errorOf = async (res: Response) => res.json() as Promise<{ code: string; details?: { path: unknown[] }[] }>;
+const errorOf = async (res: Response) => res.json() as Promise<{ code: string; details?: { path: unknown[]; message?: string }[] }>;
 
 beforeAll(async () => {
     const make = async (who: Who, sub: string, options: Omit<NonNullable<Parameters<typeof createSessionToken>[0]>, "sub" | "email">) => {
@@ -118,7 +118,7 @@ const FUTURE = "2099-01-01T03:00:00.000Z";
 const ADMIN_REQUESTS = (number: number): Request[] => [
     ["queue", "GET", "/assignments"],
     ["suggestion", "GET", `/${number}/target-suggestion?priority=high`],
-    ["assign", "POST", `/${number}/assign`, { assignee_id: assignable.person.id, priority: "high", target_at: FUTURE, version: 1 }],
+    ["assign", "POST", `/${number}/assign`, { assignee_id: assignable.person.id, priority: "high", target_at: FUTURE, start_mode: "now", version: 1 }],
     ["reassign", "POST", `/${number}/reassign`, { assignee_id: assignable.person.id, version: 1 }],
     ["reject", "POST", `/${number}/reject`, { reason: "Alasan", version: 1 }],
     ["change-type", "POST", `/${number}/change-type`, { type: "service", category_id: category.id, version: 1 }],
@@ -239,7 +239,7 @@ describe("the gate of the ticket endpoints", () => {
     });
 
     test("AB1: the role check runs before the ticket lookup: a Requester gets 403, not 404, for a missing number", async () => {
-        const res = await call("POST", "/999999999/assign", tokens.rina, { assignee_id: assignable.person.id, priority: "high", target_at: FUTURE, version: 1 });
+        const res = await call("POST", "/999999999/assign", tokens.rina, { assignee_id: assignable.person.id, priority: "high", target_at: FUTURE, start_mode: "now", version: 1 });
 
         expect(res.status).toBe(403);
     });
@@ -709,7 +709,7 @@ describe("POST /api/app/tickets/:number/cancel", () => {
 
 // ---- S5: the IT Admin endpoints (T18) ----
 
-const assignBody = (overrides: Record<string, unknown> = {}) => ({ assignee_id: assignable.person.id, priority: "high", target_at: FUTURE, version: 1, ...overrides });
+const assignBody = (overrides: Record<string, unknown> = {}) => ({ assignee_id: assignable.person.id, priority: "high", target_at: FUTURE, start_mode: "now", version: 1, ...overrides });
 const adminRows = (who: Who = "admin") => prisma.loggingActivity.findMany({ where: { email: emails(who), activity: "UPDATE" } });
 const stored = (number: number) => prisma.ticket.findUniqueOrThrow({ where: { number } });
 const history = (number: number) => prisma.ticketChange.findMany({ where: { ticket_number: number }, orderBy: { version: "asc" } });
@@ -845,7 +845,7 @@ describe("POST /api/app/tickets/:number/assign", () => {
 
         expect(res.status).toBe(422);
         const paths = await pathsOf(res);
-        expect([...paths].sort()).toEqual(["assignee_id", "priority", "target_at", "version"]);
+        expect([...paths].sort()).toEqual(["assignee_id", "priority", "start_mode", "target_at", "version"]);
     });
 
     test.each([
@@ -1158,6 +1158,24 @@ describe("POST /api/app/tickets/:number/change-priority", () => {
         expect(await adminRows()).toHaveLength(0);
     });
 
+    test("F2: the activity text follows the changed fields (priority, schedule, or both)", async () => {
+        const ticket = await assignedTicket();
+
+        const responses = [
+            await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { priority: "low", version: 2 }),
+            await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { start_mode: "scheduled", planned_start_at: START, target_at: FINISH, version: 3 }),
+            await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { priority: "medium", target_at: "2099-01-07T08:00:00.000Z", version: 4 }),
+        ];
+
+        expect(responses.map((res) => res.status)).toEqual([200, 200, 200]);
+        const texts = (await adminRows()).sort((a, b) => a.id - b.id).map((row) => row.description);
+        expect(texts).toEqual([
+            `Ubah prioritas tiket TKT-${ticket.number}`,
+            `Ubah jadwal tiket TKT-${ticket.number}`,
+            `Ubah prioritas dan jadwal tiket TKT-${ticket.number}`,
+        ]);
+    });
+
     test("AB9: each change writes a history row, with no cap", async () => {
         const ticket = await assignedTicket();
 
@@ -1167,6 +1185,243 @@ describe("POST /api/app/tickets/:number/change-priority", () => {
 
         expect((await history(ticket.number)).filter((row) => row.type === "reprioritized")).toHaveLength(3);
         expect(await adminRows()).toHaveLength(3);
+    });
+});
+
+// ---- Planned start and finish (ADR 0024, N9): the real routes with real dates. The clock is the real one, so every date is in 2099. ----
+const START = "2099-01-05T06:00:00.000Z";
+const FINISH = "2099-01-06T08:00:00.000Z";
+const withStart = (overrides: Record<string, unknown> = {}) => assignBody({ target_at: FINISH, start_mode: "scheduled", planned_start_at: START, ...overrides });
+const untouched = async (number: number) =>
+    expect(await prisma.ticket.findUniqueOrThrow({ where: { number }, select: { assignee_id: true, planned_start_at: true, target_at: true, version: true } }))
+        .toEqual({ assignee_id: null, planned_start_at: null, target_at: null, version: 1 });
+
+describe("the planned start on the write routes (N9)", () => {
+    test.each(["incident", "service", "access", "project", "procurement"] as const)("AC77: assign succeeds for a %s ticket with both targets, and the detail returns them", async (type) => {
+        const ticket = await insertTicket(rina, category, { type });
+
+        const res = await call("POST", `/${ticket.number}/assign`, tokens.admin, withStart());
+
+        expect(res.status).toBe(200);
+        const detail = await dataOf(await call("GET", `/${ticket.number}`, tokens.admin));
+        expect(ResponseTicketSchema.safeParse(detail).success).toBe(true);
+        expect(new Date(detail.planned_start_at).toISOString()).toBe(START);
+        expect(new Date(detail.target_at).toISOString()).toBe(FINISH);
+        expect(detail).toMatchObject({ status: "new", version: 2 });
+        expect(await adminRows()).toHaveLength(1);
+    });
+
+    test("AC79: start_mode now gives a start equal to the server time of the request, and the Requester reads it", async () => {
+        const ticket = await insertTicket(rina, category);
+        const before = Date.now();
+
+        const res = await call("POST", `/${ticket.number}/assign`, tokens.admin, assignBody({ target_at: FINISH }));
+
+        expect(res.status).toBe(200);
+        const start = new Date((await dataOf(await call("GET", `/${ticket.number}`, tokens.rina))).planned_start_at).getTime();
+        expect(start).toBeGreaterThanOrEqual(before - 1000);
+        expect(start).toBeLessThanOrEqual(Date.now() + 1000);
+    });
+
+    const without = (key: string): Record<string, unknown> => Object.fromEntries(Object.entries(withStart()).filter(([name]) => name !== key));
+    test.each<[string, () => Record<string, unknown>, string]>([
+        ["AC78: a missing start_mode", () => without("start_mode"), "start_mode"],
+        ["AC78: scheduled without planned_start_at", () => without("planned_start_at"), "planned_start_at"],
+        ["AC78: a missing target_at", () => without("target_at"), "target_at"],
+        ["now with planned_start_at", () => withStart({ start_mode: "now" }), "planned_start_at"],
+        ["planned_start_at without start_mode", () => without("start_mode"), "start_mode"],
+        ["planned_start_at null", () => withStart({ planned_start_at: null }), "planned_start_at"],
+        ["a start without an offset", () => withStart({ planned_start_at: "2099-01-05T13:00:00" }), "planned_start_at"],
+        ["an unknown start_mode", () => withStart({ start_mode: "later" }), "start_mode"],
+    ])("%s gives 422 on the field of the rule and saves nothing", async (_label, build, field) => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("POST", `/${ticket.number}/assign`, tokens.admin, build());
+
+        expect(res.status).toBe(422);
+        expect(await pathsOf(res)).toContain(field);
+        await untouched(ticket.number);
+        expect(await history(ticket.number)).toHaveLength(1);
+    });
+
+    test("AC80: a scheduled start in the past gives 422 on planned_start_at and saves nothing", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("POST", `/${ticket.number}/assign`, tokens.admin, withStart({ planned_start_at: "2020-01-05T06:00:00.000Z" }));
+
+        expect(res.status).toBe(422);
+        const details = (await errorOf(res)).details ?? [];
+        expect(details.map((detail) => String(detail.path[0]))).toEqual(["planned_start_at"]);
+        expect(details[0]?.message).toBe("Pilih waktu mulai setelah waktu sekarang.");
+        await untouched(ticket.number);
+    });
+
+    test("AC81: a finish equal to the start gives 422 on target_at, one minute later gives 200", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const equal = await call("POST", `/${ticket.number}/assign`, tokens.admin, withStart({ target_at: START }));
+        expect(equal.status).toBe(422);
+        expect(await pathsOf(equal)).toEqual(["target_at"]);
+        await untouched(ticket.number);
+
+        const later = await call("POST", `/${ticket.number}/assign`, tokens.admin, withStart({ target_at: "2099-01-05T06:01:00.000Z" }));
+        expect(later.status).toBe(200);
+    });
+
+    test("reassign with a new scheduled start: 200, both starts in the history, one UPDATE activity row", async () => {
+        const other = await createPerson(PREFIX, "other", { name: "Staff Two", keys: staffKeys });
+        const ticket = await assignedTicket({ planned_start_at: new Date(START), target_at: new Date(FINISH) });
+
+        const res = await call("POST", `/${ticket.number}/reassign`, tokens.admin, { assignee_id: other.person.id, start_mode: "scheduled", planned_start_at: "2099-01-05T08:00:00.000Z", version: 2 });
+
+        expect(res.status).toBe(200);
+        expect((await history(ticket.number)).at(-1)).toMatchObject({
+            type: "reassigned", before: { planned_start_at: START }, after: { planned_start_at: "2099-01-05T08:00:00.000Z" },
+        });
+        expect(await adminRows()).toHaveLength(1);
+    });
+
+    test("AC87: a start inside a reassign of an in_progress ticket gives 409 and keeps the staff, the version, and the history", async () => {
+        const other = await createPerson(PREFIX, "other", { name: "Staff Two", keys: staffKeys });
+        const ticket = await assignedTicket({ status: "in_progress", planned_start_at: new Date(START), target_at: new Date(FINISH), version: 3 });
+
+        const res = await call("POST", `/${ticket.number}/reassign`, tokens.admin, { assignee_id: other.person.id, start_mode: "now", version: 3 });
+
+        expect(res.status).toBe(409);
+        expect((await errorOf(res)).code).toBe("INVALID_STATUS_TRANSITION");
+        expect(await stored(ticket.number)).toMatchObject({ assignee_id: assignable.person.id, version: 3 });
+        expect(await history(ticket.number)).toHaveLength(1);
+        expect(await adminRows()).toHaveLength(0);
+        expect((await call("POST", `/${ticket.number}/reassign`, tokens.admin, { assignee_id: other.person.id, version: 3 })).status).toBe(200);
+    });
+
+    test("AC87: a start in change-priority on an in_progress ticket gives 409; a priority alone gives 200", async () => {
+        const ticket = await assignedTicket({ status: "in_progress", planned_start_at: new Date(START), target_at: new Date(FINISH), version: 3 });
+
+        const refused = await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { start_mode: "scheduled", planned_start_at: "2099-01-05T08:00:00.000Z", version: 3 });
+        const allowed = await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { priority: "low", version: 3 });
+
+        expect(refused.status).toBe(409);
+        expect(allowed.status).toBe(200);
+        expect(await stored(ticket.number)).toMatchObject({ planned_start_at: new Date(START), priority: "low" });
+    });
+
+    test("change-priority with a start alone: 200, planned_start_at null gives 422", async () => {
+        const ticket = await assignedTicket({ planned_start_at: new Date(START), target_at: new Date(FINISH) });
+
+        const bad = await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { planned_start_at: null, version: 2 });
+        const ok = await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { start_mode: "scheduled", planned_start_at: "2099-01-05T08:00:00.000Z", version: 2 });
+
+        expect(bad.status).toBe(422);
+        expect(ok.status).toBe(200);
+        expect(new Date((await dataOf(ok)).planned_start_at).toISOString()).toBe("2099-01-05T08:00:00.000Z");
+    });
+
+    test("AB19: a Requester with valid targets gets 403 on assign, reassign, and change-priority; the dates and the history stay", async () => {
+        const fresh = await insertTicket(rina, category);
+        const planned = await assignedTicket({ planned_start_at: new Date(START), target_at: new Date(FINISH) });
+
+        const assign = await call("POST", `/${fresh.number}/assign`, tokens.rina, withStart());
+        const reassign = await call("POST", `/${planned.number}/reassign`, tokens.rina, { assignee_id: assignable.person.id, start_mode: "now", version: 2 });
+        const change = await call("POST", `/${planned.number}/change-priority`, tokens.rina, { start_mode: "now", version: 2 });
+
+        expect([assign.status, reassign.status, change.status]).toEqual([403, 403, 403]);
+        await untouched(fresh.number);
+        expect(await history(fresh.number)).toHaveLength(1);
+        expect(await stored(planned.number)).toMatchObject({ planned_start_at: new Date(START), target_at: new Date(FINISH), version: 2 });
+        expect(await history(planned.number)).toHaveLength(1);
+    });
+
+    test("401 on assign, reassign, change-priority, and the suggestion, also with a start in the request", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        expect((await call("POST", `/${ticket.number}/assign`, undefined, withStart())).status).toBe(401);
+        expect((await call("POST", `/${ticket.number}/reassign`, undefined, { assignee_id: assignable.person.id, start_mode: "now", version: 1 })).status).toBe(401);
+        expect((await call("POST", `/${ticket.number}/change-priority`, undefined, { start_mode: "now", version: 1 })).status).toBe(401);
+        expect((await call("GET", `/${ticket.number}/target-suggestion?priority=high&start_at=${encodeURIComponent(START)}`)).status).toBe(401);
+        await untouched(ticket.number);
+    });
+});
+
+describe("GET /api/app/tickets/:number/target-suggestion with start_at (N9)", () => {
+    test("AC82: 200 with the anchor echoed in UTC for an offset input (13.00+07:00 gives 06.00Z)", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("GET", `/${ticket.number}/target-suggestion?priority=high&start_at=${encodeURIComponent("2099-01-05T13:00:00+07:00")}`, tokens.admin);
+
+        expect(res.status).toBe(200);
+        const data = await dataOf(res);
+        expect(ResponseTicketTargetSuggestionSchema.safeParse(data).success).toBe(true);
+        expect(data.start_at).toBe("2099-01-05T06:00:00.000Z");
+        expect(data.suggested_at).not.toBeNull();
+    });
+
+    test("a project ticket with a start gives suggested_at null and still echoes the start", async () => {
+        const ticket = await insertTicket(rina, category, { type: "project" });
+
+        const data = await dataOf(await call("GET", `/${ticket.number}/target-suggestion?priority=high&start_at=${encodeURIComponent(START)}`, tokens.admin));
+
+        expect(data).toMatchObject({ hours: 8, start_at: START, suggested_at: null });
+    });
+
+    test("without start_at the answer echoes the server time", async () => {
+        const ticket = await insertTicket(rina, category);
+        const before = Date.now();
+
+        const data = await dataOf(await call("GET", `/${ticket.number}/target-suggestion?priority=high`, tokens.admin));
+
+        expect(new Date(data.start_at).getTime()).toBeGreaterThanOrEqual(before - 1000);
+        expect(new Date(data.start_at).getTime()).toBeLessThanOrEqual(Date.now() + 1000);
+    });
+
+    test.each([
+        ["not a date", "start_at=tomorrow"],
+        ["a date only", "start_at=2099-01-05"],
+        ["a time without an offset", `start_at=${encodeURIComponent("2099-01-05T13:00:00")}`],
+        ["an impossible date", `start_at=${encodeURIComponent("2099-02-31T13:00:00+07:00")}`],
+        ["an empty value", "start_at="],
+    ])("422 for a bad start_at: %s", async (_label, query) => {
+        const ticket = await insertTicket(rina, category);
+
+        expect((await call("GET", `/${ticket.number}/target-suggestion?priority=high&${query}`, tokens.admin)).status).toBe(422);
+    });
+
+    test.each([
+        ["a nonproject ticket, 16.00Z on the last day of year 9999", {}, "9999-12-31T16:00:00Z"],
+        ["a project ticket, an offset that moves the instant into year 10000", { type: "project" as const }, "9999-12-31T23:59:59-01:00"],
+        ["a nonproject ticket, the end of year 9999", {}, "9999-12-31T23:59:59Z"],
+        ["a project ticket, the end of year 9999", { type: "project" as const }, "9999-12-31T23:59:59Z"],
+        ["a procurement ticket, the last day of year 9999", { type: "procurement" as const }, "9999-12-31T00:00:00Z"],
+    ])("F1, F2: %s gives 422 on start_at (anchor + 400 days passes year 9999)", async (_label, overrides, startAt) => {
+        const ticket = await insertTicket(rina, category, overrides);
+
+        const res = await call("GET", `/${ticket.number}/target-suggestion?priority=high&start_at=${encodeURIComponent(startAt)}`, tokens.admin);
+
+        expect(res.status).toBe(422);
+        expect(await pathsOf(res)).toEqual(["start_at"]);
+    });
+
+    test.each([
+        ["a normal anchor, nonproject", {}, "2099-01-05T13:00:00+07:00"],
+        ["a normal anchor, project", { type: "project" as const }, "2099-01-05T13:00:00+07:00"],
+        ["an anchor near the limit, nonproject", {}, "9998-11-01T00:00:00Z"],
+        ["an anchor near the limit, project", { type: "project" as const }, "9998-11-01T00:00:00Z"],
+        ["the last accepted anchor (limit minus 400 days), nonproject", {}, new Date(Date.UTC(9999, 11, 31, 23, 59, 59) - 400 * 86_400_000).toISOString()],
+        ["the last accepted anchor (limit minus 400 days), project", { type: "project" as const }, new Date(Date.UTC(9999, 11, 31, 23, 59, 59) - 400 * 86_400_000).toISOString()],
+    ])("F1, F2: %s gives 200 and the whole answer parses with the shared schema", async (_label, overrides, startAt) => {
+        const ticket = await insertTicket(rina, category, overrides);
+
+        const res = await call("GET", `/${ticket.number}/target-suggestion?priority=high&start_at=${encodeURIComponent(startAt)}`, tokens.admin);
+
+        expect(res.status).toBe(200);
+        const parsed = ResponseTicketTargetSuggestionSchema.safeParse(await dataOf(res));
+        expect(parsed.success).toBe(true);
+    });
+
+    test("403 for a Requester", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        expect((await call("GET", `/${ticket.number}/target-suggestion?priority=high&start_at=${encodeURIComponent(START)}`, tokens.rina)).status).toBe(403);
     });
 });
 
@@ -1226,7 +1481,7 @@ describe("the reader gate scope and the missing routes", () => {
     test("the detail shows the IT Admin its own actions and the Requester none after the assignment", async () => {
         const ticket = await assignedTicket();
 
-        expect((await dataOf(await call("GET", `/${ticket.number}`, tokens.admin))).allowed_actions).toEqual(["reply", "reject", "reassign", "change_priority", "change_target"]);
+        expect((await dataOf(await call("GET", `/${ticket.number}`, tokens.admin))).allowed_actions).toEqual(["reply", "reject", "reassign", "change_priority", "change_target", "change_start"]);
     });
 
     test.each([

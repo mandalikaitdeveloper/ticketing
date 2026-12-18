@@ -8,6 +8,7 @@ import {
 import { getTicket, listCategories, listTicketChanges, listTickets } from "../../modules/application/ticket/ticket.service.js";
 import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
 import { startSession } from "../../modules/auth/auth.service.js";
+import { startTicket } from "../../modules/application/ticket/work/work.service.js";
 import {
     ADMIN_SESSION, cleanupTickets, createCategory, createPerson, insertAttachment, insertChange, insertReply, insertTicket, presetKeys,
     REQUESTER_SESSION, seedCategory, sessionOf, STAFF_SESSION, type TestPerson,
@@ -37,6 +38,43 @@ afterEach(async () => {
     await cleanupTickets(PREFIX);
     await prisma.notification.deleteMany({ where: { ticket_number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
     await prisma.ticket.deleteMany({ where: { number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
+});
+
+describe("getTicket: the planned start (BR29, BR34, BR35)", () => {
+    const START = new Date("2027-01-12T06:00:00.000Z");
+    const FINISH = new Date("2027-01-13T08:00:00.000Z");
+
+    test("BR34: an older assignment has planned_start_at null; a scheduled one returns the stored instant to the Requester", async () => {
+        const staff = await createPerson(PREFIX, "staff", { name: "Staff", keys: { it_staff: true } });
+        const older = await insertTicket(rina, category, { assignee_id: staff.person.id, target_at: FINISH, version: 2 });
+        const planned = await insertTicket(rina, category, { assignee_id: staff.person.id, target_at: FINISH, planned_start_at: START, version: 2 });
+
+        const olderDetail = await getTicket(rina.sub, older.number, REQUESTER_SESSION);
+        const plannedDetail = await getTicket(rina.sub, planned.number, REQUESTER_SESSION);
+
+        expect(ResponseTicketSchema.safeParse(plannedDetail).success).toBe(true);
+        expect(olderDetail.planned_start_at).toBeNull();
+        expect(plannedDetail.planned_start_at).toEqual(START);
+        expect(plannedDetail.target_at).toEqual(FINISH);
+    });
+
+    test("an unassigned ticket has planned_start_at null", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        expect((await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).planned_start_at).toBeNull();
+    });
+
+    test("AC85, BR27: after the staff member starts work on 11 Jan the detail keeps the planned start of 12 Jan", async () => {
+        const staff = await createPerson(PREFIX, "staff", { name: "Staff", keys: { it_staff: true } });
+        const ticket = await insertTicket(rina, category, { assignee_id: staff.person.id, target_at: FINISH, planned_start_at: START, version: 2 });
+
+        await startTicket(staff.sub, ticket.number, { version: 2 }, STAFF_SESSION, new Date("2027-01-11T03:00:00.000Z"));
+        const detail = await getTicket(rina.sub, ticket.number, REQUESTER_SESSION);
+
+        expect(detail.status).toBe("in_progress");
+        expect(detail.planned_start_at).toEqual(START);
+        expect(detail.target_at).toEqual(FINISH);
+    });
 });
 
 describe("getTicket: the assignee after a login (department AC20, BR13, A6)", () => {
@@ -458,7 +496,7 @@ describe("reader scope by role (S5 T13, BR2, AB18)", () => {
         // BR17 ends edit and cancel with the assignment. The S3 rows reply and remove stay for the Requester.
         expect((await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).allowed_actions).toEqual(["reply", "remove"]);
         expect((await getTicket(admin.sub, ticket.number, ADMIN_SESSION)).allowed_actions)
-            .toEqual(["reply", "reject", "reassign", "change_priority", "change_target"]);
+            .toEqual(["reply", "reject", "reassign", "change_priority", "change_target", "change_start"]);
     });
 
     test("a session with no key reads no ticket, the least privilege (no role default exists)", async () => {
@@ -772,7 +810,7 @@ describe("S6 T12: the answer fields (AC39, AC59, S6 BR16, BR23)", () => {
         expect((await getTicket(s1.sub, ticket.number, STAFF_SESSION)).allowed_actions).toEqual(["reply", "start"]);
         expect((await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).allowed_actions).toEqual(["reply", "remove"]);
         expect((await getTicket(a1.sub, ticket.number, ADMIN_SESSION)).allowed_actions)
-            .toEqual(["reply", "reject", "reassign", "change_priority", "change_target"]);
+            .toEqual(["reply", "reject", "reassign", "change_priority", "change_target", "change_start"]);
     });
 
     test("allowed_actions: A2 (IT Admin and IT Staff key) who is the assignee gets the union; without the key the worker actions are absent", async () => {

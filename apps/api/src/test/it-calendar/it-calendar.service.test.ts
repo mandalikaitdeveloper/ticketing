@@ -4,7 +4,10 @@ import prisma from "../../config/prisma.js";
 import { logger } from "../../lib/logger.js";
 import { PERMISSIONS } from "../../lib/permissions.js";
 import { ResponseCalendarEntriesSchema, ResponseCalendarItStaffSchema, type QueryCalendarEntriesDTO } from "../../modules/application/it-calendar/it-calendar.schema.js";
-import { listEntries, listItStaff } from "../../modules/application/it-calendar/it-calendar.service.js";
+import { candidateQuery, listEntries, listItStaff, type CandidateRow } from "../../modules/application/it-calendar/it-calendar.service.js";
+import { barTouchesWindow, calendarBar } from "../../modules/application/it-calendar/it-calendar.utils.js";
+import { addCalendarDays } from "../../lib/calendar-date.js";
+import { jakartaDayStart, jakartaToday } from "../../lib/working-time.js";
 import { startSession } from "../../modules/auth/auth.service.js";
 import {
     NOW, cleanupCalendar, createPerson, freeHolidayYear, insertAssignedTickets, insertCalendarTicket, seedCategory, wib, type TestPerson,
@@ -352,6 +355,107 @@ describe("listEntries: no assumption about created_at (CODE review r2 F1)", () =
         await insertCalendarTicket(rina, category, { title: "long-bar", status: "resolved", assignee: s1, started_at: wib("2026-11-02T09:00:00"), resolved_at: wib("2027-01-20T09:00:00"), target_at: wib("2027-01-10T17:00:00") });
 
         expect(titles(await listEntries(a1.sub, KEYS.it_admin, query({ from: "2027-01-15", to: "2027-01-25" }), NOW))).toEqual(["long-bar"]);
+    });
+});
+
+// ---- Planned start (ADR 0024 decision 6, assignment BR29, BR34, BR35, AC84, AC85, AC91, AB21, N5) ----
+describe("listEntries: the planned start", () => {
+    const planned = (overrides: Partial<Parameters<typeof insertCalendarTicket>[2]> = {}) =>
+        insertCalendarTicket(rina, category, {
+            title: "PLANNED", status: "new", assignee: s1, assigned_at: wib("2027-01-11T09:00:00"),
+            planned_start_at: wib("2027-01-12T13:00:00"), target_at: wib("2027-01-13T17:00:00"), ...overrides,
+        });
+    const titlesIn = async (from: string, to: string, keys = KEYS.it_admin, sub = a1.sub) => titles(await listEntries(sub, keys, query({ from, to }), NOW));
+
+    test("AC84: assigned on 11 Jan for work on 12 and 13 Jan, the window of 11 Jan alone gives no bar and 12 to 13 Jan gives it", async () => {
+        await planned();
+
+        expect(await titlesIn("2027-01-11", "2027-01-11")).toEqual([]);
+        const inside = (await listEntries(a1.sub, KEYS.it_admin, query({ from: "2027-01-12", to: "2027-01-13" }), NOW)).entries;
+        expect(inside).toHaveLength(1);
+        expect(inside[0]).toMatchObject({ title: "PLANNED", label: "scheduled", start_date: "2027-01-12", end_date: "2027-01-13" });
+        expect(await titlesIn("2027-01-12", "2027-01-12")).toEqual(["PLANNED"]);
+        expect(await titlesIn("2027-01-13", "2027-01-13")).toEqual(["PLANNED"]);
+    });
+
+    test("AC85, BR35: the staff member starts on 11 Jan for a plan of 12 Jan: the bar starts on 11 Jan", async () => {
+        await planned({ status: "in_progress", started_at: wib("2027-01-11T09:30:00") });
+
+        const [entry] = (await listEntries(a1.sub, KEYS.it_admin, query({ from: "2027-01-11", to: "2027-01-11" }), NOW)).entries;
+
+        expect(entry).toMatchObject({ title: "PLANNED", label: "in_progress", start_date: "2027-01-11", end_date: "2027-01-13" });
+    });
+
+    test("AC91, BR34: an older assignment with no planned start has its bar start on the assignment day", async () => {
+        await insertCalendarTicket(rina, category, { title: "OLDER", status: "new", assignee: s1, assigned_at: wib("2027-01-11T09:00:00"), target_at: wib("2027-01-13T17:00:00") });
+
+        const [entry] = (await listEntries(a1.sub, KEYS.it_admin, query({ from: "2027-01-11", to: "2027-01-11" }), NOW)).entries;
+
+        expect(entry).toMatchObject({ title: "OLDER", label: "scheduled", start_date: "2027-01-11" });
+    });
+
+    test("a reassign after the plan does not move the planned day (the planned start comes first)", async () => {
+        await planned({ reassigned_at: wib("2027-01-11T15:00:00") });
+
+        const [entry] = (await listEntries(a1.sub, KEYS.it_admin, query(), NOW)).entries;
+
+        expect(entry?.start_date).toBe("2027-01-12");
+    });
+
+    test("a planned start that is after the window end never shows, and a ticket planned before the window with a target inside still shows", async () => {
+        await planned({ title: "LATER", planned_start_at: wib("2027-01-20T09:00:00"), target_at: wib("2027-01-22T17:00:00") });
+        await planned({ title: "ENDS-INSIDE", planned_start_at: wib("2027-01-05T09:00:00"), target_at: wib("2027-01-18T17:00:00"), assigned_at: wib("2027-01-04T09:00:00") });
+
+        expect(await titlesIn("2027-01-14", "2027-01-19")).toEqual(["ENDS-INSIDE"]);
+    });
+
+    test("N5: the SQL bar start and the pure bar agree for a planned start before, inside, and after the window", async () => {
+        await planned({ title: "N5", planned_start_at: wib("2027-01-14T10:00:00"), target_at: wib("2027-01-20T17:00:00") });
+        // The expectation comes from the fixture facts, never from the SQL row (CODE review r1 F1): the bar runs from the planned
+        // day 2027-01-14 to the target day 2027-01-20. Each window below either overlaps that bar (shows) or not (hidden).
+        const windows = [
+            ["2027-01-01", "2027-01-13", false], ["2027-01-12", "2027-01-16", true], ["2027-01-14", "2027-01-14", true], ["2027-01-16", "2027-01-25", true],
+            ["2027-01-25", "2027-01-31", false],
+        ] as const;
+
+        for (const [from, to, shows] of windows) {
+            const rows = await prisma.$queryRaw<Array<CandidateRow & { bar_start: Date }>>(candidateQuery({
+                from_start: jakartaDayStart(from), to_end: jakartaDayStart(addCalendarDays(to, 1)), today_reaches_window: jakartaToday(NOW) >= from,
+                statuses: ["new"], staff_id: s1.person.id,
+            }));
+            const row = rows.find((item) => item.title === "N5");
+
+            // The SQL filter is a superset of the entries: it never drops a bar that must show.
+            if (shows) expect(row).toBeDefined();
+            if (row !== undefined) {
+                expect(jakartaToday(row.bar_start)).toBe("2027-01-14");
+                const bar = calendarBar({ ...row, assigned: true }, NOW);
+                expect(bar).toMatchObject({ start_date: "2027-01-14", end_date: "2027-01-20" });
+                expect(bar !== null && barTouchesWindow(bar, from, to)).toBe(shows);
+            }
+            const entries = (await listEntries(a1.sub, KEYS.it_admin, query({ from, to }), NOW)).entries.filter((entry) => entry.title === "N5");
+            expect(entries.length).toBe(shows ? 1 : 0);
+        }
+    });
+
+    test("AB21: a Requester viewer of another person's scheduled ticket gets can_open false and detail null, and the entry names no start time", async () => {
+        await planned();
+
+        const result = await listEntries(dani.sub, KEYS.requester, query({ from: "2027-01-12", to: "2027-01-13" }), NOW);
+
+        expect(ResponseCalendarEntriesSchema.safeParse(result).success).toBe(true);
+        expect(result.entries).toHaveLength(1);
+        expect(result.entries[0]).toMatchObject({ title: "PLANNED", can_open: false, detail: null });
+        expect(Object.keys(result.entries[0]!).sort()).toEqual(["assignee", "can_open", "department", "detail", "end_date", "label", "start_date", "title"]);
+        expect(JSON.stringify(result)).not.toContain("planned_start_at");
+    });
+
+    test("the owner of the scheduled ticket keeps can_open true and a filled detail", async () => {
+        await planned();
+
+        const [entry] = (await listEntries(rina.sub, KEYS.requester, query({ from: "2027-01-12", to: "2027-01-13" }), NOW)).entries;
+
+        expect(entry).toMatchObject({ can_open: true, detail: { priority: "medium", is_overdue: false } });
     });
 });
 

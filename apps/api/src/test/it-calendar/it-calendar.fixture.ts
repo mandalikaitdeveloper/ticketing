@@ -18,6 +18,8 @@ type TicketSpec = {
     assignee?: TestPerson;
     priority?: "high" | "medium" | "low";
     target_at?: Date;
+    /** `tickets.planned_start_at` (ADR 0024). Absent means null, as for an assignment saved before the change (BR34). Needs an assignee. */
+    planned_start_at?: Date;
     /** The time of the latest `assigned` or `reassigned` history row. A `reassigned_at` adds a second row. */
     assigned_at?: Date;
     reassigned_at?: Date;
@@ -38,6 +40,7 @@ export async function insertCalendarTicket(owner: TestPerson, category: Category
         status: spec.status,
         version: 1,
         ...(spec.assignee ? { assignee_id: spec.assignee.person.id, priority: spec.priority ?? "medium", target_at: spec.target_at ?? wib("2027-01-15T17:00:00") } : {}),
+        ...(spec.planned_start_at ? { planned_start_at: spec.planned_start_at } : {}),
         ...(spec.status === "waiting_requester" ? { waiting_since: spec.started_at ?? NOW } : {}),
         // CHECKs `tickets_resolved_pair` and `tickets_close_after_resolve`: the close time is set and later than the resolve time.
         ...(resolved ? { resolved_at: spec.resolved_at, close_allowed_at: new Date(spec.resolved_at!.getTime() + 5 * 86_400_000) } : {}),

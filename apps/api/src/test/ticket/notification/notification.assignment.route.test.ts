@@ -35,7 +35,7 @@ describe("S5 call sites through HTTP", () => {
     test("AC5: POST /:number/assign gives Rina and the new staff one row each", async () => {
         const ticket = await insertTicket(world.rina, category);
         const res = await post(world.tokens.a1, `/${ticket.number}/assign`, {
-            assignee_id: world.s1.person.id, priority: "high", target_at: future(), version: ticket.version,
+            assignee_id: world.s1.person.id, priority: "high", target_at: future(), start_mode: "now", version: ticket.version,
         });
         expect(res.status).toBe(200);
         expect(await recipientsOf(ticket.number, "ticket_assigned", world)).toEqual({ rina: "requester", s1: "assignee" });

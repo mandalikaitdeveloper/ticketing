@@ -6,11 +6,13 @@ import { jakartaToday } from "../../../lib/working-time.js";
 /**
  * The facts of one ticket that the bar rules need (data.md → Facts read from other slices). The service maps rows to this shape.
  * `assigned_at` is the time of the latest `assigned` or `reassigned` history row. `started_at` is the time of the earliest `started` row.
+ * `planned_start_at` is the planned start of the assignment (ADR 0024). It is null for an assignment saved before that change (BR34).
  */
 export type CalendarFacts = {
     status: (typeof TICKET_STATUS)[number];
     assigned: boolean;
     target_at: Date | null;
+    planned_start_at: Date | null;
     assigned_at: Date | null;
     started_at: Date | null;
     resolved_at: Date | null;
@@ -36,7 +38,9 @@ export function calendarBar(facts: CalendarFacts, now: Date): CalendarBar | null
     const dayOf = (instant: Date): string => jakartaToday(instant);
 
     if (status === "new" && facts.assigned) {
-        return openBar("scheduled", facts.assigned_at, facts, today, now);
+        // ADR 0024 decision 6: the planned start comes first, else the latest assignment time. The SQL `bar_start` of
+        // `candidateQuery` uses the same expression (flow.md → Planned start and finish).
+        return openBar("scheduled", facts.planned_start_at ?? facts.assigned_at, facts, today, now);
     }
     if (status === "in_progress") return openBar("in_progress", facts.started_at ?? facts.assigned_at, facts, today, now);
     if (status === "waiting_requester") return openBar("waiting_requester", facts.started_at ?? facts.assigned_at, facts, today, now);

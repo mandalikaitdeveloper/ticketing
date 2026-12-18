@@ -70,7 +70,7 @@ afterEach(async () => {
 suite("S5 target checks read the business clock", () => {
     test("assign refuses a target between the real time and the test time, and accepts one after the test time", async () => {
         const ticket = await insertTicket(rina, category, { number: BASE_NUMBER + 1, status: "new" });
-        const body = { assignee_id: s1.person.id, priority: "high" as const, version: 1 };
+        const body = { assignee_id: s1.person.id, priority: "high" as const, start_mode: "now" as const, version: 1 };
 
         expect(await failure(assignTicket(a1.sub, ticket.number, { ...body, target_at: between() }, ADMIN))).not.toBeNull();
         const result = await assignTicket(a1.sub, ticket.number, { ...body, target_at: new Date(testTime() + DAY) }, ADMIN);
@@ -407,7 +407,7 @@ suite("history rows read the business clock (AC37, BR25)", () => {
     // The ticket goes through the services, with no `now` and no clock mock: new, assigned, started.
     const assignedAndStarted = async (number: number) => {
         const ticket = await insertTicket(rina, category, { number, status: "new" });
-        await assignTicket(a1.sub, ticket.number, { assignee_id: s1.person.id, priority: "high", target_at: new Date(testTime() + 3 * DAY), version: 1 }, ADMIN);
+        await assignTicket(a1.sub, ticket.number, { assignee_id: s1.person.id, priority: "high", target_at: new Date(testTime() + 3 * DAY), start_mode: "now", version: 1 }, ADMIN);
         await startTicket(s1.sub, ticket.number, { version: 2 }, STAFF);
         return ticket;
     };
@@ -432,7 +432,7 @@ suite("history rows read the business clock (AC37, BR25)", () => {
 
     test("a calendar bar starts on the day of the test time", async () => {
         const ticket = await insertTicket(rina, category, { number: BASE_NUMBER + 33, status: "new" });
-        await assignTicket(a1.sub, ticket.number, { assignee_id: s1.person.id, priority: "high", target_at: new Date(testTime() + 3 * DAY), version: 1 }, ADMIN);
+        await assignTicket(a1.sub, ticket.number, { assignee_id: s1.person.id, priority: "high", target_at: new Date(testTime() + 3 * DAY), start_mode: "now", version: 1 }, ADMIN);
         const day = jakartaToday(new Date(testTime()));
 
         const data = await get(`/api/app/it-calendar/entries?from=${addCalendarDays(day, -5)}&to=${addCalendarDays(day, 5)}`);
@@ -507,7 +507,7 @@ suite("every history writer site stamps its row with the business clock (Q2, AC3
             site: "ticket.service.ts assignTicket", type: "assigned",
             run: async () => {
                 const t = await insertTicket(rina, category, { number: numberFor() });
-                await assignTicket(a1.sub, t.number, { assignee_id: s1.person.id, priority: "high", target_at: target(), version: 1 }, ADMIN);
+                await assignTicket(a1.sub, t.number, { assignee_id: s1.person.id, priority: "high", target_at: target(), start_mode: "now", version: 1 }, ADMIN);
                 return t.number;
             },
         },

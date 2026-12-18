@@ -27,7 +27,7 @@ let category: Awaited<ReturnType<typeof seedCategory>>;
 const assignTicket = (sub: string, number: number, input: ParsedTicketAssignDTO, now: Date, session: SessionActor = ADMIN_SESSION) =>
     assignTicketAs(sub, number, input, session, now);
 const body = (overrides: Partial<ParsedTicketAssignDTO> = {}): ParsedTicketAssignDTO => ({
-    assignee_id: s1.person.id, priority: "high", target_at: TARGET, version: 1, ...overrides,
+    assignee_id: s1.person.id, priority: "high", target_at: TARGET, start_mode: "now", version: 1, ...overrides,
 });
 const stored = (number: number) => prisma.ticket.findUniqueOrThrow({ where: { number } });
 const history = (number: number) => prisma.ticketChange.findMany({ where: { ticket_number: number }, orderBy: { version: "asc" } });
@@ -55,7 +55,7 @@ describe("assignTicket: the write", () => {
         expect(ResponseTicketSchema.safeParse(result).success).toBe(true);
         expect(result).toMatchObject({
             status: "new", version: 2, priority: "high", assignee: { id: s1.person.id, name: "Staff One" },
-            allowed_actions: ["reply", "reject", "reassign", "change_priority", "change_target"],
+            allowed_actions: ["reply", "reject", "reassign", "change_priority", "change_target", "change_start"],
         });
         expect(result.target_at).toEqual(TARGET);
         const rows = await history(ticket.number);
@@ -297,5 +297,112 @@ describe("assignTicket: races on one version (T07, T08)", () => {
         expect(results.find((item) => item.status === "rejected")).toMatchObject({ reason: { statusCode: 409 } });
         expect((await stored(ticket.number)).version).toBe(2);
         expect(await history(ticket.number)).toHaveLength(2);
+    });
+});
+
+// ---- Planned start and finish (ADR 0024, BR25 to BR32, AC77 to AC81) ----
+const WIB = (iso: string): Date => new Date(`${iso}+07:00`);
+const refusedOn = (field: string) => ({ statusCode: 422, details: [expect.objectContaining({ path: [field] })] });
+
+describe("assignTicket: the planned start", () => {
+    test("AC79, BR26: start_mode now stores the request time as the planned start, keeps the status new, and records both values", async () => {
+        const ticket = await insertTicket(rina, category);
+        const now = WIB("2027-01-11T09:02:00");
+
+        const result = await assignTicket(admin.sub, ticket.number, body({ target_at: WIB("2027-01-11T17:00:00"), start_mode: "now" }), now);
+
+        expect(result).toMatchObject({ status: "new", version: 2 });
+        expect(result.planned_start_at).toEqual(now);
+        expect(result.target_at).toEqual(WIB("2027-01-11T17:00:00"));
+        expect(await stored(ticket.number)).toMatchObject({ planned_start_at: now, status: "new" });
+        expect((await history(ticket.number)).at(-1)).toMatchObject({
+            type: "assigned",
+            before: { assignee: null, priority: null, target_at: null, planned_start_at: null },
+            after: { planned_start_at: now.toISOString(), target_at: WIB("2027-01-11T17:00:00").toISOString() },
+        });
+    });
+
+    test("AC77, BR25: a scheduled start and a finish are stored and read back in the detail", async () => {
+        const ticket = await insertTicket(rina, category);
+        const start = WIB("2027-01-12T13:00:00");
+        const finish = WIB("2027-01-13T15:00:00");
+
+        const result = await assignTicket(admin.sub, ticket.number, body({ target_at: finish, start_mode: "scheduled", planned_start_at: start }), NOW);
+
+        expect(result.planned_start_at).toEqual(start);
+        expect(result.target_at).toEqual(finish);
+        expect(ResponseTicketSchema.safeParse(result).success).toBe(true);
+        expect((await history(ticket.number)).at(-1)).toMatchObject({ after: { planned_start_at: start.toISOString(), target_at: finish.toISOString() } });
+    });
+
+    test("AC80: a scheduled start of 08.59 and of 09.00 at a save of 09.00 gives 422 on planned_start_at and saves nothing; 09.01 passes", async () => {
+        const now = WIB("2027-01-11T09:00:00");
+        const finish = WIB("2027-01-11T17:00:00");
+        const ticket = await insertTicket(rina, category);
+
+        for (const text of ["2027-01-11T08:59:00", "2027-01-11T09:00:00"]) {
+            const error = await failure(assignTicket(admin.sub, ticket.number, body({ target_at: finish, start_mode: "scheduled", planned_start_at: WIB(text) }), now));
+            expect(error).toMatchObject(refusedOn("planned_start_at"));
+        }
+        expect(await stored(ticket.number)).toMatchObject({ assignee_id: null, planned_start_at: null, version: 1 });
+        expect(await history(ticket.number)).toHaveLength(1);
+
+        const result = await assignTicket(admin.sub, ticket.number, body({ target_at: finish, start_mode: "scheduled", planned_start_at: WIB("2027-01-11T09:01:00") }), now);
+        expect(result.planned_start_at).toEqual(WIB("2027-01-11T09:01:00"));
+    });
+
+    test("AC81: a finish of 12.59 and of 13.00 for a start of 13.00 gives 422 on target_at and saves nothing; 13.01 passes", async () => {
+        const start = WIB("2027-01-12T13:00:00");
+        const ticket = await insertTicket(rina, category);
+
+        for (const text of ["2027-01-12T12:59:00", "2027-01-12T13:00:00"]) {
+            const error = await failure(assignTicket(admin.sub, ticket.number, body({ target_at: WIB(text), start_mode: "scheduled", planned_start_at: start }), NOW));
+            expect(error).toMatchObject(refusedOn("target_at"));
+        }
+        expect(await stored(ticket.number)).toMatchObject({ assignee_id: null, planned_start_at: null, version: 1 });
+
+        const result = await assignTicket(admin.sub, ticket.number, body({ target_at: WIB("2027-01-12T13:01:00"), start_mode: "scheduled", planned_start_at: start }), NOW);
+        expect(result.target_at).toEqual(WIB("2027-01-12T13:01:00"));
+    });
+
+    test("BR26: a finish that is not later than the save time still gives 422 on target_at for start_mode now", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const error = await failure(assignTicket(admin.sub, ticket.number, body({ target_at: NOW, start_mode: "now" }), NOW));
+
+        expect(error).toMatchObject(refusedOn("target_at"));
+        expect(await stored(ticket.number)).toMatchObject({ assignee_id: null, planned_start_at: null });
+    });
+
+    test("a past start and a past finish together report the start first (order 4b-2 before 4b-3)", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const error = await failure(assignTicket(admin.sub, ticket.number, body({
+            target_at: WIB("2027-01-10T10:00:00"), start_mode: "scheduled", planned_start_at: WIB("2027-01-10T09:00:00"),
+        }), NOW));
+
+        expect(error).toMatchObject(refusedOn("planned_start_at"));
+    });
+
+    test("the version check wins over a bad start (order 2 before 4)", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const error = await failure(assignTicket(admin.sub, ticket.number, body({
+            version: 9, target_at: WIB("2027-01-10T10:00:00"), start_mode: "scheduled", planned_start_at: WIB("2027-01-10T09:00:00"),
+        }), NOW));
+
+        expect(error).toMatchObject({ statusCode: 409, code: "STALE_VERSION" });
+    });
+});
+
+describe("assignTicket: one clock per request (F2)", () => {
+    test("F2, AC79: target_mark follows the request now, not a second read of the business clock", async () => {
+        const ticket = await insertTicket(rina, category);
+        const now = WIB("2020-01-06T09:00:00");
+
+        // The finish is one minute after the request time. The business clock (real time, years later) is past it.
+        const result = await assignTicket(admin.sub, ticket.number, body({ target_at: WIB("2020-01-06T09:01:00"), start_mode: "now" }), now);
+
+        expect(result.target_mark).toBeNull();
     });
 });

@@ -44,7 +44,7 @@ async function verdictsAt(offsetMs: number): Promise<Verdicts> {
         shared: isTicketLate("in_progress", target, NOW),
         targetMark: targetMark({ status: "in_progress", assigned: true, target_at: target, resolved_at: null }, NOW) === "overdue",
         calendar: calendarBar(
-            { status: "in_progress", assigned: true, target_at: target, assigned_at: new Date(NOW.getTime() - 86_400_000), started_at: new Date(NOW.getTime() - 86_400_000), resolved_at: null },
+            { status: "in_progress", assigned: true, target_at: target, planned_start_at: null, assigned_at: new Date(NOW.getTime() - 86_400_000), started_at: new Date(NOW.getTime() - 86_400_000), resolved_at: null },
             NOW,
         )?.is_overdue === true,
         dashboard: lateAfter - lateBefore === 1,
@@ -73,7 +73,7 @@ describe("C10: every late site agrees (BR26)", () => {
         expect(targetMark({ status: "waiting_requester", assigned: true, target_at: target, resolved_at: null }, NOW)).toBeNull();
         expect((await readLate(NOW)).count).toBe(lateBefore);
         const bar = calendarBar(
-            { status: "waiting_requester", assigned: true, target_at: target, assigned_at: new Date(NOW.getTime() - 86_400_000), started_at: new Date(NOW.getTime() - 86_400_000), resolved_at: null },
+            { status: "waiting_requester", assigned: true, target_at: target, planned_start_at: null, assigned_at: new Date(NOW.getTime() - 86_400_000), started_at: new Date(NOW.getTime() - 86_400_000), resolved_at: null },
             NOW,
         );
         expect(bar).not.toBeNull();

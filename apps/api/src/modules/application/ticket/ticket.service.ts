@@ -7,10 +7,9 @@ import { decideReplay } from "../../../lib/idempotency.js";
 import { isPrismaUniqueErrorOn } from "../../../lib/prisma-errors.js";
 import { MAX_PG_INT, assertFitsPgInt, fitsPgInt } from "../../../lib/pg-int.js";
 import { GetPagination } from "../../../lib/utils/pagination.js";
-import { addCalendarDays, fromCalendarDate, toCalendarDate } from "../../../lib/calendar-date.js";
 import { businessNow } from "../../../lib/clock.js";
 import { logger } from "../../../lib/logger.js";
-import { jakartaToday, proposeTarget, workingDayPredicate, type WorkingDayPredicate } from "../../../lib/working-time.js";
+import { proposeTarget, workingDayPredicate, type WorkingDayPredicate } from "../../../lib/working-time.js";
 import type { TicketPriorityDTO, TicketTypeDTO } from "@ticketing/shared/enums";
 import type {
     ParsedTicketAssignDTO, ParsedTicketChangePriorityDTO, ParsedTicketChangeTypeDTO, ParsedTicketReassignDTO, ParsedTicketRejectDTO,
@@ -48,6 +47,7 @@ export const DETAIL_SELECT = {
     assignee: { select: { id: true, name: true } },
     priority: true,
     target_at: true,
+    planned_start_at: true,
     first_responded_at: true,
     resolved_at: true,
     close_allowed_at: true,
@@ -124,6 +124,7 @@ export function toTicketDetail(row: TicketDetailRow, grants: ReadonlySet<string>
         reject_reason: rejectReason(row),
         priority: row.priority,
         target_at: row.target_at,
+        planned_start_at: row.planned_start_at,
         target_mark: targetMark({ ...state, target_at: row.target_at, resolved_at: row.resolved_at }, now),
         first_responded_at: row.first_responded_at,
         resolved_at: row.resolved_at,
@@ -263,6 +264,7 @@ const QUEUE_SELECT = {
     type: true,
     priority: true,
     target_at: true,
+    planned_start_at: true,
     close_allowed_at: true,
     resolved_at: true,
     no_response_close_at: true,
@@ -322,6 +324,7 @@ export async function listAssignmentQueue(
         type: row.type,
         priority: row.priority,
         target_at: row.target_at,
+        planned_start_at: row.planned_start_at,
         target_mark: targetMark({ status: row.status, assigned: row.assignee !== null, target_at: row.target_at, resolved_at: row.resolved_at }, now),
         close_allowed_at: row.close_allowed_at,
         no_response_close_at: row.no_response_close_at,
@@ -396,6 +399,8 @@ export async function getTicket(
  * The target proposal of one priority for one ticket (api.md → Target proposal, BR8, BR9). A read: it ignores the status.
  * The default hours come from the table at each call, so a change shows at once (BR10). A `project` or `procurement` ticket gets no time
  * (AC21; ticket BR40, AC71).
+ * The anchor of the proposal is `start_at`, or `now` when the query has none (ADR 0024 decision 5, BR28). The read never refuses a
+ * past anchor: the write checks the start (BR30). The answer echoes the anchor, so the web can drop an answer for another start (BR31).
  * `now` is an argument so a test passes a fixed value (N7). A missing default row is a server error, never an invented value.
  */
 export async function suggestTarget(
@@ -406,30 +411,35 @@ export async function suggestTarget(
 ): Promise<ResponseTicketTargetSuggestionDTO> {
     await requirePerson(sub);
     assertTicketNumber(number);
-    // S8 (flow.md → Target proposal 4a): one read of the holiday dates from today in Asia/Jakarta through 400 days later.
-    const today = jakartaToday(now);
-    const [ticket, defaults, holidayRows] = await Promise.all([
+    const anchor = query.start_at ?? now;
+    const [ticket, defaults] = await Promise.all([
         prisma.ticket.findUnique({ where: { number }, select: { type: true } }),
         prisma.ticketTargetDefault.findUnique({ where: { priority: query.priority }, select: { resolution_hours: true } }),
-        prisma.holiday.findMany({
-            where: { date: { gte: fromCalendarDate(today), lt: fromCalendarDate(addCalendarDays(today, HOLIDAY_READ_DAYS)) } },
-            select: { date: true },
-        }),
     ]);
     if (!ticket) throw ticketNotFound();
     // A data fault, not a client error: a plain Error reaches the unhandled path of errorHandler, which logs it and answers a generic 500 (E04).
     if (!defaults) throw new Error(`ticket_target_defaults row is missing for priority ${query.priority}`);
     const hours = defaults.resolution_hours;
-    if (MANUAL_TARGET_TYPES.has(ticket.type)) return { priority: query.priority, hours, suggested_at: null };
-    const isWorkingDay = workingDayPredicate(new Set(holidayRows.map((row) => toCalendarDate(row.date))));
-    return { priority: query.priority, hours, suggested_at: proposeWithHolidays(now, hours, isWorkingDay) };
+    if (!anchorFitsContract(anchor)) throw fieldRefused("start_at", "Waktu mulai tidak valid");
+    if (MANUAL_TARGET_TYPES.has(ticket.type)) return { priority: query.priority, hours, start_at: anchor, suggested_at: null };
+    // S8 (flow.md → Target proposal 4a, ADR 0024): one read of the holiday dates from the Jakarta day of the anchor for 400 days.
+    // A future start needs the window from its own day, not from today (AC83).
+    const holidayDates = await loadHolidayDates(anchor);
+    return { priority: query.priority, hours, start_at: anchor, suggested_at: proposeWithHolidays(anchor, hours, workingDayPredicate(holidayDates)) };
+}
+
+/**
+ * Every answer value (the echo and `suggested_at`: at most 720 hours plus 366 guard steps after the anchor) must serialize as a 4-digit
+ * year, which `zDate` accepts. One rule for every type: the anchor plus 400 days stays in year 9999 (CODE review r2 F1, F2).
+ */
+const LAST_CONTRACT_INSTANT_MS = Date.UTC(9999, 11, 31, 23, 59, 59, 999);
+const ANCHOR_MARGIN_MS = 400 * 86_400_000;
+function anchorFitsContract(anchor: Date): boolean {
+    return anchor.getTime() + ANCHOR_MARGIN_MS <= LAST_CONTRACT_INSTANT_MS;
 }
 
 /** The types whose target the IT Admin types by hand: no proposal (assignment BR8, ticket BR40). */
 const MANUAL_TARGET_TYPES: ReadonlySet<TicketTypeDTO> = new Set<TicketTypeDTO>(["project", "procurement"]);
-
-/** 400 days cover the 720 hours of the largest default (30 days) and the 366 steps of the guard (ADR 0017 decision 4, flow.md 4a). */
-const HOLIDAY_READ_DAYS = 400;
 
 /**
  * `proposeTarget` with the holiday predicate. When the guard of ADR 0015 decision 2 stops the search (no working day in 366 days),
@@ -657,6 +667,7 @@ const ADMIN_LOCK_SELECT = {
     type: true,
     priority: true,
     target_at: true,
+    planned_start_at: true,
     assignee: { select: { id: true, name: true } },
     category: { select: { id: true, name: true } },
 } satisfies Prisma.TicketSelect;
@@ -686,6 +697,47 @@ async function requireEligibleStaff(tx: Prisma.TransactionClient, id: string) {
 /** BR7: the target is later than the time of the request. `now` is read once by the caller (N7). */
 function requireTargetAfter(target: Date, now: Date): void {
     if (target.getTime() <= now.getTime()) throw fieldRefused("target_at", "Target harus lebih dari waktu sekarang.");
+}
+
+/** The start fields of a request after `validate(...)`. The shared schema pairs them (api.md → Start inputs). */
+type StartInput = { start_mode?: "now" | "scheduled" | undefined; planned_start_at?: Date | undefined };
+
+/**
+ * The planned start after the request (flow.md → Planned start and finish, steps 4b-1 and 4b-2, BR26, BR30). Without a mode the stored
+ * start stays. `now` stores the request time and always counts as a change. `scheduled` compares the instant with the stored one: an
+ * unchanged value, even a past one, passes. A changed value must be later than `now`. `now` is read once by the caller (N7).
+ */
+function resolveStart(input: StartInput, stored: Date | null, now: Date): { next: Date | null; changed: boolean } {
+    if (input.start_mode === undefined) return { next: stored, changed: false };
+    if (input.start_mode === "now") return { next: now, changed: true };
+    const scheduledAt = input.planned_start_at;
+    if (scheduledAt === undefined) throw fieldRefused("planned_start_at", "Waktu mulai wajib diisi");
+    const changed = scheduledAt.getTime() !== stored?.getTime();
+    if (changed && scheduledAt.getTime() <= now.getTime()) throw fieldRefused("planned_start_at", "Pilih waktu mulai setelah waktu sekarang.");
+    return { next: scheduledAt, changed };
+}
+
+/**
+ * Step 4b-4 and the CHECK `tickets_planned_start_order` (ADR 0024 decision 4, Q10): while the status is `new` and a start exists, the
+ * finish is later than the start. After work begins the rule ends, so a finish may precede the planned start.
+ */
+function requireFinishAfterStart(status: LockedTicket["status"], start: Date | null, finish: Date | null): void {
+    if (status === "new" && start !== null && finish !== null && finish.getTime() <= start.getTime()) {
+        throw fieldRefused("target_at", "Target selesai harus setelah target mulai.");
+    }
+}
+
+/**
+ * The schedule fields of a reassign or a change of priority (steps 4b-1 to 4b-4). A value equal to the stored one is no change.
+ * The order check runs when the start or the finish changed, also when only the start moved (AC88).
+ */
+function resolveSchedule(current: LockedTicket, input: StartInput & { target_at?: Date | undefined }, now: Date) {
+    const start = resolveStart(input, current.planned_start_at, now);
+    const nextTarget = input.target_at;
+    const targetChanged = nextTarget !== undefined && nextTarget.getTime() !== current.target_at?.getTime();
+    if (nextTarget !== undefined && targetChanged) requireTargetAfter(nextTarget, now);
+    if (start.changed || targetChanged) requireFinishAfterStart(current.status, start.next, nextTarget ?? current.target_at);
+    return { start: start.next, startChanged: start.changed, target: nextTarget, targetChanged };
 }
 
 /**
@@ -730,25 +782,31 @@ export async function assignTicket(
         if (current.version !== body.version) throw staleVersion();
         transition("assign", stateOf(current));
         const staff = await requireEligibleStaff(tx, body.assignee_id);
+        // 4b-1 and 4b-2: `now` stores the request time, `scheduled` must be later than `now`. The ticket is `new`, so 4b-4 always applies.
+        const start = resolveStart(body, null, now);
         requireTargetAfter(body.target_at, now);
+        requireFinishAfterStart("new", start.next, body.target_at);
 
         const updated = await tx.ticket.update({
             where: { number },
-            data: { assignee_id: staff.id, priority: body.priority, target_at: body.target_at, version: { increment: 1 } },
+            data: { assignee_id: staff.id, priority: body.priority, target_at: body.target_at, planned_start_at: start.next, version: { increment: 1 } },
             select: DETAIL_SELECT,
         });
         await tx.ticketChange.create({
             data: {
                 created_at: now, ticket_number: number, type: "assigned", version: updated.version, actor_id: person.id,
-                before: { assignee: null, priority: null, target_at: null },
-                after: { assignee: { id: staff.id, name: staff.name }, priority: body.priority, target_at: body.target_at.toISOString() },
+                before: { assignee: null, priority: null, target_at: null, planned_start_at: null },
+                after: {
+                    assignee: { id: staff.id, name: staff.name }, priority: body.priority, target_at: body.target_at.toISOString(),
+                    planned_start_at: start.next?.toISOString() ?? null,
+                },
             },
         });
         await notifyTicketEvent(tx, {
             type: "ticket_assigned", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: "it_admin",
             requester_id: current.requester_id, assignee_id: staff.id,
         });
-        return detailOf(updated, session, person.id);
+        return detailOf(updated, session, person.id, now);
     }, TX_OPTIONS);
 }
 
@@ -774,25 +832,28 @@ export async function reassignTicket(
         transition("reassign", state);
         if (body.priority !== undefined) transition("change_priority", state);
         if (body.target_at !== undefined) transition("change_target", state);
+        // ADR 0024 decision 3: a request with a start is checked as `change_start`, so work that began gives 409 before any field rule (AC87).
+        if (body.start_mode !== undefined) transition("change_start", state);
 
         const staff = await requireEligibleStaff(tx, body.assignee_id);
         if (staff.id === current.assignee?.id) throw fieldRefused("assignee_id", "Staf IT sama dengan penanggung jawab saat ini");
-        const nextTarget = body.target_at;
-        const targetChanged = nextTarget !== undefined && nextTarget.getTime() !== current.target_at?.getTime();
-        if (nextTarget !== undefined && targetChanged) requireTargetAfter(nextTarget, now);
+        const schedule = resolveSchedule(current, body, now);
+        const nextTarget = schedule.target;
         const priorityChanged = body.priority !== undefined && body.priority !== current.priority;
 
         const before: Record<string, Prisma.InputJsonValue | null> = { assignee: current.assignee ? { id: current.assignee.id, name: current.assignee.name } : null };
         const after: Record<string, Prisma.InputJsonValue | null> = { assignee: { id: staff.id, name: staff.name } };
         if (priorityChanged) { before["priority"] = current.priority; after["priority"] = body.priority ?? null; }
-        if (targetChanged) { before["target_at"] = current.target_at?.toISOString() ?? null; after["target_at"] = nextTarget.toISOString(); }
+        if (schedule.targetChanged && nextTarget !== undefined) { before["target_at"] = current.target_at?.toISOString() ?? null; after["target_at"] = nextTarget.toISOString(); }
+        if (schedule.startChanged) { before["planned_start_at"] = current.planned_start_at?.toISOString() ?? null; after["planned_start_at"] = schedule.start?.toISOString() ?? null; }
 
         const updated = await tx.ticket.update({
             where: { number },
             data: {
                 assignee_id: staff.id,
                 ...(priorityChanged && body.priority !== undefined ? { priority: body.priority, ...(await waitSchedulePatch(tx, current, body.priority, now, holidays)) } : {}),
-                ...(targetChanged ? { target_at: nextTarget } : {}),
+                ...(schedule.targetChanged ? { target_at: nextTarget } : {}),
+                ...(schedule.startChanged ? { planned_start_at: schedule.start } : {}),
                 version: { increment: 1 },
             },
             select: DETAIL_SELECT,
@@ -804,7 +865,7 @@ export async function reassignTicket(
             type: "ticket_reassigned", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: "it_admin",
             requester_id: current.requester_id, assignee_id: staff.id, previous_assignee_id: current.assignee?.id ?? null,
         });
-        return detailOf(updated, session, person.id);
+        return detailOf(updated, session, person.id, now);
     }, TX_OPTIONS);
 }
 
@@ -842,10 +903,10 @@ export async function rejectTicket(sub: string, number: number, body: ParsedTick
 
 /** The unchanged ticket as the viewer reads it, inside the transaction. A request that changes no value writes nothing (A1 of S2). */
 async function unchangedDetail(
-    tx: Prisma.TransactionClient, number: number, session: SessionActor, personId: string,
+    tx: Prisma.TransactionClient, number: number, session: SessionActor, personId: string, now?: Date,
 ): Promise<{ ticket: ResponseTicketDTO; changed: false }> {
     const row = await tx.ticket.findUniqueOrThrow({ where: { number }, select: DETAIL_SELECT });
-    return { ticket: detailOf(row, session, personId), changed: false };
+    return { ticket: detailOf(row, session, personId, now), changed: false };
 }
 
 /**
@@ -906,7 +967,7 @@ export async function changeTicketPriority(
     body: ParsedTicketChangePriorityDTO,
     session: SessionActor,
     now: Date = businessNow(),
-): Promise<{ ticket: ResponseTicketDTO; changed: boolean }> {
+): Promise<{ ticket: ResponseTicketDTO; changed: boolean; priorityChanged?: boolean; scheduleChanged?: boolean }> {
     const person = await requirePerson(sub);
     const holidays = await holidaysForRise(number, body.priority, now);
 
@@ -916,24 +977,26 @@ export async function changeTicketPriority(
         const state = stateOf(current);
         if (body.priority !== undefined) transition("change_priority", state);
         if (body.target_at !== undefined) transition("change_target", state);
+        if (body.start_mode !== undefined) transition("change_start", state);
 
         const nextPriority = body.priority;
-        const nextTarget = body.target_at;
+        const schedule = resolveSchedule(current, body, now);
+        const nextTarget = schedule.target;
         const priorityChanged = nextPriority !== undefined && nextPriority !== current.priority;
-        const targetChanged = nextTarget !== undefined && nextTarget.getTime() !== current.target_at?.getTime();
-        if (nextTarget !== undefined && targetChanged) requireTargetAfter(nextTarget, now);
-        if (!priorityChanged && !targetChanged) return unchangedDetail(tx, number, session, person.id);
+        if (!priorityChanged && !schedule.targetChanged && !schedule.startChanged) return unchangedDetail(tx, number, session, person.id, now);
 
         const before: Record<string, Prisma.InputJsonValue | null> = {};
         const after: Record<string, Prisma.InputJsonValue | null> = {};
         if (priorityChanged) { before["priority"] = current.priority; after["priority"] = nextPriority; }
-        if (targetChanged) { before["target_at"] = current.target_at?.toISOString() ?? null; after["target_at"] = nextTarget.toISOString(); }
+        if (schedule.targetChanged && nextTarget !== undefined) { before["target_at"] = current.target_at?.toISOString() ?? null; after["target_at"] = nextTarget.toISOString(); }
+        if (schedule.startChanged) { before["planned_start_at"] = current.planned_start_at?.toISOString() ?? null; after["planned_start_at"] = schedule.start?.toISOString() ?? null; }
 
         const updated = await tx.ticket.update({
             where: { number },
             data: {
                 ...(priorityChanged && nextPriority !== undefined ? { priority: nextPriority, ...(await waitSchedulePatch(tx, current, nextPriority, now, holidays)) } : {}),
-                ...(targetChanged ? { target_at: nextTarget } : {}),
+                ...(schedule.targetChanged ? { target_at: nextTarget } : {}),
+                ...(schedule.startChanged ? { planned_start_at: schedule.start } : {}),
                 version: { increment: 1 },
             },
             select: DETAIL_SELECT,
@@ -941,7 +1004,12 @@ export async function changeTicketPriority(
         await tx.ticketChange.create({
             data: { created_at: now, ticket_number: number, type: "reprioritized", version: updated.version, actor_id: person.id, before, after },
         });
-        return { ticket: detailOf(updated, session, person.id), changed: true };
+        return {
+            ticket: detailOf(updated, session, person.id, now),
+            changed: true,
+            priorityChanged,
+            scheduleChanged: schedule.targetChanged || schedule.startChanged,
+        };
     }, TX_OPTIONS);
 }
 
