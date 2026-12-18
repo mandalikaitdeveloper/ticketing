@@ -295,7 +295,7 @@ The loading and error states use the standard of `docs/DESIGN.md`. A "not found"
 
 ## Software request types and categories
 
-Status: Ready, 2026-12-18 ([README](README.md#software-request-types-and-categories), BR35 to BR44). Until the release, the rows above show the built labels.
+Status: implemented on `feature/ticket-software-types`, 2026-12-18 ([README](README.md#software-request-types-and-categories), BR35 to BR44). The labels and examples of this section replace the labels in the rows above.
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
