@@ -160,7 +160,9 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
             if (sequence !== proposalSequence.current) return;
             if (startAt && new Date(proposal.start_at).getTime() !== Date.parse(startAt)) return;
             if (!proposal.suggested_at) {
-                if (dropAutomaticFinish()) setProposalIssue("empty");
+                // An automatic finish is dropped; a manual finish stays. Both show the hint.
+                dropAutomaticFinish();
+                setProposalIssue("empty");
                 return;
             }
             if (finishSourceRef.current === "auto") applyFinish(proposal.suggested_at);

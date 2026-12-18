@@ -423,6 +423,14 @@ describe("assignment form: planned start and finish", () => {
         expect(body).toHaveProperty("priority");
     });
 
+    it("F3 r1: an edit with a stored finish shows the empty-proposal message and keeps the manual finish", async () => {
+        vi.mocked(service.targetSuggestion).mockResolvedValueOnce(answer(null, start28));
+        setupEdit("change_priority", editTicket());
+        fireEvent.click(screen.getByRole("radio", { name: "Rendah" }));
+        expect(await screen.findByText("Tidak ada usulan target. Isi target sendiri.")).toBeTruthy();
+        expect(time(/Jam Selesai/)).toHaveProperty("value", "16:00");
+    });
+
     it("F5: a manual finish stays when the latest proposal fails", async () => {
         vi.mocked(service.targetSuggestion)
             .mockResolvedValueOnce(answer(new Date("2026-12-29T03:00:00Z")))
