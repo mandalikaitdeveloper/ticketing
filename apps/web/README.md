@@ -62,7 +62,7 @@ bun run build
 bun .output/server/index.mjs
 ```
 
-The build output is a self-contained server (standard ESM, runnable with Bun or Node). To deploy, push the `dist/` directory to your host (Render, Fly.io, your own VPS, etc.) and run the server command above.
+The build writes a self-contained server to `.output/` (standard ESM, runnable with Bun or Node). Ticketing deploys it with `deploy.sh` and PM2 (`docs/deploy.md`).
 
 For host-specific presets (Vercel, Netlify, Cloudflare, AWS Lambda, etc.) and tuning, see https://v3.nitro.build/deploy.
 
