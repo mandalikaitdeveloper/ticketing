@@ -60,7 +60,8 @@ logout change the directory, and their routes keep their contract (`docs/modules
   the URL. The response is `PaginatedResponse<T, Q>` (D10).
 - Each department item names: `id`, `slug`, `display_name` (nullable), `created_at`.
 - Each person item names: `id`, `name`, `email`, `position`, `department`
-  (`slug` and `display_name`, or `null`), `last_login_at`. It never
+  (`slug` and `display_name`, or `null`), `last_login_at`, and `open_tickets` (the count of
+  tickets with this person as assignee in an open status; derived, never stored; added by S5, [assignment A7](../ticket/assignment/README.md)). It never
   names `sub`, a permission list, a `role` field, or a token (H04, BSEC004, rbac BR1).
 
 ## Error cases
