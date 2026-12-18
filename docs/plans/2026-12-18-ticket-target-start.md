@@ -131,3 +131,13 @@ Notes:
 | fix | fe r1 | claude:sonnet (FE) | `35d2056` → `097c0d5` | `cli`, `/tmp/target-start/fe-fix1.spec` | succeeded | `939a828` (F1–F5), `b719d75` (F6), `097c0d5` (F7); web gate 0 (logic 805), ui 319; orchestrator reran dialog suite (34 pass) |
 | review-CODE fe | r2 | codex:gpt-6.2-astra (medium) | `097c0d5` | `codex exec -s read-only` | REVISE, 1 medium open (F5 in edit dialogs) | `docs/reviews/2026-12-18-ticket-target-start-code-fe-r2.md` |
 | review-CODE be | r1 | codex:gpt-6.2-astra (medium) | `feb5281` | `codex exec -s read-only` | REVISE, 3 medium open | `docs/reviews/2026-12-18-ticket-target-start-code-be-r1.md` |
+| fix | fe r2 | claude:sonnet (FE) | `097c0d5` → `2acb3de` | `cli`, `/tmp/target-start/fe-fix2.spec` | succeeded | web gate 0 (logic 805), ui 320 |
+| review-CODE fe | r3 | codex:gpt-6.2-astra (medium) | `2acb3de` | `codex exec -s read-only` | APPROVED, 0 high/medium; 1 low accepted | `docs/reviews/2026-12-18-ticket-target-start-code-fe-r3.md` |
+| fix | be r1 | claude:sonnet (BE) | `feb5281` → `eb53ca9` | `cli`, `/tmp/target-start/be-fix1.spec` | succeeded | `bb72ee7` (N5 test), `eb53ca9` (one request clock, guard, AC80); api gate 0; 1952 tests |
+| review-CODE be | r2 | codex:gpt-6.2-astra (medium) | `eb53ca9` | `codex exec -s read-only` | REVISE, 2 medium open (year-9999 serialization) | `docs/reviews/2026-12-18-ticket-target-start-code-be-r2.md` |
+| fix | be r2 | claude:sonnet (BE) | `eb53ca9` → `32a167c` | `cli`, `/tmp/target-start/be-fix2.spec` | succeeded | ARC rule: anchor + 400 days within year 9999 for every type; api gate 0; 1960 tests |
+| review-CODE be | r3 | codex:gpt-6.2-astra (medium) | `32a167c` | `codex exec -s read-only` | APPROVED, 0 high/medium; 1 low accepted | `docs/reviews/2026-12-18-ticket-target-start-code-be-r3.md` |
+| self-review BE | T12 | claude:sonnet (BE) | `0b960d3` → `feb5281` | backend-security-review checklist (worker report) | pass | `docs/reviews/2026-12-18-ticket-target-start-be-security.md`, F1 and F2 fixed |
+| self-review FE | T17 | claude:sonnet (FE) | `94867aa` → `35d2056` | frontend-security-review checklist (worker report) | pass | `docs/reviews/2026-12-18-ticket-target-start-fe-security.md`, 3 low/info dispositioned |
+| hand-off be | T13 | claude:claude-opus-5-5 (ARC Mikael) | `32a167c` → `dbcc9d7` | `git merge --no-ff feature/ticket-target-start-be` | 0 | track CODE review APPROVED at r3 |
+| hand-off fe | T18 | claude:claude-opus-5-5 (ARC Mikael) | `2acb3de` → `d5eb2f5` | `git merge --no-ff feature/ticket-target-start-fe` | 0 | track CODE review APPROVED at r3; after merge: API and web typecheck 0, `check:parity` 0; PRD row `built` |
