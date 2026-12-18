@@ -75,14 +75,18 @@ function MultiSelectField({
 }: MultiSelectFieldProps) {
     const [open, setOpen] = React.useState(false);
     const [search, setSearch] = React.useState("");
+    // A loading field is as locked as a disabled one: a removal before the options load can drop a saved item.
+    const isDisabled = isLoading || disabled;
 
-    React.useEffect(() => {
-        if (!open) setSearch("");
-    }, [open]);
+    const handleOpenChange = (next: boolean) => {
+        setOpen(next);
+        if (!next) setSearch("");
+    };
 
     const selectedValues: (string | number)[] = Array.isArray(value) ? value : [];
 
     const handleSelect = (next: string | number) => {
+        if (isDisabled) return;
         const isSelected = selectedValues.some((v) => String(v) === String(next));
         if (isSelected) {
             onChange(selectedValues.filter((v) => String(v) !== String(next)));
@@ -93,7 +97,7 @@ function MultiSelectField({
 
     const handleRemove = (e: React.MouseEvent | React.KeyboardEvent, removed: string | number) => {
         e.stopPropagation();
-        if (disabled) return;
+        if (isDisabled) return;
         onChange(selectedValues.filter((v) => String(v) !== String(removed)));
     };
 
@@ -117,16 +121,16 @@ function MultiSelectField({
                 </label>
             )}
 
-            <Popover open={open} onOpenChange={setOpen} modal={true}>
+            <Popover open={open} onOpenChange={handleOpenChange} modal={true}>
                 <PopoverTrigger asChild>
                     <Button
                         id={id}
                         variant="outline"
                         role="combobox"
                         aria-expanded={open}
-                        disabled={isLoading || disabled}
+                        disabled={isDisabled}
                         className={cn(
-                            "w-full justify-between items-center min-h-[36px] h-auto px-3 border-border shadow-none font-medium hover:bg-transparent text-sm focus:ring-1 focus:ring-primary/40",
+                            "relative w-full justify-between items-center min-h-[36px] h-auto px-3 border-border shadow-none font-medium hover:bg-transparent text-sm focus:ring-1 focus:ring-primary/40",
                             error && "border-destructive focus-visible:ring-destructive",
                         )}
                     >
@@ -145,7 +149,8 @@ function MultiSelectField({
                                             <span
                                                 role="button"
                                                 aria-label={`Hapus ${text}`}
-                                                tabIndex={disabled ? -1 : 0}
+                                                aria-disabled={isDisabled || undefined}
+                                                tabIndex={isDisabled ? -1 : 0}
                                                 className="ml-1 rounded-sm opacity-60 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary shrink-0 cursor-pointer"
                                                 onClick={(e) => handleRemove(e, val)}
                                                 onKeyDown={(e) => handleRemoveKey(e, val)}

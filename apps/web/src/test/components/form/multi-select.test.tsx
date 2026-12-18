@@ -6,9 +6,10 @@ import { MultiSelectForm } from "@/components/ui/form/multi.select";
 
 const options = [{ value: "a", label: "Citra" }, { value: "b", label: "Dewi" }];
 
-function Harness({ disabled = false }: { disabled?: boolean }) {
+function Harness({ disabled = false, isLoading = false }: { disabled?: boolean; isLoading?: boolean }) {
     const form = useForm<{ helpers: string[] }>({ defaultValues: { helpers: ["a", "b"] } });
-    return <MultiSelectForm name="helpers" control={form.control} label="Pendamping" options={options} disabled={disabled} />;
+    return <MultiSelectForm name="helpers" control={form.control} label="Pendamping" options={options}
+        disabled={disabled} isLoading={isLoading} />;
 }
 
 describe("MultiSelectForm remove control", () => {
@@ -31,5 +32,23 @@ describe("MultiSelectForm remove control", () => {
         expect(remove.tabIndex).toBe(-1);
         fireEvent.keyDown(remove, { key: "Enter" });
         expect(screen.getByRole("button", { name: "Hapus Citra" })).toBeTruthy();
+    });
+
+    test("a loading field keeps its items: no Tab stop, aria-disabled, and Enter, Space, and click remove nothing", () => {
+        render(<Harness isLoading />);
+        const remove = screen.getByRole("button", { name: "Hapus Citra" });
+        expect(remove.tabIndex).toBe(-1);
+        expect(remove.getAttribute("aria-disabled")).toBe("true");
+        fireEvent.keyDown(remove, { key: "Enter" });
+        fireEvent.keyDown(remove, { key: " " });
+        fireEvent.click(remove);
+        expect(screen.getByRole("button", { name: "Hapus Citra" })).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Hapus Dewi" })).toBeTruthy();
+    });
+
+    test("Space removes the item on an enabled field", () => {
+        render(<Harness />);
+        fireEvent.keyDown(screen.getByRole("button", { name: "Hapus Citra" }), { key: " " });
+        expect(screen.queryByRole("button", { name: "Hapus Citra" })).toBeNull();
     });
 });
