@@ -44,3 +44,6 @@ Positions: SA=n/a; ARC=Mikael; BE=n/a; FE=n/a; QA=n/a — QA report: n/a — no 
 | 2026-12-18 | Claude Sonnet (worker) | T3 `13b292d` | Team policy from `origin/staging`, fallback `origin/main`; tests for both |
 | 2026-12-18 | Claude Sonnet (worker) | T2 `e15c970` | SOP Gate triggers for `main` and `staging` |
 | 2026-12-18 | Claude Sonnet (worker) | T5 `4df2187` | Docs and skills: flow §2.0.1 owns the model; others cite it |
+| 2026-12-18 | Claude Sonnet (worker) | review r1 F1 | `prBaseBranch("main")` is `staging` (back-merge); tests for main, staging, hotfix, feature, fallback |
+| 2026-12-18 | Claude Sonnet (worker) | review r1 F2 | `team-queue` holders come from `holderConfig(policyFromStaging())`; test added |
+| 2026-12-18 | Claude Sonnet (worker) | review r1 F3 | Long `positions` row in `docs/testing/ci.md` and a `branch-finish` sentence split |
