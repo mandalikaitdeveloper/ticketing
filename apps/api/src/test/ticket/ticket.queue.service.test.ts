@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import { Client as PgClient } from "pg";
 import prisma from "../../config/prisma.js";
+import { PERMISSIONS } from "../../lib/permissions.js";
 import { ResponseTicketAssignmentListSchema, type QueryTicketAssignmentDTO } from "../../modules/application/ticket/ticket.schema.js";
 import { listAssignmentQueue as listQueue, type ReadContext } from "../../modules/application/ticket/ticket.service.js";
 import type { SessionActor } from "../../modules/application/ticket/ticket.utils.js";
@@ -328,14 +329,41 @@ describe("listAssignmentQueue: helpers (AC106, BR46)", () => {
         }
     });
 
-    test("AC106: an IT Admin who is a helper of a row gets reply there and the admin actions from the all relation", async () => {
-        await insertTicket(rina, category, { number: BASE_NUMBER + 1, status: "in_progress", assignee_id: staffA.person.id });
+    test("AC106: a viewer without reply-all gets reply only on the row where the viewer is a helper, and no PIC action on either row", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "Helper row", status: "in_progress", assignee_id: staffA.person.id });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "Other row", status: "in_progress", assignee_id: staffA.person.id });
         await addHelpers({ number: BASE_NUMBER + 1 }, admin);
+        const session = sessionOf([PERMISSIONS.ticketing.ticketReadAll, PERMISSIONS.ticketing.ticketReplyAssigned, PERMISSIONS.ticketing.ticketWork]);
 
-        const result = await listAssignmentQueue(admin.sub, query({ view: "assigned" }), sessionOf(presetKeys({ it_admin: true }, ["ticketing:ticket:reply-assigned"])));
+        const result = await listAssignmentQueue(admin.sub, query({ view: "assigned" }), session);
 
-        expect(result.items[0]?.allowed_actions).toContain("reply");
-        expect(result.items[0]?.allowed_actions).not.toContain("start");
+        const actionsOf = (title: string) => result.items.find((item) => item.title === title)?.allowed_actions ?? [];
+        expect(actionsOf("Helper row")).toContain("reply");
+        expect(actionsOf("Other row")).not.toContain("reply");
+        for (const title of ["Helper row", "Other row"]) {
+            expect(actionsOf(title)).not.toContain("request_info");
+            expect(actionsOf(title)).not.toContain("resolve");
+        }
+    });
+
+    test("D09: the unassigned view reads no helper rows", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1 });
+        const statements: string[] = [];
+        const original = PgClient.prototype.query;
+        const spy = spyOn(PgClient.prototype, "query").mockImplementation(function (this: PgClient, ...args: unknown[]) {
+            const first = args[0];
+            statements.push(typeof first === "string" ? first : String((first as { text?: string }).text));
+            return (original as (...a: unknown[]) => unknown).apply(this, args);
+        } as never);
+
+        try {
+            const result = await listAssignmentQueue(admin.sub, query({ view: "unassigned" }));
+
+            expect(result.items).toHaveLength(1);
+            expect(statements.filter((sql) => /FROM ticket_helpers/.test(sql))).toHaveLength(0);
+        } finally {
+            spy.mockRestore();
+        }
     });
 });
 

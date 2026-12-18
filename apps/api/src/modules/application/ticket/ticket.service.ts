@@ -357,8 +357,8 @@ export async function listAssignmentQueue(
         }),
         prisma.ticket.count({ where }),
     ]);
-    // The helpers of the page, in one batched read (D09, AC106).
-    const helpersOfRow = await helpersOfTickets(rows.map((row) => row.number));
+    // The helpers of the page, in one batched read (D09, AC106). An unassigned ticket has no helper, so that view skips the read.
+    const helpersOfRow = unassigned ? new Map<number, { id: string; name: string }[]>() : await helpersOfTickets(rows.map((row) => row.number));
     const items = rows.map((row) => ({
         number: row.number,
         title: row.title,
