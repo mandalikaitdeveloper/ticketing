@@ -228,3 +228,4 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L206 | 2026-12-18 | backend | A test titled with an AC id asserts every clause of its row, or names only the proven part. | AC id, test title, clause, false pass, QA, coverage, review, counter | active |
 | L207 | 2026-12-18 | backend | Delete the SSO sessions a test creates in its own hook, and scope each count to them. | SSO session, ssoSession, cleanup, hook, prefix, deleteMany, test isolation, cleanupTickets | active |
 | L208 | 2026-12-18 | tooling | Map an all-zero `--base` to `HEAD^` in every CI step that reads the push `before` SHA. | github.event.before, zero SHA, branch create, push, verify-greps, merge base, staging, sop-gate | active |
+| L209 | 2026-12-18 | frontend | After a build or preset change, run the start script once and check that the server answers. | start script, vite build, nitro, .output, dist/server, deploy, pm2, package.json | active |
