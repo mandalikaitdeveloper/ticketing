@@ -11,7 +11,7 @@ const NEXT = "Ke bulan berikutnya";
 
 function PickerHarness() {
     const form = useForm<{ date?: string }>({ defaultValues: { date: "2026-08-27" } });
-    return <FormProvider {...form}><DatePickerForm name="date" label="Tanggal" /></FormProvider>;
+    return <FormProvider {...form}><DatePickerForm name="date" control={form.control} label="Tanggal" /></FormProvider>;
 }
 
 describe("Calendar accessible labels (E3)", () => {
