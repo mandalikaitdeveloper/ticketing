@@ -3,7 +3,7 @@ import type {
     QueryTicketDTO, QueryTicketChangeDTO, RequestTicketCreateDTO, RequestTicketEditDTO, RequestTicketCancelDTO,
     ResponseTicketListDTO, ResponseTicketDTO, ResponseTicketChangeListDTO, ResponseTicketCategoryListDTO,
     ResponseTicketCreateDTO,
-    QueryTicketAssignmentDTO, QueryTicketTargetSuggestionDTO, RequestTicketAssignDTO, RequestTicketReassignDTO,
+    QueryTicketAssignmentDTO, QueryTicketTargetSuggestionInputDTO, RequestTicketAssignDTO, RequestTicketReassignDTO,
     RequestTicketRejectDTO, RequestTicketChangeTypeDTO, RequestTicketChangePriorityDTO,
     ResponseTicketAssignmentListDTO, ResponseTicketTargetSuggestionDTO,
 } from "@ticketing/shared/ticket/ticket.schema";
@@ -31,7 +31,7 @@ export const cancel = (number: number, body: RequestTicketCancelDTO): Promise<Re
 
 export const assignments = (query: QueryTicketAssignmentDTO): Promise<ResponseTicketAssignmentListDTO> =>
     apiFetch<ResponseTicketAssignmentListDTO>(`${BASE}/assignments`, { searchParams: query });
-export const targetSuggestion = (number: number, query: QueryTicketTargetSuggestionDTO): Promise<ResponseTicketTargetSuggestionDTO> =>
+export const targetSuggestion = (number: number, query: QueryTicketTargetSuggestionInputDTO): Promise<ResponseTicketTargetSuggestionDTO> =>
     apiFetch<ResponseTicketTargetSuggestionDTO>(`${BASE}/${number}/target-suggestion`, { searchParams: query });
 export const assign = (number: number, body: RequestTicketAssignDTO): Promise<ResponseTicketDTO> =>
     apiFetch<ResponseTicketDTO>(`${BASE}/${number}/assign`, { method: "POST", json: body });

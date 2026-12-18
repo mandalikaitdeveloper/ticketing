@@ -13,7 +13,7 @@ import { isAuthError } from "@/lib/list-page";
 import { STICKY_PAGE_HEADER } from "@/lib/page-sticky";
 import { cn, ParseDate } from "@/lib/utils";
 import { PERMISSIONS } from "@/shared/permissions";
-import { formatWaitMoment, ticketNote, ticketNumber, TICKET_PRIORITY_LABELS, TICKET_TYPE_LABELS } from "../ticket.labels";
+import { formatPlannedStart, formatWaitMoment, ticketNote, ticketNumber, TICKET_PRIORITY_LABELS, TICKET_TYPE_LABELS } from "../ticket.labels";
 import { defaultAssignmentSearch } from "../ticket.queries";
 import { useTicket } from "../use.ticket";
 import { RequestInfoDialog } from "../work/components/request-info-dialog";
@@ -182,15 +182,22 @@ export function TicketDetailPage({ number, page, onHistoryPageChange, replyPage 
                 <h2 className="font-semibold">Penanganan</h2>
                 <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
                     <Fact label="Prioritas">{ticket.priority ? TICKET_PRIORITY_LABELS[ticket.priority] : "Belum ditetapkan"}</Fact>
-                    <Fact label="Target">
+                    <Fact label="Staf IT">{ticket.assignee?.name ?? "Belum ditugaskan"}</Fact>
+                    <Fact label="Respons pertama">{ticket.first_responded_at ? ParseDate(ticket.first_responded_at) : "Belum ada"}</Fact>
+                    {ticket.status === "resolved" && ticket.close_allowed_at && <Fact label="Dapat ditutup mulai">{ParseDate(ticket.close_allowed_at)}</Fact>}
+                </dl>
+            </section>
+            {/* DS-F03: the two targets are their own facts group. Only the finish carries the lateness mark (BR33). */}
+            <section className="space-y-2 rounded-md border bg-card p-4">
+                <h2 className="font-semibold">Jadwal (WIB)</h2>
+                <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                    <Fact label="Target Mulai">{formatPlannedStart(ticket.planned_start_at)}</Fact>
+                    <Fact label="Target Selesai">
                         <span className="flex flex-wrap items-center gap-2">
                             {ticket.target_at ? formatWaitMoment(ticket.target_at) : "–"}
                             <TargetMarkPill mark={ticket.target_mark} />
                         </span>
                     </Fact>
-                    <Fact label="Staf IT">{ticket.assignee?.name ?? "Belum ditugaskan"}</Fact>
-                    <Fact label="Respons pertama">{ticket.first_responded_at ? ParseDate(ticket.first_responded_at) : "Belum ada"}</Fact>
-                    {ticket.status === "resolved" && ticket.close_allowed_at && <Fact label="Dapat ditutup mulai">{ParseDate(ticket.close_allowed_at)}</Fact>}
                 </dl>
             </section>
             {/* DS-F03: a key-fact group shows at most 5 facts, so the two waiting dates have their own group. */}

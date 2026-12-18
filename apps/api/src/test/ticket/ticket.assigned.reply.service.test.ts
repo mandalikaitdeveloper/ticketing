@@ -165,7 +165,7 @@ describe("a Requester reply against an IT Admin assign (T07)", () => {
 
         const results = await raceOnHeldLock(ticket.number, 2, () => [
             postReply(rina.sub, ticket.number, input(1), [], REQUESTER_SESSION),
-            assignTicket(admin.sub, ticket.number, { assignee_id: staff.person.id, priority: "high", target_at: new Date("2099-01-01T03:00:00.000Z"), version: 1 }, ADMIN_SESSION),
+            assignTicket(admin.sub, ticket.number, { assignee_id: staff.person.id, priority: "high", target_at: new Date("2099-01-01T03:00:00.000Z"), start_mode: "now", version: 1 }, ADMIN_SESSION),
         ]);
 
         expect(results.filter((item) => item.status === "fulfilled")).toHaveLength(1);

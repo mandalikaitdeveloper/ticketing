@@ -34,7 +34,7 @@ const ROUTES: readonly Row[] = [
     { label: "changes", method: "GET", path: (n) => `/tickets/${n}/changes`, who: "admin", code: TICKET },
     { label: "target-suggestion", method: "GET", path: (n) => `/tickets/${n}/target-suggestion?priority=high`, who: "admin", code: TICKET },
     { label: "cancel", method: "POST", path: (n) => `/tickets/${n}/cancel`, who: "rina", code: TICKET, body: { version: 1 } },
-    { label: "assign", method: "POST", path: (n) => `/tickets/${n}/assign`, who: "admin", code: TICKET, body: { assignee_id: UUID, priority: "high", target_at: "2030-01-01T00:00:00.000Z", version: 1 } },
+    { label: "assign", method: "POST", path: (n) => `/tickets/${n}/assign`, who: "admin", code: TICKET, body: { assignee_id: UUID, priority: "high", target_at: "2030-01-01T00:00:00.000Z", start_mode: "now", version: 1 } },
     { label: "reassign", method: "POST", path: (n) => `/tickets/${n}/reassign`, who: "admin", code: TICKET, body: { assignee_id: UUID, version: 1 } },
     { label: "reject", method: "POST", path: (n) => `/tickets/${n}/reject`, who: "admin", code: TICKET, body: { reason: "Duplikat", version: 1 } },
     { label: "change-type", method: "POST", path: (n) => `/tickets/${n}/change-type`, who: "admin", code: TICKET, body: { type: "incident", category_id: UUID, version: 1 } },

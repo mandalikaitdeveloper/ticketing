@@ -141,7 +141,7 @@ describe("the test clock (automation AC37, BR25)", () => {
         const assignedAt = jakarta("2027-01-18T10:00");
         const repliedAt = jakarta("2027-01-18T12:00");
 
-        await assignTicket(admin.sub, ticket.number, { assignee_id: cast.s1.person.id, priority: "high", target_at: jakarta("2027-02-01T10:00"), version: 1 }, ADMIN_SESSION, assignedAt);
+        await assignTicket(admin.sub, ticket.number, { assignee_id: cast.s1.person.id, priority: "high", target_at: jakarta("2027-02-01T10:00"), start_mode: "now", version: 1 }, ADMIN_SESSION, assignedAt);
         await postReply(cast.s1.sub, ticket.number, { body: "Kami cek", version: 2, idempotency_key: crypto.randomUUID() }, [], STAFF_SESSION, repliedAt);
 
         const row = await prisma.ticketChange.findFirstOrThrow({ where: { ticket_number: ticket.number, type: "assigned" } });

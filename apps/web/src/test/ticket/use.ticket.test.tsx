@@ -8,11 +8,18 @@ import type { ResponseTicketDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { SUMMARY_KEY } from "@/features/ticket/summary/summary.queries";
 import { TICKET_KEY, ticketQueries } from "@/features/ticket/ticket.queries";
 import * as service from "@/features/ticket/ticket.service";
-import { useActionTicketCancel, useFormTicketCreate, useFormTicketEdit } from "@/features/ticket/use.ticket";
+import { IT_CALENDAR_KEY } from "@/features/it-calendar/it-calendar.queries";
+import {
+    useActionTicketCancel, useFormTicketAssign, useFormTicketChangePriority, useFormTicketCreate, useFormTicketEdit,
+    useFormTicketReassign, useTicketTargetSuggestion,
+} from "@/features/ticket/use.ticket";
 import { useTicketUploadKey } from "@/features/ticket/reply/use.reply";
 import { makeTicket } from "./ticket.fixture";
 
-vi.mock("@/features/ticket/ticket.service", () => ({ create: vi.fn(), edit: vi.fn(), cancel: vi.fn() }));
+vi.mock("@/features/ticket/ticket.service", () => ({
+    create: vi.fn(), edit: vi.fn(), cancel: vi.fn(),
+    assign: vi.fn(), reassign: vi.fn(), changePriority: vi.fn(), targetSuggestion: vi.fn(),
+}));
 afterEach(() => vi.resetAllMocks());
 
 const queryTicket = makeTicket({ number: 12, title: "VPN", description: "Terputus" });
@@ -62,5 +69,58 @@ describe("ticket mutations and creation key", () => {
             [{ queryKey: [SUMMARY_KEY, "counters"] }],
         ]).flat());
         expect(client.getQueryData(ticketQueries.detail(12).queryKey)).toEqual(cancelled);
+    });
+});
+
+describe("planned start in the assignment hooks", () => {
+    const setup = () => {
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+        const store = createStore();
+        const wrapper = ({ children }: { children: ReactNode }) => (
+            <Provider store={store}><QueryClientProvider client={client}>{children}</QueryClientProvider></Provider>
+        );
+        return { client, wrapper };
+    };
+    const assignee_id = "7fe500f9-e9fa-4e1a-8fa7-985bb6428df1";
+
+    it("asks the suggestion with start_at only when a start is passed", async () => {
+        const { wrapper } = setup();
+        vi.mocked(service.targetSuggestion).mockResolvedValue({
+            priority: "high", hours: 8, start_at: new Date("2026-12-20T02:00:00Z"), suggested_at: null,
+        });
+        const { result } = renderHook(() => useTicketTargetSuggestion(12), { wrapper });
+        await act(() => result.current("high"));
+        await act(() => result.current("low", "2026-12-20T09:00:00+07:00"));
+
+        expect(vi.mocked(service.targetSuggestion).mock.calls).toEqual([
+            [12, { priority: "high" }],
+            [12, { priority: "low", start_at: "2026-12-20T09:00:00+07:00" }],
+        ]);
+    });
+
+    it("refreshes detail, queue, history, and the calendar entries after assign, reassign, and change priority", async () => {
+        const { client, wrapper } = setup();
+        const invalidate = vi.spyOn(client, "invalidateQueries");
+        const saved = { ...queryTicket, version: 2 };
+        vi.mocked(service.assign).mockResolvedValueOnce(saved);
+        vi.mocked(service.reassign).mockResolvedValueOnce({ ...saved, version: 3 });
+        vi.mocked(service.changePriority).mockResolvedValueOnce({ ...saved, version: 4 });
+
+        const { result } = renderHook(() => ({
+            assign: useFormTicketAssign(12), reassign: useFormTicketReassign(12), changePriority: useFormTicketChangePriority(12),
+        }), { wrapper });
+        await act(() => result.current.assign.mutateAsync({
+            assignee_id, priority: "high", target_at: "2026-12-21T10:00:00+07:00", start_mode: "now", version: 1,
+        }));
+        await act(() => result.current.reassign.mutateAsync({ assignee_id, version: 2 }));
+        await act(() => result.current.changePriority.mutateAsync({
+            start_mode: "scheduled", planned_start_at: "2026-12-22T09:00:00+07:00", version: 3,
+        }));
+
+        const keys = invalidate.mock.calls.map(([filters]) => filters?.queryKey);        for (const key of [[TICKET_KEY], [IT_CALENDAR_KEY, "entries"]]) {
+            expect(keys.filter((candidate) => JSON.stringify(candidate) === JSON.stringify(key))).toHaveLength(3);
+        }
+        expect(invalidate.mock.calls.filter(([filters]) => filters?.queryKey?.[0] === IT_CALENDAR_KEY)
+            .every(([filters]) => filters?.type === "all")).toBe(true);
     });
 });

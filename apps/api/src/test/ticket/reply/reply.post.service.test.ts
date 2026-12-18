@@ -722,6 +722,21 @@ describe("postReply: the IT senders and the answer (S6 T16)", () => {
         expect(await prisma.ticketReply.count({ where: { ticket_number: ticket.number, kind: "reply" } })).toBe(1);
     });
 
+    test("AC90, BR33: targets 09.00 and 17.00 and an answer after two hours move only the finish to 19.00; the planned start and the first response stay", async () => {
+        const ticket = await waiting("2027-01-11T17:00:00", "2027-01-11T10:00:00", {
+            planned_start_at: at("2027-01-11T09:00:00"), first_responded_at: at("2027-01-11T09:30:00"),
+        });
+
+        await postReply(rina.sub, ticket.number, input(4, { body: "Ini fotonya" }), [], REQUESTER, at("2027-01-11T12:00:00"));
+
+        expect(await state(ticket.number)).toMatchObject({
+            status: "in_progress", target_at: at("2027-01-11T19:00:00"), planned_start_at: at("2027-01-11T09:00:00"), first_responded_at: at("2027-01-11T09:30:00"),
+        });
+        const row = await prisma.ticketChange.findFirstOrThrow({ where: { ticket_number: ticket.number, type: "answered" } });
+        expect(row.after).not.toHaveProperty("planned_start_at");
+        expect(row.before).not.toHaveProperty("planned_start_at");
+    });
+
     test("AC31: S1 and A1 reply on waiting_requester: the status and the waiting time do not change, `replied` rows", async () => {
         const ticket = await waiting("2027-01-12T18:00:00", "2027-01-11T10:00:00");
 

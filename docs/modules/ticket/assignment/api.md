@@ -129,3 +129,43 @@ No S5 route skips the global limiter (S15, S2 BR31). The proposal read and the q
 | 2026-12-16 | S2 answer `ResponseTicketSchema` (`.strict()`) gains `assignee` and `reject_reason`. `TICKET_ACTIONS` gains `assign`, `reassign`, `reject`, `change_type`, `change_priority`, `change_target`. The edit and cancel rules gain the guard "no assignee" | no in effect: the S2 web casts the answer without a runtime parse, and no release exists before S7 (`docs/prd/README.md` → Delivery slices). Ships with the web change in the same slice (L034) | planned (no plan yet) |
 | 2026-12-16 | `GET /api/app/persons`: owner is the S1 contract (`ARC`). The S1 `.strict()` answer `ResponsePersonSchema` gains the field `open_tickets` (A7) in the contract lock of S5. Additive | no in effect, for the same reason. The S1 web has no person list screen | planned (no plan yet) |
 | 2026-12-17 | `RequestTargetDefaultSchema` refuses a broken order `high_hours` ≤ `medium_hours` ≤ `low_hours` (BR24). The field set does not change. A save that was 200 and breaks the order is now 422 | yes, in behavior only: a client that sent a broken order gets 422. The web form of S5 uses the shared schema and shows the message | [2026-12-17-target-default-order](../../../plans/2026-12-17-target-default-order.md) |
+
+## Planned start and finish
+
+Status: implemented (`docs/plans/2026-12-18-ticket-target-start.md`, branch `feature/ticket-target-start`, QA pending). Rules: [README → Planned start and finish](README.md#planned-start-and-finish). Decision record: [ADR 0024](../../../architecture/0024-ticket-planned-start.md). No new endpoint, gate, permission key, or error code.
+
+| Method | Path | Change | ACs |
+|---|---|---|---|
+| GET | `/api/app/tickets/:number/target-suggestion` | Optional query `start_at` (full timestamp with offset). Without it the anchor is `now`. The answer echoes `start_at` (the anchor used) | AC82, AC83, AC89 |
+| POST | `/api/app/tickets/:number/assign` | Required `start_mode`. `planned_start_at` is required with `scheduled` and refused with `now` | AC77–AC82, AC92, AB19 |
+| POST | `/api/app/tickets/:number/reassign` | Optional `start_mode` and `planned_start_at`, with the same pairing. Absent means "keep the start" | AC86, AC87, AC92, AB20 |
+| POST | `/api/app/tickets/:number/change-priority` | Optional `start_mode` and `planned_start_at`. The body needs at least one of priority, target, or start | AC86–AC89, AC92 |
+| GET | `/api/app/tickets/:number` | The answer gains `planned_start_at` (ISO UTC or null). `allowed_actions` may hold `change_start` | AC77, AC85, AC91 |
+| GET | `/api/app/tickets/assignments` | Each item gains `planned_start_at` (the reassign dialog reads it from the queue) | AC86 |
+| GET | `/api/app/tickets/:number/changes` | The `before` and `after` values of `assigned`, `reassigned`, and `reprioritized` may hold `planned_start_at`. The shape stays a JSON object | AC86, AC92 |
+
+### Start inputs
+
+| Input | Values | Rule |
+|---|---|---|
+| `start_mode` | `now` or `scheduled` (shared constant `TICKET_START_MODE`, not a Prisma enum) | `now`: the server stores the `now` of the request. It never reads a client clock (S10) |
+| `planned_start_at` | `zDateTime` | Only with `scheduled`. Missing with `scheduled`, or present with `now`, gives 422 on `planned_start_at`. Present without `start_mode` gives 422 on `start_mode` |
+
+- A changed scheduled start must be later than `now` of the request: 422 on `planned_start_at` "Pilih waktu mulai setelah waktu sekarang." (AC80). A value equal to the stored one is no change and skips the check (BR30).
+- While the ticket is `new`, the resulting finish must be later than the resulting start: 422 on `target_at` "Target selesai harus setelah target mulai." (AC81). After work begins, only BR7 applies (README → Q10).
+- A request that carries a start on a ticket that left `new` gives 409 `INVALID_STATUS_TRANSITION` and changes nothing, also inside a reassign (AC87). A stale version gives 409 `STALE_VERSION` first (AB20).
+- The proposal `start_at` may be any valid time, also a past one: the IT Admin may keep a past start (BR30). The holiday window starts at its Jakarta day.
+- The proposal refuses an anchor with 422 on `start_at` ("Waktu mulai tidak valid") when the anchor plus 400 days passes 9999-12-31T23:59:59.999Z, for every type. Every answer value then has a 4-digit year (CODE review be r2).
+- The activity log of `change-priority` names the changed part: "Ubah prioritas tiket TKT-<n>", "Ubah jadwal tiket TKT-<n>", or "Ubah prioritas dan jadwal tiket TKT-<n>".
+- Postman: the collection has no ticket request yet (a gap since S2). This change adds none; a later docs task adds the ticket folder.
+
+### Contract changes for planned start
+
+| Date | Change | Breaking (H06) | Plan |
+|---|---|---|---|
+| 2026-12-18 | `RequestTicketAssignSchema` gains required `start_mode` and conditional `planned_start_at` | yes: the old body gives 422. The web form ships in the same branch (L034) | `docs/plans/2026-12-18-ticket-target-start.md` |
+| 2026-12-18 | `RequestTicketReassignSchema` and `RequestTicketChangePrioritySchema` gain optional start inputs. The change-priority refine accepts a start alone | no (additive) | same |
+| 2026-12-18 | `QueryTicketTargetSuggestionSchema` gains optional `start_at`. `ResponseTicketTargetSuggestionSchema` gains `start_at` | no in effect: the answer schemas are `.strict()`, so the backend and the web change in the same branch (L034) | same |
+| 2026-12-18 | `ResponseTicketSchema` and the queue item gain `planned_start_at`. `TICKET_ACTIONS` gains `change_start`. New constant `TICKET_START_MODE` | no in effect: ships with the web change (L034). See the inventory below | same |
+
+Inventory of the answers that gain `planned_start_at`: `ResponseTicketSchema` and its extensions `ResponseTicketCreateSchema` (`ticket.schema.ts`) and `ResponseTicketWorkResultSchema` (`work/work.schema.ts`), plus `ResponseTicketAssignmentItemSchema`. The worklist item and the list item do not change. The web casts these answers without a runtime parse (S5 contract row 2026-12-16), so an open tab with the old bundle still reads the new answers. `deploy.sh` migrates, builds, and reloads the API and the web in one run. One answer version is enough. The request change is not compatible: an open tab with the old bundle sends `POST /assign` without `start_mode` and gets 422. After the deploy, users reload open tabs before the next assignment. The release note of the deploy says so.

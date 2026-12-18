@@ -440,6 +440,20 @@ Answers (user, 2026-12-16):
 
 ## Ready
 
+Ready: 2026-12-18, Kujangga (SA). The user approved [planned start and finish](#planned-start-and-finish), BR25–BR35 and AC77–AC92. Next: ARC (Mikael). See the [screen requirements](ui.md#planned-start-and-finish).
+
+### SA hand-off for planned start and finish (2026-12-18)
+
+Kujangga (SA) → Mikael (ARC) on `feature/ticket-target-start`. Discovery commit `142afbd`. Inline delivery, branch only, no PR.
+
+- **Self-review SA passed.** All nine decisions map to BR25–BR35. AC77–AC92 name screens and checks. AB19–AB21 cover access, concurrent edits and calendar privacy.
+- The [assignment screens](ui.md#planned-start-and-finish) and [calendar](../../it-calendar/ui.md#planned-start-and-finish) identify their data sources, actions and access rules.
+- **Next for ARC.** Define the API, data, flow and plan. Include compatibility for existing assignments and clients, save-time starts, historical changes and calendar window selection.
+- Check holiday coverage for a future planned start. Keep the actual start event independent. No business questions remain.
+- Copy the SA self-review to the plan ledger. Mikael holds BE. Kujangga holds FE after the contract lock.
+
+### Original assignment approval
+
 Ready: 2026-12-16, user (Mikael, SA). The user approved the summary with every ASSUMPTION row.
 
 ### SA hand-off (2026-12-16, `SA` Mikael, `feature-design` step 6 part A)
@@ -481,3 +495,112 @@ Open items for the plan (not user questions): the contract lock needs a Prisma m
 ## Open questions
 
 None. Q1 to Q5 and the design choices D1 to D4 are answered (Clarifications).
+
+## Planned start and finish
+
+**Status** — Implemented, 2026-12-18 (plan `docs/plans/2026-12-18-ticket-target-start.md`); QA pending. The implemented S5 rules above remain in force until release.
+This change extends S5 BR4, BR7, BR8, BR12, BR13, BR16 and BR18, and [S11 BR4](../../it-calendar/README.md#business-rules).
+
+### Problem and impact
+
+An IT Admin can assign a project today for work next week. Today the calendar shows work from the assignment day.
+The staff member and Requester cannot tell when the IT Admin expects work to begin.
+The assignment, ticket detail and IT work calendar must agree on the planned dates before work starts.
+The actual start remains a separate event. This change adds no start deadline, automatic transition, notification or permission.
+
+### Codebase findings
+
+Paths below refer to dev commit `0e17175`.
+
+- `apps/api/prisma/schema.prisma:302–317` stores the finish. The strict assignment input at `packages/shared/src/ticket/ticket.schema.ts:77–85` has no start.
+- `apps/web/src/features/ticket/components/assignment/assignment-dialog.tsx:71–125` shares one form across three actions. Its suggestion can arrive after a manual edit.
+- `apps/web/src/features/ticket/assignment-form.schema.ts:35–46` validates WIB input. `apps/web/src/features/ticket/components/ticket-detail-page.tsx:181–192` shows one target.
+- `apps/api/src/modules/application/ticket/ticket.service.ts:400–424` loads holidays from today and proposes from now. Future starts need holiday coverage from the planned date.
+- `apps/api/src/lib/working-time.ts:79–84` adds elapsed hours and moves a nonworking finish to the next working day.
+- `apps/api/src/modules/application/ticket/work/work.service.ts:193–204` records the actual start. `apps/api/src/modules/application/ticket/reply/reply.service.ts:316–340` shifts the finish after a wait.
+- `apps/api/src/modules/application/it-calendar/it-calendar.service.ts:117–137` selects overlaps before `it-calendar.utils.ts:38–50` calculates bars. Both decisions must use the same start.
+- Practice: [Scheduled Start](https://support.microsoft.com/en-us/project/scheduled-start-task-field) and [Actual Start](https://support.microsoft.com/en-us/project/actual-start-fields) distinguish planned and observed work. Q2 governs Ticketing.
+
+### Business rules
+
+All times below use Asia/Jakarta (WIB). The existing assignment, work and calendar permissions apply.
+
+| ID | Rule | Source |
+|---|---|---|
+| BR25 | Every new assignment needs “Target Mulai” and “Target Selesai” alongside staff and priority. This includes all four request types. | Q1, S5 BR4 |
+| BR26 | “Mulai sekarang” sets the planned start when the assignment succeeds. Otherwise the IT Admin supplies a future date and time. The finish must follow both the start and the save time. | Q5, S5 BR7 |
+| BR27 | The planned start never changes status. The assigned staff member can select “Mulai Proses” early. Keep both the plan and the actual event. | Q2, S6 T7 |
+| BR28 | For a type with a proposal, add the priority hours to the planned start. Apply the existing working-day adjustment. `project` and `procurement` require a manual finish (ticket BR40). | Q3, S5 BR8–BR10, ticket BR40 |
+| BR29 | Show both targets in assignment and authorized ticket detail. Start a “Dijadwalkan” bar on the planned start day. Keep existing finish and overdue rules. | Q4, S11 BR4–BR9 |
+| BR30 | Admins may change the planned start only before work starts, including on reassignment. Keep unchanged starts, even past starts. Reopening never unlocks a start. | Q6, S5 BR12–BR13 |
+| BR31 | Recalculate suggestions when priority or start changes. Preserve a manual finish, flag invalid values and ignore stale proposals. A failed suggestion still permits manual entry. | Q7, S5 BR8 |
+| BR32 | Keep the current permissions, version checks and history. Save both targets with the assignment. Record old and new values for changes. | S5 BR1, BR15–BR16, BR18 |
+| BR33 | Only the finish controls lateness and the existing shift after a wait. Do not move the planned start or change a first response. | Q2, S6 BR13, ADR 0020 |
+| BR34 | For older assignments without a planned start, show “Belum ditetapkan” in detail. Keep the latest assignment day for scheduled bars. Never invent a start. | Q8, S11 BR4 |
+| BR35 | After work starts, the calendar uses the first actual start day. Detail keeps both targets. Completed bars retain the existing resolution rule. | Q9, S11 BR5–BR6 |
+
+### Acceptance criteria
+
+Use January 2027 and WIB. Each example starts with an independent ticket. The assigned staff member holds the work permission.
+
+| ID | Rule | Example | Screen | Verification |
+|---|---|---|---|---|
+| AC77 | BR25, BR29 | Given any request type, when the admin assigns staff, priority, 12 Jan 13:00 and 13 Jan 15:00, then detail shows both targets after reload. | Assign, detail | Route and UI |
+| AC78 | BR25 | Given a new assignment, when either target lacks a required date or time, then mark the missing input and save nothing. | Assign | Form and route |
+| AC79 | BR26, BR27 | Given “Mulai sekarang”, when the admin saves at 09:02 with finish 17:00, then the start is 09:02 and status stays `new`. | Assign, detail | Service |
+| AC80 | BR26 | Given a save at 09:00, when a scheduled start is 08:59 or 09:00, then reject it. A start at 09:01 permits a later finish. | Assign | Service |
+| AC81 | BR26 | Given a start at 13:00, when finish is 12:59 or 13:00 that day, then reject the finish. Accept 13:01. | Assign | Form and route |
+| AC82 | BR28 | Given an eight-hour default, when the admin schedules a nonproject at 13:00 on Monday 11 Jan, then suggest 21:00 that day. A project or a procurement ticket gets no suggestion. | Assign | Service and UI |
+| AC83 | BR28 | Given a Friday 15 Jan 20:00 start and eight hours, when Monday is a holiday, then suggest Tuesday 19 Jan 04:00. | Assign | Service |
+| AC84 | BR29 | Given assignment on 11 Jan and work planned for 12–13 Jan, when viewing only 11 Jan, then no bar appears. Both planned days show it. | Calendar | Calendar and UI |
+| AC85 | BR27, BR35 | Given a 12 Jan planned start, when staff starts on 11 Jan, then the calendar starts on 11 Jan. Detail retains 12 Jan. | Detail, calendar | Work, calendar and UI |
+| AC86 | BR30, BR32 | Given scheduled work, when the admin reassigns before work begins and changes the start, then history records both starts. Reassignment alone retains the start. | Reassign, history | Route and history |
+| AC87 | BR30 | Given work already started, when the admin changes the start during reassignment, then reject the entire change. A permitted staff change alone succeeds. | Reassign | Route |
+| AC88 | BR31 | Given manual finish 16:00, when the start moves to 17:00, then keep 16:00 and flag it. A late suggestion cannot overwrite it. | Schedule dialogs | UI |
+| AC89 | BR31 | Given an automatic finish, when priority changes, then refresh the suggestion. If it fails, allow a valid manual finish. | Schedule dialogs | UI |
+| AC90 | BR33 | Given targets 09:00 and 17:00 on 11 Jan, when the Requester answers after two hours, then only the finish shifts to 19:00. | Detail | Service |
+| AC91 | BR34 | Given an older assignment on 11 Jan without a planned start, when viewing detail, then show “Belum ditetapkan”. Its scheduled bar starts on 11 Jan. | Detail, calendar | Calendar and UI |
+| AC92 | BR32 | Given two admins editing one version, when both save different dates, then one schedule wins. Only the winning change enters history. | Schedule dialogs, history | Parallel service requests |
+
+### Abuse cases
+
+| Case | Attempt | Expected result | Verification |
+|---|---|---|---|
+| AB19 | A Requester with only own-ticket access submits valid targets. | Deny assignment. Keep both dates and history unchanged (BR32). | Route |
+| AB20 | A stale form changes a start after the staff member starts work. | Refuse the stale version before changing any field (BR30, BR32). | Service |
+| AB21 | A calendar viewer without ticket access opens a scheduled bar. | Keep S11 BR9–BR10 restrictions. Expose no extra detail or link (BR29). | Calendar and UI |
+
+### Coverage
+
+| Area | Status | Evidence |
+|---|---|---|
+| C1 Outcome | Clear | AC77, AC84 |
+| C2 Access | Clear | S5 BR1, BR22, BR32 and S11 BR1, BR9 |
+| C3 Scope | Clear | Q1–Q4. No new screens or list modes. |
+| C4 Rules | Clear | BR25–BR35 and AC77–AC92 |
+| C5 Lifecycle | Clear | BR30, BR34. Keep existing retention and history (S5 BR16, BR19). |
+| C6 Transitions | Clear | BR27, BR30, BR35. No new transition. |
+| C7 UX | Clear | Q4–Q9, AC78, AC88–AC89, AC91 |
+| C8 Failures | Clear | AC80–AC81, AC87–AC89, AC92, AB19–AB21 |
+| C9 Jobs | Clear | BR33. Existing late checks still use finish only. |
+| C10 Privacy and audit | Clear | BR32, AB21. No new personal data. |
+| C11 Impact | Clear | Assignment, ticket detail, history, suggestions and calendar. See codebase findings for the shared contract. |
+| C12 Terminology | Clear | Q1–Q2, Q9. “Target Mulai” means the planned start. “Target Selesai” remains the resolution deadline. |
+| C13 Completion | Clear | AC77–AC92 specify verification. |
+
+### Clarifications for planned start and finish
+
+#### Session 2026-12-18
+
+| Question | User decision |
+|---|---|
+| Q1 Which tickets require a start? | Every new assignment, including projects. |
+| Q2 Does it block early work? | No. Staff may start early. |
+| Q3 What anchors suggestions? | Planned start. Projects stay manual. ARC 2026-12-18: `procurement` also stays manual, by ticket BR40 (PR #187). |
+| Q4 Where do targets appear? | Assignment, ticket detail and the IT work calendar. |
+| Q5 Which starts are valid? | Start now or schedule a future date and time. |
+| Q6 When can the start change? | Only before staff starts work, including reassignment. |
+| Q7 What happens to a manual finish? | Keep it and flag conflicts. |
+| Q8 How do older assignments appear? | Show an unset start in detail. Keep the latest assignment day on scheduled bars. |
+| Q9 What starts the bar after work begins? | Actual start. Keep the plan in detail. |
+| Q10 (ARC design, user 2026-12-18) After an early start, may the finish move before the planned start? | Yes. After work begins, a finish change only needs to follow the save time. Before work begins, BR26 holds. |

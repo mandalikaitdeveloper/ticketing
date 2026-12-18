@@ -344,3 +344,110 @@ The loading and error states use the standard of `docs/DESIGN.md`. A missing tic
 - The proposal comes from the server (`GET /api/app/tickets/:number/target-suggestion`). The web keeps no copy of the working-day rule.
 - The labels of priorities, history types, and the new messages go in `ticket.labels.ts` (S2 build note).
 - The queue, the row menu, and the five dialogs use `allowed_actions` and `version` of the answer. The web never copies the validator.
+
+## Planned start and finish
+
+Planned change to the existing dialogs and ticket detail. [BR25–BR35 and AC77–AC92](README.md#planned-start-and-finish) apply.
+These requirements replace the single target and automatic replacement rules above for this change.
+Keep the existing entry points, actions, list loading modes and ticket scopes.
+
+### Screen flow
+
+```mermaid
+flowchart LR
+  A["Admin IT · Penugasan Tiket"] -->|"Tugaskan / Alihkan"| F["Form penugasan"]
+  A --> D["Detail Tiket"]
+  R["Pemohon · Tiket Saya"] --> D
+  S["Staf IT · Antrean Saya"] --> D
+  D -->|"Tugaskan / Alihkan / Ubah Prioritas dan Target"| F
+  F -->|"Simpan"| O["Kembali ke halaman asal"]
+  F -->|"Perbaiki tanggal atau jam"| F
+  D -->|"Mulai Proses oleh staf"| D
+  C["Kalender IT"] -->|"Buka Tiket jika diizinkan"| D
+```
+
+### Assignment dialogs
+
+An IT Admin sets one schedule per assignment. Keep a single dialog with at most seven inputs and no line items (DS-F04).
+Use the same date and time controls for both targets. Stack each pair on narrow screens. Keep the footer accessible during scroll.
+
+```wireframe
+Tugaskan Tiket TKT-2
+HRIS
+Staf IT
+Prioritas
+Target Mulai (WIB)
+Mulai sekarang | Jadwalkan
+Tanggal mulai | Jam mulai
+Target Selesai (WIB)
+Tanggal selesai | Jam selesai
+Tiket proyek tidak punya usulan. Isi target sendiri.
+Batal @muted | Tugaskan @primary
+```
+
+“Jadwalkan” shows the start date and time. “Mulai sekarang” hides them and uses the save time.
+Neither option starts work. Show “Pekerjaan dimulai saat staf memilih Mulai Proses.” near the start choice.
+
+For the table, the base is `/api/app/tickets/:number`. All writes use the version from the opener.
+“Assign” means `ticketing:ticket:assign`. The staff picker and priority options keep their existing sources.
+
+| Element | Source and behavior | Action and endpoint | Permission | AC |
+|---|---|---|---|---|
+| Target Mulai (WIB) | Admin choice and WIB input. Require both parts for “Jadwalkan”. | Submit with the active dialog below | Assign | AC77–AC80 |
+| Target Selesai (WIB) | Use priority and planned start for suggestions. Accept a manual finish for every type. Projects stay manual. | Suggest via `GET /target-suggestion` | Assign | AC81–AC83, AC88–AC89 |
+| Tugaskan | Send staff, priority and both targets. Keep the ticket in “Baru”. | `POST /assign` | Assign | AC77–AC82, AC92 |
+| Alihkan | Read saved dates from the queue or detail. Send the replacement staff and changed values only. | `POST /reassign` | Assign | AC86–AC87, AC91–AC92 |
+| Ubah Prioritas dan Target | Read saved dates from detail. Accept a start change alone before work begins. | `POST /change-priority` | Assign | AC86–AC89, AC92 |
+
+Retain saved dates when opening either edit dialog. Never require a missing legacy start for an unrelated edit.
+Show the start as read-only once work begins. Keep the finish read-only while waiting for the Requester.
+Keep the existing primary action per dialog and restore focus to its opener on close.
+
+- Validate on submit. Show “Pilih waktu mulai setelah waktu sekarang.” beside an expired scheduled start.
+- Show “Target selesai harus setelah target mulai.” beside an invalid finish. Keep both values for correction.
+- A pending suggestion must never replace a manual finish. Show “Usulan tidak dapat dimuat. Isi target sendiri.” when a suggestion fails.
+- During save, prevent duplicate submissions. Preserve the existing stale-version recovery and reload the latest ticket before another save.
+- After success, refresh the queue, detail, history and affected calendar views. Cancel discards unsaved changes.
+
+### Ticket detail
+
+Keep the object page and move the two targets into a separate facts group (DS-F03). Keep “Respons pertama” under “Penanganan”.
+
+```wireframe
+Jadwal (WIB)
+Target Mulai | 12 Jan 2027, 13.00
+Target Selesai | 13 Jan 2027, 15.00
+```
+
+“Reader” means the existing own, assigned or all-ticket read permission within its ticket scope.
+
+| Element | Source and behavior | Action and endpoint | Permission | AC |
+|---|---|---|---|---|
+| Jadwal (WIB) | Show both saved dates. Use “Belum ditetapkan” for an unset start. Keep “Lewat Target” beside the finish only. | `GET /api/app/tickets/:number` | Reader | AC77, AC85, AC90–AC91 |
+| Riwayat | Show old and new target values in WIB. Keep the actual start event distinct. | `GET /api/app/tickets/:number/changes` | Reader | AC85–AC86, AC92 |
+| Mulai Proses | Follow allowed actions. A future start leaves the action available to the assigned worker. | `POST /api/app/tickets/:number/start` | Assigned worker with `ticketing:ticket:work` | AC85 |
+
+### Permission matrix for the schedule
+
+The existing scope matrix still applies. Each row assumes a visible ticket. The system column assumes no actor keys.
+
+| Action | Requester | IT Staff | IT Admin | System |
+|---|---|---|---|---|
+| Read both targets in authorized detail | allow | allow | allow | allow |
+| Set targets on assignment | deny | deny | allow | allow |
+| Edit start on a scheduled ticket | deny | deny | allow | allow |
+| Edit start after work begins | deny | deny | deny | deny |
+| Edit finish while waiting | deny | deny | deny | deny |
+| Start assigned work early with the staff preset | deny | allow | deny | deny |
+
+See [calendar requirements](../../it-calendar/ui.md#planned-start-and-finish) for calendar access and date selection.
+
+### Build notes for planned start and finish (ARC records, 2026-12-18)
+
+The build follows the requirements above, with these choices from the CODE review loop:
+
+- Input labels: "Tanggal Mulai", "Jam Mulai", "Tanggal Selesai", "Jam Selesai" (title case, as the other dialog labels).
+- On a manual finish, the proposal shows as helper text "Usulan: <tanggal>, <jam>" with the ghost button "Gunakan usulan" (flow.md → Web flow).
+- A proposal answer without a time shows "Tidak ada usulan target. Isi target sendiri.". A failed proposal keeps "Usulan tidak dapat dimuat. Isi target sendiri.".
+- `project` and `procurement` ask no proposal and show the existing manual-target help (ticket BR40).
+- The detail shows dates with the weekday ("Selasa, 12 Jan 2027, 13.00"), as AC59 requires. The history labels are "Target Mulai" and "Target Selesai".

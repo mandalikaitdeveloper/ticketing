@@ -76,6 +76,31 @@ describe("zDateTime (AC19)", () => {
       expect(zDateTime.safeParse(bad).success).toBe(false);
     }
   });
+
+  test("refuses a value whose UTC instant is outside 1970-01-01 to 9999-12-31", () => {
+    for (const bad of [
+      "0100-01-01T00:00:00+07:00",
+      "9999-12-31T22:00:00-03:00",
+      "1969-12-31T23:59:59Z",
+      "1970-01-01T00:00:00+01:00",
+    ]) {
+      const result = zDateTime.safeParse(bad);
+      expect(result.success).toBe(false);
+      if (!result.success) expect(result.error.issues[0]?.message).toBe("Waktu tidak valid");
+    }
+  });
+
+  test("accepts the range edges and reads them back through zDate", () => {
+    for (const good of [
+      "1970-01-01T00:00:00Z",
+      "9999-12-31T23:59:59.999Z",
+      "9999-12-31T20:59:59+03:00",
+    ]) {
+      const out = zDateTime.parse(good);
+      expect(out.getTime()).toBe(new Date(good).getTime());
+      expect(zDate.parse(out.toISOString()).getTime()).toBe(out.getTime());
+    }
+  });
 });
 
 describe("zCalendarDate (ADR 0017 decision 2)", () => {

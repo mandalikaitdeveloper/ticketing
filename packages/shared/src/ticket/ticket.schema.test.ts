@@ -28,10 +28,13 @@ import {
   TICKET_ATTACHMENT_MAX_BYTES,
   TICKET_ATTACHMENT_MAX_FILES,
   TICKET_ATTACHMENT_MIN_BYTES,
+  TICKET_START_MODE,
   TICKET_TARGET_MARK,
   TICKET_WORKLIST_TABS,
+  TicketStartModeEnumSchema,
   TicketTargetMarkEnumSchema,
 } from "./ticket.schema.js";
+import type { QueryTicketTargetSuggestionDTO, QueryTicketTargetSuggestionInputDTO } from "./ticket.schema.js";
 
 const KEY = "3f0c1b9e-6d1a-4c55-9a53-2f4f1f0a7b11";
 const CATEGORY = "0b5e2f6a-1c3d-4e5f-8a7b-9c0d1e2f3a4b";
@@ -50,9 +53,11 @@ describe("enum lists", () => {
     ]);
     expect([...TICKET_ACTIONS]).toEqual([
       "edit", "cancel", "reply", "remove",
-      "assign", "reassign", "reject", "change_type", "change_priority", "change_target",
+      "assign", "reassign", "reject", "change_type", "change_priority", "change_target", "change_start",
       "start", "request_info", "resolve", "reopen", "close", "close_without_response",
     ]);
+    expect([...TICKET_START_MODE]).toEqual(["now", "scheduled"]);
+    expect(TicketStartModeEnumSchema.safeParse("later").success).toBe(false);
     expect([...TICKET_OPEN_STATUSES]).toEqual(["new", "in_progress", "waiting_requester"]);
     expect([...TICKET_ATTACHMENT_KIND]).toEqual(["pdf", "jpg", "png", "txt"]);
     expect([...TICKET_SENDER_ROLE]).toEqual(["requester", "it_staff", "it_admin"]);
@@ -204,7 +209,7 @@ describe("answers", () => {
     department: { slug: "gudang", display_name: null },
     requester: { id: "p1", name: "Rina" },
     assignee: null, reject_reason: null,
-    priority: null, target_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 1, allowed_actions: ["edit", "cancel", "reply", "remove"], type_category_locked: false, attachments: [], created_at: at, updated_at: at,
+    priority: null, target_at: null, planned_start_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 1, allowed_actions: ["edit", "cancel", "reply", "remove"], type_category_locked: false, attachments: [], created_at: at, updated_at: at,
   };
 
   test("the detail accepts a null department, priority, and target, and returns Dates", () => {
@@ -337,7 +342,7 @@ describe("ResponseTicketAttachmentSchema", () => {
       category: { id: CATEGORY, name: "Aplikasi", is_active: true },
       department: null, requester: { id: "p1", name: "Rina" },
       assignee: null, reject_reason: null,
-      priority: null, target_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 1, allowed_actions: ["reply"], type_category_locked: false, created_at: at, updated_at: at,
+      priority: null, target_at: null, planned_start_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 1, allowed_actions: ["reply"], type_category_locked: false, created_at: at, updated_at: at,
     };
     expect(ResponseTicketSchema.safeParse({ ...detail, attachments: [live, live, live] }).success).toBe(true);
     expect(ResponseTicketSchema.safeParse({ ...detail, attachments: [live, live, live, live] }).success).toBe(false);
@@ -357,9 +362,9 @@ const PERSON = "7a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 const OFFSET_TARGET = "2026-12-17T17:00:00+07:00";
 
 describe("RequestTicketAssignSchema (AC11, AC17, AC19)", () => {
-  const assign = { assignee_id: PERSON, priority: "high" as const, target_at: OFFSET_TARGET, version: 1 };
+  const assign = { assignee_id: PERSON, priority: "high" as const, target_at: OFFSET_TARGET, start_mode: "now" as const, version: 1 };
 
-  test("accepts the four fields and turns the target into a Date", () => {
+  test("accepts the five fields and turns the target into a Date", () => {
     const parsed = RequestTicketAssignSchema.parse(assign);
     expect(parsed.target_at).toEqual(new Date("2026-12-17T10:00:00Z"));
     expect(parsed.priority).toBe("high");
@@ -369,7 +374,7 @@ describe("RequestTicketAssignSchema (AC11, AC17, AC19)", () => {
   test("gives one message for each empty field (AC11)", () => {
     const result = RequestTicketAssignSchema.safeParse({});
     expect(result.success).toBe(false);
-    expect(result.error?.issues.map((i) => i.path[0]).sort()).toEqual(["assignee_id", "priority", "target_at", "version"]);
+    expect(result.error?.issues.map((i) => i.path[0]).sort()).toEqual(["assignee_id", "priority", "start_mode", "target_at", "version"]);
     const blank = RequestTicketAssignSchema.safeParse({ ...assign, assignee_id: "", priority: "", target_at: "" });
     expect(blank.error?.issues.map((i) => i.path[0]).sort()).toEqual(["assignee_id", "priority", "target_at"]);
     expect(messages(blank)).toContain("Staf IT wajib dipilih");
@@ -520,7 +525,7 @@ describe("QueryTicketAssignmentSchema (AC6, AC8)", () => {
 describe("assignment answers", () => {
   const at = "2026-12-16T01:00:00.000Z";
   const item = {
-    number: 1, title: "t", status: "new", type: "incident", priority: null, target_at: null, target_mark: null, close_allowed_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false,
+    number: 1, title: "t", status: "new", type: "incident", priority: null, target_at: null, planned_start_at: null, target_mark: null, close_allowed_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false,
     assignee: null, requester: { name: "Rina" }, department: { slug: "gudang", display_name: null },
     version: 1, allowed_actions: ["assign", "reject"], created_at: at, updated_at: at,
   };
@@ -553,7 +558,7 @@ describe("assignment answers", () => {
     const detail = {
       number: 1, title: "t", description: "d", status: "rejected", type: "incident",
       category: { id: CATEGORY, name: "Aplikasi", is_active: true }, department: null,
-      requester: { id: "p1", name: "Rina" }, priority: "high", target_at: at, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 3,
+      requester: { id: "p1", name: "Rina" }, priority: "high", target_at: at, planned_start_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 3,
       allowed_actions: [], type_category_locked: false, attachments: [], created_at: at, updated_at: at,
     };
     const full = { ...detail, assignee: { id: PERSON, name: "Dani" }, reject_reason: "Di luar lingkup" };
@@ -566,7 +571,137 @@ describe("assignment answers", () => {
   });
 });
 
+describe("planned start inputs (AC77 to AC82, AC86)", () => {
+  const START = "2026-12-21T13:00:00+07:00";
+  const assign = { assignee_id: PERSON, priority: "high" as const, target_at: OFFSET_TARGET, version: 1 };
+  const reassign = { assignee_id: PERSON, version: 2 };
+  const reprioritize = { priority: "low" as const, version: 3 };
+  const issuePaths = (result: { error?: { issues: Array<{ path: PropertyKey[] }> } }) => result.error?.issues.map((i) => i.path.join(".")) ?? [];
+
+  test("assign needs start_mode and refuses a missing or unknown mode (AC78)", () => {
+    const missing = RequestTicketAssignSchema.safeParse(assign);
+    expect(missing.success).toBe(false);
+    expect(issuePaths(missing)).toEqual(["start_mode"]);
+    expect(messages(missing)).toEqual(["Pilih cara mulai"]);
+    expect(RequestTicketAssignSchema.safeParse({ ...assign, start_mode: "later" }).success).toBe(false);
+    expect(RequestTicketAssignSchema.safeParse({ ...assign, start_mode: "" }).success).toBe(false);
+  });
+
+  test("assign with now has no planned_start_at, and the parse output has none (AC79)", () => {
+    const parsed = RequestTicketAssignSchema.parse({ ...assign, start_mode: "now" });
+    expect(parsed.start_mode).toBe("now");
+    expect(parsed.planned_start_at).toBeUndefined();
+  });
+
+  test("assign with scheduled needs planned_start_at and turns it into a Date (AC77, AC78)", () => {
+    const parsed = RequestTicketAssignSchema.parse({ ...assign, start_mode: "scheduled", planned_start_at: START });
+    expect(parsed.planned_start_at).toEqual(new Date("2026-12-21T06:00:00Z"));
+    const missing = RequestTicketAssignSchema.safeParse({ ...assign, start_mode: "scheduled" });
+    expect(issuePaths(missing)).toEqual(["planned_start_at"]);
+    expect(messages(missing)).toEqual(["Waktu mulai wajib diisi"]);
+  });
+
+  test("assign with now refuses planned_start_at on its own path", () => {
+    const result = RequestTicketAssignSchema.safeParse({ ...assign, start_mode: "now", planned_start_at: START });
+    expect(issuePaths(result)).toEqual(["planned_start_at"]);
+    expect(messages(result)).toEqual(["Waktu mulai hanya untuk jadwal"]);
+  });
+
+  test("a start without start_mode fails on start_mode in all three requests", () => {
+    for (const result of [
+      RequestTicketAssignSchema.safeParse({ ...assign, planned_start_at: START }),
+      RequestTicketReassignSchema.safeParse({ ...reassign, planned_start_at: START }),
+      RequestTicketChangePrioritySchema.safeParse({ ...reprioritize, planned_start_at: START }),
+    ]) {
+      expect(result.success).toBe(false);
+      expect(issuePaths(result)).toEqual(["start_mode"]);
+      expect(messages(result)).toEqual(["Pilih cara mulai"]);
+    }
+  });
+
+  test("planned_start_at null and a bad time are refused in all three requests", () => {
+    for (const bad of [null, "2026-12-21", "2026-12-21T13:00:00", 1]) {
+      expect(RequestTicketAssignSchema.safeParse({ ...assign, start_mode: "scheduled", planned_start_at: bad }).success).toBe(false);
+      expect(RequestTicketReassignSchema.safeParse({ ...reassign, start_mode: "scheduled", planned_start_at: bad }).success).toBe(false);
+      expect(RequestTicketChangePrioritySchema.safeParse({ ...reprioritize, start_mode: "scheduled", planned_start_at: bad }).success).toBe(false);
+    }
+    expect(RequestTicketAssignSchema.safeParse({ ...assign, start_mode: "now", planned_start_at: null }).success).toBe(false);
+    expect(RequestTicketReassignSchema.safeParse({ ...reassign, planned_start_at: null }).success).toBe(false);
+    expect(RequestTicketChangePrioritySchema.safeParse({ ...reprioritize, planned_start_at: null }).success).toBe(false);
+  });
+
+  test("reassign keeps the start when no start key is sent, and takes both pairings (AC86)", () => {
+    expect(RequestTicketReassignSchema.parse(reassign)).toEqual(reassign);
+    expect(RequestTicketReassignSchema.parse({ ...reassign, start_mode: "now" }).start_mode).toBe("now");
+    const scheduled = RequestTicketReassignSchema.parse({ ...reassign, start_mode: "scheduled", planned_start_at: START });
+    expect(scheduled.planned_start_at).toEqual(new Date("2026-12-21T06:00:00Z"));
+    expect(issuePaths(RequestTicketReassignSchema.safeParse({ ...reassign, start_mode: "scheduled" }))).toEqual(["planned_start_at"]);
+    expect(issuePaths(RequestTicketReassignSchema.safeParse({ ...reassign, start_mode: "now", planned_start_at: START }))).toEqual(["planned_start_at"]);
+  });
+
+  test("change priority accepts a start alone and still needs one of priority, target, or start (AC86)", () => {
+    expect(RequestTicketChangePrioritySchema.safeParse({ start_mode: "now", version: 3 }).success).toBe(true);
+    expect(RequestTicketChangePrioritySchema.safeParse({ start_mode: "scheduled", planned_start_at: START, version: 3 }).success).toBe(true);
+    expect(RequestTicketChangePrioritySchema.safeParse({ ...reprioritize, start_mode: "scheduled", planned_start_at: START }).success).toBe(true);
+    const empty = RequestTicketChangePrioritySchema.safeParse({ version: 3 });
+    expect(empty.success).toBe(false);
+    expect(issuePaths(empty)).toEqual(["priority"]);
+    expect(issuePaths(RequestTicketChangePrioritySchema.safeParse({ start_mode: "scheduled", version: 3 }))).toEqual(["planned_start_at"]);
+  });
+
+  test("the three requests stay strict", () => {
+    expect(messages(RequestTicketAssignSchema.safeParse({ ...assign, start_mode: "now", start_at: START }))).toContain("Field tidak dikenal");
+    expect(messages(RequestTicketReassignSchema.safeParse({ ...reassign, start_at: START }))).toContain("Field tidak dikenal");
+    expect(messages(RequestTicketChangePrioritySchema.safeParse({ ...reprioritize, start_at: START }))).toContain("Field tidak dikenal");
+  });
+
+  test("the detail, the queue item, and the answers need planned_start_at as a nullable date", () => {
+    const at = "2026-12-16T01:00:00.000Z";
+    const detail = {
+      number: 1, title: "t", description: "d", status: "new", type: "incident",
+      category: { id: CATEGORY, name: "Aplikasi", is_active: true }, department: null,
+      requester: { id: "p1", name: "Rina" }, assignee: null, reject_reason: null,
+      priority: null, target_at: null, planned_start_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 1, allowed_actions: ["change_start"], type_category_locked: false, attachments: [], created_at: at, updated_at: at,
+    };
+    expect(ResponseTicketSchema.parse({ ...detail, planned_start_at: at }).planned_start_at).toBeInstanceOf(Date);
+    expect(ResponseTicketSchema.parse(detail).planned_start_at).toBeNull();
+    const { planned_start_at: _gone, ...withoutStart } = detail;
+    expect(ResponseTicketSchema.safeParse(withoutStart).success).toBe(false);
+    expect(ResponseTicketCreateSchema.safeParse({ ...detail, replayed: false }).success).toBe(true);
+    expect(ResponseTicketCreateSchema.safeParse({ ...withoutStart, replayed: false }).success).toBe(false);
+
+    const item = {
+      number: 1, title: "t", status: "new", type: "incident", priority: null, target_at: null, planned_start_at: null, target_mark: null, close_allowed_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false,
+      assignee: null, requester: { name: "Rina" }, department: null, version: 1, allowed_actions: ["assign"], created_at: at, updated_at: at,
+    };
+    expect(ResponseTicketAssignmentItemSchema.parse({ ...item, planned_start_at: at }).planned_start_at).toBeInstanceOf(Date);
+    expect(ResponseTicketAssignmentItemSchema.safeParse(item).success).toBe(true);
+    const { planned_start_at: _itemGone, ...itemWithoutStart } = item;
+    expect(ResponseTicketAssignmentItemSchema.safeParse(itemWithoutStart).success).toBe(false);
+  });
+});
+
 describe("target suggestion (AC20 to AC26)", () => {
+  test("the query takes an optional start_at with an offset and outputs a Date (AC82, AC83)", () => {
+    const parsed = QueryTicketTargetSuggestionSchema.parse({ priority: "high", start_at: "2026-12-21T13:00:00+07:00" });
+    expect(parsed.start_at).toEqual(new Date("2026-12-21T06:00:00Z"));
+    expect(QueryTicketTargetSuggestionSchema.parse({ priority: "high" }).start_at).toBeUndefined();
+    for (const bad of ["2026-12-21", "2026-12-21T13:00:00", "x", ""]) {
+      expect(QueryTicketTargetSuggestionSchema.safeParse({ priority: "high", start_at: bad }).success).toBe(false);
+    }
+    const input: QueryTicketTargetSuggestionInputDTO = { priority: "high", start_at: "2026-12-21T13:00:00+07:00" };
+    const output: QueryTicketTargetSuggestionDTO = QueryTicketTargetSuggestionSchema.parse(input);
+    expect(output.start_at).toBeInstanceOf(Date);
+  });
+
+  test("the answer needs start_at as a date (AC82)", () => {
+    const answer = { priority: "high", hours: 8, start_at: "2026-12-21T06:00:00.000Z", suggested_at: "2026-12-21T14:00:00.000Z" };
+    expect(ResponseTicketTargetSuggestionSchema.parse(answer).start_at).toBeInstanceOf(Date);
+    const { start_at: _gone, ...without } = answer;
+    expect(ResponseTicketTargetSuggestionSchema.safeParse(without).success).toBe(false);
+    expect(ResponseTicketTargetSuggestionSchema.safeParse({ ...answer, start_at: null }).success).toBe(false);
+  });
+
   test("the query needs one priority and refuses an unknown key", () => {
     expect(QueryTicketTargetSuggestionSchema.parse({ priority: "medium" })).toEqual({ priority: "medium" });
     expect(QueryTicketTargetSuggestionSchema.safeParse({}).success).toBe(false);
@@ -575,10 +710,10 @@ describe("target suggestion (AC20 to AC26)", () => {
   });
 
   test("the answer holds the priority, the hours, and a nullable suggested_at (AC21)", () => {
-    const answer = { priority: "high", hours: 8, suggested_at: "2026-12-16T09:00:00.000Z" };
+    const answer = { priority: "high", hours: 8, start_at: "2026-12-16T01:00:00.000Z", suggested_at: "2026-12-16T09:00:00.000Z" };
     expect(ResponseTicketTargetSuggestionSchema.parse(answer).suggested_at).toBeInstanceOf(Date);
     expect(ResponseTicketTargetSuggestionSchema.safeParse({ ...answer, suggested_at: null }).success).toBe(true);
     expect(ResponseTicketTargetSuggestionSchema.safeParse({ ...answer, hours: 1.5 }).success).toBe(false);
-    expect(ResponseTicketTargetSuggestionSchema.safeParse({ priority: "high", hours: 8 }).success).toBe(false);
+    expect(ResponseTicketTargetSuggestionSchema.safeParse({ priority: "high", hours: 8, start_at: answer.start_at }).success).toBe(false);
   });
 });

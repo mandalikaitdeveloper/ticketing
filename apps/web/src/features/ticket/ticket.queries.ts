@@ -1,6 +1,6 @@
 import { queryOptions } from "@tanstack/react-query";
 import { QueryTicketAssignmentSchema, type QueryTicketAssignmentDTO, type QueryTicketChangeDTO,
-    type QueryTicketDTO, type QueryTicketTargetSuggestionDTO } from "@ticketing/shared/ticket/ticket.schema";
+    type QueryTicketDTO, type QueryTicketTargetSuggestionInputDTO } from "@ticketing/shared/ticket/ticket.schema";
 import * as service from "./ticket.service";
 
 export const TICKET_KEY = "ticket";
@@ -32,7 +32,7 @@ export const ticketQueries = {
         queryFn: () => service.assignments(query),
         staleTime: 30_000,
     }),
-    targetSuggestion: (number: number, query: QueryTicketTargetSuggestionDTO) => queryOptions({
+    targetSuggestion: (number: number, query: QueryTicketTargetSuggestionInputDTO) => queryOptions({
         queryKey: [...TARGET_SUGGESTION_KEY, number, query],
         queryFn: () => service.targetSuggestion(number, query),
         staleTime: 0,

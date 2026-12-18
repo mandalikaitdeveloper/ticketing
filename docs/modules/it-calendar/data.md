@@ -68,3 +68,14 @@ N/A: S11 owns no model. A cancelled or rejected ticket leaves the calendar by BR
 - The query runs without a transaction and without a row lock. It is a snapshot read; a ticket that changes during the read shows its state at the next read (D12 is not needed for a read).
 - Index (D02): the existing `tickets (status, number)` index serves the status filter, and the `ticket_changes (ticket_number, version)` unique index serves the latest assignment row. The plan runs `EXPLAIN (ANALYZE)` on a seeded table of 10 000 tickets with the S6 columns, for the candidate query and the latest assignment row. A new index on the S6 resolve or start column, or on `ticket_changes (ticket_number, type)`, is added only when the plan shows a sequential scan over the threshold. Such an index would be an S11 migration through `ARC` and changes this file.
 - Volume: under 300 tickets per month (user Q8). A 62-day window holds at most about 600 new bars plus the open tickets, far under the cap of 2 000 (BR21).
+
+## Planned start and finish
+
+Status: implemented (`docs/plans/2026-12-18-ticket-target-start.md`, branch `feature/ticket-target-start`, QA pending). Decision record: [ADR 0024](../../architecture/0024-ticket-planned-start.md) decision 6. S11 still owns no model.
+
+| Fact | Used by | Source | Status |
+|---|---|---|---|
+| Planned start | BR4 (assignment BR29, BR34) | `tickets.planned_start_at`, null for an assignment saved before the change | implemented |
+
+- The candidate query selects `t.planned_start_at`. The scheduled bar start is `COALESCE(planned_start_at, latest assignment time)`. The SQL bar start and the pure bar function use the same expression, so the window filter and the bar agree (AC84).
+- No new index: the column is read on rows that `tickets (status, number)` already selects. The candidate cap and the query count stay the same.

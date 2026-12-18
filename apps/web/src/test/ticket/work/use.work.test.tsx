@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api";
 import { notificationAtom, errorAtom } from "@/shared/store";
+import { IT_CALENDAR_KEY } from "@/features/it-calendar/it-calendar.queries";
 import { SUMMARY_KEY } from "@/features/ticket/summary/summary.queries";
 import { TICKET_KEY, ticketQueries } from "@/features/ticket/ticket.queries";
 import * as service from "@/features/ticket/work/work.service";
@@ -65,8 +66,19 @@ describe("work mutations", () => {
         expect(invalidate.mock.calls).toEqual(Array.from({ length: 6 }, () => [
             [{ queryKey: [TICKET_KEY], type: "all" }],
             [{ queryKey: [SUMMARY_KEY, "counters"] }],
+            [{ queryKey: [IT_CALENDAR_KEY, "entries"], type: "all" }],
         ]).flat());
         expect(client.getQueryData(ticketQueries.detail(1087).queryKey)).toMatchObject({ version: 7 });
+    });
+
+    it("invalidates the calendar entries after a work action moves a bar (AC85)", async () => {
+        const { client, wrapper } = setup();
+        const entriesKey = [IT_CALENDAR_KEY, "entries", { from: "2027-01-01" }];
+        client.setQueryData(entriesKey, { entries: [] });
+        vi.mocked(service.start).mockResolvedValueOnce(makeTicket({ status: "in_progress", version: 2 }));
+        const { result } = renderHook(() => useActionTicketStart(1087), { wrapper });
+        await act(() => result.current.mutateAsync({ version: 1 }));
+        expect(client.getQueryState(entriesKey)?.isInvalidated).toBe(true);
     });
 
     it("shows the reload toast and reloads on a 409, and reloads quietly on a 404 (409 and 404 recovery)", async () => {

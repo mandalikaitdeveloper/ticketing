@@ -90,24 +90,25 @@ function serverState(initial: ResponseTicketDTO, rows: ResponseTicketChangeDTO[]
 
 describe("ticket assignment gaps: assign dialog", () => {
     it("AC21: for a project ticket no target is suggested, and a send without a target is blocked", async () => {
-        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "high", hours: 8, suggested_at: null });
+        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "high", hours: 8, start_at: new Date("2026-12-17T03:00:00Z"), suggested_at: null });
         setupDialog(makeTicket({ type: "project", version: 4, allowed_actions: ["assign"] }));
         expect(screen.getByText("Tiket proyek tidak punya usulan. Isi target sendiri.")).toBeTruthy();
         await chooseNina();
         fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
-        await waitFor(() => expect(service.targetSuggestion).toHaveBeenCalledWith(1087, { priority: "high" }));
-        await waitFor(() => expect(screen.queryByText("Memuat usulan target...")).toBeNull());
-        expect(screen.getByRole("textbox", { name: /Jam Target/ })).toHaveProperty("value", "");
+        // The web asks no proposal for a type that has none (planned start N10); the finish stays open.
+        expect(service.targetSuggestion).not.toHaveBeenCalled();
+        expect(screen.queryByText("Memuat usulan target...")).toBeNull();
+        expect(screen.getByRole("textbox", { name: /Jam Selesai/ })).toHaveProperty("value", "");
         fireEvent.click(screen.getByRole("button", { name: "Tugaskan" }));
-        expect(await screen.findByText("Tanggal target wajib diisi")).toBeTruthy();
-        expect(screen.getByText("Jam target wajib diisi")).toBeTruthy();
+        expect(await screen.findByText("Tanggal selesai wajib diisi")).toBeTruthy();
+        expect(screen.getByText("Jam selesai wajib diisi")).toBeTruthy();
         expect(service.assign).not.toHaveBeenCalled();
     });
 });
 
 describe("ticket assignment gaps: procurement (ticket BR40, AC71)", () => {
     it("shows the procurement helper and proposes no target", async () => {
-        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "high", hours: 8, suggested_at: null });
+        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "high", hours: 8, start_at: new Date("2026-12-17T03:00:00Z"), suggested_at: null });
         setupDialog(makeTicket({ type: "procurement", version: 4, allowed_actions: ["assign"] }));
         expect(screen.getByText("Tiket pengadaan tidak punya usulan. Isi target sendiri.")).toBeTruthy();
         expect(screen.queryByText("Tiket proyek tidak punya usulan. Isi target sendiri.")).toBeNull();
@@ -126,7 +127,7 @@ describe("ticket assignment gaps: edit priority dialog on the detail", () => {
             allowed_actions: ["change_priority", "change_target", "reassign"],
         });
         const state = serverState(before, [created]);
-        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "low", hours: 72, suggested_at: wednesday });
+        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "low", hours: 72, start_at: new Date("2026-12-17T03:00:00Z"), suggested_at: wednesday });
         vi.mocked(service.changePriority).mockImplementation(async (_number, body) => {
             state.ticket = { ...before, priority: "low", target_at: wednesday, version: body.version + 1 };
             state.rows = [...state.rows, {
@@ -139,7 +140,9 @@ describe("ticket assignment gaps: edit priority dialog on the detail", () => {
         setupDetail(a1Keys);
         const dialog = await openPriorityDialog();
         fireEvent.click(dialog.getByRole("radio", { name: "Rendah" }));
-        await waitFor(() => expect(dialog.getByRole("textbox", { name: /Jam Target/ })).toHaveProperty("value", "10:00"));
+        // An edit opens with a manual finish (BR31): the proposal is only offered, and the person takes it.
+        fireEvent.click(await dialog.findByRole("button", { name: "Gunakan usulan" }));
+        expect(dialog.getByRole("textbox", { name: /Jam Selesai/ })).toHaveProperty("value", "10:00");
         fireEvent.click(dialog.getByRole("button", { name: "Simpan" }));
         await waitFor(() => expect(service.changePriority).toHaveBeenCalledOnce());
         expect(service.changePriority).toHaveBeenCalledWith(1087, { priority: "low", target_at: "2027-01-13T10:00:00+07:00", version: 5 });
@@ -157,7 +160,7 @@ describe("ticket assignment gaps: edit priority dialog on the detail", () => {
         });
         const state = serverState(before, [created]);
         // No new proposal: the target stays as it is.
-        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "low", hours: 72, suggested_at: null });
+        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "low", hours: 72, start_at: new Date("2026-12-17T03:00:00Z"), suggested_at: null });
         vi.mocked(service.changePriority).mockImplementation(async (_number, body) => {
             state.ticket = { ...before, priority: "low", version: body.version + 1 };
             state.rows = [...state.rows, {
@@ -187,7 +190,7 @@ describe("ticket assignment gaps: history of an assignment", () => {
     it("AC51: after A1 assigns, one new history row names A1, the time, the staff, the priority, and the target", async () => {
         const before = makeTicket({ allowed_actions: ["assign", "reject"], version: 1 });
         const state = serverState(before, [created]);
-        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "high", hours: 8, suggested_at: monday });
+        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "high", hours: 8, start_at: new Date("2026-12-17T03:00:00Z"), suggested_at: monday });
         vi.mocked(service.assign).mockImplementation(async (_number, body) => {
             state.ticket = { ...before, status: "in_progress", assignee: nina, priority: "high", target_at: monday, version: body.version + 1 };
             state.rows = [...state.rows, {
@@ -202,7 +205,7 @@ describe("ticket assignment gaps: history of an assignment", () => {
         const dialog = within(await screen.findByRole("dialog", { name: /Tugaskan Tiket/ }));
         await chooseNina();
         fireEvent.click(dialog.getByRole("radio", { name: "Tinggi" }));
-        await waitFor(() => expect(dialog.getByRole("textbox", { name: /Jam Target/ })).toHaveProperty("value", "18:00"));
+        await waitFor(() => expect(dialog.getByRole("textbox", { name: /Jam Selesai/ })).toHaveProperty("value", "18:00"));
         fireEvent.click(dialog.getByRole("button", { name: "Tugaskan" }));
         await waitFor(() => expect(service.assign).toHaveBeenCalledOnce());
         const history = (await screen.findByRole("heading", { name: "Riwayat" })).closest("section") as HTMLElement;

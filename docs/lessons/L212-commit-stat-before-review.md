@@ -29,3 +29,5 @@ No script check yet. A CI step that runs `lessons.ts check` would catch a broken
 
 Commit `03ee481` (stat: 1 file, the deletion only); merge `1462992`. The fix commit of this branch adds the
 missing `docs/team.md` item 6 and the folded index row.
+
+Second case (2026-12-18, `feature/ticket-target-start`): one shell call ran a failing fix script, the commit, and the review launch. The commit held only a review record, and PLAN review r3 reviewed an empty delta (`docs/reviews/2026-12-18-ticket-target-start-plan-r3.md`).

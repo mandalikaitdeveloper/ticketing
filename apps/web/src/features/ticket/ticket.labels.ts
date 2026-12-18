@@ -78,6 +78,10 @@ export function formatWaitMoment(moment: Date | string): string {
     return `${weekday}, ${ParseDate(moment)}`;
 }
 
+/** The text of a start that an older assignment never had. The web never invents one (assignment BR34, AC91). */
+export const PLANNED_START_UNSET = "Belum ditetapkan";
+export const formatPlannedStart = (moment: Date | string | null): string => (moment ? formatWaitMoment(moment) : PLANNED_START_UNSET);
+
 /** Helper text of a close control that the server still refuses (BR22). The web compares no time (S10 BR24). */
 export const closeWaitText = (moment: Date | string): string => `Dapat ditutup mulai ${formatWaitMoment(moment)}`;
 
