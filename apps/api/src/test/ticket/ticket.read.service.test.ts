@@ -140,7 +140,7 @@ describe("listTickets", () => {
 
         const found = (await listTickets(rina.sub, query({ search: `TKT-${target.number}` }))).items.map((item) => item.number);
 
-        expect(found.toSorted((a, b) => a - b)).toEqual([target.number, titled.number]);
+        expect([...found].sort((a, b) => a - b)).toEqual([target.number, titled.number]);
     });
 
     test("a search for a number of another person finds nothing", async () => {
