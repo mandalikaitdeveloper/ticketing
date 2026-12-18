@@ -105,7 +105,8 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
         ...ticket.helpers.filter((helper) => !listedStaff.some((person) => person.id === helper.id)).map((helper) => ({ value: helper.id, label: helper.name })),
     ].filter((option) => option.value.toLowerCase() !== picId?.toLowerCase());
 
-    if (isAuthError(staff.error)) throw staff.error;
+    // Tugaskan and Alihkan cannot work without the staff list. Ubah Penugasan can: the Pendamping field stays read-only instead.
+    if (needsStaff && isAuthError(staff.error)) throw staff.error;
     if (authError) throw authError;
 
     function setFinishSource(next: FinishSource) {
@@ -251,9 +252,16 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
     }
 
     const helperField = (
-        <MultiSelectForm name="helper_ids" control={form.control} label="Pendamping" options={helperOptions}
-            placeholder="Pilih pendamping" isLoading={staff.isPending} disabled={busy || staff.isError}
-            error={form.formState.errors.helper_ids} />
+        <div className="space-y-2">
+            <MultiSelectForm name="helper_ids" control={form.control} label="Pendamping" options={helperOptions}
+                placeholder="Pilih pendamping" isLoading={staff.isPending} disabled={busy || staff.isError}
+                error={form.formState.errors.helper_ids} />
+            {!needsStaff && staff.isError && <div className="text-sm">
+                <p role="alert">Staf IT tidak dapat dimuat.</p>
+                <Button type="button" size="sm" variant="link" disabled={staff.isFetching}
+                    onClick={() => void staff.refetch()}>Coba Lagi</Button>
+            </div>}
+        </div>
     );
 
     return (

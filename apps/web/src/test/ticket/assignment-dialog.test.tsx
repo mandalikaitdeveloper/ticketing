@@ -699,6 +699,18 @@ describe("assignment form: PIC and Pendamping", () => {
             expect(service.changePriority).toHaveBeenCalledExactlyOnceWith(1087, { helper_ids: [], version: 7 });
         });
 
+        it("a 403 on the staff list keeps the dialog open, marks Pendamping as not loaded, and still saves the priority", async () => {
+            vi.mocked(directory.list).mockRejectedValue(new ApiClientError(403, "Forbidden"));
+            vi.mocked(service.changePriority).mockResolvedValueOnce(ticket());
+            const onClose = setup("change_priority", ticket());
+            expect(await screen.findByText("Staf IT tidak dapat dimuat.")).toBeTruthy();
+            expect(screen.getByRole("combobox", { name: /Pendamping/ })).toHaveProperty("disabled", true);
+            fireEvent.click(screen.getByRole("radio", { name: "Rendah" }));
+            fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+            await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+            expect(service.changePriority).toHaveBeenCalledExactlyOnceWith(1087, { priority: "low", version: 7 });
+        });
+
         it.each([[["helper_ids"]], [["helper_ids", 0]]])("AC94: a 422 on %j shows Pendamping tidak valid at the field", async (path) => {
             vi.mocked(service.changePriority).mockRejectedValueOnce(
                 new ApiClientError(422, "Validasi gagal", { details: [{ path, message: "Pendamping tidak valid" }] }),
