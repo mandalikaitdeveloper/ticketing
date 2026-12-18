@@ -190,7 +190,7 @@ Status: planned (`docs/plans/2026-12-18-ticket-target-start.md`). Rules: [README
 |---|---|---|---|---|---|
 | change_start | `new` | assigned | same status | `ticket:assign` (all) | ADR 0024 |
 
-A request that carries a start (`start_mode`) is checked as `change_start`, also inside a reassign or a change of priority, as `change_target` is today (ADR 0015 decision 8). No transition returns a ticket to `new` (`ticket.utils.ts` → `TRANSITIONS`), so a reopen never unlocks the start (BR30). `allowed_actions` lists `change_start` so the dialogs show the start read-only after work begins. The assign action sets the start itself and needs no `change_start`.
+A request that carries a start (`start_mode`) is checked as `change_start`, also inside a reassign or a change of priority, as `change_target` is today (ADR 0015 decision 8). No transition returns a ticket to `new` (`ticket.utils.ts` → `TRANSITIONS`), so a reopen never unlocks the start (BR30). A reject also locks it. `allowed_actions` lists `change_start` so the dialogs show the start read-only after work begins. The assign action sets the start itself and needs no `change_start`.
 
 ### Order of checks (additions)
 
@@ -203,7 +203,7 @@ The S5 order holds. Step 4 gains these rules, after the staff check:
 | 4b-3 | A changed finish is later than `now` (BR7, unchanged) | 422 on `target_at` | same |
 | 4b-4 | While the status is `new` and the resulting start is not null, the resulting finish is later than the resulting start (BR26, AC81). Runs also when only the start changed (AC88) | 422 on `target_at` | same |
 
-"Changed" compares the instant with the stored instant. The mode `now` always counts as changed. The 409 of `change_start` comes at step 3, so a start on a started ticket refuses the whole request before any field rule (AC87). The version check at step 2 comes before it (AB20, AC92).
+Step 4b-4 is also the database CHECK `tickets_planned_start_order` (data.md), so a write that skips the service rule fails. "Changed" compares the instant with the stored instant. The mode `now` always counts as changed. The 409 of `change_start` comes at step 3, so a start on a started ticket refuses the whole request before any field rule (AC87). The version check at step 2 comes before it (AB20, AC92).
 
 ### Write shape and history
 
@@ -223,16 +223,17 @@ A reassign that only changes the staff keeps the start and records no start key 
 | 1 | The dialog asks `GET /target-suggestion?priority=&start_at=` with the scheduled start. With "Mulai sekarang" it omits `start_at` |
 | 2 | The service sets the anchor to `start_at`, or to `now` when absent |
 | 3 | It reads the holiday dates from the Jakarta day of the anchor for 400 days with `loadHolidayDates(anchor)` (ADR 0017 decision 4) |
-| 4 | A `project` ticket answers `suggested_at: null` (BR28). Another type answers `proposeTarget(anchor, hours, isWorkingDay)` (AC82, AC83) |
-| 5 | The answer echoes `start_at` (the anchor). The web drops an answer whose anchor or priority no longer matches the form (BR31) |
+| 4 | A `project` ticket answers `suggested_at: null` (BR28). Another type answers `proposeWithHolidays(anchor, hours, isWorkingDay)` (AC82, AC83). A guard stop still answers 200 with `suggested_at: null` and a warning log (ADR 0017 decision 4) |
+| 5 | The answer echoes `start_at` (the anchor). The web keeps the existing request sequence counter of the dialog: only the answer of the latest request applies (BR31). For `scheduled`, the web also checks that the echo equals the sent start |
 
 ### Web flow (changed)
 
 | Case | Decision |
 |---|---|
-| Finish source | The form tracks whether the finish is automatic or manual. A proposal fills an automatic finish only. A manual finish is never overwritten (BR31, AC88) |
-| Proposal trigger | A change of priority, start mode, or start time asks again, keyed by priority and anchor. A late answer for an old key is ignored |
-| Invalid finish | The form shows "Target selesai harus setelah target mulai." and keeps both values. The server checks again (step 4b-4) |
+| Start inputs | The assign dialog always shows the start choice: the `assign` action covers it. The reassign and change priority dialogs show it editable only when `allowed_actions` holds `change_start`. Otherwise they show the start read-only and send no start |
+| Finish source | The form tracks whether the finish is automatic or manual (`finish_source`). A new assignment starts `auto`. An edit dialog opens with the stored finish as `manual`, so a change of priority or start never replaces it (BR31) |
+| Proposal on a manual finish | The form shows the proposal as helper text "Usulan: <tanggal>, <jam>" with a ghost button "Gunakan usulan". The button sets the finish and switches the source to `auto` |
+| Proposal trigger | A change of priority, start mode, or start time asks again. Only the answer of the latest request applies (the sequence counter). A late answer is ignored |
+| Invalid finish | While the ticket is `new` (the assign dialog, or an edit with `change_start` in `allowed_actions`), the form shows "Target selesai harus setelah target mulai." and keeps both values. After work begins the form checks only "after now" (README → Q10). The server checks again (step 4b-4) |
 | Failed proposal | The form shows "Usulan tidak dapat dimuat. Isi target sendiri." and leaves the finish editable (AC89) |
-| Start read-only | When `allowed_actions` lacks `change_start`, the start shows read-only and the request carries no start |
 | After save | Invalidate the detail, the queue, the history, and the calendar entries queries |

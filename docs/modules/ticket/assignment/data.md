@@ -131,9 +131,9 @@ Status: planned (`docs/plans/2026-12-18-ticket-target-start.md`). Decision recor
 
 | Prisma model (table) | Change | Key constraints | Indexes | Status |
 |---|---|---|---|---|
-| `Ticket` (`tickets`) | New column `planned_start_at` (`DateTime?`, UTC). "Target Mulai" on the screens. `target_at` stays "Target Selesai" | CHECK `tickets_planned_start_assigned`: `planned_start_at IS NULL OR assignee_id IS NOT NULL` (D13). No CHECK orders the two targets (README → Q10) | none. The calendar reads the column on rows that the status index already selects (it-calendar data.md) | planned |
+| `Ticket` (`tickets`) | New column `planned_start_at` (`DateTime?`, UTC). "Target Mulai" on the screens. `target_at` stays "Target Selesai" | CHECK `tickets_planned_start_assigned`: `planned_start_at IS NULL OR assignee_id IS NOT NULL`. CHECK `tickets_planned_start_order`: `status <> 'new' OR planned_start_at IS NULL OR target_at > planned_start_at` (D13). The order CHECK ends when work begins (README → Q10) | none. The calendar reads the column on rows that the status index already selects (it-calendar data.md) | planned |
 
-The migration is one logical change (D01), named `ticket_planned_start`. It is a `--create-only` migration for the hand CHECK. It adds the column and the CHECK and changes no row. Every existing row has `planned_start_at` null, so the CHECK holds. No backfill: BR34 forbids an invented start.
+The migration is one logical change (D01), named `ticket_planned_start`. It is a `--create-only` migration for the two hand CHECKs. It adds the column and the CHECKs and changes no row. Every existing row has `planned_start_at` null, so both CHECKs hold. The wait shift writes `target_at` only on `waiting_requester` tickets, so it never meets the order CHECK. No backfill: BR34 forbids an invented start.
 
 - `planned_start_at` is a business input of the IT Admin, or the server `now` of the request for the mode `now`. It is not derived: the mode is not stored, and no rule reads it after the save (ADR 0024 decision 2). Form: BCNF (it depends on the ticket only).
 - The actual start stays the earliest `ticket_changes` row of type `started` (S6). No `started_at` column is added.
@@ -149,4 +149,4 @@ The migration is one logical change (D01), named `ticket_planned_start`. It is a
 | S5 reject, change type; S6 start, request info, resolve, reopen, close; S10 jobs; the Requester answer | none | The wait shift moves `target_at` only (BR33) |
 | `resetDatabase()` | truncate | Removes the rows |
 
-L137 check: grep `planned_start` in `scripts/`, `prisma/seed-data/`, `packages/shared/scripts/`, and the test fixtures at the contract task. A fixture that inserts a ticket with `planned_start_at` must also set an assignee, or the CHECK refuses it. That is the intended effect.
+L137 check: grep `planned_start` in `scripts/`, `prisma/seed-data/`, `packages/shared/scripts/`, and the test fixtures at the contract task. A fixture that inserts a ticket with `planned_start_at` must also set an assignee, and a `new` fixture needs a later `target_at`, or a CHECK refuses it. That is the intended effect.
