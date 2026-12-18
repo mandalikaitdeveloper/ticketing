@@ -143,6 +143,8 @@ Out of scope:
 
 ## Business rules
 
+For the planned change of BR17, see [ticket BR42 and BR43](../ticket/README.md#software-request-types-and-categories).
+
 One rule per row. "Pending Qn" means a round-3 question can change the rule.
 
 | ID | Rule | Source | Enforced in | Status |

@@ -138,6 +138,8 @@ The start bundle must show this row. S1 and S2 rows are in their own modules.
 
 ## Business rules
 
+For the planned type `procurement` ("Pengadaan"), see [ticket BR35 to BR40](../README.md#software-request-types-and-categories). It extends BR3, BR8 and BR14: no proposed target, like `project`.
+
 One rule per row, with its source. Status `draft` means the rule rests on the FRM or on a decision. Status `assumption (An)` means the rule rests on an ASSUMPTION row of `Clarifications`. Status `clear` means the user or a source decided it. Status `open (Qn)` means a question can change it.
 
 | ID | Rule | Source | Enforced in | Status |

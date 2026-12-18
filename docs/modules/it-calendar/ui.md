@@ -31,6 +31,8 @@ Entry point: the menu item "Kalender IT" for the Requester, the IT Staff, and th
 
 ## Elements
 
+For the planned five type labels of the Jenis Permintaan select, see [ticket ui.md](../ticket/ui.md#software-request-types-and-categories).
+
 ### Kalender IT `/it-calendar`
 
 Task: every user checks what IT works on now, a few times a week.

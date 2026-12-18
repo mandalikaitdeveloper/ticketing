@@ -88,6 +88,8 @@ Conflicts with S1, S2, S3, or S5 decisions: none.
 
 ## Business rules
 
+For the planned starting list (ERP, POS, HRIS, DRP, Lainnya), see [ticket BR42 to BR44](../ticket/README.md#software-request-types-and-categories). BR1 to BR11 stay.
+
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
 | BR1 | Only a person who holds `category:manage` reads the settings list and changes a category. The IT Admin preset holds it. An `is_system` account has the same access, because it is not an actor key. A person without the key gets 403. The options read of the ticket forms needs `category:read` (rbac BR13). | FRM-IT-03 §XIV; S1 BR14; S5 BR1; rbac BR1, BR8, BR13; OWASP API5 | guard | clear |
