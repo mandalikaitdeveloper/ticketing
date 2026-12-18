@@ -193,7 +193,7 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
         }
         const { target_at, error, field } = changedTarget(submitted, previous, targetLocked);
         if (error || (action === "assign" && !target_at)) {
-            form.setError(field ?? "target_date", { message: error ?? "Target wajib diisi." });
+            form.setError(field ?? "target_date", { message: error ?? "Target selesai wajib diisi." });
             return;
         }
         // The message sits beside the finish already (`orderError`); the save waits for a fix.
@@ -268,9 +268,9 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
                     <fieldset className="space-y-2">
                         <legend className="text-sm font-semibold">Target Selesai (WIB)</legend>
                         <div className="grid gap-2 sm:grid-cols-2">
-                            <DatePickerForm control={form.control} name="target_date" label="Tanggal Target" required={action === "assign"}
+                            <DatePickerForm control={form.control} name="target_date" label="Tanggal Selesai" required={action === "assign"}
                                 disabled={busy || targetLocked} onChange={keepManualTarget} error={form.formState.errors.target_date} />
-                            <TimeFieldForm control={form.control} name="target_time" label="Jam Target" required={action === "assign"}
+                            <TimeFieldForm control={form.control} name="target_time" label="Jam Selesai" required={action === "assign"}
                                 disabled={busy || targetLocked} onValueChange={keepManualTarget} />
                         </div>
                         {targetLocked && <p className="text-xs text-muted-foreground">Target tidak dapat diubah saat tiket menunggu pemohon.</p>}

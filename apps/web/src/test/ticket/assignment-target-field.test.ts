@@ -1,29 +1,29 @@
 import { describe, expect, it } from "vitest";
 import { changedStart, changedTarget, targetOrderError } from "@/features/ticket/assignment-form.schema";
 
-// Review of N5: the message of a bad target went on Tanggal Target even when the time was the bad part (DS-O04: the
+// Review of N5: the message of a bad target went on Tanggal Selesai even when the time was the bad part (DS-O04: the
 // message sits at the field and says how to fix it). `changedTarget` names the field that failed.
 const none = { target_date: "", target_time: "" };
 
 describe("changedTarget names the field of its error", () => {
-    it("a bad time: the error is for Jam Target", () => {
+    it("a bad time: the error is for Jam Selesai", () => {
         expect(changedTarget({ target_date: "2099-12-16", target_time: "99:99" }, none, false))
-            .toEqual({ error: "Isi jam target yang valid.", field: "target_time" });
+            .toEqual({ error: "Isi jam selesai yang valid.", field: "target_time" });
     });
 
-    it("a bad date: the error is for Tanggal Target", () => {
+    it("a bad date: the error is for Tanggal Selesai", () => {
         expect(changedTarget({ target_date: "16-12-2099", target_time: "19:30" }, none, false))
-            .toEqual({ error: "Isi tanggal target yang valid.", field: "target_date" });
+            .toEqual({ error: "Isi tanggal selesai yang valid.", field: "target_date" });
     });
 
-    it("a date that does not exist: the error is for Tanggal Target", () => {
+    it("a date that does not exist: the error is for Tanggal Selesai", () => {
         expect(changedTarget({ target_date: "2099-02-31", target_time: "19:30" }, none, false))
-            .toEqual({ error: "Isi tanggal target yang valid.", field: "target_date" });
+            .toEqual({ error: "Isi tanggal selesai yang valid.", field: "target_date" });
     });
 
-    it("a target in the past: the error is for Tanggal Target", () => {
+    it("a target in the past: the error is for Tanggal Selesai", () => {
         expect(changedTarget({ target_date: "2000-01-01", target_time: "10:00" }, none, false))
-            .toEqual({ error: "Target harus lebih dari waktu sekarang.", field: "target_date" });
+            .toEqual({ error: "Target selesai harus lebih dari waktu sekarang.", field: "target_date" });
     });
 
     it("a valid future target gives target_at and no error", () => {

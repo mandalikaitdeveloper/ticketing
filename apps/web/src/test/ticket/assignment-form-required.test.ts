@@ -17,8 +17,8 @@ describe("assignmentFieldsSchema", () => {
         expect(messages(assignmentFieldsSchema({ needsStaff: true, requiresTarget: true }), EMPTY)).toEqual({
             priority: "Prioritas wajib dipilih",
             assignee_id: "Staf IT wajib dipilih",
-            target_date: "Tanggal target wajib diisi",
-            target_time: "Jam target wajib diisi",
+            target_date: "Tanggal selesai wajib diisi",
+            target_time: "Jam selesai wajib diisi",
         });
     });
 

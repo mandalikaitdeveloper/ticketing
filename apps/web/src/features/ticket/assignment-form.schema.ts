@@ -37,10 +37,10 @@ export const assignmentFieldsSchema = (
             ? z.string({ message: "Jam mulai wajib diisi" }).min(1, "Jam mulai wajib diisi")
             : z.string(),
         target_date: requiresTarget
-            ? z.string({ message: "Tanggal target wajib diisi" }).min(1, "Tanggal target wajib diisi")
+            ? z.string({ message: "Tanggal selesai wajib diisi" }).min(1, "Tanggal selesai wajib diisi")
             : z.string(),
         target_time: requiresTarget
-            ? z.string({ message: "Jam target wajib diisi" }).min(1, "Jam target wajib diisi")
+            ? z.string({ message: "Jam selesai wajib diisi" }).min(1, "Jam selesai wajib diisi")
             : z.string(),
     });
 export const RejectFieldsSchema = RequestTicketRejectSchema.pick({ reason: true });
@@ -60,11 +60,11 @@ export function changedTarget(
 ): { target_at?: string; error?: string; field?: "target_date" | "target_time" } {
     if (locked || (fields.target_date === previous.target_date && fields.target_time === previous.target_time)) return {};
     // The message goes on the field that failed (DS-O04), so the person sees what to fix.
-    if (!DATE_PATTERN.test(fields.target_date)) return { error: "Isi tanggal target yang valid.", field: "target_date" };
-    if (!TIME_PATTERN.test(fields.target_time)) return { error: "Isi jam target yang valid.", field: "target_time" };
+    if (!DATE_PATTERN.test(fields.target_date)) return { error: "Isi tanggal selesai yang valid.", field: "target_date" };
+    if (!TIME_PATTERN.test(fields.target_time)) return { error: "Isi jam selesai yang valid.", field: "target_time" };
     const target_at = parseWibTarget(fields.target_date, fields.target_time);
-    if (!target_at) return { error: "Isi tanggal target yang valid.", field: "target_date" };
-    if (new Date(target_at).getTime() <= Date.now()) return { error: "Target harus lebih dari waktu sekarang.", field: "target_date" };
+    if (!target_at) return { error: "Isi tanggal selesai yang valid.", field: "target_date" };
+    if (new Date(target_at).getTime() <= Date.now()) return { error: "Target selesai harus lebih dari waktu sekarang.", field: "target_date" };
     return { target_at };
 }
 
