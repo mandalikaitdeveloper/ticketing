@@ -106,8 +106,15 @@ async function afterCommit(setup: (fixture: Fixture) => Promise<unknown>, body: 
 }
 
 const check = (constraint: string): PgFailure => ({ code: "23514", constraint });
-/** Postgres answers 23001 (restrict_violation) for ON DELETE RESTRICT. */
-const restrict = (constraint: string): PgFailure => ({ code: "23001", constraint });
+/**
+ * Postgres 16 (CI) reports an ON DELETE RESTRICT refusal as 23503 (foreign_key_violation); a newer server reports
+ * 23001 (restrict_violation). Accept both codes and still assert the constraint name (L065).
+ */
+const RESTRICT_CODES = ["23001", "23503"];
+const expectRestrict = (failure: PgFailure | null, constraint: string): void => {
+    expect(failure?.constraint).toBe(constraint);
+    expect(RESTRICT_CODES).toContain(failure?.code ?? "no error");
+};
 const unique = (constraint: string): PgFailure => ({ code: "23505", constraint });
 const foreignKey = (constraint: string): PgFailure => ({ code: "23503", constraint });
 
@@ -237,7 +244,7 @@ describe("ticket helpers migration (ticket_helpers)", () => {
                 await addHelper(fixture, fixture.helper);
                 await client.query("DELETE FROM persons WHERE id = $1", [fixture.helper]);
             });
-            expect(failure).toEqual(restrict("ticket_helpers_person_id_fkey"));
+            expectRestrict(failure, "ticket_helpers_person_id_fkey");
         });
 
         it("has the index on person_id for the worklist and the counts", async () => {
