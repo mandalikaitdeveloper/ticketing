@@ -144,7 +144,7 @@ describe("worklist and work answers", () => {
     number: 7, title: "t", description: "d", status: "in_progress", type: "incident",
     category: { id: CATEGORY, name: "Aplikasi", is_active: true }, department: null,
     requester: { id: "p1", name: "Rina" }, assignee: { id: "p2", name: "Dani" }, reject_reason: null,
-    priority: "high", target_at: at, target_mark: null, first_responded_at: at, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null,
+    priority: "high", target_at: at, planned_start_at: null, target_mark: null, first_responded_at: at, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null,
     version: 2, allowed_actions: ["resolve"], type_category_locked: false, attachments: [], created_at: at, updated_at: at,
   };
 
