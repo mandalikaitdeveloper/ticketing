@@ -119,7 +119,7 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
         submitting.current = true;
         try {
             if (action === "assign" && values.assignee_id && target_at) {
-                await assign.mutateAsync({ assignee_id: values.assignee_id, priority: values.priority, target_at, version: ticket.version });
+                await assign.mutateAsync({ assignee_id: values.assignee_id, priority: values.priority, target_at, start_mode: "now", version: ticket.version });
             } else if (action === "reassign" && values.assignee_id) {
                 await reassign.mutateAsync({ assignee_id: values.assignee_id, ...changes, version: ticket.version });
             } else if (action === "change_priority" && Object.keys(changes).length) {

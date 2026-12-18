@@ -3,10 +3,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useSetAtom } from "jotai";
 import { STAFF_OPTIONS_KEY } from "@/features/department/person/person.queries";
+import { IT_CALENDAR_KEY } from "@/features/it-calendar/it-calendar.queries";
 import {
     QueryTicketSchema, type QueryTicketDTO, type QueryTicketChangeDTO, type RequestTicketCreateDTO,
     type RequestTicketEditDTO, type RequestTicketCancelDTO, type ResponseTicketCreateDTO, type ResponseTicketDTO,
-    type QueryTicketAssignmentDTO, type QueryTicketTargetSuggestionDTO, type RequestTicketAssignDTO, type RequestTicketReassignDTO,
+    type QueryTicketAssignmentDTO, type QueryTicketTargetSuggestionInputDTO, type RequestTicketAssignDTO, type RequestTicketReassignDTO,
     type RequestTicketRejectDTO, type RequestTicketChangeTypeDTO, type RequestTicketChangePriorityDTO,
 } from "@ticketing/shared/ticket/ticket.schema";
 import { apiErrorCode, ApiClientError } from "@/lib/api";
@@ -25,9 +26,11 @@ export const useTicketChanges = (number: number, query: QueryTicketChangeDTO) =>
 export const useTicketCategories = () => useQuery(ticketQueries.categories());
 export const useTicketAssignments = (query: QueryTicketAssignmentDTO) => useQuery(ticketQueries.assignments(query));
 
+/** `startAt` is an offset string of a scheduled start. Without it the server anchors the proposal at the request time. */
 export function useTicketTargetSuggestion(number: number) {
     const client = useQueryClient();
-    return (priority: QueryTicketTargetSuggestionDTO["priority"]) => client.query(ticketQueries.targetSuggestion(number, { priority }));
+    return (priority: QueryTicketTargetSuggestionInputDTO["priority"], startAt?: string) =>
+        client.query(ticketQueries.targetSuggestion(number, startAt ? { priority, start_at: startAt } : { priority }));
 }
 
 export function useTicketMutationFeedback(title = "Tiket Saya") {
@@ -65,6 +68,8 @@ function useActionTicketAssignment<Request>(
         onSuccess: (ticket) => {
             saved(ticket, message);
             void client.invalidateQueries({ queryKey: STAFF_OPTIONS_KEY, type: "all" });
+            // A planned start or finish moves a calendar entry (ADR 0024).
+            void client.invalidateQueries({ queryKey: [IT_CALENDAR_KEY, "entries"], type: "all" });
         },
         onError: recover,
     });

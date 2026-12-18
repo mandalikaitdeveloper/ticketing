@@ -94,7 +94,7 @@ describe("assignment form: every required field shows its message on submit (N5)
 
 describe("assignment form", () => {
     it("uses the API suggestion, permits a manual WIB time and submits the captured version once", async () => {
-        vi.mocked(service.targetSuggestion).mockResolvedValueOnce({ priority: "high", hours: 8, suggested_at: target });
+        vi.mocked(service.targetSuggestion).mockResolvedValueOnce({ priority: "high", hours: 8, start_at: new Date("2026-12-17T03:00:00Z"), suggested_at: target });
         vi.mocked(service.assign).mockResolvedValueOnce(makeTicket({ version: 8 }));
         const onClose = setup("assign", makeTicket({ version: 7, allowed_actions: ["assign"] }));
         await chooseNina();
@@ -110,7 +110,7 @@ describe("assignment form", () => {
         expect(directory.list).toHaveBeenCalledWith({ it_staff: true, take: 100 });
         expect(service.targetSuggestion).toHaveBeenCalledExactlyOnceWith(1087, { priority: "high" });
         expect(service.assign).toHaveBeenCalledExactlyOnceWith(1087, {
-            assignee_id: staffId, priority: "high", target_at: "2099-12-16T20:05:00+07:00", version: 7,
+            assignee_id: staffId, priority: "high", target_at: "2099-12-16T20:05:00+07:00", start_mode: "now", version: 7,
         });
     });
 

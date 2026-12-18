@@ -4,8 +4,13 @@ import {
 } from "@ticketing/shared/ticket/ticket.schema";
 import { parseWibTarget } from "@/lib/wib-datetime";
 
-const AssignmentFieldsSchema = RequestTicketAssignSchema.pick({ priority: true, assignee_id: true })
-    .partial({ assignee_id: true }).extend({ target_date: z.string(), target_time: z.string() });
+// `.pick()` throws on the assign schema since the start pairing check (a refinement), so the fields come from `.shape`.
+const AssignmentFieldsSchema = z.object({
+    priority: RequestTicketAssignSchema.shape.priority,
+    assignee_id: RequestTicketAssignSchema.shape.assignee_id.optional(),
+    target_date: z.string(),
+    target_time: z.string(),
+});
 
 /**
  * Form fields of the assign, reassign, and priority dialogs. Each required field has its own rule, so an empty submit

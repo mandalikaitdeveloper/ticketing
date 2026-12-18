@@ -90,7 +90,7 @@ function serverState(initial: ResponseTicketDTO, rows: ResponseTicketChangeDTO[]
 
 describe("ticket assignment gaps: assign dialog", () => {
     it("AC21: for a project ticket no target is suggested, and a send without a target is blocked", async () => {
-        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "high", hours: 8, suggested_at: null });
+        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "high", hours: 8, start_at: new Date("2026-12-17T03:00:00Z"), suggested_at: null });
         setupDialog(makeTicket({ type: "project", version: 4, allowed_actions: ["assign"] }));
         expect(screen.getByText("Tiket proyek tidak punya usulan. Isi target sendiri.")).toBeTruthy();
         await chooseNina();
@@ -107,7 +107,7 @@ describe("ticket assignment gaps: assign dialog", () => {
 
 describe("ticket assignment gaps: procurement (ticket BR40, AC71)", () => {
     it("shows the procurement helper and proposes no target", async () => {
-        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "high", hours: 8, suggested_at: null });
+        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "high", hours: 8, start_at: new Date("2026-12-17T03:00:00Z"), suggested_at: null });
         setupDialog(makeTicket({ type: "procurement", version: 4, allowed_actions: ["assign"] }));
         expect(screen.getByText("Tiket pengadaan tidak punya usulan. Isi target sendiri.")).toBeTruthy();
         expect(screen.queryByText("Tiket proyek tidak punya usulan. Isi target sendiri.")).toBeNull();
@@ -126,7 +126,7 @@ describe("ticket assignment gaps: edit priority dialog on the detail", () => {
             allowed_actions: ["change_priority", "change_target", "reassign"],
         });
         const state = serverState(before, [created]);
-        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "low", hours: 72, suggested_at: wednesday });
+        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "low", hours: 72, start_at: new Date("2026-12-17T03:00:00Z"), suggested_at: wednesday });
         vi.mocked(service.changePriority).mockImplementation(async (_number, body) => {
             state.ticket = { ...before, priority: "low", target_at: wednesday, version: body.version + 1 };
             state.rows = [...state.rows, {
@@ -157,7 +157,7 @@ describe("ticket assignment gaps: edit priority dialog on the detail", () => {
         });
         const state = serverState(before, [created]);
         // No new proposal: the target stays as it is.
-        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "low", hours: 72, suggested_at: null });
+        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "low", hours: 72, start_at: new Date("2026-12-17T03:00:00Z"), suggested_at: null });
         vi.mocked(service.changePriority).mockImplementation(async (_number, body) => {
             state.ticket = { ...before, priority: "low", version: body.version + 1 };
             state.rows = [...state.rows, {
@@ -187,7 +187,7 @@ describe("ticket assignment gaps: history of an assignment", () => {
     it("AC51: after A1 assigns, one new history row names A1, the time, the staff, the priority, and the target", async () => {
         const before = makeTicket({ allowed_actions: ["assign", "reject"], version: 1 });
         const state = serverState(before, [created]);
-        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "high", hours: 8, suggested_at: monday });
+        vi.mocked(service.targetSuggestion).mockResolvedValue({ priority: "high", hours: 8, start_at: new Date("2026-12-17T03:00:00Z"), suggested_at: monday });
         vi.mocked(service.assign).mockImplementation(async (_number, body) => {
             state.ticket = { ...before, status: "in_progress", assignee: nina, priority: "high", target_at: monday, version: body.version + 1 };
             state.rows = [...state.rows, {
