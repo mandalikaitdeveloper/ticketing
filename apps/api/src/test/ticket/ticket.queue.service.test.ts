@@ -111,6 +111,13 @@ describe("listAssignmentQueue: filters (AC7)", () => {
         expect(titles(await listAssignmentQueue(admin.sub, query({ type: "project" })))).toEqual(["Project"]);
         expect(titles(await listAssignmentQueue(admin.sub, query({ view: "assigned", type: "project" })))).toEqual(["Assigned project"]);
     });
+
+    test("ticket AC73: the filter procurement shows only procurement tickets (BR41)", async () => {
+        await insertTicket(rina, category, { number: BASE_NUMBER + 1, title: "Laptop baru", type: "procurement" });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 2, title: "Error POS", type: "incident" });
+
+        expect(titles(await listAssignmentQueue(admin.sub, query({ type: "procurement" })))).toEqual(["Laptop baru"]);
+    });
 });
 
 describe("listAssignmentQueue: paging and order", () => {

@@ -58,3 +58,7 @@ L137 check: `scripts/`, `apps/api/prisma/`, `packages/shared/scripts/`, and the 
 - The order number is 1 to 999 (CHECK). Two rows may share a number (BR4). The order of a read is `sort_order`, then `name`.
 - At most 100 rows (BR8) and at least one active row (BR6) are rules over the set. A row CHECK cannot hold them. A transaction-scoped advisory lock serializes the two writes that can break them, and the service counts inside it (flow.md → Set lock, D14). This is the documented exception of D13: the database holds no constraint over the set; the lock and a parallel test are the guard (AC14, AC17).
 - A rename does not touch `ticket_changes`: the `reclassified` rows of S5 keep the old name (S5 flow.md → History rows).
+
+## Category move of 2026-12-18
+
+The migration `20261218101400_category_software_list` changes the starting list to ERP, POS, HRIS, DRP, Lainnya. The steps and edge cases are in [ticket data.md](../ticket/data.md#software-request-types-and-categories-arc-2026-12-18). No column, CHECK or index changes. The rules of this folder stay.

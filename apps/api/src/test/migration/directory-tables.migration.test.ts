@@ -1,4 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { Client } from "pg";
 import { env } from "../../config/env.js";
 
@@ -47,16 +49,14 @@ const insertCategory = (name: string) =>
     );
 
 describe("directory tables migration (ticket_roles_department)", () => {
-    it("AC26: seeds exactly the five categories of BR17, all active, in order", async () => {
-        const { rows } = await client.query<{ name: string; is_active: boolean }>(
-            "SELECT name, is_active FROM categories ORDER BY sort_order, name",
-        );
-        expect(rows).toEqual([
-            { name: "Akun dan akses", is_active: true },
-            { name: "Aplikasi", is_active: true },
-            { name: "Jaringan", is_active: true },
-            { name: "Perangkat kerja", is_active: true },
-            { name: "Lainnya", is_active: true },
+    it("AC26: the S1 migration seeds the five categories of BR17, all active, in order", () => {
+        // A file check, because the stored rows depend on the run: the category move of ticket BR42 renames and
+        // deactivates them, and resetDatabase() of ticket-notification.migration.test.ts restores them. The final
+        // list after every migration is proved by ticket-software-types.migration.test.ts (ticket AC74, AC76).
+        const sql = readFileSync(join(import.meta.dir, "../../../prisma/migrations/20261216101635_ticket_roles_department/migration.sql"), "utf8");
+        const seed = [...sql.matchAll(/\(gen_random_uuid\(\)::text, '([^']+)', (\d+), (true|false),/g)].map((m) => [m[1], Number(m[2]), m[3]]);
+        expect(seed).toEqual([
+            ["Akun dan akses", 1, "true"], ["Aplikasi", 2, "true"], ["Jaringan", 3, "true"], ["Perangkat kerja", 4, "true"], ["Lainnya", 5, "true"],
         ]);
     });
 

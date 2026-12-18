@@ -15,11 +15,13 @@ export const TICKET_STATUS_LABELS: Record<TicketStatusDTO, string> = {
     cancelled: "Dibatalkan",
 };
 
+/** The one label source of the request types for every screen, the calendar included (ticket BR35, BR37). */
 export const TICKET_TYPE_LABELS: Record<TicketTypeDTO, string> = {
-    incident: "Gangguan",
-    service: "Permintaan Layanan",
+    incident: "Error Sistem",
+    service: "Permintaan Perubahan",
     access: "Permintaan Akses",
-    project: "Permintaan Proyek",
+    project: "Pengembangan Baru",
+    procurement: "Pengadaan",
 };
 
 export const TICKET_PRIORITY_LABELS: Record<TicketPriorityDTO, string> = {

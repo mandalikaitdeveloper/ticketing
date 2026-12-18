@@ -100,9 +100,11 @@ describe("ticket holiday category migration (ticket_holiday_category)", () => {
         }
     });
 
-    it("keeps the five seed categories at 1 to 5", async () => {
-        const { rows } = await client.query<{ name: string; sort_order: number }>("SELECT name, sort_order FROM categories ORDER BY sort_order");
-        expect(rows.map((row) => row.sort_order)).toEqual([1, 2, 3, 4, 5]);
-        expect(rows).toHaveLength(5);
+    it("keeps every stored category order inside 1 to 999 (the S1 seed, the move of ticket BR42, or the test fixture)", async () => {
+        const { rows } = await client.query<{ outside: string; total: string }>(
+            "SELECT count(*) FILTER (WHERE sort_order NOT BETWEEN 1 AND 999)::text AS outside, count(*)::text AS total FROM categories",
+        );
+        expect(rows[0]!.outside).toBe("0");
+        expect(Number(rows[0]!.total)).toBeGreaterThanOrEqual(5);
     });
 });

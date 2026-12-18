@@ -195,3 +195,15 @@ S2 has no queue, no job, and no call to another feature's service.
 | Person, department, and category reads | table reads inside `ticket.service.ts` | One read of `persons` by `sub` for each request. The ticket reads `departments` and `categories` through relations. No import of another feature (A02). A shared person reader moves to `src/lib/` when a second feature needs it (ADR 0012 → Revisit) | planned |
 | Key guard | middleware | `requirePerm` and `requireAnyPerm` in `src/middleware/permission.ts`; `requireRole` is replaced by these key guards (rbac, 2026-12-17) | implemented |
 | Sidebar entry and home redirect | web | The menu reads the key list of `GET /api/app/me` (no `role`). `homeFor` chooses the home page by keys; the redirect waits for the ticket routes ([rbac ui.md](../rbac/ui.md)) | planned |
+
+## Software request types and categories (ARC, 2026-12-18)
+
+Rules: [README](README.md#software-request-types-and-categories) (BR35 to BR44). Data: [data.md](data.md#software-request-types-and-categories-arc-2026-12-18).
+
+- `procurement` uses the status lifecycle and the validator of every type. Create starts it as `new`. No transition checks the type (BR39).
+- Change type (S5) moves a ticket to and from `procurement` with the same guards. The `reclassified` row stores the keys. The web app shows the labels of BR35 (AC72).
+- Target proposal: the service answers `suggested_at: null` when the type is in the set `{project, procurement}` ([assignment flow.md](assignment/flow.md) → Target proposal, step 3).
+- Labels: the web app keeps one label map, `TICKET_TYPE_LABELS` in `apps/web/src/features/ticket/ticket.labels.ts`. The calendar imports it (rule FA03). `CALENDAR_TYPE_TEXT` is removed (BR37).
+- Examples: the create form and the change type dialog read one example map in `ticket-fields.tsx` (BR38, AC70).
+- The category move runs once in the migration (data.md). No job and no endpoint repeats it.
+- Issue #183 (`feature/ticket-target-start`, its BR28) makes a `project` need a manual finish. The branch that merges second adds `procurement` to that rule.

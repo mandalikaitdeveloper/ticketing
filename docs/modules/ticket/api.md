@@ -118,3 +118,14 @@ block of 300 seconds. Under `NODE_ENV=test` the limiter returns at once (`apps/a
 | Date | Change | Breaking (H06) | Plan |
 |---|---|---|---|
 | 2026-12-16 | Add seven ticket endpoints, four enums, and the ticket schemas. No change to an existing endpoint or schema | no (additive) | planned (no plan yet) |
+
+### Software request types and categories (ARC, 2026-12-18)
+
+| Date | Change | Breaking (H06) | Plan |
+|---|---|---|---|
+| 2026-12-18 | `TICKET_TYPE` gets the value `procurement`. Every field that carries `type` accepts it: the create and edit request, the change type request, the list, queue and calendar filters, and every answer. No endpoint, field or error code changes | no (additive enum value). A client built before the change shows an unknown key for a `procurement` ticket; the web app ships in the same release | [`2026-12-18-ticket-software-types`](../../plans/2026-12-18-ticket-software-types.md) |
+
+- A label or an unknown key as `type` answers 422 `VALIDATION_ERROR` on `type` with "Jenis permintaan tidak valid" (AB17, AC68).
+- `GET /tickets/categories` keeps its shape. After the move it answers ERP, POS, HRIS, DRP, Lainnya and the active categories an IT Admin added (AC74).
+- `GET /tickets/:number/target-suggestion` answers `suggested_at: null` for `project` and `procurement` ([assignment api.md](assignment/api.md), BR40, AC71). The assign request still requires `target_at` for every type.
+- The calendar type filter keeps its gate: a Requester gets 403 `CALENDAR_FILTER_FORBIDDEN` for any type, `procurement` included (AB18).

@@ -49,7 +49,7 @@ Why the detail is shared: the FRM says every actor uses the same screen (§XVII)
 | `GET /tickets/assignments` | query `view`, `search`, `status`, `type`, `priority`, `assignee_id`, `page`, `take` | `PaginatedResponse` (D10). An item names `number`, `title`, `status`, `type`, `priority`, `target_at`, `assignee` (`id`, `name`) or null, `requester` (`name`), `department` (`slug`, `display_name`) or null, `version`, `allowed_actions`, `created_at`, `updated_at` |
 | `GET /tickets/:number` | param `number` | the S2 detail, plus `assignee` (`id`, `name`) or null, and `reject_reason` (text, or null unless the status is `rejected`). `allowed_actions` holds the actions of the viewer |
 | `GET /tickets/:number/changes` | param `number`; query `page`, `take` | `PaginatedResponse`. The item shape of S2. The `before` and `after` values may hold `assignee` with `id` and the current `name` |
-| `GET /tickets/:number/target-suggestion` | param `number`; query `priority` | `priority`, `hours`, and `suggested_at` (null for a `project` ticket) |
+| `GET /tickets/:number/target-suggestion` | param `number`; query `priority` | `priority`, `hours`, and `suggested_at` (null for a `project` or `procurement` ticket) |
 | `POST /tickets/:number/assign` | `assignee_id`, `priority`, `target_at`, `version` | the detail of the ticket |
 | `POST /tickets/:number/reassign` | `assignee_id`, `version`; optional `priority`, `target_at` | the detail of the ticket |
 | `POST /tickets/:number/reject` | `reason`, `version` | the detail of the ticket |
@@ -90,7 +90,7 @@ Why the detail is shared: the FRM says every actor uses the same screen (§XVII)
 |---|---|
 | Input | `priority` (required) and the ticket `number` |
 | Calculation | The default hours of the priority from the table of defaults, added to the time of the request in calendar hours. A result on Saturday or Sunday in Asia/Jakarta moves to the next working day at the same time of day (BR8, BR9, `docs/architecture/0015-working-time-and-assignment-validator.md`) |
-| `project` ticket | `suggested_at` is null (AC21). The answer still names `hours` |
+| `project` or `procurement` ticket | `suggested_at` is null (AC21; ticket BR40, AC71). The answer still names `hours` |
 | State | The read needs the ticket to exist (404 otherwise). It ignores the status. The write endpoints check the status |
 | Authority | The value is a proposal. The write endpoints store the target that the IT Admin sends and never recompute it (BR8) |
 

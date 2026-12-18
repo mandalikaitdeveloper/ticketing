@@ -275,6 +275,23 @@ describe("the gate of the ticket endpoints", () => {
 });
 
 describe("POST /api/app/tickets", () => {
+    test("ticket AC68: a procurement ticket is 201 and starts as new (BR35, BR39)", async () => {
+        const res = await createAs(tokens.rina)(createBody(category.id, { type: "procurement" }));
+
+        expect(res.status).toBe(201);
+        expect(ResponseTicketCreateSchema.parse(await dataOf(res))).toMatchObject({ type: "procurement", status: "new", priority: null });
+    });
+
+    test.each([["an unknown key", "purchase"], ["the label", "Pengadaan"]])("ticket AC68, AB17: %s as type is 422 on type and creates no ticket", async (_label, type) => {
+        const before = await prisma.ticket.count({ where: { requester_id: rina.person.id } });
+
+        const res = await createAs(tokens.rina)({ ...createBody(category.id), type });
+
+        expect(res.status).toBe(422);
+        expect(await pathsOf(res)).toEqual(["type"]);
+        expect(await prisma.ticket.count({ where: { requester_id: rina.person.id } })).toBe(before);
+    });
+
     test("AC1: 201 on a first create, in the shared schema, with replayed false", async () => {
         const res = await createAs(tokens.rina)(createBody(category.id));
 
@@ -451,6 +468,15 @@ describe("POST /api/app/tickets", () => {
 });
 
 describe("GET /api/app/tickets", () => {
+    test("ticket AC73: the filter procurement shows only the procurement ticket of Rina (BR41)", async () => {
+        await insertTicket(rina, category, { title: "Lisensi software", type: "procurement" });
+        await insertTicket(rina, category, { title: "Transaksi POS gagal", type: "incident" });
+
+        const byType = ResponseTicketListSchema.parse(await dataOf(await call("GET", "?type=procurement", tokens.rina)));
+
+        expect(byType.items.map((item) => [item.title, item.type])).toEqual([["Lisensi software", "procurement"]]);
+    });
+
     test("AC21, AC27: own rows only, in the shared list schema, with filters and search", async () => {
         await insertTicket(rina, category, { title: "Printer rusak", type: "incident" });
         await insertTicket(rina, category, { title: "Minta akses VPN", type: "access" });
@@ -739,6 +765,12 @@ describe("GET /api/app/tickets/assignments", () => {
 });
 
 describe("GET /api/app/tickets/:number/target-suggestion", () => {
+    test("ticket AC71: a procurement ticket gives suggested_at null (BR40)", async () => {
+        const ticket = await insertTicket(rina, category, { type: "procurement" });
+
+        expect(await dataOf(await call("GET", `/${ticket.number}/target-suggestion?priority=high`, tokens.admin))).toMatchObject({ hours: 8, suggested_at: null });
+    });
+
     test("AC20: 200 in the shared schema with the default hours of the priority", async () => {
         const ticket = await insertTicket(rina, category);
 
@@ -773,6 +805,17 @@ describe("GET /api/app/tickets/:number/target-suggestion", () => {
 });
 
 describe("POST /api/app/tickets/:number/assign", () => {
+    test("ticket AC71: a procurement ticket without a target is 422 on target_at and stays unassigned (BR40)", async () => {
+        const ticket = await insertTicket(rina, category, { type: "procurement" });
+        const { target_at: _omitted, ...body } = assignBody();
+
+        const res = await call("POST", `/${ticket.number}/assign`, tokens.admin, body);
+
+        expect(res.status).toBe(422);
+        expect(await pathsOf(res)).toEqual(["target_at"]);
+        expect(await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number }, select: { assignee_id: true, version: true } })).toEqual({ assignee_id: null, version: 1 });
+    });
+
     test("AC10, AC22: 200 in the shared schema, version 2, the target as sent; one UPDATE activity row", async () => {
         const ticket = await insertTicket(rina, category);
 
@@ -1003,6 +1046,17 @@ describe("POST /api/app/tickets/:number/reject", () => {
 });
 
 describe("POST /api/app/tickets/:number/change-type", () => {
+    test("ticket AC72: service to procurement keeps the status new; the history row holds both keys (BR39)", async () => {
+        const ticket = await insertTicket(rina, category, { type: "service" });
+
+        const res = await call("POST", `/${ticket.number}/change-type`, tokens.admin, { type: "procurement", category_id: category.id, version: 1 });
+
+        expect(res.status).toBe(200);
+        expect(await dataOf(res)).toMatchObject({ status: "new", type: "procurement", version: 2 });
+        const row = (await history(ticket.number)).at(-1);
+        expect(row).toMatchObject({ type: "reclassified", before: { type: "service" }, after: { type: "procurement" } });
+    });
+
     test("AC44: 200, the type and the category change, one UPDATE activity row", async () => {
         const other = await prisma.category.findFirstOrThrow({ where: { is_active: true, id: { not: category.id } }, orderBy: { sort_order: "asc" } });
         const ticket = await insertTicket(rina, category);
