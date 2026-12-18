@@ -162,3 +162,4 @@ Notes:
 | ci | PR #193 | GitHub Actions | `c25570b` | `sop-gate` | `ci-ok` failure: `backend-migration` (Postgres 16 answered 23503 where the test expected 23001) | run 50348873525; lesson L214 |
 | fix | ci | claude:sonnet (BE) | `c25570b` → `e2dc6df` | `cli`, `/tmp/multi/be-fix-ci.spec` | succeeded | accept both RESTRICT codes, constraint name still asserted; `test:migration` 206 pass; typecheck 0 |
 | review-CODE ci delta | r1 | codex:gpt-6.2-astra (medium) | `e2dc6df` | `codex exec -s read-only` | APPROVED, 0 open | `docs/reviews/2026-12-18-ticket-multi-assignee-code-ci-delta-r1.md` |
+| review-CODE lessons delta | r1 | codex:gpt-6.2-astra (medium) | `b6a339c` | `codex exec -s read-only` | APPROVED, 0 high/medium; 2 low accepted | `docs/reviews/2026-12-18-ticket-multi-assignee-code-lessons-delta-r1.md` |
