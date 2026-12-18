@@ -12,7 +12,8 @@ import { startSession } from "../../modules/auth/auth.service.js";
 import {
     NOW, cleanupCalendar, createPerson, freeHolidayYear, insertAssignedTickets, insertCalendarTicket, seedCategory, wib, type TestPerson,
 } from "./it-calendar.fixture.js";
-import { presetKeys } from "../ticket/ticket.fixture.js";
+import { addHelpers, presetKeys } from "../ticket/ticket.fixture.js";
+import { Client as PgClient } from "pg";
 
 // Fixture prefix `cal-`: cleanup deletes only these rows (persons, tickets, holidays by name).
 const PREFIX = "cal-";
@@ -59,6 +60,86 @@ beforeEach(async () => {
 afterEach(async () => {
     await prisma.ssoSession.deleteMany({ where: { sub: { startsWith: PREFIX } } });
     await cleanupCalendar(PREFIX);
+});
+
+describe("listEntries: helpers (AC103, AB21, BR46)", () => {
+    const teamTicket = async (title: string, helpers: TestPerson[]) => {
+        const ticket = await insertCalendarTicket(rina, category, {
+            title, status: "in_progress", assignee: s1, priority: "high",
+            started_at: wib("2027-01-05T08:00:00"), assigned_at: wib("2027-01-04T09:00:00"), target_at: wib("2027-01-08T17:00:00"),
+        });
+        await addHelpers(ticket, ...helpers);
+        return ticket;
+    };
+
+    test("AC103: one entry per ticket; it lists the helpers sorted by name and keeps the PIC as the owner of the bar", async () => {
+        await teamTicket("TKT-H1", [s2, a1]);
+        await teamTicket("TKT-H2", []);
+
+        const result = await listEntries(a1.sub, KEYS.it_admin, query(), NOW);
+
+        expect(ResponseCalendarEntriesSchema.safeParse(result).success).toBe(true);
+        const byTitle = new Map(result.entries.map((entry) => [entry.title, entry]));
+        expect(result.entries).toHaveLength(2);
+        expect(byTitle.get("TKT-H1")?.assignee).toEqual({ id: s1.person.id, name: "Rani Pratama" });
+        expect(byTitle.get("TKT-H1")?.helpers).toEqual([{ id: a1.person.id, name: "Admin Satu" }, { id: s2.person.id, name: "Budi Santoso" }]);
+        expect(byTitle.get("TKT-H2")?.helpers).toEqual([]);
+    });
+
+    test("AC103: the staff filter returns the ticket for a helper and for the PIC, and not for another person", async () => {
+        await teamTicket("TKT-H1", [s2]);
+
+        const asHelper = await listEntries(rina.sub, KEYS.requester, query({ staff_id: s2.person.id }), NOW);
+        const asPic = await listEntries(rina.sub, KEYS.requester, query({ staff_id: s1.person.id }), NOW);
+        const other = await listEntries(rina.sub, KEYS.requester, query({ staff_id: a1.person.id }), NOW);
+
+        expect(titles(asHelper)).toEqual(["TKT-H1"]);
+        expect(titles(asPic)).toEqual(["TKT-H1"]);
+        expect(other.entries).toEqual([]);
+        expect(asHelper.entries[0]?.assignee.id).toBe(s1.person.id);
+    });
+
+    test("AC103: a ticket with two helpers matching no filter twice: the staff filter of the PIC gives one entry", async () => {
+        await teamTicket("TKT-H1", [s2, a1]);
+
+        const result = await listEntries(rina.sub, KEYS.requester, query({ staff_id: s1.person.id }), NOW);
+
+        expect(result.entries).toHaveLength(1);
+    });
+
+    test("AB21: can_open follows the team: a helper with the read-assigned key opens the ticket; another IT Staff and a Requester of another person do not", async () => {
+        await teamTicket("TKT-H1", [s2]);
+        const outsider = await createPerson(PREFIX, "outsider", { name: "Outsider", departmentSlug: null, keys: { it_staff: true } });
+
+        const asHelper = await listEntries(s2.sub, KEYS.it_staff, query(), NOW);
+        const asOutsider = await listEntries(outsider.sub, KEYS.it_staff, query(), NOW);
+        const asDani = await listEntries(dani.sub, KEYS.requester, query(), NOW);
+
+        expect(asHelper.entries[0]).toMatchObject({ can_open: true });
+        expect(asOutsider.entries[0]).toMatchObject({ can_open: false });
+        expect(asDani.entries[0]).toMatchObject({ can_open: false, detail: null });
+        expect(asDani.entries[0]?.helpers).toEqual([{ id: s2.person.id, name: "Budi Santoso" }]);
+    });
+
+    test("D09: the helpers of every entry come from one batched read, not one per entry", async () => {
+        for (let index = 1; index <= 6; index += 1) await teamTicket(`TKT-H${index}`, [s2]);
+        const statements: string[] = [];
+        const original = PgClient.prototype.query;
+        const spy = spyOn(PgClient.prototype, "query").mockImplementation(function (this: PgClient, ...args: unknown[]) {
+            const first = args[0];
+            statements.push(typeof first === "string" ? first : String((first as { text?: string }).text));
+            return (original as (...a: unknown[]) => unknown).apply(this, args);
+        } as never);
+
+        try {
+            const result = await listEntries(a1.sub, KEYS.it_admin, query(), NOW);
+
+            expect(result.entries).toHaveLength(6);
+            expect(statements.filter((sql) => /FROM ticket_helpers h JOIN persons/.test(sql))).toHaveLength(1);
+        } finally {
+            spy.mockRestore();
+        }
+    });
 });
 
 describe("listEntries: labels, bars, and the window (BR3 to BR8)", () => {
