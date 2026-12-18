@@ -16,7 +16,7 @@ import {
 import { loadHolidayDates } from "../internal/holiday-window.shared.js";
 import { REPLY_SELECT, applyReplayRule, findReplyByKey, stateOfRow, toReplyItem } from "../internal/reply-record.shared.js";
 import { notifyTicketEvent } from "../notification/notification.service.js";
-import { TX_OPTIONS, assertTicketNumber, requirePerson, scopeSql, scopeWhere, staleVersion, ticketNotFound } from "../ticket.service.js";
+import { TX_OPTIONS, assertTicketNumber, lockScopeSql, requirePerson, requireScopeAfterLock, scopeWhere, staleVersion, ticketNotFound } from "../ticket.service.js";
 import { canAct, grantsOf, replyRequestHash, replySenderRole, transition, type SessionActor, type TicketState } from "../ticket.utils.js";
 import type {
     QueryTicketReplyDTO, RequestTicketAttachmentDeleteDTO, RequestTicketReplyDeleteDTO, RequestTicketReplyDTO,
@@ -60,7 +60,7 @@ const waitOf = (waitingSince: Date, now: Date): number => Math.max(0, now.getTim
  */
 async function lockForReply(tx: Prisma.TransactionClient, number: number, personId: string, session: SessionActor) {
     assertTicketNumber(number);
-    const scope = scopeSql(session, "reply", personId);
+    const scope = lockScopeSql(session, "reply", personId);
     const [locked] = await tx.$queryRaw<{
         version: number; status: TicketState["status"]; assignee_id: string | null; requester_id: string;
         target_at: Date | null; waiting_since: Date | null; first_responded_at: Date | null; wait_priority_dropped: boolean;
@@ -68,7 +68,9 @@ async function lockForReply(tx: Prisma.TransactionClient, number: number, person
         SELECT version, status::text AS status, assignee_id, requester_id, target_at, waiting_since, first_responded_at, wait_priority_dropped
         FROM tickets WHERE number = ${number} ${scope} FOR UPDATE`;
     if (!locked) throw ticketNotFound();
-    return locked;
+    // ADR 0025 decision 3: the helpers are read after the lock, so a helper removed while this call waited is refused (AB25).
+    const helper_ids = await requireScopeAfterLock(tx, session, "reply", personId, { number, ...locked });
+    return { ...locked, helper_ids };
 }
 
 const replyNotFound = () => new NotFoundError("Balasan tidak ditemukan", "REPLY_NOT_FOUND");
@@ -169,13 +171,14 @@ export async function issueAttachmentLink(
 ): Promise<ResponseTicketAttachmentLinkDTO> {
     const person = await requirePerson(sub);
     const ttlSec = env.S3_PRESIGNED_TTL_SEC;
-    // The read scope of the keys (rbac BR4): the same rule as `readerScope`, as a tagged fragment for the locked read.
-    const scope = scopeSql(session, "read", person.id);
+    // The read scope of the keys (rbac BR4). A family with `team` locks by number alone and checks the helpers after the lock (AB25).
+    const scope = lockScopeSql(session, "read", person.id);
     assertTicketNumber(number, attachmentNotFound);
     const file = await prisma.$transaction(async (tx) => {
-        const locked = await tx.$queryRaw<{ number: number }[]>`
-            SELECT number FROM tickets WHERE number = ${number} ${scope} FOR SHARE`;
-        if (locked.length === 0) throw attachmentNotFound();
+        const [locked] = await tx.$queryRaw<{ number: number; requester_id: string; assignee_id: string | null }[]>`
+            SELECT number, requester_id, assignee_id FROM tickets WHERE number = ${number} ${scope} FOR SHARE`;
+        if (!locked) throw attachmentNotFound();
+        await requireScopeAfterLock(tx, session, "read", person.id, locked, attachmentNotFound);
         const found = await tx.ticketAttachment.findFirst({
             where: { id: attachmentId, ticket_number: number, deleted_at: null },
             select: { id: true, kind: true, original_name: true, object_key: true },
@@ -218,10 +221,11 @@ export async function listReplies(
     const person = await requirePerson(sub);
     assertTicketNumber(number);
     const ticket = await prisma.ticket.findFirst({
-        where: { number, ...scopeWhere(session, "read", person.id) }, select: { status: true, assignee_id: true, requester_id: true },
+        where: { number, ...scopeWhere(session, "read", person.id) },
+        select: { status: true, assignee_id: true, requester_id: true, helpers: { select: { person_id: true } } },
     });
     if (!ticket) throw ticketNotFound();
-    const grants = grantsOf(session.keys, person.id, { ...ticket, helper_ids: [] });
+    const grants = grantsOf(session.keys, person.id, { ...ticket, helper_ids: ticket.helpers.map((helper) => helper.person_id) });
     const { skip, take } = GetPagination(query.page, query.take);
     const [rows, total] = await Promise.all([
         prisma.ticketReply.findMany({ where: { ticket_number: number }, select: REPLY_SELECT, orderBy: { version: "asc" }, skip, take }),
@@ -253,17 +257,21 @@ export async function postReply(
     const version = Number(body.version);
     const key = body.idempotency_key.toLowerCase();
     const hash = replyRequestHash(number, text, fileHashParts(files));
-    const grantsFor = (row: { requester_id: string; assignee_id: string | null }) => grantsOf(session.keys, person.id, { ...row, helper_ids: [] });
+    const grantsFor = (row: { requester_id: string; assignee_id: string | null }, helperIds: readonly string[]) =>
+        grantsOf(session.keys, person.id, { ...row, helper_ids: helperIds });
 
     // Fast path: no write and no lock. The transaction below decides. The scope is the union of the reply keys (rbac BR4):
     // a ticket outside it answers 404 (BR5), also when the person can read it.
     assertTicketNumber(number);
     const ticket = await prisma.ticket.findFirst({
         where: { number, ...scopeWhere(session, "reply", person.id) },
-        select: { version: true, status: true, assignee_id: true, requester_id: true, target_at: true, waiting_since: true },
+        select: {
+            version: true, status: true, assignee_id: true, requester_id: true, target_at: true, waiting_since: true,
+            helpers: { select: { person_id: true } },
+        },
     });
     if (!ticket) throw ticketNotFound();
-    const fastGrants = grantsFor(ticket);
+    const fastGrants = grantsFor(ticket, ticket.helpers.map((helper) => helper.person_id));
     if (!canAct("reply", fastGrants)) throw new ForbiddenError("Tidak dapat membalas tiket ini");
     const early = applyReplayRule(await findReplyByKey(prisma, person.id, key), hash, number, person.id, stateOfRow(ticket), fastGrants);
     if (early) return early.replay;
@@ -285,7 +293,7 @@ export async function postReply(
         outcome = await prisma.$transaction(async (tx) => {
             const locked = await lockForReply(tx, number, person.id, session);
             const state = stateOfRow(locked);
-            const grants = grantsFor(locked);
+            const grants = grantsFor(locked, locked.helper_ids);
             if (!canAct("reply", grants)) throw new ForbiddenError("Tidak dapat membalas tiket ini");
             const inLock = applyReplayRule(await findReplyByKey(tx, person.id, key), hash, number, person.id, state, grants);
             if (inLock) return inLock.replay;
@@ -361,10 +369,14 @@ export async function postReply(
         // catch runs outside it: read the winner and apply the same replay rule (E03).
         if (!isPrismaUniqueErrorOn(error, "idempotency_key")) throw error;
         const current = await prisma.ticket.findFirst({
-            where: { number, ...scopeWhere(session, "reply", person.id) }, select: { status: true, assignee_id: true, requester_id: true },
+            where: { number, ...scopeWhere(session, "reply", person.id) },
+            select: { status: true, assignee_id: true, requester_id: true, helpers: { select: { person_id: true } } },
         });
         if (!current) throw ticketNotFound();
-        const late = applyReplayRule(await findReplyByKey(prisma, person.id, key), hash, number, person.id, stateOfRow(current), grantsFor(current));
+        const late = applyReplayRule(
+            await findReplyByKey(prisma, person.id, key), hash, number, person.id, stateOfRow(current),
+            grantsFor(current, current.helpers.map((helper) => helper.person_id)),
+        );
         if (!late) throw error;
         return late.replay;
     }

@@ -298,6 +298,21 @@ const QUEUE_SELECT = {
     department: { select: { slug: true, display_name: true } },
 } satisfies Prisma.TicketSelect;
 
+/**
+ * The helpers of a page of tickets, by ticket number, in one statement that joins `persons` (D09, L132: the numbers go in as one array
+ * parameter). Prisma would add a second query for the names. The lists are not sorted here: the caller sorts by name.
+ */
+async function helpersOfTickets(numbers: readonly number[]): Promise<Map<number, { id: string; name: string }[]>> {
+    const byTicket = new Map<number, { id: string; name: string }[]>();
+    if (numbers.length === 0) return byTicket;
+    const rows = await prisma.$queryRaw<{ ticket_number: number; id: string; name: string }[]>`
+        SELECT h.ticket_number, p.id, p.name
+        FROM ticket_helpers h JOIN persons p ON p.id = h.person_id
+        WHERE h.ticket_number = ANY(${[...numbers]}::int[])`;
+    for (const row of rows) byTicket.set(row.ticket_number, [...(byTicket.get(row.ticket_number) ?? []), { id: row.id, name: row.name }]);
+    return byTicket;
+}
+
 /** What a read needs beyond the session: one clock value for the page (BR23). */
 export type ReadContext = { now?: Date };
 
@@ -320,12 +335,16 @@ export async function listAssignmentQueue(
         ...(unassigned
             ? { assignee_id: null, status: query.status ?? "new" }
             : {
-                  assignee_id: query.assignee_id ?? { not: null },
+                  assignee_id: { not: null },
                   ...(query.status ? { status: query.status } : {}),
                   ...(query.priority ? { priority: query.priority } : {}),
               }),
         ...(query.type ? { type: query.type } : {}),
         ...searchFilter(query.search),
+        // AC106: the staff filter matches the PIC or a helper. It sits in `AND`, because `searchFilter` owns the top-level `OR`.
+        ...(!unassigned && query.assignee_id !== undefined
+            ? { AND: [{ OR: [{ assignee_id: query.assignee_id }, { helpers: { some: { person_id: query.assignee_id } } }] }] }
+            : {}),
     };
     const { skip, take } = GetPagination(query.page, query.take);
     const [rows, total] = await Promise.all([
@@ -338,6 +357,8 @@ export async function listAssignmentQueue(
         }),
         prisma.ticket.count({ where }),
     ]);
+    // The helpers of the page, in one batched read (D09, AC106).
+    const helpersOfRow = await helpersOfTickets(rows.map((row) => row.number));
     const items = rows.map((row) => ({
         number: row.number,
         title: row.title,
@@ -351,13 +372,16 @@ export async function listAssignmentQueue(
         no_response_close_at: row.no_response_close_at,
         ...closeOpenFlags(row, now),
         assignee: row.assignee,
-        helpers: [],
+        helpers: [...(helpersOfRow.get(row.number) ?? [])].sort(byNameThenId),
         requester: row.requester,
         department: row.department,
         version: row.version,
         allowed_actions: allowedActions(
             { status: row.status, assigned: row.assignee !== null },
-            grantsOf(session.keys, person.id, { requester_id: row.requester_id, assignee_id: row.assignee?.id ?? null, helper_ids: [] }),
+            grantsOf(session.keys, person.id, {
+                requester_id: row.requester_id, assignee_id: row.assignee?.id ?? null,
+                helper_ids: (helpersOfRow.get(row.number) ?? []).map((helper) => helper.id),
+            }),
         ),
         created_at: row.created_at,
         updated_at: row.updated_at,
@@ -376,19 +400,62 @@ export type ScopeFamily = "read" | "reply" | "close";
 export function scopeWhere(session: SessionActor, family: ScopeFamily, personId: string): Prisma.TicketWhereInput {
     const scope = ticketScope(session.keys)[family];
     if (scope.all) return {};
-    // `team` is the PIC or a helper (ADR 0025). Until the helper rows are read (T9), it matches the PIC only.
-    return { OR: [...(scope.own ? [{ requester_id: personId }] : []), ...(scope.assigned || scope.team ? [{ assignee_id: personId }] : [])] };
+    // `team` is the PIC or a helper (ADR 0025 decision 3): the helper test is a relation filter. This read takes no row lock.
+    return {
+        OR: [
+            ...(scope.own ? [{ requester_id: personId }] : []),
+            ...(scope.assigned ? [{ assignee_id: personId }] : []),
+            ...(scope.team ? [{ assignee_id: personId }, { helpers: { some: { person_id: personId } } }] : []),
+        ],
+    };
 }
 
-/** The same scope as a tagged SQL fragment for a locked read. It starts with `AND`, so it follows a `WHERE number = ...` condition. */
+/**
+ * The same scope as a tagged SQL fragment for a locked read. It starts with `AND`, so it follows a `WHERE number = ...` condition.
+ * It covers `own`, `assigned` (the PIC), and `all`. It never names helpers: use `lockScopeSql` for a family that holds `team`.
+ */
 export function scopeSql(session: SessionActor, family: ScopeFamily, personId: string): Prisma.Sql {
     const scope = ticketScope(session.keys)[family];
     if (scope.all) return Prisma.empty;
     const parts = [
         ...(scope.own ? [Prisma.sql`requester_id = ${personId}`] : []),
-        ...(scope.assigned || scope.team ? [Prisma.sql`assignee_id = ${personId}`] : []),
+        ...(scope.assigned ? [Prisma.sql`assignee_id = ${personId}`] : []),
     ];
     return parts.length === 0 ? Prisma.sql`AND FALSE` : Prisma.sql`AND (${Prisma.join(parts, " OR ")})`;
+}
+
+/**
+ * The row condition of a locking read of the read or reply family (flow.md → Lock, then read helpers). The helper test never goes into
+ * the locking statement: a family that holds `team` locks by number alone, and `requireScopeAfterLock` decides after the helper read.
+ * A family without `team` keeps its own condition, so a Requester never locks the ticket of another person.
+ */
+export function lockScopeSql(session: SessionActor, family: ScopeFamily, personId: string): Prisma.Sql {
+    const scope = ticketScope(session.keys)[family];
+    return scope.all || scope.team ? Prisma.empty : scopeSql(session, family, personId);
+}
+
+/** The helper ids of a ticket, read in a query of its own. Call it after the lock of the ticket row (flow.md → Lock, then read helpers). */
+export async function readHelperIds(tx: Pick<Prisma.TransactionClient, "ticketHelper">, number: number): Promise<string[]> {
+    return (await tx.ticketHelper.findMany({ where: { ticket_number: number }, select: { person_id: true } })).map((row) => row.person_id);
+}
+
+/**
+ * The scope check after the ticket lock (ADR 0025 decision 3, AB25). It reads the helper rows when the family holds `team`, so a helper
+ * removed while this call waited for the lock is refused. It throws `notFound` when the family does not cover the ticket, and returns the
+ * helper ids for the grants of the caller. The ticket row is the locked one: the caller read `requester_id` and `assignee_id` after the lock.
+ */
+export async function requireScopeAfterLock(
+    tx: Pick<Prisma.TransactionClient, "ticketHelper">,
+    session: SessionActor,
+    family: ScopeFamily,
+    personId: string,
+    ticket: { number: number; requester_id: string; assignee_id: string | null },
+    notFound: () => Error = ticketNotFound,
+): Promise<string[]> {
+    const scope = ticketScope(session.keys)[family];
+    const helperIds = scope.team ? await readHelperIds(tx, ticket.number) : [];
+    if (!scopeCovers(scope, personId, { requester_id: ticket.requester_id, assignee_id: ticket.assignee_id, helper_ids: helperIds })) throw notFound();
+    return helperIds;
 }
 
 /** The read scope as a filter (S6 BR2 to BR4). */
@@ -412,7 +479,9 @@ export async function getTicket(
     assertTicketNumber(number);
     const row = await prisma.ticket.findUnique({ where: { number }, select: DETAIL_SELECT });
     // One scope function decides (rbac flow.md → Data scope): a missing number and a ticket out of scope give the same 404.
-    if (!row || !canRead(session, person.id, { requester_id: row.requester.id, assignee_id: row.assignee?.id ?? null, helper_ids: [] })) {
+    if (!row || !canRead(session, person.id, {
+        requester_id: row.requester.id, assignee_id: row.assignee?.id ?? null, helper_ids: row.helpers.map((helper) => helper.person.id),
+    })) {
         throw ticketNotFound();
     }
     return toTicketDetail(row, viewerGrants(row, session, person.id), person.id, context.now);
@@ -486,17 +555,33 @@ const asRecord = (value: Prisma.JsonValue | null): Record<string, unknown> | nul
 const isRecord = (value: unknown): value is Record<string, unknown> =>
     typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** The id of the `assignee` reference inside a before or after object, or `null`. */
-const assigneeIdOf = (values: Record<string, unknown> | null): string | null => {
-    const reference = values?.["assignee"];
-    return isRecord(reference) && typeof reference["id"] === "string" ? reference["id"] : null;
-};
+/** The id of a `{ id, name }` reference, or `null`. */
+const referenceIdOf = (reference: unknown): string | null => (isRecord(reference) && typeof reference["id"] === "string" ? reference["id"] : null);
 
-/** Put the current name into the `assignee` reference. The stored name stays when the person no longer exists (S1 A6, BR16). */
-function withCurrentAssigneeName(values: Record<string, unknown> | null, names: ReadonlyMap<string, string>): Record<string, unknown> | null {
-    const id = assigneeIdOf(values);
-    const current = id === null ? undefined : names.get(id);
-    return values !== null && id !== null && current !== undefined ? { ...values, assignee: { id, name: current } } : values;
+/** The person ids that a before or after object names: the `assignee` reference and each entry of `helpers` (ADR 0025 decision 6). */
+function personIdsOf(values: Record<string, unknown> | null): string[] {
+    const helpers = values?.["helpers"];
+    const ids = [referenceIdOf(values?.["assignee"]), ...(Array.isArray(helpers) ? helpers.map(referenceIdOf) : [])];
+    return ids.filter((id): id is string => id !== null);
+}
+
+/**
+ * Put the current name into the `assignee` reference and into each `helpers` entry, in the stored order. The stored name stays
+ * when the person row is not in `names` (S1 A6, BR16).
+ */
+function withCurrentNames(values: Record<string, unknown> | null, names: ReadonlyMap<string, string>): Record<string, unknown> | null {
+    if (values === null) return values;
+    const renamed = (reference: unknown): unknown => {
+        const id = referenceIdOf(reference);
+        const current = id === null ? undefined : names.get(id);
+        return id !== null && current !== undefined ? { id, name: current } : reference;
+    };
+    const helpers = values["helpers"];
+    return {
+        ...values,
+        ...(values["assignee"] !== undefined ? { assignee: renamed(values["assignee"]) } : {}),
+        ...(Array.isArray(helpers) ? { helpers: helpers.map(renamed) } : {}),
+    };
 }
 
 /**
@@ -511,8 +596,14 @@ export async function listTicketChanges(
 ): Promise<ResponseTicketChangeListDTO> {
     const person = await requirePerson(sub);
     assertTicketNumber(number);
-    const own = await prisma.ticket.findUnique({ where: { number }, select: { requester_id: true, assignee_id: true } });
-    if (!own || !canRead(session, person.id, { ...own, helper_ids: [] })) throw ticketNotFound();
+    // Lock by number (a short `FOR SHARE`), then read the helpers in a second query: a helper removed while this call waits is refused
+    // (flow.md → Lock, then read helpers). The page reads below need no lock.
+    await prisma.$transaction(async (tx) => {
+        const [locked] = await tx.$queryRaw<{ requester_id: string; assignee_id: string | null }[]>`
+            SELECT requester_id, assignee_id FROM tickets WHERE number = ${number} ${lockScopeSql(session, "read", person.id)} FOR SHARE`;
+        if (!locked) throw ticketNotFound();
+        await requireScopeAfterLock(tx, session, "read", person.id, { number, ...locked });
+    }, TX_OPTIONS);
     const { skip, take } = GetPagination(query.page, query.take);
     const [rows, total] = await Promise.all([
         prisma.ticketChange.findMany({
@@ -525,17 +616,18 @@ export async function listTicketChanges(
         prisma.ticketChange.count({ where: { ticket_number: number } }),
     ]);
     const parsed = rows.map((row) => ({ row, before: asRecord(row.before), after: asRecord(row.after) ?? {} }));
-    const assigneeIds = [...new Set(parsed.flatMap(({ before, after }) => [assigneeIdOf(before), assigneeIdOf(after)]).filter((id): id is string => id !== null))];
-    const people = assigneeIds.length === 0
+    // Every PIC and helper of the page, in one read (D09).
+    const personIds = [...new Set(parsed.flatMap(({ before, after }) => [...personIdsOf(before), ...personIdsOf(after)]))];
+    const people = personIds.length === 0
         ? []
-        : await prisma.person.findMany({ where: { id: { in: assigneeIds } }, select: { id: true, name: true } });
+        : await prisma.person.findMany({ where: { id: { in: personIds } }, select: { id: true, name: true } });
     const names = new Map(people.map((item) => [item.id, item.name]));
     const items = parsed.map(({ row, before, after }) => ({
         type: row.type,
         version: row.version,
         actor: row.actor,
-        before: withCurrentAssigneeName(before, names),
-        after: withCurrentAssigneeName(after, names) ?? {},
+        before: withCurrentNames(before, names),
+        after: withCurrentNames(after, names) ?? {},
         created_at: row.created_at,
     }));
     return { items, total, page: query.page, take, query };

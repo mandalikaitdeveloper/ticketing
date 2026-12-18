@@ -6,7 +6,7 @@ import type { SessionActor } from "../../../modules/application/ticket/ticket.ut
 import { ResponseTicketChangeListSchema } from "../../../modules/application/ticket/ticket.schema.js";
 import { listTicketChanges } from "../../../modules/application/ticket/ticket.service.js";
 import {
-    ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, cleanupTickets, createPerson, insertAttachment, insertReply, insertTicket, seedCategory, type TestPerson,
+    ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, addHelpers, cleanupTickets, createPerson, insertAttachment, insertReply, insertTicket, seedCategory, type TestPerson,
 } from "../ticket.fixture.js";
 
 // T15: the thread read (AC12 to AC14, AC40, AC42, AC46, AC63). Prefix `trr-`.
@@ -29,6 +29,39 @@ beforeEach(async () => {
 });
 afterEach(async () => {
     await cleanupTickets(PREFIX);
+});
+
+describe("listReplies: helpers (AC96, AB23)", () => {
+    test("AC96: a helper reads the thread and the history of the ticket; another IT Staff gets 404 on both", async () => {
+        const pic = await createPerson(PREFIX, "pic", { name: "Pic", keys: { it_staff: true } });
+        const helper = await createPerson(PREFIX, "helper", { name: "Helper", keys: { it_staff: true } });
+        const outsider = await createPerson(PREFIX, "outsider", { name: "Outsider", keys: { it_staff: true } });
+        const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: pic.person.id, version: 3 });
+        await addHelpers(ticket, helper);
+        await insertReply(ticket, rina, { body: "Satu", version: 2 });
+
+        const thread = await listReplies(helper.sub, ticket.number, query(), STAFF_SESSION);
+        const history = await listTicketChanges(helper.sub, ticket.number, { page: 1, take: 20 }, STAFF_SESSION);
+
+        expect(ResponseTicketReplyListSchema.safeParse(thread).success).toBe(true);
+        expect(thread.items.map((item) => item.body)).toEqual(["Satu"]);
+        expect(ResponseTicketChangeListSchema.safeParse(history).success).toBe(true);
+        await expect(listReplies(outsider.sub, ticket.number, query(), STAFF_SESSION)).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+        await expect(listTicketChanges(outsider.sub, ticket.number, { page: 1, take: 20 }, STAFF_SESSION)).rejects.toMatchObject({ statusCode: 404 });
+    });
+
+    test("AC96: a helper loses the thread when removed, and a Requester who is not on the ticket never gets it", async () => {
+        const pic = await createPerson(PREFIX, "pic", { name: "Pic", keys: { it_staff: true } });
+        const helper = await createPerson(PREFIX, "helper", { name: "Helper", keys: { it_staff: true } });
+        const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: pic.person.id, version: 3 });
+        await addHelpers(ticket, helper);
+        await listReplies(helper.sub, ticket.number, query(), STAFF_SESSION);
+
+        await prisma.ticketHelper.deleteMany({ where: { ticket_number: ticket.number } });
+
+        await expect(listReplies(helper.sub, ticket.number, query(), STAFF_SESSION)).rejects.toMatchObject({ statusCode: 404 });
+        await expect(listReplies(dani.sub, ticket.number, query(), REQUESTER_SESSION)).rejects.toMatchObject({ statusCode: 404 });
+    });
 });
 
 describe("listReplies", () => {

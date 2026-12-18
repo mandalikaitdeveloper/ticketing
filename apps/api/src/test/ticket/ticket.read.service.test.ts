@@ -10,7 +10,7 @@ import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
 import { startSession } from "../../modules/auth/auth.service.js";
 import { startTicket } from "../../modules/application/ticket/work/work.service.js";
 import {
-    ADMIN_SESSION, cleanupTickets, createCategory, createPerson, insertAttachment, insertChange, insertReply, insertTicket, presetKeys,
+    ADMIN_SESSION, addHelpers, cleanupTickets, createCategory, createPerson, insertAttachment, insertChange, insertReply, insertTicket, presetKeys,
     REQUESTER_SESSION, seedCategory, sessionOf, STAFF_SESSION, type TestPerson,
 } from "./ticket.fixture.js";
 
@@ -38,6 +38,107 @@ afterEach(async () => {
     await cleanupTickets(PREFIX);
     await prisma.notification.deleteMany({ where: { ticket_number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
     await prisma.ticket.deleteMany({ where: { number: { gte: BASE_NUMBER, lt: BASE_NUMBER + 10_000 } } });
+});
+
+describe("getTicket and listTicketChanges: helpers (AC95, AC96, AC102, AC105, AB23)", () => {
+    const TARGET = new Date("2027-01-13T08:00:00.000Z");
+    const staffOf = (label: string, name: string) => createPerson(PREFIX, label, { name, keys: { it_staff: true } });
+    /** A ticket in progress with a PIC and the given helpers. */
+    async function teamTicket(helpers: TestPerson[]) {
+        const pic = await staffOf("pic", "Pic");
+        const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: pic.person.id, target_at: TARGET, version: 3 });
+        await addHelpers(ticket, ...helpers);
+        return { ticket, pic };
+    }
+
+    test("AC95 and AC96: a helper reads the detail with viewer_relation helper, the reply action, and no work action or remove", async () => {
+        const helper = await staffOf("helper", "Helper");
+        const { ticket } = await teamTicket([helper]);
+
+        const detail = await getTicket(helper.sub, ticket.number, STAFF_SESSION);
+
+        expect(ResponseTicketSchema.safeParse(detail).success).toBe(true);
+        expect(detail.viewer_relation).toBe("helper");
+        expect(detail.allowed_actions).toEqual(["reply"]);
+        expect(detail.helpers).toEqual([{ id: helper.person.id, name: "Helper" }]);
+    });
+
+    test("AC95: viewer_relation is requester, pic, helper, or none by the person of the session", async () => {
+        const helper = await staffOf("helper", "Helper");
+        const { ticket, pic } = await teamTicket([helper]);
+
+        expect((await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).viewer_relation).toBe("requester");
+        expect((await getTicket(pic.sub, ticket.number, STAFF_SESSION)).viewer_relation).toBe("pic");
+        expect((await getTicket(helper.sub, ticket.number, STAFF_SESSION)).viewer_relation).toBe("helper");
+        const admin = await createPerson(PREFIX, "admin", { name: "Admin", keys: { it_admin: true } });
+        expect((await getTicket(admin.sub, ticket.number, ADMIN_SESSION)).viewer_relation).toBe("none");
+    });
+
+    test("AB23: another IT Staff who is neither the PIC nor a helper gets 404 on the detail and on the history", async () => {
+        const helper = await staffOf("helper", "Helper");
+        const other = await staffOf("other", "Other");
+        const { ticket } = await teamTicket([helper]);
+
+        await expect(getTicket(other.sub, ticket.number, STAFF_SESSION)).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+        await expect(listTicketChanges(other.sub, ticket.number, changeQuery(), STAFF_SESSION)).rejects.toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+    });
+
+    test("AC95: a helper without the read-assigned key gets 404", async () => {
+        const helper = await createPerson(PREFIX, "nokey", { name: "No Key", keys: { requester: true } });
+        const { ticket } = await teamTicket([]);
+        await addHelpers(ticket, helper);
+
+        await expect(getTicket(helper.sub, ticket.number, REQUESTER_SESSION)).rejects.toMatchObject({ statusCode: 404 });
+    });
+
+    test("AC102: the Requester detail lists the helpers sorted by name", async () => {
+        const bima = await staffOf("bima", "Bima");
+        const adi = await staffOf("adi", "Adi");
+        const { ticket } = await teamTicket([bima, adi]);
+
+        const detail = await getTicket(rina.sub, ticket.number, REQUESTER_SESSION);
+
+        expect(detail.helpers).toEqual([{ id: adi.person.id, name: "Adi" }, { id: bima.person.id, name: "Bima" }]);
+        expect(detail.allowed_actions).not.toContain("change_helpers");
+    });
+
+    test("AC96: a helper reads the history", async () => {
+        const helper = await staffOf("helper", "Helper");
+        const { ticket } = await teamTicket([helper]);
+
+        const result = await listTicketChanges(helper.sub, ticket.number, changeQuery(), STAFF_SESSION);
+
+        expect(ResponseTicketChangeListSchema.safeParse(result).success).toBe(true);
+        expect(result.items.map((item) => item.type)).toEqual(["created"]);
+    });
+
+    test("AC105: the history shows the current names of the helpers and the PIC in before and after, from one batched read", async () => {
+        const adi = await staffOf("adi", "Adi");
+        const bima = await staffOf("bima", "Bima");
+        const { ticket, pic } = await teamTicket([adi]);
+        await insertChange(ticket.number, adi, "reprioritized", 2,
+            { helpers: [{ id: adi.person.id, name: "Adi Lama" }], assignee: { id: pic.person.id, name: "Pic Lama" } },
+            { helpers: [{ id: adi.person.id, name: "Adi Lama" }, { id: bima.person.id, name: "Bima Lama" }], assignee: { id: pic.person.id, name: "Pic Lama" } });
+        await prisma.person.update({ where: { id: bima.person.id }, data: { name: "Bima Baru" } });
+        await prisma.person.update({ where: { id: adi.person.id }, data: { name: "Adi Baru" } });
+
+        const result = await listTicketChanges(rina.sub, ticket.number, changeQuery(), REQUESTER_SESSION);
+
+        const row = result.items.find((item) => item.type === "reprioritized");
+        expect(row?.before).toMatchObject({ helpers: [{ id: adi.person.id, name: "Adi Baru" }], assignee: { name: "Pic" } });
+        expect(row?.after).toMatchObject({ helpers: [{ id: adi.person.id, name: "Adi Baru" }, { id: bima.person.id, name: "Bima Baru" }] });
+    });
+
+    test("AC105: a helper id that no person row holds keeps its stored name", async () => {
+        const adi = await staffOf("adi", "Adi");
+        const { ticket } = await teamTicket([adi]);
+        const gone = crypto.randomUUID();
+        await insertChange(ticket.number, adi, "reprioritized", 2, null, { helpers: [{ id: gone, name: "Nama Tersimpan" }] });
+
+        const result = await listTicketChanges(rina.sub, ticket.number, changeQuery(), REQUESTER_SESSION);
+
+        expect(result.items.find((item) => item.type === "reprioritized")?.after).toMatchObject({ helpers: [{ id: gone, name: "Nama Tersimpan" }] });
+    });
 });
 
 describe("getTicket: the planned start (BR29, BR34, BR35)", () => {
