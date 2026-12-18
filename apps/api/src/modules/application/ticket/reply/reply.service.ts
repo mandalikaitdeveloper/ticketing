@@ -49,7 +49,7 @@ export type ReplySession = SessionActor;
 
 /** The granted keys of a person on an own ticket (`lockOwnTicket` filtered by the requester). The delete routes use it for `removable`. */
 const ownGrants = (session: SessionActor, personId: string): ReadonlySet<string> =>
-    grantsOf(session.keys, personId, { requester_id: personId, assignee_id: null });
+    grantsOf(session.keys, personId, { requester_id: personId, assignee_id: null, helper_ids: [] });
 
 /** The exact time that the ticket waited for the Requester, never negative (a clock step back counts as no wait). */
 const waitOf = (waitingSince: Date, now: Date): number => Math.max(0, now.getTime() - waitingSince.getTime());
@@ -221,7 +221,7 @@ export async function listReplies(
         where: { number, ...scopeWhere(session, "read", person.id) }, select: { status: true, assignee_id: true, requester_id: true },
     });
     if (!ticket) throw ticketNotFound();
-    const grants = grantsOf(session.keys, person.id, ticket);
+    const grants = grantsOf(session.keys, person.id, { ...ticket, helper_ids: [] });
     const { skip, take } = GetPagination(query.page, query.take);
     const [rows, total] = await Promise.all([
         prisma.ticketReply.findMany({ where: { ticket_number: number }, select: REPLY_SELECT, orderBy: { version: "asc" }, skip, take }),
@@ -253,7 +253,7 @@ export async function postReply(
     const version = Number(body.version);
     const key = body.idempotency_key.toLowerCase();
     const hash = replyRequestHash(number, text, fileHashParts(files));
-    const grantsFor = (row: { requester_id: string; assignee_id: string | null }) => grantsOf(session.keys, person.id, row);
+    const grantsFor = (row: { requester_id: string; assignee_id: string | null }) => grantsOf(session.keys, person.id, { ...row, helper_ids: [] });
 
     // Fast path: no write and no lock. The transaction below decides. The scope is the union of the reply keys (rbac BR4):
     // a ticket outside it answers 404 (BR5), also when the person can read it.

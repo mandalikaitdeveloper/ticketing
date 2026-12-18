@@ -5,7 +5,7 @@ import { ResponseTicketSchema, type ParsedTicketRejectDTO } from "../../modules/
 import { cancelTicket, editTicket, getTicket, listTickets, rejectTicket as rejectTicketAs } from "../../modules/application/ticket/ticket.service.js";
 import type { SessionActor } from "../../modules/application/ticket/ticket.utils.js";
 import {
-    ADMIN_SESSION, cleanupTickets, createPerson, insertTicket, raceOnHeldLock, REQUESTER_SESSION, seedCategory, sessionOf, staffKeys, withFailingChangeInsert,
+    ADMIN_SESSION, addHelpers, cleanupTickets, createPerson, helperIdsOf, insertTicket, raceOnHeldLock, REQUESTER_SESSION, seedCategory, sessionOf, staffKeys, withFailingChangeInsert,
     type TestPerson,
 } from "./ticket.fixture.js";
 
@@ -63,6 +63,18 @@ describe("rejectTicket: the write", () => {
 
         expect(result).toMatchObject({ status: "rejected", version: 3, assignee: { id: staff.person.id }, priority: "medium" });
         expect(await stored(ticket.number)).toMatchObject({ assignee_id: staff.person.id, priority: "medium", target_at: target });
+    });
+
+    test("A15: a reject keeps the helper rows of the ticket and sends no helper notice", async () => {
+        const helper = await createPerson(PREFIX, "helper", { name: "Helper", keys: staffKeys });
+        const ticket = await insertTicket(rina, category, { assignee_id: staff.person.id, priority: "medium", target_at: new Date("2027-01-12T03:00:00.000Z"), version: 2 });
+        await addHelpers(ticket, helper);
+
+        const result = await rejectTicket(admin.sub, ticket.number, body({ version: 2 }));
+
+        expect(result).toMatchObject({ status: "rejected", helpers: [{ id: helper.person.id, name: "Helper" }] });
+        expect(await helperIdsOf(ticket.number)).toEqual([helper.person.id]);
+        expect(await prisma.notification.count({ where: { ticket_number: ticket.number, recipient_id: helper.person.id } })).toBe(0);
     });
 
     test("AC63: a reason with a script tag is stored as typed", async () => {

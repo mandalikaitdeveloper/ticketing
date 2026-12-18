@@ -102,7 +102,7 @@ export async function listWorklist(
             version: row.version,
             allowed_actions: allowedActions(
                 { status: row.status, assigned: true },
-                grantsOf(session.keys, person.id, { requester_id: row.requester_id, assignee_id: person.id }),
+                grantsOf(session.keys, person.id, { requester_id: row.requester_id, assignee_id: person.id, helper_ids: [] }),
             ),
             close_allowed_at: row.close_allowed_at,
             no_response_close_at: row.no_response_close_at,
@@ -192,7 +192,7 @@ export async function startTicket(
 
     return prisma.$transaction(async (tx) => {
         const current = await lockForWork(tx, number, actionScope("start", session, person.id).sql);
-        const grants = grantsOf(session.keys, person.id, { requester_id: current.requester_id, assignee_id: current.assignee_id });
+        const grants = grantsOf(session.keys, person.id, { requester_id: current.requester_id, assignee_id: current.assignee_id, helper_ids: [] });
         if (!canAct("start", grants)) throw notWorker();
         if (current.version !== body.version) throw staleVersion();
         const status = transition("start", stateOf(current), grants);
@@ -232,7 +232,7 @@ export async function closeTicket(
 
     return prisma.$transaction(async (tx) => {
         const current = await lockForWork(tx, number, actionScope("close", session, person.id).sql);
-        const grants = grantsOf(session.keys, person.id, { requester_id: current.requester_id, assignee_id: current.assignee_id });
+        const grants = grantsOf(session.keys, person.id, { requester_id: current.requester_id, assignee_id: current.assignee_id, helper_ids: [] });
         if (!canAct("close", grants)) throw notWorker();
         const role = closeRoleOf(grants);
         if (current.version !== body.version) throw staleVersion();
@@ -276,7 +276,7 @@ export async function closeWithoutResponse(
 
     return prisma.$transaction(async (tx) => {
         const current = await lockForWork(tx, number, actionScope("close_without_response", session, person.id).sql);
-        const grants = grantsOf(session.keys, person.id, { requester_id: current.requester_id, assignee_id: current.assignee_id });
+        const grants = grantsOf(session.keys, person.id, { requester_id: current.requester_id, assignee_id: current.assignee_id, helper_ids: [] });
         if (!canAct("close_without_response", grants)) throw notWorker();
         const role = closeRoleOf(grants);
         if (current.version !== body.version) throw staleVersion();
@@ -355,7 +355,8 @@ async function postTextAction(
     const key = body.idempotency_key.toLowerCase();
     const hash = replyRequestHash(number, text, fileHashParts(files), spec.kind);
     const scope = actionScope(spec.action, session, person.id);
-    const grantsFor = (row: { requester_id: string; assignee_id: string | null }) => grantsOf(session.keys, person.id, row);
+    // The work scope is the PIC (`actionScope`), so a helper never reaches this grant check.
+    const grantsFor = (row: { requester_id: string; assignee_id: string | null }) => grantsOf(session.keys, person.id, { ...row, helper_ids: [] });
 
     /** A replay answers with the ticket as it is now. `null` means the request is new. A conflict throws 409. */
     const replayOf = async (db: Prisma.TransactionClient | typeof prisma): Promise<ResponseTicketWorkResultDTO | null> => {

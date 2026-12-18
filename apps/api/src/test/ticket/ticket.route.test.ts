@@ -1482,7 +1482,7 @@ describe("the reader gate scope and the missing routes", () => {
     test("the detail shows the IT Admin its own actions and the Requester none after the assignment", async () => {
         const ticket = await assignedTicket();
 
-        expect((await dataOf(await call("GET", `/${ticket.number}`, tokens.admin))).allowed_actions).toEqual(["reply", "reject", "reassign", "change_priority", "change_target", "change_start"]);
+        expect((await dataOf(await call("GET", `/${ticket.number}`, tokens.admin))).allowed_actions).toEqual(["reply", "reject", "reassign", "change_priority", "change_target", "change_start", "change_helpers"]);
     });
 
     test.each([

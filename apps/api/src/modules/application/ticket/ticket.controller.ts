@@ -15,6 +15,18 @@ import type {
 
 // The session `sub` is the only identity the service gets (S05, S10). The effective keys come from the session, never from a body.
 
+/** The parts that a change-priority save changed, as the subject of the activity log: "prioritas", "prioritas dan pendamping", "prioritas, jadwal, dan pendamping". */
+function changedParts(changes: { priorityChanged?: boolean | undefined; scheduleChanged?: boolean | undefined; helpersChanged?: boolean | undefined }): string {
+    const parts = [
+        ...(changes.priorityChanged ? ["prioritas"] : []),
+        ...(changes.scheduleChanged ? ["jadwal"] : []),
+        ...(changes.helpersChanged ? ["pendamping"] : []),
+    ];
+    if (parts.length === 0) return "prioritas";
+    const last = parts.at(-1);
+    return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(", ")}${parts.length > 2 ? "," : ""} dan ${last}`;
+}
+
 export const listHandler = async (c: Context) => {
     const query = getValidated<QueryTicketDTO>(c, "query");
     return sendSuccess(c, await ticketService.listTickets(sessionSub(c), query), 200);
@@ -115,10 +127,9 @@ export const changeTypeHandler = async (c: Context) => {
 export const changePriorityHandler = async (c: Context) => {
     const { number } = getValidated<ParamTicketDTO>(c, "param");
     const body = getValidated<ParsedTicketChangePriorityDTO>(c, "json");
-    const { ticket, changed, priorityChanged, scheduleChanged } = await ticketService.changeTicketPriority(sessionSub(c), number, body, sessionActor(c));
+    const { ticket, changed, priorityChanged, scheduleChanged, helpersChanged } = await ticketService.changeTicketPriority(sessionSub(c), number, body, sessionActor(c));
     if (changed) {
-        const subject = priorityChanged && scheduleChanged ? "prioritas dan jadwal" : scheduleChanged ? "jadwal" : "prioritas";
-        await logActivity(c, "UPDATE", `Ubah ${subject} tiket TKT-${number}`);
+        await logActivity(c, "UPDATE", `Ubah ${changedParts({ priorityChanged, scheduleChanged, helpersChanged })} tiket TKT-${number}`);
     }
     return sendSuccess(c, ticket, 200);
 };

@@ -21,7 +21,7 @@ import type {
 import {
     ATTACHMENT_SELECT, assertFileCount, attachmentRows, checkFiles, discardObjects, fileHashParts, storeFiles, toAttachmentItem, type UploadedFile,
 } from "./internal/attachment.shared.js";
-import { notifyTicketEvent } from "./notification/notification.service.js";
+import { notifyHelperChanges, notifyTicketEvent } from "./notification/notification.service.js";
 import { loadHolidayDates } from "./internal/holiday-window.shared.js";
 import { holdersOf } from "../../../lib/persons-holding.js";
 import {
@@ -45,6 +45,8 @@ export const DETAIL_SELECT = {
     department: { select: { slug: true, display_name: true } },
     requester: { select: { id: true, name: true } },
     assignee: { select: { id: true, name: true } },
+    // The helpers of the ticket (ADR 0025), joined to `persons` in the same query. The mapper sorts them by name.
+    helpers: { select: { person: { select: { id: true, name: true } } } },
     priority: true,
     target_at: true,
     planned_start_at: true,
@@ -122,7 +124,7 @@ export function toTicketDetail(row: TicketDetailRow, grants: ReadonlySet<string>
         department: row.department,
         requester: row.requester,
         assignee: row.assignee,
-        helpers: [],
+        helpers: helpersOf(row),
         viewer_relation: viewerRelationOf(row, viewerId),
         reject_reason: rejectReason(row),
         priority: row.priority,
@@ -149,10 +151,18 @@ export function toTicketDetail(row: TicketDetailRow, grants: ReadonlySet<string>
     };
 }
 
-/** How the viewer relates to the ticket: the Requester, the PIC, or none. A helper is read in T9 (ADR 0025 decision 4). */
+/** The order of every helper list: by name, then by id so a tie never changes the order (L140). */
+export const byNameThenId = (left: { id: string; name: string }, right: { id: string; name: string }): number =>
+    left.name < right.name ? -1 : left.name > right.name ? 1 : left.id < right.id ? -1 : left.id > right.id ? 1 : 0;
+
+/** The helpers of a detail row as `{ id, name }`, sorted by name. */
+const helpersOf = (row: TicketDetailRow): { id: string; name: string }[] => row.helpers.map((helper) => helper.person).sort(byNameThenId);
+
+/** How the viewer relates to the ticket: the Requester, the PIC, a helper, or none (ADR 0025 decision 4). */
 function viewerRelationOf(row: TicketDetailRow, viewerId: string): ResponseTicketDTO["viewer_relation"] {
     if (row.requester.id === viewerId) return "requester";
-    return row.assignee?.id === viewerId ? "pic" : "none";
+    if (row.assignee?.id === viewerId) return "pic";
+    return row.helpers.some((helper) => helper.person.id === viewerId) ? "helper" : "none";
 }
 
 /** The detail answer for the session person: `toTicketDetail` with the grants of the person on this ticket. */
@@ -161,7 +171,9 @@ export const detailOf = (row: TicketDetailRow, session: SessionActor, personId: 
 
 /** The granted keys of the session person on the ticket of a detail row. The source of `allowed_actions` (BR11). */
 export const viewerGrants = (row: TicketDetailRow, session: SessionActor, personId: string): ReadonlySet<string> =>
-    grantsOf(session.keys, personId, { requester_id: row.requester.id, assignee_id: row.assignee?.id ?? null });
+    grantsOf(session.keys, personId, {
+        requester_id: row.requester.id, assignee_id: row.assignee?.id ?? null, helper_ids: row.helpers.map((helper) => helper.person.id),
+    });
 
 const categoryRefused = () =>
     new ValidationError("Validasi gagal", [{ code: "custom", path: ["category_id"], message: "Kategori tidak valid" }]);
@@ -345,7 +357,7 @@ export async function listAssignmentQueue(
         version: row.version,
         allowed_actions: allowedActions(
             { status: row.status, assigned: row.assignee !== null },
-            grantsOf(session.keys, person.id, { requester_id: row.requester_id, assignee_id: row.assignee?.id ?? null }),
+            grantsOf(session.keys, person.id, { requester_id: row.requester_id, assignee_id: row.assignee?.id ?? null, helper_ids: [] }),
         ),
         created_at: row.created_at,
         updated_at: row.updated_at,
@@ -705,6 +717,66 @@ async function requireEligibleStaff(tx: Prisma.TransactionClient, id: string) {
     return staff;
 }
 
+type HelperPerson = { id: string; name: string };
+
+/** What a save does to the helpers of a ticket: the sets before and after (by name) and the people added and removed. */
+type HelperPlan = { before: HelperPerson[]; next: HelperPerson[]; added: HelperPerson[]; removed: HelperPerson[]; changed: boolean };
+
+const helperRefused = () => fieldRefused("helper_ids", "Pendamping tidak valid");
+
+/**
+ * The helper rows of a locked ticket, by name. Read after the lock, in a query of its own (flow.md → Lock, then read helpers):
+ * a helper removed while this call waited for the lock is not in the answer.
+ */
+async function readHelpers(tx: Prisma.TransactionClient, number: number): Promise<HelperPerson[]> {
+    const rows = await tx.ticketHelper.findMany({ where: { ticket_number: number }, select: { person: { select: { id: true, name: true } } } });
+    return rows.map((row) => row.person).sort(byNameThenId);
+}
+
+/**
+ * The helpers after a request (flow.md → Write shape, ADR 0025 decision 4). `requested` is `helper_ids` of the body. When it is absent,
+ * `keepWhenAbsent` keeps the current set (reassign, change priority) or starts from none (assign); the new PIC always leaves the set.
+ * A sent list needs: no repeated id, no PIC, and the IT Staff key for each id that is new on this ticket (A16: a person who
+ * lost the key stays). Any other case is 422 on `helper_ids`, before any write (AC94, AB24).
+ */
+async function planHelpers(
+    tx: Prisma.TransactionClient,
+    input: { current: readonly HelperPerson[]; requested: readonly string[] | undefined; pic_id: string; keepWhenAbsent: boolean },
+): Promise<HelperPlan> {
+    const { current, requested, pic_id: picId } = input;
+    const currentIds = new Set(current.map((person) => person.id));
+    const nextIds = requested ?? (input.keepWhenAbsent ? current.map((person) => person.id).filter((id) => id !== picId) : []);
+    if (new Set(nextIds).size !== nextIds.length || nextIds.includes(picId)) throw helperRefused();
+    const addedIds = nextIds.filter((id) => !currentIds.has(id));
+    // One read for every new id (D09). A missing row, a person without the work key, and an id in another letter case give a short list.
+    const staff = addedIds.length === 0
+        ? []
+        : await tx.person.findMany({ where: { id: { in: addedIds }, ...holdersOf(PERMISSIONS.ticketing.ticketWork) }, select: { id: true, name: true } });
+    if (staff.length !== addedIds.length) throw helperRefused();
+
+    const keptIds = new Set(nextIds);
+    const next = [...current.filter((person) => keptIds.has(person.id)), ...staff].sort(byNameThenId);
+    const removed = current.filter((person) => !keptIds.has(person.id));
+    return { before: [...current], next, added: [...staff].sort(byNameThenId), removed, changed: staff.length > 0 || removed.length > 0 };
+}
+
+/** Delete the removed rows and insert the added rows: two statements at most (D09). Call it before the ticket update, so the answer reads the new set. */
+async function writeHelpers(tx: Prisma.TransactionClient, number: number, plan: HelperPlan): Promise<void> {
+    if (plan.removed.length > 0) {
+        await tx.ticketHelper.deleteMany({ where: { ticket_number: number, person_id: { in: plan.removed.map((person) => person.id) } } });
+    }
+    if (plan.added.length > 0) {
+        await tx.ticketHelper.createMany({ data: plan.added.map((person) => ({ ticket_number: number, person_id: person.id })) });
+    }
+}
+
+/** The `helpers` entry of a history row (old and new lists as `{ id, name }`, by name) when the set changed (ADR 0025 decision 6). */
+function recordHelpers(before: Record<string, Prisma.InputJsonValue | null>, after: Record<string, Prisma.InputJsonValue | null>, plan: HelperPlan): void {
+    if (!plan.changed) return;
+    before["helpers"] = plan.before.map((person) => ({ id: person.id, name: person.name }));
+    after["helpers"] = plan.next.map((person) => ({ id: person.id, name: person.name }));
+}
+
 /** BR7: the target is later than the time of the request. `now` is read once by the caller (N7). */
 function requireTargetAfter(target: Date, now: Date): void {
     if (target.getTime() <= now.getTime()) throw fieldRefused("target_at", "Target harus lebih dari waktu sekarang.");
@@ -797,25 +869,31 @@ export async function assignTicket(
         const start = resolveStart(body, null, now);
         requireTargetAfter(body.target_at, now);
         requireFinishAfterStart("new", start.next, body.target_at);
+        // An unassigned ticket has no helper (the trigger `tickets_pic_not_helper`), so the set starts empty.
+        const helpers = await planHelpers(tx, { current: [], requested: body.helper_ids, pic_id: staff.id, keepWhenAbsent: false });
 
+        await writeHelpers(tx, number, helpers);
         const updated = await tx.ticket.update({
             where: { number },
             data: { assignee_id: staff.id, priority: body.priority, target_at: body.target_at, planned_start_at: start.next, version: { increment: 1 } },
             select: DETAIL_SELECT,
         });
+        const before: Record<string, Prisma.InputJsonValue | null> = { assignee: null, priority: null, target_at: null, planned_start_at: null };
+        const after: Record<string, Prisma.InputJsonValue | null> = {
+            assignee: { id: staff.id, name: staff.name }, priority: body.priority, target_at: body.target_at.toISOString(),
+            planned_start_at: start.next?.toISOString() ?? null,
+        };
+        recordHelpers(before, after, helpers);
         await tx.ticketChange.create({
-            data: {
-                created_at: now, ticket_number: number, type: "assigned", version: updated.version, actor_id: person.id,
-                before: { assignee: null, priority: null, target_at: null, planned_start_at: null },
-                after: {
-                    assignee: { id: staff.id, name: staff.name }, priority: body.priority, target_at: body.target_at.toISOString(),
-                    planned_start_at: start.next?.toISOString() ?? null,
-                },
-            },
+            data: { created_at: now, ticket_number: number, type: "assigned", version: updated.version, actor_id: person.id, before, after },
         });
         await notifyTicketEvent(tx, {
             type: "ticket_assigned", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: "it_admin",
             requester_id: current.requester_id, assignee_id: staff.id,
+        });
+        await notifyHelperChanges(tx, {
+            ticket_number: number, version: updated.version, actor_id: person.id, pic_id: staff.id,
+            added_ids: helpers.added.map((item) => item.id), removed_ids: helpers.removed.map((item) => item.id),
         });
         return detailOf(updated, session, person.id, now);
     }, TX_OPTIONS);
@@ -845,19 +923,24 @@ export async function reassignTicket(
         if (body.target_at !== undefined) transition("change_target", state);
         // ADR 0024 decision 3: a request with a start is checked as `change_start`, so work that began gives 409 before any field rule (AC87).
         if (body.start_mode !== undefined) transition("change_start", state);
+        if (body.helper_ids !== undefined) transition("change_helpers", state);
 
         const staff = await requireEligibleStaff(tx, body.assignee_id);
         if (staff.id === current.assignee?.id) throw fieldRefused("assignee_id", "Staf IT sama dengan penanggung jawab saat ini");
         const schedule = resolveSchedule(current, body, now);
         const nextTarget = schedule.target;
         const priorityChanged = body.priority !== undefined && body.priority !== current.priority;
+        // BR41: the old PIC leaves the ticket and is not a helper. An absent list keeps the helpers minus the new PIC.
+        const helpers = await planHelpers(tx, { current: await readHelpers(tx, number), requested: body.helper_ids, pic_id: staff.id, keepWhenAbsent: true });
 
         const before: Record<string, Prisma.InputJsonValue | null> = { assignee: current.assignee ? { id: current.assignee.id, name: current.assignee.name } : null };
         const after: Record<string, Prisma.InputJsonValue | null> = { assignee: { id: staff.id, name: staff.name } };
         if (priorityChanged) { before["priority"] = current.priority; after["priority"] = body.priority ?? null; }
         if (schedule.targetChanged && nextTarget !== undefined) { before["target_at"] = current.target_at?.toISOString() ?? null; after["target_at"] = nextTarget.toISOString(); }
         if (schedule.startChanged) { before["planned_start_at"] = current.planned_start_at?.toISOString() ?? null; after["planned_start_at"] = schedule.start?.toISOString() ?? null; }
+        recordHelpers(before, after, helpers);
 
+        await writeHelpers(tx, number, helpers);
         const updated = await tx.ticket.update({
             where: { number },
             data: {
@@ -875,6 +958,10 @@ export async function reassignTicket(
         await notifyTicketEvent(tx, {
             type: "ticket_reassigned", ticket_number: number, version: updated.version, actor_id: person.id, actor_role: "it_admin",
             requester_id: current.requester_id, assignee_id: staff.id, previous_assignee_id: current.assignee?.id ?? null,
+        });
+        await notifyHelperChanges(tx, {
+            ticket_number: number, version: updated.version, actor_id: person.id, pic_id: staff.id,
+            added_ids: helpers.added.map((item) => item.id), removed_ids: helpers.removed.map((item) => item.id),
         });
         return detailOf(updated, session, person.id, now);
     }, TX_OPTIONS);
@@ -978,7 +1065,7 @@ export async function changeTicketPriority(
     body: ParsedTicketChangePriorityDTO,
     session: SessionActor,
     now: Date = businessNow(),
-): Promise<{ ticket: ResponseTicketDTO; changed: boolean; priorityChanged?: boolean; scheduleChanged?: boolean }> {
+): Promise<{ ticket: ResponseTicketDTO; changed: boolean; priorityChanged?: boolean; scheduleChanged?: boolean; helpersChanged?: boolean }> {
     const person = await requirePerson(sub);
     const holidays = await holidaysForRise(number, body.priority, now);
 
@@ -989,19 +1076,29 @@ export async function changeTicketPriority(
         if (body.priority !== undefined) transition("change_priority", state);
         if (body.target_at !== undefined) transition("change_target", state);
         if (body.start_mode !== undefined) transition("change_start", state);
+        // ADR 0025 decision 5: a request with `helper_ids` is checked as `change_helpers`, also when the list does not differ.
+        if (body.helper_ids !== undefined) transition("change_helpers", state);
 
         const nextPriority = body.priority;
         const schedule = resolveSchedule(current, body, now);
         const nextTarget = schedule.target;
         const priorityChanged = nextPriority !== undefined && nextPriority !== current.priority;
-        if (!priorityChanged && !schedule.targetChanged && !schedule.startChanged) return unchangedDetail(tx, number, session, person.id, now);
+        const picId = current.assignee?.id;
+        // The transition above needs a PIC for `change_helpers`; `picId` is read for the type only.
+        const helpers = body.helper_ids !== undefined && picId !== undefined
+            ? await planHelpers(tx, { current: await readHelpers(tx, number), requested: body.helper_ids, pic_id: picId, keepWhenAbsent: true })
+            : null;
+        const helpersChanged = helpers?.changed === true;
+        if (!priorityChanged && !schedule.targetChanged && !schedule.startChanged && !helpersChanged) return unchangedDetail(tx, number, session, person.id, now);
 
         const before: Record<string, Prisma.InputJsonValue | null> = {};
         const after: Record<string, Prisma.InputJsonValue | null> = {};
         if (priorityChanged) { before["priority"] = current.priority; after["priority"] = nextPriority; }
         if (schedule.targetChanged && nextTarget !== undefined) { before["target_at"] = current.target_at?.toISOString() ?? null; after["target_at"] = nextTarget.toISOString(); }
         if (schedule.startChanged) { before["planned_start_at"] = current.planned_start_at?.toISOString() ?? null; after["planned_start_at"] = schedule.start?.toISOString() ?? null; }
+        if (helpers !== null) recordHelpers(before, after, helpers);
 
+        if (helpers !== null) await writeHelpers(tx, number, helpers);
         const updated = await tx.ticket.update({
             where: { number },
             data: {
@@ -1015,11 +1112,18 @@ export async function changeTicketPriority(
         await tx.ticketChange.create({
             data: { created_at: now, ticket_number: number, type: "reprioritized", version: updated.version, actor_id: person.id, before, after },
         });
+        if (helpers !== null && picId !== undefined) {
+            await notifyHelperChanges(tx, {
+                ticket_number: number, version: updated.version, actor_id: person.id, pic_id: picId,
+                added_ids: helpers.added.map((item) => item.id), removed_ids: helpers.removed.map((item) => item.id),
+            });
+        }
         return {
             ticket: detailOf(updated, session, person.id, now),
             changed: true,
             priorityChanged,
             scheduleChanged: schedule.targetChanged || schedule.startChanged,
+            helpersChanged,
         };
     }, TX_OPTIONS);
 }

@@ -170,7 +170,7 @@ describe("listAssignmentQueue: the row", () => {
         });
         expect(assigned).toMatchObject({
             requester: { name: "Rina" }, assignee: { id: staffA.person.id, name: "Staff A" }, priority: "medium", version: 3,
-            allowed_actions: ["reply", "reject", "reassign", "change_priority", "change_target", "change_start"],
+            allowed_actions: ["reply", "reject", "reassign", "change_priority", "change_target", "change_start", "change_helpers"],
         });
     });
 
@@ -348,8 +348,8 @@ describe("listAssignmentQueue: the S6 fields of a row (AC48, AC55, AC57, AC59)",
         const withoutKey = await listAssignmentQueue(admin.sub, query({ view: "assigned" }), ADMIN_SESSION);
 
         const actionsOf = (result: typeof withKey, title: string) => result.items.find((item) => item.title === title)?.allowed_actions;
-        expect(actionsOf(withKey, "own work")).toEqual(["reply", "reassign", "change_priority", "change_target", "request_info", "resolve"]);
-        expect(actionsOf(withKey, "other work")).toEqual(["reply", "reassign", "change_priority", "change_target"]);
-        expect(actionsOf(withoutKey, "own work")).toEqual(["reply", "reassign", "change_priority", "change_target"]);
+        expect(actionsOf(withKey, "own work")).toEqual(["reply", "reassign", "change_priority", "change_target", "change_helpers", "request_info", "resolve"]);
+        expect(actionsOf(withKey, "other work")).toEqual(["reply", "reassign", "change_priority", "change_target", "change_helpers"]);
+        expect(actionsOf(withoutKey, "own work")).toEqual(["reply", "reassign", "change_priority", "change_target", "change_helpers"]);
     });
 });

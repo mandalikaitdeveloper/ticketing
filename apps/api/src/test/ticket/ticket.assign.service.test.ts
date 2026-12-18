@@ -7,7 +7,7 @@ import { listPersons } from "../../modules/application/department/person/person.
 import { assignTicket as assignTicketAs, editTicket } from "../../modules/application/ticket/ticket.service.js";
 import type { SessionActor } from "../../modules/application/ticket/ticket.utils.js";
 import {
-    ADMIN_SESSION, cleanupTickets, createPerson, insertTicket, raceOnHeldLock, REQUESTER_SESSION, seedCategory, sessionOf, staffKeys, withFailingChangeInsert,
+    ADMIN_SESSION, cleanupTickets, createPerson, helperIdsOf, insertTicket, raceOnHeldLock, REQUESTER_SESSION, seedCategory, sessionOf, staffKeys, withFailingChangeInsert,
     type TestPerson,
 } from "./ticket.fixture.js";
 
@@ -55,7 +55,7 @@ describe("assignTicket: the write", () => {
         expect(ResponseTicketSchema.safeParse(result).success).toBe(true);
         expect(result).toMatchObject({
             status: "new", version: 2, priority: "high", assignee: { id: s1.person.id, name: "Staff One" },
-            allowed_actions: ["reply", "reject", "reassign", "change_priority", "change_target", "change_start"],
+            allowed_actions: ["reply", "reject", "reassign", "change_priority", "change_target", "change_start", "change_helpers"],
         });
         expect(result.target_at).toEqual(TARGET);
         const rows = await history(ticket.number);
@@ -404,5 +404,88 @@ describe("assignTicket: one clock per request (F2)", () => {
         const result = await assignTicket(admin.sub, ticket.number, body({ target_at: WIB("2020-01-06T09:01:00"), start_mode: "now" }), now);
 
         expect(result.target_mark).toBeNull();
+    });
+});
+
+describe("assignTicket: helpers (AC93, AC94, AB24, BR36)", () => {
+    const staffOf = (label: string, name: string) => createPerson(PREFIX, label, { name, keys: staffKeys });
+    const refusedOnHelpers = { statusCode: 422, details: [expect.objectContaining({ path: ["helper_ids"], message: "Pendamping tidak valid" })] };
+
+    test("AC93: stores one row per helper; the answer and the assigned history row list them sorted by name", async () => {
+        const bima = await staffOf("bima", "Bima");
+        const adi = await staffOf("adi", "Adi");
+        const ticket = await insertTicket(rina, category);
+
+        const result = await assignTicket(admin.sub, ticket.number, body({ helper_ids: [bima.person.id, adi.person.id] }), NOW);
+
+        expect(ResponseTicketSchema.safeParse(result).success).toBe(true);
+        expect(result.helpers).toEqual([{ id: adi.person.id, name: "Adi" }, { id: bima.person.id, name: "Bima" }]);
+        expect(await helperIdsOf(ticket.number)).toEqual([adi.person.id, bima.person.id].sort());
+        const row = (await history(ticket.number))[1];
+        expect(row?.before).toMatchObject({ helpers: [] });
+        expect(row?.after).toMatchObject({ helpers: [{ id: adi.person.id, name: "Adi" }, { id: bima.person.id, name: "Bima" }] });
+    });
+
+    test("AC93: an absent helper_ids and an empty list store no row and add no helpers key to the history", async () => {
+        const first = await insertTicket(rina, category);
+        const second = await insertTicket(rina, category);
+
+        await assignTicket(admin.sub, first.number, body(), NOW);
+        await assignTicket(admin.sub, second.number, body({ helper_ids: [] }), NOW);
+
+        for (const ticket of [first, second]) {
+            expect(await helperIdsOf(ticket.number)).toEqual([]);
+            const row = (await history(ticket.number))[1];
+            expect(row?.after).not.toHaveProperty("helpers");
+            expect(row?.before).not.toHaveProperty("helpers");
+        }
+    });
+
+    test("AC94 and AB24: a person without the IT Staff key, the PIC, an unknown id, a repeated id, and an uppercase id give 422 and save nothing", async () => {
+        const dani = await createPerson(PREFIX, "dani", { name: "Dani" });
+        const ok = await staffOf("ok", "Ok");
+        const refused: string[][] = [
+            [dani.person.id],
+            [s1.person.id],
+            [crypto.randomUUID()],
+            [ok.person.id, ok.person.id],
+            [ok.person.id.toUpperCase()],
+            [ok.person.id, dani.person.id],
+        ];
+        for (const helperIds of refused) {
+            const ticket = await insertTicket(rina, category);
+
+            const error = await failure(assignTicket(admin.sub, ticket.number, body({ helper_ids: helperIds }), NOW));
+
+            expect(error).toMatchObject(refusedOnHelpers);
+            expect(await stored(ticket.number)).toMatchObject({ assignee_id: null, priority: null, version: 1 });
+            expect(await helperIdsOf(ticket.number)).toEqual([]);
+            expect(await history(ticket.number)).toHaveLength(1);
+        }
+    });
+
+    test("BR43: one ticket_helper_added notice per helper, staff_id null, dedupe key by version", async () => {
+        const bima = await staffOf("bima", "Bima");
+        const adi = await staffOf("adi", "Adi");
+        const ticket = await insertTicket(rina, category);
+
+        await assignTicket(admin.sub, ticket.number, body({ helper_ids: [bima.person.id, adi.person.id] }), NOW);
+
+        const rows = await prisma.notification.findMany({ where: { ticket_number: ticket.number, type: "ticket_helper_added" } });
+        expect(rows.map((row) => row.recipient_id).sort()).toEqual([adi.person.id, bima.person.id].sort());
+        expect(rows.every((row) => row.audience === "helper" && row.staff_id === null && row.dedupe_key === `ticket_helper_added:${ticket.number}:v2`)).toBe(true);
+        expect(await prisma.notification.count({ where: { ticket_number: ticket.number, type: "ticket_helper_removed" } })).toBe(0);
+    });
+
+    test("AC93: the PIC gets only the assigned notice, and a helper gets only the helper notice", async () => {
+        const bima = await staffOf("bima", "Bima");
+        const ticket = await insertTicket(rina, category);
+
+        await assignTicket(admin.sub, ticket.number, body({ helper_ids: [bima.person.id] }), NOW);
+
+        const forBima = await prisma.notification.findMany({ where: { ticket_number: ticket.number, recipient_id: bima.person.id } });
+        expect(forBima.map((row) => row.type)).toEqual(["ticket_helper_added"]);
+        const forPic = await prisma.notification.findMany({ where: { ticket_number: ticket.number, recipient_id: s1.person.id } });
+        expect(forPic.map((row) => row.type)).toEqual(["ticket_assigned"]);
     });
 });

@@ -496,7 +496,7 @@ describe("reader scope by role (S5 T13, BR2, AB18)", () => {
         // BR17 ends edit and cancel with the assignment. The S3 rows reply and remove stay for the Requester.
         expect((await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).allowed_actions).toEqual(["reply", "remove"]);
         expect((await getTicket(admin.sub, ticket.number, ADMIN_SESSION)).allowed_actions)
-            .toEqual(["reply", "reject", "reassign", "change_priority", "change_target", "change_start"]);
+            .toEqual(["reply", "reject", "reassign", "change_priority", "change_target", "change_start", "change_helpers"]);
     });
 
     test("a session with no key reads no ticket, the least privilege (no role default exists)", async () => {
@@ -810,16 +810,16 @@ describe("S6 T12: the answer fields (AC39, AC59, S6 BR16, BR23)", () => {
         expect((await getTicket(s1.sub, ticket.number, STAFF_SESSION)).allowed_actions).toEqual(["reply", "start"]);
         expect((await getTicket(rina.sub, ticket.number, REQUESTER_SESSION)).allowed_actions).toEqual(["reply", "remove"]);
         expect((await getTicket(a1.sub, ticket.number, ADMIN_SESSION)).allowed_actions)
-            .toEqual(["reply", "reject", "reassign", "change_priority", "change_target", "change_start"]);
+            .toEqual(["reply", "reject", "reassign", "change_priority", "change_target", "change_start", "change_helpers"]);
     });
 
     test("allowed_actions: A2 (IT Admin and IT Staff key) who is the assignee gets the union; without the key the worker actions are absent", async () => {
         const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: a2.person.id });
 
         expect((await getTicket(a2.sub, ticket.number, ADMIN_WORKER_SESSION)).allowed_actions)
-            .toEqual(["reply", "reassign", "change_priority", "change_target", "request_info", "resolve"]);
+            .toEqual(["reply", "reassign", "change_priority", "change_target", "change_helpers", "request_info", "resolve"]);
         expect((await getTicket(a2.sub, ticket.number, ADMIN_SESSION)).allowed_actions)
-            .toEqual(["reply", "reassign", "change_priority", "change_target"]);
+            .toEqual(["reply", "reassign", "change_priority", "change_target", "change_helpers"]);
     });
 
     test("allowed_actions: Rina gets reopen for a resolved ticket and the worker and the IT Admin get close", async () => {

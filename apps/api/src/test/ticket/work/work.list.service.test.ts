@@ -108,7 +108,7 @@ describe("listWorklist: the gate of the service (AC3)", () => {
         const result = await listWorklist(a2.sub, query(), sessionOf(presetKeys({ it_admin: true, it_staff: true })));
 
         expect(titles(result)).toEqual(["A2 work"]);
-        expect(result.items[0]?.allowed_actions).toEqual(["reply", "reassign", "change_priority", "change_target", "request_info", "resolve"]);
+        expect(result.items[0]?.allowed_actions).toEqual(["reply", "reassign", "change_priority", "change_target", "change_helpers", "request_info", "resolve"]);
     });
 });
 

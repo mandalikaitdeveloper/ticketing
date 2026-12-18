@@ -65,7 +65,7 @@ describe("startTicket: the happy path (AC10, AC12, AC13)", () => {
         const result = await startTicket(a2.sub, ticket.number, { version: 1 }, ADMIN_WITH_KEY, NOW);
 
         expect(result.status).toBe("in_progress");
-        expect(result.allowed_actions).toEqual(["reply", "reassign", "change_priority", "change_target", "request_info", "resolve"]);
+        expect(result.allowed_actions).toEqual(["reply", "reassign", "change_priority", "change_target", "change_helpers", "request_info", "resolve"]);
     });
 
     test("AC13: Eka (Requester and IT Staff key, role IT Staff) starts a ticket assigned to Eka", async () => {

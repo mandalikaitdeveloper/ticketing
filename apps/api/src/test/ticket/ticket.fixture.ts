@@ -141,6 +141,14 @@ export async function insertTicket(owner: TestPerson, category: Category, overri
     return ticket;
 }
 
+/** Helper rows (ADR 0025) written straight through Prisma. The ticket needs a PIC first (the deferred trigger `ticket_helpers_need_pic`). */
+export const addHelpers = (ticket: Pick<Ticket, "number">, ...helpers: TestPerson[]) =>
+    prisma.ticketHelper.createMany({ data: helpers.map((helper) => ({ ticket_number: ticket.number, person_id: helper.person.id })) });
+
+/** The helper ids of a ticket as stored, sorted, for an assertion. */
+export const helperIdsOf = async (number: number): Promise<string[]> =>
+    (await prisma.ticketHelper.findMany({ where: { ticket_number: number }, select: { person_id: true } })).map((row) => row.person_id).sort();
+
 /** One history row written straight through Prisma, for a test that starts from a status the S5 actions cannot reach. */
 export const insertChange = (
     ticketNumber: number, actor: TestPerson, type: TicketChangeType, version: number,
