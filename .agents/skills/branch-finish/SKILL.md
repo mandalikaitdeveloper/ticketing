@@ -66,9 +66,9 @@ twice on one commit:
 
 Then run the three repo checks below on the final commit; CI also runs the first two:
 
-1. Scan the merge base of the PR base and `HEAD` (the command fetches the base) when the branch changes production source under
-   `apps/api/src/` or `apps/web/src/` (test files and `/test/` folders do not count). The
-   command is `bun run check:security -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD`.
+1. Scan the merge base of the PR base and `HEAD`. Do this when the branch changes production
+   source under `apps/api/src/` or `apps/web/src/` (test files and `/test/` folders do not
+   count). The command fetches the base. The command is `bun run check:security -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD`.
    It scans the BSEC and FSEC patterns. It also needs a
    security evidence file in that diff:
    `docs/reviews/<date>-<topic>-<track>-security.md`, with the lines
