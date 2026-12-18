@@ -260,3 +260,7 @@ Two Job Schedulers share one queue and one worker file.
 | Reply and file code | sub-feature | A sub-feature `reply` under the `ticket` feature may import its parent (A02). The create service of the parent needs the file steps too, so the steps live in an `internal/*.shared.ts` file of the `ticket` feature that both import (A03). The plan fixes the file names | planned |
 | Attachment cleanup | BullMQ Job Scheduler | See Cleanup job | planned |
 | Person, ticket, and file reads | table reads inside the service | No import of another top-level feature (A02) | planned |
+
+## Multiple IT staff per ticket
+
+Implemented (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../../architecture/0025-ticket-helpers.md). A helper reads the thread, opens attachment links, and replies as IT (relation `team`); the helper check runs after the ticket lock; a helper never deletes a reply (BR38, BR39, AB25).

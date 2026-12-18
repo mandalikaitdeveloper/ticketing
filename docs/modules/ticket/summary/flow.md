@@ -133,3 +133,7 @@ Result at the lock (2026-12-16, `ARC`, rebased on `origin/feature/s11-integratio
 - The summary service reads `tickets`, `ticket_changes`, `categories`, and `persons` (the viewer row) directly through Prisma. It imports no service of another feature (A02).
 - The web counter hook lives in the ticket feature. The sidebar reads it, as the layout already reads `useMe` and `usePermissions` (`apps/web/src/components/layout/account-menu-items.tsx:5`, `use.navigation.ts:2`). `src/lib/` and `src/components/ui/` import no feature.
 - S7 changes no S2, S5, S6, S9, or S12 answer.
+
+## Multiple IT staff per ticket
+
+Implemented (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../../architecture/0025-ticket-helpers.md). The worker counter counts PIC and helper tickets for `new` and `in_progress`; the ready-to-close part stays with the PIC (BR42).

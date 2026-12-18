@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, test } from "bun:test";
 import prisma from "../../../config/prisma.js";
 import { assignTicket, changeTicketPriority, changeTicketType, reassignTicket, rejectTicket } from "../../../modules/application/ticket/ticket.service.js";
-import { ADMIN_SESSION, insertTicket, seedCategory } from "../ticket.fixture.js";
+import { ADMIN_SESSION, addHelpers, insertTicket, seedCategory } from "../ticket.fixture.js";
 import {
     cleanupNotifications, clearTicketsOnly, createNotificationWorld, recipientsOf, withFailingNotificationInsert, type NotificationWorld,
 } from "./notification.fixture.js";
@@ -91,6 +91,38 @@ describe("ticket_assigned and ticket_reassigned (AC5, AC6, AC20, AC23)", () => {
         expect(stored).toMatchObject({ assignee_id: null, version: ticket.version });
         expect(await prisma.ticketChange.count({ where: { ticket_number: ticket.number, type: "assigned" } })).toBe(0);
         expect(await prisma.notification.count({ where: { ticket_number: ticket.number } })).toBe(0);
+    });
+
+    test("BR43 and AC101: assign with a helper gives the helper one ticket_helper_added row with the audience helper, and the PIC only the assigned row", async () => {
+        const ticket = await insertTicket(world.rina, category);
+        await assignTicket(world.a1.sub, ticket.number, { ...assignBody(world.s1.person.id), helper_ids: [world.s2.person.id] }, ADMIN_SESSION, NOW);
+        expect(await recipientsOf(ticket.number, "ticket_helper_added", world)).toEqual({ s2: "helper" });
+        expect(await recipientsOf(ticket.number, "ticket_assigned", world)).toEqual({ rina: "requester", s1: "assignee" });
+        expect(await recipientsOf(ticket.number, "ticket_helper_removed", world)).toEqual({});
+    });
+
+    test("BR43: the actor gets no helper notice when the actor is in the list", async () => {
+        const ticket = await insertTicket(world.rina, category);
+        await assignTicket(world.a3.sub, ticket.number, { ...assignBody(world.s1.person.id), helper_ids: [world.a3.person.id, world.s2.person.id] }, ADMIN_SESSION, NOW);
+        expect(await recipientsOf(ticket.number, "ticket_helper_added", world)).toEqual({ s2: "helper" });
+        expect(await prisma.ticketHelper.count({ where: { ticket_number: ticket.number } })).toBe(2);
+    });
+
+    test("BR43: removing a helper gives the removed helper one ticket_helper_removed row and nobody else", async () => {
+        const ticket = await insertTicket(world.rina, category, { assignee_id: world.s1.person.id, status: "in_progress", version: 3 });
+        await addHelpers(ticket, world.s2);
+        await changeTicketPriority(world.a1.sub, ticket.number, { helper_ids: [], version: 3 }, ADMIN_SESSION, NOW);
+        expect(await recipientsOf(ticket.number, "ticket_helper_removed", world)).toEqual({ s2: "helper" });
+        expect(await recipientsOf(ticket.number, "ticket_helper_added", world)).toEqual({});
+    });
+
+    test("BR43: a helper notice that fails rolls the whole write back, helper rows included", async () => {
+        const ticket = await insertTicket(world.rina, category);
+        await expect(withFailingNotificationInsert(() =>
+            assignTicket(world.a1.sub, ticket.number, { ...assignBody(world.s1.person.id), helper_ids: [world.s2.person.id] }, ADMIN_SESSION, NOW),
+        )).rejects.toThrow("forced notifications failure");
+        expect(await prisma.ticketHelper.count({ where: { ticket_number: ticket.number } })).toBe(0);
+        expect(await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).toMatchObject({ assignee_id: null, version: ticket.version });
     });
 
     test("a 409 STALE_VERSION on assign writes no notification", async () => {

@@ -12,14 +12,18 @@ import { presetKeys } from "./ticket.fixture.js";
 // The grants of one person on one ticket (`grantsOf`). The person is `ME`. The Requester owns the ticket, and the worker is the assignee.
 const ME = "person-me";
 const SOMEONE = "person-other";
-const REQUESTER = grantsOf(PRESET_REQUESTER, ME, { requester_id: ME, assignee_id: SOMEONE });
-const WORKER = grantsOf(presetKeys({ it_staff: true }), ME, { requester_id: SOMEONE, assignee_id: ME });
-const ADMIN = grantsOf(presetKeys({ it_admin: true }), ME, { requester_id: SOMEONE, assignee_id: SOMEONE });
+const REQUESTER = grantsOf(PRESET_REQUESTER, ME, { requester_id: ME, assignee_id: SOMEONE, helper_ids: [] });
+const WORKER = grantsOf(presetKeys({ it_staff: true }), ME, { requester_id: SOMEONE, assignee_id: ME, helper_ids: [] });
+const ADMIN = grantsOf(presetKeys({ it_admin: true }), ME, { requester_id: SOMEONE, assignee_id: SOMEONE, helper_ids: [] });
 /** An IT Admin who also holds the work key and is the assignee. */
-const BOTH = grantsOf(presetKeys({ it_admin: true }, [PERMISSIONS.ticketing.ticketWork]), ME, { requester_id: SOMEONE, assignee_id: ME });
-/** An IT Staff who is not the assignee: the assigned relation does not hold. */
-const STAFF_NOT_ASSIGNEE = grantsOf(presetKeys({ it_staff: true }), ME, { requester_id: SOMEONE, assignee_id: SOMEONE });
-const NONE = grantsOf([], ME, { requester_id: SOMEONE, assignee_id: SOMEONE });
+const BOTH = grantsOf(presetKeys({ it_admin: true }, [PERMISSIONS.ticketing.ticketWork]), ME, { requester_id: SOMEONE, assignee_id: ME, helper_ids: [] });
+/** An IT Staff who is neither the PIC nor a helper: no relation holds. */
+const STAFF_NOT_ASSIGNEE = grantsOf(presetKeys({ it_staff: true }), ME, { requester_id: SOMEONE, assignee_id: SOMEONE, helper_ids: [] });
+const NONE = grantsOf([], ME, { requester_id: SOMEONE, assignee_id: SOMEONE, helper_ids: [] });
+/** An IT Staff who is a helper of the ticket (ADR 0025): the team relation holds, the assigned relation does not. */
+const HELPER = grantsOf(presetKeys({ it_staff: true }), ME, { requester_id: SOMEONE, assignee_id: SOMEONE, helper_ids: [ME] });
+/** An IT Admin who is a helper: the admin actions come from the all relation. */
+const ADMIN_HELPER = grantsOf(presetKeys({ it_admin: true }, [PERMISSIONS.ticketing.ticketWork]), ME, { requester_id: SOMEONE, assignee_id: SOMEONE, helper_ids: [ME] });
 
 const OTHER_STATUSES = TICKET_STATUS.filter((status) => status !== "new");
 const state = (status: TicketStatusDTO, assigned: boolean): TicketState => ({ status, assigned });
@@ -190,6 +194,51 @@ describe("transition (the S3 rows: reply and remove)", () => {
     });
 });
 
+describe("change_helpers and the team relation (ADR 0025, AC95, AC98)", () => {
+    test("AC98: change_helpers is allowed from new, in_progress, and waiting_requester with a PIC, and nowhere else", () => {
+        expect(statusesAllowing("change_helpers", true)).toEqual(["new", "in_progress", "waiting_requester"]);
+        expect(statusesAllowing("change_helpers", false)).toEqual([]);
+        expect(transition("change_helpers", state("in_progress", true))).toBe("in_progress");
+    });
+
+    test("AC98: change_helpers needs ticket:assign: the IT Admin gets it, a worker and a Requester never do", () => {
+        expect(allowedActions(state("in_progress", true), ADMIN)).toContain("change_helpers");
+        expect(allowedActions(state("new", true), WORKER)).not.toContain("change_helpers");
+        expect(allowedActions(state("new", true), REQUESTER)).not.toContain("change_helpers");
+        expect(() => transition("change_helpers", state("in_progress", true), WORKER)).toThrow(REFUSED);
+    });
+
+    test("AC95: a helper gets reply and nothing else: no work action, no remove, no close", () => {
+        for (const status of ["new", "in_progress", "waiting_requester"] as const) {
+            expect(allowedActions(state(status, true), HELPER)).toEqual(["reply"]);
+        }
+        expect(allowedActions(state("resolved", true), HELPER)).toEqual([]);
+        expect(() => transition("start", state("new", true), HELPER)).toThrow(REFUSED);
+        expect(() => transition("close", state("resolved", true), HELPER)).toThrow(REFUSED);
+        expect(allowedActions(state("in_progress", true), HELPER)).not.toContain("remove");
+    });
+
+    test("AC95: an IT Staff who is neither the PIC nor a helper gets no reply", () => {
+        expect(allowedActions(state("in_progress", true), STAFF_NOT_ASSIGNEE)).toEqual([]);
+    });
+
+    test("AC95: a helper who holds an IT Admin key still gets no work action (the work relation stays the PIC)", () => {
+        const actions = allowedActions(state("in_progress", true), ADMIN_HELPER);
+        expect(actions).not.toContain("request_info");
+        expect(actions).not.toContain("resolve");
+        expect(actions).toContain("reply");
+    });
+
+    test("the PIC keeps every work action: the assigned relation is unchanged", () => {
+        expect(allowedActions(state("in_progress", true), WORKER)).toEqual(["reply", "request_info", "resolve"]);
+    });
+
+    test("a ticket with no helper_ids entry for the person gives the person no team relation", () => {
+        const grants = grantsOf(presetKeys({ it_staff: true }), ME, { requester_id: SOMEONE, assignee_id: SOMEONE, helper_ids: [SOMEONE] });
+        expect(allowedActions(state("in_progress", true), grants)).toEqual([]);
+    });
+});
+
 describe("allowedActions", () => {
     test("AC34, S3: a Requester gets edit, cancel, reply, and remove for a new ticket with no assignee", () => {
         expect(allowedActions(state("new", false), REQUESTER)).toEqual(["edit", "cancel", "reply", "remove"]);
@@ -222,7 +271,7 @@ describe("allowedActions", () => {
     });
 
     test("the IT Admin gets reply, reject, reassign, change_priority, change_target, and change_start for a new assigned ticket", () => {
-        expect(allowedActions(state("new", true), ADMIN)).toEqual(["reply", "reject", "reassign", "change_priority", "change_target", "change_start"]);
+        expect(allowedActions(state("new", true), ADMIN)).toEqual(["reply", "reject", "reassign", "change_priority", "change_target", "change_start", "change_helpers"]);
     });
 
     test("the IT Admin gets no change_start after work begins (AC87)", () => {
@@ -236,7 +285,7 @@ describe("allowedActions", () => {
     });
 
     test("the IT Admin gets no change_target in waiting_requester (AC41)", () => {
-        expect(allowedActions(state("waiting_requester", true), ADMIN)).toEqual(["reply", "reassign", "change_priority", "close_without_response"]);
+        expect(allowedActions(state("waiting_requester", true), ADMIN)).toEqual(["reply", "reassign", "change_priority", "change_helpers", "close_without_response"]);
     });
 
     test("the IT Admin gets nothing for a rejected, cancelled, or closed ticket (AC34)", () => {
@@ -364,8 +413,8 @@ describe("allowedActions: the kinds of the viewer (S6)", () => {
     });
 
     test("an IT Admin who is the worker gets the union of both rows, once each, in table order", () => {
-        expect(allowedActions(state("new", true), BOTH)).toEqual(["reply", "reject", "reassign", "change_priority", "change_target", "change_start", "start"]);
-        expect(allowedActions(state("in_progress", true), BOTH)).toEqual(["reply", "reassign", "change_priority", "change_target", "request_info", "resolve"]);
+        expect(allowedActions(state("new", true), BOTH)).toEqual(["reply", "reject", "reassign", "change_priority", "change_target", "change_start", "change_helpers", "start"]);
+        expect(allowedActions(state("in_progress", true), BOTH)).toEqual(["reply", "reassign", "change_priority", "change_target", "change_helpers", "request_info", "resolve"]);
         expect(allowedActions(state("resolved", true), BOTH)).toEqual(["close"]);
     });
 

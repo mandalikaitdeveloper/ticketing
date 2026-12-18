@@ -169,3 +169,48 @@ Status: implemented (`docs/plans/2026-12-18-ticket-target-start.md`, branch `fea
 | 2026-12-18 | `ResponseTicketSchema` and the queue item gain `planned_start_at`. `TICKET_ACTIONS` gains `change_start`. New constant `TICKET_START_MODE` | no in effect: ships with the web change (L034). See the inventory below | same |
 
 Inventory of the answers that gain `planned_start_at`: `ResponseTicketSchema` and its extensions `ResponseTicketCreateSchema` (`ticket.schema.ts`) and `ResponseTicketWorkResultSchema` (`work/work.schema.ts`), plus `ResponseTicketAssignmentItemSchema`. The worklist item and the list item do not change. The web casts these answers without a runtime parse (S5 contract row 2026-12-16), so an open tab with the old bundle still reads the new answers. `deploy.sh` migrates, builds, and reloads the API and the web in one run. One answer version is enough. The request change is not compatible: an open tab with the old bundle sends `POST /assign` without `start_mode` and gets 422. After the deploy, users reload open tabs before the next assignment. The release note of the deploy says so.
+
+## Multiple IT staff per ticket
+
+Status: implemented (`docs/plans/2026-12-18-ticket-multi-assignee.md`, branch `feature/ticket-multi-assignee`, QA pending). Rules: [README → Multiple IT staff per ticket](README.md#multiple-it-staff-per-ticket). Decision record: [ADR 0025](../../../architecture/0025-ticket-helpers.md). No new endpoint, permission key, or error code.
+
+| Method | Path | Change | ACs |
+|---|---|---|---|
+| POST | `/api/app/tickets/:number/assign` | Optional `helper_ids` (default empty) | AC93, AC94, AB24 |
+| POST | `/api/app/tickets/:number/reassign` | Optional `helper_ids`. Absent: keep the helpers minus the new PIC. Sent with the new PIC: 422 on `helper_ids`. The old PIC leaves (BR41) | AC99 |
+| POST | `/api/app/tickets/:number/change-priority` | Optional `helper_ids` (replaces the list). The body needs one of priority, target, start, or helpers ("Isi prioritas, target, waktu mulai, atau pendamping"). The web dialog is "Ubah Penugasan" | AC98, AC105 |
+| GET | `/api/app/tickets/:number` | Answer gains `helpers` (`id`, `name`, by name) and `viewer_relation` (`requester`, `pic`, `helper`, or `none`). `allowed_actions` may hold `change_helpers`; a helper gets `reply` and no work action | AC93, AC95, AC102 |
+| GET | `/api/app/tickets/:number/changes` | Helper readers allowed (relation `team`). `before.helpers` and `after.helpers` show current names (one batched read) | AC105 |
+| GET | `/api/app/tickets/:number/replies`; POST `/replies`; POST `/attachments/:attachment_id/links` | Helper allowed (read and reply families, relation `team`). The helper check runs after the ticket lock | AC96, AB23, AB25 |
+| GET | `/api/app/tickets/assignments` | Item gains `helpers`. Filter `assignee_id` matches the PIC or a helper | AC106 |
+| GET | `/api/app/tickets/worklist` | PIC or helper tickets in the active tabs and history; `to_close` stays PIC-only. Item gains `role` (`pic` or `helper`) | AC100 |
+| GET | `/api/app/tickets/counters` | The worker counter counts PIC and helper tickets for `new` and `in_progress`; the "ready to close" part stays PIC-only | AC100 |
+| GET | `/api/app/persons?it_staff=true` | `open_tickets` counts PIC and helper tickets (distinct pairs) | AC104 |
+| GET | `/api/app/it-calendar/entries` | Entry gains `helpers` (`id`, `name`). `staff_id` matches the PIC or a helper | AC103 |
+| GET | `/api/app/tickets/dashboard/workload` | `open_count` counts PIC and helper tickets; `late_count` stays PIC-only. A former IT Staff helper on an open ticket appears with `is_it_staff: false` | AC104 |
+| GET | `/api/app/tickets/dashboard/late` | Unchanged: the PIC | AC104 |
+| POST | start, request-info, resolve, close, close-without-response | Unchanged: PIC scope; a helper gets 404 as any other IT Staff | AB22 |
+| GET | `/api/app/notifications` | Two new types and one audience (below) | AC101 |
+
+### Helper input
+
+- `helper_ids`: an array of person ids (`z.guid()`), at most 100 (S22), unique after lowercase normalization. An empty array means no helper.
+- Service rules under the row lock: each id holds `ticketing:ticket:work` (S5 BR5 predicate), and no id equals the resulting PIC. A failure gives 422 on `helper_ids` ("Pendamping tidak valid") and saves nothing (AC94, AB24).
+- A request that carries `helper_ids` is checked as `change_helpers`, whether or not the list differs, as the other change actions are. Outside `new`, `in_progress`, `waiting_requester` it gives 409 `INVALID_STATUS_TRANSITION` (AC98).
+- Activity log of `change-priority`: the subject names the changed parts, "prioritas", "jadwal", "pendamping", joined ("Ubah prioritas dan pendamping tiket TKT-<n>").
+
+### Notifications
+
+| Type | Audience | Recipient | Link | Dedupe key |
+|---|---|---|---|---|
+| `ticket_helper_added` | `helper` | each added helper, except the actor | `/ticket/<n>` | `ticket_helper_added:<n>:v<version>` |
+| `ticket_helper_removed` | `helper` | each removed helper, except the actor and except the new PIC of the same save | Antrean Saya | `ticket_helper_removed:<n>:v<version>` |
+
+`staff_id` is null for both types, so the CHECK `notifications_staff_by_type` holds unchanged. The key follows `notification.service.ts:94` and is unique per recipient (`@@unique([recipient_id, dedupe_key])`), so it fits `VARCHAR(64)`.
+
+### Contract changes for helpers
+
+| Date | Change | Breaking (H06) | Plan |
+|---|---|---|---|
+| 2026-12-18 | Requests of assign, reassign, change priority gain optional `helper_ids`; the change-priority refine and message include helpers | no (additive) | `docs/plans/2026-12-18-ticket-multi-assignee.md` |
+| 2026-12-18 | `ResponseTicketSchema` (and its extensions `ResponseTicketCreateSchema`, `ResponseTicketWorkResultSchema`) gain `helpers` and `viewer_relation`; `ResponseTicketAssignmentItemSchema` and the calendar entry gain `helpers`; the worklist item gains `role`; `TICKET_ACTIONS` gains `change_helpers`; notification types `ticket_helper_added`, `ticket_helper_removed` and audience `helper` | no in effect: strict answers ship with the web change in the same branch (L034). The web casts answers without a runtime parse | same |

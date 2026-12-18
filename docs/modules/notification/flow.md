@@ -155,3 +155,7 @@ S2 edit, S3 delete of a reply or an attachment, S5 change type, and S5 change pr
 | Target job | BullMQ, worker process | `ticket/notification/jobs/` | planned |
 | Retention job | BullMQ, worker process | same folder | planned |
 | R002 exempt list | `apps/api/scripts/conventions/r002-log-activity.ts` | The seen and read handlers, each with its reason (api.md → Activity log) | planned |
+
+## Multiple IT staff per ticket
+
+Implemented (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../ticket/assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../architecture/0025-ticket-helpers.md). Two types, `ticket_helper_added` and `ticket_helper_removed`, audience `helper`, actor excluded, the new PIC excluded from "removed"; lateness recipients unchanged (BR43, AC101).

@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { listPersons } from "../../../modules/application/department/person/person.service.js";
 import { ResponseTicketDashboardWorkloadSchema } from "../../../modules/application/ticket/dashboard/dashboard.schema.js";
 import { readWorkload } from "../../../modules/application/ticket/dashboard/dashboard.service.js";
-import { cleanupTickets, createPerson } from "../ticket.fixture.js";
+import prisma from "../../../config/prisma.js";
+import { addHelpers, cleanupTickets, createPerson } from "../ticket.fixture.js";
 import { insertAssigned, jakarta, NOW, recordStatements, seedCast, seedReadmeTickets, type Cast } from "./dashboard.fixture.js";
 
 // Fixture prefix `dwl-`: cleanup deletes only these rows. The numbers of the fixtures start at 880000 (dashboard.fixture.ts).
@@ -19,6 +20,60 @@ afterEach(async () => {
 
 type Result = Awaited<ReturnType<typeof readWorkload>>;
 const summary = (result: Result) => result.items.map((item) => [item.person.name, item.open_count, item.late_count, item.is_it_staff]);
+
+describe("readWorkload: helpers (AC104, A16, BR45)", () => {
+    test("AC104: a helper counts the open ticket in open_count and not in late_count; the PIC keeps both counts", async () => {
+        const late = await insertAssigned(cast, 201, "in_progress", cast.s1, jakarta("2027-01-15T10:00"));
+        await addHelpers(late, cast.s2);
+
+        const result = await readWorkload(NOW);
+
+        expect(summary(result)).toEqual([
+            ["Staf S1", 1, 1, true],
+            ["Staf S2", 1, 0, true],
+            ["Staf S3", 0, 0, true],
+        ]);
+    });
+
+    test("AC104: a person who is a PIC of one ticket and a helper of another counts both once, and a closed ticket counts for nobody", async () => {
+        const first = await insertAssigned(cast, 202, "in_progress", cast.s1, jakarta("2027-01-25T10:00"));
+        const second = await insertAssigned(cast, 203, "new", cast.s2, jakarta("2027-01-25T10:00"));
+        const closed = await insertAssigned(cast, 204, "closed", cast.s2, jakarta("2027-01-20T10:00"), {
+            resolved_at: jakarta("2027-01-19T10:00"), close_allowed_at: jakarta("2027-01-26T10:00"),
+        });
+        await addHelpers(first, cast.s2, cast.s3);
+        await addHelpers(second, cast.s1);
+        await addHelpers(closed, cast.s1);
+
+        const result = await readWorkload(NOW);
+
+        expect(summary(result)).toEqual([
+            ["Staf S1", 2, 0, true],
+            ["Staf S2", 2, 0, true],
+            ["Staf S3", 1, 0, true],
+        ]);
+    });
+
+    test("A16: a former IT Staff who is a helper of an open ticket stays in the list with is_it_staff false; a closed ticket removes the row", async () => {
+        const open = await insertAssigned(cast, 205, "in_progress", cast.s1, jakarta("2027-01-25T10:00"));
+        await addHelpers(open, cast.budi);
+
+        const result = await readWorkload(NOW);
+
+        expect(summary(result)).toContainEqual(["Budi", 1, 0, false]);
+        await prisma.ticket.update({ where: { number: open.number }, data: { status: "closed", resolved_at: jakarta("2027-01-19T10:00"), close_allowed_at: jakarta("2027-01-26T10:00") } });
+        expect(summary(await readWorkload(NOW)).map((row) => row[0])).not.toContain("Budi");
+    });
+
+    test("D09: the workload is still one statement with helpers", async () => {
+        const open = await insertAssigned(cast, 206, "in_progress", cast.s1, jakarta("2027-01-25T10:00"));
+        await addHelpers(open, cast.s2, cast.s3);
+
+        const { statements } = await recordStatements(() => readWorkload(NOW));
+
+        expect(statements).toHaveLength(1);
+    });
+});
 
 describe("readWorkload: the README fixtures (BR6, BR7)", () => {
     beforeEach(async () => {

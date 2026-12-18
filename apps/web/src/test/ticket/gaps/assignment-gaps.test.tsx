@@ -74,7 +74,7 @@ function setupDetail(permissions: string[]) {
 }
 
 async function chooseNina() {
-    const staff = await screen.findByRole("combobox", { name: /Staf IT/ });
+    const staff = await screen.findByRole("combobox", { name: /PIC/ });
     await waitFor(() => expect(staff).toHaveProperty("disabled", false));
     fireEvent.click(staff);
     fireEvent.click(await screen.findByRole("option", { name: /Nina \(2 tiket terbuka\)/ }));
@@ -117,8 +117,8 @@ describe("ticket assignment gaps: procurement (ticket BR40, AC71)", () => {
 
 describe("ticket assignment gaps: edit priority dialog on the detail", () => {
     const openPriorityDialog = async () => {
-        fireEvent.click(await screen.findByRole("button", { name: "Ubah Prioritas dan Target" }));
-        return within(await screen.findByRole("dialog", { name: /Ubah Prioritas dan Target/ }));
+        fireEvent.click(await screen.findByRole("button", { name: "Ubah Penugasan" }));
+        return within(await screen.findByRole("dialog", { name: /Ubah Penugasan/ }));
     };
 
     it("AC40: changing priority and target together saves both, raises the version, and the history shows the old and the new values", async () => {
@@ -226,7 +226,7 @@ describe("ticket assignment gaps: the requester reads the assignment", () => {
         setupDetail([K.ticketReadOwn]);
         expect(await screen.findByText("Tinggi")).toBeTruthy();
         expect(screen.getByText("Senin, 11 Jan 2027, 18.00")).toBeTruthy();
-        for (const name of ["Ubah Prioritas dan Target", "Tugaskan", "Alihkan", "Ubah"]) {
+        for (const name of ["Ubah Penugasan", "Tugaskan", "Alihkan", "Ubah"]) {
             expect(screen.queryByRole("button", { name })).toBeNull();
         }
         expect(screen.queryByRole("link", { name: "Penugasan Tiket" })).toBeNull();

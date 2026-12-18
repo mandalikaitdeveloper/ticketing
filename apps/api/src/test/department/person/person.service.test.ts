@@ -42,6 +42,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+    await prisma.ticketHelper.deleteMany({ where: { ticket: { requester: { sub: { startsWith: "psv-sub-" } } } } });
     await prisma.ticket.deleteMany({ where: { requester: { sub: { startsWith: "psv-sub-" } } } });
     await prisma.ssoSession.deleteMany({ where: { sub: { startsWith: "psv-sub-" } } });
     await prisma.person.deleteMany({ where: { sub: { startsWith: "psv-sub-" } } });
@@ -182,7 +183,8 @@ describe("listPersons", () => {
 
             expect(result.items).toHaveLength(12);
             expect(statements.filter((sql) => /FROM "public"\."persons"/.test(sql))).toHaveLength(2); // findMany + count
-            expect(statements.filter((sql) => /FROM "public"\."tickets"/.test(sql))).toHaveLength(1);
+            // One statement counts the PIC pairs and the helper pairs of the page (ADR 0025): it names both tables, once.
+            expect(statements.filter((sql) => /FROM tickets t[\s\S]*FROM ticket_helpers h JOIN tickets t/.test(sql))).toHaveLength(1);
             // The department comes with the page, by a join or by one batched query, never one query per row.
             expect(statements.filter((sql) => /FROM "public"\."departments"/.test(sql)).length).toBeLessThanOrEqual(1);
             expect(statements).toHaveLength(4); // persons, count, departments (batched), grouped tickets
@@ -216,6 +218,41 @@ describe("listPersons open_tickets (A7)", () => {
 
         const counts = Object.fromEntries(result.items.map((item) => [item.name, item.open_tickets]));
         expect(counts).toEqual({ "psv-req": 0, "psv-staff": 3, "psv-idle": 0 });
+    });
+
+    test("AC104: counts the open tickets of a PIC and of a helper, each ticket once, and not the closed ones", async () => {
+        const requester = await makePerson("req", { flags: { requester: true } });
+        const pic = await makePerson("pic", { flags: { staff: true } });
+        const helper = await makePerson("helper", { flags: { staff: true } });
+        const former = await makePerson("former", { flags: { requester: true } });
+        const category = await prisma.category.findFirstOrThrow({ orderBy: { sort_order: "asc" } });
+        const base = {
+            requester_id: requester.id, category_id: category.id, type: "incident" as const, title: "psv ticket", description: "psv description",
+            request_hash: "a".repeat(64), assignee_id: pic.id, priority: "high" as const, target_at: new Date("2026-12-31T00:00:00.000Z"),
+        };
+        const make = (status: "new" | "in_progress" | "waiting_requester" | "closed", extra: object = {}) =>
+            prisma.ticket.create({
+                data: {
+                    ...base, status, idempotency_key: crypto.randomUUID(),
+                    ...(status === "waiting_requester" ? { waiting_since: new Date() } : {}),
+                    ...(status === "closed" ? { resolved_at: new Date(), close_allowed_at: new Date(Date.now() + 86_400_000) } : {}),
+                    ...extra,
+                },
+            });
+        const open = await make("in_progress");
+        const waiting = await make("waiting_requester");
+        const closed = await make("closed");
+        await prisma.ticketHelper.createMany({ data: [
+            { ticket_number: open.number, person_id: helper.id },
+            { ticket_number: waiting.number, person_id: helper.id },
+            { ticket_number: closed.number, person_id: helper.id },
+            { ticket_number: open.number, person_id: former.id },
+        ] });
+
+        const result = await listPersons(query());
+
+        const counts = Object.fromEntries(result.items.map((item) => [item.name, item.open_tickets]));
+        expect(counts).toEqual({ "psv-req": 0, "psv-pic": 2, "psv-helper": 2, "psv-former": 1 });
     });
 
     test("is 0 for a person with no ticket", async () => {

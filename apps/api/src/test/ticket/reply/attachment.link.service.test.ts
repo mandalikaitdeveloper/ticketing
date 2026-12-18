@@ -10,7 +10,7 @@ import { deleteAttachment, issueAttachmentLink as issueAttachmentLinkWith } from
 import type { SessionActor } from "../../../modules/application/ticket/ticket.utils.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
 import {
-    ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, cleanupTickets, createPerson, insertAttachment, insertReply, insertTicket, lockWaiters, seedCategory, waitUntil,
+    ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, addHelpers, cleanupTickets, createPerson, insertAttachment, insertReply, insertTicket, lockWaiters, seedCategory, waitUntil,
     type TestPerson,
 } from "../ticket.fixture.js";
 
@@ -48,6 +48,85 @@ async function setup(options: { kind?: "pdf" | "jpg" | "png" | "txt"; name?: str
     fake.objects.set(file.object_key, { bytes: new Uint8Array([1]), contentType: "image/png", lastModified: new Date() });
     return { ticket, file };
 }
+
+describe("issueAttachmentLink: helpers (AC96, AB23, AB25)", () => {
+    let pic: TestPerson;
+    let helper: TestPerson;
+    let outsider: TestPerson;
+
+    beforeEach(async () => {
+        pic = await createPerson(PREFIX, "pic", { name: "Pic", keys: { it_staff: true } });
+        helper = await createPerson(PREFIX, "helper", { name: "Helper", keys: { it_staff: true } });
+        outsider = await createPerson(PREFIX, "outsider", { name: "Outsider", keys: { it_staff: true } });
+    });
+
+    async function teamFile() {
+        const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: pic.person.id, version: 3 });
+        await addHelpers(ticket, helper);
+        const file = await insertAttachment(ticket, { kind: "png", name: "foto.png" });
+        fake.objects.set(file.object_key, { bytes: new Uint8Array([1]), contentType: "image/png", lastModified: new Date() });
+        return { ticket, file };
+    }
+
+    test("AC96: a helper gets a link for a file of the ticket, and one link row names the helper", async () => {
+        const { ticket, file } = await teamFile();
+
+        const result = await issueAttachmentLink(helper.sub, ticket.number, file.id, STAFF_SESSION);
+
+        expect(ResponseTicketAttachmentLinkSchema.safeParse(result).success).toBe(true);
+        expect(await linksOf(file.id)).toMatchObject([{ person_id: helper.person.id }]);
+    });
+
+    test("AB23: another IT Staff gets the 404 of the file, and no link row is written", async () => {
+        const { ticket, file } = await teamFile();
+
+        const error = await refused(issueAttachmentLink(outsider.sub, ticket.number, file.id, STAFF_SESSION));
+
+        expect(error).toMatchObject({ statusCode: 404, code: "ATTACHMENT_NOT_FOUND" });
+        expect(await linksOf(file.id)).toHaveLength(0);
+    });
+
+    test("S22, D14: an IT Staff outside the team gets 404 without waiting for a held FOR UPDATE", async () => {
+        const { ticket, file } = await teamFile();
+        const holder = new Client({ connectionString: env.DATABASE_URL });
+        await holder.connect();
+        try {
+            await holder.query("BEGIN");
+            await holder.query("SELECT number FROM tickets WHERE number = $1 FOR UPDATE", [ticket.number]);
+            const call = refused(issueAttachmentLink(outsider.sub, ticket.number, file.id, STAFF_SESSION));
+            const outcome = await Promise.race([call, Bun.sleep(1_000).then(() => "waiting")]);
+
+            expect(outcome).toMatchObject({ statusCode: 404, code: "ATTACHMENT_NOT_FOUND" });
+        } finally {
+            await holder.query("ROLLBACK").catch(() => undefined);
+            await holder.end();
+        }
+        expect(await linksOf(file.id)).toHaveLength(0);
+    });
+
+    test("AB25: a helper removed while the link request waits for the ticket lock gets 404 and no link row", async () => {
+        const { ticket, file } = await teamFile();
+        let release!: () => void;
+        const released = new Promise<void>((resolve) => { release = resolve; });
+        let taken!: () => void;
+        const lockTaken = new Promise<void>((resolve) => { taken = resolve; });
+        const holder = prisma.$transaction(async (tx) => {
+            await tx.$queryRaw`SELECT number FROM tickets WHERE number = ${ticket.number} FOR UPDATE`;
+            taken();
+            await released;
+            await tx.ticketHelper.deleteMany({ where: { ticket_number: ticket.number } });
+        }, { timeout: 20_000 });
+        await lockTaken;
+
+        const call = refused(issueAttachmentLink(helper.sub, ticket.number, file.id, STAFF_SESSION));
+        await waitUntil(async () => (await lockWaiters()) >= 1);
+        release();
+        await holder;
+
+        expect(await call).toMatchObject({ statusCode: 404, code: "ATTACHMENT_NOT_FOUND" });
+        expect(await linksOf(file.id)).toHaveLength(0);
+    });
+});
 
 describe("issueAttachmentLink: the happy path (AC33, AC37, AC54, AC57, AC58, AC62)", () => {
     test("AC33: the owner gets url and expires_at, in the shared schema, and nothing else", async () => {

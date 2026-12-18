@@ -30,6 +30,7 @@ import {
   TICKET_ATTACHMENT_MIN_BYTES,
   TICKET_START_MODE,
   TICKET_TARGET_MARK,
+  TICKET_VIEWER_RELATION,
   TICKET_WORKLIST_TABS,
   TicketStartModeEnumSchema,
   TicketTargetMarkEnumSchema,
@@ -53,9 +54,10 @@ describe("enum lists", () => {
     ]);
     expect([...TICKET_ACTIONS]).toEqual([
       "edit", "cancel", "reply", "remove",
-      "assign", "reassign", "reject", "change_type", "change_priority", "change_target", "change_start",
+      "assign", "reassign", "reject", "change_type", "change_priority", "change_target", "change_start", "change_helpers",
       "start", "request_info", "resolve", "reopen", "close", "close_without_response",
     ]);
+    expect([...TICKET_VIEWER_RELATION]).toEqual(["requester", "pic", "helper", "none"]);
     expect([...TICKET_START_MODE]).toEqual(["now", "scheduled"]);
     expect(TicketStartModeEnumSchema.safeParse("later").success).toBe(false);
     expect([...TICKET_OPEN_STATUSES]).toEqual(["new", "in_progress", "waiting_requester"]);
@@ -208,9 +210,22 @@ describe("answers", () => {
     category: { id: CATEGORY, name: "Aplikasi", is_active: true },
     department: { slug: "gudang", display_name: null },
     requester: { id: "p1", name: "Rina" },
-    assignee: null, reject_reason: null,
+    assignee: null, helpers: [], viewer_relation: "requester", reject_reason: null,
     priority: null, target_at: null, planned_start_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 1, allowed_actions: ["edit", "cancel", "reply", "remove"], type_category_locked: false, attachments: [], created_at: at, updated_at: at,
   };
+
+  test("the detail holds helpers and viewer_relation, both required (AC93, AC95)", () => {
+    const helpers = [{ id: PERSON, name: "Eka" }, { id: "p2", name: "Fani" }];
+    expect(ResponseTicketSchema.parse({ ...detail, helpers, viewer_relation: "helper" }).helpers).toEqual(helpers);
+    for (const relation of TICKET_VIEWER_RELATION) expect(ResponseTicketSchema.safeParse({ ...detail, viewer_relation: relation }).success).toBe(true);
+    expect(ResponseTicketSchema.safeParse({ ...detail, viewer_relation: "admin" }).success).toBe(false);
+    expect(ResponseTicketSchema.safeParse({ ...detail, helpers: [{ id: PERSON, name: "Eka", email: "e@x" }] }).success).toBe(false);
+    expect(ResponseTicketSchema.safeParse({ ...detail, helpers: [{ id: PERSON }] }).success).toBe(false);
+    for (const key of ["helpers", "viewer_relation"]) {
+      const { [key]: _gone, ...rest } = detail as Record<string, unknown>;
+      expect(ResponseTicketSchema.safeParse(rest).success).toBe(false);
+    }
+  });
 
   test("the detail accepts a null department, priority, and target, and returns Dates", () => {
     const parsed = ResponseTicketSchema.parse({ ...detail, department: null });
@@ -341,7 +356,7 @@ describe("ResponseTicketAttachmentSchema", () => {
       number: 1, title: "t", description: "d", status: "new", type: "incident",
       category: { id: CATEGORY, name: "Aplikasi", is_active: true },
       department: null, requester: { id: "p1", name: "Rina" },
-      assignee: null, reject_reason: null,
+      assignee: null, helpers: [], viewer_relation: "requester", reject_reason: null,
       priority: null, target_at: null, planned_start_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 1, allowed_actions: ["reply"], type_category_locked: false, created_at: at, updated_at: at,
     };
     expect(ResponseTicketSchema.safeParse({ ...detail, attachments: [live, live, live] }).success).toBe(true);
@@ -526,10 +541,18 @@ describe("assignment answers", () => {
   const at = "2026-12-16T01:00:00.000Z";
   const item = {
     number: 1, title: "t", status: "new", type: "incident", priority: null, target_at: null, planned_start_at: null, target_mark: null, close_allowed_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false,
-    assignee: null, requester: { name: "Rina" }, department: { slug: "gudang", display_name: null },
+    assignee: null, helpers: [], requester: { name: "Rina" }, department: { slug: "gudang", display_name: null },
     version: 1, allowed_actions: ["assign", "reject"], created_at: at, updated_at: at,
   };
   const list = { items: [item], total: 1, page: 1, take: 20, query: { view: "unassigned", page: 1, take: 20 } };
+
+  test("the queue item holds helpers, required and strict (AC106)", () => {
+    const helpers = [{ id: PERSON, name: "Eka" }];
+    expect(ResponseTicketAssignmentItemSchema.parse({ ...item, helpers }).helpers).toEqual(helpers);
+    const { helpers: _gone, ...rest } = item;
+    expect(ResponseTicketAssignmentItemSchema.safeParse(rest).success).toBe(false);
+    expect(ResponseTicketAssignmentItemSchema.safeParse({ ...item, helpers: [{ id: PERSON, name: "Eka", email: "e@x" }] }).success).toBe(false);
+  });
 
   test("the queue item holds the three S10 fields, all required", () => {
     const parsed = ResponseTicketAssignmentItemSchema.parse({ ...item, no_response_close_at: at, no_response_close_open: true, close_open: true });
@@ -558,7 +581,7 @@ describe("assignment answers", () => {
     const detail = {
       number: 1, title: "t", description: "d", status: "rejected", type: "incident",
       category: { id: CATEGORY, name: "Aplikasi", is_active: true }, department: null,
-      requester: { id: "p1", name: "Rina" }, priority: "high", target_at: at, planned_start_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 3,
+      requester: { id: "p1", name: "Rina" }, helpers: [], viewer_relation: "none", priority: "high", target_at: at, planned_start_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 3,
       allowed_actions: [], type_category_locked: false, attachments: [], created_at: at, updated_at: at,
     };
     const full = { ...detail, assignee: { id: PERSON, name: "Dani" }, reject_reason: "Di luar lingkup" };
@@ -660,7 +683,7 @@ describe("planned start inputs (AC77 to AC82, AC86)", () => {
     const detail = {
       number: 1, title: "t", description: "d", status: "new", type: "incident",
       category: { id: CATEGORY, name: "Aplikasi", is_active: true }, department: null,
-      requester: { id: "p1", name: "Rina" }, assignee: null, reject_reason: null,
+      requester: { id: "p1", name: "Rina" }, assignee: null, helpers: [], viewer_relation: "none", reject_reason: null,
       priority: null, target_at: null, planned_start_at: null, target_mark: null, first_responded_at: null, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null, version: 1, allowed_actions: ["change_start"], type_category_locked: false, attachments: [], created_at: at, updated_at: at,
     };
     expect(ResponseTicketSchema.parse({ ...detail, planned_start_at: at }).planned_start_at).toBeInstanceOf(Date);
@@ -672,12 +695,66 @@ describe("planned start inputs (AC77 to AC82, AC86)", () => {
 
     const item = {
       number: 1, title: "t", status: "new", type: "incident", priority: null, target_at: null, planned_start_at: null, target_mark: null, close_allowed_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false,
-      assignee: null, requester: { name: "Rina" }, department: null, version: 1, allowed_actions: ["assign"], created_at: at, updated_at: at,
+      assignee: null, helpers: [], requester: { name: "Rina" }, department: null, version: 1, allowed_actions: ["assign"], created_at: at, updated_at: at,
     };
     expect(ResponseTicketAssignmentItemSchema.parse({ ...item, planned_start_at: at }).planned_start_at).toBeInstanceOf(Date);
     expect(ResponseTicketAssignmentItemSchema.safeParse(item).success).toBe(true);
     const { planned_start_at: _itemGone, ...itemWithoutStart } = item;
     expect(ResponseTicketAssignmentItemSchema.safeParse(itemWithoutStart).success).toBe(false);
+  });
+});
+
+describe("helper_ids inputs (AC93, AC94, AC98, AC99)", () => {
+  const H1 = "AAAAAAAA-1111-4111-8111-111111111111";
+  const H2 = "bbbbbbbb-2222-4222-8222-222222222222";
+  const assign = { assignee_id: PERSON, priority: "high" as const, target_at: OFFSET_TARGET, start_mode: "now" as const, version: 1 };
+  const reassign = { assignee_id: PERSON, version: 2 };
+  const reprioritize = { priority: "low" as const, version: 3 };
+  const requests = [
+    ["assign", RequestTicketAssignSchema, assign],
+    ["reassign", RequestTicketReassignSchema, reassign],
+    ["change priority", RequestTicketChangePrioritySchema, reprioritize],
+  ] as const;
+
+  for (const [name, schema, base] of requests) {
+    describe(name, () => {
+      test("helper_ids is optional and absent from the output when not sent", () => {
+        const parsed = schema.parse(base) as { helper_ids?: string[] };
+        expect(parsed.helper_ids).toBeUndefined();
+      });
+
+      test("accepts an empty list and lowercases every guid", () => {
+        expect((schema.parse({ ...base, helper_ids: [] }) as { helper_ids?: string[] }).helper_ids).toEqual([]);
+        expect((schema.parse({ ...base, helper_ids: [H1, H2] }) as { helper_ids?: string[] }).helper_ids).toEqual([H1.toLowerCase(), H2]);
+      });
+
+      test("accepts 100 items and refuses 101", () => {
+        const make = (count: number) => Array.from({ length: count }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`);
+        expect(schema.safeParse({ ...base, helper_ids: make(100) }).success).toBe(true);
+        expect(schema.safeParse({ ...base, helper_ids: make(101) }).success).toBe(false);
+      });
+
+      test("refuses a duplicate after lowercase on the path helper_ids", () => {
+        const result = schema.safeParse({ ...base, helper_ids: [H1, H1.toLowerCase()] });
+        expect(result.success).toBe(false);
+        expect(result.error?.issues.map((i) => i.path.join("."))).toContain("helper_ids");
+        expect(messages(result)).toContain("Pendamping tidak valid");
+      });
+
+      test("refuses a value that is not a guid, null, and a non-array", () => {
+        for (const bad of [["abc"], [""], [1], [null], null, "x", {}]) {
+          expect(schema.safeParse({ ...base, helper_ids: bad }).success).toBe(false);
+        }
+      });
+    });
+  }
+
+  test("change priority accepts helper_ids alone and still refuses an empty request (AC99)", () => {
+    expect(RequestTicketChangePrioritySchema.safeParse({ helper_ids: [H2], version: 3 }).success).toBe(true);
+    expect(RequestTicketChangePrioritySchema.safeParse({ helper_ids: [], version: 3 }).success).toBe(true);
+    const empty = RequestTicketChangePrioritySchema.safeParse({ version: 3 });
+    expect(empty.success).toBe(false);
+    expect(messages(empty)).toEqual(["Isi prioritas, target, waktu mulai, atau pendamping"]);
   });
 });
 

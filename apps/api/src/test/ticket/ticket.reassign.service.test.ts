@@ -4,7 +4,7 @@ import prisma from "../../config/prisma.js";
 import { ResponseTicketSchema, type ParsedTicketReassignDTO } from "../../modules/application/ticket/ticket.schema.js";
 import { reassignTicket as reassignTicketAs } from "../../modules/application/ticket/ticket.service.js";
 import {
-    ADMIN_SESSION, cleanupTickets, createPerson, insertChange, insertTicket, raceOnHeldLock, seedCategory, staffKeys, withFailingChangeInsert, type TestPerson,
+    ADMIN_SESSION, addHelpers, cleanupTickets, createPerson, helperIdsOf, insertChange, insertTicket, raceOnHeldLock, seedCategory, staffKeys, withFailingChangeInsert, type TestPerson,
 } from "./ticket.fixture.js";
 
 // Fixture prefix `tra-`: cleanup deletes only these rows. `NOW` is Monday 11 Jan 2027, 10.00 in Asia/Jakarta (N7: a fixed clock).
@@ -50,6 +50,103 @@ describe("reassignTicket: one clock per request (F2)", () => {
         const result = await reassignTicket(admin.sub, ticket.number, body(), now);
 
         expect(result.target_mark).toBeNull();
+    });
+});
+
+describe("reassignTicket: helpers (AC99, BR41, BR43)", () => {
+    const staffOf = (label: string, name: string) => createPerson(PREFIX, label, { name, keys: staffKeys });
+    const recipients = async (number: number, type: "ticket_helper_added" | "ticket_helper_removed") =>
+        (await prisma.notification.findMany({ where: { ticket_number: number, type } })).map((row) => row.recipient_id).sort();
+
+    test("AC99: an absent helper_ids keeps the helpers minus the new PIC, and the old PIC leaves the ticket", async () => {
+        const bima = await staffOf("bima", "Bima");
+        const ticket = await assigned();
+        await addHelpers(ticket, bima, s2);
+
+        const result = await reassignTicket(admin.sub, ticket.number, body({ assignee_id: s2.person.id }), NOW);
+
+        expect(result.helpers).toEqual([{ id: bima.person.id, name: "Bima" }]);
+        expect(await helperIdsOf(ticket.number)).toEqual([bima.person.id]);
+        expect(await stored(ticket.number)).toMatchObject({ assignee_id: s2.person.id, version: 3 });
+        const row = (await history(ticket.number)).at(-1);
+        expect(row?.before).toMatchObject({ helpers: [{ id: bima.person.id, name: "Bima" }, { id: s2.person.id, name: "Staff Two" }] });
+        expect(row?.after).toMatchObject({ helpers: [{ id: bima.person.id, name: "Bima" }] });
+    });
+
+    test("AC99: an absent helper_ids with no change in the set adds no helpers key to the history", async () => {
+        const bima = await staffOf("bima", "Bima");
+        const ticket = await assigned();
+        await addHelpers(ticket, bima);
+
+        await reassignTicket(admin.sub, ticket.number, body(), NOW);
+
+        const row = (await history(ticket.number)).at(-1);
+        expect(row?.before).not.toHaveProperty("helpers");
+        expect(row?.after).not.toHaveProperty("helpers");
+        expect(await helperIdsOf(ticket.number)).toEqual([bima.person.id]);
+    });
+
+    test("AC99: a list with the new PIC gives 422 and saves nothing; a sent list replaces the helpers", async () => {
+        const bima = await staffOf("bima", "Bima");
+        const adi = await staffOf("adi", "Adi");
+        const ticket = await assigned();
+        await addHelpers(ticket, bima);
+
+        const error = await failure(reassignTicket(admin.sub, ticket.number, body({ helper_ids: [adi.person.id, s2.person.id] }), NOW));
+
+        expect(error).toMatchObject({ statusCode: 422, details: [expect.objectContaining({ path: ["helper_ids"] })] });
+        expect(await helperIdsOf(ticket.number)).toEqual([bima.person.id]);
+        expect(await stored(ticket.number)).toMatchObject({ assignee_id: s1.person.id, version: 2 });
+
+        const result = await reassignTicket(admin.sub, ticket.number, body({ helper_ids: [adi.person.id] }), NOW);
+
+        expect(result.helpers).toEqual([{ id: adi.person.id, name: "Adi" }]);
+        expect(await helperIdsOf(ticket.number)).toEqual([adi.person.id]);
+    });
+
+    test("AC99: an empty list removes every helper", async () => {
+        const bima = await staffOf("bima", "Bima");
+        const ticket = await assigned();
+        await addHelpers(ticket, bima);
+
+        await reassignTicket(admin.sub, ticket.number, body({ helper_ids: [] }), NOW);
+
+        expect(await helperIdsOf(ticket.number)).toEqual([]);
+    });
+
+    test("BR43: added and removed notices; the new PIC is not a removed recipient", async () => {
+        const bima = await staffOf("bima", "Bima");
+        const adi = await staffOf("adi", "Adi");
+        const ticket = await assigned();
+        await addHelpers(ticket, bima, s2);
+
+        await reassignTicket(admin.sub, ticket.number, body({ assignee_id: s2.person.id, helper_ids: [adi.person.id] }), NOW);
+
+        expect(await recipients(ticket.number, "ticket_helper_added")).toEqual([adi.person.id]);
+        expect(await recipients(ticket.number, "ticket_helper_removed")).toEqual([bima.person.id]);
+        const removed = await prisma.notification.findFirstOrThrow({ where: { ticket_number: ticket.number, type: "ticket_helper_removed" } });
+        expect(removed).toMatchObject({ audience: "helper", staff_id: null, dedupe_key: `ticket_helper_removed:${ticket.number}:v3` });
+    });
+
+    test("BR43: a helper who becomes the PIC gets the reassigned notice and no removed notice", async () => {
+        const ticket = await assigned();
+        await addHelpers(ticket, s2);
+
+        await reassignTicket(admin.sub, ticket.number, body({ assignee_id: s2.person.id }), NOW);
+
+        expect(await recipients(ticket.number, "ticket_helper_removed")).toEqual([]);
+        const forS2 = await prisma.notification.findMany({ where: { ticket_number: ticket.number, recipient_id: s2.person.id } });
+        expect(forS2.map((row) => row.type)).toEqual(["ticket_reassigned"]);
+    });
+
+    test("D14: a helper change on a stale version saves nothing", async () => {
+        const bima = await staffOf("bima", "Bima");
+        const ticket = await assigned();
+
+        const error = await failure(reassignTicket(admin.sub, ticket.number, body({ version: 1, helper_ids: [bima.person.id] }), NOW));
+
+        expect(error).toMatchObject({ statusCode: 409, code: "STALE_VERSION" });
+        expect(await helperIdsOf(ticket.number)).toEqual([]);
     });
 });
 

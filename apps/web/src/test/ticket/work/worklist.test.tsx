@@ -64,6 +64,23 @@ describe("Antrean Saya", () => {
         expect(within(rows[0]!).getByText("Gudang")).toBeTruthy();
     });
 
+    it("AC100: a helper row has the badge Pendamping and no row action, in the table and in the phone list", async () => {
+        setup({}, [
+            makeWorklistItem({ number: 7, title: "Dibantu Andi", role: "helper", allowed_actions: ["start"] }),
+            makeWorklistItem({ number: 8, title: "Dipegang Andi", role: "pic", allowed_actions: ["start"] }),
+        ]);
+        await screen.findAllByText("Dibantu Andi");
+        const tableRows = within(desktop()).getAllByRole("row").slice(1);
+        expect(within(tableRows[0]!).getByText("Pendamping")).toBeTruthy();
+        expect(within(tableRows[0]!).queryByRole("button", { name: "Pilih aksi TKT-7" })).toBeNull();
+        expect(within(tableRows[1]!).queryByText("Pendamping")).toBeNull();
+        expect(within(tableRows[1]!).getByRole("button", { name: "Pilih aksi TKT-8" })).toBeTruthy();
+        // The phone list renders the same rows: one badge for TKT-7, and still one action button for TKT-8 per list.
+        expect(screen.getAllByText("Pendamping")).toHaveLength(2);
+        expect(screen.queryAllByRole("button", { name: "Pilih aksi TKT-7" })).toHaveLength(0);
+        expect(screen.getAllByRole("button", { name: "Pilih aksi TKT-8" })).toHaveLength(2);
+    });
+
     it("shows the mark pill from target_mark and nothing when it is null (AC56, AC57)", async () => {
         setup({}, [
             makeWorklistItem({ number: 1, target_mark: "overdue" }),

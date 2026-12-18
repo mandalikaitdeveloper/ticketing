@@ -6,7 +6,7 @@ import { logger } from "../../../lib/logger.js";
 import { ResponseTicketReplySchema } from "../../../modules/application/ticket/reply/reply.schema.js";
 import { deleteReply as deleteReplyWith } from "../../../modules/application/ticket/reply/reply.service.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
-import { REQUESTER_SESSION, cleanupTickets, createPerson, idleTransactions, insertAttachment, insertReply, insertTicket, seedCategory, type TestPerson } from "../ticket.fixture.js";
+import { REQUESTER_SESSION, addHelpers, cleanupTickets, createPerson, idleTransactions, insertAttachment, insertReply, insertTicket, presetKeys, seedCategory, sessionOf, type TestPerson } from "../ticket.fixture.js";
 
 /** The delete is an action of the own key (`ticket:reply-own`, BR25): every caller holds the Requester preset. */
 const deleteReply = (sub: string, number: number, replyId: string, body: Parameters<typeof deleteReplyWith>[3]) =>
@@ -195,6 +195,30 @@ describe("deleteReply: access (AC63, AB20, AB26)", () => {
         expect(failure).toMatchObject({ statusCode: 404, code: "REPLY_NOT_FOUND" });
         expect(missingTicket).toMatchObject({ statusCode: 404, code: "REPLY_NOT_FOUND" });
         expect((await prisma.ticketReply.findUniqueOrThrow({ where: { id: reply.id } })).deleted_at).toBeNull();
+    });
+
+    test("BR38: a helper with the Requester keys too deletes neither the reply of the PIC nor an own reply on this ticket: 404, nothing changes", async () => {
+        const pic = await createPerson(PREFIX, "pic", { name: "Pic", keys: { it_staff: true } });
+        const helper = await createPerson(PREFIX, "helper", { name: "Helper", keys: { it_staff: true, requester: true } });
+        const session = sessionOf(presetKeys({ it_staff: true, requester: true }));
+        const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: pic.person.id, version: 3 });
+        await addHelpers(ticket, helper);
+        const picReply = await insertReply(ticket, pic, { body: "Balasan PIC", version: 3 });
+        const ownReply = await insertReply(ticket, helper, { body: "Balasan pendamping", version: 2 });
+        const file = await insertAttachment(ticket, { replyId: ownReply.id });
+        fake.objects.set(file.object_key, { bytes: new Uint8Array([1]), contentType: "image/png", lastModified: new Date() });
+
+        const ofPic = await refused(deleteReplyWith(helper.sub, ticket.number, picReply.id, { version: 3 }, session));
+        const ofOwn = await refused(deleteReplyWith(helper.sub, ticket.number, ownReply.id, { version: 3 }, session));
+
+        expect(ofPic).toMatchObject({ statusCode: 404, code: "REPLY_NOT_FOUND" });
+        expect(ofOwn).toMatchObject({ statusCode: 404, code: "REPLY_NOT_FOUND" });
+        expect((await prisma.ticketReply.findMany({ where: { ticket_number: ticket.number } })).map((row) => [row.body, row.deleted_at])).toEqual(
+            expect.arrayContaining([["Balasan PIC", null], ["Balasan pendamping", null]]));
+        expect(await prisma.ticketAttachment.count({ where: { id: file.id, deleted_at: null } })).toBe(1);
+        expect(await versionOf(ticket.number)).toBe(3);
+        expect(await changesOf(ticket.number)).toHaveLength(0);
+        expect(fake.deletes).toEqual([]);
     });
 
     test("a reply of another ticket of mine gives 404 on this ticket (the pair is checked)", async () => {

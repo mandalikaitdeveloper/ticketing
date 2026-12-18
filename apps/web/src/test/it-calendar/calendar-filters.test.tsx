@@ -104,6 +104,7 @@ const entry = (title: string, start: string, end: string): ResponseCalendarEntry
     title,
     department: null,
     assignee: { id: "x", name: "Rani Pratama" },
+    helpers: [],
     label: "scheduled",
     start_date: start,
     end_date: end,

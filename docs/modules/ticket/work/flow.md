@@ -178,3 +178,7 @@ S6 has no queue and no job.
 | Actor-key check | key registry | `ticket:work` is an actor key (`actor: true`); `holdsItStaffKey` is replaced by this flag (rbac, 2026-12-17) | implemented |
 | Storage | S3 module | The text actions reuse the S3 put, the cleanup queue, and the link flow (ADR 0014) | planned |
 | Sidebar and home redirect | web | "Antrean Saya" for a session with the IT Staff key; the IT Staff home redirect to `/ticket/worklist` | planned |
+
+## Multiple IT staff per ticket
+
+Implemented (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../../architecture/0025-ticket-helpers.md). Antrean Saya lists PIC and helper tickets in the active tabs and history with `role`; "Perlu Ditutup" and every work action stay with the PIC (BR37, BR42, AB22).

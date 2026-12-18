@@ -3,6 +3,7 @@ import type { ResponseCalendarEntryDTO } from "@ticketing/shared/it-calendar/it-
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { helperNames } from "@/features/ticket/ticket.labels";
 import { cn } from "@/lib/utils";
 import { formatDateRange } from "../it-calendar.dates";
 import { CALENDAR_LABEL_CLASS, CALENDAR_LABEL_TEXT, CALENDAR_PRIORITY_TEXT } from "../it-calendar.labels";
@@ -52,6 +53,7 @@ export function CalendarSummaryDialog({ entry, onClose, returnFocusFallback }: C
                             <Field name="Tanggal">{formatDateRange(entry.start_date, entry.end_date)}</Field>
                             <Field name="Departemen">{departmentText(entry.department)}</Field>
                             <Field name="Staf IT">{entry.assignee.name}</Field>
+                            {entry.helpers.length > 0 ? <Field name="Pendamping">{helperNames(entry.helpers)}</Field> : null}
                             {detail ? (
                                 <Field name="Tiket">
                                     <span className="flex flex-wrap items-center gap-2">

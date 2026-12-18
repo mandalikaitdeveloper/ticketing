@@ -141,6 +141,14 @@ export async function insertTicket(owner: TestPerson, category: Category, overri
     return ticket;
 }
 
+/** Helper rows (ADR 0025) written straight through Prisma. The ticket needs a PIC first (the deferred trigger `ticket_helpers_need_pic`). */
+export const addHelpers = (ticket: Pick<Ticket, "number">, ...helpers: TestPerson[]) =>
+    prisma.ticketHelper.createMany({ data: helpers.map((helper) => ({ ticket_number: ticket.number, person_id: helper.person.id })) });
+
+/** The helper ids of a ticket as stored, sorted, for an assertion. */
+export const helperIdsOf = async (number: number): Promise<string[]> =>
+    (await prisma.ticketHelper.findMany({ where: { ticket_number: number }, select: { person_id: true } })).map((row) => row.person_id).sort();
+
 /** One history row written straight through Prisma, for a test that starts from a status the S5 actions cannot reach. */
 export const insertChange = (
     ticketNumber: number, actor: TestPerson, type: TicketChangeType, version: number,
@@ -327,6 +335,8 @@ export async function cleanupTickets(prefix: string): Promise<void> {
     await prisma.ticketChange.deleteMany({ where: { OR: [{ actor_id: { in: ids } }, { ticket: { requester_id: { in: ids } } }] } });
     // S9: notifications restrict the ticket and the person (L144).
     await prisma.notification.deleteMany({ where: { OR: [{ recipient_id: { in: ids } }, { staff_id: { in: ids } }, { ticket: tickets }] } });
+    // ADR 0025: helper rows restrict the ticket and the person, so they go before both.
+    await prisma.ticketHelper.deleteMany({ where: { OR: [{ person_id: { in: ids } }, { ticket: tickets }] } });
     await prisma.ticket.deleteMany({ where: { requester_id: { in: ids } } });
     await prisma.loggingActivity.deleteMany({ where: { email: { startsWith: prefix } } });
     await prisma.person.deleteMany({ where: { id: { in: ids } } });

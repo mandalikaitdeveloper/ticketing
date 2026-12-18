@@ -67,11 +67,70 @@ afterEach(async () => {
     await prisma.ticketReply.deleteMany({ where: ofPrefix });
     await prisma.ticketChange.deleteMany({ where: ofPrefix });
     await prisma.notification.deleteMany({ where: { ticket: { requester: { sub: { startsWith: PREFIX } } } } });
+    await prisma.ticketHelper.deleteMany({ where: ofPrefix });
     await prisma.ticket.deleteMany({ where: { requester: { sub: { startsWith: PREFIX } } } });
 });
 afterAll(async () => {
     await cleanupTickets(PREFIX);
     await prisma.ssoSession.deleteMany({ where: { sub: { startsWith: PREFIX } } });
+});
+
+describe("a helper on the thread and the post (AC95, AC96, AB23)", () => {
+    let pic: TestPerson;
+    let helper: TestPerson;
+    let outsider: TestPerson;
+    let helperToken: string;
+    let outsiderToken: string;
+
+    beforeAll(async () => {
+        pic = await createPerson(PREFIX, "pic", { name: "Pic", keys: { it_staff: true } });
+        helper = await createPerson(PREFIX, "helper", { name: "Helper", keys: { it_staff: true } });
+        outsider = await createPerson(PREFIX, "outsider", { name: "Outsider", keys: { it_staff: true } });
+        helperToken = (await createSessionToken({ sub: helper.sub, email: `${PREFIX}helper@test.local`, permissions: presetKeys({ it_staff: true }) })).accessToken;
+        outsiderToken = (await createSessionToken({ sub: outsider.sub, email: `${PREFIX}outsider@test.local`, permissions: presetKeys({ it_staff: true }) })).accessToken;
+    });
+
+    const teamTicket = async () => {
+        const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: pic.person.id, version: 3 });
+        await prisma.ticketHelper.create({ data: { ticket_number: ticket.number, person_id: helper.person.id } });
+        return ticket;
+    };
+
+    test("AC96: a helper reads the thread (200 in the shared schema) and another IT Staff gets 404", async () => {
+        const ticket = await teamTicket();
+        await insertReply(ticket, rina, { body: "Satu", version: 2 });
+
+        const mine = await get(`/${ticket.number}/replies`, helperToken);
+        const other = await get(`/${ticket.number}/replies`, outsiderToken);
+
+        expect(mine.status).toBe(200);
+        expect(ResponseTicketReplyListSchema.safeParse(await dataOf(mine)).success).toBe(true);
+        expect(other.status).toBe(404);
+        expect((await errorOf(other)).code).toBe("TICKET_NOT_FOUND");
+    });
+
+    test("AC96: a helper posts a reply with a file (201 in the shared schema); another IT Staff gets 404 and no row", async () => {
+        const ticket = await teamTicket();
+
+        const ok = await post(ticket.number, helperToken, fieldsOf(3), [{ name: "log.pdf", bytes: pdfBytes() }]);
+        const refused = await post(ticket.number, outsiderToken, fieldsOf(4));
+
+        expect(ok.status).toBe(201);
+        const created = await dataOf(ok);
+        expect(ResponseTicketReplyCreateSchema.safeParse(created).success).toBe(true);
+        expect(created).toMatchObject({ sender: { name: "Helper" }, sender_role: "it_staff" });
+        expect(created.attachments).toHaveLength(1);
+        expect(refused.status).toBe(404);
+        expect(await prisma.ticketReply.count({ where: { ticket_number: ticket.number } })).toBe(1);
+    });
+
+    test("AC95: a helper removed from the ticket gets 404 on the thread and on a post", async () => {
+        const ticket = await teamTicket();
+        await prisma.ticketHelper.deleteMany({ where: { ticket_number: ticket.number } });
+
+        expect((await get(`/${ticket.number}/replies`, helperToken)).status).toBe(404);
+        expect((await post(ticket.number, helperToken, fieldsOf(3))).status).toBe(404);
+    });
 });
 
 describe("the gate of the thread and the post", () => {

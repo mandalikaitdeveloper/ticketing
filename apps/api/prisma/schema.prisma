@@ -155,6 +155,7 @@ model Person {
   permissions            PersonPermission[]
   tickets                Ticket[]               @relation("TicketRequester")
   assigned_tickets       Ticket[]               @relation("TicketAssignee")
+  helper_tickets         TicketHelper[]         @relation("TicketHelperPerson")
   changes                TicketChange[]
   replies                TicketReply[]
   attachment_links       TicketAttachmentLink[]
@@ -284,6 +285,8 @@ enum NotificationType {
   priority_reminder
   priority_dropped
   ticket_closed_no_response
+  ticket_helper_added
+  ticket_helper_removed
 }
 
 enum NotificationAudience {
@@ -291,6 +294,7 @@ enum NotificationAudience {
   assignee
   previous_assignee
   it_admin
+  helper
 }
 
 /// Hand SQL (migration ticket_request): CHECK tickets_title_not_blank,
@@ -335,6 +339,7 @@ model Ticket {
   replies       TicketReply[]
   attachments   TicketAttachment[]
   notifications Notification[]
+  helpers       TicketHelper[]
 
   @@unique([requester_id, idempotency_key])
   @@index([requester_id, updated_at, number])
@@ -349,6 +354,22 @@ model Ticket {
   @@index([first_responded_at])
   @@index([resolved_at])
   @@map("tickets")
+}
+
+/// A helper IT staff member of a ticket, next to the PIC (`Ticket.assignee_id`). Delete strategy: hard.
+/// Hand SQL (migration ticket_helpers): CONSTRAINT TRIGGER ticket_helpers_need_pic,
+/// CONSTRAINT TRIGGER tickets_pic_not_helper (both DEFERRABLE INITIALLY DEFERRED).
+model TicketHelper {
+  ticket_number Int
+  person_id     String
+  created_at    DateTime @default(now())
+
+  ticket Ticket @relation(fields: [ticket_number], references: [number], onDelete: Restrict)
+  person Person @relation("TicketHelperPerson", fields: [person_id], references: [id], onDelete: Restrict)
+
+  @@id([ticket_number, person_id])
+  @@index([person_id])
+  @@map("ticket_helpers")
 }
 
 /// Hand SQL (migration ticket_request): CHECK ticket_changes_version_positive.

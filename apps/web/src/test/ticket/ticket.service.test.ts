@@ -42,6 +42,23 @@ describe("ticket service", () => {
         ]);
     });
 
+    it("forwards helper_ids on assign, reassign and change-priority (AC93, AC98, AC99)", async () => {
+        const assignee_id = "7fe500f9-e9fa-4e1a-8fa7-985bb6428df1";
+        const helper_ids = ["11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"];
+        const assign = { assignee_id, priority: "high", target_at: "2026-12-18T10:00:00+07:00", start_mode: "now", helper_ids, version: 3 } as const;
+        const reassign = { assignee_id, helper_ids, version: 4 };
+        const changePriority = { helper_ids: [], version: 5 };
+        await tickets.assign(42, assign);
+        await tickets.reassign(42, reassign);
+        await tickets.changePriority(42, changePriority);
+
+        expect(vi.mocked(apiFetch).mock.calls).toEqual([
+            ["/tickets/42/assign", { method: "POST", json: assign }],
+            ["/tickets/42/reassign", { method: "POST", json: reassign }],
+            ["/tickets/42/change-priority", { method: "POST", json: changePriority }],
+        ]);
+    });
+
     it("uses the seven S2 endpoints and sends the locked request shapes", async () => {
         const query = { search: "TKT-42", page: 2, take: 20 };
         const history = { page: 1, take: 20 };

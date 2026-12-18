@@ -13,7 +13,7 @@ import { runCleanupRetry } from "../../../modules/application/ticket/attachment-
 import { replyRequestHash } from "../../../modules/application/ticket/ticket.utils.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
 import {
-    ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, sessionOf,
+    ADMIN_SESSION, REQUESTER_SESSION, STAFF_SESSION, sessionOf, addHelpers,
     cleanupTickets, docxBytes, exeBytes, gifBytes, idleTransactions, insertTicket, jpgBytes, lockWaiters, pdfBytes, pngBytes, raceOnHeldLock, seedCategory,
     txtBytes, upload, waitUntil, withFailingChangeInsert, createPerson, type TestPerson,
 } from "../ticket.fixture.js";
@@ -621,6 +621,112 @@ describe("postReply: failure paths (AB12, AB13)", () => {
         expect((await prisma.ticketReply.count())).toBe(0);
         expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).version).toBe(1);
         await noReplyAnywhere();
+    });
+});
+
+describe("postReply: helpers (AC95, AC96, AC97, AB23, AB25)", () => {
+    const at = (iso: string) => new Date(`${iso}+07:00`);
+    let pic: TestPerson;
+    let helper: TestPerson;
+    let outsider: TestPerson;
+
+    beforeEach(async () => {
+        pic = await createPerson(PREFIX, "pic", { name: "Pic", keys: { it_staff: true } });
+        helper = await createPerson(PREFIX, "helper", { name: "Helper", keys: { it_staff: true } });
+        outsider = await createPerson(PREFIX, "outsider", { name: "Outsider", keys: { it_staff: true } });
+    });
+
+    const teamTicket = async (overrides: Parameters<typeof insertTicket>[2] = {}) => {
+        const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: pic.person.id, version: 3, ...overrides });
+        await addHelpers(ticket, helper);
+        return ticket;
+    };
+    /** Hold the ticket lock, delete the helper rows inside that transaction, and release after `waiters` callers wait (L036, AB25). */
+    async function removeHelpersWhileWaiting(number: number, start: () => Promise<unknown>) {
+        let release!: () => void;
+        const released = new Promise<void>((resolve) => { release = resolve; });
+        let taken!: () => void;
+        const lockTaken = new Promise<void>((resolve) => { taken = resolve; });
+        const holder = prisma.$transaction(async (tx) => {
+            await tx.$queryRaw`SELECT number FROM tickets WHERE number = ${number} FOR UPDATE`;
+            taken();
+            await released;
+            await tx.ticketHelper.deleteMany({ where: { ticket_number: number } });
+        }, { timeout: 20_000 });
+        await lockTaken;
+        const call = refused(start());
+        await waitUntil(async () => (await lockWaiters()) >= 1);
+        release();
+        await holder;
+        return call;
+    }
+
+    test("AC96: a helper posts a reply with a file: sender_role it_staff, the file is stored, the status stays, the version moves", async () => {
+        const ticket = await teamTicket();
+        const now = at("2027-01-11T10:00:00");
+
+        const result = await postReply(helper.sub, ticket.number, input(3, { body: "Saya bantu cek" }), [upload("log.pdf", pdfBytes())], STAFF_SESSION, now);
+
+        expect(ResponseTicketReplyCreateSchema.safeParse(result).success).toBe(true);
+        expect(result).toMatchObject({ body: "Saya bantu cek", sender: { name: "Helper" }, sender_role: "it_staff", replayed: false, removable: false });
+        expect(result.attachments).toHaveLength(1);
+        expect(await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).toMatchObject({ status: "in_progress", version: 4 });
+    });
+
+    test("AC97: the first reply of a helper sets first_responded_at, and a second reply keeps it", async () => {
+        const ticket = await teamTicket();
+
+        await postReply(helper.sub, ticket.number, input(3), [], STAFF_SESSION, at("2027-01-11T10:00:00"));
+        await postReply(helper.sub, ticket.number, input(4), [], STAFF_SESSION, at("2027-01-11T11:00:00"));
+
+        expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).first_responded_at).toEqual(at("2027-01-11T10:00:00"));
+    });
+
+    test("AC96: a helper can reply on a waiting_requester ticket and keeps the wait", async () => {
+        const ticket = await teamTicket({ status: "waiting_requester", target_at: at("2027-01-14T10:00:00"), waiting_since: at("2027-01-11T09:00:00") });
+
+        await postReply(helper.sub, ticket.number, input(3), [], STAFF_SESSION, at("2027-01-11T10:00:00"));
+
+        expect(await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).toMatchObject({ status: "waiting_requester", version: 4 });
+    });
+
+    test("AB23: an IT Staff who is neither the PIC nor a helper gets 404 and no reply is written", async () => {
+        const ticket = await teamTicket();
+
+        const error = await refused(postReply(outsider.sub, ticket.number, input(3), [], STAFF_SESSION));
+
+        expect(error).toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+        expect(await repliesOf(ticket.number)).toHaveLength(0);
+    });
+
+    test("AC95: a helper cannot post to a ticket after it left the helpers (a sent version does not matter)", async () => {
+        const ticket = await teamTicket();
+        await prisma.ticketHelper.deleteMany({ where: { ticket_number: ticket.number } });
+
+        const error = await refused(postReply(helper.sub, ticket.number, input(3), [], STAFF_SESSION));
+
+        expect(error).toMatchObject({ statusCode: 404 });
+    });
+
+    test("AB25: a helper removed while the reply waits for the ticket lock gets 404, no reply, and no object stays", async () => {
+        const ticket = await teamTicket();
+
+        const error = await removeHelpersWhileWaiting(ticket.number, () =>
+            postReply(helper.sub, ticket.number, input(3), [upload("log.pdf", pdfBytes())], STAFF_SESSION));
+
+        expect(error).toMatchObject({ statusCode: 404, code: "TICKET_NOT_FOUND" });
+        expect(await repliesOf(ticket.number)).toHaveLength(0);
+        expect(await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).toMatchObject({ version: 3 });
+        expect(fake.objects.size).toBe(0);
+    });
+
+    test("AB25: the PIC is not affected by the removal of the helpers", async () => {
+        const ticket = await teamTicket();
+
+        const error = await removeHelpersWhileWaiting(ticket.number, () => postReply(pic.sub, ticket.number, input(3), [], STAFF_SESSION));
+
+        expect(error).toBeNull();
+        expect(await repliesOf(ticket.number)).toHaveLength(1);
     });
 });
 

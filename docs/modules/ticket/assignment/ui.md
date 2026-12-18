@@ -451,3 +451,59 @@ The build follows the requirements above, with these choices from the CODE revie
 - A proposal answer without a time shows "Tidak ada usulan target. Isi target sendiri.". A failed proposal keeps "Usulan tidak dapat dimuat. Isi target sendiri.".
 - `project` and `procurement` ask no proposal and show the existing manual-target help (ticket BR40).
 - The detail shows dates with the weekday ("Selasa, 12 Jan 2027, 13.00"), as AC59 requires. The history labels are "Target Mulai" and "Target Selesai".
+
+## Multiple IT staff per ticket
+
+Implemented (plan `docs/plans/2026-12-18-ticket-multi-assignee.md`). [BR36–BR47 and AC93–AC106](README.md#multiple-it-staff-per-ticket) apply. Design choice D5 (user, 2026-12-18): the dialog "Ubah Prioritas dan Target" becomes "Ubah Penugasan" and also edits the helpers. "Alihkan" stays the PIC change and may set the helpers in the same save. No new toolbar action.
+
+### Screen flow
+
+```mermaid
+flowchart LR
+  A["Admin IT · Penugasan Tiket / Detail"] -->|"Tugaskan"| F1["Tugaskan: PIC + Pendamping"]
+  A -->|"Alihkan"| F2["Alihkan: PIC baru + Pendamping"]
+  A -->|"Ubah Penugasan"| F3["Ubah Penugasan: prioritas, jadwal, pendamping"]
+  S["Staf IT · Antrean Saya"] -->|"baris PIC"| D["Detail: aksi kerja"]
+  S -->|"baris Pendamping"| H["Detail: baca dan balas"]
+  R["Pemohon · Tiket Saya"] --> D2["Detail: PIC dan pendamping"]
+  C["Kalender IT"] -->|"Buka Tiket"| D
+```
+
+### Elements
+
+"Assign" means `ticketing:ticket:assign`. The staff options keep the S5 source and label rule (`GET /api/app/persons?it_staff=true&take=100`, name plus email for a shared name).
+
+| Screen | Element | Source and behavior | Action and endpoint | Permission | AC |
+|---|---|---|---|---|---|
+| Tugaskan, Alihkan | "PIC" combobox (was "Staf IT") | One required IT Staff member, with the open count. A person chosen as PIC leaves the Pendamping field | Submit with the dialog | Assign | AC93, AC99 |
+| Tugaskan, Alihkan, Ubah Penugasan | "Pendamping" multi-select (`MultiSelectForm`) | Optional, IT Staff only, never the PIC, at most 100. Alihkan and Ubah Penugasan open with the saved `helpers` | Sent as `helper_ids` with `POST /assign`, `/reassign`, or `/change-priority` | Assign | AC93, AC94, AC98, AC99 |
+| Ubah Penugasan | Title and button | Title "Ubah Penugasan"; button "Simpan". Priority, schedule (S5 and #183 rules), and helpers | `POST /change-priority` | Assign | AC98, AC105 |
+| Penugasan Tiket queue | Column "Staf IT" and filter | PIC name, then "+N" for N `helpers`; the "Staf IT" filter matches the PIC or a helper | `GET /tickets/assignments` | IT Admin | AC106 |
+| Antrean Saya | Row badge "Pendamping" | Shown when the item `role` is `helper`. No work action in the row. Active tabs and history list helper rows; "Perlu Ditutup" does not | `GET /tickets/worklist` | Assigned worker | AC100 |
+| Ticket detail | Fact "Staf IT" | "Budi (PIC)" then "Pendamping: Andi, Citra"; "Belum ditugaskan" without a PIC | `GET /tickets/:number` (`assignee`, `helpers`) | Reader | AC93, AC102 |
+| Ticket detail | IT view and work actions | The IT view (back link, reply wording) follows `viewer_relation` (`pic` or `helper`), not the work actions. Work buttons follow `allowed_actions`, so a helper sees the reply box and no work button | `GET /tickets/:number` | Reader | AC95, AC96, AC97 |
+| Riwayat | Helper change | "Pendamping: Andi, Citra → Andi, Dewi"; an empty list shows "–" | `GET /tickets/:number/changes` | Reader | AC105 |
+| Notifications | Helper notices | "Anda ditambahkan sebagai pendamping TKT-<n>" opens the ticket; "Anda dilepas dari TKT-<n>" opens Antrean Saya | Notification list | Recipient | AC101 |
+| Kalender IT | Bar, day dialog, agenda, summary | "<title> · Budi +2" on the bar, in the day dialog, and in the phone agenda. The summary lists the PIC and all helpers. The staff filter matches the PIC or a helper | `GET /it-calendar/entries` (`assignee`, `helpers`) | `ticketing:calendar:read` | AC103 |
+
+### Permission matrix for helpers
+
+| Action on a visible ticket | PIC | Helper | IT Admin | Requester | System (`is_system`) |
+|---|---|---|---|---|---|
+| Read detail, history, thread, attachments | allow | allow | allow | allow (own) | allow |
+| Reply as IT, with files | allow | allow | allow | deny (replies as Requester) | deny (actor key) |
+| Delete a reply or file | deny | deny | deny | allow (own plain reply, S3) | deny |
+| Start, request info, resolve | allow | deny (404) | deny | deny | deny (actor key) |
+| Close, close without response | allow | deny (404) | allow (as today) | deny | allow (`ticket:close-all` is not an actor key) |
+| Add or remove helpers | deny | deny | allow | deny | allow |
+
+### States and messages
+
+- A helper list with the PIC, a non-IT person, or a duplicate: the field shows "Pendamping tidak valid" and nothing saves.
+- After save, refresh the queue, detail, history, Antrean Saya and its counters, and the calendar entries.
+
+### Build notes for helpers (ARC records, 2026-12-18)
+
+- Ubah Penugasan keeps working when the staff list answers 403: the Pendamping field turns read-only with "Staf IT tidak dapat dimuat." and "Coba Lagi"; priority and schedule still save. A 401 still goes to the error boundary.
+- The badge remove control of `MultiSelectForm` is a `span role="button"` with keyboard handlers ("Hapus <nama>"), because it sits inside the trigger button. Follow-up: move the chips out of the trigger.
+- The queue shows "Budi +2" on desktop rows and mobile cards.

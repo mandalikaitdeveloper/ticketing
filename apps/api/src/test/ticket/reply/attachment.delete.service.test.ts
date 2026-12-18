@@ -5,7 +5,7 @@ const FILE_START = fileStart();
 import { ResponseTicketAttachmentSchema } from "../../../modules/application/ticket/ticket.schema.js";
 import { deleteAttachment } from "../../../modules/application/ticket/reply/reply.service.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
-import { cleanupTickets, createPerson, insertAttachment, insertReply, insertTicket, seedCategory, type TestPerson } from "../ticket.fixture.js";
+import { addHelpers, cleanupTickets, createPerson, insertAttachment, insertReply, insertTicket, seedCategory, type TestPerson } from "../ticket.fixture.js";
 
 // T16: delete one file (AC44, AC45, AC48 to AC50, AC53, AC63, AB20 to AB22, AB26). Prefix `tad-`.
 const PREFIX = "tad-";
@@ -131,6 +131,32 @@ describe("deleteAttachment: status, version, and repeat (AC48, AC50, AC53)", () 
         expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
         expect(await changesOf(ticket.number)).toHaveLength(1);
         expect(fake.deletes).toHaveLength(1);
+    });
+});
+
+describe("deleteAttachment: a helper (BR38)", () => {
+    test("BR38: a helper with the Requester keys too deletes neither a file of the PIC nor an own file on this ticket: 404, nothing changes", async () => {
+        const pic = await createPerson(PREFIX, "pic", { name: "Pic", keys: { it_staff: true } });
+        const helper = await createPerson(PREFIX, "helper", { name: "Helper", keys: { it_staff: true, requester: true } });
+        const ticket = await insertTicket(rina, category, { status: "in_progress", assignee_id: pic.person.id, version: 3 });
+        await addHelpers(ticket, helper);
+        const picReply = await insertReply(ticket, pic, { body: "Balasan PIC", version: 3 });
+        const picFile = await insertAttachment(ticket, { replyId: picReply.id, name: "pic.png" });
+        const ownReply = await insertReply(ticket, helper, { body: "Balasan pendamping", version: 2 });
+        const ownFile = await insertAttachment(ticket, { replyId: ownReply.id, name: "pendamping.png" });
+        putObject(picFile.object_key);
+        putObject(ownFile.object_key);
+
+        const ofPic = await refused(deleteAttachment(helper.sub, ticket.number, picFile.id, { version: 3 }));
+        const ofOwn = await refused(deleteAttachment(helper.sub, ticket.number, ownFile.id, { version: 3 }));
+
+        expect(ofPic).toMatchObject({ statusCode: 404, code: "ATTACHMENT_NOT_FOUND" });
+        expect(ofOwn).toMatchObject({ statusCode: 404, code: "ATTACHMENT_NOT_FOUND" });
+        expect(await prisma.ticketAttachment.count({ where: { ticket_number: ticket.number, deleted_at: null } })).toBe(2);
+        expect(await versionOf(ticket.number)).toBe(3);
+        expect(await changesOf(ticket.number)).toHaveLength(0);
+        expect(fake.deletes).toEqual([]);
+        expect(fake.objects.size).toBe(2);
     });
 });
 

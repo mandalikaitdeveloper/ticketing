@@ -166,7 +166,7 @@ describe("ticket notification migration (ticket_notification)", () => {
             "ticket_created", "ticket_cancelled", "ticket_rejected", "ticket_assigned", "ticket_reassigned", "work_started", "info_requested",
             "requester_replied", "it_replied", "target_missed", "ticket_resolved", "ticket_reopened", "ticket_closed",
         ]);
-        expect(await labels("NotificationAudience")).toEqual(["requester", "assignee", "previous_assignee", "it_admin"]);
+        expect(await labels("NotificationAudience")).toEqual(["requester", "assignee", "previous_assignee", "it_admin", "helper"]);
     });
 
     it("is cleared by resetDatabase() before tickets and persons (L144)", async () => {

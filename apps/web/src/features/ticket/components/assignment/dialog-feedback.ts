@@ -24,7 +24,12 @@ export function assignmentFormError<Fields extends FieldValues>(
             return;
         }
     }
-    if (!handleApiFormError(error, setError, { mapPath: (path) => fieldMap[Array.isArray(path) ? path.join(".") : path] ?? null })) {
+    // An issue on an array item ("helper_ids.1") goes to the field of the array.
+    const mapPath = (path: string | Array<string | number>) => {
+        const parts = Array.isArray(path) ? path : path.split(".");
+        return fieldMap[parts.join(".")] ?? fieldMap[String(parts[0])] ?? null;
+    };
+    if (!handleApiFormError(error, setError, { mapPath })) {
         setError("root", { message: "Perubahan tidak dapat disimpan. Coba lagi." });
     }
 }

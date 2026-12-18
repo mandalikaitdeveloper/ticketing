@@ -3,7 +3,8 @@ import app from "../../../app.js";
 import prisma from "../../../config/prisma.js";
 import { ResponseTicketAttachmentLinkSchema } from "../../../modules/application/ticket/reply/reply.schema.js";
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
-import { cleanupTickets, insertAttachment, insertTicket, seedCategory } from "../ticket.fixture.js";
+import { createSessionToken } from "../../helpers/session.js";
+import { cleanupTickets, createPerson, insertAttachment, insertTicket, presetKeys, seedCategory } from "../ticket.fixture.js";
 import { REFUSED_READER, clearTickets, createRouteWorld, type RouteWorld } from "./reply.route.fixture.js";
 
 // T19: the link route (AC33 to AC37, AC47, AC52, AC56, AC57, AB1, AB2, AB10, AB16, AB24, BR21, BR30).
@@ -43,6 +44,29 @@ async function setup() {
     const file = await insertAttachment(ticket, { kind: "png", name: "foto.png" });
     return { ticket, file };
 }
+
+describe("POST .../links for a helper (AC96, AB23)", () => {
+    test("AC96: a helper gets 201 with the link in the shared schema; another IT Staff gets the 404 of the file and no link row", async () => {
+        const pic = await createPerson(PREFIX, "pic", { name: "Pic", keys: { it_staff: true } });
+        const helper = await createPerson(PREFIX, "helper", { name: "Helper", keys: { it_staff: true } });
+        const outsider = await createPerson(PREFIX, "outsider", { name: "Outsider", keys: { it_staff: true } });
+        const tokenOf = async (person: typeof helper, label: string) =>
+            (await createSessionToken({ sub: person.sub, email: `${PREFIX}${label}@test.local`, permissions: presetKeys({ it_staff: true }) })).accessToken;
+        const ticket = await insertTicket(world.rina, category, { status: "in_progress", assignee_id: pic.person.id, version: 3 });
+        await prisma.ticketHelper.create({ data: { ticket_number: ticket.number, person_id: helper.person.id } });
+        const file = await insertAttachment(ticket, { kind: "png", name: "foto.png" });
+        fake.objects.set(file.object_key, { bytes: new Uint8Array([1]), contentType: "image/png", lastModified: new Date() });
+
+        const ok = await link(ticket.number, file.id, await tokenOf(helper, "helper"));
+        const refused = await link(ticket.number, file.id, await tokenOf(outsider, "outsider"));
+
+        expect(ok.status).toBe(201);
+        expect(ResponseTicketAttachmentLinkSchema.safeParse((await ok.json()).data).success).toBe(true);
+        expect(refused.status).toBe(404);
+        expect((await errorOf(refused)).code).toBe("ATTACHMENT_NOT_FOUND");
+        expect(await prisma.ticketAttachmentLink.count({ where: { attachment_id: file.id } })).toBe(1);
+    });
+});
 
 describe("POST /api/app/tickets/:number/attachments/:attachment_id/links", () => {
     test("AC3: 401 without a token", async () => {

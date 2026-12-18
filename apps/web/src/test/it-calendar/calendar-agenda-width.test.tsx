@@ -17,6 +17,7 @@ const entry: ResponseCalendarEntryDTO = {
     title: LONG_TITLE,
     department: null,
     assignee: { id: "11111111-1111-4111-8111-111111111111", name: "Rani Pratama" },
+    helpers: [],
     label: "scheduled",
     start_date: "2027-01-13",
     end_date: "2027-01-13",
