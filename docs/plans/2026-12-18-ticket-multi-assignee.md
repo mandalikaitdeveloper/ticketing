@@ -98,10 +98,10 @@ Notes:
 - Team mode: `team`
 - Positions: `SA=Mikael; ARC=Mikael; BE=Mikael; FE=Mikael; QA=Mikael`
 - QA report: `docs/qa/2026-12-18-ticket-multi-assignee.md` (AC93–AC106, AB22–AB25)
-- Contract SHA: `PENDING`
+- Contract SHA: `7bb3029` (T4 contract lock)
 - Fork SHA (track worktrees start here): `PENDING`
-- Base commit: `PENDING`
-- Environment per track: `PENDING`
+- Base commit: `fa19dc1` (approved plan)
+- Environment per track: contract = `ticketing_tmulti_contract` / `_test`, `REDIS_DB` 11 / 12, this worktree; be = `ticketing_tmulti_be` / `_test`, `REDIS_DB` 13 / 14, `../ticketing-multi-assignee-be`; fe = Vitest only, `../ticketing-multi-assignee-fe`. Redis port 6390; indexes 5–10 belong to other worktrees
 
 ## Ledger
 
@@ -115,3 +115,8 @@ Notes:
 | self-review ARC | – | claude:claude-opus-5-5 (ARC Mikael) | `3ada85f` → this commit | `feature-plan` checklist; `feature-design` step 6 part B | pass | Every task has Owner, REQUIRED SKILL, Rules, Verification; groups in hand-off order; no fe task before T6; no shared path between tracks; every changed endpoint has a consumer; N6 maps AC93–AC106 and AB22–AB25; SOP decisions rows exist |
 | review-PLAN | r1 | agy:gemini-4-neon-high | `956a807` | `agy --mode plan --sandbox` (disposable worktree) | REVISE, 3 high + 4 medium open | `docs/reviews/2026-12-18-ticket-multi-assignee-plan-r1.md` |
 | review-PLAN | r2 | agy:gemini-4-neon-high | `92ab4ed` | same | APPROVED, 0 high/medium; 3 low fixed in the next commit | `docs/reviews/2026-12-18-ticket-multi-assignee-plan-r2.md` |
+| smoke | O3 | agy:gemini-4-neon-high (AGY 1.6.0) reviewer; claude:sonnet worker reused from the #183 probe (same CLI 2.1.345, same day) | – | §4 reviewer probe in a throwaway worktree | partial pass | write refused by the harness, no file left; the shell command was declined by the agent, not by the harness (`.gemini/settings.json` allows `command(*)`), so every AGY review runs in a disposable detached worktree and `git status` is checked after |
+| contract | T4 phase A | claude:sonnet | `fa19dc1` → uncommitted | edit `schema.prisma`; `bunx prisma generate` | checkpoint | model `TicketHelper`, back-relations, three enum values |
+| migrate-diff | T4 | claude:claude-opus-5-5 (orchestrator) | – | `bunx prisma migrate diff --from-config-datasource --to-schema …` (L085) | 0 | `20261218150844_ticket_helpers/migration.sql`: enum values, table, index, FKs; no DROP |
+| contract | T4 phase B | claude:sonnet, cap USD 30 | `fa19dc1` → `7bb3029` | migrate deploy/status (dev, test), generate, shared RED→GREEN, `packages/shared gate`, `check:parity`, app typechecks, `test:migration` | failed only on `test:migration` (1 of 189): `ticket-notification.migration.test.ts:169` expects 4 audiences; the file is BE-owned | shared 764 pass; RED 20 fail + 2 import errors → GREEN 308; orchestrator reran `test:migration` (188 pass, 1 fail, the same case) and checked two constraint triggers and the TRUNCATE order |
+| hand-off ARC | T6 | claude:claude-opus-5-5 (ARC Mikael) | `7bb3029` → this commit | PRD `contract-locked`, `Next: BE, FE` | – | N3 at `7bb3029`. API type errors: `it-calendar.service.ts:146` (`helpers`), `:153` (`helper_ids`); `ticket.service.ts:114` (`helpers`, `viewer_relation`), `:343` (queue `helpers`), `:376` (`helper_ids`); `work.service.ts:113` (`role`). Semantic, no type error: `scope.assigned` now means PIC only — readers in `work.service.ts:76`, `reply.service.ts:250`, `summary.service.ts:44`, `it-calendar.service.ts:50` move to `.team` (T7). Test: `apps/api/src/test/migration/ticket-notification.migration.test.ts:169` adds `"helper"` (T7). Web type errors (T15): `apps/web/src/test/it-calendar/calendar-agenda-width.test.tsx:16`, `calendar-dialogs.test.tsx:21`, `calendar-filters.test.tsx:103`, `calendar-grid.test.tsx:8`, `calendar-layout.test.ts:5`, `it-calendar-page.test.tsx:33`; `apps/web/src/test/ticket/ticket.fixture.ts:13`; `work/work.fixture.ts:5`. Web notification labels are not exhaustive over the new types (no type error); T17 adds the helper labels |
