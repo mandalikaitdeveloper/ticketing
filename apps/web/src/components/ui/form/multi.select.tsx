@@ -91,10 +91,17 @@ function MultiSelectField({
         }
     };
 
-    const handleRemove = (e: React.MouseEvent, removed: string | number) => {
+    const handleRemove = (e: React.MouseEvent | React.KeyboardEvent, removed: string | number) => {
         e.stopPropagation();
         if (disabled) return;
         onChange(selectedValues.filter((v) => String(v) !== String(removed)));
+    };
+
+    // The badge sits inside the trigger Button, so a nested button is invalid HTML. The span takes focus and the keys of a button.
+    const handleRemoveKey = (e: React.KeyboardEvent, removed: string | number) => {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        e.preventDefault();
+        handleRemove(e, removed);
     };
 
     const filteredOptions = canSearching
@@ -138,8 +145,10 @@ function MultiSelectField({
                                             <span
                                                 role="button"
                                                 aria-label={`Hapus ${text}`}
-                                                className="ml-1 opacity-60 hover:opacity-100 shrink-0 cursor-pointer"
+                                                tabIndex={disabled ? -1 : 0}
+                                                className="ml-1 rounded-sm opacity-60 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary shrink-0 cursor-pointer"
                                                 onClick={(e) => handleRemove(e, val)}
+                                                onKeyDown={(e) => handleRemoveKey(e, val)}
                                             >
                                                 <X className="h-3 w-3" aria-hidden="true" />
                                             </span>
