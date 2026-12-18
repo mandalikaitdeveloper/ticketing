@@ -60,7 +60,7 @@ The migration is one logical change (D01). It is a `--create-only` migration bec
 | Prisma enum | `@ticketing/shared` export | Values | Status |
 |---|---|---|---|
 | `TicketStatus` | `TICKET_STATUS` in `packages/shared/src/enums.ts` | `new`, `in_progress`, `waiting_requester`, `resolved`, `closed`, `rejected`, `cancelled` | planned |
-| `TicketType` | `TICKET_TYPE` | `incident`, `service`, `access`, `project` | planned |
+| `TicketType` | `TICKET_TYPE` | `incident`, `service`, `access`, `project`; `procurement` added 2026-12-18 ([below](#software-request-types-and-categories-arc-2026-12-18)) | planned |
 | `TicketPriority` | `TICKET_PRIORITY` | `high`, `medium`, `low` | planned |
 | `TicketChangeType` | `TICKET_CHANGE_TYPE` | `created`, `edited`, `cancelled` | planned |
 
@@ -122,3 +122,44 @@ The retention job of S1 (`docs/modules/department/data.md` → Delete strategy, 
 - `Ticket.updated_at` uses `@updatedAt`. Every write of a change goes through Prisma, so the list order (BR14) follows the last change.
 - A row is never selected by free text without the `requester_id` filter. The search of the list runs after that filter, so it scans the tickets of one person only (api.md → List query, S22).
 - Row bounds: one `Ticket` row for each request, and one `TicketChange` row for each change. The history read is paged (D3), so the size of an answer stays bounded (S22).
+
+## Software request types and categories (ARC, 2026-12-18)
+
+Rules: [README → Software request types and categories](README.md#software-request-types-and-categories) (BR35 to BR44). Plan: [`2026-12-18-ticket-software-types`](../../plans/2026-12-18-ticket-software-types.md).
+
+One migration `20261218120000_ticket_software_types`, created with `--create-only` because it holds hand SQL. No new column, table, or index.
+
+### Enum change
+
+| Prisma enum | `@ticketing/shared` export | Values after the change | Status |
+|---|---|---|---|
+| `TicketType` | `TICKET_TYPE` | `incident`, `service`, `access`, `project`, `procurement` | planned |
+
+- `ALTER TYPE "TicketType" ADD VALUE IF NOT EXISTS 'procurement';` is additive. No stored row changes (BR36).
+- The migration does not use the new value in the same transaction (H06). A later statement or test may use it.
+- `procurement` goes last in `TICKET_TYPE`. The order of the array is the order of the radio group and of every type select (AC67).
+- `check-parity --strict` compares the two lists (D06).
+
+### Category move (BR42 to BR44)
+
+The migration moves the category list once, in four statements. Every match uses `lower(name)`, the key of the unique index `categories_name_lower_key`. So a name that an IT Admin typed by hand in another case never fails the move (AC77).
+
+| Step | Statement | Rule |
+|---|---|---|
+| 1 | Rename "Aplikasi" to "ERP", only when no row matches `lower(name) = 'erp'` | BR43, AC75 |
+| 2 | Insert ERP, POS, HRIS, DRP, Lainnya with `ON CONFLICT ((lower(name))) DO NOTHING`. A row that exists keeps its id and its spelling | BR42, AC74, AC77 |
+| 3 | Set `sort_order` 1 to 5 and `is_active = true` on these five rows | BR42, AC74, AC76 |
+| 4 | Set `is_active = false` and `sort_order` 6 to 9 on "Akun dan akses", "Jaringan", "Perangkat kerja" and a remaining "Aplikasi" | BR43, AC76 |
+
+- The move updates no `tickets` row and no `ticket_changes` row. A ticket keeps its `category_id`. So a "Jaringan" ticket shows "Jaringan", and an "Aplikasi" ticket shows "ERP" through the renamed row (BR44, AC75). A history row keeps the name of its time.
+- A new deployment runs the S1 seed, then the move. It ends with the five active rows of BR42 and three inactive rows. The IT Admin can reactivate an inactive row (AC78, category BR7).
+- Edge case: an IT Admin added "ERP" by hand and "Aplikasi" still exists. Step 1 does not rename, because the name is taken. Step 4 deactivates "Aplikasi", and its tickets keep the name "Aplikasi". No ticket moves to another category (BR44).
+- Edge case: an IT Admin renamed or deactivated "Lainnya". Step 2 or step 3 brings an active "Lainnya" back, because BR42 names it.
+- Other categories that an IT Admin added keep their name, number, and status. They may share a number with a row of the move (category BR4).
+- The move ignores the cap of 100 rows (category BR8). The cap guards the add endpoint. With more than 96 rows before the move, the add endpoint refuses new rows until the IT Admin has fewer than 100.
+- The move runs once, at deploy time, before the API starts. It does not take the set lock of category flow.md, because no category write runs in parallel.
+- Run again, the move gives the same rows. The migration test runs it a second time on an old-state copy (AC75, AC77).
+
+### Test reset
+
+`resetDatabase()` (`apps/api/src/test/setup.ts`) keeps the five S1 names as the fixture of every API test. The fixture is not the migrated list. Reason: the built rules of category, S2 and S5 test against these names ([SA hand-off](README.md#sa-hand-off-for-software-request-types-and-categories-2026-12-18)). Only the migration tests read the migrated list. They run on a fresh database (`backend-migration` job of `.github/workflows/sop-gate.yml`).

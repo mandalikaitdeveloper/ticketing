@@ -57,8 +57,8 @@ permissions (`docs/architecture/0007-drp-foundation.md`, renamed by `docs/archit
 | Requester (Pemohon) | An employee outside the IT department who creates a ticket. The mockup used "Pelapor"; do not use that word. |
 | IT Staff (Staf IT) | A member of the IT team who works on the tickets assigned to them. |
 | IT Admin (Admin IT) | The IT service manager. Assesses, assigns, and monitors every ticket, and changes the settings. |
-| Request type (Jenis permintaan) | `incident` (Gangguan), `service` (Permintaan layanan), `access` (Permintaan akses), `project` (Permintaan proyek). No type needs approval: every new ticket starts as `new`. |
-| Category (Kategori) | A topic of a ticket, for example Jaringan. The IT Admin adds or deactivates categories. |
+| Request type (Jenis permintaan) | `incident` (Error Sistem), `service` (Permintaan Perubahan), `access` (Permintaan Akses), `project` (Pengembangan Baru), `procurement` (Pengadaan: software, licences, or hardware). No type needs approval: every new ticket starts as `new`. |
+| Category (Kategori) | The system or topic of a ticket. The starting list is ERP, POS, HRIS, DRP, Lainnya. The IT Admin adds or deactivates categories. |
 | Priority (Prioritas) | `high` (Tinggi), `medium` (Sedang), `low` (Rendah). Empty ("Belum ditetapkan") until the IT Admin assigns the ticket. |
 | Target time (Target waktu) | The date and time a ticket must be resolved. Stored per ticket. There is no target for the first response. |
 | Working day (Hari kerja) | Monday to Friday, except the dates in the holiday list. |

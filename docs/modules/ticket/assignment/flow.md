@@ -144,7 +144,7 @@ S5 adds no `idempotency_key`. Rule S11 applies to a request that posts a documen
 |---|---|
 | 1 | The dialog asks `GET /tickets/:number/target-suggestion?priority=`. The IT Admin gate runs |
 | 2 | The service reads the ticket (404 when missing) and the default hours of the priority |
-| 3 | A `project` ticket answers `suggested_at: null` (BR8, AC21) |
+| 3 | A `project` or `procurement` ticket answers `suggested_at: null` (BR8, AC21; ticket BR40, AC71) |
 | 4 | Another type calls `proposeTarget(now, hours)` of `src/lib/working-time.ts`: add the calendar hours, then move a result on Saturday or Sunday to Monday at the same time of day, in Asia/Jakarta (ADR 0015) |
 | 5 | The dialog puts the value in the target field. The IT Admin may change it. The write endpoint validates the sent value and stores it |
 
