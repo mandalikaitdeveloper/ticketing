@@ -10,9 +10,12 @@ export const INTEGRATION_BRANCH = "staging";
 /** The release branch: hotfix branches start here, and the release PR goes here. */
 export const RELEASE_BRANCH = "main";
 
-/** The PR base of a branch: `main` for `hotfix/*`, `staging` (the release PR), and `main` itself. */
+/**
+ * The PR base of a branch: `main` for `hotfix/*` and for `staging` (the release PR).
+ * The only PR with head `main` is the back-merge after a hotfix, so `main` gives `staging`.
+ */
 export function prBaseBranch(branch: string): string {
-    if (branch === RELEASE_BRANCH || branch === INTEGRATION_BRANCH || branch.startsWith("hotfix/")) {
+    if (branch === INTEGRATION_BRANCH || branch.startsWith("hotfix/")) {
         return RELEASE_BRANCH;
     }
     return INTEGRATION_BRANCH;

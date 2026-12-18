@@ -8,10 +8,14 @@ test("work branches use staging as the PR base", () => {
     }
 });
 
-test("hotfix branches, staging (the release PR), and main use main", () => {
+test("hotfix branches and staging (the release PR) use main", () => {
     expect(prBaseBranch("hotfix/prod-down")).toBe("main");
     expect(prBaseBranch("staging")).toBe("main");
-    expect(prBaseBranch("main")).toBe("main");
+});
+
+test("main uses staging: the only PR with head main is the back-merge", () => {
+    expect(prBaseBranch("main")).toBe("staging");
+    expect(baseRef("main", () => true)).toBe("origin/staging");
 });
 
 test("baseRef returns the remote ref of the PR base", () => {

@@ -111,15 +111,17 @@ cite it. User decision 2026-12-18; it replaces the trunk-based model.
 1. A `feature/`, `bugfix/`, `refactor/`, `chore/`, or `docs/` branch starts from `origin/staging`
    and opens its PR into `staging`.
 2. A `hotfix/` branch starts from `origin/main` and opens its PR into `main`. After the merge,
-   open a PR from `main` into `staging`. That PR brings the fix back.
+   open a PR from `main` into `staging` (the back-merge). Merge it with a merge commit.
+   That PR brings the fix back.
 3. A release is a PR from `staging` into `main`, merged with a merge commit. Never squash or
    rebase it: `main` and `staging` must keep one history.
 4. Nobody pushes to `main` or `staging`. `scripts/check-protected-branch.ts` refuses both. The
    merge rule of `POLICY.md` applies to a PR into either branch.
 5. The PR base is the branch to compare with. Never write `origin/main` for it by hand. Run
    `bun scripts/branch-base.ts` for the ref, or `bun scripts/branch-base.ts --merge-base` for the
-   merge base with `HEAD`. The script returns `origin/staging` for a work branch, and
-   `origin/main` for `hotfix/` branches and for `staging` itself. While `origin/staging` does
+   merge base with `HEAD`. The script returns `origin/staging` for a work branch and for
+   `main` (the head of the back-merge PR). It returns `origin/main` for `hotfix/` branches and
+   for `staging` itself (the release PR). While `origin/staging` does
    not exist, it returns `origin/main`.
 6. `docs/team.md` (mode and holders) is read from `origin/staging`. While `origin/staging` does
    not exist, it is read from `origin/main` (`scripts/team-config.ts` → `policyFromStaging`).
