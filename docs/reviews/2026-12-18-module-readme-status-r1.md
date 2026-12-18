@@ -12,7 +12,7 @@ Scope: 259 rows (178 `planned`, 81 `draft`) set to `implemented`. Each part chec
 
 ## Disposition
 
-- **reply BR20 (private storage):** partly accepted. The Ticketing part is implemented and tested: the put asks for no public ACL, and the only read address is a signed link of 300 s at most (`apps/api/src/lib/s3.test.ts`, AC38; `docs/qa/2026-12-17-be-qa-gaps.md` BB14). The bucket policy that refuses an unsigned read is an ops check (`docs/qa/2026-12-17-ticket-fe-takeover.md:765`). The row keeps `implemented` with a qualifier that names the ops check, as AB14 and AB19 keep theirs. The code part is done, so `planned` would be wrong.
+- **reply BR20 (private storage):** partly accepted. The Ticketing part is implemented and tested: the put asks for no public ACL, and the only read address is a signed link of 300 s at most (`apps/api/src/test/lib/s3.test.ts`, AC38; `docs/qa/2026-12-17-be-qa-gaps.md` BB14). The bucket policy that refuses an unsigned read is an ops check (`docs/qa/2026-12-17-ticket-fe-takeover.md:765`). The row keeps `implemented` with a qualifier that names the ops check, as AB14 and AB19 keep theirs. The code part is done, so `planned` would be wrong.
 
 ## Raw replies
 
