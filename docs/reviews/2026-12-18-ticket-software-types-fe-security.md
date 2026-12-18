@@ -24,4 +24,8 @@ Status: PASS
 
 ## Scan
 
-See the line added after the scan run.
+`bun run check:security -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD` (base `97e2216`, run on the commit that added this file):
+
+```
+security-quality: PASS (50 changed files, 2 security scope(s))
+```
