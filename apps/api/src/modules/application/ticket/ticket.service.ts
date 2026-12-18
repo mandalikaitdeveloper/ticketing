@@ -9,7 +9,7 @@ import { MAX_PG_INT, assertFitsPgInt, fitsPgInt } from "../../../lib/pg-int.js";
 import { GetPagination } from "../../../lib/utils/pagination.js";
 import { businessNow } from "../../../lib/clock.js";
 import { logger } from "../../../lib/logger.js";
-import { proposeTarget, workingDayPredicate, type WorkingDayPredicate } from "../../../lib/working-time.js";
+import { jakartaToday, proposeTarget, workingDayPredicate, type WorkingDayPredicate } from "../../../lib/working-time.js";
 import type { TicketPriorityDTO, TicketTypeDTO } from "@ticketing/shared/enums";
 import type {
     ParsedTicketAssignDTO, ParsedTicketChangePriorityDTO, ParsedTicketChangeTypeDTO, ParsedTicketReassignDTO, ParsedTicketRejectDTO,
@@ -412,6 +412,7 @@ export async function suggestTarget(
     await requirePerson(sub);
     assertTicketNumber(number);
     const anchor = query.start_at ?? now;
+    if (!holidayWindowReadable(anchor)) throw fieldRefused("start_at", "Waktu mulai tidak valid");
     // S8 (flow.md → Target proposal 4a, ADR 0024): one read of the holiday dates from the Jakarta day of the anchor for 400 days.
     // A future start needs the window from its own day, not from today (AC83).
     const [ticket, defaults, holidayDates] = await Promise.all([
@@ -425,6 +426,17 @@ export async function suggestTarget(
     const hours = defaults.resolution_hours;
     if (MANUAL_TARGET_TYPES.has(ticket.type)) return { priority: query.priority, hours, start_at: anchor, suggested_at: null };
     return { priority: query.priority, hours, start_at: anchor, suggested_at: proposeWithHolidays(anchor, hours, workingDayPredicate(holidayDates)) };
+}
+
+/** The holiday read covers 400 days from the Jakarta day of the anchor (`loadHolidayDates`). Its last day must be a valid date, up to year 9999. */
+const HOLIDAY_WINDOW_DAYS = 400;
+const LAST_READABLE_DAY_MS = Date.UTC(9999, 11, 31);
+
+function holidayWindowReadable(anchor: Date): boolean {
+    if (Number.isNaN(anchor.getTime())) return false;
+    const day = jakartaToday(anchor);
+    if (day.length !== 10) return false;
+    return Date.parse(`${day}T00:00:00.000Z`) + HOLIDAY_WINDOW_DAYS * 86_400_000 <= LAST_READABLE_DAY_MS;
 }
 
 /** The types whose target the IT Admin types by hand: no proposal (assignment BR8, ticket BR40). */

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import prisma from "../../config/prisma.js";
+import { ValidationError } from "../../lib/errors.js";
 import { logger } from "../../lib/logger.js";
 import { addHolidays } from "../../modules/application/holiday/holiday.service.js";
 import { QueryTicketTargetSuggestionSchema, ResponseTicketTargetSuggestionSchema } from "../../modules/application/ticket/ticket.schema.js";
@@ -347,6 +348,22 @@ describe("suggestTarget: the planned start as the anchor", () => {
             expect(warn).toHaveBeenCalledTimes(1);
         } finally {
             warn.mockRestore();
+        }
+    });
+
+    test("F1: an anchor whose 400-day holiday window cannot be read gives 422 on start_at, before any holiday read", async () => {
+        const ticket = await insertTicket(rina, category);
+        const findMany = spyOn(prisma.holiday, "findMany");
+
+        try {
+            const error = await suggestTarget(admin.sub, ticket.number, { priority: "high", start_at: new Date("9999-12-31T23:59:59Z") }, wib("2027-01-11T10:00:00"))
+                .then(() => null, (caught: unknown) => caught);
+
+            expect(error).toBeInstanceOf(ValidationError);
+            expect((error as ValidationError).details).toEqual([{ code: "custom", path: ["start_at"], message: "Waktu mulai tidak valid" }]);
+            expect(findMany).not.toHaveBeenCalled();
+        } finally {
+            findMany.mockRestore();
         }
     });
 

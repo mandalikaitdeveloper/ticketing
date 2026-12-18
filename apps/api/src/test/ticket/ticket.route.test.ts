@@ -1366,6 +1366,15 @@ describe("GET /api/app/tickets/:number/target-suggestion with start_at (N9)", ()
         expect((await call("GET", `/${ticket.number}/target-suggestion?priority=high&${query}`, tokens.admin)).status).toBe(422);
     });
 
+    test("F1: a start at the end of year 9999 gives 422 on start_at, not 500", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("GET", `/${ticket.number}/target-suggestion?priority=high&start_at=${encodeURIComponent("9999-12-31T23:59:59Z")}`, tokens.admin);
+
+        expect(res.status).toBe(422);
+        expect(await pathsOf(res)).toEqual(["start_at"]);
+    });
+
     test("403 for a Requester", async () => {
         const ticket = await insertTicket(rina, category);
 
