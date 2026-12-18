@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
     RequestTicketAssignSchema, RequestTicketChangeTypeSchema, RequestTicketRejectSchema, TicketStartModeEnumSchema,
+    type RequestTicketAssignDTO, type RequestTicketChangePriorityDTO, type RequestTicketReassignDTO,
 } from "@ticketing/shared/ticket/ticket.schema";
 import { parseWibTarget } from "@/lib/wib-datetime";
 
@@ -46,7 +47,10 @@ export const RejectFieldsSchema = RequestTicketRejectSchema.pick({ reason: true 
 export const ChangeTypeFieldsSchema = RequestTicketChangeTypeSchema.pick({ type: true, category_id: true });
 
 export type AssignmentFields = z.input<typeof AssignmentFieldsSchema>;
-export type StartRequest = { start_mode: "now" } | { start_mode: "scheduled"; planned_start_at: string };
+/** The start keys of the three requests, taken from the shared input DTOs, so a change of the contract shows here. */
+type StartKeys = "start_mode" | "planned_start_at";
+export type StartRequest = Pick<RequestTicketAssignDTO, StartKeys> & Pick<RequestTicketReassignDTO, StartKeys>
+    & Pick<RequestTicketChangePriorityDTO, StartKeys>;
 export type StartFieldName = "start_date" | "start_time";
 
 export function changedTarget(
