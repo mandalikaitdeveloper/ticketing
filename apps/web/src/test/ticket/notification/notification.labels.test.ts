@@ -54,6 +54,9 @@ const CASES: Array<[ResponseNotificationDTO["type"], ResponseNotificationDTO["au
   ["priority_dropped", "it_admin", null, "low", "Prioritas TKT-4 turun menjadi Rendah"],
   ["ticket_closed_no_response", "requester", null, null, "TKT-4 ditutup tanpa tanggapan"],
   ["ticket_closed_no_response", "assignee", null, null, "TKT-4 ditutup tanpa tanggapan"],
+  // AC101: the two helper notices.
+  ["ticket_helper_added", "helper", null, null, "Anda ditambahkan sebagai pendamping TKT-4"],
+  ["ticket_helper_removed", "helper", null, null, "Anda dilepas dari TKT-4"],
 ];
 
 describe("notificationText", () => {
@@ -105,6 +108,11 @@ describe("notificationHref", () => {
 
   it("links previous_assignee to Antrean Saya of S6 (AC35, N8)", () => {
     expect(notificationHref(item({ audience: "previous_assignee" }))).toBe("/ticket/worklist");
+  });
+
+  it("AC101: an added helper opens the ticket, a removed helper opens Antrean Saya", () => {
+    expect(notificationHref(item({ type: "ticket_helper_added", audience: "helper", ticket: { number: 12, title: "x" } }))).toBe("/ticket/12");
+    expect(notificationHref(item({ type: "ticket_helper_removed", audience: "helper", ticket: { number: 12, title: "x" } }))).toBe("/ticket/worklist");
   });
 });
 

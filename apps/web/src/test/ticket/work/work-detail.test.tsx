@@ -196,15 +196,28 @@ describe("detail for the Requester (AC21, AC30, AC37)", () => {
         expect(screen.queryByRole("button", { name: "Kirim Tanggapan" })).toBeNull();
     });
 
-    it("decides the composer text for a person with both Requester and IT Staff keys by the answer's actions (CODE r1)", async () => {
+    it("decides the composer text for a person with both Requester and IT Staff keys by the viewer relation of the answer (AC95)", async () => {
         const dual = [...requester, K.ticketReadAssigned, K.ticketWork];
-        show({ status: "waiting_requester", assignee: sari, allowed_actions: ["reply", "close_without_response"] });
+        show({ status: "waiting_requester", assignee: sari, viewer_relation: "pic", allowed_actions: ["reply", "close_without_response"] });
         setup(dual);
         expect(await screen.findByRole("button", { name: "Balas" })).toBeTruthy();
         cleanup();
-        show({ status: "waiting_requester", assignee: sari, allowed_actions: ["reply"] });
+        show({ status: "waiting_requester", assignee: sari, viewer_relation: "requester", allowed_actions: ["reply"] });
         setup(dual);
         expect(await screen.findByRole("button", { name: "Kirim Tanggapan" })).toBeTruthy();
+    });
+
+    it("AC95: a helper with both keys gets the IT view on waiting_requester: 'Balas', the Antrean Saya link, and no work button", async () => {
+        const dual = [...requester, K.ticketReadAssigned, K.ticketWork, K.ticketReplyAssigned];
+        show({ status: "waiting_requester", assignee: sari, helpers: [{ id: "a1", name: "Andi" }], viewer_relation: "helper", allowed_actions: ["reply"] });
+        setup(dual);
+        expect(await screen.findByRole("button", { name: "Balas" })).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "Kirim Tanggapan" })).toBeNull();
+        expect(screen.getByRole("link", { name: "Antrean Saya" })).toBeTruthy();
+        expect(screen.queryByRole("link", { name: "Tiket Saya" })).toBeNull();
+        for (const name of ["Mulai Proses", "Tandai Selesai", "Minta Info", "Tutup Tiket", "Tutup Tanpa Tanggapan"]) {
+            expect(screen.queryByRole("button", { name })).toBeNull();
+        }
     });
 
     it("makes the composer button not primary while the header holds the primary action (DS-B01, AC29)", async () => {

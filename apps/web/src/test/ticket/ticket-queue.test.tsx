@@ -194,6 +194,25 @@ it("shows the load error for another failure and refetches on Coba Lagi", async 
     await waitFor(() => expect(screen.queryByText("Antrean tidak dapat dimuat")).toBeNull());
 });
 
+it("AC106: the Staf IT column shows the PIC with +N for N helpers, and the name alone without helpers", () => {
+    stubFormObservers();
+    const query = { view: "assigned" as const, page: 1, take: 20 };
+    const pic = { id: "staff-b", name: "Budi" };
+    const helpers = [{ id: "staff-a", name: "Andi" }, { id: "staff-c", name: "Citra" }];
+    render(<QueueRows
+        data={{
+            items: [
+                makeTicket({ number: 1, assignee: pic, helpers, priority: "high", allowed_actions: [] }),
+                makeTicket({ number: 2, assignee: pic, helpers: [], priority: "high", allowed_actions: [] }),
+            ],
+            page: 1, take: 20, total: 2, query,
+        }}
+        view="assigned" onAction={vi.fn()} onPageChange={vi.fn()} onPageSizeChange={vi.fn()} />);
+    const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+    const staffCell = (row: HTMLElement) => within(row).getAllByRole("cell")[5]?.textContent;
+    expect(rows.map((row) => staffCell(row))).toEqual(["Budi +2", "Budi"]);
+});
+
 it("keeps Aksi after all data columns when switching queue tabs", () => {
     stubFormObservers();
     const common = { onAction: vi.fn(), onPageChange: vi.fn(), onPageSizeChange: vi.fn() };

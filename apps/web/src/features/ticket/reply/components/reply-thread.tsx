@@ -30,7 +30,7 @@ export function ReplyThread({ ticket, page, onPageChange, onRemove }: {
     const client = useQueryClient();
     const { has } = usePermissions();
     // IT reads the ticket as the worker or the IT Admin; the Requester answers a question (composer text, work ui.md).
-    const itViewer = backTarget(has, ticket.allowed_actions) !== "mine";
+    const itViewer = backTarget(has, ticket.viewer_relation) !== "mine";
     const query = { page, take: pageSize };
     const thread = useReplies(ticket.number, query);
     const data = thread.data;
