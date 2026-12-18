@@ -60,6 +60,7 @@ export const ResponseCalendarEntrySchema = z.strictObject(
     title: z.string(),
     department: z.object({ slug: z.string(), display_name: z.string().nullable() }).strict().nullable(),
     assignee: z.object({ id: z.string(), name: z.string() }).strict(),
+    helpers: z.array(z.object({ id: z.string(), name: z.string() }).strict()),
     label: CalendarLabelEnumSchema,
     start_date: zCalendarDate,
     end_date: zCalendarDate,

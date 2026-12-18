@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { getAllPermissions } from "./permissions.ts";
 import { effectiveKeys, scopeCovers, ticketScope } from "./scope.ts";
 
-const NO_ROWS = { all: false, own: false, assigned: false } as const;
+const NO_ROWS = { all: false, own: false, team: false, assigned: false } as const;
 const ACTOR_KEYS = getAllPermissions().filter((p) => p.actor).map((p) => p.key);
 
 describe("effectiveKeys (BR8)", () => {
@@ -59,18 +59,27 @@ describe("ticketScope (BR3, BR4)", () => {
 
   test("the read scope is the union of the read keys (AC4)", () => {
     const scope = ticketScope(["ticketing:ticket:read-own", "ticketing:ticket:read-assigned"]);
-    expect(scope.read).toEqual({ all: false, own: true, assigned: true });
+    expect(scope.read).toEqual({ all: false, own: true, team: true, assigned: false });
     expect(scope.reply).toEqual(NO_ROWS);
     expect(scope.close).toEqual(NO_ROWS);
   });
 
+  test("read-assigned and reply-assigned set team, never assigned (AC95, AC96)", () => {
+    expect(ticketScope(["ticketing:ticket:read-assigned"]).read).toEqual({ all: false, own: false, team: true, assigned: false });
+    expect(ticketScope(["ticketing:ticket:reply-assigned"]).reply).toEqual({ all: false, own: false, team: true, assigned: false });
+  });
+
+  test("close-assigned sets assigned and never team (AB22)", () => {
+    expect(ticketScope(["ticketing:ticket:close-assigned"]).close).toEqual({ all: false, own: false, team: false, assigned: true });
+  });
+
   test("read-all covers every row (AC5)", () => {
-    expect(ticketScope(["ticketing:ticket:read-all"]).read).toEqual({ all: true, own: false, assigned: false });
+    expect(ticketScope(["ticketing:ticket:read-all"]).read).toEqual({ all: true, own: false, team: false, assigned: false });
   });
 
   test("the reply scope unions own and all; own alone stays own (AC5)", () => {
     expect(ticketScope(["ticketing:ticket:reply-own", "ticketing:ticket:reply-all"]).reply.all).toBe(true);
-    expect(ticketScope(["ticketing:ticket:reply-own"]).reply).toEqual({ all: false, own: true, assigned: false });
+    expect(ticketScope(["ticketing:ticket:reply-own"]).reply).toEqual({ all: false, own: true, team: false, assigned: false });
   });
 
   test("each family reads only its own keys (BR3)", () => {
@@ -80,7 +89,7 @@ describe("ticketScope (BR3, BR4)", () => {
   });
 
   test("the close scope has assigned and all, never own", () => {
-    expect(ticketScope(["ticketing:ticket:close-assigned"]).close).toEqual({ all: false, own: false, assigned: true });
+    expect(ticketScope(["ticketing:ticket:close-assigned"]).close).toEqual({ all: false, own: false, team: false, assigned: true });
     expect(ticketScope(["ticketing:ticket:close-all"]).close.all).toBe(true);
   });
 
@@ -104,23 +113,39 @@ describe("scopeCovers", () => {
   const ME = "me";
   const OTHER = "other";
 
+  const ticket = (over: { requester_id?: string; assignee_id?: string | null; helper_ids?: readonly string[] }) => ({
+    requester_id: OTHER,
+    assignee_id: OTHER,
+    helper_ids: [] as readonly string[],
+    ...over,
+  });
+
   test("all covers any ticket", () => {
-    expect(scopeCovers({ all: true, own: false, assigned: false }, ME, { requester_id: OTHER, assignee_id: OTHER })).toBe(true);
+    expect(scopeCovers({ ...NO_ROWS, all: true }, ME, ticket({}))).toBe(true);
   });
 
   test("own covers the ticket of the Requester only", () => {
-    const scope = { all: false, own: true, assigned: false };
-    expect(scopeCovers(scope, ME, { requester_id: ME, assignee_id: OTHER })).toBe(true);
-    expect(scopeCovers(scope, ME, { requester_id: OTHER, assignee_id: ME })).toBe(false);
+    const scope = { ...NO_ROWS, own: true };
+    expect(scopeCovers(scope, ME, ticket({ requester_id: ME }))).toBe(true);
+    expect(scopeCovers(scope, ME, ticket({ assignee_id: ME, helper_ids: [ME] }))).toBe(false);
   });
 
-  test("assigned covers the ticket of the assignee only, never an unassigned ticket", () => {
-    const scope = { all: false, own: false, assigned: true };
-    expect(scopeCovers(scope, ME, { requester_id: OTHER, assignee_id: ME })).toBe(true);
-    expect(scopeCovers(scope, ME, { requester_id: ME, assignee_id: null })).toBe(false);
+  test("team covers the PIC and a helper, never an unassigned ticket or another staff (AC95, AC96)", () => {
+    const scope = { ...NO_ROWS, team: true };
+    expect(scopeCovers(scope, ME, ticket({ assignee_id: ME }))).toBe(true);
+    expect(scopeCovers(scope, ME, ticket({ helper_ids: [OTHER, ME] }))).toBe(true);
+    expect(scopeCovers(scope, ME, ticket({ requester_id: ME, assignee_id: null }))).toBe(false);
+    expect(scopeCovers(scope, ME, ticket({ helper_ids: [OTHER] }))).toBe(false);
+  });
+
+  test("assigned covers the PIC only, never a helper and never an unassigned ticket (AB22)", () => {
+    const scope = { ...NO_ROWS, assigned: true };
+    expect(scopeCovers(scope, ME, ticket({ assignee_id: ME }))).toBe(true);
+    expect(scopeCovers(scope, ME, ticket({ helper_ids: [ME] }))).toBe(false);
+    expect(scopeCovers(scope, ME, ticket({ requester_id: ME, assignee_id: null }))).toBe(false);
   });
 
   test("an empty scope covers nothing", () => {
-    expect(scopeCovers(NO_ROWS, ME, { requester_id: ME, assignee_id: ME })).toBe(false);
+    expect(scopeCovers(NO_ROWS, ME, ticket({ requester_id: ME, assignee_id: ME, helper_ids: [ME] }))).toBe(false);
   });
 });

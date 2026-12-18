@@ -16,8 +16,8 @@ export const TICKET_CHANGE_TYPE = ["created", "edited", "cancelled", "replied", 
 export const TICKET_ATTACHMENT_KIND = ["pdf", "jpg", "png", "txt"] as const;
 export const TICKET_SENDER_ROLE = ["requester", "it_staff", "it_admin"] as const;
 export const TICKET_REPLY_KIND = ["reply", "question", "solution", "explanation"] as const;
-export const NOTIFICATION_TYPE = ["ticket_created", "ticket_cancelled", "ticket_rejected", "ticket_assigned", "ticket_reassigned", "work_started", "info_requested", "requester_replied", "it_replied", "target_missed", "ticket_resolved", "ticket_reopened", "ticket_closed", "priority_reminder", "priority_dropped", "ticket_closed_no_response"] as const;
-export const NOTIFICATION_AUDIENCE = ["requester", "assignee", "previous_assignee", "it_admin"] as const;
+export const NOTIFICATION_TYPE = ["ticket_created", "ticket_cancelled", "ticket_rejected", "ticket_assigned", "ticket_reassigned", "work_started", "info_requested", "requester_replied", "it_replied", "target_missed", "ticket_resolved", "ticket_reopened", "ticket_closed", "priority_reminder", "priority_dropped", "ticket_closed_no_response", "ticket_helper_added", "ticket_helper_removed"] as const;
+export const NOTIFICATION_AUDIENCE = ["requester", "assignee", "previous_assignee", "it_admin", "helper"] as const;
 
 // An enum a request can carry names its field in the message: "<label> wajib dipilih" for an empty value,
 // "<label> tidak valid" for a value outside the list. No Zod default (English) message reaches a user.

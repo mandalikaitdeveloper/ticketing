@@ -10,6 +10,7 @@ import {
   ResponseTicketWorkResultSchema,
   ResponseTicketWorklistItemSchema,
   ResponseTicketWorklistSchema,
+  TICKET_WORK_ROLE,
 } from "./work.schema.js";
 
 const KEY = "3f0c1b9e-6d1a-4c55-9a53-2f4f1f0a7b11";
@@ -135,7 +136,7 @@ describe("the close without response body (S10)", () => {
 
 describe("worklist and work answers", () => {
   const item = {
-    number: 7, title: "t", status: "in_progress", priority: "high", target_at: at, target_mark: "on_time",
+    number: 7, title: "t", status: "in_progress", priority: "high", target_at: at, target_mark: "on_time", role: "pic",
     requester: { name: "Rina" }, department: { slug: "gudang", display_name: null },
     version: 2, allowed_actions: ["reply", "resolve"], close_allowed_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, created_at: at, updated_at: at,
   };
@@ -143,7 +144,7 @@ describe("worklist and work answers", () => {
   const detail = {
     number: 7, title: "t", description: "d", status: "in_progress", type: "incident",
     category: { id: CATEGORY, name: "Aplikasi", is_active: true }, department: null,
-    requester: { id: "p1", name: "Rina" }, assignee: { id: "p2", name: "Dani" }, reject_reason: null,
+    requester: { id: "p1", name: "Rina" }, assignee: { id: "p2", name: "Dani" }, helpers: [{ id: "p3", name: "Eka" }], viewer_relation: "pic", reject_reason: null,
     priority: "high", target_at: at, planned_start_at: null, target_mark: null, first_responded_at: at, resolved_at: null, close_allowed_at: null, priority_drop_at: null, no_response_close_at: null, no_response_close_open: false, close_open: false, close_reason: null, solution: null,
     version: 2, allowed_actions: ["resolve"], type_category_locked: false, attachments: [], created_at: at, updated_at: at,
   };
@@ -153,6 +154,20 @@ describe("worklist and work answers", () => {
     expect(parsed.target_at).toBeInstanceOf(Date);
     expect(ResponseTicketWorklistSchema.safeParse(list).success).toBe(true);
     expect(ResponseTicketWorklistItemSchema.safeParse({ ...item, department: null, target_mark: null, close_allowed_at: at }).success).toBe(true);
+  });
+
+  test("the worklist item holds role as pic or helper, required (AC100)", () => {
+    expect([...TICKET_WORK_ROLE]).toEqual(["pic", "helper"]);
+    expect(ResponseTicketWorklistItemSchema.parse({ ...item, role: "helper" }).role).toBe("helper");
+    for (const bad of ["admin", "", null]) expect(ResponseTicketWorklistItemSchema.safeParse({ ...item, role: bad }).success).toBe(false);
+    const { role: _gone, ...rest } = item;
+    expect(ResponseTicketWorklistItemSchema.safeParse(rest).success).toBe(false);
+  });
+
+  test("the work result keeps helpers and viewer_relation (AC93)", () => {
+    const parsed = ResponseTicketWorkResultSchema.parse({ ...detail, replayed: false });
+    expect(parsed.helpers).toEqual([{ id: "p3", name: "Eka" }]);
+    expect(parsed.viewer_relation).toBe("pic");
   });
 
   test("the worklist item holds the three S10 fields, all required", () => {

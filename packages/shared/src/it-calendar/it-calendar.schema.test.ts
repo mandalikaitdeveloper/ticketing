@@ -58,6 +58,7 @@ describe("ResponseCalendarEntrySchema", () => {
     title: "Printer rusak",
     department: { slug: "finance", display_name: "Keuangan" },
     assignee: { id: GUID, name: "Budi" },
+    helpers: [{ id: "22222222-2222-4222-8222-222222222222", name: "Eka" }],
     label: "in_progress",
     start_date: "2027-01-05",
     end_date: "2027-01-07",
@@ -70,6 +71,12 @@ describe("ResponseCalendarEntrySchema", () => {
   });
   test("parses an entry with detail null and department null", () => {
     expect(ResponseCalendarEntrySchema.safeParse({ ...entry, detail: null, department: null }).success).toBe(true);
+  });
+  test("holds helpers as a required list of id and name (AC93)", () => {
+    expect(ResponseCalendarEntrySchema.parse({ ...entry, helpers: [] }).helpers).toEqual([]);
+    const { helpers: _helpers, ...rest } = entry;
+    expect(ResponseCalendarEntrySchema.safeParse(rest).success).toBe(false);
+    expect(ResponseCalendarEntrySchema.safeParse({ ...entry, helpers: [{ id: GUID, name: "Eka", email: "e@x" }] }).success).toBe(false);
   });
   test("refuses an entry without the detail key", () => {
     const { detail: _detail, ...rest } = entry;
