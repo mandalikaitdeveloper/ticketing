@@ -39,9 +39,14 @@ Modules: `-` (global API docs in `apps/api/docs/`)
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| execute | T1 | claude:sonnet (ARC), cap USD 30 | `61ad418` → `8f40f52` | `/tmp/api-docs/docs.spec`; `bun /tmp/api-docs/check.ts`; `git diff --check` | 0 | 19 models and 13 enums match `schema.prisma`; enum value lists equal |
+| execute | T2 | claude:sonnet (ARC) | `8f40f52` → `8ad2689` | same; `bun run --cwd apps/api postman:validate` | 0 | 65 routes under `/api/app/`, each once in the collection; 25 bodies and 19 queries parse with the shared schemas; JSON valid (67.4 KB) |
+| verify | T1–T2 | claude:claude-opus-5-5 (orchestrator) | `8ad2689` | reran `check.ts`; mutation: removed the worklist request → `1 problems`, then restored (`git status` clean) | 0 | the checker fails when a route is missing |
+| fix | T1 | claude:sonnet (ARC) | `8ad2689` → `c316615` | `/tmp/api-docs/fix.spec`; `check.ts`; `git diff --check` | 0 | ERD note: order rule only while `new` (Q10); `TicketHelper` writers include change priority |
+| self-review QA | T3 | claude:claude-opus-5-5 (QA Mikael) | `c316615` | plan-mini checklist; docs-only job runs no build or tests (testing policy) | pass | no secret in the collection (variables empty); no code path changed |
 
 ## Record
 
 QA report: n/a — documentation only; no endpoint, screen, or form change (`docs/qa/README.md`).
 
-Lessons: PENDING
+Lessons: none — no incident in this job (the checker caught no drift after the fix; the wording errors were found by review before the PR).
