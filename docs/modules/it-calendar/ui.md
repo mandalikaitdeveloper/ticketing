@@ -169,3 +169,22 @@ A URL with a filter that the keys of the viewer do not allow (for example `type`
 - Load failed: the `Alert` with "Coba Lagi" (BR18).
 - Too many entries: the `Alert` of the table above (BR21, A2).
 - No Ticketing key: the shell shows the Akses Ditolak page (S1).
+
+## Planned start and finish
+
+Planned change to S11 BR4. See [assignment BR29, BR34 and BR35](../ticket/assignment/README.md#planned-start-and-finish).
+Keep the existing [screen flow](#screen-flow), list report, filters, dialogs and [permission matrix](#permission-matrix).
+All calendar views use the same returned WIB date range. No edit action or new permission is added.
+
+```wireframe
+Kalender IT
+11 Jan | 12 Jan | 13 Jan
+       | HRIS — Dijadwalkan | HRIS — Dijadwalkan
+```
+
+| Element | Source and behavior | Action and endpoint | Permission | Assignment AC |
+|---|---|---|---|---|
+| Month, week, agenda and day | Scheduled bars start on the planned day. Without a start, retain the latest assignment day. Keep existing end rules. | Read `GET /api/app/it-calendar/entries` | `ticketing:calendar:read` | AC84, AC91 |
+| Bar after work starts | Read the first actual start day, including early starts. Keep the existing last resolution day for completed bars. | Same entries request | `ticketing:calendar:read` | AC85 |
+| Summary | Show the same date range as the bar. Do not expose the exact times through calendar data. | Open the selected entry | `ticketing:calendar:read` | AC84–AC85, AB21 |
+| Buka Tiket | Show only when the entry permits navigation. Detail shows the planned times, even after an early start. | Open detail via `GET /api/app/tickets/:number` | Existing ticket reader scope | AC85, AB21 |

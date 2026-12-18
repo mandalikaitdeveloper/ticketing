@@ -128,6 +128,9 @@ Conflicts with S1, S2, S5 decisions: weak point 3 (an S2 screen changes, recorde
 
 ## Business rules
 
+For the planned update to BR4, see [assignment BR29, BR34 and BR35](../ticket/assignment/README.md#planned-start-and-finish).
+The [calendar screen](ui.md#planned-start-and-finish) retains the actual start after work begins.
+
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
 | BR1 | A person opens the calendar with `ticketing:calendar:read`. The three presets hold it. An `is_system` account passes, because it is not an actor key. An account without the key gets 403. | FRM-IT-03 §IV, §X (`K`); S1 BR2, BR14; rbac BR6, BR8 | guard | implemented |

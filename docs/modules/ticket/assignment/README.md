@@ -438,7 +438,19 @@ Answers (user, 2026-12-16):
 
 ## Ready
 
-Ready: 2026-12-18, Kujangga (SA). The user approved [planned start and finish](#planned-start-and-finish), BR25–BR35 and AC77–AC92. Screen requirements follow.
+Ready: 2026-12-18, Kujangga (SA). The user approved [planned start and finish](#planned-start-and-finish), BR25–BR35 and AC77–AC92. Next: ARC (Mikael). See the [screen requirements](ui.md#planned-start-and-finish).
+
+### SA hand-off for planned start and finish (2026-12-18)
+
+Kujangga (SA) → Mikael (ARC) on `feature/ticket-target-start`. Discovery commit `142afbd`. Inline delivery, branch only, no PR.
+
+- **Self-review SA passed.** All nine decisions map to BR25–BR35. AC77–AC92 name screens and checks. AB19–AB21 cover access, concurrent edits and calendar privacy.
+- The [assignment screens](ui.md#planned-start-and-finish) and [calendar](../../it-calendar/ui.md#planned-start-and-finish) identify their data sources, actions and access rules.
+- **Next for ARC.** Define the API, data, flow and plan. Include compatibility for existing assignments and clients, save-time starts, historical changes and calendar window selection.
+- Check holiday coverage for a future planned start. Keep the actual start event independent. No business questions remain.
+- Copy the SA self-review to the plan ledger. Mikael holds BE. Kujangga holds FE after the contract lock.
+
+### Original assignment approval
 
 Ready: 2026-12-16, user (Mikael, SA). The user approved the summary with every ASSUMPTION row.
 
@@ -529,24 +541,24 @@ All times below use Asia/Jakarta (WIB). The existing assignment, work and calend
 
 Use January 2027 and WIB. Each example starts with an independent ticket. The assigned staff member holds the work permission.
 
-| ID | Rule | Example | Verification |
-|---|---|---|---|
-| AC77 | BR25, BR29 | Given any request type, when the admin assigns staff, priority, 12 Jan 13:00 and 13 Jan 15:00, then detail shows both targets after reload. | Route and UI |
-| AC78 | BR25 | Given a new assignment, when either target lacks a required date or time, then mark the missing input and save nothing. | Form and route |
-| AC79 | BR26, BR27 | Given “Mulai sekarang”, when the admin saves at 09:02 with finish 17:00, then the start is 09:02 and status stays `new`. | Service |
-| AC80 | BR26 | Given a save at 09:00, when a scheduled start is 08:59 or 09:00, then reject it. A start at 09:01 permits a later finish. | Service |
-| AC81 | BR26 | Given a start at 13:00, when finish is 12:59 or 13:00 that day, then reject the finish. Accept 13:01. | Form and route |
-| AC82 | BR28 | Given an eight-hour default, when the admin schedules a nonproject at 13:00 on Monday 11 Jan, then suggest 21:00 that day. A project gets no suggestion. | Service and UI |
-| AC83 | BR28 | Given a Friday 15 Jan 20:00 start and eight hours, when Monday is a holiday, then suggest Tuesday 19 Jan 04:00. | Service |
-| AC84 | BR29 | Given assignment on 11 Jan and work planned for 12–13 Jan, when viewing only 11 Jan, then no bar appears. Both planned days show it. | Calendar and UI |
-| AC85 | BR27, BR35 | Given a 12 Jan planned start, when staff starts on 11 Jan, then the calendar starts on 11 Jan. Detail retains 12 Jan. | Work, calendar and UI |
-| AC86 | BR30, BR32 | Given scheduled work, when the admin reassigns before work begins and changes the start, then history records both starts. Reassignment alone retains the start. | Route and history |
-| AC87 | BR30 | Given work already started, when the admin changes the start during reassignment, then reject the entire change. A permitted staff change alone succeeds. | Route |
-| AC88 | BR31 | Given manual finish 16:00, when the start moves to 17:00, then keep 16:00 and flag it. A late suggestion cannot overwrite it. | UI |
-| AC89 | BR31 | Given an automatic finish, when priority changes, then refresh the suggestion. If it fails, allow a valid manual finish. | UI |
-| AC90 | BR33 | Given targets 09:00 and 17:00 on 11 Jan, when the Requester answers after two hours, then only the finish shifts to 19:00. | Service |
-| AC91 | BR34 | Given an older assignment on 11 Jan without a planned start, when viewing detail, then show “Belum ditetapkan”. Its scheduled bar starts on 11 Jan. | Calendar and UI |
-| AC92 | BR32 | Given two admins editing one version, when both save different dates, then one schedule wins. Only the winning change enters history. | Parallel service requests |
+| ID | Rule | Example | Screen | Verification |
+|---|---|---|---|---|
+| AC77 | BR25, BR29 | Given any request type, when the admin assigns staff, priority, 12 Jan 13:00 and 13 Jan 15:00, then detail shows both targets after reload. | Assign, detail | Route and UI |
+| AC78 | BR25 | Given a new assignment, when either target lacks a required date or time, then mark the missing input and save nothing. | Assign | Form and route |
+| AC79 | BR26, BR27 | Given “Mulai sekarang”, when the admin saves at 09:02 with finish 17:00, then the start is 09:02 and status stays `new`. | Assign, detail | Service |
+| AC80 | BR26 | Given a save at 09:00, when a scheduled start is 08:59 or 09:00, then reject it. A start at 09:01 permits a later finish. | Assign | Service |
+| AC81 | BR26 | Given a start at 13:00, when finish is 12:59 or 13:00 that day, then reject the finish. Accept 13:01. | Assign | Form and route |
+| AC82 | BR28 | Given an eight-hour default, when the admin schedules a nonproject at 13:00 on Monday 11 Jan, then suggest 21:00 that day. A project gets no suggestion. | Assign | Service and UI |
+| AC83 | BR28 | Given a Friday 15 Jan 20:00 start and eight hours, when Monday is a holiday, then suggest Tuesday 19 Jan 04:00. | Assign | Service |
+| AC84 | BR29 | Given assignment on 11 Jan and work planned for 12–13 Jan, when viewing only 11 Jan, then no bar appears. Both planned days show it. | Calendar | Calendar and UI |
+| AC85 | BR27, BR35 | Given a 12 Jan planned start, when staff starts on 11 Jan, then the calendar starts on 11 Jan. Detail retains 12 Jan. | Detail, calendar | Work, calendar and UI |
+| AC86 | BR30, BR32 | Given scheduled work, when the admin reassigns before work begins and changes the start, then history records both starts. Reassignment alone retains the start. | Reassign, history | Route and history |
+| AC87 | BR30 | Given work already started, when the admin changes the start during reassignment, then reject the entire change. A permitted staff change alone succeeds. | Reassign | Route |
+| AC88 | BR31 | Given manual finish 16:00, when the start moves to 17:00, then keep 16:00 and flag it. A late suggestion cannot overwrite it. | Schedule dialogs | UI |
+| AC89 | BR31 | Given an automatic finish, when priority changes, then refresh the suggestion. If it fails, allow a valid manual finish. | Schedule dialogs | UI |
+| AC90 | BR33 | Given targets 09:00 and 17:00 on 11 Jan, when the Requester answers after two hours, then only the finish shifts to 19:00. | Detail | Service |
+| AC91 | BR34 | Given an older assignment on 11 Jan without a planned start, when viewing detail, then show “Belum ditetapkan”. Its scheduled bar starts on 11 Jan. | Detail, calendar | Calendar and UI |
+| AC92 | BR32 | Given two admins editing one version, when both save different dates, then one schedule wins. Only the winning change enters history. | Schedule dialogs, history | Parallel service requests |
 
 ### Abuse cases
 
