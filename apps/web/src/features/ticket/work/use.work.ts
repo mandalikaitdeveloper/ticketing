@@ -4,6 +4,7 @@ import type {
     QueryTicketWorklistDTO, RequestTicketCloseDTO, RequestTicketCloseNoResponseDTO, RequestTicketReopenDTO,
     RequestTicketRequestInfoDTO, RequestTicketResolveDTO, RequestTicketStartDTO, ResponseTicketWorkResultDTO,
 } from "@ticketing/shared/ticket/work/work.schema";
+import { IT_CALENDAR_KEY } from "@/features/it-calendar/it-calendar.queries";
 import type { ApiClientError } from "@/lib/api";
 import { ticketNumber } from "../ticket.labels";
 import { TICKET_KEY } from "../ticket.queries";
@@ -24,7 +25,11 @@ function useWorkFeedback(title: string) {
     const client = useQueryClient();
     const { saved, recover } = useTicketMutationFeedback(title);
     return {
-        saved,
+        saved: (ticket: ResponseTicketDTO, message: string) => {
+            saved(ticket, message);
+            // A start, a status change, or a close moves or ends a calendar bar (ADR 0024).
+            void client.invalidateQueries({ queryKey: [IT_CALENDAR_KEY, "entries"], type: "all" });
+        },
         recover: (error: ApiClientError) => {
             if (isWaitConflict(error)) void client.invalidateQueries({ queryKey: [TICKET_KEY], type: "all" });
             else if (!isDialogConflict(error)) recover(error);
