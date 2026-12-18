@@ -10,6 +10,10 @@ test("push to main is refused", () => {
     expect(validatePush(push("refs/heads/main"))).toHaveLength(1);
 });
 
+test("push to staging is refused", () => {
+    expect(validatePush(push("refs/heads/staging"))).toHaveLength(1);
+});
+
 test("every job-type prefix is accepted", () => {
     for (const prefix of ["feature", "bugfix", "hotfix", "refactor", "chore", "docs"]) {
         expect(validatePush(push(`refs/heads/${prefix}/short-name`))).toEqual([]);
@@ -34,6 +38,7 @@ test("tags and branch deletions skip the prefix check", () => {
 
 test("validateBranch checks a branch name without push input", () => {
     expect(validateBranch("main")).toHaveLength(1);
+    expect(validateBranch("staging")).toHaveLength(1);
     expect(validateBranch("docs/skill-review-fixes")).toEqual([]);
     expect(validateBranch("my-change")).toHaveLength(1);
 });
