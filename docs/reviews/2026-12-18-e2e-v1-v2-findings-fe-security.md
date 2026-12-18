@@ -6,7 +6,7 @@ Skill: frontend-security-review
 Scope: apps/web/src/lib/person-label.ts, apps/web/src/features/ticket/components/assignment/assignment-dialog.tsx, apps/web/src/features/ticket/components/queue/queue-filters.tsx, apps/web/src/components/ui/calendar.tsx, apps/web/src/components/ui/form/date-picker.tsx
 Findings: none of severity high or medium
 Remediation: not needed
-Re-review: PENDING
+Re-review: the checks below were run on `git diff 5931ff9..HEAD -- apps/web`; `bun run check:security -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD` printed `security-quality: PASS (15 changed files, 1 security scope(s))`
 
 Status: PASS
 
