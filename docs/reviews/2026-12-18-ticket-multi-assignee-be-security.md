@@ -3,11 +3,11 @@
 Scope: apps/api (modules ticket, it-calendar, department/person; commits e6ebfb8 to e93ec1e6 on feature/ticket-multi-assignee-be; contract lock 7bb3029)
 Skill: backend-security-review
 Findings: 0 must fix; 5 should fix (F1 S22/D14, F2 T11, F3 T07, F4 D13, F5 A08). Nobody changed a route, a permission key, or an error code.
-Remediation: proposed only. Per the launch (checkpoint), no finding was fixed here. The proposed fix of each finding is below. BE applies F1 to F3 in the fix launch. F4 and F5 need ARC (they touch `apps/api/prisma/` and `apps/api/src/lib/`).
-Re-review: after the fix launch, rerun the affected tests, `bun run --cwd apps/api gate`, and `bun run check:security`. At this checkpoint: gate 0 error, 22 arch tests pass, `bun scripts/check-parity.ts --strict` 0 error, affected API tests (ticket, it-calendar, department) 2138 pass and 0 fail, `test:migration` 205 pass.
+Remediation: F1 fixed (beb77bac), F2 fixed (69411402), F3 fixed (6a52fcca), all by BE. F4 is fixed by ARC in the feature branch (new migration). F5 is rejected by ARC (see the item). The proposed fix of each finding stays below as the record.
+Re-review: after the BE fix launch (2026-12-18). `bun run --cwd apps/api gate` 0 error, 22 arch tests pass; affected API tests (ticket, it-calendar, department) 2144 pass and 0 fail (2138 at the checkpoint plus 6 new tests); `test:migration` 205 pass; `bun run check:parity` 0 error. The F1 tests failed before the fix (RED: the call waited on the held lock) and pass after it. The F3 test fails when the locked helper re-check is removed (checked by hand, then restored).
 Status: PASS
 
-`Status: PASS` means no must-fix finding. The five should-fix items stay open until the fix launch. The scanner of `check:security` accepts only this exact line.
+`Status: PASS` means no must-fix finding. The scanner of `check:security` accepts only this exact line.
 
 ## Routes reviewed
 
@@ -31,22 +31,27 @@ None.
 1. **`ticket.service.ts` `listTicketChanges` and `reply.service.ts` `issueAttachmentLink` — lock before the scope check (S22, D14).**
    A caller who holds `read-assigned` takes `FOR SHARE` on any ticket number before the helper read decides the 404. The lock lasts only for the check. A staff member who sends many requests for one ticket can still delay an IT Admin write on it (`FOR UPDATE` waits for `FOR SHARE`). `postReply` has a non-locking fast path first; these two have none.
    Fix: add the non-locking `prisma.ticket.findFirst({ where: { number, ...scopeWhere(session, "read", person.id) } })` before the transaction and answer 404 on a miss. Keep the locked re-check for AB25.
+   **Status: fixed in beb77bac.** Both reads run the unlocked pre-check first and keep the locked helper re-check. Two tests hold `FOR UPDATE` on the ticket from another connection: an IT Staff outside the team gets 404 at once, with no wait (RED before the fix: the call waited).
 
 2. **Test gap — BR38, "a helper never deletes a reply" (T11).**
    `DELETE /replies/:id` and `DELETE /attachments/:id` give a helper 403 at the gate (no `reply-own` key). A helper who also holds `reply-own` gets 404 from `lockOwnTicket` (requester filter). No test names this case.
    Fix: one service test and one route test: a helper with the IT Staff and Requester keys deletes the reply of the PIC and an own reply on a ticket of another Requester, and gets 404.
+   **Status: fixed in 69411402** (test only; the behavior was already correct, so no RED). Three tests: `deleteReply` and `deleteAttachment` services, and the two routes. A helper with the IT Staff and Requester keys gets 404 for a reply and a file of the PIC and of the own. No reply, file, version, history row, or object changes. A helper with only the IT Staff keys already gets 403 at the gate (route tests, `staff`).
 
 3. **Test gap — AB25 on the history read (T07).**
    `flow.md` says the history read also locks and reads the helpers after the lock. Only the reply post and the attachment link have a held-lock race test.
    Fix: add the same held-lock test for `listTicketChanges`, or ask ARC to drop the lock from that read (a read has no write to order against) and update `flow.md`.
+   **Status: fixed in 6a52fcca** (test only, first option). A helper removed while the history read waits for the ticket lock gets 404. The test fails when the locked re-check is removed.
 
 4. **`apps/api/prisma/migrations/20261218150844_ticket_helpers` — `ticket_helpers_need_pic` fires on a stale row (D13).**
    The migration test found that the deferred AFTER INSERT trigger checks `NEW` at commit, also when the same transaction deleted that row. A transaction that inserts a helper row, deletes it, and makes that person the PIC is refused. The service never does this: `planHelpers` refuses the new PIC in the list and never inserts and deletes one person in one save. The rule holds, but the trigger is stricter than data.md → Invariants.
    Fix (ARC, new migration): in the function, `RETURN NULL` when `NOT EXISTS (SELECT 1 FROM ticket_helpers WHERE ticket_number = NEW.ticket_number AND person_id = NEW.person_id)`. Add the case to `ticket-helpers.migration.test.ts`.
+   **Status: fixed by ARC (feature branch).** ARC writes the new migration. BE does not touch `apps/api/prisma/`.
 
 5. **Duplicate helper read in two features (A08, DRY rule 3 of AGENTS.md).**
    `helpersOfTickets` exists in `ticket.service.ts` and in `it-calendar.service.ts`, because no feature imports another feature's service and `apps/api/src/lib/` is outside the BE write list.
    Fix (ARC or a BE task with `src/lib/` in its ownership): move it to `apps/api/src/lib/ticket-helpers.ts` and import it from both services.
+   **Status: rejected by ARC.** Reason: only a service imports `config/prisma`, and no feature service imports another feature's service (A08, AGENTS.md backend rules). A file in `src/lib/` would need `config/prisma`, so the move would break the layer rule. The two small reads stay in their own features.
 
 ## Coverage (owasp.md)
 
