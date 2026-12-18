@@ -8,7 +8,7 @@ const wib = (iso: string): Date => new Date(`${iso}+07:00`);
 const NOW = wib("2027-01-13T10:00:00");
 
 const facts = (overrides: Partial<CalendarFacts>): CalendarFacts => ({
-    status: "new", assigned: true, target_at: null, assigned_at: null, started_at: null, resolved_at: null, ...overrides,
+    status: "new", assigned: true, target_at: null, planned_start_at: null, assigned_at: null, started_at: null, resolved_at: null, ...overrides,
 });
 
 // The fixture tickets TKT-1 to TKT-9 of the README.
@@ -149,5 +149,63 @@ describe("barTouchesWindow (flow step 5, AC17)", () => {
         expect(barTouchesWindow(bar, "2027-01-01", "2027-01-05")).toBe(true);
         expect(barTouchesWindow(bar, "2027-01-09", "2027-01-20")).toBe(false);
         expect(barTouchesWindow(bar, "2027-01-01", "2027-01-04")).toBe(false);
+    });
+});
+
+// ---- Planned start (ADR 0024 decision 6, assignment BR29, BR34, BR35, AC84, AC85, AC91) ----
+describe("calendarBar: the planned start", () => {
+    const scheduled = (overrides: Partial<CalendarFacts>): CalendarFacts =>
+        facts({ status: "new", assigned_at: wib("2027-01-11T09:00:00"), planned_start_at: wib("2027-01-12T13:00:00"), target_at: wib("2027-01-14T17:00:00"), ...overrides });
+
+    test("AC84: a scheduled bar starts on the planned day, not on the assignment day", () => {
+        expect(calendarBar(scheduled({}), NOW)).toMatchObject({ label: "scheduled", start_date: "2027-01-12", end_date: "2027-01-14" });
+    });
+
+    test("AC84: the planned day decides the window: 11 Jan alone has no bar, 12 to 13 Jan has it", () => {
+        const bar = calendarBar(scheduled({}), NOW)!;
+
+        expect(barTouchesWindow(bar, "2027-01-11", "2027-01-11")).toBe(false);
+        expect(barTouchesWindow(bar, "2027-01-12", "2027-01-13")).toBe(true);
+    });
+
+    test("AC91, BR34: a null planned start keeps the latest assignment day", () => {
+        expect(calendarBar(scheduled({ planned_start_at: null }), NOW)).toMatchObject({ start_date: "2027-01-11", end_date: "2027-01-14" });
+    });
+
+    test("AC85, BR35: an early start moves an in_progress bar to the actual day; the planned start does not count", () => {
+        const started = facts({
+            status: "in_progress", assigned_at: wib("2027-01-11T08:00:00"), started_at: wib("2027-01-11T09:00:00"),
+            planned_start_at: wib("2027-01-12T13:00:00"), target_at: wib("2027-01-14T17:00:00"),
+        });
+
+        expect(calendarBar(started, NOW)).toMatchObject({ label: "in_progress", start_date: "2027-01-11" });
+    });
+
+    test("BR35: waiting_requester and done keep their start rule and ignore the planned start", () => {
+        const waiting = facts({ status: "waiting_requester", started_at: wib("2027-01-07T09:00:00"), planned_start_at: wib("2027-01-12T13:00:00"), target_at: wib("2027-01-19T17:00:00") });
+        const done = facts({
+            status: "resolved", started_at: wib("2027-01-04T10:00:00"), planned_start_at: wib("2027-01-12T13:00:00"),
+            resolved_at: wib("2027-01-06T15:00:00"), target_at: wib("2027-01-08T17:00:00"),
+        });
+
+        expect(calendarBar(waiting, NOW)?.start_date).toBe("2027-01-07");
+        expect(calendarBar(done, NOW)).toMatchObject({ label: "done", start_date: "2027-01-04", end_date: "2027-01-06" });
+    });
+
+    test("the planned start is a Jakarta day: 23.30 WIB stays, 00.30 WIB of the next day moves", () => {
+        expect(calendarBar(scheduled({ planned_start_at: new Date("2027-01-12T16:30:00Z") }), NOW)?.start_date).toBe("2027-01-12");
+        expect(calendarBar(scheduled({ planned_start_at: new Date("2027-01-12T17:30:00Z") }), NOW)?.start_date).toBe("2027-01-13");
+    });
+
+    test("an overdue scheduled bar starts on the planned day and ends today", () => {
+        const overdue = scheduled({ planned_start_at: wib("2027-01-04T09:00:00"), assigned_at: wib("2027-01-03T09:00:00"), target_at: wib("2027-01-07T17:00:00") });
+
+        expect(calendarBar(overdue, NOW)).toMatchObject({ start_date: "2027-01-04", end_date: "2027-01-13", is_overdue: true });
+    });
+
+    test("a bar covers at least one day: a planned start after the target day ends on its own day (rule 4)", () => {
+        const odd = scheduled({ planned_start_at: wib("2027-01-14T09:00:00"), target_at: wib("2027-01-13T17:00:00") });
+
+        expect(calendarBar(odd, NOW)).toMatchObject({ start_date: "2027-01-14", end_date: "2027-01-14" });
     });
 });

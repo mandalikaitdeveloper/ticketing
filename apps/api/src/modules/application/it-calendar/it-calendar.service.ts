@@ -80,6 +80,7 @@ export type CandidateRow = {
     assignee_name: string;
     priority: "high" | "medium" | "low" | null;
     target_at: Date | null;
+    planned_start_at: Date | null;
     resolved_at: Date | null;
     department_slug: string | null;
     department_display_name: string | null;
@@ -114,7 +115,7 @@ export function candidateQuery(input: CandidateInput): Prisma.Sql {
         SELECT * FROM (
             SELECT
                 t.number, t.title, t.status::text AS status, t.requester_id, t.assignee_id, p.name AS assignee_name,
-                t.priority::text AS priority, t.target_at, t.resolved_at,
+                t.priority::text AS priority, t.target_at, t.planned_start_at, t.resolved_at,
                 d.slug AS department_slug, d.display_name AS department_display_name,
                 (SELECT max(c.created_at) FROM ticket_changes c WHERE c.ticket_number = t.number AND c.type IN ('assigned'::"TicketChangeType", 'reassigned'::"TicketChangeType")) AS assigned_at,
                 (SELECT min(c.created_at) FROM ticket_changes c WHERE c.ticket_number = t.number AND c.type = 'started'::"TicketChangeType") AS started_at
@@ -124,7 +125,7 @@ export function candidateQuery(input: CandidateInput): Prisma.Sql {
             WHERE ${Prisma.join(filters, " AND ")}
         ) AS candidate
         CROSS JOIN LATERAL (
-            SELECT CASE WHEN candidate.status = 'new' THEN candidate.assigned_at ELSE COALESCE(candidate.started_at, candidate.assigned_at) END AS bar_start
+            SELECT CASE WHEN candidate.status = 'new' THEN COALESCE(candidate.planned_start_at, candidate.assigned_at) ELSE COALESCE(candidate.started_at, candidate.assigned_at) END AS bar_start
         ) AS bar
         WHERE bar.bar_start < ${input.to_end}
             AND (
