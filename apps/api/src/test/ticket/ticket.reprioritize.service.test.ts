@@ -106,10 +106,11 @@ describe("changeTicketPriority: helpers (AC98, AC105, BR43)", () => {
 
     test("AC98: the same list changes nothing: changed false, no history row, version stays", async () => {
         const adi = await staffOf("adi", "Adi");
+        const bima = await staffOf("bima", "Bima");
         const ticket = await assigned({ status: "in_progress", version: 3 });
-        await addHelpers(ticket, adi);
+        await addHelpers(ticket, adi, bima);
 
-        const { changed } = await changeTicketPriority(admin.sub, ticket.number, { helper_ids: [adi.person.id], version: 3 }, NOW);
+        const { changed } = await changeTicketPriority(admin.sub, ticket.number, { helper_ids: [bima.person.id, adi.person.id], version: 3 }, NOW);
 
         expect(changed).toBe(false);
         expect(await history(ticket.number)).toHaveLength(1);
@@ -172,9 +173,11 @@ describe("changeTicketPriority: helpers (AC98, AC105, BR43)", () => {
     test("BR43: the actor is no recipient when the actor is a helper", async () => {
         const adi = await staffOf("adi", "Adi");
         const ticket = await assigned({ status: "in_progress", version: 3 });
-        await addHelpers(ticket, adi);
+        await addHelpers(ticket, admin, adi);
 
         await changeTicketPriority(admin.sub, ticket.number, { helper_ids: [], version: 3 }, NOW);
+
+        expect(await helperIdsOf(ticket.number)).toEqual([]);
         const rows = await prisma.notification.findMany({ where: { ticket_number: ticket.number, type: "ticket_helper_removed" } });
         expect(rows.map((row) => row.recipient_id)).toEqual([adi.person.id]);
         expect(rows.some((row) => row.recipient_id === admin.person.id)).toBe(false);
