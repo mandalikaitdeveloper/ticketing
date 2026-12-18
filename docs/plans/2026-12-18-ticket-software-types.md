@@ -43,27 +43,29 @@ Requirements: [ticket README → Software request types and categories](../modul
 | AC78 | T2 | same, plus category AC15 service test (existing) | after the move, the reactivate write makes "Jaringan" an active option again |
 | H06 | T2 | same | `'procurement'::"TicketType"` and a `procurement` ticket insert after the deploy |
 
-## Open question for the user (before the release, not a build blocker)
+## Release condition (user, 2026-12-18)
 
-Check 2 of the SA hand-off: the move shows every "Aplikasi" ticket as "ERP". If the production database holds "Aplikasi" tickets that are not ERP work, decide before the release.
+Check 2 of the SA hand-off: the move shows every "Aplikasi" ticket as "ERP". The user said production may hold "Aplikasi" tickets that are not ERP work. The user checks them and decides before the release. The build goes on. The PR names this condition.
 
 ## Execution Context
 
-- Plan approved: PENDING (start bundle)
-- Execution mode: PENDING
+- Plan approved: user, 2026-12-18, start bundle (design and plan at 575e824)
+- Execution mode: 1 (Full execution)
 - Transport: inline
 - Orchestrator: none
 - Doc author: claude:opus-5.5 (this session)
 - Contract executor (ARC): claude:opus-5.5 (this session), user answer 2026-12-18
 - be executor (BE): claude:opus-5.5 (this session), user answer 2026-12-18
 - fe executor (FE): claude:opus-5.5 (this session), user answer 2026-12-18
+- Main executor: claude:opus-5.5 (this session) · Parallel executors: none (inline)
 - Doc reviewer and code reviewer: codex:gpt-6-luna, effort medium, read-only
 - Review cap: 5
 - Finish: push + PR to `dev` + CI check; the user merges
 - GitHub tracking: no (issue #185 exists)
 - Team mode: team (`origin/dev`)
 - Positions: SA=Epheyy (done); ARC, BE, FE, QA = Mikael (`bun run team:whoami`)
-- Base commit: PENDING · Environment per track: PENDING
+- QA report: `docs/qa/2026-12-18-ticket-software-types.md`
+- Base commit: 575e824 · Environment per track: worktree `ticketing-software-types`; dev DB `ticketing_swtypes`, test DB `ticketing_swtypes_test`, `REDIS_DB` 5
 
 ## SA self-review (copied from the hand-off)
 
