@@ -411,24 +411,30 @@ describe("listEntries: the planned start", () => {
 
     test("N5: the SQL bar start and the pure bar agree for a planned start before, inside, and after the window", async () => {
         await planned({ title: "N5", planned_start_at: wib("2027-01-14T10:00:00"), target_at: wib("2027-01-20T17:00:00") });
+        // The expectation comes from the fixture facts, never from the SQL row (CODE review r1 F1): the bar runs from the planned
+        // day 2027-01-14 to the target day 2027-01-20. Each window below either overlaps that bar (shows) or not (hidden).
         const windows = [
-            ["2027-01-01", "2027-01-13"], ["2027-01-12", "2027-01-16"], ["2027-01-14", "2027-01-14"], ["2027-01-16", "2027-01-25"], ["2027-01-25", "2027-01-31"],
+            ["2027-01-01", "2027-01-13", false], ["2027-01-12", "2027-01-16", true], ["2027-01-14", "2027-01-14", true], ["2027-01-16", "2027-01-25", true],
+            ["2027-01-25", "2027-01-31", false],
         ] as const;
 
-        for (const [from, to] of windows) {
+        for (const [from, to, shows] of windows) {
             const rows = await prisma.$queryRaw<Array<CandidateRow & { bar_start: Date }>>(candidateQuery({
                 from_start: jakartaDayStart(from), to_end: jakartaDayStart(addCalendarDays(to, 1)), today_reaches_window: jakartaToday(NOW) >= from,
                 statuses: ["new"], staff_id: s1.person.id,
             }));
             const row = rows.find((item) => item.title === "N5");
-            const bar = row === undefined ? null : calendarBar({ ...row, assigned: true }, NOW);
-            const pureTouches = bar !== null && barTouchesWindow(bar, from, to);
 
-            // The SQL filter is a superset of the entries: it never drops a bar that the pure function shows.
-            if (pureTouches) expect(row).toBeDefined();
-            if (row !== undefined && bar !== null) expect(jakartaToday(row.bar_start)).toBe(bar.start_date);
+            // The SQL filter is a superset of the entries: it never drops a bar that must show.
+            if (shows) expect(row).toBeDefined();
+            if (row !== undefined) {
+                expect(jakartaToday(row.bar_start)).toBe("2027-01-14");
+                const bar = calendarBar({ ...row, assigned: true }, NOW);
+                expect(bar).toMatchObject({ start_date: "2027-01-14", end_date: "2027-01-20" });
+                expect(bar !== null && barTouchesWindow(bar, from, to)).toBe(shows);
+            }
             const entries = (await listEntries(a1.sub, KEYS.it_admin, query({ from, to }), NOW)).entries.filter((entry) => entry.title === "N5");
-            expect(entries.length === 1).toBe(pureTouches);
+            expect(entries.length).toBe(shows ? 1 : 0);
         }
     });
 
