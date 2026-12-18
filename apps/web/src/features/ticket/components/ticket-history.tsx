@@ -11,8 +11,10 @@ import { useTicketChanges } from "../use.ticket";
 const pageSize = 20;
 const fields = {
     title: "Judul", description: "Deskripsi", type: "Jenis", category: "Kategori", assignee: "Staf IT",
-    priority: "Prioritas", target_at: "Target", status: "Status", reason: "Alasan",
+    // The start sits before the finish. "Mulai diproses" (the actual start) is its own row type and shows no field.
+    priority: "Prioritas", planned_start_at: "Target Mulai", target_at: "Target Selesai", status: "Status", reason: "Alasan",
 } as const;
+const momentFields = new Set<keyof typeof fields>(["planned_start_at", "target_at"]);
 // `answered` shows the old and the new target, `priority_dropped` the levels, `closed_no_response` the reason (work, automation ui.md).
 const displayedChanges = new Set([
     "edited", "assigned", "reassigned", "rejected", "reclassified", "reprioritized", "answered", "priority_dropped", "closed_no_response",
@@ -34,19 +36,19 @@ function valueLabel(field: keyof typeof fields, value: unknown): string {
         const status = TICKET_STATUS.find((option) => option === value);
         if (status) return TICKET_STATUS_LABELS[status];
     }
-    if (field === "target_at" && typeof value === "string" && !Number.isNaN(Date.parse(value))) return ParseDate(value);
+    if (momentFields.has(field) && typeof value === "string" && !Number.isNaN(Date.parse(value))) return ParseDate(value);
     return typeof value === "string" ? value : "–";
 }
 
 const isMoment = (value: unknown): value is string => typeof value === "string" && !Number.isNaN(Date.parse(value));
 
 /**
- * The two texts of one changed field, or null when nothing changed. The API compares a target by the millisecond and
- * the screen shows the minute, so two targets inside one minute would read "10.00 → 10.00": show the seconds then
- * (QA r2). The same instant on both sides is no change: hide the line.
+ * The two texts of one changed field, or null when nothing changed. The API compares a target or a start by the
+ * millisecond and the screen shows the minute, so two moments inside one minute would read "10.00 → 10.00": show the
+ * seconds then (QA r2). The same instant on both sides is no change: hide the line.
  */
 function fieldTexts(field: keyof typeof fields, before: unknown, after: unknown): [string, string] | null {
-    if (field === "target_at" && isMoment(before) && isMoment(after)) {
+    if (momentFields.has(field) && isMoment(before) && isMoment(after)) {
         if (Date.parse(before) === Date.parse(after)) return null;
         if (ParseDate(before) === ParseDate(after)) return [ParseDateSeconds(before), ParseDateSeconds(after)];
     }

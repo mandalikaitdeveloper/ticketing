@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { TICKET_CHANGE_TYPE, TICKET_REPLY_KIND, TICKET_STATUS, TICKET_TYPE } from "@ticketing/shared/enums";
 import { TICKET_TARGET_MARK, TICKET_WORKLIST_TABS } from "@ticketing/shared/ticket/ticket.schema";
 import {
-    closeWaitText, formatWaitMoment, TICKET_CHANGE_LABELS, TICKET_REPLY_KIND_LABELS, TICKET_STATUS_LABELS,
+    closeWaitText, formatPlannedStart, formatWaitMoment, PLANNED_START_UNSET, TICKET_CHANGE_LABELS, TICKET_REPLY_KIND_LABELS, TICKET_STATUS_LABELS,
     TICKET_TARGET_MARK_LABELS, TICKET_TYPE_LABELS, TICKET_WORKLIST_TAB_LABELS, ticketNote, ticketNumber,
 } from "@/features/ticket/ticket.labels";
 import { makeTicket } from "./ticket.fixture";
@@ -51,6 +51,18 @@ describe("S6 and S10 labels", () => {
         const moment = new Date("2027-01-18T03:00:00Z");
         expect(formatWaitMoment(moment)).toBe("Senin, 18 Jan 2027, 10.00");
         expect(closeWaitText(moment)).toBe("Dapat ditutup mulai Senin, 18 Jan 2027, 10.00");
+    });
+});
+
+describe("planned start text (assignment BR34, AC91)", () => {
+    it("writes the planned start in Asia/Jakarta with the weekday, like the other moments of the detail", () => {
+        expect(formatPlannedStart(new Date("2027-01-12T06:00:00Z"))).toBe("Selasa, 12 Jan 2027, 13.00");
+        expect(formatPlannedStart("2027-01-12T06:00:00.000Z")).toBe("Selasa, 12 Jan 2027, 13.00");
+    });
+
+    it("says Belum ditetapkan for an older assignment without a start and never invents one", () => {
+        expect(PLANNED_START_UNSET).toBe("Belum ditetapkan");
+        expect(formatPlannedStart(null)).toBe("Belum ditetapkan");
     });
 });
 

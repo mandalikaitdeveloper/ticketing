@@ -23,6 +23,7 @@ export function makeTicket(overrides: Partial<ResponseTicketDTO> = {}): Response
         reject_reason: null,
         priority: null,
         target_at: null,
+        planned_start_at: null,
         target_mark: null,
         first_responded_at: null,
         resolved_at: null,
