@@ -97,6 +97,46 @@ describe("401: every new endpoint needs a session", () => {
     });
 });
 
+describe("a helper on the work routes (AC95, AC100, AB22)", () => {
+    test("AB22: a helper with the work and close keys gets 404 on the five work endpoints, and nothing changes", async () => {
+        const live = await assigned("s1", { status: "in_progress", version: 3 });
+        const fresh = await assigned("s1", { status: "new", version: 2 });
+        const done = await resolved("s1", PAST);
+        const waiting = await assigned("s1", { status: "waiting_requester", version: 4, waiting_since: new Date("2020-01-01T03:00:00.000Z") });
+        for (const ticket of [live, fresh, done, waiting]) await prisma.ticketHelper.create({ data: { ticket_number: ticket.number, person_id: people.s2.person.id } });
+
+        const results = [
+            await call("POST", `/${fresh.number}/start`, tokens.s2, { version: 2 }),
+            await call("POST", `/${live.number}/request-info`, tokens.s2, form(3)),
+            await call("POST", `/${live.number}/resolve`, tokens.s2, form(3)),
+            await call("POST", `/${done.number}/close`, tokens.s2, { version: 7 }),
+            await call("POST", `/${waiting.number}/close-without-response`, tokens.s2, { reason: "Tidak ada jawaban", version: 4 }),
+        ];
+
+        for (const res of results) {
+            expect(res.status).toBe(404);
+            expect((await errorOf(res)).code).toBe("TICKET_NOT_FOUND");
+        }
+        expect(await stored(fresh.number)).toMatchObject({ status: "new", version: 2 });
+        expect(await stored(live.number)).toMatchObject({ status: "in_progress", version: 3 });
+        expect(await stored(done.number)).toMatchObject({ status: "resolved", version: 7 });
+        expect(await stored(waiting.number)).toMatchObject({ status: "waiting_requester", version: 4 });
+        expect(await logs("s2", "UPDATE")).toBe(0);
+    });
+
+    test("AC100: the worklist of a helper lists the ticket with role helper and the reply action only; the PIC sees role pic", async () => {
+        const ticket = await assigned("s1", { title: "Tim" });
+        await prisma.ticketHelper.create({ data: { ticket_number: ticket.number, person_id: people.s2.person.id } });
+
+        const asHelper = await dataOf(await call("GET", "/worklist", tokens.s2));
+        const asPic = await dataOf(await call("GET", "/worklist", tokens.s1));
+
+        expect(ResponseTicketWorklistSchema.safeParse(asHelper).success).toBe(true);
+        expect(asHelper.items).toMatchObject([{ title: "Tim", role: "helper", allowed_actions: ["reply"] }]);
+        expect(asPic.items).toMatchObject([{ title: "Tim", role: "pic" }]);
+    });
+});
+
 describe("GET /worklist (AC1, AC3, AC5)", () => {
     test("AC1: S1 gets the tabs in the shared schema; the ticket of S2 shows in no tab", async () => {
         const mine = await assigned("s1", { title: "Mine" });

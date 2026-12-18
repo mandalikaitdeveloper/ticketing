@@ -1535,3 +1535,155 @@ describe("the union of keys of one person (BR7)", () => {
         expect(await stored(other.number)).toMatchObject({ assignee_id: assignable.person.id, version: 2 });
     });
 });
+
+describe("the helpers of a ticket on the routes (AC93 to AC99, AC102, AC106, AB19, AB23, AB24)", () => {
+    let adi: TestPerson;
+    let bima: TestPerson;
+    let adiToken: string;
+    const helperRows = async (number: number) =>
+        (await prisma.ticketHelper.findMany({ where: { ticket_number: number }, select: { person_id: true } })).map((row) => row.person_id).sort();
+
+    beforeAll(async () => {
+        adi = await createPerson(PREFIX, "adi", { name: "Adi", keys: staffKeys });
+        bima = await createPerson(PREFIX, "bima", { name: "Bima", keys: staffKeys });
+        adiToken = (await createSessionToken({ sub: adi.sub, email: `${PREFIX}adi@test.local`, permissions: [...PRESET_IT_STAFF] })).accessToken;
+    });
+
+    test("AB19 and the gate: a Requester, IT Staff, and a missing token cannot send helper_ids on the three writes (401, 403)", async () => {
+        const ticket = await insertTicket(rina, category);
+        const writes: Request[] = [
+            ["assign", "POST", `/${ticket.number}/assign`, assignBody({ helper_ids: [adi.person.id] })],
+            ["reassign", "POST", `/${ticket.number}/reassign`, { assignee_id: assignable.person.id, helper_ids: [adi.person.id], version: 1 }],
+            ["change-priority", "POST", `/${ticket.number}/change-priority`, { helper_ids: [adi.person.id], version: 1 }],
+        ];
+        for (const [name, method, path, body] of writes) {
+            expect((await call(method, path, undefined, body)).status, `${name} without a token`).toBe(401);
+            expect((await call(method, path, tokens.rina, body)).status, `${name} as a Requester`).toBe(403);
+            expect((await call(method, path, tokens.staff, body)).status, `${name} as IT Staff`).toBe(403);
+        }
+        expect(await helperRows(ticket.number)).toEqual([]);
+        expect(await stored(ticket.number)).toMatchObject({ assignee_id: null, version: 1 });
+    });
+
+    test("AC93 and AC102: assign with helpers answers 200 with the helpers by name, the Requester reads them, and one UPDATE row is written", async () => {
+        const ticket = await insertTicket(rina, category);
+
+        const res = await call("POST", `/${ticket.number}/assign`, tokens.admin, assignBody({ helper_ids: [bima.person.id, adi.person.id] }));
+
+        expect(res.status).toBe(200);
+        const data = await dataOf(res);
+        expect(ResponseTicketSchema.safeParse(data).success).toBe(true);
+        expect(data.helpers).toEqual([{ id: adi.person.id, name: "Adi" }, { id: bima.person.id, name: "Bima" }]);
+        expect(data.viewer_relation).toBe("none");
+        expect(await helperRows(ticket.number)).toEqual([adi.person.id, bima.person.id].sort());
+        const detail = await dataOf(await call("GET", `/${ticket.number}`, tokens.rina));
+        expect(detail).toMatchObject({ viewer_relation: "requester", helpers: [{ name: "Adi" }, { name: "Bima" }] });
+        expect(await adminRows()).toHaveLength(1);
+    });
+
+    test("AC94 and AB24: a non-IT helper, the PIC as helper, and a repeated id give 422 on helper_ids and save nothing", async () => {
+        const ticket = await insertTicket(rina, category);
+        const lists = [[dani.person.id], [assignable.person.id], [adi.person.id, adi.person.id.toUpperCase()]];
+
+        for (const helperIds of lists) {
+            const res = await call("POST", `/${ticket.number}/assign`, tokens.admin, assignBody({ helper_ids: helperIds }));
+
+            expect(res.status).toBe(422);
+            expect(await pathsOf(res)).toEqual(["helper_ids"]);
+        }
+        expect(await helperRows(ticket.number)).toEqual([]);
+        expect(await stored(ticket.number)).toMatchObject({ assignee_id: null, version: 1 });
+        expect(await adminRows()).toHaveLength(0);
+    });
+
+    test("S22: 100 helper ids pass the shape check and 101 give 422 before any lookup", async () => {
+        const ticket = await insertTicket(rina, category);
+        const make = (count: number) => Array.from({ length: count }, (_, index) => `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`);
+
+        const over = await call("POST", `/${ticket.number}/assign`, tokens.admin, assignBody({ helper_ids: make(101) }));
+        const exactly = await call("POST", `/${ticket.number}/assign`, tokens.admin, assignBody({ helper_ids: make(100) }));
+
+        expect(over.status).toBe(422);
+        expect(await pathsOf(over)).toEqual(["helper_ids"]);
+        // 100 unknown people: the shape is fine and the service refuses them, still as 422 on helper_ids.
+        expect(exactly.status).toBe(422);
+        const details = (await errorOf(exactly)).details ?? [];
+        expect(details.map((detail) => String(detail.path[0]))).toEqual(["helper_ids"]);
+        expect(details[0]?.message).toBe("Pendamping tidak valid");
+    });
+
+    test("AC98 and AC105: change priority with helper_ids alone replaces the helpers; the activity subject names the part", async () => {
+        const ticket = await assignedTicket({ status: "in_progress", version: 3 });
+        await prisma.ticketHelper.create({ data: { ticket_number: ticket.number, person_id: adi.person.id } });
+
+        const res = await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { helper_ids: [bima.person.id], version: 3 });
+
+        expect(res.status).toBe(200);
+        expect((await dataOf(res)).helpers).toEqual([{ id: bima.person.id, name: "Bima" }]);
+        expect(await helperRows(ticket.number)).toEqual([bima.person.id]);
+        expect((await adminRows()).map((row) => row.description ?? row.activity)).toHaveLength(1);
+        const changes = await dataOf(await call("GET", `/${ticket.number}/changes`, tokens.admin));
+        expect(changes.items.at(-1)).toMatchObject({
+            type: "reprioritized", before: { helpers: [{ name: "Adi" }] }, after: { helpers: [{ name: "Bima" }] },
+        });
+    });
+
+    test("AC98: helper_ids on a resolved ticket gives 409, and an empty body keeps its own 422 message", async () => {
+        const resolved = await assignedTicket({ status: "resolved", version: 4 });
+        const live = await assignedTicket({ status: "in_progress", version: 3 });
+
+        const refused = await call("POST", `/${resolved.number}/change-priority`, tokens.admin, { helper_ids: [], version: 4 });
+        const empty = await call("POST", `/${live.number}/change-priority`, tokens.admin, { version: 3 });
+
+        expect(refused.status).toBe(409);
+        expect((await errorOf(refused)).code).toBe("INVALID_STATUS_TRANSITION");
+        expect(empty.status).toBe(422);
+        expect((await errorOf(empty)).details?.[0]?.message).toBe("Isi prioritas, target, waktu mulai, atau pendamping");
+    });
+
+    test("AC99: reassign keeps the helpers minus the new PIC; a list with the new PIC gives 422", async () => {
+        const next = await createPerson(PREFIX, "next", { name: "Next", keys: staffKeys });
+        const ticket = await assignedTicket({ status: "new", version: 2 });
+        await prisma.ticketHelper.createMany({ data: [adi, next].map((helper) => ({ ticket_number: ticket.number, person_id: helper.person.id })) });
+
+        const refused = await call("POST", `/${ticket.number}/reassign`, tokens.admin, { assignee_id: next.person.id, helper_ids: [next.person.id], version: 2 });
+        const res = await call("POST", `/${ticket.number}/reassign`, tokens.admin, { assignee_id: next.person.id, version: 2 });
+
+        expect(refused.status).toBe(422);
+        expect(await pathsOf(refused)).toEqual(["helper_ids"]);
+        expect(res.status).toBe(200);
+        expect((await dataOf(res)).helpers).toEqual([{ id: adi.person.id, name: "Adi" }]);
+        expect(await helperRows(ticket.number)).toEqual([adi.person.id]);
+    });
+
+    test("AC95, AC96, AB23: a helper reads the detail and the history with the reply action only; another IT Staff gets 404 on both", async () => {
+        const ticket = await assignedTicket({ status: "in_progress", version: 3 });
+        await prisma.ticketHelper.create({ data: { ticket_number: ticket.number, person_id: adi.person.id } });
+
+        const detail = await call("GET", `/${ticket.number}`, adiToken);
+        const changes = await call("GET", `/${ticket.number}/changes`, adiToken);
+        const outsider = await call("GET", `/${ticket.number}`, tokens.staff);
+        const outsiderChanges = await call("GET", `/${ticket.number}/changes`, tokens.staff);
+
+        expect(detail.status).toBe(200);
+        expect(await dataOf(detail)).toMatchObject({ viewer_relation: "helper", allowed_actions: ["reply"], helpers: [{ name: "Adi" }] });
+        expect(changes.status).toBe(200);
+        expect(ResponseTicketChangeListSchema.safeParse(await dataOf(changes)).success).toBe(true);
+        expect(outsider.status).toBe(404);
+        expect(outsiderChanges.status).toBe(404);
+    });
+
+    test("AC106: the queue item lists the helpers, and the assignee_id filter finds the ticket by a helper", async () => {
+        const ticket = await assignedTicket({ status: "in_progress", version: 3 });
+        await insertTicket(rina, category, { assignee_id: assignable.person.id, priority: "high", target_at: new Date(FUTURE), version: 2, title: "Without helper" });
+        await prisma.ticketHelper.create({ data: { ticket_number: ticket.number, person_id: adi.person.id } });
+
+        const byHelper = await dataOf(await call("GET", `/assignments?view=assigned&assignee_id=${adi.person.id}`, tokens.admin));
+        const all = await dataOf(await call("GET", "/assignments?view=assigned", tokens.admin));
+
+        expect(ResponseTicketAssignmentListSchema.safeParse(byHelper).success).toBe(true);
+        expect(byHelper.items.map((item: { number: number }) => item.number)).toEqual([ticket.number]);
+        expect(byHelper.items[0].helpers).toEqual([{ id: adi.person.id, name: "Adi" }]);
+        expect(all.items.every((item: { helpers: unknown[] }) => Array.isArray(item.helpers))).toBe(true);
+    });
+});
