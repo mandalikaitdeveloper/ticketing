@@ -292,3 +292,19 @@ The loading and error states use the standard of `docs/DESIGN.md`. A "not found"
 - The radio group for the request type needs a shadcn `radio-group` block. `apps/web/src/components/ui/` has none today. Add it as DS-N04 says.
 - The labels of statuses and types go in one feature file (`ticket.labels.ts`), as `docs/DESIGN.md` and `frontend-design` ask.
 - The "form has text" flag lives in a small jotai atom outside the feature (`apps/web/src/lib/`). The create page sets it. The logout item of `components/layout/` reads it. Features do not import each other.
+
+## Software request types and categories
+
+Status: Ready, 2026-12-18 ([README](README.md#software-request-types-and-categories), BR35 to BR44). Until the release, the rows above show the built labels.
+
+| Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Jenis Permintaan (radio group, required) on "Buat Tiket" | sends `type`. Five options, each with one example: Error Sistem ("Transaksi POS gagal disimpan, laporan ERP tidak muncul"), Permintaan Perubahan ("Tambah kolom di laporan, ubah alur persetujuan cuti di HRIS"), Permintaan Akses ("Akun baru atau tambah hak menu di ERP, POS, HRIS"), Pengembangan Baru ("Modul baru, integrasi POS ke ERP, aplikasi baru"), Pengadaan ("Lisensi software, langganan aplikasi, laptop atau server baru"). No type shows an approval text | – | Requester | AC67, AC70 |
+| Jenis Permintaan (edit dialog) | the five options and examples of the create form | – | Requester | AC67 |
+| Jenis Permintaan select (ticket list) | `type` (five types; empty means all, shown as "Semua jenis permintaan") | filter → `GET /api/app/tickets` (same request) | Requester | AC73 |
+| Row: Jenis, detail and history | `type` as a label of BR35 | – | Requester | AC69, AC72 |
+| Kategori (select) | the active categories; after the move: ERP, POS, HRIS, DRP, Lainnya | options → `GET /api/app/tickets/categories` | Requester | AC74, AC75 |
+
+The same labels show in the assignment queue, its rows and the change type dialog ([assignment ui.md](assignment/ui.md)). They also show in the Jenis Permintaan select of the calendar ([it-calendar ui.md](../it-calendar/ui.md)). Keep one label source for every screen, so the labels stay equal.
+
+The assign dialog shows the helper "Tiket proyek tidak punya usulan. Isi target sendiri." for `project`. For `procurement` it shows "Tiket pengadaan tidak punya usulan. Isi target sendiri." (BR40, AC71).
