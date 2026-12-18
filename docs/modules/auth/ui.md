@@ -23,7 +23,7 @@ flowchart LR
   me -->|"Kelola profil di ERP"| erpme["ERP profile (new tab)"]
   dash -->|"user menu: Keluar"| erpout["ERP end-session"]
   erpout -->|"post-logout redirect"| out["/auth/signed-out"]
-  out -->|"Masuk lagi"| erp
+  out -->|"automatic redirect"| erp
 ```
 
 Entry point: every user enters through the guard. ERP decides who may
@@ -35,7 +35,7 @@ enter (plan BR13). Ticketing reads the permission keys of the ERP token (ADR 002
 |---|---|---|---|---|
 | `/` (`app/(application)/index.tsx`) | Goes to the home page of the keys of the session; without a Ticketing key, Akses Ditolak ([navigation.md](../navigation.md) → Home page). The foundation page is the greeting below | session | – | implemented |
 | `/me` (`app/(application)/me/index.tsx`) | Profile, read-only | session | open the ERP profile | implemented |
-| `/auth/signed-out` (`app/(auth)/auth/signed-out.tsx`) | Message after logout | none | Masuk lagi | implemented |
+| `/auth/signed-out` (`app/(auth)/auth/signed-out.tsx`) | Spinner during the redirect to ERP login | none | automatic | implemented |
 | `/auth/sso-error` (`app/(auth)/auth/sso-error.tsx`) | Message after a refused or failed SSO login | none | Coba lagi | implemented |
 | Topbar user menu (`components/layout/`) | Identity and session actions | session | Profil, Buka ERP, Keluar | implemented |
 | `/login` | Removed; the router shows the not-found page | – | – | implemented |
@@ -87,22 +87,20 @@ Section Jabatan: Divisi | Jabatan | Akses sistem @muted
 | Buka ERP | `erp_web_url` | navigate in the same tab; hidden when the URL is not http or https | session | addendum T34 |
 | Keluar | – | `POST /api/auth/logout` → browser to `end_session_url` | session | AC24 |
 
-"Keluar" ends the session at once; it has no confirmation (no data loss, DS-M). The button shows
-a busy state until the browser leaves.
+"Keluar" asks for confirmation only when the ticket form contains unsaved text.
+A centered spinner hides the current screen during logout. A failed request restores the screen and shows an error.
+If the browser restores the page from the back-forward cache during logout, the page reloads. The reload runs the session check again.
 
-### Signed out `/auth/signed-out`
+### Logout callback `/auth/signed-out`
 
-Floorplan: message page (centered card, no sidebar, `(auth)` layout).
-
-```wireframe
-Card: Anda sudah keluar
-Sesi Ticketing dan ERP Anda sudah berakhir. @muted
-Masuk lagi @primary
-```
+ERP returns the browser here after logout. The same spinner stays visible while the browser replaces the callback with the SSO login URL.
+If the API cannot provide the ERP end-session URL, Ticketing shows the incomplete-logout message.
+The API then returns `ERP_POST_LOGOUT_REDIRECT_URI` instead. Ticketing finds it by the path `/auth/signed-out` only,
+because the configured origin can differ from the page origin.
 
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Masuk lagi | – | browser to `GET /api/auth/sso/login` | none | AC25 |
+| Spinner | Kembali ke halaman masuk… (screen readers) | automatic navigation to `GET /api/auth/sso/login` | none | AC25 |
 
 ### SSO error `/auth/sso-error`
 
@@ -121,6 +119,19 @@ Coba lagi @primary
 |---|---|---|---|---|
 | Message | `reason`: `access_denied` → "Akun Anda tidak punya akses ke Ticketing. Hubungi admin ERP."; `invalid_request` → "Permintaan masuk tidak valid atau sudah kedaluwarsa. Coba lagi."; `provider_error` → "ERP tidak dapat dihubungi. Coba lagi beberapa saat lagi." (FRM §XII, LG-07; `docs/prd/frm-it-03-rev01.md` section 2 item 8); a missing or unknown `reason` → "Proses masuk tidak berhasil. Coba lagi." (never renders the value) | – | none | AC8, AC12, AC13, AC14, AC15, AC18 |
 | Coba lagi | – | starts a new login: browser to `GET /api/auth/sso/login` | none | AC12 |
+
+`reason=logout_incomplete` is a web-only value; the API never sends it. The Ticketing session has
+ended, but ERP was not reached, so the ERP session can still be active. The page has no login
+action: on a shared computer, a new login could reuse the ERP session of the previous user.
+
+```wireframe
+Card: Keluar belum selesai
+Anda sudah keluar dari Ticketing, tetapi ERP tidak dapat dihubungi. Sesi ERP Anda mungkin masih aktif. Tutup browser agar akun Anda tidak dipakai orang lain. @muted
+```
+
+| Element | Data shown (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Message | `reason=logout_incomplete` → the text above | – (no action) | none | AC24 |
 
 ## Permission matrix
 

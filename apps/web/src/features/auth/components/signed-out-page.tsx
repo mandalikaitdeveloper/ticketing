@@ -1,11 +1,20 @@
-import { AuthMessageCard } from "./auth-message-card";
+import { Loader2 } from "lucide-react";
+import { useEffect } from "react";
+import { autoSsoLogin } from "../auth.sso";
+
+export function LogoutSpinner() {
+  return (
+    <div role="status" className="grid min-h-dvh place-items-center bg-background">
+      <Loader2 aria-hidden="true" className="size-8 text-primary motion-safe:animate-spin" />
+      <span className="sr-only">Kembali ke halaman masuk…</span>
+    </div>
+  );
+}
 
 export function SignedOutPage() {
-  return (
-    <AuthMessageCard
-      title="Anda sudah keluar"
-      message="Sesi Ticketing dan ERP Anda sudah berakhir."
-      actionLabel="Masuk lagi"
-    />
-  );
+  useEffect(() => {
+    autoSsoLogin(undefined, "replace");
+  }, []);
+
+  return <LogoutSpinner />;
 }

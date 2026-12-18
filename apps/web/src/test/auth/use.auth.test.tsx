@@ -5,10 +5,11 @@ import { createStore, Provider } from "jotai";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ApiClientError } from "@/lib/api";
-import { accessTokenAtom, currentUserAtom } from "@/features/auth/auth.store";
+import { accessTokenAtom, currentUserAtom, endingSessionAtom } from "@/features/auth/auth.store";
 import * as authService from "@/features/auth/auth.service";
 import { cancelEndSession } from "@/features/auth/auth.sso";
 import { useActionAuth } from "@/features/auth/use.auth";
+import { jotaiStore } from "@/lib/store";
 import { errorAtom } from "@/shared/store";
 import { makeSession } from "./session.fixture";
 
@@ -23,7 +24,8 @@ function setup() {
   store.set(accessTokenAtom, "access-1");
   store.set(currentUserAtom, makeSession());
   const assign = vi.fn();
-  vi.stubGlobal("location", { assign, pathname: "/", search: "" });
+  const replace = vi.fn();
+  vi.stubGlobal("location", { assign, replace, pathname: "/", search: "" });
   const submit = vi.spyOn(HTMLFormElement.prototype, "submit").mockImplementation(() => {});
   const wrapper = ({ children }: { children: ReactNode }) => (
     <Provider store={store}>
@@ -31,11 +33,11 @@ function setup() {
     </Provider>
   );
   const hook = renderHook(() => useActionAuth(), { wrapper });
-  return { qc, store, assign, submit, hook };
+  return { qc, store, assign, replace, submit, hook };
 }
 
 afterEach(() => {
-  cancelEndSession(); // the flag lives in the module, like the page that never reloads in a test
+  cancelEndSession();
   document.body.innerHTML = "";
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -72,12 +74,14 @@ describe("useActionAuth.logout", () => {
     const { assign, submit, hook } = setup();
 
     await act(async () => { hook.result.current.logout.mutate(); });
+    expect(jotaiStore.get(endingSessionAtom)).toBe(true);
     // A poll or a query still in flight gets 401 after the server ended the session: its refresh fails.
     await act(async () => { hook.result.current.refresh.mutate(); });
     await waitFor(() => expect(authService.refresh).toHaveBeenCalledTimes(1));
     await act(async () => { finish({ end_session_url: END_SESSION_URL }); });
 
     await waitFor(() => expect(submit).toHaveBeenCalledTimes(1));
+    expect(jotaiStore.get(endingSessionAtom)).toBe(true);
     expect(assign).not.toHaveBeenCalled(); // no SSO login race: the end-session POST is the one navigation
   });
 
@@ -91,20 +95,21 @@ describe("useActionAuth.logout", () => {
 
     await waitFor(() => expect(store.get(errorAtom).message).toBe("Gagal keluar. Coba lagi."));
     expect(assign).not.toHaveBeenCalled();
+    expect(jotaiStore.get(endingSessionAtom)).toBe(false);
     expect(store.get(accessTokenAtom)).toBe("access-1");
     expect(store.get(currentUserAtom)).toEqual(makeSession());
   });
 
-  it("clears the session and shows the signed-out page when the end-session URL is not http(s)", async () => {
+  it("clears the session and shows the incomplete-logout page when the end-session URL is not http(s)", async () => {
     vi.spyOn(authService, "logout").mockResolvedValue({ end_session_url: "javascript:alert(1)" });
-    const { qc, store, assign, hook } = setup();
+    const { qc, store, replace, hook } = setup();
     qc.setQueryData(["me", "session"], makeSession());
 
     await act(async () => {
       hook.result.current.logout.mutate();
     });
 
-    await waitFor(() => expect(assign.mock.calls).toEqual([["/auth/signed-out"]]));
+    await waitFor(() => expect(replace.mock.calls).toEqual([["/auth/sso-error?reason=logout_incomplete"]]));
     expect(store.get(accessTokenAtom)).toBeNull();
     expect(store.get(currentUserAtom)).toBeNull();
     expect(qc.getQueryData(["me", "session"])).toBeUndefined();

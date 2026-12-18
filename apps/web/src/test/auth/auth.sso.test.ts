@@ -5,6 +5,7 @@ import { goToEndSession, ssoLoginUrl, startSsoLogin } from "@/features/auth/auth
 const LOGIN = "http://localhost:4000/api/auth/sso/login";
 const ERROR_PAGE = "/auth/sso-error?reason=provider_error";
 const SIGNED_OUT = "/auth/signed-out";
+const LOGOUT_INCOMPLETE = "/auth/sso-error?reason=logout_incomplete";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -53,6 +54,7 @@ describe("goToEndSession", () => {
 
   function stubBrowser() {
     const assign = vi.fn();
+    const replace = vi.fn();
     const submit = vi.fn();
     const inputs: { type: string; name: string; value: string }[] = [];
     const form = {
@@ -63,12 +65,12 @@ describe("goToEndSession", () => {
       submit,
     };
     const append = vi.fn();
-    vi.stubGlobal("window", { location: { assign } });
+    vi.stubGlobal("window", { location: { assign, replace, origin: "https://ticketing.example" } });
     vi.stubGlobal("document", {
       createElement: (tag: string) => (tag === "form" ? form : { type: "", name: "", value: "" }),
       body: { appendChild: append },
     });
-    return { assign, submit, inputs, form, append };
+    return { assign, replace, submit, inputs, form, append };
   }
 
   it("posts a hidden form to the end-session URL without a query string (F1)", () => {
@@ -96,14 +98,25 @@ describe("goToEndSession", () => {
     expect(assign.mock.calls.flat().join("|")).not.toContain("id_token_hint");
   });
 
-  it.each(["javascript:alert(1)", "data:text/html,x", "not a url"])(
-    "does not post %s and shows the signed-out page instead",
+  // The API falls back to ERP_POST_LOGOUT_REDIRECT_URI when ERP is unreachable. Its origin can differ from the
+  // page origin (localhost vs 127.0.0.1, a proxy host), so only the path identifies the fallback.
+  it.each([
+    "javascript:alert(1)",
+    "data:text/html,x",
+    "not a url",
+    `https://ticketing.example${SIGNED_OUT}`,
+    `https://ticketing.example${SIGNED_OUT}/`,
+    `http://127.0.0.1:4001${SIGNED_OUT}`,
+    `https://proxy.example${SIGNED_OUT}?state=x`,
+  ])(
+    "shows the incomplete-logout page without posting or restarting login for %s",
     (url) => {
-      const { assign, submit } = stubBrowser();
+      const { assign, replace, submit } = stubBrowser();
 
       goToEndSession(url);
 
-      expect(assign.mock.calls).toEqual([[SIGNED_OUT]]);
+      expect(replace.mock.calls).toEqual([[LOGOUT_INCOMPLETE]]);
+      expect(assign).not.toHaveBeenCalled();
       expect(submit).not.toHaveBeenCalled();
     },
   );
@@ -258,5 +271,63 @@ describe("autoSsoLogin loop breaker", () => {
     expect(stored).not.toContain("secret");
     expect(stored).not.toContain("token");
     expect(JSON.parse([...storage.values()][0]!)).toEqual([Date.now()]);
+  });
+});
+
+// A page restored from the back-forward cache keeps its in-memory state: the logout flag and the spinner.
+describe("reloadIfRestoredWhileLeaving", () => {
+  let reload: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    reload = vi.fn();
+    vi.stubGlobal("window", {
+      location: { assign: vi.fn(), replace: vi.fn(), reload },
+      sessionStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+    });
+  });
+
+  async function freshModules() {
+    vi.resetModules();
+    const sso = await import("@/features/auth/auth.sso");
+    const { jotaiStore } = await import("@/lib/store");
+    const { endingSessionAtom } = await import("@/features/auth/auth.store");
+    return { sso, jotaiStore, endingSessionAtom };
+  }
+
+  const pageshow = (persisted: boolean) => ({ persisted }) as PageTransitionEvent;
+
+  it("reloads a restored page while the logout is in progress", async () => {
+    const { sso } = await freshModules();
+    sso.beginEndSession();
+
+    sso.reloadIfRestoredWhileLeaving(pageshow(true));
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("reloads a restored page after it started the SSO login", async () => {
+    const { sso } = await freshModules();
+    sso.autoSsoLogin("/me");
+
+    sso.reloadIfRestoredWhileLeaving(pageshow(true));
+
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not reload a restored page that was not leaving", async () => {
+    const { sso } = await freshModules();
+
+    sso.reloadIfRestoredWhileLeaving(pageshow(true));
+
+    expect(reload).not.toHaveBeenCalled();
+  });
+
+  it("does not reload a normal page load", async () => {
+    const { sso, jotaiStore, endingSessionAtom } = await freshModules();
+    jotaiStore.set(endingSessionAtom, true);
+
+    sso.reloadIfRestoredWhileLeaving(pageshow(false));
+
+    expect(reload).not.toHaveBeenCalled();
   });
 });

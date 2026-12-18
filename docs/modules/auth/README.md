@@ -78,7 +78,7 @@ The plan ACs are the source. Screen per AC:
 | plan AC16, AC17 | BR3 | `is_system` opens all; one key gives only that key | `/me`, kept screens | route test |
 | plan AC18 | BR1 | ERP `access_denied` → no session, access message | `/auth/sso-error` | route test |
 | plan AC19, AC20, AC30–AC32 | BR4 | logout token ends its `sid` only, or every session of its `sub` without `sid`; a bad signature, a `nonce`, a missing `events`, a wrong `iss` or `aud`, or a replayed `jti` ends nothing | – | route test |
-| plan AC24, AC25 | BR5 | Keluar → Ticketing session ends, browser to ERP end-session, then signed-out page | user menu, `/auth/signed-out` | route test + QA black box |
+| plan AC24, AC25 | BR5 | Keluar → spinner while Ticketing and ERP end the session → automatic redirect to ERP login | user menu, `/auth/signed-out` | route test + QA black box |
 | plan AC26 | BR6 | refresh after 12 h 1 min → 401, new SSO login | – | service test |
 | AC1 | BR7 | Given `return_to` is `//evil.example`, `/\evil.example`, `/%5Cevil.example`, `/%2F%2Fevil.example`, or `https://evil.example`, when the callback succeeds, then the browser goes to `/` | – | route test |
 | AC5 | BR1 | Given a callback that ends with `access_denied`, a `state` mismatch, a missing login record, or a provider error, when Ticketing answers, then the response clears `TICKETING-SSO-LOGIN` (`Max-Age=0`, `Path=/api/auth/sso`) and its Redis record is gone | – | route test |
