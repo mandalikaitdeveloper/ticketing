@@ -52,6 +52,9 @@ bfcache: a `pageshow` listener reloads a page restored while the logout or the S
 | build | T2 | claude:claude-opus-5-5 | `3a18e1b` → `6b5c5cf` | `bun run --cwd apps/web gate`; `bun run --cwd apps/web test:ui` | 0 | 786 logic, 679 UI tests passed |
 | security | T1–T3 | claude:claude-opus-5-5 | `6b5c5cf` | `bun run check:security -- --base 5931ff9 --head HEAD` | 0 | `security-quality: PASS` (see the r1 split row) |
 | self-review FE | T1–T3 | claude:claude-opus-5-5 | `6b5c5cf` | diff read against `frontend-dev-flow` rules | – | no open finding |
+| security | r1 split | claude:claude-opus-5-5 | `a51a075` → `da6fed3` | `bun run check:security -- --base 5931ff9 --head HEAD`; `bun scripts/check-positions.ts --base 5931ff9 --head HEAD --pr-author kujangga --actor mikaeladityan` | 0 | `security-quality: PASS (16 changed files, 1 security scope(s))`; positions 0 errors |
+| code review | T1–T3 | codex:gpt-6-luna medium | `a51a075`, `da6fed3` | `codex exec -s read-only`, 3 slices | 0 | APPROVED, `docs/reviews/2026-12-18-logout-redirect-code-r1.md` |
+| qa | T1–T3 | claude:claude-opus-5-5 (QA) | `da6fed3` | Playwright black box BB1–BB4 on scratch DB `ticketing_qa186`; CI `ci-ok` green | 0 | PASS, `docs/qa/2026-12-18-logout-redirect.md` |
 
 ## Record
 
