@@ -138,3 +138,29 @@ test("default mode flags only lines added since the merge base", () => {
     expect(out).toContain("[6c]");
     expect(dirty.exitCode).toBe(1);
 });
+
+test("an all-zero --base (the push that creates a branch) compares with HEAD^, as check:security does", () => {
+    const root = mkdtempSync(join(scratch, "git-zero-"));
+    const sh = (...args: string[]) => {
+        const r = Bun.spawnSync(args, { cwd: root });
+        if (r.exitCode !== 0) throw new Error(r.stderr.toString());
+    };
+    const commit = (message: string) => {
+        sh("git", "-c", "user.email=t@t", "-c", "user.name=t", "add", ".");
+        sh("git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", message);
+    };
+    const file = join(root, "apps", "web", "src", "features", "x", "x.tsx");
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, `const legacy = <div className="bg-slate-100" />;\n`);
+    sh("git", "init", "-q", "-b", "staging");
+    commit("base");
+    writeFileSync(file, `const legacy = <div className="bg-slate-100" />;\nconst added = <div className="bg-red-500" />;\n`);
+    commit("head");
+
+    const r = Bun.spawnSync(["bun", script, "--root", root, "--base", "0".repeat(40)]);
+    const out = r.stdout.toString();
+    expect(r.stderr.toString()).not.toContain("cannot find a merge base");
+    expect(out).toContain("x.tsx:2");
+    expect(out).not.toContain("x.tsx:1");
+    expect(r.exitCode).toBe(1);
+});
