@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, spyOn, test } from "bun:test";
 import prisma from "../../config/prisma.js";
 import { logger } from "../../lib/logger.js";
 import { addHolidays } from "../../modules/application/holiday/holiday.service.js";
-import { ResponseTicketTargetSuggestionSchema } from "../../modules/application/ticket/ticket.schema.js";
+import { QueryTicketTargetSuggestionSchema, ResponseTicketTargetSuggestionSchema } from "../../modules/application/ticket/ticket.schema.js";
 import { suggestTarget } from "../../modules/application/ticket/ticket.service.js";
 import { cleanupTickets, createPerson, insertTicket, seedCategory, type TestPerson } from "./ticket.fixture.js";
 
@@ -260,4 +260,103 @@ describe("suggestTarget: holidays (S8)", () => {
 
     // D09 (one holiday read for each call) holds by structure: one `findMany` inside the `Promise.all` of `suggestTarget`, and no loop.
     // A `spyOn` on the Prisma delegate does not see the call, so no test counts reads.
+});
+
+// ---- Planned start: the anchor of the proposal is `start_at` (ADR 0024 decision 5, BR28, BR30, AC82, AC83) ----
+describe("suggestTarget: the planned start as the anchor", () => {
+    beforeEach(async () => {
+        await deleteOwnHolidays();
+    });
+    afterEach(async () => {
+        await deleteOwnHolidays();
+    });
+
+    test("AC82: an eight-hour default and a start on Monday 11 Jan 13.00 give 21.00 that day, and the answer echoes the start", async () => {
+        const ticket = await insertTicket(rina, category);
+        const start = wib("2027-01-11T13:00:00");
+
+        const result = await suggestTarget(admin.sub, ticket.number, { priority: "high", start_at: start }, wib("2027-01-08T10:00:00"));
+
+        expect(ResponseTicketTargetSuggestionSchema.safeParse(result).success).toBe(true);
+        expect(result).toEqual({ priority: "high", hours: 8, start_at: start, suggested_at: wib("2027-01-11T21:00:00") });
+    });
+
+    test("AC82: a project and a procurement ticket get no proposal with a start, and the answer still echoes the start and names the hours", async () => {
+        const start = wib("2027-01-11T13:00:00");
+        const project = await insertTicket(rina, category, { type: "project" });
+        const procurement = await insertTicket(rina, category, { type: "procurement" });
+
+        const forProject = await suggestTarget(admin.sub, project.number, { priority: "high", start_at: start }, wib("2027-01-08T10:00:00"));
+        const forProcurement = await suggestTarget(admin.sub, procurement.number, { priority: "medium", start_at: start }, wib("2027-01-08T10:00:00"));
+
+        expect(forProject).toEqual({ priority: "high", hours: 8, start_at: start, suggested_at: null });
+        expect(forProcurement).toEqual({ priority: "medium", hours: 24, start_at: start, suggested_at: null });
+    });
+
+    test("AC83: a Friday 15 Jan 20.00 start and eight hours skip the holiday Monday 18 Jan that lies outside the 400 days of today", async () => {
+        const ticket = await insertTicket(rina, category);
+        await holiday("2027-01-18");
+        // Today is 1 Dec 2025: its window ends in early Jan 2027, so only a read from the start day sees the holiday.
+        const now = wib("2025-12-01T10:00:00");
+
+        const result = await suggestTarget(admin.sub, ticket.number, { priority: "high", start_at: wib("2027-01-15T20:00:00") }, now);
+
+        expect(result.suggested_at).toEqual(wib("2027-01-19T04:00:00"));
+    });
+
+    test("BR30: a start in the past is not refused; the proposal counts from that start", async () => {
+        const ticket = await insertTicket(rina, category);
+        const past = wib("2027-01-08T10:00:00");
+
+        const result = await suggestTarget(admin.sub, ticket.number, { priority: "high", start_at: past }, wib("2027-01-11T10:00:00"));
+
+        expect(result).toEqual({ priority: "high", hours: 8, start_at: past, suggested_at: wib("2027-01-08T18:00:00") });
+    });
+
+    test("without start_at the anchor is now and the answer echoes now", async () => {
+        const ticket = await insertTicket(rina, category);
+        const now = wib("2027-01-11T10:00:00");
+
+        const result = await suggestTarget(admin.sub, ticket.number, { priority: "high" }, now);
+
+        expect(result.start_at).toEqual(now);
+        expect(result.suggested_at).toEqual(wib("2027-01-11T18:00:00"));
+    });
+
+    test("a holiday between today and the start does not matter: the window starts at the Jakarta day of the start", async () => {
+        const ticket = await insertTicket(rina, category);
+        await holiday("2027-01-12");
+
+        const result = await suggestTarget(admin.sub, ticket.number, { priority: "high", start_at: wib("2027-01-13T10:00:00") }, wib("2027-01-11T10:00:00"));
+
+        expect(result.suggested_at).toEqual(wib("2027-01-13T18:00:00"));
+    });
+
+    test("a guard stop with a start answers 200 with suggested_at null, echoes the start, and logs one warning", async () => {
+        const ticket = await insertTicket(rina, category);
+        const start = wib("2027-02-01T10:00:00");
+        const first = Date.UTC(2027, 1, 1);
+        const days = Array.from({ length: 400 }, (_, index) => new Date(first + index * 86_400_000)).filter((day) => day.getUTCDay() !== 0 && day.getUTCDay() !== 6);
+        await prisma.holiday.createMany({ data: days.map((date) => ({ date, name: `${PREFIX}libur panjang` })) });
+        const warn = spyOn(logger, "warn");
+
+        try {
+            const result = await suggestTarget(admin.sub, ticket.number, { priority: "high", start_at: start }, wib("2027-01-11T10:00:00"));
+
+            expect(result).toEqual({ priority: "high", hours: 8, start_at: start, suggested_at: null });
+            expect(warn).toHaveBeenCalledTimes(1);
+        } finally {
+            warn.mockRestore();
+        }
+    });
+
+    test("an offset input is echoed as the same instant in UTC (13.00+07:00 gives 06.00Z)", async () => {
+        const ticket = await insertTicket(rina, category);
+        const query = QueryTicketTargetSuggestionSchema.parse({ priority: "high", start_at: "2027-01-11T13:00:00+07:00" });
+
+        const result = await suggestTarget(admin.sub, ticket.number, query, wib("2027-01-08T10:00:00"));
+
+        expect(result.start_at.toISOString()).toBe("2027-01-11T06:00:00.000Z");
+        expect(result.suggested_at?.toISOString()).toBe("2027-01-11T14:00:00.000Z");
+    });
 });

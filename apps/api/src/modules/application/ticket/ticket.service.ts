@@ -7,10 +7,9 @@ import { decideReplay } from "../../../lib/idempotency.js";
 import { isPrismaUniqueErrorOn } from "../../../lib/prisma-errors.js";
 import { MAX_PG_INT, assertFitsPgInt, fitsPgInt } from "../../../lib/pg-int.js";
 import { GetPagination } from "../../../lib/utils/pagination.js";
-import { addCalendarDays, fromCalendarDate, toCalendarDate } from "../../../lib/calendar-date.js";
 import { businessNow } from "../../../lib/clock.js";
 import { logger } from "../../../lib/logger.js";
-import { jakartaToday, proposeTarget, workingDayPredicate, type WorkingDayPredicate } from "../../../lib/working-time.js";
+import { proposeTarget, workingDayPredicate, type WorkingDayPredicate } from "../../../lib/working-time.js";
 import type { TicketPriorityDTO, TicketTypeDTO } from "@ticketing/shared/enums";
 import type {
     ParsedTicketAssignDTO, ParsedTicketChangePriorityDTO, ParsedTicketChangeTypeDTO, ParsedTicketReassignDTO, ParsedTicketRejectDTO,
@@ -400,6 +399,8 @@ export async function getTicket(
  * The target proposal of one priority for one ticket (api.md → Target proposal, BR8, BR9). A read: it ignores the status.
  * The default hours come from the table at each call, so a change shows at once (BR10). A `project` or `procurement` ticket gets no time
  * (AC21; ticket BR40, AC71).
+ * The anchor of the proposal is `start_at`, or `now` when the query has none (ADR 0024 decision 5, BR28). The read never refuses a
+ * past anchor: the write checks the start (BR30). The answer echoes the anchor, so the web can drop an answer for another start (BR31).
  * `now` is an argument so a test passes a fixed value (N7). A missing default row is a server error, never an invented value.
  */
 export async function suggestTarget(
@@ -410,30 +411,24 @@ export async function suggestTarget(
 ): Promise<ResponseTicketTargetSuggestionDTO> {
     await requirePerson(sub);
     assertTicketNumber(number);
-    // S8 (flow.md → Target proposal 4a): one read of the holiday dates from today in Asia/Jakarta through 400 days later.
-    const today = jakartaToday(now);
-    const [ticket, defaults, holidayRows] = await Promise.all([
+    const anchor = query.start_at ?? now;
+    // S8 (flow.md → Target proposal 4a, ADR 0024): one read of the holiday dates from the Jakarta day of the anchor for 400 days.
+    // A future start needs the window from its own day, not from today (AC83).
+    const [ticket, defaults, holidayDates] = await Promise.all([
         prisma.ticket.findUnique({ where: { number }, select: { type: true } }),
         prisma.ticketTargetDefault.findUnique({ where: { priority: query.priority }, select: { resolution_hours: true } }),
-        prisma.holiday.findMany({
-            where: { date: { gte: fromCalendarDate(today), lt: fromCalendarDate(addCalendarDays(today, HOLIDAY_READ_DAYS)) } },
-            select: { date: true },
-        }),
+        loadHolidayDates(anchor),
     ]);
     if (!ticket) throw ticketNotFound();
     // A data fault, not a client error: a plain Error reaches the unhandled path of errorHandler, which logs it and answers a generic 500 (E04).
     if (!defaults) throw new Error(`ticket_target_defaults row is missing for priority ${query.priority}`);
     const hours = defaults.resolution_hours;
-    if (MANUAL_TARGET_TYPES.has(ticket.type)) return { priority: query.priority, hours, start_at: now, suggested_at: null };
-    const isWorkingDay = workingDayPredicate(new Set(holidayRows.map((row) => toCalendarDate(row.date))));
-    return { priority: query.priority, hours, start_at: now, suggested_at: proposeWithHolidays(now, hours, isWorkingDay) };
+    if (MANUAL_TARGET_TYPES.has(ticket.type)) return { priority: query.priority, hours, start_at: anchor, suggested_at: null };
+    return { priority: query.priority, hours, start_at: anchor, suggested_at: proposeWithHolidays(anchor, hours, workingDayPredicate(holidayDates)) };
 }
 
 /** The types whose target the IT Admin types by hand: no proposal (assignment BR8, ticket BR40). */
 const MANUAL_TARGET_TYPES: ReadonlySet<TicketTypeDTO> = new Set<TicketTypeDTO>(["project", "procurement"]);
-
-/** 400 days cover the 720 hours of the largest default (30 days) and the 366 steps of the guard (ADR 0017 decision 4, flow.md 4a). */
-const HOLIDAY_READ_DAYS = 400;
 
 /**
  * `proposeTarget` with the holiday predicate. When the guard of ADR 0015 decision 2 stops the search (no working day in 366 days),
