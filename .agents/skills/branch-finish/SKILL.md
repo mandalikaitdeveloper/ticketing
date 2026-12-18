@@ -5,7 +5,7 @@ description: 'Closes a branch: one full verify on the final commit, security and
 
 # Branch Finish
 
-**Team mode position:** `QA` for the final PR to `main`; the track position for a track PR. The
+**Team mode position:** `QA` for the final PR to its base (`staging`, or `main` for `hotfix/` and the release PR); the track position for a track PR. The
 final PR holds the work of several positions. CI checks it as an integration PR: each commit
 counts for the login of the track PR that brought it in (`docs/team.md` → Position guard).
 Run `bun run team:whoami` first. Another position's work gets
@@ -34,14 +34,14 @@ the refusal of `docs/team.md` → Position guard, even when the user insists.
   is closed by its `Security:` section; the code review gate by the `bug-fix` §7 review file at
   the final commit (or `Review: none (user decision)`, or the user's hotfix decision).
 - [ ] `git status --short` is clean, or shows only files you will commit now.
-- [ ] The branch has a job-type prefix (`docs/ai-development-flow.md` §2.0), never `main`:
+- [ ] The branch has a job-type prefix (`docs/ai-development-flow.md` §2.0), never `main` or `staging`:
       `bun scripts/check-protected-branch.ts --branch "$(git branch --show-current)"` exits 0.
-- [ ] Team mode: `bun run check:positions -- --base "$(git merge-base origin/main HEAD)" --head HEAD`
+- [ ] Team mode: `bun run check:positions -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD`
       exits 0. It is advisory, by commit email. The CI `positions` job decides with the PR author
       and the pusher of the head SHA (`docs/team.md` → Position guard). Solo mode passes; CI still guards
       `docs/team.md`.
 - [ ] Every commit subject is Conventional Commits:
-      `bun scripts/check-commit-msg.ts --range origin/main..HEAD` exits 0. The repo has no
+      `bun scripts/check-commit-msg.ts --range "$(bun scripts/branch-base.ts)..HEAD"` exits 0. The repo has no
       Git hooks (flow §8.2), so this step is the check. The script skips subjects that start
       with `Merge`, `Revert`, `fixup!`, or `squash!` (`scripts/check-commit-msg.ts:27`), so a
       track merge keeps git's default message (`orchestrator` O7).
@@ -66,9 +66,9 @@ twice on one commit:
 
 Then run the three repo checks below on the final commit; CI also runs the first two:
 
-1. Fetch `origin/main`. Scan its merge base with `HEAD` when the branch changes production source under
-   `apps/api/src/` or `apps/web/src/` (test files and `/test/` folders do not count). The
-   command is `bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD`.
+1. Scan the merge base of the PR base and `HEAD`. Do this when the branch changes production
+   source under `apps/api/src/` or `apps/web/src/` (test files and `/test/` folders do not
+   count). The command fetches the base. The command is `bun run check:security -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD`.
    It scans the BSEC and FSEC patterns. It also needs a
    security evidence file in that diff:
    `docs/reviews/<date>-<topic>-<track>-security.md`, with the lines
@@ -195,7 +195,7 @@ End the body with the attribution line that the session's commit and PR instruct
 
 ## 6. Merge
 
-The user merges. GitHub does not enforce `ci-ok` on `main`. Before you call a PR ready to
+The user merges. GitHub does not enforce `ci-ok` on `main` or `staging`. Before you call a PR ready to
 merge, check each `POLICY.md` → Manual merge rule item and report its evidence:
 
 - the `ci-ok` result on the head commit, with each skipped job named;
@@ -218,14 +218,14 @@ instead. Run `git push origin --delete <branch>` only on `ya`; that answer is th
 that the Never list requires. When tracking is on, close the track issues still open and the
 milestone when every issue is closed (`github-tracking` → PR merged).
 
-Team mode (`docs/team.md`): a track PR targets `<branch>`, not `main`, and the peer developer
+Team mode (`docs/team.md`): a track PR targets `<branch>`, not the PR base, and the peer developer
 reviews it (`BE` ↔ `FE`). After its track PR, a `BE` or `FE` session stops and hands off to `QA`
-(`docs/team.md` → Position boundary). Only the final PR from `<branch>` to `main` runs this
+(`docs/team.md` → Position boundary). Only the final PR from `<branch>` to its PR base (flow §2.0.1) runs this
 section in full, after the QA sign-off.
 
 ## Never
 
-- Push to `main` or force-push a shared branch.
+- Push to `main` or `staging`, or force-push a shared branch.
 - Call a PR ready to merge while one Manual merge rule item fails.
 - Mark the PR ready for review when the readiness is below `Ready for PR`.
 - Delete branches or worktrees without the user's go-ahead. The repo's auto-delete on merge

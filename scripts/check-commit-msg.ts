@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 // Validate commit subjects against Conventional Commits.
 // The repo installs no Git hooks (docs/ai-development-flow.md §8.2). branch-finish runs:
-//   bun scripts/check-commit-msg.ts --range origin/main..HEAD
+//   bun scripts/check-commit-msg.ts --range "$(bun scripts/branch-base.ts)..HEAD"
 //   <type>(<scope>)?!?: <subject>
 // The type list matches docs/ai-development-flow.md §7.
 

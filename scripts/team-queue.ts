@@ -11,9 +11,10 @@ import {
     type Position,
     currentEmail,
     git,
+    type TeamConfig,
+    type TeamPolicy,
     holderOf,
-    parseTeam,
-    policyFromMain,
+    policyFromStaging,
     positionsOf,
     tableUnder,
 } from "./team-config.ts";
@@ -213,6 +214,12 @@ export function render(rows: FeatureRow[], owners: QueueOwner[], holder: (o: Que
     return out.join("\n");
 }
 
+/** The team config for holders and mode: the staging policy, never the working tree. Fails closed. */
+export function holderConfig(policy: TeamPolicy): TeamConfig {
+    if (!policy.config) throw new Error(`docs/team.md di ${policy.ref} tidak bisa dibaca (${policy.error ?? "unknown"})`);
+    return policy.config;
+}
+
 const USAGE = "usage: team-queue.ts [--position SA|ARC|BE|FE|QA|USER] [--mine]";
 
 function arg(name: string): string | undefined {
@@ -227,11 +234,18 @@ function arg(name: string): string | undefined {
 }
 
 if (import.meta.main) {
-    // Fetch origin/main first, for every form of the call: the released state and the holders
-    // come from it (docs/team.md → Work queue).
-    const policy = policyFromMain();
-    if (!policy.fetched) console.log("note: origin/main tidak terjangkau — status rilis dari salinan terakhir");
-    const team = parseTeam(await readFile("docs/team.md", "utf8"));
+    // Fetch first, for every form of the call. The holders come from origin/staging (origin/main
+    // before staging exists). The released state comes from origin/main (docs/team.md → Work queue).
+    const policy = policyFromStaging();
+    Bun.spawnSync(["git", "fetch", "--quiet", "origin", "main"]); // the release state; a failure keeps the last copy
+    if (!policy.fetched) console.log(`note: ${policy.ref} tidak terjangkau — status dari salinan terakhir`);
+    let team: TeamConfig;
+    try {
+        team = holderConfig(policy);
+    } catch (error) {
+        console.error((error as Error).message);
+        process.exit(1);
+    }
     const rows = deriveQaPassed(parseFeatures(await readFile("docs/prd/README.md", "utf8")));
     const holder = (o: QueueOwner) => (o === "USER" ? "user" : holderOf(team, o));
     let owners: QueueOwner[] = [...POSITIONS, "USER"];
@@ -243,16 +257,11 @@ if (import.meta.main) {
         }
         owners = [position as QueueOwner];
     } else if (process.argv.includes("--mine")) {
-        // The holders come from origin/main, never from the working tree (docs/team.md → Position guard).
-        if (!policy.config) {
-            console.error(`docs/team.md di origin/main tidak bisa dibaca (${policy.error ?? "unknown"})`);
-            process.exit(1);
-        }
-        if (policy.config.mode === "solo") {
+        if (team.mode === "solo") {
             console.log("Mode: solo — showing every position");
         } else {
             const email = currentEmail();
-            const held = positionsOf(policy.config, email);
+            const held = positionsOf(team, email);
             if (held.length === 0) {
                 console.error(`Mode: team — ${email || "(no user.email)"}: posisi belum terdaftar — jalankan start-feature`);
                 process.exit(1);

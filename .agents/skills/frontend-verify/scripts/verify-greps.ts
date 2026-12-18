@@ -4,7 +4,7 @@
 //
 //   bun .agents/skills/frontend-verify/scripts/verify-greps.ts [--base <ref>] [--all] [--include-ui]
 //
-// Default scope: lines added since the merge base of <ref> (default origin/main, then main)
+// Default scope: lines added since the merge base of <ref> (default: the PR base from scripts/branch-base.ts, then origin/main, then main)
 // and HEAD, plus uncommitted and untracked files. apps/web has legacy deviations
 // (docs/DESIGN.md -> Known Deviations, ensureQueryData in existing routes). The gate blocks new
 // ones only. Fix an old one when you touch its line.
@@ -18,6 +18,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { baseRef } from "../../../../scripts/branch-base";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -165,7 +167,10 @@ const git = (args: string[]): string | null => {
 };
 
 const mergeBase = (): string => {
-    const candidates = baseArg ? [baseArg] : ["origin/main", "main"];
+    // The PR base (scripts/branch-base.ts, flow §2.0.1), then the older fallbacks.
+    const branch = git(["rev-parse", "--abbrev-ref", "HEAD"])?.trim() ?? "";
+    const prBase = baseRef(branch, (ref) => git(["rev-parse", "--verify", "--quiet", `refs/remotes/${ref}`]) !== null);
+    const candidates = baseArg ? [baseArg] : [prBase, "origin/main", "main"];
     for (const ref of candidates) {
         const mb = git(["merge-base", ref, "HEAD"]);
         if (mb) return mb.trim();

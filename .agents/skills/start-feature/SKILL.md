@@ -10,8 +10,9 @@ description: Use when starting any job in this repo — new feature, bug fix, ho
 or `docs/`.
 
 Module docs or a plan committed on `main` get tangled with the PR later. Create the branch first,
-then design. The branch model is trunk-based: `main` only. If the task names a different base
-(for example a future `dev` branch), follow that instruction and say so.
+then design. The branch model has two long-lived branches, `staging` and `main`
+(`docs/ai-development-flow.md` §2.0.1). If the task names a different base, follow that
+instruction and say so.
 
 ## Flowchart
 
@@ -55,21 +56,21 @@ You: <git email> → <positions | solo | belum terdaftar>
 ```
 
 Before the line, run `bun run team:whoami` (`docs/team.md` → Position guard). It reads the mode
-and the holders from `origin/main`, never from the working tree. In team mode:
+and the holders from `origin/staging` (`origin/main` before it exists), never from the working tree. In team mode:
 
 - `user.email belum diatur` → ask the user to set it. Edit nothing.
 - `posisi belum terdaftar` → ask the position question of `docs/team.md` → Position guard
   (multi-select SA/ARC/BE/FE/QA, plus the holder name and the GitHub login). Write the
   registration request for `ARC` with that wording. Do not commit the rows yourself. Stay
-  read-only until the rows are on `main`.
-- `origin/main tidak terjangkau` or `tidak bisa dibaca` → say so. Stay read-only.
+  read-only until the rows are on `staging`.
+- `origin/staging tidak terjangkau` (or `origin/main …` before `staging` exists) or `tidak bisa dibaca` → say so. Stay read-only.
 - Check only the phase the user asks for now, not every task of the job. Example: an `SA`
   holder may create the branch and run `feature-discovery`. The Full feature can have `BE`
   and `FE` tasks later. The holder stops at its hand-off.
 - The requested phase or task belongs to a position this email does not hold → refuse with
   the wording of `docs/team.md` → Position guard. Do not create the branch.
 
-`Team` comes from the `Mode:` line and the Positions table of `docs/team.md` at `origin/main`. In `team` mode
+`Team` comes from the `Mode:` line and the Positions table of `docs/team.md` at `origin/staging`. In `team` mode
 the line names the holder of each position; `-` in `docs/team.md` shows as `PENDING` until
 step 4 fills it. `ARC` owns the contract lock (`docs/team.md` → Team mode). This session acts
 only for the positions of its holder (`docs/team.md` → Position boundary).
@@ -108,13 +109,15 @@ git status --short
 **Step 2A — Already on a branch with a §2.0 prefix:** go to step 4 (or the entry of step 0).
 Do not create a new branch.
 
-**Step 2B — On `main` or on another branch:** stop and create the branch first.
+**Step 2B — On `main`, `staging`, or on another branch:** stop and create the branch first.
+`<base>` below is the PR base of the new branch (`docs/ai-development-flow.md` §2.0.1): `staging`,
+or `main` for `hotfix/`. `bun scripts/branch-base.ts --branch <prefix>/<short-name>` prints `origin/<base>`.
 
 - If another agent session works in this checkout, do not switch its branch. Create a separate
   worktree (`docs/ai-development-flow.md` §6.1 and §6.4):
 
   ```bash
-  git worktree add ../ticketing-<short-name> -b <prefix>/<short-name> main
+  git worktree add --no-track ../ticketing-<short-name> -b <prefix>/<short-name> origin/<base>
   ```
 
   A new worktree has no `apps/api/.env` and no `apps/api/.env.test` (both are gitignored).
@@ -132,12 +135,11 @@ Do not create a new branch.
 
   Steps and reasons: `orchestrator` O5 "Worktree environment", flow §6.4.
 
-- Otherwise, update `main` and branch from it:
+- Otherwise, update the base and branch from it:
 
   ```bash
-  git switch main
-  git pull origin main
-  git switch -c <prefix>/<short-name>    # prefix from step 0
+  git fetch origin <base>
+  git switch --no-track -c <prefix>/<short-name> origin/<base>    # prefix from step 0
   ```
 
 - If `git status` shows uncommitted changes that are not yours, stop and ask the user.

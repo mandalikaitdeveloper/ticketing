@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
-import { deriveQaPassed, lastHandOff, moduleFacts, parseFeatures, qaPassedWithSignOff, queueFor, render, statusOf } from "../team-queue.ts";
+import { parseTeam } from "../team-config.ts";
+import { deriveQaPassed, holderConfig, lastHandOff, moduleFacts, parseFeatures, qaPassedWithSignOff, queueFor, render, statusOf } from "../team-queue.ts";
 
 const prd = `# Product PRD
 
@@ -147,5 +148,18 @@ describe("team queue", () => {
         const rows = parseFeatures(readFileSync("docs/prd/README.md", "utf8"));
         expect(rows.length).toBeGreaterThan(0);
         expect(rows.filter((r) => r.status === "unknown").map((r) => r.module)).toEqual([]);
+    });
+});
+
+describe("holderConfig", () => {
+    const team = "Mode: team\n\n## Positions\n\n| Code | Holder | Email | Login |\n|---|---|---|---|\n| ARC | Budi | budi@example.test | budi |\n";
+
+    test("returns the config of the staging policy, not the working tree", () => {
+        const config = parseTeam(team);
+        expect(holderConfig({ config, ref: "origin/staging", fetched: true })).toBe(config);
+    });
+
+    test("an unreadable staging policy fails closed and names the ref", () => {
+        expect(() => holderConfig({ ref: "origin/staging", fetched: true, error: "missing" })).toThrow("origin/staging");
     });
 });

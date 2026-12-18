@@ -8,9 +8,9 @@
 //   bun scripts/check-positions.ts --whoami                      positions of this session
 // The policy (Mode, holders, path ownership) never comes from the working tree. With --base it is
 // docs/team.md at the BASE revision, so a change cannot grant itself a position in the same change.
-// --whoami reads docs/team.md at origin/main. The docs/team.md guard runs in both modes.
+// --whoami reads docs/team.md at origin/staging (origin/main before staging exists). The docs/team.md guard runs in both modes.
 import {
-    type MainPolicy,
+    type TeamPolicy,
     type Position,
     type TeamConfig,
     currentEmail,
@@ -18,7 +18,7 @@ import {
     holderOf,
     ownersOf,
     parseTeam,
-    policyFromMain,
+    policyFromStaging,
     positionsOf,
     positionsOfLogin,
     splitNul,
@@ -375,26 +375,26 @@ export interface Whoami {
     positions: Position[];
 }
 
-/** Positions of this session, from the origin/main policy (never the working tree). */
-export function whoami(policy: MainPolicy, email: string): Whoami {
+/** Positions of this session, from the staging policy (origin/staging, else origin/main; never the working tree). */
+export function whoami(policy: TeamPolicy, email: string): Whoami {
     const config = policy.config;
     if (!config) {
         return {
             ok: false,
             positions: [],
-            message: `docs/team.md di origin/main tidak bisa dibaca (${policy.error ?? "unknown"}) — hanya membaca`,
+            message: `docs/team.md di ${policy.ref} tidak bisa dibaca (${policy.error ?? "unknown"}) — hanya membaca`,
         };
     }
     if (config.mode === "team" && !policy.fetched) {
         return {
             ok: false,
             positions: [],
-            message: "origin/main tidak terjangkau — Mode: team tidak bisa dicek; hanya membaca sampai git fetch berhasil",
+            message: `${policy.ref} tidak terjangkau — Mode: team tidak bisa dicek; hanya membaca sampai git fetch berhasil`,
         };
     }
-    const stale = policy.fetched ? "" : " (origin/main tidak terjangkau; salinan terakhir)";
+    const stale = policy.fetched ? "" : ` (${policy.ref} tidak terjangkau; salinan terakhir)`;
     if (config.mode === "solo") {
-        return { ok: true, positions: [], message: `Mode: solo di origin/main${stale} — semua posisi` };
+        return { ok: true, positions: [], message: `Mode: solo di ${policy.ref}${stale} — semua posisi` };
     }
     if (!email) {
         return {
@@ -456,7 +456,7 @@ function arg(name: string): string | undefined {
 
 if (import.meta.main) {
     if (process.argv.includes("--whoami")) {
-        const result = whoami(policyFromMain(), currentEmail());
+        const result = whoami(policyFromStaging(), currentEmail());
         console.log(result.message);
         process.exit(result.ok ? 0 : 1);
     }

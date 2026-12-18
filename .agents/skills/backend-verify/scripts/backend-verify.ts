@@ -208,18 +208,14 @@ const steps: Step[] = [
         id: "security",
         rule: "S01, H02, D04, H04, J06 (BSEC001–BSEC005)",
         commands: () => {
-            console.log("\n$ git fetch origin main");
-            const fetch = spawnSync("git", ["fetch", "origin", "main"], {
-                cwd: root,
-                stdio: "inherit",
-            });
-            if (fetch.status !== 0) return "could not fetch origin/main";
-            const base = spawnSync("git", ["merge-base", "origin/main", "HEAD"], {
+            // One rule for the PR base: scripts/branch-base.ts (flow §2.0.1). It fetches the base.
+            console.log("\n$ bun scripts/branch-base.ts --merge-base");
+            const base = spawnSync("bun", ["scripts/branch-base.ts", "--merge-base"], {
                 cwd: root,
                 encoding: "utf8",
             });
             if (base.status !== 0 || !base.stdout.trim()) {
-                return "could not calculate the merge base of origin/main and HEAD";
+                return "could not calculate the merge base of the PR base and HEAD";
             }
             return [{ argv: ["bun", "run", "check:security", "--", "--base", base.stdout.trim(), "--head", "HEAD"] }];
         },

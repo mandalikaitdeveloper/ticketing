@@ -1,7 +1,7 @@
 # CI Workflow
 
 `.github/workflows/sop-gate.yml` (workflow name `SOP Gate`) is the only CI workflow. It runs on
-every push to `main` and on every ready pull request into `main`. A path filter decides which
+every push to `main` or `staging` and on every ready pull request into either. A path filter decides which
 heavy jobs a pull request needs. One aggregate job, `ci-ok`, is the check to read before a
 merge. This file describes the workflow as it is; change the workflow first, then this file.
 
@@ -18,11 +18,12 @@ services. The GitHub runner uses service containers, because it has no host serv
   `bun install --frozen-lockfile`.
 - Tests use a real Postgres and a real Redis. Never skip them in CI.
 - A draft PR runs no job. Mark the PR ready for review to start the run (`ready_for_review`).
-- A push to `main` runs every job, so every `main` commit is fully checked.
+- A push to `main` or `staging` runs every job, so every commit on both branches is fully checked.
+  The branch model is in `docs/ai-development-flow.md` §2.0.1.
 - On a pull request, `changes` runs `scripts/ci-changes.ts` on `git diff <base>...<head>` and
   starts only the heavy jobs that the change needs (§Path filter). `workflow`,
   `positions`, `SECURITY QUALITY`, and `ci-ok` run on every ready PR.
-- Concurrency: one run per PR (or ref). A new push cancels the running PR run; a push to `main`
+- Concurrency: one run per PR (or ref). A new push cancels the running PR run; a push to `main` or `staging`
   is never cancelled.
 - `ci-ok` must be green on the PR head before a merge. It fails when a needed job failed, was
   cancelled, or was skipped although the filter said it was needed. GitHub Free does not enforce it
@@ -58,7 +59,7 @@ rename counts both the old and the new path. A path with special characters stay
 Every `apps/api/**` change runs `backend-migration`: the migration tests also read and import
 service source, for example a query-plan test of a service.
 
-The workflow listens to `edited`, so a retarget from another branch to `main` starts a run.
+The workflow listens to `edited`, so a retarget from another branch to `main` or `staging` starts a run.
 An `edited` run is a full run: no job reads the event action, and `ci-ok` checks the real
 results. A title or body edit therefore runs the gate again. That costs minutes but skips no
 check. Never add an `if:` that skips jobs or `ci-ok` on `edited`: a skipped `ci-ok` can read as
@@ -79,11 +80,11 @@ To add a job:
 
 | Job (check name) | Services | Steps | Local equivalent |
 |---|---|---|---|
-| `changes` | none | `bun scripts/ci-changes.ts` with `CI_BASE_SHA` (PR base) and `CI_HEAD_SHA`; writes `gate`, `api`, `web`, `migration` | `GITHUB_EVENT_NAME=pull_request CI_BASE_SHA=$(git merge-base origin/main HEAD) bun scripts/ci-changes.ts` |
+| `changes` | none | `bun scripts/ci-changes.ts` with `CI_BASE_SHA` (PR base) and `CI_HEAD_SHA`; writes `gate`, `api`, `web`, `migration` | `GITHUB_EVENT_NAME=pull_request CI_BASE_SHA=$(bun scripts/branch-base.ts --merge-base) bun scripts/ci-changes.ts` |
 | `workflow` | none | `bun run check:workflow` → `bun run test:scripts` → `bun run typecheck:scripts` | the same three commands |
-| `positions` (PR only) | none | Checks out the PR **base** (full history), fetches `refs/pull/<n>/head` as data, runs the base `scripts/check-positions.ts --base --head --head-ref --pr-author` with a read-only `GITHUB_TOKEN`. The checker reads the pusher of the head SHA from the GitHub activity API, never `github.actor`. Installs nothing from the PR. Skips once with a note when the base has no checker (`docs/team.md` → Position guard) | `bun run check:positions -- --base "$(git merge-base origin/main HEAD)" --head HEAD` (advisory, by commit email) |
+| `positions` (PR only) | none | Checks out the PR **base** with full history. Fetches `refs/pull/<n>/head` as data. Runs the base `scripts/check-positions.ts --base --head --head-ref --pr-author` with a read-only `GITHUB_TOKEN`. The checker reads the pusher of the head SHA from the GitHub activity API, never `github.actor`. Installs nothing from the PR. Skips once with a note when the base has no checker (`docs/team.md` → Position guard) | `bun run check:positions -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD` (advisory, by commit email) |
 | `backend-gate` (if `api`) | none (`DATABASE_URL` is a placeholder for Prisma generate) | `bunx prisma generate` (apps/api) → `bunx turbo run gate --filter=@ticketing/api` (`NODE_OPTIONS=--max-old-space-size=4096`): conventions + arch + typecheck | `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/api gate` |
-| `frontend-gate` (if `gate`) | none (`DATABASE_URL` is a placeholder for Prisma generate) | Node 24 → `bunx prisma generate` (apps/api) → `bunx turbo run gate --filter=@ticketing/web` (`NODE_OPTIONS=--max-old-space-size=4096`): conventions + arch + typecheck + `test:logic` → `verify-greps.ts --base <PR base or push before>` (frontend canonical greps 6a–6i on added lines only) | `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/web gate`; `bun .agents/skills/frontend-verify/scripts/verify-greps.ts --base origin/main` |
+| `frontend-gate` (if `gate`) | none (`DATABASE_URL` is a placeholder for Prisma generate) | Node 24 → `bunx prisma generate` (apps/api) → `bunx turbo run gate --filter=@ticketing/web` (`NODE_OPTIONS=--max-old-space-size=4096`): conventions + arch + typecheck + `test:logic` → `verify-greps.ts --base <PR base or push before>` (frontend canonical greps 6a–6i on added lines only) | `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/web gate`; `bun .agents/skills/frontend-verify/scripts/verify-greps.ts` (the script finds the PR base) |
 | `shared-gate` (if `gate`) | none | `bunx turbo run gate --filter=@ticketing/shared`: conventions + typecheck + tests → `bun scripts/check-parity.ts --strict` | `bun run --cwd packages/shared gate`; `bun scripts/check-parity.ts --strict` |
 | `SECURITY QUALITY` (`security-quality`) | none | `bun run check:security` with `GITHUB_BASE_SHA` and `GITHUB_SHA`: changed-file scans of `apps/api/src/` and `apps/web/src/`, plus the security evidence file check (`docs/ai-development-flow.md` §7) | `bun run check:security` |
 | `backend-integration` (if `api`) | `postgres:16` (`ticketing_test`, user `ticketing`, trust auth), `redis:7` | `bun run test:setup` (migrate `ticketing_test`; without `apps/api/.env.test` it uses the CI URL, with the file it uses `scripts/prisma-test-target.sh` and the file's local URL) → `bun run test` in `apps/api` with `NODE_ENV=test` and a CI-only `PASETO_LOCAL_KEY` | `bun run --cwd apps/api test:setup && bun run --cwd apps/api test` |
@@ -109,4 +110,4 @@ What CI does not run:
   `oven-sh/setup-bun@v2`, `actions/cache@v5`. A new `oven-sh/setup-bun` step also raises the count in `scripts/__tests__/check-bun-version.test.ts`.
 - `branch-finish` reads the result with `gh pr checks <number>`.
 - If the repository moves to GitHub Pro or becomes public, make `ci-ok` the required check on
-  `main` (`POLICY.md`).
+  `main` and `staging` (`POLICY.md`).
