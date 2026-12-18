@@ -6,6 +6,7 @@ const entry = (title: string, start: string, end: string, over: Partial<Response
     title,
     department: null,
     assignee: { id: "11111111-1111-4111-8111-111111111111", name: "Rani Pratama" },
+    helpers: [],
     label: "scheduled",
     start_date: start,
     end_date: end,

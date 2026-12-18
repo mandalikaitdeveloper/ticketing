@@ -20,6 +20,8 @@ export function makeTicket(overrides: Partial<ResponseTicketDTO> = {}): Response
         department: { slug: "gudang", display_name: null },
         requester: { id: "r1", name: "Rina" },
         assignee: null,
+        helpers: [],
+        viewer_relation: "requester",
         reject_reason: null,
         priority: null,
         target_at: null,

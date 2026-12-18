@@ -6,6 +6,7 @@ export function makeWorklistItem(overrides: Partial<ResponseTicketWorklistItemDT
         number: 12,
         title: "VPN gudang",
         status: "new",
+        role: "pic",
         priority: "high",
         target_at: new Date("2026-12-18T11:00:00Z"),
         target_mark: null,

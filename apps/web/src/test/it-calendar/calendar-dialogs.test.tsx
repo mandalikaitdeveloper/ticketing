@@ -22,6 +22,7 @@ const entry = (over: Partial<ResponseCalendarEntryDTO> = {}): ResponseCalendarEn
     title: "Printer gudang",
     department: { slug: "gudang", display_name: "Gudang" },
     assignee: STAFF,
+    helpers: [],
     label: "scheduled",
     start_date: "2027-01-11",
     end_date: "2027-01-15",
