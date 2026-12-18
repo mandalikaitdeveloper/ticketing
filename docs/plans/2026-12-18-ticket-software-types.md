@@ -75,3 +75,8 @@ Q1 to Q6 map to BR35 to BR44. AC67 to AC78 name a screen and a check. AB17 and A
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| RED | T1 | claude:opus-5.5 | 575e824 | `bun test src/ticket/ticket.schema.test.ts` (packages/shared) | 1 | enum list without `procurement`; `procurement` refused on `type` |
+| T1 | T1 | claude:opus-5.5 | 575e824 → 3874701 | `packages/shared gate`; `prisma validate`; `migrate deploy` on `ticketing_swtypes` and `ticketing_swtypes_test` + `SELECT 'procurement'::"TicketType"`; `check-parity --strict`; `apps/api typecheck` | 0; 0; 0; 0; 0 | 725 pass; both databases return `procurement`; parity 0 error. Web typecheck fails on the three `Record<TicketTypeDTO>` maps (expected baseline for T4). Plan change: two migrations, not one (backend-database → a new enum value in its own migration). No lesson |
+| T2 first run | T2 | claude:opus-5.5 | 3874701 | `bun run --cwd apps/api test:migration` | 1 | 4 fail: the stored list was the S1 fixture, because `resetDatabase()` of `ticket-notification.migration.test.ts` runs first. Lesson L210 |
+| T2 | T2 | claude:opus-5.5 | 3874701 → (this commit) | `bun run --cwd apps/api test:migration` | 0 | 179 pass, 0 fail |
+| mutation | T2 | claude:opus-5.5 | (this commit) | step 2 removed from the move file, then the new test file; restored with `cp` | 1 | the "erp next to Aplikasi" case fails; 8 pass (L009) |
