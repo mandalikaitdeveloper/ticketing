@@ -237,3 +237,37 @@ A reassign that only changes the staff keeps the start and records no start key 
 | Invalid finish | While the ticket is `new` (the assign dialog, or an edit with `change_start` in `allowed_actions`), the form shows "Target selesai harus setelah target mulai." and keeps both values. After work begins the form checks only "after now" (README → Q10). The server checks again (step 4b-4) |
 | Failed proposal | The form shows "Usulan tidak dapat dimuat. Isi target sendiri." and leaves the finish editable (AC89) |
 | After save | Invalidate the detail, the queue, the history, and the calendar entries queries |
+
+## Multiple IT staff per ticket
+
+Status: planned (`docs/plans/2026-12-18-ticket-multi-assignee.md`). Rules: [README → Multiple IT staff per ticket](README.md#multiple-it-staff-per-ticket). Decision record: [ADR 0025](../../../architecture/0025-ticket-helpers.md).
+
+### Relations
+
+| Relation | Means | Used by |
+|---|---|---|
+| `own` | the person is the Requester | unchanged |
+| `assigned` | the person is the PIC (`assignee_id`) | work actions (start, request info, resolve), close family, lateness |
+| `team` (new) | the person is the PIC or a helper | read family (`ticket:read-assigned`), reply family (`ticket:reply-assigned`), detail link (`canOpenTicketDetail`), worklist, counters, calendar filter |
+
+`ticketScope` and `grantsOf` take the helper ids of the ticket. A helper therefore gets `reply` and `remove` (own reply) in `allowed_actions`, and never a work action (AC95, AB22).
+
+### Validator row
+
+| Action | From status | Assignment | To | Grant | Added by |
+|---|---|---|---|---|---|
+| change_helpers | `new`, `in_progress`, `waiting_requester` | assigned | same status | `ticket:assign` (all) | ADR 0025 |
+
+A request that changes the helpers is also checked as `change_helpers`, after the version check (409 order of S5).
+
+### Write shape
+
+The S5 locked transaction holds. After the version and validator checks, the service resolves the new helper set: assign = `helper_ids` or empty; reassign = `helper_ids` or the current set, minus the new PIC; change priority = `helper_ids` or the current set. It checks the IT Staff key and "not the PIC" (422 on `helper_ids`), deletes the removed rows, inserts the added rows (one `createMany`), writes the ticket with `version + 1`, inserts one history row with `helpers` before and after when the set changed, and writes one notification per added or removed helper (`ticket_helper_added`, `ticket_helper_removed`, audience `helper`). A request that changes nothing still writes nothing (S5 decision 3).
+
+### Reads
+
+- Detail, queue page, calendar window: one batched read of `ticket_helpers` joined to `persons` for the page (D09), ordered by name.
+- Worklist and counter: `assignee_id = me OR EXISTS (SELECT 1 FROM ticket_helpers h WHERE h.ticket_number = t.number AND h.person_id = me)`; the row `role` is `pic` when `assignee_id = me`.
+- `open_tickets` and workload: count PIC rows plus helper rows per person in one grouped query each (D09).
+- Lateness notices and the late list read only `assignee_id` (BR43, BR46).
+- The first IT reply rule (S6 BR18) already counts any IT sender; a helper reply is an IT reply (BR39).

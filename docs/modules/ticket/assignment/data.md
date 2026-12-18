@@ -150,3 +150,21 @@ The migration is one logical change (D01), named `ticket_planned_start`. It is a
 | `resetDatabase()` | truncate | Removes the rows |
 
 L137 check: grep `planned_start` in `scripts/`, `prisma/seed-data/`, `packages/shared/scripts/`, and the test fixtures at the contract task. A fixture that inserts a ticket with `planned_start_at` must also set an assignee, and a `new` fixture needs a later `target_at`, or a CHECK refuses it. That is the intended effect.
+
+## Multiple IT staff per ticket
+
+Status: planned (`docs/plans/2026-12-18-ticket-multi-assignee.md`). Decision record: [ADR 0025](../../../architecture/0025-ticket-helpers.md).
+
+| Prisma model (table) | Change | Key constraints | Indexes | Status |
+|---|---|---|---|---|
+| `TicketHelper` (`ticket_helpers`) | New. One row per helper of a ticket | PK `(ticket_number, person_id)`; FK `ticket_number` → `tickets.number` `Restrict`; FK `person_id` → `persons.id` `Restrict` | `@@index([person_id])` (worklist, counter, open count, workload, calendar filter) | planned |
+| `Notification` | Enum values: `NotificationType` + `ticket_helper_added`, `ticket_helper_removed`; `NotificationAudience` + `helper` | `notifications_staff_by_type` unchanged: helper notices have `staff_id` null | unchanged | planned |
+| `Ticket` | No column. `assignee_id` is the PIC | unchanged | unchanged | – |
+
+Migration `ticket_helpers` (D01): the table, FKs, index, and three `ALTER TYPE … ADD VALUE`. No new value is used in the same transaction (H06). No row changes; existing tickets have no helpers (A22).
+
+- Delete strategy (D11): a removed helper is a hard delete of its row; the history row (`TicketChange.before/after.helpers`) keeps the record. A ticket is never deleted, so its rows stay. The FK `Restrict` blocks deleting a person who is a helper, as for the PIC.
+- Invariants kept by the service under the ticket row lock: a helper row needs a PIC; a helper is never the PIC; a helper holds `ticketing:ticket:work` when added (A21: not removed when the key goes later).
+- Normalization: BCNF. The helper name is not stored; reads join `persons`.
+- Writers: assign (insert), reassign (delete the new PIC's row; replace when `helper_ids` is sent), change priority (replace when sent), `resetDatabase()` (truncate with the tickets).
+- L137: grep `ticket_helpers` in `scripts/`, seeds, and fixtures at the contract task; `resetDatabase()` must truncate the table before `tickets`.

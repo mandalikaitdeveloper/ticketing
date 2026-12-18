@@ -127,3 +127,7 @@ Bar start per label (changes the scheduled row only):
 - The end day keeps the existing rules (target day, or today when overdue). The planned start precedes the target while the ticket is `new` (assignment flow.md → step 4b-4), so the scheduled bar never starts after its end. Rule 4 of Bar dates still clamps it.
 - The answer shape does not change. The entry still has no time field, so the exact planned time stays in the ticket detail (AB21, BR9).
 - `candidateQuery` and `calendarBar` both use the new start. One test proves that they agree for a planned start inside and outside the window.
+
+## Multiple IT staff per ticket
+
+Planned (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../ticket/assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../architecture/0025-ticket-helpers.md). This module reads the PIC or a helper where the assignment docs say so (relation `team`, BR42–BR46).

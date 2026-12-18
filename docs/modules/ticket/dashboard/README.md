@@ -356,3 +356,7 @@ Open items for the plan (not user questions): the S6 checks of [flow.md](flow.md
 ## Open questions
 
 None for the user. A5 waits on the S6 design; the coordinator sequences the S6 and S12 locks.
+
+## Multiple IT staff per ticket
+
+Planned (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../../architecture/0025-ticket-helpers.md). This module reads the PIC or a helper where the assignment docs say so (relation `team`, BR42–BR46).
