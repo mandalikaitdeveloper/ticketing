@@ -44,7 +44,7 @@ const create = { title: "Printer rusak", type: "incident" as const, category_id:
 describe("enum lists", () => {
   test("hold the exact Prisma values in order (D06)", () => {
     expect([...TICKET_STATUS]).toEqual(["new", "in_progress", "waiting_requester", "resolved", "closed", "rejected", "cancelled"]);
-    expect([...TICKET_TYPE]).toEqual(["incident", "service", "access", "project"]);
+    expect([...TICKET_TYPE]).toEqual(["incident", "service", "access", "project", "procurement"]);
     expect([...TICKET_PRIORITY]).toEqual(["high", "medium", "low"]);
     expect([...TICKET_CHANGE_TYPE]).toEqual([
       "created", "edited", "cancelled", "replied", "reply_deleted", "attachment_deleted",
@@ -69,6 +69,15 @@ describe("enum lists", () => {
 });
 
 describe("RequestTicketCreateSchema", () => {
+  test("accepts the type procurement and refuses a label or an unknown key on type (BR35, AC68, AB17)", () => {
+    expect(RequestTicketCreateSchema.parse({ ...create, type: "procurement" }).type).toBe("procurement");
+    for (const type of ["purchase", "Pengadaan"]) {
+      const result = RequestTicketCreateSchema.safeParse({ ...create, type });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues.map((i) => [i.path[0], i.message])).toEqual([["type", "Jenis permintaan tidak valid"]]);
+    }
+  });
+
   test("accepts the five fields and trims the text (AC8)", () => {
     expect(RequestTicketCreateSchema.parse({ ...create, title: `${"a".repeat(120)}  `, description: " isi " })).toEqual({
       ...create, title: "a".repeat(120), description: "isi",

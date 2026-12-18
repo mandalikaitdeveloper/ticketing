@@ -77,7 +77,7 @@ describe("CalendarFilters", () => {
     test("a Jenis Permintaan pick writes type", async () => {
         const { onChange } = setup();
         fireEvent.click(screen.getByRole("combobox", { name: "Jenis Permintaan" }));
-        fireEvent.click(await screen.findByRole("option", { name: "Gangguan" }));
+        fireEvent.click(await screen.findByRole("option", { name: "Error Sistem" }));
         expect(onChange).toHaveBeenCalledWith({ type: "incident" });
     });
 

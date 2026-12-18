@@ -49,6 +49,14 @@ describe("suggestTarget: the default hours and the working-time function", () =>
         expect(result).toEqual({ priority: "medium", hours: 24, suggested_at: null });
     });
 
+    test("ticket AC71: a procurement ticket gives suggested_at null and still names the hours (ticket BR40)", async () => {
+        const ticket = await insertTicket(rina, category, { type: "procurement" });
+
+        const result = await suggestTarget(admin.sub, ticket.number, { priority: "high" }, wib("2027-01-11T10:00:00"));
+
+        expect(result).toEqual({ priority: "high", hours: 8, suggested_at: null });
+    });
+
     test("AC23: Friday 10.00 with medium and low both give Monday 10.00, and high gives Friday 18.00", async () => {
         const ticket = await insertTicket(rina, category);
         const now = wib("2027-01-15T10:00:00");

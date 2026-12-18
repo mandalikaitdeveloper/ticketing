@@ -211,6 +211,7 @@ enum TicketType {
   service
   access
   project
+  procurement
 }
 
 enum TicketPriority {

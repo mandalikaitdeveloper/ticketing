@@ -260,6 +260,16 @@ describe("the viewer filter on the wire (BR9, N5, AB1, AC18 to AC24, AC46)", () 
 });
 
 describe("the filters (BR11, AC26 to AC29, AB2, AB7)", () => {
+    test("ticket AB18: Rina with the type filter procurement is 403 CALENDAR_FILTER_FORBIDDEN; S1 may use it (ticket BR41)", async () => {
+        await seedFixtures();
+
+        const refused = await get(`/entries?${window()}&type=procurement`, tokens.rina);
+
+        expect(refused.status).toBe(403);
+        expect((await bodyOf(refused)).code).toBe("CALENDAR_FILTER_FORBIDDEN");
+        expect((await get(`/entries?${window()}&type=procurement`, tokens.s1)).status).toBe(200);
+    });
+
     test("AC26 and AB2: Rina with the type filter is 403 CALENDAR_FILTER_FORBIDDEN, also when the window holds too many tickets (no ticket read first)", async () => {
         await insertAssignedTickets(people.rina, category, people.s1, 2001, at(-2), at(2), "dense-");
 

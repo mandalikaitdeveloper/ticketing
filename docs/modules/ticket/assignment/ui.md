@@ -62,6 +62,8 @@ A person without these keys sees none of these entries. The menu reads the key l
 
 ## Elements
 
+For the planned five type labels in the queue filter, the queue rows and the change type dialog, see [ticket ui.md](../ui.md#software-request-types-and-categories).
+
 ### Queue `/ticket/assignment`
 
 Floorplan: list report with two view tabs (DS-F02). Task: the IT Admin reads each new ticket and names the person who works on it, many times a day. The list has no primary action: nobody creates a ticket here. The list is paged (README A5, approved at Ready).

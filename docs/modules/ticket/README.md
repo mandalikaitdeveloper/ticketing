@@ -406,6 +406,24 @@ All seven items are answered by `ARC` in the design (2026-12-16). The answer of 
 
 ## Ready
 
+Ready: 2026-12-18, Epheyy (SA). The user asked for [software request types and categories](#software-request-types-and-categories). Epheyy decided Q1 to Q6 with the user. Next: ARC (Mikael). See the [screen requirements](ui.md#software-request-types-and-categories).
+
+### SA hand-off for software request types and categories (2026-12-18)
+
+Epheyy (SA) → Mikael (ARC) on `feature/ticket-software-types`. Inline delivery, branch only, no PR.
+
+- **Self-review SA passed.** Q1 to Q6 map to BR35 to BR44. AC67 to AC78 name a screen and a check. AB17 and AB18 cover a wrong type key and the calendar filter.
+- The [create form](ui.md#software-request-types-and-categories) lists the five labels and their examples. Each other screen shows the same labels.
+- **Next for ARC.** Add `procurement` to the shared enum and the Prisma enum. Write the category migration of BR42 and BR43.
+- Update `api.md`, `data.md`, `flow.md` and the glossary of `docs/product-context.md`. The labels `Gangguan` and `Permintaan Proyek` appear there.
+- **Check 1.** An IT Admin may already have added "ERP", "POS", "HRIS" or "DRP" by hand. A name is unique without regard to case (category BR3). The migration must not fail on such a name.
+- **Check 2.** A deployment may hold "Aplikasi" tickets that are not ERP work. BR43 shows them as "ERP". Confirm with the user before the release if real tickets exist.
+- **Check 3.** Issue #183 on `feature/ticket-target-start` makes a project need a manual finish (its BR28). Apply the same rule to `procurement` there.
+- Keep the old test fixtures with "Printer", "Jaringan" and "Perangkat kerja". They test built rules, not the new labels.
+- Copy the SA self-review to the plan ledger. Mikael holds BE. Kujangga holds FE after the contract lock.
+
+### Original ticket approval
+
 Ready: 2026-12-16, user (Mikael, SA). The user approved the summary with the six ASSUMPTION rows A1 to A6.
 
 ### SA hand-off (2026-12-16, `SA` Mikael, `feature-design` step 6 part A)
@@ -450,3 +468,102 @@ Kenapa penting: Satu tiket bisa punya banyak perubahan. Pilihan ini menentukan c
 1. Paginasi dari server, 20 baris (rekomendasi) — sama dengan daftar Tiket Saya (Q3) dan batas 20 baris dari pola object page [Q3; `.agents/skills/frontend-design/references/floorplans.md` → Object page]
 2. Infinite scroll dengan tombol "Muat lagi" — cocok untuk aliran baris sejenis, tetapi riwayat dibaca dari awal ke akhir dan jarang panjang [`https://www.nngroup.com/articles/infinite-scrolling-tips/`]
 3. Semua baris sekaligus — paling sederhana, tetapi ukuran jawaban tumbuh tanpa batas saat Pemohon mengubah tiket berulang kali [rule S22]
+
+## Software request types and categories
+
+**Status** — implemented on `feature/ticket-software-types`, 2026-12-18 ([plan](../../plans/2026-12-18-ticket-software-types.md)). Release condition: the user checks the production "Aplikasi" tickets first (SA Check 2). The rules above that name the four old labels or the S1 categories are replaced by BR35 to BR44.
+This change extends BR3, BR15 and the create form of this folder. It also changes [S1 BR17](../department/README.md#business-rules), [S5 BR3, BR8 and BR14](assignment/README.md#business-rules), and [S11 BR11](../it-calendar/README.md#business-rules).
+
+### Problem and impact
+
+- **Problem.** The IT team builds and runs the company software: ERP, POS, HRIS and DRP. The request types and the categories still describe a general IT help desk.
+- **Evidence.** The create form gives "Printer mati" as the example of Gangguan. Three of the five starting categories are about accounts, networks and devices.
+- **Who has it.** The Requester picks a category that does not name the system. The IT Admin cannot see which system gets the most tickets on the dashboard (S7 counts per category).
+- **Outcome.**
+  1. The Requester picks one of five types with names for software work, including the new type "Pengadaan".
+  2. The Requester picks the system as the category: ERP, POS, HRIS, DRP, or Lainnya.
+  3. The dashboard counts per category then show the load of each system.
+- **Non-goals.** A link between a category and a type. A settings screen for the types. An approval or a purchase flow for "Pengadaan". A rename of the stored type keys. A change of the dashboard cards.
+
+### Codebase findings
+
+Paths below refer to dev commit `5931ff9`.
+
+- `packages/shared/src/enums.ts:13` holds the four type keys. `apps/api/prisma/schema.prisma:209-214` holds the same keys as the enum `TicketType`.
+- `apps/web/src/features/ticket/ticket.labels.ts:19-22` and `apps/web/src/features/it-calendar/it-calendar.labels.ts:42-45` hold the type labels. The labels exist twice.
+- `apps/web/src/features/ticket/components/ticket-fields.tsx:13-18` holds the examples of the create form.
+- `apps/api/src/modules/application/ticket/ticket.service.ts:422` skips the target proposal for `project` only.
+- `apps/api/prisma/migrations/20261216101635_ticket_roles_department/migration.sql:72-78` creates the five starting categories.
+- The dashboard counts per status, priority and category (S7). It has no count per type, so no card changes.
+
+### Business rules
+
+| ID | Rule | Source |
+|---|---|---|
+| BR35 | Five request types exist. Key and label: `incident` "Error Sistem", `service` "Permintaan Perubahan", `access` "Permintaan Akses", `project` "Pengembangan Baru", `procurement` "Pengadaan". | Q1, Q2; extends BR3 |
+| BR36 | The four old keys stay. A stored ticket keeps its type and shows the new label. | Q1 |
+| BR37 | Every screen that shows a type uses the labels of BR35. These are the create form, the edit dialog, the list, the detail, the history, the assignment queue, the change type dialog and the calendar. | Q1 |
+| BR38 | The create form shows one example per type ([ui.md](ui.md#software-request-types-and-categories)). No example names a printer or another device repair. A "Pengadaan" example names software and hardware. | Q1, Q3 |
+| BR39 | A `procurement` ticket follows the rules of the other types. It starts as `new` and needs no approval. Any type can change to it and from it. | Q2; BR3, BR28; S5 BR14; S1 Q11 |
+| BR40 | A `procurement` ticket gets no proposed target, like `project`. The IT Admin types the target by hand. | Q4; extends S5 BR8 |
+| BR41 | Every type filter offers the five types: the ticket list (BR15), the assignment queue (S5 BR3) and the calendar (S11 BR11). The access rule of each filter stays. | Q2 |
+| BR42 | A new deployment starts with five active categories in this order: ERP, POS, HRIS, DRP, Lainnya. | Q5; replaces S1 BR17 |
+| BR43 | An existing deployment moves to the list of BR42 once. "Aplikasi" is renamed to "ERP". POS, HRIS and DRP are added. "Akun dan akses", "Jaringan" and "Perangkat kerja" become inactive and sort after Lainnya. | Q6; category BR4 to BR7 |
+| BR44 | A ticket that uses an old inactive category keeps it. A history row keeps the category name of its time. After the move, the IT Admin still manages the list in "Pengaturan → Kategori". | category BR2 to BR7 |
+
+### Acceptance criteria
+
+Rina is a Requester and A1 an IT Admin. "The release" means the release of this change.
+
+| ID | Rule | Example | Screen | Verification |
+|---|---|---|---|---|
+| AC67 | BR35, BR37 | Given Rina opens "Buat Tiket", then Jenis Permintaan shows five options in this order: Error Sistem, Permintaan Perubahan, Permintaan Akses, Pengembangan Baru, Pengadaan. | create ticket | UI test, QA black box |
+| AC68 | BR35, BR39 | Given Rina creates a ticket of type `procurement` with the category "ERP", then the answer is 201 and the status is `new`. Given the type `purchase`, then the answer is 422 on `type`. | create ticket | service test |
+| AC69 | BR36, BR37 | Given TKT-1 was created as `incident` before the release, when Rina opens TKT-1 after the release, then its type shows "Error Sistem". | ticket detail | UI test |
+| AC70 | BR38 | Given Rina opens "Buat Tiket", then no example holds the word "Printer". The example of Pengadaan reads "Lisensi software, langganan aplikasi, laptop atau server baru". | create ticket | UI test |
+| AC71 | BR40 | Given a `procurement` ticket is `new`, when A1 picks the priority "Tinggi", then no target is proposed. When A1 sends no target, then the answer is 422. | assign dialog | service test |
+| AC72 | BR39 | Given Rina's ticket is `new` with type `service`, when A1 changes the type to `procurement`, then the status stays `new`. The history shows "Permintaan Perubahan" and "Pengadaan". | change type dialog | route test |
+| AC73 | BR41 | Given Rina has one `procurement` ticket and one `incident` ticket, when she filters her list by "Pengadaan", then only the first shows. Given A1 filters the queue by "Pengadaan", then only `procurement` tickets show. | ticket list, queue | service test |
+| AC74 | BR42 | Given an empty database, when every migration runs, then the form options are ERP, POS, HRIS, DRP, Lainnya, in this order. | create ticket | migration test |
+| AC75 | BR43, BR44 | Given TKT-2 uses "Jaringan" and TKT-3 uses "Aplikasi", when the move runs, then TKT-2 still shows "Jaringan" and TKT-3 shows "ERP". The create form does not offer "Jaringan". | ticket detail, create ticket | migration test |
+| AC76 | BR43 | Given the move ran, when A1 opens "Pengaturan → Kategori", then ERP, POS, HRIS, DRP and Lainnya show as active. The three old categories show as inactive after Lainnya. | category list | route test |
+| AC77 | BR43 | Given A1 added "pos" by hand before the release, when the move runs, then it does not fail. Exactly one active category named POS, in any case, exists. | category list | migration test |
+| AC78 | BR44 | Given the move ran, when A1 reactivates "Jaringan", then the create form offers "Jaringan" again. | category list | service test |
+
+### Abuse cases
+
+| Case | Attempt | Expected result | Verification |
+|---|---|---|---|
+| AB17 | A client sends the label "Pengadaan" or an unknown key as `type`. | 422 on `type`. No ticket is created (BR35). | route test |
+| AB18 | Rina, a Requester, filters the calendar by the type `procurement`. | 403 `CALENDAR_FILTER_FORBIDDEN`, as for every type (S11 BR11, BR41). | route test |
+
+### Coverage
+
+| Area | Status | Evidence |
+|---|---|---|
+| C1 Outcome | Clear | AC67, AC74 |
+| C2 Access | Clear | No key changes. The existing type filter rules stay (BR41, AB18). |
+| C3 Scope | Clear | Non-goals above. No new screen. |
+| C4 Rules | Clear | BR35 to BR44 each have an example in AC67 to AC78. |
+| C5 Lifecycle | Clear | BR36, BR44. No ticket loses its type or its category. |
+| C6 Transitions | Clear | BR39. No new status or transition. |
+| C7 UX | Clear | [ui.md](ui.md#software-request-types-and-categories), AC67, AC70 |
+| C8 Failures | Clear | AC68, AC71, AC77, AB17, AB18 |
+| C9 Jobs | Clear | The waiting automation (S10) works the same for every type. |
+| C10 Privacy and audit | Clear | No new personal data. The category move is a migration; the IT Admin actions keep the activity log (category BR11). |
+| C11 Impact | Clear | Codebase findings above; the hand-off in Ready names the checks for ARC. |
+| C12 Terminology | Clear | Q1, Q2. "Pengadaan" means buying software, licences or hardware. The glossary of `docs/product-context.md` needs the new labels (ARC). |
+| C13 Completion | Clear | AC67 to AC78 name a check each. |
+
+### Clarifications for software request types and categories
+
+#### Session 2026-12-18
+
+| Question | User decision |
+|---|---|
+| Q1 Should the type names fit software work? | Yes. Error Sistem, Permintaan Perubahan, Permintaan Akses (kept), Pengembangan Baru. Printer repair is not IT work here. |
+| Q2 Which fifth type? | "Pengadaan", instead of the proposed "Koreksi Data". |
+| Q3 What does "Pengadaan" cover? | Software and hardware. |
+| Q4 How does a "Pengadaan" target work? | Manual, with no proposal, like "Pengembangan Baru". |
+| Q5 Which categories does a deployment start with? | ERP, POS, HRIS, DRP, Lainnya. No "Web Ticketing" and no "Server dan Database". |
+| Q6 How does an existing deployment get them? | A migration changes the starting list. "Aplikasi" becomes "ERP", and the old device and network categories become inactive. |

@@ -157,6 +157,18 @@ describe("ticket detail", () => {
         expect(screen.queryByRole("button", { name: "Batalkan Tiket" })).toBeNull();
     });
 
+    it("ticket AC69, AC72: the detail shows the type label; a reclassified row shows both labels", async () => {
+        vi.mocked(service.detail).mockResolvedValue(makeTicket({ type: "incident", allowed_actions: [] }));
+        vi.mocked(service.changes).mockResolvedValueOnce({
+            items: [{ type: "reclassified", version: 2, created_at: createdAt, actor: { name: "Dimas" },
+                before: { type: "service", category: { id: category.id, name: "ERP" } }, after: { type: "procurement", category: { id: category.id, name: "ERP" } } }],
+            total: 1, page: 1, take: 20, query: { page: 1, take: 20 },
+        });
+        setup();
+        expect(await screen.findByText("Error Sistem")).toBeTruthy();
+        expect(await screen.findByText(/Permintaan Perubahan → Pengadaan/)).toBeTruthy();
+    });
+
     it("has one h1 that holds the ticket number and the title (DS-F06, ticket ui.md)", async () => {
         vi.mocked(service.detail).mockResolvedValue(makeTicket({ number: 1087, title: "VPN gudang" }));
         setup();
