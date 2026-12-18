@@ -20,7 +20,7 @@ API rows ran against the running app at `b974ecf` code. Other rows cite the auto
 | BB1 | AC93 | main | Sari assigns TKT-1: PIC Budi, helpers Andi and Citra | 200; detail lists both helpers | 200; helpers Andi Wijaya, Citra Lestari | PASS | `bb-api.txt` "AC93"; screenshot `detail-1280.png` |
 | BB2 | AC94 | negative | Helper Eko (no IT Staff key); helper = PIC; Andi twice (one uppercase) | 422 on `helper_ids`, nothing saved | 422 `VALIDATION_ERROR` for each | PASS | `bb-api.txt` "AC94" (3 rows); `ticket.route.test.ts` |
 | BB3 | AC95 | permission | Andi (helper) reads TKT-1; Andi calls start; Budi calls start | Helper: `reply` only, no work action, no `remove`; start 404; PIC start 200 | `allowed_actions` = `["reply"]`; 404 `TICKET_NOT_FOUND`; Budi 200 `in_progress` | PASS | `bb-api.txt` "AC95", "AB22" |
-| BB4 | AC96 | main | Andi reads detail and history, opens an attachment link, and posts a text reply (multipart) | each allowed; the reply saves as an IT reply | 201 reply; link 201 in tests | PASS | `bb-api.txt` "AC96/AC97"; `attachment.link.route.test.ts` "AC96 …"; `ticket.route.test.ts` "AC95, AC96, AB23 …". A helper reply with a file is not tested (Q5) |
+| BB4 | AC96 | main | Andi reads detail and history, opens an attachment link, and posts a text reply (multipart) | each allowed; the reply saves as an IT reply | 201 reply; link 201 in tests | PASS | `bb-api.txt` "AC96/AC97"; `reply.route.test.ts:112` "AC96: a helper posts a reply with a file (201 …)"; `reply.post.service.test.ts:664` "AC96: a helper posts a reply with a file …"; `attachment.link.route.test.ts:49` "AC96: a helper gets 201 with the link …". The live run sent a text reply only: the scratch server had no object storage |
 | BB5 | AC97 | main | First IT reply comes from Andi | `first_responded_at` set | set (`2026-12-18T17:08:28.080Z`) | PASS | `bb-api.txt`; `reply.post.service.test.ts` |
 | BB6 | AC98 | main / negative | Ubah Penugasan on `in_progress` TKT-1 with helpers `[Andi]`; on a `resolved` ticket | Citra removed; 409 on resolved | helpers `[Andi]`; 409 in tests | PASS | `bb-api.txt` "AC98"; `ticket.reprioritize.service.test.ts` |
 | BB7 | AC99 | main / negative | TKT-2 PIC Budi, helper Andi; reassign to Andi with `helper_ids: [Andi]`; then without a list | 422; then Andi PIC, Budi gone, no helpers | 422; then PIC Andi, helpers `[]` | PASS | `bb-api.txt` "AC99" (2 rows) |
@@ -41,7 +41,7 @@ API rows ran against the running app at `b974ecf` code. Other rows cite the auto
 
 | ID | BR / AC | Code location | Path or branch | Test that proves it | Result | Note |
 |---|---|---|---|---|---|---|
-| WB1 | BR36 | `packages/shared/src/ticket/ticket.schema.ts` (`helper_ids`); `ticket.service.ts` helper resolution | max 100, lowercase unique, IT Staff key, not the PIC | `ticket.schema.test.ts`; `ticket.assign.service.test.ts` "AC94 …" | PASS | |
+| WB1 | BR36 | `packages/shared/src/ticket/ticket.schema.ts:78–86` (`helper_ids`); `ticket.service.ts` helper resolution under the lock | max 100, lowercase unique, IT Staff key, not the PIC | `ticket.schema.test.ts` (helper_ids cases); `ticket.assign.service.test.ts` "AC94 …"; `ticket.route.test.ts` "AC94 …" | PASS | |
 | WB2 | BR37 | `apps/api/src/modules/application/ticket/ticket.utils.ts:78` and the PIC rows; `work.service.ts` PIC scope | work and close grants keep `assigned` | `ticket.utils.test.ts` "AC95 …"; `work.close.service.test.ts` "AB22 …" | PASS | |
 | WB3 | BR38 | `packages/shared/src/rbac/scope.ts:15–41` (`team`); `reply/reply.service.ts` | read and reply use `team`; `remove` stays Requester-only | `scope.test.ts`; `reply.delete.service.test.ts` (helper cannot delete) | PASS | |
 | WB4 | BR39 | `reply/reply.service.ts` (`first_responded_at` on any IT sender) | helper is an IT sender | `reply.post.service.test.ts` "AC97 …" | PASS | |
@@ -51,11 +51,13 @@ API rows ran against the running app at `b974ecf` code. Other rows cite the auto
 | WB8 | BR43 | `notification/notification.service.ts:114` `notifyHelperChanges` | actor and new PIC excluded; dedupe keys | `ticket.reprioritize.service.test.ts` "BR43 …"; `notification.assignment.service.test.ts` | PASS | |
 | WB9 | BR44 | `ticket.service.ts:162` `viewerRelationOf`; detail mapper `helpers` | every reader sees helpers | `ticket.read.service.test.ts` "AC102 …"; `ticket-detail.test.tsx` | PASS | |
 | WB10 | BR45 | `it-calendar/it-calendar.service.ts:113`, `:157` | filter PIC or helper; batched helper read | `it-calendar.service.test.ts` "AC103 …"; `calendar-grid.test.tsx` | PASS | |
-| WB11 | BR46 | `department/person/person.service.ts:57`; `dashboard/dashboard.service.ts:64–74` | open count PIC + helper pairs; late count PIC-only | `person.service.test.ts`; `dashboard.workload.service.test.ts` "AC104 …" | PASS | A16, A18 |
-| WB12 | BR47 | `ticket.service.ts` history `helpers` before and after; `helpersOfTickets` (`:305`) for names | sorted, set comparison, current names | `ticket.reprioritize.service.test.ts` "AC105 …"; `ticket.read.service.test.ts` "AC105 …" | PASS | |
+| WB11 | BR46 | `department/person/person.service.ts:57`; `dashboard/dashboard.service.ts:75–90` (`readWorkload`) | open count PIC + helper pairs; late count PIC-only | `person.service.test.ts` "AC104 …"; `dashboard.workload.service.test.ts` "AC104 …"; `dashboard.late.service.test.ts:27` "AC104: a late ticket with helpers counts once, and its row names the PIC, never a helper" | PASS | |
+| WB12 | BR47 | `ticket.service.ts` history `helpers` before and after; `personIdsOf` and `withCurrentNames` (`:562–585`) for current names | sorted, set comparison, current names | `ticket.reprioritize.service.test.ts` "AC105 …"; `ticket.read.service.test.ts` "AC105 …" | PASS | |
 | WB13 | D13 | migrations `20261218150844_ticket_helpers`, `20261218160000_ticket_helpers_live_row` | two deferred triggers; live-row guard | `ticket-helpers.migration.test.ts` | PASS | |
 | WB14 | A15 | reject path (no helper write) | reject keeps helpers | `ticket.reject.service.test.ts` | PASS | |
-| WB15 | A17 | migration adds no rows | old tickets have no helpers | migration test (no backfill) | PASS | |
+| WB15 | A17 | `apps/api/prisma/migrations/20261218150844_ticket_helpers/migration.sql` (DDL and triggers only, no INSERT) | old tickets have no helpers | `ticket.assign.service.test.ts:429` "AC93: an absent helper_ids and an empty list store no row …"; `it-calendar.service.test.ts` "AC103 …" (`helpers: []`) | PASS | |
+| WB15a | A16 | `ticket.service.ts` helper resolution (key checked on added ids only); `dashboard.service.ts:75–90` | a former IT Staff helper stays | `dashboard.workload.service.test.ts:57` "A16: a former IT Staff who is a helper …"; `ticket.reprioritize.service.test.ts:147` "A16: a helper who lost the IT Staff key stays …" | PASS | |
+| WB15b | A18 | `work/work.service.ts:81` (`to_close` PIC-only); `dashboard.service.ts:75–90` (late PIC-only) | Perlu Ditutup and late count stay with the PIC | `work.list.service.test.ts:66` "AC100: the history tab lists a closed ticket of a helper, and Perlu Ditutup never lists …"; `dashboard.late.service.test.ts:27` | PASS | |
 | WB16 | activity log | `ticket.controller.ts:19` `changedParts` | names priority, schedule, helpers | `ticket.route.test.ts` (three texts) | PASS | |
 
 ## Security review
@@ -76,7 +78,6 @@ CODE review (another model family): `agy:gemini-4-neon-high`. Tracks: be r2 APPR
 | Q1 | low | BB11 | The calendar month cell cuts the bar text, so "· Budi +1" is not visible at 1280 px; the summary shows the PIC and the helpers | FE | open (low): the user decides at the end stop |
 | Q2 | low | CODE fe r1 F6 | The badge remove control stays a `span role="button"` inside the trigger button | FE | open (low): follow-up |
 | Q3 | low | CODE be r1 F4, be r2 F1 | No SQL-count proof for the history read; the `withPic` migration case uses a non-PIC helper | BE | open (low) |
-| Q5 | low | BB4 | No test posts a helper reply with a file. The file path is the shared IT reply path (relation `team` grants `reply`), and the local run had no object storage | BE | open (low): add one route case in a follow-up |
 | Q4 | low | CODE branch r1 F2 | `apps/api/docs/DATABASE.md` misses `ticket_helpers` and the earlier `planned_start_at` and `procurement` | ARC | open (low): separate docs branch |
 
 Scope note: the Postman collection has no ticket requests (a gap since S2).
