@@ -16,10 +16,13 @@ export function LogoutMenuItem() {
     <>
       <DropdownMenuItem
         onSelect={(event) => {
-          // Keep the menu open so the busy label stays visible until the page navigates.
-          event.preventDefault();
-          if (hasUnsavedText) setConfirmOpen(true);
-          else logout.mutate();
+          if (hasUnsavedText) {
+            // The confirmation dialog is mounted inside the menu.
+            event.preventDefault();
+            setConfirmOpen(true);
+          } else {
+            logout.mutate();
+          }
         }}
         disabled={busy}
       >

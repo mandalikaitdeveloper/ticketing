@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { currentUserAtom } from "@/features/auth/auth.store";
+import { currentUserAtom, endingSessionAtom } from "@/features/auth/auth.store";
 import { PERMISSIONS } from "@/shared/permissions";
 import { makeSession } from "@/test/auth/session.fixture";
 
@@ -33,10 +33,25 @@ function renderShell(session: ReturnType<typeof makeSession>) {
       <Shell />
     </Provider>,
   );
+  return store;
 }
 
 // ui.md → Akses Ditolak page (BR12, AC17).
 describe("(application) shell gate", () => {
+  it("hides the shell during logout and restores the same content on failure", () => {
+    const store = renderShell(makeSession({ permissions: [PERMISSIONS.ticketing.holidayRead] }));
+    const outlet = screen.getByTestId("outlet");
+
+    act(() => store.set(endingSessionAtom, true));
+    expect(screen.getByRole("status").textContent).toContain("Kembali ke halaman masuk");
+    expect(screen.queryByRole("navigation")).toBeNull();
+
+    act(() => store.set(endingSessionAtom, false));
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(screen.getByRole("navigation", { name: "Sidebar" })).toBeTruthy();
+    expect(screen.getByTestId("outlet")).toBe(outlet);
+  });
+
   it("shows Akses Ditolak, without the sidebar, for a session with no Ticketing key", () => {
     renderShell(makeSession({ permissions: [] }));
     expect(screen.getByRole("heading", { name: "Akses Ditolak" })).toBeTruthy();

@@ -50,20 +50,14 @@ describe("SsoErrorPage", () => {
 });
 
 describe("SignedOutPage", () => {
-  it("shows the signed-out message", () => {
+  it("shows a spinner and replaces the callback with SSO login without a click (AC25)", () => {
+    const replace = vi.fn();
+    vi.stubGlobal("location", { replace });
     render(<SignedOutPage />);
 
-    expect(screen.getByRole("heading", { level: 1, name: "Anda sudah keluar" })).toBeTruthy();
-    expect(screen.getByText("Sesi Ticketing dan ERP Anda sudah berakhir.")).toBeTruthy();
-  });
-
-  it("sends the browser to the SSO login when the user clicks 'Masuk lagi' (AC25)", () => {
-    const assign = vi.fn();
-    vi.stubGlobal("location", { assign });
-    render(<SignedOutPage />);
-
-    fireEvent.click(screen.getByRole("button", { name: "Masuk lagi" }));
-
-    expect(assign.mock.calls).toEqual([[SSO_LOGIN]]);
+    expect(screen.getByRole("status").textContent).toContain("Kembali ke halaman masuk");
+    expect(screen.queryByRole("button")).toBeNull();
+    expect(screen.queryByText("Anda sudah keluar")).toBeNull();
+    expect(replace.mock.calls).toEqual([[SSO_LOGIN]]);
   });
 });

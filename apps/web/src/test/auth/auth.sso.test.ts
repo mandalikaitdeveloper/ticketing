@@ -53,6 +53,7 @@ describe("goToEndSession", () => {
 
   function stubBrowser() {
     const assign = vi.fn();
+    const replace = vi.fn();
     const submit = vi.fn();
     const inputs: { type: string; name: string; value: string }[] = [];
     const form = {
@@ -63,12 +64,12 @@ describe("goToEndSession", () => {
       submit,
     };
     const append = vi.fn();
-    vi.stubGlobal("window", { location: { assign } });
+    vi.stubGlobal("window", { location: { assign, replace, origin: "https://ticketing.example" } });
     vi.stubGlobal("document", {
       createElement: (tag: string) => (tag === "form" ? form : { type: "", name: "", value: "" }),
       body: { appendChild: append },
     });
-    return { assign, submit, inputs, form, append };
+    return { assign, replace, submit, inputs, form, append };
   }
 
   it("posts a hidden form to the end-session URL without a query string (F1)", () => {
@@ -96,14 +97,15 @@ describe("goToEndSession", () => {
     expect(assign.mock.calls.flat().join("|")).not.toContain("id_token_hint");
   });
 
-  it.each(["javascript:alert(1)", "data:text/html,x", "not a url"])(
-    "does not post %s and shows the signed-out page instead",
+  it.each(["javascript:alert(1)", "data:text/html,x", "not a url", `https://ticketing.example${SIGNED_OUT}`])(
+    "shows the provider error without posting or restarting login for %s",
     (url) => {
-      const { assign, submit } = stubBrowser();
+      const { assign, replace, submit } = stubBrowser();
 
       goToEndSession(url);
 
-      expect(assign.mock.calls).toEqual([[SIGNED_OUT]]);
+      expect(replace.mock.calls).toEqual([[ERROR_PAGE]]);
+      expect(assign).not.toHaveBeenCalled();
       expect(submit).not.toHaveBeenCalled();
     },
   );
