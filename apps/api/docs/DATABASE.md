@@ -139,7 +139,7 @@ erDiagram
         enum status
         enum priority "assignment"
         datetime target_at "assignment"
-        datetime planned_start_at "needs assignee, before target_at"
+        datetime planned_start_at "needs assignee; before target_at while new"
         datetime waiting_since "S6, waiting_requester only"
         datetime resolved_at "S6"
         datetime close_allowed_at "S6"
@@ -222,7 +222,7 @@ erDiagram
 | `PersonPermission` (`person_permissions`) | The Ticketing registry keys that a person held at the last login. A snapshot: the login deletes the rows it no longer lists. PK `(person_id, permission_key)`. Hard delete, cascade with the person. CHECK `person_permissions_key_prefix` (`permission_key LIKE 'ticketing:%'`) | `me`, `auth` |
 | `Category` (`categories`) | Ticket categories. Seed rows (migration `20261218101400_category_software_list`): ERP, POS, HRIS, DRP, Lainnya, in this order. Old rows become inactive. `sort_order` defaults to 1. CHECKs `categories_name_not_blank`, `categories_sort_order_range` (1 to 999). Unique index `categories_name_lower_key` on `lower(name)`. The IT Admin adds, renames, orders, and deactivates categories | `category`, `ticket` |
 | `Ticket` (`tickets`) | One ticket of a Requester with its status, version, and idempotency record. See the column list below | `ticket`, `ticket/work`, `ticket/summary`, `ticket/dashboard` |
-| `TicketHelper` (`ticket_helpers`) | One helper IT staff member of a ticket, next to the PIC. PK `(ticket_number, person_id)`. Hard delete. Two deferred constraint triggers: `ticket_helpers_need_pic` and `tickets_pic_not_helper`. Migration `20261218160000_ticket_helpers_live_row` makes the first trigger skip a helper row that the same transaction deleted: only a live row must obey the PIC rule | `ticket` (assign and reassign) |
+| `TicketHelper` (`ticket_helpers`) | One helper IT staff member of a ticket, next to the PIC. PK `(ticket_number, person_id)`. Hard delete. Two deferred constraint triggers: `ticket_helpers_need_pic` and `tickets_pic_not_helper`. Migration `20261218160000_ticket_helpers_live_row` makes the first trigger skip a helper row that the same transaction deleted: only a live row must obey the PIC rule | `ticket` (assign, reassign, change priority) |
 | `TicketChange` (`ticket_changes`) | Append-only history of a ticket. `actor_id` is null for the system. CHECKs `ticket_changes_version_positive`, `ticket_changes_system_actor` (null actor only for the type `priority_dropped`). Unique `(ticket_number, version)` | `ticket` |
 | `TicketReply` (`ticket_replies`) | One entry of the ticket thread. The text is erased on delete and the row stays as a mark. `kind` defaults to `reply`. CHECKs `ticket_replies_version_min`, `ticket_replies_body_not_blank`, `ticket_replies_body_deleted_pair`, `ticket_replies_request_hash_format`, `ticket_replies_kind_sender`, `ticket_replies_delete_scope` | `ticket/reply`, `ticket/work` |
 | `TicketAttachment` (`ticket_attachments`) | One file of a ticket: the storage key, the detected kind, the cleaned name, the size, and the `uploader_id`. CHECKs `ticket_attachments_position_range`, `ticket_attachments_size_range`, `ticket_attachments_name_deleted_pair`, `ticket_attachments_name_not_blank`. Partial unique index `ticket_attachments_create_position_key` for files without a reply | `ticket/reply` |
