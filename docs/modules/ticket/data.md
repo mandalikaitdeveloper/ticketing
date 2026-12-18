@@ -136,7 +136,7 @@ One migration `20261218120000_ticket_software_types`, created with `--create-onl
 | `TicketType` | `TICKET_TYPE` | `incident`, `service`, `access`, `project`, `procurement` | planned |
 
 - `ALTER TYPE "TicketType" ADD VALUE IF NOT EXISTS 'procurement';` is additive. No stored row changes (BR36).
-- `prisma migrate deploy` sends the file as one script, so PostgreSQL runs it in one implicit transaction. PostgreSQL 12 and later accept `ADD VALUE` there, but the new value is usable only after the commit (H06). No statement of the migration uses it. The migration test casts `'procurement'::"TicketType"` and inserts a `procurement` ticket after the deploy.
+- The design does not rely on how `prisma migrate deploy` groups the statements in transactions. PostgreSQL 12 and later accept `ADD VALUE` inside a transaction block, and the new value is usable only after the commit (H06). No statement of this migration uses the new value, so the file is safe with or without a transaction. T1 runs the deploy on the local PostgreSQL 18 and records the result. The migration test casts `'procurement'::"TicketType"` and inserts a `procurement` ticket after the deploy.
 - `procurement` goes last in `TICKET_TYPE`. The order of the array is the order of the radio group and of every type select (AC67).
 - `check-parity --strict` compares the two lists (D06).
 
