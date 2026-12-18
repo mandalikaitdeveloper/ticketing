@@ -209,7 +209,7 @@ describe("listEntries: the viewer filter (BR9, BR10)", () => {
         for (const [sub, role] of [[dani.sub, KEYS.requester], [rina.sub, KEYS.requester], [s1.sub, KEYS.it_staff], [a1.sub, KEYS.it_admin]] as const) {
             const result = await listEntries(sub, role, query(), NOW);
             for (const entry of result.entries) {
-                expect(Object.keys(entry).sort()).toEqual(["assignee", "can_open", "department", "detail", "end_date", "label", "start_date", "title"]);
+                expect(Object.keys(entry).sort()).toEqual(["assignee", "can_open", "department", "detail", "end_date", "helpers", "label", "start_date", "title"]);
             }
             expect(result.entries.find((entry) => entry.title === "TKT-4")).toBeDefined();
         }
@@ -446,7 +446,7 @@ describe("listEntries: the planned start", () => {
         expect(ResponseCalendarEntriesSchema.safeParse(result).success).toBe(true);
         expect(result.entries).toHaveLength(1);
         expect(result.entries[0]).toMatchObject({ title: "PLANNED", can_open: false, detail: null });
-        expect(Object.keys(result.entries[0]!).sort()).toEqual(["assignee", "can_open", "department", "detail", "end_date", "label", "start_date", "title"]);
+        expect(Object.keys(result.entries[0]!).sort()).toEqual(["assignee", "can_open", "department", "detail", "end_date", "helpers", "label", "start_date", "title"]);
         expect(JSON.stringify(result)).not.toContain("planned_start_at");
     });
 

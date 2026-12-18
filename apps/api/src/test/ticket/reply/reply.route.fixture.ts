@@ -54,5 +54,6 @@ export async function clearTickets(prefix: string): Promise<void> {
     await prisma.ticketReply.deleteMany({ where: ofPrefix });
     await prisma.ticketChange.deleteMany({ where: ofPrefix });
     await prisma.notification.deleteMany({ where: { ticket: { requester: { sub: { startsWith: prefix } } } } });
+    await prisma.ticketHelper.deleteMany({ where: ofPrefix });
     await prisma.ticket.deleteMany({ where: { requester: { sub: { startsWith: prefix } } } });
 }

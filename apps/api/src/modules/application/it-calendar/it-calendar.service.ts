@@ -47,7 +47,7 @@ const filterForbidden = () => new ForbiddenError("Penyaring ini tidak tersedia u
 /** True when the keys give a read scope on assigned or all tickets: the staff view of the calendar (README BR14). */
 const readsWork = (keys: readonly string[]): boolean => {
     const read = ticketScope(keys).read;
-    return read.all || read.assigned;
+    return read.all || read.team;
 };
 
 /**
@@ -140,13 +140,14 @@ export function candidateQuery(input: CandidateInput): Prisma.Sql {
 }
 
 function toEntry(row: CandidateRow, bar: NonNullable<ReturnType<typeof calendarBar>>, keys: readonly string[], viewerId: string): ResponseCalendarEntryDTO {
-    const ticket = { requester_id: row.requester_id, assignee_id: row.assignee_id };
+    const ticket = { requester_id: row.requester_id, assignee_id: row.assignee_id, helper_ids: [] };
     // The Requester of the ticket and a viewer with `ticket:read-assigned` or `ticket:read-all` get the extended fields. Every other viewer gets null (BR9, ADR 0019 decision 2).
     const extended = readsWork(keys) || row.requester_id === viewerId;
     return {
         title: row.title,
         department: row.department_slug === null ? null : { slug: row.department_slug, display_name: row.department_display_name },
         assignee: { id: row.assignee_id, name: row.assignee_name },
+        helpers: [],
         label: bar.label,
         start_date: bar.start_date,
         end_date: bar.end_date,

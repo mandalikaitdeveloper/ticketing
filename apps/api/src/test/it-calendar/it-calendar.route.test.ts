@@ -194,7 +194,7 @@ describe("the viewer filter on the wire (BR9, N5, AB1, AC18 to AC24, AC46)", () 
         const raw = await res.text();
 
         const entry = byTitle(JSON.parse(raw).data.entries as Entry[], "Printer gudang");
-        expect(Object.keys(entry).sort()).toEqual(["assignee", "can_open", "department", "detail", "end_date", "label", "start_date", "title"]);
+        expect(Object.keys(entry).sort()).toEqual(["assignee", "can_open", "department", "detail", "end_date", "helpers", "label", "start_date", "title"]);
         expect(entry.detail).toBeNull();
         expect(entry.can_open).toBe(false);
         expect(entry.department).toEqual({ slug: `${PREFIX}gudang`, display_name: "Gudang" });

@@ -73,7 +73,7 @@ export async function listWorklist(
     session: WorkSession,
     now: Date = businessNow(),
 ): Promise<ResponseTicketWorklistDTO> {
-    if (!ticketScope(session.keys).read.assigned) throw noWorklistKey();
+    if (!ticketScope(session.keys).read.team) throw noWorklistKey();
     const person = await requirePerson(sub);
     const where: Prisma.TicketWhereInput = {
         assignee_id: person.id,
@@ -96,6 +96,7 @@ export async function listWorklist(
             priority: row.priority,
             target_at: row.target_at,
             target_mark: targetMark({ status: row.status, assigned: true, target_at: row.target_at, resolved_at: row.resolved_at }, now),
+            role: "pic" as const,
             requester: row.requester,
             department: row.department,
             version: row.version,
@@ -170,7 +171,7 @@ function answerOf(
     session: WorkSession,
     now: Date,
 ): ResponseTicketDTO {
-    return toTicketDetail(updated, viewerGrants(updated, session, personId), now);
+    return toTicketDetail(updated, viewerGrants(updated, session, personId), personId, now);
 }
 
 const stateOf = (row: { status: TicketStatusDTO; assignee_id: string | null }) => ({ status: row.status, assigned: row.assignee_id !== null });

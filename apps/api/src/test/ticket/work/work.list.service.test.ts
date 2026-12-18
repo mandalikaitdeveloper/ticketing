@@ -77,7 +77,7 @@ describe("listWorklist: the tabs (AC1, AC2)", () => {
         expect(ResponseTicketWorklistSchema.safeParse(result).success).toBe(true);
         expect(Object.keys(result.items[0]!).sort()).toEqual([
             "allowed_actions", "close_allowed_at", "close_open", "created_at", "department", "no_response_close_at", "no_response_close_open",
-            "number", "priority", "requester", "status", "target_at", "target_mark", "title", "updated_at", "version",
+            "number", "priority", "requester", "role", "status", "target_at", "target_mark", "title", "updated_at", "version",
         ]);
         expect(result.items[0]).toMatchObject({
             requester: { name: "Rina" }, department: { slug: `${PREFIX}gudang` }, version: 4, priority: "high",

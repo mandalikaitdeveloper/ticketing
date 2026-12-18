@@ -247,7 +247,7 @@ export async function postReply(
     const person = await requirePerson(sub);
     // A session without any reply key gets 403 before any row is read: a missing key is not a missing row (README BR3).
     const replyScope = ticketScope(session.keys).reply;
-    if (!replyScope.all && !replyScope.own && !replyScope.assigned) throw new ForbiddenError("Tidak dapat membalas tiket ini");
+    if (!replyScope.all && !replyScope.own && !replyScope.team) throw new ForbiddenError("Tidak dapat membalas tiket ini");
     assertFileCount(files);
     const text = body.body.trim();
     const version = Number(body.version);

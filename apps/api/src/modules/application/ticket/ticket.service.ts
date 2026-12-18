@@ -106,9 +106,10 @@ function solutionOf(row: TicketDetailRow): ResponseTicketDTO["solution"] {
 
 /**
  * The detail answer of one ticket, mapped field by field from the row (H04). `grants` filters `allowed_actions`: the granted keys of
- * the caller on this ticket (`viewerGrants`). `now` is read once by the caller (BR23).
+ * the caller on this ticket (`viewerGrants`). `viewerId` is the person of the session: it decides `viewer_relation`.
+ * `now` is read once by the caller (BR23).
  */
-export function toTicketDetail(row: TicketDetailRow, grants: ReadonlySet<string>, now: Date = businessNow()): ResponseTicketDTO {
+export function toTicketDetail(row: TicketDetailRow, grants: ReadonlySet<string>, viewerId: string, now: Date = businessNow()): ResponseTicketDTO {
     const state = { status: row.status, assigned: row.assignee !== null };
     const actions = allowedActions(state, grants);
     return {
@@ -121,6 +122,8 @@ export function toTicketDetail(row: TicketDetailRow, grants: ReadonlySet<string>
         department: row.department,
         requester: row.requester,
         assignee: row.assignee,
+        helpers: [],
+        viewer_relation: viewerRelationOf(row, viewerId),
         reject_reason: rejectReason(row),
         priority: row.priority,
         target_at: row.target_at,
@@ -146,9 +149,15 @@ export function toTicketDetail(row: TicketDetailRow, grants: ReadonlySet<string>
     };
 }
 
+/** How the viewer relates to the ticket: the Requester, the PIC, or none. A helper is read in T9 (ADR 0025 decision 4). */
+function viewerRelationOf(row: TicketDetailRow, viewerId: string): ResponseTicketDTO["viewer_relation"] {
+    if (row.requester.id === viewerId) return "requester";
+    return row.assignee?.id === viewerId ? "pic" : "none";
+}
+
 /** The detail answer for the session person: `toTicketDetail` with the grants of the person on this ticket. */
 export const detailOf = (row: TicketDetailRow, session: SessionActor, personId: string, now?: Date): ResponseTicketDTO =>
-    toTicketDetail(row, viewerGrants(row, session, personId), now);
+    toTicketDetail(row, viewerGrants(row, session, personId), personId, now);
 
 /** The granted keys of the session person on the ticket of a detail row. The source of `allowed_actions` (BR11). */
 export const viewerGrants = (row: TicketDetailRow, session: SessionActor, personId: string): ReadonlySet<string> =>
@@ -178,7 +187,7 @@ async function findReplay(requesterId: string, key: string, hash: string, sessio
     if (decision === "conflict") {
         throw new ConflictError("Kunci idempotensi sudah dipakai untuk permintaan lain", "IDEMPOTENCY_CONFLICT");
     }
-    return { ...toTicketDetail(found, viewerGrants(found, session, requesterId)), replayed: true };
+    return { ...toTicketDetail(found, viewerGrants(found, session, requesterId), requesterId), replayed: true };
 }
 
 export const ticketNotFound = () => new NotFoundError("Tiket tidak ditemukan", "TICKET_NOT_FOUND");
@@ -330,6 +339,7 @@ export async function listAssignmentQueue(
         no_response_close_at: row.no_response_close_at,
         ...closeOpenFlags(row, now),
         assignee: row.assignee,
+        helpers: [],
         requester: row.requester,
         department: row.department,
         version: row.version,
@@ -354,7 +364,8 @@ export type ScopeFamily = "read" | "reply" | "close";
 export function scopeWhere(session: SessionActor, family: ScopeFamily, personId: string): Prisma.TicketWhereInput {
     const scope = ticketScope(session.keys)[family];
     if (scope.all) return {};
-    return { OR: [...(scope.own ? [{ requester_id: personId }] : []), ...(scope.assigned ? [{ assignee_id: personId }] : [])] };
+    // `team` is the PIC or a helper (ADR 0025). Until the helper rows are read (T9), it matches the PIC only.
+    return { OR: [...(scope.own ? [{ requester_id: personId }] : []), ...(scope.assigned || scope.team ? [{ assignee_id: personId }] : [])] };
 }
 
 /** The same scope as a tagged SQL fragment for a locked read. It starts with `AND`, so it follows a `WHERE number = ...` condition. */
@@ -363,7 +374,7 @@ export function scopeSql(session: SessionActor, family: ScopeFamily, personId: s
     if (scope.all) return Prisma.empty;
     const parts = [
         ...(scope.own ? [Prisma.sql`requester_id = ${personId}`] : []),
-        ...(scope.assigned ? [Prisma.sql`assignee_id = ${personId}`] : []),
+        ...(scope.assigned || scope.team ? [Prisma.sql`assignee_id = ${personId}`] : []),
     ];
     return parts.length === 0 ? Prisma.sql`AND FALSE` : Prisma.sql`AND (${Prisma.join(parts, " OR ")})`;
 }
@@ -372,7 +383,7 @@ export function scopeSql(session: SessionActor, family: ScopeFamily, personId: s
 export const readerScope = (session: SessionActor, personId: string): Prisma.TicketWhereInput => scopeWhere(session, "read", personId);
 
 /** One ticket row against the read scope of the session. A missing number and a ticket out of scope give the same 404. */
-const canRead = (session: SessionActor, personId: string, ticket: { requester_id: string; assignee_id: string | null }): boolean =>
+const canRead = (session: SessionActor, personId: string, ticket: { requester_id: string; assignee_id: string | null; helper_ids: readonly string[] }): boolean =>
     scopeCovers(ticketScope(session.keys).read, personId, ticket);
 
 /**
@@ -389,10 +400,10 @@ export async function getTicket(
     assertTicketNumber(number);
     const row = await prisma.ticket.findUnique({ where: { number }, select: DETAIL_SELECT });
     // One scope function decides (rbac flow.md → Data scope): a missing number and a ticket out of scope give the same 404.
-    if (!row || !canRead(session, person.id, { requester_id: row.requester.id, assignee_id: row.assignee?.id ?? null })) {
+    if (!row || !canRead(session, person.id, { requester_id: row.requester.id, assignee_id: row.assignee?.id ?? null, helper_ids: [] })) {
         throw ticketNotFound();
     }
-    return toTicketDetail(row, viewerGrants(row, session, person.id), context.now);
+    return toTicketDetail(row, viewerGrants(row, session, person.id), person.id, context.now);
 }
 
 /**
@@ -489,7 +500,7 @@ export async function listTicketChanges(
     const person = await requirePerson(sub);
     assertTicketNumber(number);
     const own = await prisma.ticket.findUnique({ where: { number }, select: { requester_id: true, assignee_id: true } });
-    if (!own || !canRead(session, person.id, own)) throw ticketNotFound();
+    if (!own || !canRead(session, person.id, { ...own, helper_ids: [] })) throw ticketNotFound();
     const { skip, take } = GetPagination(query.page, query.take);
     const [rows, total] = await Promise.all([
         prisma.ticketChange.findMany({

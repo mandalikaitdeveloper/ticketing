@@ -327,6 +327,8 @@ export async function cleanupTickets(prefix: string): Promise<void> {
     await prisma.ticketChange.deleteMany({ where: { OR: [{ actor_id: { in: ids } }, { ticket: { requester_id: { in: ids } } }] } });
     // S9: notifications restrict the ticket and the person (L144).
     await prisma.notification.deleteMany({ where: { OR: [{ recipient_id: { in: ids } }, { staff_id: { in: ids } }, { ticket: tickets }] } });
+    // ADR 0025: helper rows restrict the ticket and the person, so they go before both.
+    await prisma.ticketHelper.deleteMany({ where: { OR: [{ person_id: { in: ids } }, { ticket: tickets }] } });
     await prisma.ticket.deleteMany({ where: { requester_id: { in: ids } } });
     await prisma.loggingActivity.deleteMany({ where: { email: { startsWith: prefix } } });
     await prisma.person.deleteMany({ where: { id: { in: ids } } });

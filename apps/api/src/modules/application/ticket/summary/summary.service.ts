@@ -41,7 +41,7 @@ export async function getTicketCounters(sub: string, session: SessionActor, now:
         const filter = Prisma.sql`requester_id = ${person.id} AND status IN (${statusList(REQUESTER_ATTENTION_STATUSES)})`;
         rules.push({ key: "my_tickets", filter, column: Prisma.sql`count(*) FILTER (WHERE ${filter}) AS my_tickets` });
     }
-    if (read.assigned) {
+    if (read.team) {
         const filter = Prisma.sql`assignee_id = ${person.id} AND (status IN (${statusList(WORKER_ACTIVE_STATUSES)})
             OR (status = 'resolved'::"TicketStatus" AND close_allowed_at <= ${now}))`;
         rules.push({ key: "worklist", filter, column: Prisma.sql`count(*) FILTER (WHERE ${filter}) AS worklist` });
