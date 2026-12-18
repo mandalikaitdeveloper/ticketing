@@ -125,7 +125,7 @@ The bell routes need the key `notification:read` (rbac, 2026-12-17; status: impl
 | Holder of `ticket:assign` | Same, and receives the "every IT Admin" events (BR4) | `notification:read`, `ticket:assign` | own notifications | implemented (rbac) |
 | `is_system` account without a key row | Opens the bell. Gets no IT Admin notification (Q3), so the panel is empty | none (bypass of non-actor keys) | own notifications | implemented (rbac) |
 | Person without `notification:read` and without `is_system` | Nothing. 403 on every bell route | none | none | implemented (rbac) |
-| Scheduled job (system) | Writes target and retention work. It is never a recipient | none | all tickets | planned |
+| Scheduled job (system) | Writes target and retention work. It is never a recipient | none | all tickets | implemented |
 
 ## Scope
 
@@ -250,14 +250,14 @@ Scoped data (own notifications) and a background job are in scope.
 
 | ID | Case | Attack | Expected result | Rule | Test | Status |
 |---|---|---|---|---|---|---|
-| AB1 | Cross-person read | A person marks or lists a notification of another person by id | 404. No change to the other item | BR18 | route test | planned |
-| AB2 | Missing key | Oki (no key) calls a bell route | 403 | BR10 | route test | planned |
-| AB3 | Stored script | HTML or script in a ticket title shows in the panel | Shown as text | BR19 | UI test + QA black box | planned |
-| AB4 | Tampered body | The seen request carries a person id, a time, or a list of ids. The read request carries a body | 422 for an unknown field of the seen request. The read request has no body, and the server reads none. The server uses the session person and its own clock | BR12, BR13, BR18 | route test | planned |
-| AB5 | Duplicate job run | Two target job runs at once, or a retry after a crash | One notification per recipient, ticket, and target | BR7 | job test (parallel) | planned |
-| AB6 | Self-notify | The actor is also in a recipient group | The actor gets nothing | BR2 | route test | planned |
-| AB7 | Poll flood | A client polls far faster than every 60 seconds | The global limiter answers 429 above 100 requests in 15 seconds. No other quota | BR17 | existing limiter tests | planned |
-| AB8 | Notification flood | A Requester creates many tickets to fill the panels of the IT Admins | The global limiter caps the creates (S2 BR31). The panel keeps 20 items | BR14 | existing limiter tests | planned |
+| AB1 | Cross-person read | A person marks or lists a notification of another person by id | 404. No change to the other item | BR18 | route test | implemented |
+| AB2 | Missing key | Oki (no key) calls a bell route | 403 | BR10 | route test | implemented |
+| AB3 | Stored script | HTML or script in a ticket title shows in the panel | Shown as text | BR19 | UI test + QA black box | implemented |
+| AB4 | Tampered body | The seen request carries a person id, a time, or a list of ids. The read request carries a body | 422 for an unknown field of the seen request. The read request has no body, and the server reads none. The server uses the session person and its own clock | BR12, BR13, BR18 | route test | implemented |
+| AB5 | Duplicate job run | Two target job runs at once, or a retry after a crash | One notification per recipient, ticket, and target | BR7 | job test (parallel) | implemented |
+| AB6 | Self-notify | The actor is also in a recipient group | The actor gets nothing | BR2 | route test | implemented |
+| AB7 | Poll flood | A client polls far faster than every 60 seconds | The global limiter answers 429 above 100 requests in 15 seconds. No other quota | BR17 | existing limiter tests | implemented |
+| AB8 | Notification flood | A Requester creates many tickets to fill the panels of the IT Admins | The global limiter caps the creates (S2 BR31). The panel keeps 20 items | BR14 | existing limiter tests | implemented |
 
 ## SOP decisions
 

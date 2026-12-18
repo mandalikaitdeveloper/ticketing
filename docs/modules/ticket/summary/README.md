@@ -54,7 +54,7 @@ Keys come from the registry (rbac, ADR 0023). No role exists. Status: implemente
 | Holder of `ticket:read-assigned` | See the counter of "Antrean Saya" | `ticket:read-assigned` | own assigned tickets (`assignee_id`) | implemented (rbac) |
 | Holder of `ticket:read-all` and `dashboard:read` | See the counter of "Penugasan Tiket"; read the four S7 cards on "Dasbor IT" | `ticket:read-all`, `dashboard:read` | all tickets | implemented (rbac) |
 | `is_system` account | Passes the non-actor keys: the "Penugasan Tiket" counter and the cards. No "Tiket Saya" or "Antrean Saya" counter (actor keys, rbac BR8) | none (bypass of non-actor keys) | all tickets | implemented (rbac) |
-| IT Staff, Requester | No dashboard card. 403 (DB-04) | – | none | draft |
+| IT Staff, Requester | No dashboard card. 403 (DB-04) | – | none | implemented |
 
 ## Scope
 
@@ -126,16 +126,16 @@ Status `draft` means the rule rests on the FRM or on a decision. Status `assumpt
 | BR2 | The counter of "Tiket Saya" is the count of the tickets of the viewer (the viewer is the Requester) with the status `waiting_requester` or `resolved`. | user Q5, Q9; SA draft §6.3; S6 BR29 | service | clear |
 | BR3 | The counter of "Antrean Saya" is the count of the tickets whose assignee is the viewer and whose status is `new` or `in_progress`, plus the tickets whose assignee is the viewer, whose status is `resolved`, and whose close is allowed now (`close_allowed_at` at or before now). | user Q1; SA draft §6.3; S6 BR21 | service | clear |
 | BR4 | The counter of "Penugasan Tiket" is the count of all tickets with the status `new` and no assignee. | user Q2; S5 BR3; SA draft §6.3, KPI-06 | service | clear |
-| BR5 | A counter of 0 does not show. A counter from 1 to 99 shows the number. A counter above 99 shows "99+". | HMRC, eBay (Practice); S9 BR11 | web | draft |
+| BR5 | A counter of 0 does not show. A counter from 1 to 99 shows the number. A counter above 99 shows "99+". | HMRC, eBay (Practice); S9 BR11 | web | implemented |
 | BR6 | The counters load when a page opens, when the browser window gets the focus, and every 60 seconds while the tab is visible. | user Q6; FRM-IT-03 NF-08 (60 seconds for notifications); S9 ui.md → Count badge | web | clear |
-| BR7 | Each counter counts only in the scope of its entry and is computed from the current data at the read. The scope comes from the session, never from a request parameter. | S05; S12 ADR 0020 decision 1; OWASP API1 | service | draft |
-| BR8 | The counter answer holds a number only for the entries that the viewer sees. Every other counter is empty (null). A Requester never receives the count of "Penugasan Tiket" or "Antrean Saya". | OWASP API3:2023; BR1 | service + shared schema | draft |
+| BR7 | Each counter counts only in the scope of its entry and is computed from the current data at the read. The scope comes from the session, never from a request parameter. | S05; S12 ADR 0020 decision 1; OWASP API1 | service | implemented |
+| BR8 | The counter answer holds a number only for the entries that the viewer sees. Every other counter is empty (null). A Requester never receives the count of "Penugasan Tiket" or "Antrean Saya". | OWASP API3:2023; BR1 | service + shared schema | implemented |
 
 ### Dashboard counts (F-25)
 
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
-| BR9 | The S7 cards and their data need `dashboard:read`. An `is_system` account passes (non-actor key). A person without `dashboard:read` gets 403, whatever other keys the person holds (rbac, 2026-12-17). | FRM-IT-03 §XVI, DB-04; S12 BR1; OWASP API5 | guard + web | draft |
+| BR9 | The S7 cards and their data need `dashboard:read`. An `is_system` account passes (non-actor key). A person without `dashboard:read` gets 403, whatever other keys the person holds (rbac, 2026-12-17). | FRM-IT-03 §XVI, DB-04; S12 BR1; OWASP API5 | guard + web | implemented |
 | BR10 | "Dasbor IT" shows four S7 cards above the S12 cards, in this order: Jumlah per Status, Jumlah per Prioritas, Jumlah per Kategori, Rata-rata Waktu Selesai. Without S12 the page shows only the S7 cards. | user Q8; FRM-IT-03 §XVII ("Pertahankan kartu yang ada, lalu tambahkan"); S12 plan N11 | web | clear |
 | BR11 | The card Jumlah per Status counts every ticket, with no period. It has one row for each of the 7 statuses, a row with 0 included, and the total. The rows add up to the total. | user Q3; FRM-IT-03 DB-01 | service + web | clear |
 | BR12 | The card Jumlah per Prioritas counts every ticket, with no period. It has the rows Tinggi, Sedang, Rendah, and Belum Ditetapkan (no priority), a row with 0 included. The rows add up to the total of BR11. | user Q3; FRM-IT-03 DB-01; SA draft BR-05 | service + web | clear |
@@ -143,9 +143,9 @@ Status `draft` means the rule rests on the FRM or on a decision. Status `assumpt
 | BR14 | The card Rata-rata Waktu Selesai reads the tickets whose `resolved_at` is in the last 30 days, the start included. The status is `resolved` or `closed`. A ticket with no `resolved_at` (in work, reopened, or closed without a resolve) is not in it. | user Q4; SA draft KPI-05; S6 data.md | service | clear |
 | BR15 | The resolution time of one ticket is `resolved_at` minus the time of its first assignment, minus the sum of its waiting periods before `resolved_at`. A waiting period runs from an `info_requested` history row to the next `answered` history row. The time is in calendar time. A value below 0 counts as 0. | user Q4; SA draft KPI-05; S6 BR13; S12 ADR 0020 decision 5; A1, A2 | service | clear (A1, A2) |
 | BR16 | The card shows the average of BR15 over all tickets of BR14, and one average per priority (Tinggi, Sedang, Rendah) by the priority of the ticket at the read. Each average shows its ticket count. An average without tickets shows "Belum ada data", not 0. Each average is in whole minutes, rounded half up. | user Q4; S12 BR8 (format, empty state); A3 | service + web | clear (A3) |
-| BR17 | The answers hold only counts, averages, names of categories, and the data time. They hold no person, no ticket title, and no requester. | OWASP API3:2023 | shared schema + service | draft |
-| BR18 | The S7 cards load when the page opens, when the browser window gets the focus, and on "Muat Ulang". Each card shows the time of its data in Asia/Jakarta. Each card loads and fails on its own. | S12 BR11, A4; S2 BR18 | web | draft |
-| BR19 | The S7 cards read only. They change no ticket and write no history row and no activity log row. | FRM-IT-03 §XVII; scope | route (GET only) | draft |
+| BR17 | The answers hold only counts, averages, names of categories, and the data time. They hold no person, no ticket title, and no requester. | OWASP API3:2023 | shared schema + service | implemented |
+| BR18 | The S7 cards load when the page opens, when the browser window gets the focus, and on "Muat Ulang". Each card shows the time of its data in Asia/Jakarta. Each card loads and fails on its own. | S12 BR11, A4; S2 BR18 | web | implemented |
+| BR19 | The S7 cards read only. They change no ticket and write no history row and no activity log row. | FRM-IT-03 §XVII; scope | route (GET only) | implemented |
 
 ## Acceptance criteria
 
@@ -224,15 +224,15 @@ Permissions, counts of other persons' work, and a metric that can be gamed are i
 
 | ID | Case | Attack | Expected result | Rule | Test | Status |
 |---|---|---|---|---|---|---|
-| AB1 | Wrong keys on the cards | A holder of the Requester keys, a holder of the IT Staff keys, or a person with both calls an S7 card API | 403 for each. The key check runs before any read | BR9 | route test | planned |
-| AB2 | Counter scope tampering | A caller adds `person_id`, `assignee_id`, `requester_id`, or `scope` to the counter request | 422. The scope comes from the session only | BR7 | route test | planned |
-| AB3 | Queue size leak | A Requester reads the raw counter answer to learn the size of the unassigned queue or of a staff queue | Only the own "Tiket Saya" counter has a number; the others are null | BR8 | route test (exact keys) | planned |
-| AB4 | Expensive polling | Many open tabs poll the counters, or a script calls the counter API many times a second | The global limiter answers 429. Each read is a fixed set of counts. A hidden tab sends no poll | BR6; S2 BR31 | route test + UI test | planned |
-| AB5 | Excess data on the cards | The client reads the raw card answers for persons, titles, or requesters | None of them is in the answers | BR17 | route test (exact keys) | planned |
-| AB6 | Gamed resolution time | An IT Staff sends a question (T9) only to pause the clock | The waiting time is subtracted as KPI-05 says. The question shows in the thread and the history with its sender (S6 BR15, BR27) | BR15 | QA black box | planned |
-| AB7 | Old number taken as current | A page or a counter stays open for hours | Counters reload every 60 seconds while visible. Cards show the data time and reload on focus | BR6, BR18 | UI test | planned |
-| AB8 | Stored script | A category name holds HTML or script | The card shows it as text | BR13; S2 BR10 | UI test | planned |
-| AB9 | Lost key | An IT Staff loses the IT Staff key in ERP and logs in again | The entry "Antrean Saya" and its counter disappear at the next session refresh; the counter answer no longer holds it | BR1, BR8; S1 BR2 | route test | planned |
+| AB1 | Wrong keys on the cards | A holder of the Requester keys, a holder of the IT Staff keys, or a person with both calls an S7 card API | 403 for each. The key check runs before any read | BR9 | route test | implemented |
+| AB2 | Counter scope tampering | A caller adds `person_id`, `assignee_id`, `requester_id`, or `scope` to the counter request | 422. The scope comes from the session only | BR7 | route test | implemented |
+| AB3 | Queue size leak | A Requester reads the raw counter answer to learn the size of the unassigned queue or of a staff queue | Only the own "Tiket Saya" counter has a number; the others are null | BR8 | route test (exact keys) | implemented |
+| AB4 | Expensive polling | Many open tabs poll the counters, or a script calls the counter API many times a second | The global limiter answers 429. Each read is a fixed set of counts. A hidden tab sends no poll | BR6; S2 BR31 | route test + UI test | implemented |
+| AB5 | Excess data on the cards | The client reads the raw card answers for persons, titles, or requesters | None of them is in the answers | BR17 | route test (exact keys) | implemented |
+| AB6 | Gamed resolution time | An IT Staff sends a question (T9) only to pause the clock | The waiting time is subtracted as KPI-05 says. The question shows in the thread and the history with its sender (S6 BR15, BR27) | BR15 | QA black box | implemented |
+| AB7 | Old number taken as current | A page or a counter stays open for hours | Counters reload every 60 seconds while visible. Cards show the data time and reload on focus | BR6, BR18 | UI test | implemented |
+| AB8 | Stored script | A category name holds HTML or script | The card shows it as text | BR13; S2 BR10 | UI test | implemented |
+| AB9 | Lost key | An IT Staff loses the IT Staff key in ERP and logs in again | The entry "Antrean Saya" and its counter disappear at the next session refresh; the counter answer no longer holds it | BR1, BR8; S1 BR2 | route test | implemented |
 
 ## Coverage
 

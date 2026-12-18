@@ -50,7 +50,7 @@ S10 adds no key (S1 BR11).
 | IT Staff (worker) | Close without a response (T15) on own assigned `waiting_requester` tickets | `ticket:close-assigned` and the assignee rule of ADR 0016 | tickets assigned to this person | implemented (rbac) |
 | Holder of `ticket:close-all` | Close without a response (T15) on any `waiting_requester` ticket. A holder of `ticket:assign` gets the drop notice and the answer notice after a drop | `ticket:close-all`, `ticket:assign` | all tickets | implemented (rbac) |
 | `is_system` account | Passes `ticket:close-all` (non-actor key): T15 like an IT Admin. Gets no IT Admin notification (S9 BR4; it holds no `person_permissions` row) | none (bypass of non-actor keys) | all tickets | implemented (rbac) |
-| System (job) | Sends reminders and drops the priority. The history names it "Sistem". It is never a recipient | none | all `waiting_requester` tickets | draft |
+| System (job) | Sends reminders and drops the priority. The history names it "Sistem". It is never a recipient | none | all `waiting_requester` tickets | implemented |
 
 ## Scope
 
@@ -214,13 +214,13 @@ Persons: Rina is a Requester. IT Staff S1 and S2 hold the IT Staff key. A1 and A
 
 | ID | Threat | Attack | Expected result | Rule | Verified by | Status |
 |---|---|---|---|---|---|---|
-| AB1 | Duplicate job run | Two runs at once, or a retry after a crash | One drop and one notification per recipient and moment | BR8 | job test (parallel) | planned |
-| AB2 | Early close to clear the queue | The worker calls T15 before the close moment through the API | 409. The ticket stays `waiting_requester` | BR13 | route test | planned |
-| AB3 | Close of another staff's ticket | S2 calls T15 on a ticket of S1 | 404, the same as a missing ticket | BR13 | route test | planned |
-| AB4 | Tampered fields | The close request carries `status`, `priority`, a moment, or an actor | 422 | BR23 | route test | planned |
+| AB1 | Duplicate job run | Two runs at once, or a retry after a crash | One drop and one notification per recipient and moment | BR8 | job test (parallel) | implemented |
+| AB2 | Early close to clear the queue | The worker calls T15 before the close moment through the API | 409. The ticket stays `waiting_requester` | BR13 | route test | implemented |
+| AB3 | Close of another staff's ticket | S2 calls T15 on a ticket of S1 | 404, the same as a missing ticket | BR13 | route test | implemented |
+| AB4 | Tampered fields | The close request carries `status`, `priority`, a moment, or an actor | 422 | BR23 | route test | implemented |
 | AB5 | Delay of the drop by priority changes | The IT Admin sets `low` and then `high` to restart the count | Allowed by Q2. Each change writes a history row with the actor and the time | BR11 | QA black box | accepted (Q2) |
-| AB6 | Test clock in production | A test time is set on the production server, or the stage is missing | The server refuses to start. Residual risk: a production server with the stage `test` and a test time starts with the warning log line; it needs two wrong values (ADR 0021 → Consequences) | BR22 | config test | planned |
-| AB7 | Race of the answer and the job | The answer and a due drop arrive together | The row lock orders them. No drop after the answer | BR9 | job test (held lock) | planned |
+| AB6 | Test clock in production | A test time is set on the production server, or the stage is missing | The server refuses to start. Residual risk: a production server with the stage `test` and a test time starts with the warning log line; it needs two wrong values (ADR 0021 → Consequences) | BR22 | config test | implemented |
+| AB7 | Race of the answer and the job | The answer and a due drop arrive together | The row lock orders them. No drop after the answer | BR9 | job test (held lock) | implemented |
 | AB8 | Stop of the count by an empty answer | The Requester sends a meaningless reply | Allowed: any answer ends the wait (FRM §VIII point 6). IT can request information again, which starts a new wait | BR9 | QA black box | accepted |
 
 ## Delta to module-level docs

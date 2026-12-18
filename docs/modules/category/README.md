@@ -136,12 +136,12 @@ QA scope: black box AC1 to AC21, white box BR1 to BR11 (in one QA report with th
 
 | ID | Case | Attack | Expected result | Rule | Test | Status |
 |---|---|---|---|---|---|---|
-| AB1 | Missing key | A person without `ticketing:category:manage` (for example a Requester or an IT Staff preset) calls a settings read or write | 403. No change. The key check runs before the category lookup | BR1 | route test | planned |
-| AB2 | Tampered fields | An add or edit carries `id`, `is_active` on the edit, `created_at`, or `ticket_count` | 422 for each field that the request does not own | BR2, BR5 | route test | planned |
-| AB3 | Table flood | A script adds categories in a loop | 409 after 100 categories. The global rate limiter caps the rate | BR8 | service test | planned |
-| AB4 | Last active race | Two deactivations of the last two active categories at the same moment | One success, one 409. One stays active | BR6 | service test (parallel) | planned |
-| AB5 | Script in the name | The name holds `<script>` or HTML | Stored and returned as typed. Every screen renders it as text | BR3 | route test + UI test | planned |
-| AB6 | Unknown id | An edit names an id that does not exist or is not a UUID | 404 for an unknown id, 422 for a malformed id | BR5 | route test | planned |
+| AB1 | Missing key | A person without `ticketing:category:manage` (for example a Requester or an IT Staff preset) calls a settings read or write | 403. No change. The key check runs before the category lookup | BR1 | route test | implemented |
+| AB2 | Tampered fields | An add or edit carries `id`, `is_active` on the edit, `created_at`, or `ticket_count` | 422 for each field that the request does not own | BR2, BR5 | route test | implemented |
+| AB3 | Table flood | A script adds categories in a loop | 409 after 100 categories. The global rate limiter caps the rate | BR8 | service test | implemented |
+| AB4 | Last active race | Two deactivations of the last two active categories at the same moment | One success, one 409. One stays active | BR6 | service test (parallel) | implemented |
+| AB5 | Script in the name | The name holds `<script>` or HTML | Stored and returned as typed. Every screen renders it as text | BR3 | route test + UI test | implemented |
+| AB6 | Unknown id | An edit names an id that does not exist or is not a UUID | 404 for an unknown id, 422 for a malformed id | BR5 | route test | implemented |
 
 ## SOP decisions
 
