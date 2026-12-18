@@ -1,9 +1,10 @@
 # CI Workflow
 
-`.github/workflows/sop-gate.yml` (workflow name `SOP Gate`) is the only CI workflow. It runs on
-every push to `main` or `staging` and on every ready pull request into either. A path filter decides which
+`.github/workflows/sop-gate.yml` (workflow name `SOP Gate`) is the only gate workflow. It runs on
+every push to `dev` and on every ready pull request into `dev`. A path filter decides which
 heavy jobs a pull request needs. One aggregate job, `ci-ok`, is the check to read before a
-merge. This file describes the workflow as it is; change the workflow first, then this file.
+merge. This file describes the workflows as they are; change the workflow first, then this file.
+`.github/workflows/promote.yml` (§Promote) writes `staging` and `main`; it is not a gate.
 
 Each side has its own gate job: `backend-gate` (`apps/api`), `frontend-gate` (`apps/web`), and
 `shared-gate` (`packages/shared` and the BE↔FE parity). A red check names the side that failed.
@@ -18,12 +19,13 @@ services. The GitHub runner uses service containers, because it has no host serv
   `bun install --frozen-lockfile`.
 - Tests use a real Postgres and a real Redis. Never skip them in CI.
 - A draft PR runs no job. Mark the PR ready for review to start the run (`ready_for_review`).
-- A push to `main` or `staging` runs every job, so every commit on both branches is fully checked.
-  The branch model is in `docs/ai-development-flow.md` §2.0.1.
+- A push to `dev` runs every job, so every commit on `dev` is fully checked. `staging` and `main` hold
+  no scripts or tests, so the gate does not run there. The branch model is in
+  `docs/ai-development-flow.md` §2.0.1.
 - On a pull request, `changes` runs `scripts/ci-changes.ts` on `git diff <base>...<head>` and
   starts only the heavy jobs that the change needs (§Path filter). `workflow`,
   `positions`, `SECURITY QUALITY`, and `ci-ok` run on every ready PR.
-- Concurrency: one run per PR (or ref). A new push cancels the running PR run; a push to `main` or `staging`
+- Concurrency: one run per PR (or ref). A new push cancels the running PR run; a push to `dev`
   is never cancelled.
 - `ci-ok` must be green on the PR head before a merge. It fails when a needed job failed, was
   cancelled, or was skipped although the filter said it was needed. GitHub Free does not enforce it
@@ -59,7 +61,7 @@ rename counts both the old and the new path. A path with special characters stay
 Every `apps/api/**` change runs `backend-migration`: the migration tests also read and import
 service source, for example a query-plan test of a service.
 
-The workflow listens to `edited`, so a retarget from another branch to `main` or `staging` starts a run.
+The workflow listens to `edited`, so a retarget from another branch to `dev` starts a run.
 An `edited` run is a full run: no job reads the event action, and `ci-ok` checks the real
 results. A title or body edit therefore runs the gate again. That costs minutes but skips no
 check. Never add an `if:` that skips jobs or `ci-ok` on `edited`: a skipped `ci-ok` can read as
@@ -110,4 +112,20 @@ What CI does not run:
   `oven-sh/setup-bun@v2`, `actions/cache@v5`. A new `oven-sh/setup-bun` step also raises the count in `scripts/__tests__/check-bun-version.test.ts`.
 - `branch-finish` reads the result with `gh pr checks <number>`.
 - If the repository moves to GitHub Pro or becomes public, make `ci-ok` the required check on
-  `main` and `staging` (`POLICY.md`).
+  `dev` (`POLICY.md`).
+
+## Promote
+
+`.github/workflows/promote.yml` is the only writer of `staging` and `main`
+(`docs/ai-development-flow.md` §2.0.1). It uses `scripts/release-promote.ts` and pushes without force.
+GitHub runs `workflow_run` and `workflow_dispatch` from the default branch, so the file must stay on `dev`.
+
+| Job | Trigger | What it does |
+|---|---|---|
+| `staging` | `SOP Gate` finished with success on a push to `dev` | Checks out that `dev` commit. Writes the clean tree (`scripts/release-tree.ts`). Runs `bun install --frozen-lockfile` and `bun run build` in it. Adds one commit on `staging` with that tree and the line `Source: dev@<sha>`. Skips when the tree did not change or `staging` already holds a newer `dev` commit. |
+| `production` | `workflow_dispatch` on `dev`, input `staging_sha` (empty = head of `staging`) | Checks that the commit is on `staging`. Adds one commit on `main` with exactly that tree and the lines `Source: staging@<sha>` and `Source: dev@<sha>`. Skips when `main` already has that tree. |
+
+- Each job has `contents: write` and a concurrency group per target branch, without cancel.
+- Run the production job again with an older `staging_sha` to roll back (`docs/deploy.md`).
+- Test the logic with `bun run test:scripts` (`scripts/__tests__/release-*.test.ts`). It uses a temporary git repository.
+- Check the clean tree by hand: `bun scripts/release-tree.ts --out /tmp/clean`, then `bun install --frozen-lockfile` and `bun run build` in it.

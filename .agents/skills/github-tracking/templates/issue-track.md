@@ -16,5 +16,5 @@ Branch: `<branch>` (track worktree `<branch>-<track>` when parallel)
 
 ### Done when
 
-The track PR is merged into the plan branch (Full) or `staging` (Standard), and every box above
+The track PR is merged into the plan branch (Full) or `dev` (Standard), and every box above
 is checked. The ledger in the plan holds the evidence.

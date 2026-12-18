@@ -15,7 +15,7 @@ document, automation, and artifact in this repository. Agent workflow details li
 ## Contribution
 
 - Work on a job-type branch (`feature/`, `bugfix/`, `hotfix/`, `refactor/`, `chore/`, `docs/`;
-  `docs/ai-development-flow.md` §2.0). Do not push to `main` or `staging` directly. Branch model: `docs/ai-development-flow.md` §2.0.1.
+  `docs/ai-development-flow.md` §2.0). Do not push to `dev`, `staging`, or `main` directly. Branch model: `docs/ai-development-flow.md` §2.0.1.
 - Use Bun for every dependency and script. The Bun version is pinned in root `package.json`
   (`bun run check:bun`).
 - Write commit messages in Conventional Commits (`docs/ai-development-flow.md` §7).
@@ -23,7 +23,9 @@ document, automation, and artifact in this repository. Agent workflow details li
 - Keep the layer boundaries in the backend and frontend rule catalogs.
 - Add or update tests and docs when behavior, the `@ticketing/shared` contract, configuration, or the
   workflow changes.
-- Merge into `staging` or `main` only through a reviewed pull request, by the manual merge rule below.
+- Merge into `dev` only through a reviewed pull request, by the manual merge rule below.
+- `staging` and `main` receive only the commits of the promote workflow (`.github/workflows/promote.yml`).
+  Do not open a pull request into either branch. A release is the production job of that workflow.
 
 ## Enforcement layers
 
@@ -36,7 +38,7 @@ are explicit `branch-finish` steps.
 Server-side branch protection and rulesets are not available: the repository
 (`mikaeladityan/ticketing`) is private on the GitHub Free plan. The protection API for `main` and
 the rulesets API both answer 403 ("Upgrade to GitHub Pro or make this repository public to enable
-this feature.") (checked 2026-12-16). GitHub does not block a red merge, a direct push to `main` or `staging`, or a
+this feature.") (checked 2026-12-16). GitHub does not block a red merge, a direct push to `dev`, `staging`, or `main`, or a
 force push. Until the plan changes, the manual merge rule below is the binding control. GitHub
 does not delete the head branch after a merge (`delete_branch_on_merge` is off). The user decides
 whether to delete it after the merge; when GitHub tracking is on, `github-tracking` → Branch
@@ -44,9 +46,9 @@ cleanup applies.
 
 ## Manual merge rule
 
-Check every item before you click **Merge** on a pull request into `staging` or `main`:
+Check every item before you click **Merge** on a pull request into `dev`:
 
-1. The PR is not a draft, and its base is the PR base of its branch (`staging`; `main` for `hotfix/` and the release PR from `staging`; `staging` for the back-merge PR from `main`).
+1. The PR is not a draft, and its base is `dev`. Every work branch, `hotfix/` included, has `dev` as its base (`docs/ai-development-flow.md` §2.0.1).
 2. The `ci-ok` job of the `SOP Gate` workflow (`.github/workflows/sop-gate.yml`) is green on the
    latest PR head commit, and the PR is not a draft. `ci-ok` passes only when `changes`,
    `workflow`, `positions`, and `SECURITY QUALITY` passed. Each of `backend-gate`, `frontend-gate`,
@@ -83,16 +85,16 @@ Check every item before you click **Merge** on a pull request into `staging` or 
    A Bug fix uses its plan mini (bug report) and `docs/reviews/` file as the evidence.
    When `docs/qa/README.md` requires a QA report (team mode, Standard and Full), its result is
    PASS and it carries the QA sign-off.
-5. Use a merge commit (not squash or rebase), so the reviewed SHAs in `docs/reviews/` stay in
-   the base branch.
+5. Use a merge commit (not squash or rebase), so the reviewed SHAs in `docs/reviews/` stay on `dev`.
 
-Never push to `main` or `staging` directly and never force-push either, from any machine or the GitHub UI.
-If one of them breaks anyway, fix it with a new pull request (`hotfix/` or `bugfix/`); never rewrite
-its history.
+Never push to `dev`, `staging`, or `main` directly and never force-push any of them, from any machine
+or the GitHub UI. If `dev` breaks, fix it with a new pull request (`hotfix/` or `bugfix/`). If `staging` or
+`main` is wrong, fix `dev` first. Then wait for the staging job, and run the production job with the
+correct `staging` commit. Never rewrite history.
 
 When the plan allows it (GitHub Pro, or a public repository), turn on branch protection on
-`main` and `staging`: require the `ci-ok` check, require the branch to be up to date, block force
-pushes and deletion. Then keep this rule as the checklist for reviewers.
+`dev`: require the `ci-ok` check, require the branch to be up to date, block force pushes and
+deletion. Protect `staging` and `main` too, and allow only the promote workflow to push. Then keep this rule as the checklist for reviewers.
 
 ## Quality gate
 

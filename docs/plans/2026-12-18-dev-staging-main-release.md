@@ -33,3 +33,8 @@ Replaces the model of `docs/plans/2026-12-18-staging-branch.md` (same day).
 
 | Date | Who | Step | Result |
 |---|---|---|---|
+| 2026-12-18 | Claude Sonnet (worker) | T1 manifest and builder | `scripts/release-manifest.ts`, `release-tree.ts`; 546 runtime files, 1.9 MB; `bun install --frozen-lockfile` and `bun run build` pass in `/tmp/release-proof/tree`; web starts from `.output/server/index.mjs` (HTTP 200) |
+| 2026-12-18 | Claude Sonnet (worker) | T3 deploy | `deploy.sh` (`--dry-run`, `--branch`, `--force`), `ecosystem.config.cjs`; `.gitignore` no longer hides it; tests in `scripts/__tests__/deploy.test.ts` |
+| 2026-12-18 | Claude Sonnet (worker) | T2 promote | `scripts/release-promote.ts` and `.github/workflows/promote.yml`; tests use a temporary bare remote (linear parent, skip on same tree, stale run, Source lines, rollback) |
+| 2026-12-18 | Claude Sonnet (worker) | T4 guards | `branch-base.ts` (dev), `check-protected-branch.ts` (dev, staging, main), `policyFromDev`, `releasedDevSha`, SOP Gate triggers for `dev` only |
+| 2026-12-18 | Claude Sonnet (worker) | T5 docs | Flow §2.0.1 rewritten; AGENTS, CLAUDE, GEMINI, POLICY, ci.md, team.md, prd, skills, `docs/deploy.md` |

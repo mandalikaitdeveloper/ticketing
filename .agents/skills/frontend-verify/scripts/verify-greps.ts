@@ -4,7 +4,7 @@
 //
 //   bun .agents/skills/frontend-verify/scripts/verify-greps.ts [--base <ref>] [--all] [--include-ui]
 //
-// Default scope: lines added since the merge base of <ref> (default: the PR base from scripts/branch-base.ts, then origin/main, then main)
+// Default scope: lines added since the merge base of <ref> (default: the PR base from scripts/branch-base.ts, then local dev)
 // and HEAD, plus uncommitted and untracked files. apps/web has legacy deviations
 // (docs/DESIGN.md -> Known Deviations, ensureQueryData in existing routes). The gate blocks new
 // ones only. Fix an old one when you touch its line.
@@ -180,7 +180,7 @@ const mergeBase = (): string => {
     // The PR base (scripts/branch-base.ts, flow §2.0.1), then the older fallbacks.
     // A push that creates a branch sends an all-zero `before`; compare with HEAD^, as check:security does.
     const given = baseArg && /^0+$/.test(baseArg) ? "HEAD^" : baseArg;
-    const candidates = given ? [given] : [prBaseRef(), "origin/main", "main"];
+    const candidates = given ? [given] : [prBaseRef(), "dev"];
     for (const ref of candidates) {
         const mb = git(["merge-base", ref, "HEAD"]);
         if (mb) return mb.trim();

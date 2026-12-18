@@ -54,7 +54,7 @@ Follow the repository execution workflow. Required:
 7. Load the skill that the plan requires before you start its task.
 8. Do not change the scope, the module docs, or the plan to cover a gap. If a gap is material, stop
    and ask.
-9. Work on the plan's job-type branch (`docs/ai-development-flow.md` §2.0). Never on `main` or `staging`.
+9. Work on the plan's job-type branch (`docs/ai-development-flow.md` §2.0). Never on `dev`, `staging`, or `main`.
 10. Scratch and probe files go to `/tmp/<topic>/`, never under `apps/`, `docs/`, or `.agents/`.
     Never run a recursive delete on a product path (flow §8.1).
 11. Follow test-first rules: backend services and endpoints (`backend-testing`); frontend API

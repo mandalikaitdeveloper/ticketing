@@ -9,9 +9,9 @@ description: Use when starting any job in this repo — new feature, bug fix, ho
 (`docs/ai-development-flow.md` §2.0): `feature/`, `bugfix/`, `hotfix/`, `refactor/`, `chore/`,
 or `docs/`.
 
-Module docs or a plan committed on `main` get tangled with the PR later. Create the branch first,
-then design. The branch model has two long-lived branches, `staging` and `main`
-(`docs/ai-development-flow.md` §2.0.1). If the task names a different base, follow that
+Module docs or a plan committed on `dev` get tangled with the PR later. Create the branch first,
+then design. The branch model has three long-lived branches, `dev`, `staging`, and `main`
+(`docs/ai-development-flow.md` §2.0.1). Work starts from `dev`. If the task names a different base, follow that
 instruction and say so.
 
 ## Flowchart
@@ -56,21 +56,21 @@ You: <git email> → <positions | solo | belum terdaftar>
 ```
 
 Before the line, run `bun run team:whoami` (`docs/team.md` → Position guard). It reads the mode
-and the holders from `origin/staging` (`origin/main` before it exists), never from the working tree. In team mode:
+and the holders from `origin/dev` (`origin/staging`, then `origin/main`, before it exists), never from the working tree. In team mode:
 
 - `user.email belum diatur` → ask the user to set it. Edit nothing.
 - `posisi belum terdaftar` → ask the position question of `docs/team.md` → Position guard
   (multi-select SA/ARC/BE/FE/QA, plus the holder name and the GitHub login). Write the
   registration request for `ARC` with that wording. Do not commit the rows yourself. Stay
-  read-only until the rows are on `staging`.
-- `origin/staging tidak terjangkau` (or `origin/main …` before `staging` exists) or `tidak bisa dibaca` → say so. Stay read-only.
+  read-only until the rows are on `dev`.
+- `origin/dev tidak terjangkau` (or `origin/staging …` or `origin/main …` before `dev` exists) or `tidak bisa dibaca` → say so. Stay read-only.
 - Check only the phase the user asks for now, not every task of the job. Example: an `SA`
   holder may create the branch and run `feature-discovery`. The Full feature can have `BE`
   and `FE` tasks later. The holder stops at its hand-off.
 - The requested phase or task belongs to a position this email does not hold → refuse with
   the wording of `docs/team.md` → Position guard. Do not create the branch.
 
-`Team` comes from the `Mode:` line and the Positions table of `docs/team.md` at `origin/staging`. In `team` mode
+`Team` comes from the `Mode:` line and the Positions table of `docs/team.md` at `origin/dev`. In `team` mode
 the line names the holder of each position; `-` in `docs/team.md` shows as `PENDING` until
 step 4 fills it. `ARC` owns the contract lock (`docs/team.md` → Team mode). This session acts
 only for the positions of its holder (`docs/team.md` → Position boundary).
@@ -109,9 +109,8 @@ git status --short
 **Step 2A — Already on a branch with a §2.0 prefix:** go to step 4 (or the entry of step 0).
 Do not create a new branch.
 
-**Step 2B — On `main`, `staging`, or on another branch:** stop and create the branch first.
-`<base>` below is the PR base of the new branch (`docs/ai-development-flow.md` §2.0.1): `staging`,
-or `main` for `hotfix/`. `bun scripts/branch-base.ts --branch <prefix>/<short-name>` prints `origin/<base>`.
+**Step 2B — On `dev`, `staging`, `main`, or on another branch:** stop and create the branch first.
+`<base>` below is the PR base of the new branch (`docs/ai-development-flow.md` §2.0.1): always `dev`. `bun scripts/branch-base.ts --branch <prefix>/<short-name>` prints `origin/<base>`.
 
 - If another agent session works in this checkout, do not switch its branch. Create a separate
   worktree (`docs/ai-development-flow.md` §6.1 and §6.4):
@@ -259,16 +258,16 @@ after the contract lock (flow §6.2), never before it.
 
 | Excuse | Reality |
 |---|---|
-| "It is only design, no code yet" | The module docs and plan commits land on the branch. On `main` they pollute the PR. |
-| "I will switch the branch after the design" | The commits are already on `main`. A branch switch does not move them. |
-| "Only one file changes" | One file on `main` bypasses the workflow. Create the branch. |
+| "It is only design, no code yet" | The module docs and plan commits land on the branch. On `dev` they pollute the PR. |
+| "I will switch the branch after the design" | The commits are already on `dev`. A branch switch does not move them. |
+| "Only one file changes" | One file on `dev` bypasses the workflow. Create the branch. |
 | "The feature is small" | No exception by size. Branches cost nothing. |
 | "I will switch the branch in the shared checkout" | Another agent loses its working state. Use a worktree. |
 | "One agent is enough; I skip the roster" | The user decides the run shape. A builder never reviews its own code. |
 
 ## Red flags — stop
 
-These mean you are about to design on `main`:
+These mean you are about to design on `dev`:
 - "OK, let us start..."
 - "First, we design..."
 - You start the design without a branch check.
