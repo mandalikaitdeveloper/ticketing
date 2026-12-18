@@ -157,14 +157,22 @@ Status: planned (`docs/plans/2026-12-18-ticket-multi-assignee.md`). Decision rec
 
 | Prisma model (table) | Change | Key constraints | Indexes | Status |
 |---|---|---|---|---|
-| `TicketHelper` (`ticket_helpers`) | New. One row per helper of a ticket | PK `(ticket_number, person_id)`; FK `ticket_number` → `tickets.number` `Restrict`; FK `person_id` → `persons.id` `Restrict` | `@@index([person_id])` (worklist, counter, open count, workload, calendar filter) | planned |
-| `Notification` | Enum values: `NotificationType` + `ticket_helper_added`, `ticket_helper_removed`; `NotificationAudience` + `helper` | `notifications_staff_by_type` unchanged: helper notices have `staff_id` null | unchanged | planned |
-| `Ticket` | No column. `assignee_id` is the PIC | unchanged | unchanged | – |
+| `TicketHelper` (`ticket_helpers`) | New. One row per helper of a ticket | PK `(ticket_number, person_id)`; FK `ticket_number` → `tickets.number` `Restrict`; FK `person_id` → `persons.id` `Restrict`; deferred constraint triggers (below) | `@@index([person_id])` (worklist, counter, open count, workload, calendar filter) | planned |
+| `Ticket`, `Person` | Back-relations only: `Ticket.helpers`, `Person.helper_tickets` (relation name `TicketHelperPerson`). No column | unchanged | unchanged | planned |
+| `Notification` | `NotificationType` + `ticket_helper_added`, `ticket_helper_removed`; `NotificationAudience` + `helper` | `notifications_staff_by_type` unchanged: helper notices have `staff_id` null | unchanged | planned |
 
-Migration `ticket_helpers` (D01): the table, FKs, index, and three `ALTER TYPE … ADD VALUE`. No new value is used in the same transaction (H06). No row changes; existing tickets have no helpers (A22).
+Migration `ticket_helpers` (D01, `--create-only` for the hand SQL): the table, FKs, index, three `ALTER TYPE … ADD VALUE`, and two constraint triggers. No new enum value is used in the same transaction (H06). No row changes; existing tickets have no helpers (A17).
 
-- Delete strategy (D11): a removed helper is a hard delete of its row; the history row (`TicketChange.before/after.helpers`) keeps the record. A ticket is never deleted, so its rows stay. The FK `Restrict` blocks deleting a person who is a helper, as for the PIC.
-- Invariants kept by the service under the ticket row lock: a helper row needs a PIC; a helper is never the PIC; a helper holds `ticketing:ticket:work` when added (A21: not removed when the key goes later).
-- Normalization: BCNF. The helper name is not stored; reads join `persons`.
-- Writers: assign (insert), reassign (delete the new PIC's row; replace when `helper_ids` is sent), change priority (replace when sent), `resetDatabase()` (truncate with the tickets).
-- L137: grep `ticket_helpers` in `scripts/`, seeds, and fixtures at the contract task; `resetDatabase()` must truncate the table before `tickets`.
+### Invariants (D13)
+
+- `ticket_helpers_need_pic` — `CONSTRAINT TRIGGER … AFTER INSERT OR UPDATE ON ticket_helpers DEFERRABLE INITIALLY DEFERRED`: the ticket has a non-null `assignee_id` that differs from `person_id`.
+- `tickets_pic_not_helper` — `CONSTRAINT TRIGGER … AFTER UPDATE OF assignee_id ON tickets DEFERRABLE INITIALLY DEFERRED`: no `ticket_helpers` row of the ticket has `person_id = assignee_id`.
+- Deferred, so the service may delete the new PIC's helper row and update `assignee_id` in either order inside one transaction. The service checks the same rules first under the ticket row lock (D14) and answers 422; the triggers are the second line.
+- "A helper holds `ticketing:ticket:work`" is checked when added only (A16), so it is a service rule, not a constraint.
+
+### Other decisions
+
+- Delete strategy (D11): a removed helper is a hard delete of its row; the history row (`TicketChange.before/after.helpers`) keeps the record. A ticket is never deleted. The FK `Restrict` blocks deleting a person who is a helper, as for the PIC.
+- Normalization: BCNF. The helper name is not stored on the row; reads join `persons`. History stores `{ id, name }` sorted by name, as the assignee is.
+- Writers: assign (insert), reassign (delete the new PIC's row; replace when `helper_ids` is sent), change priority (replace when sent), `resetDatabase()` (truncate `ticket_helpers` with the tickets).
+- L137: grep `ticket_helpers` in `scripts/`, seeds, and fixtures at the contract task.

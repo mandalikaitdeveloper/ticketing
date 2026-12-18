@@ -130,4 +130,4 @@ Bar start per label (changes the scheduled row only):
 
 ## Multiple IT staff per ticket
 
-Planned (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../ticket/assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../architecture/0025-ticket-helpers.md). This module reads the PIC or a helper where the assignment docs say so (relation `team`, BR42–BR46).
+Planned (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../ticket/assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../architecture/0025-ticket-helpers.md). The staff filter matches the PIC or a helper; each entry carries `helpers`; the bar stays one per ticket under the PIC (BR45, AC103).

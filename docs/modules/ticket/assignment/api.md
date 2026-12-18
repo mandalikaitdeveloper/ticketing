@@ -177,26 +177,40 @@ Status: planned (`docs/plans/2026-12-18-ticket-multi-assignee.md`). Rules: [READ
 | Method | Path | Change | ACs |
 |---|---|---|---|
 | POST | `/api/app/tickets/:number/assign` | Optional `helper_ids` (default empty) | AC93, AC94, AB24 |
-| POST | `/api/app/tickets/:number/reassign` | Optional `helper_ids`. Absent keeps the helpers minus the new PIC. The old PIC leaves (BR41) | AC99 |
-| POST | `/api/app/tickets/:number/change-priority` | Optional `helper_ids` (replaces the list). The body needs one of priority, target, start, or helpers. The web dialog is "Ubah Penugasan" | AC98, AC105 |
-| GET | `/api/app/tickets/:number` | Answer gains `helpers` (`id`, `name`), ordered by name. `allowed_actions` may hold `change_helpers`. A helper reads the ticket (read family, relation `team`) | AC93, AC102 |
-| GET | `/api/app/tickets/assignments` | Item gains `helpers`. Filter `assignee_id` matches the PIC or a helper | AC104 |
-| GET | `/api/app/tickets/worklist` | Lists tickets where the viewer is the PIC or a helper. Item gains `role` (`pic` or `helper`) | AC100 |
-| GET | `/api/app/tickets/counters` | The worker counter counts the PIC and the helper tickets | AC100 |
-| GET | `/api/app/persons?it_staff=true` | `open_tickets` counts PIC and helper tickets | AC104 |
-| GET | `/api/app/it-calendar/entries` | Entry gains `helpers`. `staff_id` matches the PIC or a helper | AC103 |
-| GET | `/api/app/tickets/dashboard/workload` | Workload counts PIC and helper tickets. The late list keeps the PIC | AC104 |
-| POST | `/tickets/:number/replies`, start, request-info, resolve, close | Replies accept a helper (reply family, relation `team`). Work and close actions stay with the PIC | AC95, AC96, AB22 |
+| POST | `/api/app/tickets/:number/reassign` | Optional `helper_ids`. Absent: keep the helpers minus the new PIC. Sent with the new PIC: 422 on `helper_ids`. The old PIC leaves (BR41) | AC99 |
+| POST | `/api/app/tickets/:number/change-priority` | Optional `helper_ids` (replaces the list). The body needs one of priority, target, start, or helpers ("Isi prioritas, target, waktu mulai, atau pendamping"). The web dialog is "Ubah Penugasan" | AC98, AC105 |
+| GET | `/api/app/tickets/:number` | Answer gains `helpers` (`id`, `name`, by name) and `viewer_relation` (`requester`, `pic`, `helper`, or `none`). `allowed_actions` may hold `change_helpers`; a helper gets `reply` and no work action | AC93, AC95, AC102 |
+| GET | `/api/app/tickets/:number/changes` | Helper readers allowed (relation `team`). `before.helpers` and `after.helpers` show current names (one batched read) | AC105 |
+| GET | `/api/app/tickets/:number/replies`; POST `/replies`; POST `/attachments/:attachment_id/links` | Helper allowed (read and reply families, relation `team`). The helper check runs after the ticket lock | AC96, AB23, AB25 |
+| GET | `/api/app/tickets/assignments` | Item gains `helpers`. Filter `assignee_id` matches the PIC or a helper | AC106 |
+| GET | `/api/app/tickets/worklist` | PIC or helper tickets in the active tabs and history; `to_close` stays PIC-only. Item gains `role` (`pic` or `helper`) | AC100 |
+| GET | `/api/app/tickets/counters` | The worker counter counts PIC and helper tickets for `new` and `in_progress`; the "ready to close" part stays PIC-only | AC100 |
+| GET | `/api/app/persons?it_staff=true` | `open_tickets` counts PIC and helper tickets (distinct pairs) | AC104 |
+| GET | `/api/app/it-calendar/entries` | Entry gains `helpers` (`id`, `name`). `staff_id` matches the PIC or a helper | AC103 |
+| GET | `/api/app/tickets/dashboard/workload` | `open_count` counts PIC and helper tickets; `late_count` stays PIC-only. A former IT Staff helper on an open ticket appears with `is_it_staff: false` | AC104 |
+| GET | `/api/app/tickets/dashboard/late` | Unchanged: the PIC | AC104 |
+| POST | start, request-info, resolve, close, close-without-response | Unchanged: PIC scope; a helper gets 404 as any other IT Staff | AB22 |
+| GET | `/api/app/notifications` | Two new types and one audience (below) | AC101 |
 
 ### Helper input
 
-- `helper_ids`: an array of person ids (`z.guid()`), unique, at most 100 (the staff picker page). An empty array means no helper.
+- `helper_ids`: an array of person ids (`z.guid()`), at most 100 (S22), unique after lowercase normalization. An empty array means no helper.
 - Service rules under the row lock: each id holds `ticketing:ticket:work` (S5 BR5 predicate), and no id equals the resulting PIC. A failure gives 422 on `helper_ids` ("Pendamping tidak valid") and saves nothing (AC94, AB24).
-- A request that changes the helpers is checked as `change_helpers`. Outside `new`, `in_progress`, `waiting_requester` it gives 409 `INVALID_STATUS_TRANSITION` (AC98).
+- A request that carries `helper_ids` is checked as `change_helpers`, whether or not the list differs, as the other change actions are. Outside `new`, `in_progress`, `waiting_requester` it gives 409 `INVALID_STATUS_TRANSITION` (AC98).
+- Activity log of `change-priority`: the subject names the changed parts, "prioritas", "jadwal", "pendamping", joined ("Ubah prioritas dan pendamping tiket TKT-<n>").
+
+### Notifications
+
+| Type | Audience | Recipient | Link | Dedupe key |
+|---|---|---|---|---|
+| `ticket_helper_added` | `helper` | each added helper, except the actor | `/ticket/<n>` | `ticket_helper_added:<n>:v<version>:<person>` |
+| `ticket_helper_removed` | `helper` | each removed helper, except the actor and except the new PIC of the same save | Antrean Saya | `ticket_helper_removed:<n>:v<version>:<person>` |
+
+`staff_id` is null for both types, so the CHECK `notifications_staff_by_type` holds unchanged.
 
 ### Contract changes for helpers
 
 | Date | Change | Breaking (H06) | Plan |
 |---|---|---|---|
-| 2026-12-18 | Requests of assign, reassign, change priority gain optional `helper_ids` | no (additive) | `docs/plans/2026-12-18-ticket-multi-assignee.md` |
-| 2026-12-18 | `ResponseTicketSchema`, `ResponseTicketAssignmentItemSchema`, and the calendar entry gain `helpers`; the worklist item gains `role`; `TICKET_ACTIONS` gains `change_helpers`; notification types `ticket_helper_added`, `ticket_helper_removed` and audience `helper` | no in effect: strict answers ship with the web change in the same branch (L034) | same |
+| 2026-12-18 | Requests of assign, reassign, change priority gain optional `helper_ids`; the change-priority refine and message include helpers | no (additive) | `docs/plans/2026-12-18-ticket-multi-assignee.md` |
+| 2026-12-18 | `ResponseTicketSchema` (and its extensions `ResponseTicketCreateSchema`, `ResponseTicketWorkResultSchema`) gain `helpers` and `viewer_relation`; `ResponseTicketAssignmentItemSchema` and the calendar entry gain `helpers`; the worklist item gains `role`; `TICKET_ACTIONS` gains `change_helpers`; notification types `ticket_helper_added`, `ticket_helper_removed` and audience `helper` | no in effect: strict answers ship with the web change in the same branch (L034). The web casts answers without a runtime parse | same |

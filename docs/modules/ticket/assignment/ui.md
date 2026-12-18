@@ -454,7 +454,7 @@ The build follows the requirements above, with these choices from the CODE revie
 
 ## Multiple IT staff per ticket
 
-Planned change. [BR36–BR47 and AC93–AC105](README.md#multiple-it-staff-per-ticket) apply. Design choice D5 (user, 2026-12-18): the dialog "Ubah Prioritas dan Target" becomes "Ubah Penugasan" and also edits the helpers. "Alihkan" stays the PIC change and may set the helpers in the same save. No new toolbar action.
+Planned change. [BR36–BR47 and AC93–AC106](README.md#multiple-it-staff-per-ticket) apply. Design choice D5 (user, 2026-12-18): the dialog "Ubah Prioritas dan Target" becomes "Ubah Penugasan" and also edits the helpers. "Alihkan" stays the PIC change and may set the helpers in the same save. No new toolbar action.
 
 ### Screen flow
 
@@ -476,27 +476,27 @@ flowchart LR
 | Screen | Element | Source and behavior | Action and endpoint | Permission | AC |
 |---|---|---|---|---|---|
 | Tugaskan, Alihkan | "PIC" combobox (was "Staf IT") | One required IT Staff member, with the open count. A person chosen as PIC leaves the Pendamping field | Submit with the dialog | Assign | AC93, AC99 |
-| Tugaskan, Alihkan, Ubah Penugasan | "Pendamping" multi-select (`MultiSelectForm`) | Optional, no count limit, IT Staff only, never the PIC. Alihkan and Ubah Penugasan open with the saved helpers | Sent with `POST /assign`, `/reassign`, or `/change-priority` | Assign | AC93, AC94, AC98, AC99 |
-| Ubah Penugasan | Title and button | Title "Ubah Penugasan"; the button "Simpan". Priority, schedule (S5 and #183 rules), and helpers | `POST /change-priority` | Assign | AC98, AC105 |
-| Penugasan Tiket queue | Column "Staf IT" | PIC name, then "+N" when the ticket has N helpers; the "Staf IT" filter matches the PIC or a helper | `GET /tickets/assignments` | IT Admin | AC104 |
-| Antrean Saya | Row badge "Pendamping" | Shown when the viewer is a helper. No work action in the row; the counter includes the row | `GET /tickets/worklist` | Assigned worker | AC100 |
-| Ticket detail | Fact "Staf IT" | "Budi (PIC)" then "Pendamping: Andi, Citra"; "Belum ditugaskan" without a PIC. Every reader sees it | `GET /tickets/:number` | Reader | AC93, AC102 |
-| Ticket detail | Work actions | Shown only to the PIC (from `allowed_actions`). A helper sees the reply box and no work button | `GET /tickets/:number` | Assigned worker | AC95, AC96 |
-| Riwayat | Helper change | "Pendamping: Andi, Citra → Andi, Dewi" | `GET /tickets/:number/changes` | Reader | AC105 |
-| Notifications | Helper notices | "Anda ditambahkan sebagai pendamping TKT-<n>" and "Anda dilepas dari TKT-<n>" | Notification list | Recipient | AC101 |
-| Kalender IT | Bar and summary | One bar per ticket: "Budi +2". The summary lists the PIC and the helpers. The staff filter matches the PIC or a helper | `GET /it-calendar/entries` | `ticketing:calendar:read` | AC103 |
+| Tugaskan, Alihkan, Ubah Penugasan | "Pendamping" multi-select (`MultiSelectForm`) | Optional, IT Staff only, never the PIC, at most 100. Alihkan and Ubah Penugasan open with the saved `helpers` | Sent as `helper_ids` with `POST /assign`, `/reassign`, or `/change-priority` | Assign | AC93, AC94, AC98, AC99 |
+| Ubah Penugasan | Title and button | Title "Ubah Penugasan"; button "Simpan". Priority, schedule (S5 and #183 rules), and helpers | `POST /change-priority` | Assign | AC98, AC105 |
+| Penugasan Tiket queue | Column "Staf IT" and filter | PIC name, then "+N" for N `helpers`; the "Staf IT" filter matches the PIC or a helper | `GET /tickets/assignments` | IT Admin | AC106 |
+| Antrean Saya | Row badge "Pendamping" | Shown when the item `role` is `helper`. No work action in the row. Active tabs and history list helper rows; "Perlu Ditutup" does not | `GET /tickets/worklist` | Assigned worker | AC100 |
+| Ticket detail | Fact "Staf IT" | "Budi (PIC)" then "Pendamping: Andi, Citra"; "Belum ditugaskan" without a PIC | `GET /tickets/:number` (`assignee`, `helpers`) | Reader | AC93, AC102 |
+| Ticket detail | IT view and work actions | The IT view (back link, reply wording) follows `viewer_relation` (`pic` or `helper`), not the work actions. Work buttons follow `allowed_actions`, so a helper sees the reply box and no work button | `GET /tickets/:number` | Reader | AC95, AC96, AC97 |
+| Riwayat | Helper change | "Pendamping: Andi, Citra → Andi, Dewi"; an empty list shows "–" | `GET /tickets/:number/changes` | Reader | AC105 |
+| Notifications | Helper notices | "Anda ditambahkan sebagai pendamping TKT-<n>" opens the ticket; "Anda dilepas dari TKT-<n>" opens Antrean Saya | Notification list | Recipient | AC101 |
+| Kalender IT | Bar, day dialog, agenda, summary | "<title> · Budi +2" on the bar, in the day dialog, and in the phone agenda. The summary lists the PIC and all helpers. The staff filter matches the PIC or a helper | `GET /it-calendar/entries` (`assignee`, `helpers`) | `ticketing:calendar:read` | AC103 |
 
 ### Permission matrix for helpers
 
-| Action on a visible ticket | PIC | Helper | IT Admin | Requester |
-|---|---|---|---|---|
-| Read detail and history | allow | allow | allow | allow (own) |
-| Reply as IT, with files | allow | allow | allow | deny (replies as Requester) |
-| Start, request info, resolve, close | allow | deny | allow (close only, as today) | deny |
-| Add or remove helpers | deny | deny | allow | deny |
+| Action on a visible ticket | PIC | Helper | IT Admin | Requester | System (`is_system`) |
+|---|---|---|---|---|---|
+| Read detail, history, thread, attachments | allow | allow | allow | allow (own) | allow |
+| Reply as IT, with files | allow | allow | allow | deny (replies as Requester) | deny (actor key) |
+| Delete a reply or file | deny | deny | deny | allow (own plain reply, S3) | deny |
+| Start, request info, resolve, close, close without response | allow | deny (404) | allow (close and close without response only, as today) | deny | deny (actor key) |
+| Add or remove helpers | deny | deny | allow | deny | allow |
 
 ### States and messages
 
-- A helper list that contains the PIC, a non-IT person, or a duplicate: the field shows "Pendamping tidak valid" and nothing saves.
-- On a `resolved`, `closed`, `rejected`, or `cancelled` ticket the Pendamping field is read-only.
-- After save, refresh the queue, detail, history, Antrean Saya counters, and the calendar entries.
+- A helper list with the PIC, a non-IT person, or a duplicate: the field shows "Pendamping tidak valid" and nothing saves.
+- After save, refresh the queue, detail, history, Antrean Saya and its counters, and the calendar entries.
