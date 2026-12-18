@@ -157,7 +157,7 @@ Staf S1, Staf S2, and Staf S3 hold the IT Staff key. Staf S3 has no ticket.
 | ID | Rule | Given / when / then | Screen | Covered by |
 |---|---|---|---|---|
 | AC1 | BR1, BR2 | Given an IT Admin, when the IT Admin opens "Dasbor IT" from the menu, then the page `/ticket/dashboard` shows the cards Lewat Target, Beban Kerja Staf, and Rata-rata Respons Pertama in this order | `/ticket/dashboard` | route test + QA black box |
-| AC2 | BR1 | Given the Requester P1 and the IT Staff S1, when each opens `/ticket/dashboard` or calls its API, then the screen shows "Akses Ditolak", the API answers 403, and the menu has no "Dasbor IT" (DB-04) | `/ticket/dashboard` | route test + QA black box |
+| AC2 | BR1 | Given the Requester P1 and the IT Staff S1, when each opens `/ticket/dashboard` or calls its API, then the route guard redirects to `/`, which opens the home page of the keys of the person (for example the IT Staff queue), the API answers 403, and the menu has no "Dasbor IT" (DB-04). History: the screen showed "Akses Ditolak" before 2026-12-18, E2E report E1 (rbac `ui.md` → States) | `/ticket/dashboard` | route test + QA black box |
 | AC3 | BR1 | Given an `is_system` account without a Ticketing key, when it opens the page, then it reads the three cards | `/ticket/dashboard` | route test |
 | AC4 | BR1 | Given an IT Admin, when the IT Admin logs in, then the home page is still `/ticket/assignment` | `/` | route test |
 | AC5 | BR3 | Given the fixtures, when the IT Admin reads the card Lewat Target, then the count is 2: TKT-101 and TKT-102 | `/ticket/dashboard` | service test + QA black box (DB-03) |

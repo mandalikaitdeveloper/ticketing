@@ -189,3 +189,26 @@ describe("assignment form errors", () => {
         expect(onClose).not.toHaveBeenCalled();
     });
 });
+
+describe("assignment form: staff options with a shared name (E2)", () => {
+    it("adds the email to the options of two staff with one name and keeps a unique name as it is", async () => {
+        const person = (id: string, name: string, email: string, open_tickets: number) => ({
+            id, name, email, position: null, department: null, last_login_at: new Date(), open_tickets,
+        });
+        vi.mocked(directory.list).mockResolvedValue({
+            items: [person(staffId, "Staf Satu", "staf1@example.test", 0), person(previousStaffId, "Staf Satu", "staf2@example.test", 3),
+                person("0d3c8a54-3b7e-4d7e-9a43-6f6d6a2c1b10", "Adi", "adi@example.test", 1)],
+            page: 1, take: 100, total: 3, query: { it_staff: true, page: 1, take: 100 },
+        });
+        setup("assign", makeTicket({ assignee: null }));
+        const staff = await screen.findByRole("combobox", { name: /Staf IT/ });
+        await waitFor(() => expect(staff).toHaveProperty("disabled", false));
+        fireEvent.click(staff);
+        const labels = (await screen.findAllByRole("option")).map((option) => option.textContent);
+        expect(labels).toEqual([
+            "Staf Satu · staf1@example.test (0 tiket terbuka)",
+            "Staf Satu · staf2@example.test (3 tiket terbuka)",
+            "Adi (1 tiket terbuka)",
+        ]);
+    });
+});
