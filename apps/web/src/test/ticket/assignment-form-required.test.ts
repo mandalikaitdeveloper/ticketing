@@ -60,6 +60,15 @@ describe("assignmentFieldsSchema", () => {
             expect(messages(schema, { ...filled, helper_ids: [andi, andi] })).toEqual({ helper_ids: "Pendamping tidak valid" });
         });
 
+        it("the same id in another case fails as a duplicate and as the PIC (F4)", () => {
+            expect(messages(schema, { ...filled, helper_ids: [andi, andi.toUpperCase()] })).toEqual({ helper_ids: "Pendamping tidak valid" });
+            expect(messages(schema, { ...filled, helper_ids: [pic.toUpperCase()] })).toEqual({ helper_ids: "Pendamping tidak valid" });
+        });
+
+        it("an id that is not a guid fails with Pendamping tidak valid, as in the shared schema (F4)", () => {
+            expect(messages(schema, { ...filled, helper_ids: ["not-a-guid"] })).toEqual({ helper_ids: "Pendamping tidak valid" });
+        });
+
         it("more than 100 helpers fail with Pendamping tidak valid", () => {
             const many = Array.from({ length: 101 }, (_, index) => `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`);
             expect(messages(schema, { ...filled, helper_ids: many })).toEqual({ helper_ids: "Pendamping tidak valid" });

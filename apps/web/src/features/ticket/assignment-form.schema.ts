@@ -17,9 +17,8 @@ const AssignmentFieldsSchema = z.object({
     helper_ids: z.array(z.string()),
 });
 
+// The message of the PIC-in-helpers check. The shape rules (guid, 100 at most, no duplicate) come from the shared schema.
 export const HELPER_INVALID_MESSAGE = "Pendamping tidak valid";
-// The same limit as the shared request schema (S22).
-const HELPERS_MAX = 100;
 
 /**
  * Form fields of the assign, reassign, and priority dialogs. Each required field has its own rule, so an empty submit
@@ -47,20 +46,20 @@ export const assignmentFieldsSchema = (
         target_time: requiresTarget
             ? z.string({ message: "Jam selesai wajib diisi" }).min(1, "Jam selesai wajib diisi")
             : z.string(),
-        helper_ids: z.array(z.string(), { message: HELPER_INVALID_MESSAGE }).max(HELPERS_MAX, HELPER_INVALID_MESSAGE),
+        helper_ids: RequestTicketAssignSchema.shape.helper_ids.unwrap(),
     }).superRefine((fields, ctx) => {
-        // The PIC is not a helper and a helper appears once (AC94). The server checks again (422 on `helper_ids`).
-        const ids = fields.helper_ids.map((id) => id.toLowerCase());
+        // The PIC is not a helper (AC94). The shared schema checks the rest. The server checks again (422 on `helper_ids`).
         const pic = fields.assignee_id?.toLowerCase();
-        if ((pic !== undefined && ids.includes(pic)) || new Set(ids).size !== ids.length) {
+        if (pic !== undefined && fields.helper_ids.some((id) => id.toLowerCase() === pic)) {
             ctx.addIssue({ code: "custom", path: ["helper_ids"], message: HELPER_INVALID_MESSAGE });
         }
     });
 
-/** The helper list that a save sends, or nothing when the saved list stays the same (order and case do not count). */
+/** The helper list that a save sends, or nothing when the saved list stays the same (order, case, and repeats do not count). */
 export function changedHelpers(next: readonly string[], saved: readonly string[]): string[] | undefined {
+    const nextIds = new Set(next.map((id) => id.toLowerCase()));
     const savedIds = new Set(saved.map((id) => id.toLowerCase()));
-    const same = next.length === saved.length && next.every((id) => savedIds.has(id.toLowerCase()));
+    const same = nextIds.size === savedIds.size && [...nextIds].every((id) => savedIds.has(id));
     return same ? undefined : [...next];
 }
 

@@ -21,6 +21,11 @@ describe("changedHelpers: what the helper list sends", () => {
     it("compares ids without regard to case", () => {
         expect(changedHelpers(["A"], ["a"])).toBeUndefined();
     });
+
+    it("a next list with a duplicate of a saved id is a change, not the same list", () => {
+        expect(changedHelpers(["a", "a"], ["a", "b"])).toEqual(["a", "a"]);
+        expect(changedHelpers(["A", "a"], ["a", "b"])).toEqual(["A", "a"]);
+    });
 });
 
 describe("withoutPerson: a person chosen as PIC leaves the helpers", () => {
