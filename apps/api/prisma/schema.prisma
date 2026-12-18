@@ -312,6 +312,7 @@ model Ticket {
   status                TicketStatus    @default(new)
   priority              TicketPriority?
   target_at             DateTime?
+  planned_start_at      DateTime?
   waiting_since         DateTime?
   resolved_at           DateTime?
   close_allowed_at      DateTime?
