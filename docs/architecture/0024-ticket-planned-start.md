@@ -32,11 +32,11 @@ The facts that constrain the design:
 | Backfill older rows with the assignment time | BR34 forbids an invented start. The calendar fallback gives the same bar |
 | A new status `scheduled` | BR27: the planned start never changes status. It would also change every S6 transition |
 | An order CHECK without the status condition | Q10 allows a finish before the planned start after work begins |
-| Accept `planned_start_at: null` to mean "now" | Null also means "no change" on the edit routes. One explicit mode removes the ambiguity |
+| Accept `planned_start_at: null` to mean "now" | Null would have two readings. On the edit routes, an absent start keeps the stored value, and `planned_start_at: null` is always refused. One explicit mode removes the ambiguity |
 
 ## Consequences
 
-- `RequestTicketAssignSchema` requires `start_mode`, and `planned_start_at` with `scheduled`. A client that sends the old body gets 422. The web change ships in the same branch (L034).
+- `RequestTicketAssignSchema` requires `start_mode`, and `planned_start_at` with `scheduled`. A client that sends the old body gets 422. The web change ships in the same branch (L034). An open tab with the old bundle must reload before the next assignment.
 - `ResponseTicketSchema` and the queue item gain `planned_start_at` (nullable). `TICKET_ACTIONS` gains `change_start`.
 - The history rows `assigned`, `reassigned`, and `reprioritized` may hold `planned_start_at`. The actual start stays the `started` row (BR27).
 - One migration: one column and two CHECKs. Existing rows pass both because the column is null.
