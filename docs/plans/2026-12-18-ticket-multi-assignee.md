@@ -84,14 +84,14 @@ Notes:
 
 ## Execution Context
 
-- Execution mode: `PENDING`
+- Execution mode: `1` (Full execution; start bundle approved by the user 2026-12-18, design `3ada85f` and plan `92ab4ed`, A15–A18 approved)
 - Transport: `cli` (`ORCA_TERMINAL_HANDLE` unset)
 - Orchestrator: `claude:claude-opus-5-5` (this session)
 - Doc author: `claude:claude-opus-5-5` (SA and ARC Mikael)
 - Doc reviewer: `agy:gemini-4-neon-high` (`--mode plan --sandbox`, disposable worktree) — user choice after the Codex usage limit on 2026-12-18; roster answer was `codex:gpt-6.2-astra` medium
 - Main executor (contract, ARC): `claude:sonnet`, `--max-budget-usd 30` per launch
 - Parallel executors: `be = claude:sonnet` (BE Mikael); `fe = claude:sonnet` (FE Mikael); `--max-budget-usd 30` per launch
-- Code reviewer: `codex:gpt-6.2-astra`, effort `medium` (roster); `agy:gemini-4-neon-high` while Codex is limited — the user confirms at the start bundle
+- Code reviewer: `agy:gemini-4-neon-high` (`--mode plan --sandbox`, disposable worktree; user choice at the start bundle while Codex is limited)
 - Review cap: 5 per stage (Full)
 - Finish: push + draft PR + CI check
 - GitHub tracking: `no`
