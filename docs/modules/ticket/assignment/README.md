@@ -604,3 +604,125 @@ Use January 2027 and WIB. Each example starts with an independent ticket. The as
 | Q8 How do older assignments appear? | Show an unset start in detail. Keep the latest assignment day on scheduled bars. |
 | Q9 What starts the bar after work begins? | Actual start. Keep the plan in detail. |
 | Q10 (ARC design, user 2026-12-18) After an early start, may the finish move before the planned start? | Yes. After work begins, a finish change only needs to follow the save time. Before work begins, BR26 holds. |
+
+## Multiple IT staff per ticket
+
+**Status** — Ready, 2026-12-18 (user; SA Mikael).
+
+Ready: 2026-12-18, user (Mikael, SA). Next: SA writes the `ui.md` requirements, then ARC. This change extends S5 BR4, BR5, BR12, BR16, S6 BR18, S11 BR4 and BR11, and the S12 workload card.
+
+### Problem and impact
+
+Some tickets need more than one IT Staff member, for example a project or a migration. Today a ticket has exactly one IT Staff member (`tickets.assignee_id`).
+The IT Admin cannot record the helpers. Helpers cannot read or reply to the ticket, and their work does not show in the calendar or the workload card.
+Outcome: the IT Admin assigns one PIC (penanggung jawab) and zero or more helpers (pendamping). The PIC keeps every work action. Helpers read and reply.
+Success signal: a ticket with a PIC and two helpers shows in the queue, the calendar, and the workload of all three, and only the PIC can change its status.
+Non-goals: no change to the Requester actions, the statuses, the target rules, or the permission keys. No shared ownership of status changes.
+
+### Codebase findings
+
+Paths refer to dev commit `e94a476`.
+
+- `apps/api/prisma/schema.prisma` → `Ticket.assignee_id` (one person) and CHECK `tickets_assignment_complete` (assignee, priority, and target all set or all empty).
+- The relation "assigned" means `assignee_id = person` in four shared places: `packages/shared/src/rbac/scope.ts:36–44` (read scope), `packages/shared/src/ticket/ticket-access.ts:11` (detail link), `apps/api/src/modules/application/ticket/ticket.utils.ts:95–110` (grants of every action, work and reply included), and `work/work.service.ts:67–135` (Antrean Saya).
+- Workload and counts read `assignee_id`: `dashboard/dashboard.service.ts:67–118`, `summary/summary.service.ts:45` (menu counter), `department/person/person.service.ts:46–54` (`open_tickets` in the staff picker).
+- Notifications read `assignee_id`: `notification/notification.service.ts` (assigned, reassigned, events), `notification/jobs/target-missed.service.ts:10–41` (assignee first, then IT Admins).
+- The calendar has one assignee per entry and filters `t.assignee_id` (`it-calendar/it-calendar.service.ts`).
+- The first IT reply sets `first_responded_at` (`reply/reply.service.ts:317–330`).
+- FRM-IT-03 §XIII defines one `tickets.assignee_id`. This change departs from the form by the user's decision (2026-12-18).
+- Practice: ServiceNow keeps one "Assigned to" and an "Additional assignee list"; notifications and access for additional assignees are configured on top ([community thread](https://www.servicenow.com/community/itsm-forum/add-additional-assignee-to-incident-form/m-p/2375071), [SLA impact](https://www.servicenow.com/community/itsm-forum/additional-assignees-and-sla-impact-please-help/m-p/2917014)). [Kemungkinan Besar] — community sources, no official page found. The PIC + helpers model follows this practice.
+
+### Weak points
+
+1. The relation "assigned" is reused for reading, replying, and working. A helper must get the first two and not the third. A single shared change would give helpers the work actions (evidence: `ticket.utils.ts:110`).
+2. "No limit" on helpers (Q14) has a natural bound: helpers come from the holders of `ticketing:ticket:work`, as the PIC does (S5 BR5). The bound is the IT Staff count.
+3. The calendar, workload, and open count change meaning: one ticket counts once for each assigned person. Totals across staff can exceed the ticket count. That is intended (Q12).
+4. The departure from FRM-IT-03 §XIII needs a record for the FRM owner. This README is that record.
+
+### Business rules
+
+| ID | Rule | Source |
+|---|---|---|
+| BR36 | An assignment has exactly one PIC and zero or more helpers. The PIC is the existing IT Staff of the ticket. Helpers are holders of `ticketing:ticket:work`, distinct from the PIC and from each other. No count limit. | Q11, Q14, S5 BR5 |
+| BR37 | Only the PIC runs work actions: start, request info, resolve, close without response. A helper never changes the status. | Q11, Q13 |
+| BR38 | A helper reads the ticket detail and history and replies as IT, with attachments under the existing reply rules. | Q11, S3, S6 |
+| BR39 | The first IT reply, from the PIC or a helper, sets the first response. | Q16, S6 BR18 |
+| BR40 | The IT Admin adds or removes helpers in the assign, reassign, and change dialogs while the status is `new`, `in_progress`, or `waiting_requester`. | Q14 |
+| BR41 | Reassign replaces the PIC. The old PIC leaves the ticket. A helper chosen as the new PIC leaves the helper list. | Q17, S5 BR12 |
+| BR42 | Antrean Saya and its menu counter list the tickets where the person is the PIC or a helper. A helper row shows "Pendamping" and no work action. | Q15 |
+| BR43 | A helper gets a notification when added to or removed from a ticket. Lateness notifications stay with the PIC and the IT Admins. | Q18 |
+| BR44 | The ticket detail shows the PIC, marked, and the helpers to every reader, the Requester included. | Q19 |
+| BR45 | The calendar shows one bar per ticket with the PIC and the helper count. The staff filter matches the PIC or a helper. | Q12, Q20, S11 BR4, BR11 |
+| BR46 | The workload card and the staff picker count a ticket for the PIC and for each helper. The late list stays under the PIC. | Q12, Q21 |
+| BR47 | Every change to the helpers records the old and new helpers in history, with the actor and the version rule. | S5 BR15, BR16 |
+
+### Acceptance criteria
+
+Use January 2027 and WIB. Staff: Budi, Andi, Citra, and Dewi hold the IT Staff key. Eko does not.
+
+| ID | Rule | Example | Screen | Verification |
+|---|---|---|---|---|
+| AC93 | BR36 | Given a new ticket, when the admin assigns Budi as PIC and Andi and Citra as helpers, then detail shows Budi (PIC), Andi, and Citra after reload. | Assign, detail | Route and UI |
+| AC94 | BR36 | Given an assignment, when the helpers include Eko, or the PIC again, or Andi twice, then refuse it and save nothing. | Assign | Route |
+| AC95 | BR37 | Given Budi PIC and Andi helper, when Andi selects Mulai Proses, then refuse it; when Budi selects it, the status becomes `in_progress`. | Detail, Antrean Saya | Route and UI |
+| AC96 | BR38 | Given Andi helper, when Andi opens the ticket and replies with a file, then the reply saves as an IT reply. | Detail | Route |
+| AC97 | BR39 | Given no IT reply yet, when helper Andi replies first, then the first response is the time of that reply. | Detail | Service |
+| AC98 | BR40 | Given an `in_progress` ticket, when the admin removes Citra and adds the IT Staff member Dewi, then the helpers are Andi and Dewi. On a `resolved` ticket the same change is refused. | Change dialog | Route |
+| AC99 | BR41 | Given Budi PIC and Andi helper, when the admin reassigns the PIC to Andi, then Andi is PIC, Budi leaves, and the helper list is empty. | Reassign | Route and history |
+| AC100 | BR42 | Given Andi helper on one ticket, when Andi opens Antrean Saya, then the row shows "Pendamping" without work actions and the counter includes it. | Antrean Saya | Route and UI |
+| AC101 | BR43 | Given an assignment with helper Andi, then Andi gets one "ditambahkan" notification. When the target passes, Andi gets no lateness notification. | Notifications | Service |
+| AC102 | BR44 | Given Budi PIC and Andi helper, when the Requester opens detail, then it shows Budi as PIC and Andi as helper. | Detail | UI |
+| AC103 | BR45 | Given Budi PIC and Andi, Citra helpers, when the calendar has no staff filter, then one bar shows Budi and "+2". With the filter Citra, the same bar shows. | Calendar | Calendar and UI |
+| AC104 | BR46 | Given Budi PIC and Andi helper on one open ticket, then the workload and the picker count one open ticket for Budi and one for Andi. A late ticket lists only Budi. | Dashboard, assign | Service |
+| AC105 | BR47 | Given helpers Andi and Citra, when the admin saves helpers Andi and Dewi, then history shows the old and new helper lists, and a stale version saves nothing. | History | Route |
+
+### Abuse cases
+
+| Case | Attempt | Expected result | Verification |
+|---|---|---|---|
+| AB22 | A helper calls the start, request info, or resolve endpoint directly. | Refused. No status, history, or notification change (BR37). | Route |
+| AB23 | An IT Staff member who is neither PIC nor helper reads or replies to the ticket. | Refused as today (BR38, rbac BR5). | Route |
+| AB24 | A request adds a person without the IT Staff key as a helper. | Refused before any write (BR36). | Route |
+
+### Coverage
+
+| Area | Status | Evidence |
+|---|---|---|
+| C1 Outcome | Clear | Problem and impact; AC93 |
+| C2 Access | Clear | BR37, BR38, BR44; AB22–AB23 |
+| C3 Scope | Clear | Non-goals; Q11–Q21 |
+| C4 Rules | Clear | BR36–BR47, AC93–AC105 |
+| C5 Lifecycle | Clear | BR40, BR41; ASSUMPTION A20 |
+| C6 Transitions | Clear | BR37: no new transition |
+| C7 UX | Clear | BR42, BR44, BR45 |
+| C8 Failures | Clear | AC94, AC95, AC98, AB22–AB24 |
+| C9 Jobs | Clear | BR43: lateness job unchanged for helpers |
+| C10 Privacy and audit | Clear | BR44 (names only), BR47 |
+| C11 Impact | Clear | Codebase findings: scope, access, grants, worklist, counts, notifications, calendar |
+| C12 Terminology | Clear | "PIC" (penanggung jawab) and "Pendamping" (helper); the existing IT Staff of a ticket is the PIC |
+| C13 Completion | Clear | AC93–AC105 name the verification |
+
+### Clarifications for multiple IT staff
+
+#### Session 2026-12-18
+
+| Question | User decision |
+|---|---|
+| Q11 Roles of several staff? | One PIC marked by the IT Admin, plus helpers. |
+| Q12 Calendar and workload? | Count the ticket for every assigned staff member. |
+| Q13 Who runs work actions? | Only the PIC. Helpers read and reply. |
+| Q14 Helper limit and timing? | No limit. Add or remove while the ticket is `new`, `in_progress`, or `waiting_requester`. |
+| Q15 Antrean Saya for helpers? | Yes, with the label "Pendamping" and no work action; the counter includes it. |
+| Q16 Helper reply as first response? | Yes, any IT reply. |
+| Q17 Old PIC on reassign? | The old PIC leaves. A helper may become PIC and leaves the helper list. |
+| Q18 Helper notifications? | Added and removed only. Lateness stays with the PIC and the IT Admins. |
+| Q19 Requester sees helpers? | Yes, PIC marked plus helpers. |
+| Q20 Calendar bar? | One bar per ticket with all names; the staff filter matches PIC or helper. |
+| Q21 Dashboard? | Workload counts helpers; the late list stays under the PIC. |
+| Delivery | PR #192 merged first; this change is its own branch. |
+
+| ID | ASSUMPTION (SA default, shown in the start bundle) | Basis |
+|---|---|---|
+| A20 | A reject keeps the helpers, as it keeps the PIC (S5 A9). | S5 A9 |
+| A21 | A helper who loses the IT Staff key stays on open tickets until the IT Admin removes them, as a former PIC does. | S5, S11 `staff_id` rule |
+| A22 | Assignments before this change have no helpers. No backfill. | Same as BR34 |
