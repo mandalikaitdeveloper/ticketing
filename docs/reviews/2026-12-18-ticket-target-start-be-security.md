@@ -4,13 +4,13 @@ Date: 2026-12-18 · Reviewer: claude:sonnet (BE Mikael, self-review of position 
 
 Scope: apps/api (`ticket/ticket.service.ts`, `ticket/ticket.utils.ts`, `it-calendar/it-calendar.service.ts`, `it-calendar/it-calendar.utils.ts`; tests under `src/test/ticket/`, `src/test/it-calendar/`, `src/test/migration/ticket-planned-start.migration.test.ts`)
 Skill: backend-security-review
-Findings: F1 (medium, should fix, open): an unhandled 500 for a `start_at` at the end of the year 9999 on the target suggestion. F2 (low, should fix, open): the activity log text of a change of priority names only the priority when only the start changed. No high finding.
-Remediation: proposed, not applied in this launch (checkpoint). F1: refuse an out-of-range anchor with 422 on `start_at` in `suggestTarget` before the holiday read, plus one test. F2: choose the activity text by the changed field in `changePriorityHandler` (owner ARC: the controller is outside the BE write list of the plan).
-Re-review: pending. The continuation launch applies the accepted fixes, reruns the affected tests and `bun run --cwd apps/api typecheck`, and updates this file. The scan `bun run check:security` is run by the orchestrator (O7) on the final commit.
+Findings: F1 (medium, should fix, fixed in `00772c5`): an unhandled 500 for a `start_at` at the end of the year 9999 on the target suggestion. F2 (low, should fix, fixed in `e74023e`): the activity log text of a change of priority named only the priority when only the start changed. No high finding.
+Remediation: applied in the continuation launch. F1 (`00772c5`): `suggestTarget` refuses an anchor whose 400-day holiday window cannot be read with 422 on `start_at` ("Waktu mulai tidak valid") before the holiday read. F2 (`e74023e`): the service returns `priorityChanged` and `scheduleChanged`, and `changePriorityHandler` writes "Ubah prioritas", "Ubah jadwal", or "Ubah prioritas dan jadwal". ARC allowed the edit of the controller.
+Re-review: done in the continuation launch, see the section Re-review. The scan `bun run check:security` is run by the orchestrator (O7) on the final commit.
 
 Status: PASS
 
-`Status: PASS` follows the rule of the skill: no 🔴 finding remains. F1 and F2 are 🟡 and stay open until the continuation launch.
+`Status: PASS` follows the rule of the skill: no 🔴 finding remains. F1 and F2 are 🟡 and are fixed.
 
 ## Routes reviewed
 
@@ -64,11 +64,19 @@ No rule of BR25 to BR35 that touches the BE lacks a test. BR31 and the web side 
 
 ## Remediation
 
-None applied in this launch (security checkpoint). The proposals above go to the continuation launch.
+- **F1: fixed in `00772c5`.** The guard `holidayWindowReadable` in `ticket.service.ts` refuses an anchor whose Jakarta day plus 400 days is after 9999-12-31, and answers 422 `VALIDATION_ERROR` on `start_at`. The guard runs before the holiday read. The contract is unchanged. Tests: service "F1" (the error is a `ValidationError` on `start_at`, and `holiday.findMany` is not called); route "F1" (422 on `start_at`, not 500). RED: the service test failed with `PrismaClientValidationError` (Invalid Date) before the fix.
+- **F2: fixed in `e74023e`.** `changeTicketPriority` returns `priorityChanged` and `scheduleChanged`. The controller writes "Ubah prioritas tiket TKT-n", "Ubah jadwal tiket TKT-n", or "Ubah prioritas dan jadwal tiket TKT-n". Test: route "F2" (three requests, three texts). RED: the test received "Ubah prioritas" three times before the fix.
 
 ## Re-review
 
-Pending the continuation launch. The checklist walk of this review:
+Commands run on `e74023e` (the fixes are `00772c5` and `e74023e`):
+
+- `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/api gate`: exit 0 (conventions 0 error, 0 warn; arch 22 pass, 0 fail; typecheck clean).
+- `bun run --cwd apps/api test src/test/ticket/ src/test/it-calendar/`: 1946 pass, 0 fail, exit 0.
+- `bun run --cwd apps/api test:migration`: 189 pass, 0 fail, exit 0.
+- `bun run check:parity`: 0 error, 0 warn, exit 0.
+
+Result: F1 and F2 are closed. No new finding. The checklist walk of the first review:
 
 - **Authorization (S01, S05):** all three write routes and the suggestion keep `requirePerm(ticket:assign)`. A Requester gets 403 on all four with valid targets, and the dates and the history stay (route "AB19"). 401 on all four with a start in the request (route "401 on assign, reassign, change-priority, and the suggestion"). The actor comes from the session (`sessionSub`, `sessionActor`), never from the body (S10). `change_start` has the grant `ticket:assign` with relation `all`, as `change_target` does; a Requester and a worker never get it in `allowed_actions` (utils test "AB19").
 - **SQL (D04, D05, D09):** the only changed SQL is `candidateQuery`: one new column `t.planned_start_at` and `COALESCE(candidate.planned_start_at, candidate.assigned_at)`. It is a tagged template with no interpolated value. No new loop and no `await` in a loop. The suggestion path swaps an inline holiday read for `loadHolidayDates`, one bounded read (`take: 400`).
@@ -87,7 +95,7 @@ Pending the continuation launch. The checklist walk of this review:
 | POST assign | ok: the stored start is the request `now` or a checked future time; no actor, status, or version field is read | ok: the same body twice gives one effect and one 409 (tests "AC50", "AC92") | ok: 403 for a Requester (AB19) | n/a: an IT Admin action on all rows by design (BR2) | ok: a start or a finish in the past gives 422; a finish at or before the start gives 422 (AC80, AC81) | n/a: no posted record; a started ticket gives 409 for a start change (AC87) | n/a |
 | POST reassign | ok: an unknown key gives 422; a start on a started ticket gives 409 | ok: a replay carries the old version and gets 409 | ok: 403 | n/a | ok: same field rules | ok: `in_progress` and later give 409 for a start (AC87); a reject or a reopen never unlocks it (BR30) | n/a |
 | POST change-priority | ok: `planned_start_at: null` gives 422 | ok: the stored start sent again writes nothing and keeps the version | ok: 403 | n/a | ok: same field rules | ok: 409 after work begins | n/a |
-| GET target-suggestion | n/a: a read; the anchor is the caller's own input and the echo is the same instant in UTC | ok: read only | ok: 403 for a Requester | n/a | 🟡 F1: a start at the end of the year 9999 gives 500 | n/a | n/a |
+| GET target-suggestion | n/a: a read; the anchor is the caller's own input and the echo is the same instant in UTC | ok: read only | ok: 403 for a Requester | n/a | ok (was F1, fixed in `00772c5`): a start at the end of the year 9999 gives 422 | n/a | n/a |
 | GET it-calendar/entries | n/a | ok: read only | ok: the viewer rules are unchanged (AB21) | ok: a Requester gets `can_open: false` and `detail: null` on another person's bar | n/a | n/a | n/a |
 
 ### Coverage (owasp.md)
