@@ -135,21 +135,25 @@ export function splitNul(output: string): string[] {
 }
 
 export interface TeamPolicy {
-    /** The policy of the staging ref, or undefined when it cannot be read. */
+    /** The policy of the trusted ref, or undefined when it cannot be read. */
     config?: TeamConfig;
-    /** The ref that gave the policy: `origin/staging`, or `origin/main` before `staging` exists. */
+    /** The ref that gave the policy: `origin/dev`, or an older ref while `dev` does not exist. */
     ref: string;
     /** False when `git fetch` failed; the policy then comes from the last fetched ref. */
     fetched: boolean;
     error?: string;
 }
 
+/** The refs that can hold docs/team.md, newest model first (docs/ai-development-flow.md §2.0.1). */
+export const POLICY_BRANCHES = ["dev", "staging", "main"] as const;
+
 /**
- * The trusted policy for a local session: docs/team.md at origin/staging, never the working tree.
- * Before `staging` exists (no remote branch and no fetched copy) it reads origin/main.
+ * The trusted policy for a local session: docs/team.md at origin/dev, never the working tree.
+ * Only while `dev` does not exist (no remote branch and no fetched copy) it reads origin/staging,
+ * then origin/main. `staging` and `main` of the clean-copy model hold no docs/team.md.
  * A local edit of docs/team.md (a new holder, `Mode: solo`) therefore unlocks nothing.
  */
-export function policyFromStaging(run: (args: string[]) => string = (args) => git(args)): TeamPolicy {
+export function policyFromDev(run: (args: string[]) => string = (args) => git(args)): TeamPolicy {
     const tryRun = (args: string[]): boolean => {
         try {
             run(args);
@@ -158,10 +162,16 @@ export function policyFromStaging(run: (args: string[]) => string = (args) => gi
             return false;
         }
     };
-    const stagingFetched = tryRun(["fetch", "--quiet", "origin", "staging"]);
-    const stagingExists = stagingFetched || tryRun(["rev-parse", "--verify", "--quiet", "refs/remotes/origin/staging"]);
-    const branch = stagingExists ? "staging" : "main";
-    const fetched = stagingExists ? stagingFetched : tryRun(["fetch", "--quiet", "origin", "main"]);
+    let branch: string = POLICY_BRANCHES[POLICY_BRANCHES.length - 1] as string;
+    let fetched = false;
+    for (const candidate of POLICY_BRANCHES) {
+        const candidateFetched = tryRun(["fetch", "--quiet", "origin", candidate]);
+        if (candidateFetched || tryRun(["rev-parse", "--verify", "--quiet", `refs/remotes/origin/${candidate}`])) {
+            branch = candidate;
+            fetched = candidateFetched;
+            break;
+        }
+    }
     const ref = `origin/${branch}`;
     try {
         return { config: parseTeam(run(["show", `${ref}:docs/team.md`])), ref, fetched };

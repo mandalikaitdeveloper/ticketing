@@ -1,7 +1,9 @@
-import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { parseTeam } from "../team-config.ts";
-import { deriveQaPassed, holderConfig, lastHandOff, moduleFacts, parseFeatures, qaPassedWithSignOff, queueFor, render, statusOf } from "../team-queue.ts";
+import { deriveQaPassed, holderConfig, lastHandOff, moduleFacts, parseFeatures, qaPassedWithSignOff, queueFor, releasedDevSha, render, statusOf } from "../team-queue.ts";
 
 const prd = `# Product PRD
 
@@ -99,11 +101,11 @@ describe("team queue", () => {
         expect(deriveQaPassed(parseFeatures(prd), pending, () => undefined, () => false)[3]?.status).toBe("qa");
     });
 
-    const sameOnMain = (path: string) => (path === "docs/qa/2026-11-25-return.md" ? read(path) : undefined);
+    const sameInRelease = (path: string) => (path === "docs/qa/2026-11-25-return.md" ? read(path) : undefined);
 
-    test("a qa-passed row whose signed head commit is merged into origin/main shows as implemented", () => {
+    test("a qa-passed row whose signed head commit is in the released dev commit shows as implemented", () => {
         const merged: string[] = [];
-        const rows = deriveQaPassed(parseFeatures(prd), read, sameOnMain, (sha) => {
+        const rows = deriveQaPassed(parseFeatures(prd), read, sameInRelease, (sha) => {
             merged.push(sha);
             return sha === "abc1234";
         });
@@ -113,18 +115,18 @@ describe("team queue", () => {
     });
 
     test("a PASS report whose head commit is not merged stays qa-passed", () => {
-        expect(deriveQaPassed(parseFeatures(prd), read, sameOnMain, () => false)[3]).toMatchObject({ status: "qa-passed", next: ["USER"] });
+        expect(deriveQaPassed(parseFeatures(prd), read, sameInRelease, () => false)[3]).toMatchObject({ status: "qa-passed", next: ["USER"] });
     });
 
-    test("an old PASS report on origin/main for another head commit does not count as released", () => {
+    test("an old PASS report in the released dev commit for another head commit does not count as released", () => {
         const oldPass = (path: string) =>
             path === "docs/qa/2026-11-25-return.md" ? "Head commit: `0dd0000` · Team mode: team\nResult: PASS · Sign-off: Dewi, 2026-11-20\n" : undefined;
         expect(deriveQaPassed(parseFeatures(prd), read, oldPass, () => true)[3]).toMatchObject({ status: "qa-passed", next: ["USER"] });
     });
 
-    test("an older or pending report on origin/main does not count as released", () => {
-        const onMain = (path: string) => (path === "docs/qa/2026-11-25-return.md" ? "Result: PENDING · Sign-off: pending\n" : undefined);
-        expect(deriveQaPassed(parseFeatures(prd), read, onMain, () => true)[3]).toMatchObject({ status: "qa-passed", next: ["USER"] });
+    test("an older or pending report in the released dev commit does not count as released", () => {
+        const inRelease = (path: string) => (path === "docs/qa/2026-11-25-return.md" ? "Result: PENDING · Sign-off: pending\n" : undefined);
+        expect(deriveQaPassed(parseFeatures(prd), read, inRelease, () => true)[3]).toMatchObject({ status: "qa-passed", next: ["USER"] });
     });
 
     test("only a final PASS with a named, dated sign-off counts", () => {
@@ -161,5 +163,39 @@ describe("holderConfig", () => {
 
     test("an unreadable staging policy fails closed and names the ref", () => {
         expect(() => holderConfig({ ref: "origin/staging", fetched: true, error: "missing" })).toThrow("origin/staging");
+    });
+});
+
+describe("releasedDevSha", () => {
+    let repo: string;
+    const sh = (...args: string[]) =>
+        Bun.spawnSync(["git", "-c", "user.name=t", "-c", "user.email=t@example.test", ...args], { cwd: repo }).stdout.toString().trim();
+
+    beforeEach(() => {
+        repo = mkdtempSync(join(tmpdir(), "team-queue-test-"));
+        sh("init", "-q", "-b", "main");
+        // `git log origin/main` reads this ref; a plain ref is enough for the test.
+        sh("commit", "-q", "--allow-empty", "-m", "release(main): staging aaaaaaa", "-m", `Source: staging@${"a".repeat(40)}\nSource: dev@${"1".repeat(40)}`);
+        sh("update-ref", "refs/remotes/origin/main", "HEAD");
+    });
+
+    afterEach(() => rmSync(repo, { recursive: true, force: true }));
+
+    test("reads the newest Source: dev@ line on origin/main", () => {
+        expect(releasedDevSha(repo)).toBe("1".repeat(40));
+        sh("commit", "-q", "--allow-empty", "-m", "release(main): staging bbbbbbb", "-m", `Source: staging@${"b".repeat(40)}\nSource: dev@${"2".repeat(40)}`);
+        sh("update-ref", "refs/remotes/origin/main", "HEAD");
+        expect(releasedDevSha(repo)).toBe("2".repeat(40));
+    });
+
+    test("ignores a commit without the line", () => {
+        sh("commit", "-q", "--allow-empty", "-m", "chore: unrelated");
+        sh("update-ref", "refs/remotes/origin/main", "HEAD");
+        expect(releasedDevSha(repo)).toBe("1".repeat(40));
+    });
+
+    test("returns undefined before the first release", () => {
+        sh("update-ref", "-d", "refs/remotes/origin/main");
+        expect(releasedDevSha(repo)).toBeUndefined();
     });
 });

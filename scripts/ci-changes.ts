@@ -59,7 +59,7 @@ export function decideJobs(changedFiles: string[]): CiJobs {
     return jobs;
 }
 
-/** A push to main or staging, or a missing base, checks everything. */
+/** A push to dev, or a missing base, checks everything. */
 export function decideForEvent(eventName: string, base: string | undefined, changedFiles: () => string[]): CiJobs {
     if (eventName !== "pull_request") return { ...ALL };
     if (!base || /^0+$/.test(base)) return { ...ALL };

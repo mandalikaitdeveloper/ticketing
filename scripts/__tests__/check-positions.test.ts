@@ -18,7 +18,7 @@ import {
     nextLink,
     whoami,
 } from "../check-positions.ts";
-import { type TeamConfig, ownersOf, parseMode, parseTeam, policyFromStaging, positionsOf, splitNul } from "../team-config.ts";
+import { type TeamConfig, ownersOf, parseMode, parseTeam, policyFromDev, positionsOf, splitNul } from "../team-config.ts";
 
 const team = (mode: "solo" | "team") => `# Team
 
@@ -225,7 +225,7 @@ describe("policy from the base revision", () => {
     });
 });
 
-describe("whoami (policy from staging)", () => {
+describe("whoami (policy from dev)", () => {
     const fromMain = (c: TeamConfig, fetched = true, ref = "origin/main") => ({ config: c, fetched, ref });
 
     test("no user.email asks to set it first in team mode", () => {
@@ -270,55 +270,59 @@ describe("whoami (policy from staging)", () => {
         expect(whoami({ fetched: true, ref: "origin/main", error: "missing" }, "budi@example.test").ok).toBe(false);
     });
 
-    test("team mode when origin/staging is unreachable names origin/staging", () => {
-        const result = whoami(fromMain(config, false, "origin/staging"), "budi@example.test");
+    test("team mode when origin/dev is unreachable names origin/dev", () => {
+        const result = whoami(fromMain(config, false, "origin/dev"), "budi@example.test");
         expect(result.ok).toBe(false);
-        expect(result.message).toContain("origin/staging tidak terjangkau");
+        expect(result.message).toContain("origin/dev tidak terjangkau");
     });
 
-    test("policyFromStaging reads origin/staging, never the working tree", () => {
+    test("policyFromDev reads origin/dev, never the working tree", () => {
         const calls: string[] = [];
         const run = (args: string[]) => {
             calls.push(args.join(" "));
             if (args[0] === "show") return team("team");
             return "";
         };
-        const policy = policyFromStaging(run);
-        expect(policy).toMatchObject({ fetched: true, ref: "origin/staging" });
+        const policy = policyFromDev(run);
+        expect(policy).toMatchObject({ fetched: true, ref: "origin/dev" });
         expect(policy.config?.mode).toBe("team");
-        expect(calls).toEqual(["fetch --quiet origin staging", "show origin/staging:docs/team.md"]);
+        expect(calls).toEqual(["fetch --quiet origin dev", "show origin/dev:docs/team.md"]);
     });
 
-    test("policyFromStaging falls back to origin/main while staging does not exist", () => {
+    test("policyFromDev falls back to origin/staging, then origin/main, while dev does not exist", () => {
         const calls: string[] = [];
         const run = (args: string[]) => {
             calls.push(args.join(" "));
-            if (args.join(" ").includes("staging")) throw new Error("no staging");
+            if (/\b(dev)\b/.test(args.join(" "))) throw new Error("no dev");
             if (args[0] === "show") return team("team");
             return "";
         };
-        const policy = policyFromStaging(run);
-        expect(policy).toMatchObject({ fetched: true, ref: "origin/main" });
-        expect(policy.config?.mode).toBe("team");
+        expect(policyFromDev(run)).toMatchObject({ fetched: true, ref: "origin/staging" });
         expect(calls).toEqual([
+            "fetch --quiet origin dev",
+            "rev-parse --verify --quiet refs/remotes/origin/dev",
             "fetch --quiet origin staging",
-            "rev-parse --verify --quiet refs/remotes/origin/staging",
-            "fetch --quiet origin main",
-            "show origin/main:docs/team.md",
+            "show origin/staging:docs/team.md",
         ]);
+
+        const onlyMain = (args: string[]) => {
+            if (/\b(dev|staging)\b/.test(args.join(" "))) throw new Error("missing");
+            return args[0] === "show" ? team("team") : "";
+        };
+        expect(policyFromDev(onlyMain)).toMatchObject({ fetched: true, ref: "origin/main" });
     });
 
-    test("policyFromStaging marks a failed fetch and keeps the cached origin/staging", () => {
-        const policy = policyFromStaging((args) => {
+    test("policyFromDev marks a failed fetch and keeps the cached origin/dev", () => {
+        const policy = policyFromDev((args) => {
             if (args[0] === "fetch") throw new Error("offline");
             return args[0] === "show" ? team("solo") : "";
         });
-        expect(policy).toMatchObject({ fetched: false, ref: "origin/staging" });
+        expect(policy).toMatchObject({ fetched: false, ref: "origin/dev" });
         expect(policy.config?.mode).toBe("solo");
     });
 
-    test("policyFromStaging marks a failed fetch and keeps the cached origin/main", () => {
-        const policy = policyFromStaging((args) => {
+    test("policyFromDev with no cached ref at all ends on origin/main", () => {
+        const policy = policyFromDev((args) => {
             if (args[0] === "fetch" || args[0] === "rev-parse") throw new Error("offline");
             return team("solo");
         });
@@ -326,13 +330,13 @@ describe("whoami (policy from staging)", () => {
         expect(policy.config?.mode).toBe("solo");
     });
 
-    test("an unreadable origin/staging policy does not fall back to origin/main", () => {
-        const policy = policyFromStaging((args) => {
+    test("an unreadable origin/dev policy does not fall back to an older ref", () => {
+        const policy = policyFromDev((args) => {
             if (args[0] === "show") throw new Error("missing file");
             return "";
         });
         expect(policy.config).toBeUndefined();
-        expect(policy.ref).toBe("origin/staging");
+        expect(policy.ref).toBe("origin/dev");
     });
 });
 

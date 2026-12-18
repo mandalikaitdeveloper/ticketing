@@ -166,13 +166,21 @@ const git = (args: string[]): string | null => {
     return r.status === 0 ? r.stdout : null;
 };
 
+/** The PR base ref. On `dev`, `staging`, or `main` the branch has no PR base: use `origin/dev`. */
+const prBaseRef = (): string => {
+    const branch = git(["rev-parse", "--abbrev-ref", "HEAD"])?.trim() ?? "";
+    try {
+        return baseRef(branch, (ref) => git(["rev-parse", "--verify", "--quiet", `refs/remotes/${ref}`]) !== null);
+    } catch {
+        return "origin/dev";
+    }
+};
+
 const mergeBase = (): string => {
     // The PR base (scripts/branch-base.ts, flow §2.0.1), then the older fallbacks.
-    const branch = git(["rev-parse", "--abbrev-ref", "HEAD"])?.trim() ?? "";
-    const prBase = baseRef(branch, (ref) => git(["rev-parse", "--verify", "--quiet", `refs/remotes/${ref}`]) !== null);
     // A push that creates a branch sends an all-zero `before`; compare with HEAD^, as check:security does.
     const given = baseArg && /^0+$/.test(baseArg) ? "HEAD^" : baseArg;
-    const candidates = given ? [given] : [prBase, "origin/main", "main"];
+    const candidates = given ? [given] : [prBaseRef(), "origin/main", "main"];
     for (const ref of candidates) {
         const mb = git(["merge-base", ref, "HEAD"]);
         if (mb) return mb.trim();
