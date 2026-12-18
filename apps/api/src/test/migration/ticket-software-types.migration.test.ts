@@ -221,6 +221,20 @@ describe("migration category_software_list (BR42 to BR44)", () => {
         });
     });
 
+    it("a Lainnya renamed to another name stays as it is; the move adds a new active Lainnya", async () => {
+        await inRollback(async () => {
+            await restoreOldList();
+            const lainnyaId = await categoryId("Lainnya");
+            await client.query("UPDATE categories SET name = 'Umum', sort_order = 40 WHERE id = $1", [lainnyaId]);
+
+            await client.query(MOVE_SQL);
+
+            expect(await formOptions()).toEqual(["ERP", "POS", "HRIS", "DRP", "Lainnya", "Umum"]);
+            expect(await categoryId("Lainnya")).not.toBe(lainnyaId);
+            expect(await settingsList()).toContainEqual({ name: "Umum", sort_order: 40, is_active: true });
+        });
+    });
+
     it("AC78: after the move, the reactivate write puts Jaringan back in the form options", async () => {
         await inRollback(async () => {
             await restoreOldList();
