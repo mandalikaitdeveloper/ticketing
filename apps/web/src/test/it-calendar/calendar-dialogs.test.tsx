@@ -5,6 +5,7 @@ import { useState } from "react";
 import type { ResponseCalendarEntryDTO } from "@ticketing/shared/it-calendar/it-calendar.schema";
 import { CalendarDayDialog } from "@/features/it-calendar/components/calendar-day-dialog";
 import { CalendarSummaryDialog } from "@/features/it-calendar/components/calendar-summary-dialog";
+import { CalendarWeekAgenda } from "@/features/it-calendar/components/calendar-week-agenda";
 import { CalendarEmpty, CalendarError, CalendarSkeleton, CalendarTooMany } from "@/features/it-calendar/components/calendar-states";
 
 // The dialog has no router in this test. A stand-in for the router `Link` marks the anchor, so a plain `<a href>`
@@ -44,6 +45,16 @@ describe("CalendarSummaryDialog", () => {
         expect(within(dialog).queryByText(/TKT-/)).toBeNull();
         expect(within(dialog).queryByText("Lewat Target")).toBeNull();
         expect(within(dialog).queryByText("Sedang")).toBeNull();
+    });
+
+    test("AC103: the summary lists the PIC and every helper, and shows no Pendamping row without helpers", () => {
+        const { rerender } = render(<CalendarSummaryDialog entry={entry({ helpers: [{ id: "a", name: "Andi" }, { id: "c", name: "Citra" }] })} onClose={vi.fn()} />);
+        const dialog = screen.getByRole("dialog", { name: "Printer gudang" });
+        expect(within(dialog).getByText("Rani Pratama")).toBeTruthy();
+        expect(within(dialog).getByText("Pendamping")).toBeTruthy();
+        expect(within(dialog).getByText("Andi, Citra")).toBeTruthy();
+        rerender(<CalendarSummaryDialog entry={entry({ helpers: [] })} onClose={vi.fn()} />);
+        expect(screen.queryByText("Pendamping")).toBeNull();
     });
 
     test("AC19: the number, the priority, and Lewat Target show when detail is filled", () => {
@@ -159,6 +170,15 @@ describe("CalendarSummaryDialog focus fallback", () => {
 
 describe("CalendarDayDialog", () => {
     const five = ["A", "B", "C", "D", "E"].map((letter) => entry({ title: `Tiket ${letter}`, start_date: "2027-01-11", end_date: "2027-01-11" }));
+
+    test("AC103: the day dialog and the phone agenda show the PIC with +N for N helpers", () => {
+        const withHelpers = entry({ title: "Tiket Bantu", start_date: "2027-01-11", end_date: "2027-01-11", helpers: [{ id: "a", name: "Andi" }, { id: "c", name: "Citra" }] });
+        const { unmount } = render(<CalendarDayDialog date="2027-01-11" entries={[withHelpers]} holidays={[]} onOpenEntry={vi.fn()} onClose={vi.fn()} />);
+        expect(within(screen.getByRole("dialog")).getByRole("button", { name: /^Tiket Bantu · Rani Pratama \+2/ })).toBeTruthy();
+        unmount();
+        render(<CalendarWeekAgenda entries={[withHelpers]} holidays={[]} window={{ from: "2027-01-11", to: "2027-01-17" }} today="2027-01-13" onOpenEntry={vi.fn()} onOpenDay={vi.fn()} />);
+        expect(screen.getByRole("button", { name: /^Tiket Bantu · Rani Pratama \+2/ })).toBeTruthy();
+    });
 
     test("AC34: lists all five bars of the day and a click opens the summary", () => {
         const onOpenEntry = vi.fn();

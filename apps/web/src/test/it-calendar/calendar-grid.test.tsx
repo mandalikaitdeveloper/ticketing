@@ -84,6 +84,13 @@ describe("CalendarMonthGrid", () => {
         expect(screen.getByText(/<img src=x onerror="alert\(1\)"> · Rani Pratama/)).toBeTruthy();
     });
 
+    test("AC103: a bar shows the PIC with +N for N helpers, and the name alone without helpers", () => {
+        const helpers = [{ id: "a", name: "Andi" }, { id: "c", name: "Citra" }];
+        setup([entry("Printer gudang", "2027-01-11", "2027-01-11", { helpers }), entry("Scanner kantor", "2027-01-12", "2027-01-12")]);
+        expect(screen.getByRole("button", { name: /^Printer gudang · Rani Pratama \+2/ })).toBeTruthy();
+        expect(screen.getByRole("button", { name: /^Scanner kantor · Rani Pratama(?! \+)/ })).toBeTruthy();
+    });
+
     test("AC45: each label has its text and its token class", () => {
         const labels = [
             ["scheduled", "Dijadwalkan", "text-info"],
