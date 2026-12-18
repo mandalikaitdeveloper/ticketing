@@ -51,7 +51,7 @@ afterEach(async () => {
 const names = (result: Awaited<ReturnType<typeof listPersons>>) => result.items.map((item) => item.name);
 
 describe("listPersons", () => {
-    test("AC13: a person that never logged in is not listed; after the first login with the work key the person is", async () => {
+    test("AC10: a person that never logged in is not listed; after the first login with the work key the person is", async () => {
         expect(names(await listPersons(query({ it_staff: true })))).toEqual([]);
 
         await startSession({

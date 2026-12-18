@@ -133,6 +133,16 @@ describe("listTickets", () => {
         }
     });
 
+    test("AC27 (A3): TKT-<n> also finds a title that holds <n>, because the title and number matches are joined with OR", async () => {
+        const target = await insertTicket(rina, category, { number: BASE_NUMBER + 14, title: "Target" });
+        const titled = await insertTicket(rina, category, { number: BASE_NUMBER + 15, title: `Ana ${target.number}` });
+        await insertTicket(rina, category, { number: BASE_NUMBER + 16, title: "Other" });
+
+        const found = (await listTickets(rina.sub, query({ search: `TKT-${target.number}` }))).items.map((item) => item.number);
+
+        expect([...found].sort((a, b) => a - b)).toEqual([target.number, titled.number]);
+    });
+
     test("a search for a number of another person finds nothing", async () => {
         const theirs = await insertTicket(dani, category, { number: BASE_NUMBER + 20, title: "Dani private" });
 

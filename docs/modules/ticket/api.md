@@ -35,7 +35,7 @@ The old gate `requirePerm(ticketing:role:requester)` plus `requireRole("requeste
 | Method | Path | Purpose (consumer) | Gate | Success | Errors | ACs | Status |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/app/tickets` | List own tickets, paged (ui.md → ticket list: Search, Status select, Jenis Permintaan select, Table toolbar, Pager) | Requester gate | 200 | 401, 403, 422 | AC13, AC17, AC20 to AC28, AC45 | planned |
-| POST | `/api/app/tickets` | Create a ticket with an idempotency key (ui.md → create ticket: Buat Tiket). Writes the activity log `CREATE` on a first create | Requester gate | 201 first create, 200 replay | 401, 403, 409, 413, 422 | AC1 to AC12, AC14 to AC18, AC40 to AC44, AC60, AC61, AC63 | planned |
+| POST | `/api/app/tickets` | Create a ticket with an idempotency key, as `multipart/form-data` since S3 ([reply api.md](reply/api.md)) (ui.md → create ticket: Buat Tiket). Writes the activity log `CREATE` on a first create | Requester gate | 201 first create, 200 replay | 401, 403, 409, 413, 422 | AC1 to AC12, AC14 to AC18, AC40 to AC44, AC60, AC61, AC63 | planned |
 | GET | `/api/app/tickets/categories` | The active categories for the form fields. It stays active-only. The edit dialog adds the current inactive category of the ticket from the detail answer (ui.md → create ticket: Kategori; edit ticket: four fields) | Requester gate | 200 | 401, 403 | AC11 | planned |
 | GET | `/api/app/tickets/:number` | One own ticket with `allowed_actions` (ui.md → ticket detail: page data, title, header actions, key facts, Deskripsi; also the reload after a 409) | Requester gate | 200 | 401, 403, 404, 422 | AC13, AC16, AC17, AC19, AC22, AC30, AC31, AC34 | planned |
 | GET | `/api/app/tickets/:number/changes` | The history of one own ticket, paged, oldest first (ui.md → ticket detail: Riwayat section) | Requester gate | 200 | 401, 403, 404, 422 | AC19, AC29 | planned |
@@ -98,7 +98,7 @@ Codes for the whole module. The envelope is `ApiResponse` (`apps/api/src/types/i
 | 409 | `INVALID_STATUS_TRANSITION` | the validator refuses the action from the stored status | planned |
 | 409 | `TYPE_CATEGORY_LOCKED` | `PATCH /tickets/:number` names another type or category after an IT Admin reclassified the ticket (BR33, AC64) | implemented |
 | 409 | `IDEMPOTENCY_CONFLICT` | the same key with another body (A2) | planned |
-| 413 | `PAYLOAD_TOO_LARGE` | a body over 32 KiB on `POST /tickets`, `PATCH /tickets/:number`, or `POST /tickets/:number/cancel` (S06) | planned |
+| 413 | `PAYLOAD_TOO_LARGE` | a body over 32 KiB on `PATCH /tickets/:number` or `POST /tickets/:number/cancel` (S06), or over 16 MiB on the multipart `POST /tickets` (S3, [reply api.md](reply/api.md)) | implemented |
 | 422 | `VALIDATION_ERROR` | a field fails the schema, an unknown key, a missing `version` or key, or an inactive or unknown category (the detail names `category_id`) | planned |
 | 429 | `TOO_MANY_REQUESTS` | the global limiter (BR31) | implemented |
 
