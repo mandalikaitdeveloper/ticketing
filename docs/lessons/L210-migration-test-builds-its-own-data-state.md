@@ -13,7 +13,7 @@ Keywords: migration test, data migration, resetDatabase, test order, categories,
 
 ## Rule
 
-In a migration test of seed or moved data, rebuild the start state inside a rolled-back transaction, then run the migration file there.
+In a seed or data migration test, rebuild the start state in a rolled-back transaction, then run the migration there.
 
 ## Guard
 
