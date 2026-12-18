@@ -223,7 +223,7 @@ A reassign that only changes the staff keeps the start and records no start key 
 | 1 | The dialog asks `GET /target-suggestion?priority=&start_at=` with the scheduled start. With "Mulai sekarang" it omits `start_at` |
 | 2 | The service sets the anchor to `start_at`, or to `now` when absent |
 | 3 | It reads the holiday dates from the Jakarta day of the anchor for 400 days with `loadHolidayDates(anchor)` (ADR 0017 decision 4) |
-| 4 | A `project` ticket answers `suggested_at: null` (BR28). Another type answers `proposeWithHolidays(anchor, hours, isWorkingDay)` (AC82, AC83). A guard stop still answers 200 with `suggested_at: null` and a warning log (ADR 0017 decision 4) |
+| 4 | A type in `MANUAL_TARGET_TYPES` (`project`, `procurement`) answers `suggested_at: null` (BR28, ticket BR40). Another type answers `proposeWithHolidays(anchor, hours, isWorkingDay)` (AC82, AC83). A guard stop still answers 200 with `suggested_at: null` and a warning log (ADR 0017 decision 4) |
 | 5 | The answer echoes `start_at` (the anchor). The web keeps the existing request sequence counter of the dialog: only the answer of the latest request applies (BR31). For `scheduled`, the web also checks that the echo equals the sent start |
 
 ### Web flow (changed)

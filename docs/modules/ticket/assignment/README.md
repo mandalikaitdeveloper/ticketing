@@ -530,7 +530,7 @@ All times below use Asia/Jakarta (WIB). The existing assignment, work and calend
 | BR25 | Every new assignment needs “Target Mulai” and “Target Selesai” alongside staff and priority. This includes all four request types. | Q1, S5 BR4 |
 | BR26 | “Mulai sekarang” sets the planned start when the assignment succeeds. Otherwise the IT Admin supplies a future date and time. The finish must follow both the start and the save time. | Q5, S5 BR7 |
 | BR27 | The planned start never changes status. The assigned staff member can select “Mulai Proses” early. Keep both the plan and the actual event. | Q2, S6 T7 |
-| BR28 | For nonprojects, add the priority hours to the planned start. Apply the existing working-day adjustment. Projects require a manual finish. | Q3, S5 BR8–BR10 |
+| BR28 | For a type with a proposal, add the priority hours to the planned start. Apply the existing working-day adjustment. `project` and `procurement` require a manual finish (ticket BR40). | Q3, S5 BR8–BR10, ticket BR40 |
 | BR29 | Show both targets in assignment and authorized ticket detail. Start a “Dijadwalkan” bar on the planned start day. Keep existing finish and overdue rules. | Q4, S11 BR4–BR9 |
 | BR30 | Admins may change the planned start only before work starts, including on reassignment. Keep unchanged starts, even past starts. Reopening never unlocks a start. | Q6, S5 BR12–BR13 |
 | BR31 | Recalculate suggestions when priority or start changes. Preserve a manual finish, flag invalid values and ignore stale proposals. A failed suggestion still permits manual entry. | Q7, S5 BR8 |
@@ -550,7 +550,7 @@ Use January 2027 and WIB. Each example starts with an independent ticket. The as
 | AC79 | BR26, BR27 | Given “Mulai sekarang”, when the admin saves at 09:02 with finish 17:00, then the start is 09:02 and status stays `new`. | Assign, detail | Service |
 | AC80 | BR26 | Given a save at 09:00, when a scheduled start is 08:59 or 09:00, then reject it. A start at 09:01 permits a later finish. | Assign | Service |
 | AC81 | BR26 | Given a start at 13:00, when finish is 12:59 or 13:00 that day, then reject the finish. Accept 13:01. | Assign | Form and route |
-| AC82 | BR28 | Given an eight-hour default, when the admin schedules a nonproject at 13:00 on Monday 11 Jan, then suggest 21:00 that day. A project gets no suggestion. | Assign | Service and UI |
+| AC82 | BR28 | Given an eight-hour default, when the admin schedules a nonproject at 13:00 on Monday 11 Jan, then suggest 21:00 that day. A project or a procurement ticket gets no suggestion. | Assign | Service and UI |
 | AC83 | BR28 | Given a Friday 15 Jan 20:00 start and eight hours, when Monday is a holiday, then suggest Tuesday 19 Jan 04:00. | Assign | Service |
 | AC84 | BR29 | Given assignment on 11 Jan and work planned for 12–13 Jan, when viewing only 11 Jan, then no bar appears. Both planned days show it. | Calendar | Calendar and UI |
 | AC85 | BR27, BR35 | Given a 12 Jan planned start, when staff starts on 11 Jan, then the calendar starts on 11 Jan. Detail retains 12 Jan. | Detail, calendar | Work, calendar and UI |
@@ -596,7 +596,7 @@ Use January 2027 and WIB. Each example starts with an independent ticket. The as
 |---|---|
 | Q1 Which tickets require a start? | Every new assignment, including projects. |
 | Q2 Does it block early work? | No. Staff may start early. |
-| Q3 What anchors suggestions? | Planned start. Projects stay manual. |
+| Q3 What anchors suggestions? | Planned start. Projects stay manual. ARC 2026-12-18: `procurement` also stays manual, by ticket BR40 (PR #187). |
 | Q4 Where do targets appear? | Assignment, ticket detail and the IT work calendar. |
 | Q5 Which starts are valid? | Start now or schedule a future date and time. |
 | Q6 When can the start change? | Only before staff starts work, including reassignment. |
