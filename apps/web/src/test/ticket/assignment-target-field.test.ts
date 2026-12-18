@@ -124,8 +124,16 @@ describe("targetOrderError: finish after start (AC81, AC88, Q10)", () => {
         expect(order({ start_time: "17:00" }, false)).toBeUndefined();
     });
 
-    it("the mode now has no order error: the finish already has to be after now", () => {
-        expect(order({ start_mode: "now", target_date: "2026-12-19", target_time: "09:00" })).toBeUndefined();
+    it("F3: the mode now compares the finish with now, a stored finish too", () => {
+        const nowAfterFinish = Date.parse("2027-01-12T10:00:00Z");
+        const nowBeforeFinish = Date.parse("2027-01-12T08:00:00Z");
+        const now = (change: Partial<typeof fields>, at: number, startEditable = true) =>
+            targetOrderError({ ...fields, start_mode: "now", ...change }, stored, previous, { startEditable, now: at });
+        expect(now({}, nowAfterFinish)).toBe(message);
+        expect(now({}, nowBeforeFinish)).toBeUndefined();
+        expect(now({ target_time: "18:00" }, nowAfterFinish)).toBeUndefined();
+        expect(now({ target_time: "09:00" }, nowAfterFinish)).toBe(message);
+        expect(now({}, nowAfterFinish, false)).toBeUndefined(); // Q10
     });
 
     it("an incomplete value shows no order error yet", () => {

@@ -299,25 +299,115 @@ describe("assignment form: planned start and finish", () => {
         });
     });
 
-    it("answers in reverse order for now, scheduled, now keep the latest", async () => {
+    it("F1: a new Mulai sekarang request gets its own server anchor; answers in reverse order keep the latest", async () => {
         const first = deferred<ReturnType<typeof answer>>();
         const second = deferred<ReturnType<typeof answer>>();
-        vi.mocked(service.targetSuggestion).mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+        const third = deferred<ReturnType<typeof answer>>();
+        vi.mocked(service.targetSuggestion)
+            .mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise).mockReturnValueOnce(third.promise);
         setup("assign", makeTicket({ allowed_actions: ["assign"] }));
         fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
         fireEvent.click(screen.getByRole("radio", { name: "Jadwalkan" }));
         await pickDate("Tanggal Mulai", "28");
         typeTime(/Jam Mulai/, "1300");
         fireEvent.click(screen.getByRole("radio", { name: "Mulai sekarang" }));
-        // The third request has the key of the first one, so the query cache joins them: one answer feeds both.
+        await waitFor(() => expect(service.targetSuggestion).toHaveBeenCalledTimes(3));
+        await act(async () => { third.resolve(answer(new Date("2026-12-30T07:00:00Z"), new Date("2026-12-20T03:05:00Z"))); });
+        await waitFor(() => expect(time(/Jam Target/)).toHaveProperty("value", "14:00"));
         await act(async () => { second.resolve(answer(new Date("2026-12-31T03:00:00Z"), start28)); });
-        expect(time(/Jam Target/)).toHaveProperty("value", "");
-        await act(async () => { first.resolve(answer(new Date("2026-12-29T03:00:00Z"))); });
-        await waitFor(() => expect(time(/Jam Target/)).toHaveProperty("value", "10:00"));
+        await act(async () => { first.resolve(answer(new Date("2026-12-29T03:00:00Z"), new Date("2026-12-20T03:00:00Z"))); });
+        expect(time(/Jam Target/)).toHaveProperty("value", "14:00");
         expect(vi.mocked(service.targetSuggestion).mock.calls).toEqual([
             [1087, { priority: "high" }],
             [1087, { priority: "high", start_at: "2026-12-28T13:00:00+07:00" }],
+            [1087, { priority: "high" }],
         ]);
+    });
+
+    it("F2: a kept stored start is the anchor after work begins, also without change_start", async () => {
+        vi.mocked(service.targetSuggestion).mockResolvedValue(answer(new Date("2026-12-29T03:00:00Z"), start28));
+        setupEdit("change_priority", editTicket({ status: "in_progress", allowed_actions: ["change_priority", "change_target"] }));
+        fireEvent.click(screen.getByRole("radio", { name: "Rendah" }));
+        await waitFor(() => expect(service.targetSuggestion).toHaveBeenCalledTimes(1));
+        expect(service.targetSuggestion).toHaveBeenCalledWith(1087, { priority: "low", start_at: start28.toISOString() });
+    });
+
+    it("F2: a kept stored start is the anchor of a priority change while Jadwalkan is open", async () => {
+        vi.mocked(service.targetSuggestion).mockResolvedValue(answer(new Date("2026-12-29T03:00:00Z"), start28));
+        setupEdit("change_priority", editTicket());
+        fireEvent.click(screen.getByRole("radio", { name: "Rendah" }));
+        await waitFor(() => expect(service.targetSuggestion).toHaveBeenCalledTimes(1));
+        expect(service.targetSuggestion).toHaveBeenCalledWith(1087, { priority: "low", start_at: start28.toISOString() });
+    });
+
+    it("F2: a legacy new ticket without a start asks the proposal without start_at when the priority changes", async () => {
+        vi.mocked(service.targetSuggestion).mockResolvedValue(answer(new Date("2026-12-29T03:00:00Z")));
+        setupEdit("change_priority", editTicket({ planned_start_at: null }));
+        fireEvent.click(screen.getByRole("radio", { name: "Rendah" }));
+        await waitFor(() => expect(service.targetSuggestion).toHaveBeenCalledTimes(1));
+        expect(service.targetSuggestion).toHaveBeenCalledWith(1087, { priority: "low" });
+    });
+
+    it("F3: Mulai sekarang with a stored finish in the past shows the order message and sends nothing", async () => {
+        vi.mocked(service.targetSuggestion).mockResolvedValue(answer(null));
+        setupEdit("change_priority", editTicket({ target_at: new Date("2026-12-19T09:00:00Z"), planned_start_at: new Date("2026-12-18T01:00:00Z") }));
+        expect(screen.queryByText(orderMessage)).toBeNull();
+        fireEvent.click(screen.getByRole("radio", { name: "Mulai sekarang" }));
+        expect(await screen.findByText(orderMessage)).toBeTruthy();
+        fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+        await act(async () => { await Promise.resolve(); });
+        expect(service.changePriority).not.toHaveBeenCalled();
+    });
+
+    it("F4: a typed finish keeps the answer of the active request as a proposal, applied only by the button", async () => {
+        const pending = deferred<ReturnType<typeof answer>>();
+        vi.mocked(service.targetSuggestion).mockReturnValueOnce(pending.promise);
+        setup("assign", makeTicket({ allowed_actions: ["assign"] }));
+        fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
+        expect(await screen.findByText("Memuat usulan target...")).toBeTruthy();
+        typeTime(/Jam Target/, "2005");
+        await act(async () => { pending.resolve(answer(new Date("2026-12-29T03:00:00Z"))); });
+        expect(time(/Jam Target/)).toHaveProperty("value", "20:05");
+        expect(await screen.findByText(/Usulan: .*29 Des 2026, 10[.:]00/)).toBeTruthy();
+        fireEvent.click(screen.getByRole("button", { name: "Gunakan usulan" }));
+        expect(time(/Jam Target/)).toHaveProperty("value", "10:00");
+    });
+
+    it("F5: an automatic finish is cleared when the latest proposal fails, with the manual hint", async () => {
+        vi.mocked(service.targetSuggestion)
+            .mockResolvedValueOnce(answer(new Date("2026-12-29T03:00:00Z")))
+            .mockRejectedValueOnce(new ApiClientError(500, "Boom"));
+        setup("assign", makeTicket({ allowed_actions: ["assign"] }));
+        fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
+        await waitFor(() => expect(time(/Jam Target/)).toHaveProperty("value", "10:00"));
+        fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
+        expect((await screen.findByRole("alert")).textContent).toBe("Usulan tidak dapat dimuat. Isi target sendiri.");
+        expect(time(/Jam Target/)).toHaveProperty("value", "");
+    });
+
+    it("F5: an automatic finish is cleared when the latest proposal answers null, with the manual hint", async () => {
+        vi.mocked(service.targetSuggestion)
+            .mockResolvedValueOnce(answer(new Date("2026-12-29T03:00:00Z")))
+            .mockResolvedValueOnce(answer(null));
+        setup("assign", makeTicket({ allowed_actions: ["assign"] }));
+        fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
+        await waitFor(() => expect(time(/Jam Target/)).toHaveProperty("value", "10:00"));
+        fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
+        expect(await screen.findByText("Tidak ada usulan target. Isi target sendiri.")).toBeTruthy();
+        expect(time(/Jam Target/)).toHaveProperty("value", "");
+    });
+
+    it("F5: a manual finish stays when the latest proposal fails", async () => {
+        vi.mocked(service.targetSuggestion)
+            .mockResolvedValueOnce(answer(new Date("2026-12-29T03:00:00Z")))
+            .mockRejectedValueOnce(new ApiClientError(500, "Boom"));
+        setup("assign", makeTicket({ allowed_actions: ["assign"] }));
+        fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
+        await waitFor(() => expect(time(/Jam Target/)).toHaveProperty("value", "10:00"));
+        typeTime(/Jam Target/, "2005");
+        fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
+        expect(await screen.findByRole("alert")).toBeTruthy();
+        expect(time(/Jam Target/)).toHaveProperty("value", "20:05");
     });
 
     it("AC77, AC82: a scheduled assign asks the proposal from the start and sends both targets", async () => {

@@ -26,11 +26,17 @@ export const useTicketChanges = (number: number, query: QueryTicketChangeDTO) =>
 export const useTicketCategories = () => useQuery(ticketQueries.categories());
 export const useTicketAssignments = (query: QueryTicketAssignmentDTO) => useQuery(ticketQueries.assignments(query));
 
-/** `startAt` is an offset string of a scheduled start. Without it the server anchors the proposal at the request time. */
+/**
+ * `startAt` is a timestamp string with an offset. Without it the server anchors the proposal at the request time.
+ * That request must not join an older in-flight one: the older one carries an older server time (BR31).
+ */
 export function useTicketTargetSuggestion(number: number) {
     const client = useQueryClient();
-    return (priority: QueryTicketTargetSuggestionInputDTO["priority"], startAt?: string) =>
-        client.query(ticketQueries.targetSuggestion(number, startAt ? { priority, start_at: startAt } : { priority }));
+    return async (priority: QueryTicketTargetSuggestionInputDTO["priority"], startAt?: string) => {
+        const options = ticketQueries.targetSuggestion(number, startAt ? { priority, start_at: startAt } : { priority });
+        if (!startAt) await client.cancelQueries({ queryKey: options.queryKey, exact: true });
+        return client.query(options);
+    };
 }
 
 export function useTicketMutationFeedback(title = "Tiket Saya") {

@@ -79,7 +79,7 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
     const [finishSource, setFinishSourceState] = useState<FinishSource>(finishSourceRef.current);
     const [proposed, setProposed] = useState<Date | string | null>(null);
     const [proposing, setProposing] = useState(false);
-    const [proposalIssue, setProposalIssue] = useState(false);
+    const [proposalIssue, setProposalIssue] = useState<"failed" | "empty" | null>(null);
     const [authError, setAuthError] = useState<unknown>();
     const busy = form.formState.isSubmitting || assign.isPending || reassign.isPending || changePriority.isPending;
     const { title, confirm, busy: busyLabel } = copy[action];
@@ -102,10 +102,10 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
         form.clearErrors(["target_date", "target_time"]);
     }
 
+    // A typed finish is manual. The answer of the active request stays and shows as help (BR31).
     function keepManualTarget() {
-        proposalSequence.current += 1;
         setFinishSource("manual");
-        setProposalIssue(false);
+        setProposalIssue(null);
         setProposing(false);
         form.clearErrors(["target_date", "target_time"]);
     }
@@ -117,24 +117,51 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
         setFinishSource("auto");
     }
 
+    // The latest proposal failed or is empty: an automatic finish from an earlier answer no longer fits the new priority.
+    function dropAutomaticFinish() {
+        if (finishSourceRef.current !== "auto") return false;
+        form.setValue("target_date", "");
+        form.setValue("target_time", "");
+        return true;
+    }
+
+    /**
+     * The anchor comes from the stored schedule, apart from the right to edit it (ADR 0024). `ask` is false while a typed
+     * start is incomplete. `startAt` is empty when the server anchors at now: "Mulai sekarang" or a ticket without a start.
+     */
+    function proposalAnchor(current: AssignmentFields): { ask: boolean; startAt?: string } {
+        const stored = ticket.planned_start_at === null ? undefined : new Date(ticket.planned_start_at).toISOString();
+        if (!startEditable) return { ask: true, startAt: stored };
+        if (current.start_mode === "now") return { ask: true };
+        // A new assignment has no stored start: Jadwalkan waits for the typed start. An edit keeps its stored start, or none (older ticket).
+        if (action !== "assign" && current.start_date === previous.start_date && current.start_time === previous.start_time) {
+            return { ask: true, startAt: stored };
+        }
+        const startAt = parseWibTarget(current.start_date, current.start_time);
+        return startAt ? { ask: true, startAt } : { ask: false };
+    }
+
     /** Asks again after a change of priority, start mode, or start time. Only the answer of the latest call applies (BR31). */
     async function propose() {
         const sequence = ++proposalSequence.current;
         setProposed(null);
-        setProposalIssue(false);
+        setProposalIssue(null);
         setProposing(false);
         if (!asksProposal) return;
         const current = form.getValues();
         const priority = TicketPriorityEnumSchema.safeParse(current.priority);
         if (!priority.success) return;
-        // The anchor is the scheduled start. "Mulai sekarang" and a read-only start leave `start_at` out (the server anchors at now).
-        const startAt = startEditable && current.start_mode === "scheduled" ? parseWibTarget(current.start_date, current.start_time) : undefined;
-        if (startEditable && current.start_mode === "scheduled" && !startAt) return;
+        const { ask, startAt } = proposalAnchor(current);
+        if (!ask) return;
         setProposing(true);
         try {
             const proposal = await suggest(priority.data, startAt);
-            if (sequence !== proposalSequence.current || !proposal.suggested_at) return;
+            if (sequence !== proposalSequence.current) return;
             if (startAt && new Date(proposal.start_at).getTime() !== Date.parse(startAt)) return;
+            if (!proposal.suggested_at) {
+                if (dropAutomaticFinish()) setProposalIssue("empty");
+                return;
+            }
             if (finishSourceRef.current === "auto") applyFinish(proposal.suggested_at);
             else setProposed(proposal.suggested_at);
         } catch (error) {
@@ -143,7 +170,10 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
             else if (error instanceof ApiClientError && error.status === 404) {
                 onClose();
                 onMissing?.();
-            } else setProposalIssue(true);
+            } else {
+                dropAutomaticFinish();
+                setProposalIssue("failed");
+            }
         } finally {
             if (sequence === proposalSequence.current) setProposing(false);
         }
@@ -246,7 +276,8 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
                         {targetLocked && <p className="text-xs text-muted-foreground">Target tidak dapat diubah saat tiket menunggu pemohon.</p>}
                         {!targetLocked && manualTargetHelp[ticket.type] && <p className="text-xs text-muted-foreground">{manualTargetHelp[ticket.type]}</p>}
                         {proposing && <p role="status" className="text-xs text-muted-foreground">Memuat usulan target...</p>}
-                        {proposalIssue && <p role="alert" className="text-sm">Usulan tidak dapat dimuat. Isi target sendiri.</p>}
+                        {proposalIssue === "failed" && <p role="alert" className="text-sm">Usulan tidak dapat dimuat. Isi target sendiri.</p>}
+                        {proposalIssue === "empty" && <p role="status" className="text-xs text-muted-foreground">Tidak ada usulan target. Isi target sendiri.</p>}
                         {orderError && <p role="alert" className="text-sm text-destructive">{orderError}</p>}
                         {proposed !== null && finishSource === "manual" && <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                             <span>Usulan: {formatWaitMoment(proposed)}</span>

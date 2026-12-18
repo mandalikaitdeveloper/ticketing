@@ -92,21 +92,24 @@ export const TARGET_ORDER_MESSAGE = "Target selesai harus setelah target mulai."
 
 /**
  * Finish after start (BR26, AC81, AC88). It compares the start and the finish that the save would leave: a changed part
- * counts as typed, an unchanged part as stored. It checks nothing after work begins (`startEditable` false, Q10), for
- * "Mulai sekarang" (the finish has to be after now anyway), or while a value is empty or malformed. The server checks again.
+ * counts as typed, an unchanged part as stored. For "Mulai sekarang" the start is now, so the finish that stays, also the
+ * stored one, has to be after now. It checks nothing after work begins (`startEditable` false, Q10) or while a value is
+ * empty or malformed. The server checks again.
  */
 export function targetOrderError(
     fields: Pick<AssignmentFields, "start_mode" | "start_date" | "start_time" | "target_date" | "target_time">,
     stored: { planned_start_at: Date | string | null; target_at: Date | string | null },
     previous: Pick<AssignmentFields, "start_date" | "start_time" | "target_date" | "target_time">,
-    { startEditable }: { startEditable: boolean },
+    { startEditable, now = Date.now() }: { startEditable: boolean; now?: number },
 ): string | undefined {
-    if (!startEditable || fields.start_mode === "now") return;
-    const startUnchanged = fields.start_date === previous.start_date && fields.start_time === previous.start_time;
+    if (!startEditable) return;
     const finishUnchanged = fields.target_date === previous.target_date && fields.target_time === previous.target_time;
-    const start = startUnchanged ? instant(stored.planned_start_at) : instant(parseWibTarget(fields.start_date, fields.start_time));
     const finish = finishUnchanged ? instant(stored.target_at) : instant(parseWibTarget(fields.target_date, fields.target_time));
-    if (start === undefined || finish === undefined) return;
+    if (finish === undefined) return;
+    if (fields.start_mode === "now") return finish > now ? undefined : TARGET_ORDER_MESSAGE;
+    const startUnchanged = fields.start_date === previous.start_date && fields.start_time === previous.start_time;
+    const start = startUnchanged ? instant(stored.planned_start_at) : instant(parseWibTarget(fields.start_date, fields.start_time));
+    if (start === undefined) return;
     return finish > start ? undefined : TARGET_ORDER_MESSAGE;
 }
 
