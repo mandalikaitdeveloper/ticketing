@@ -493,7 +493,8 @@ flowchart LR
 | Read detail, history, thread, attachments | allow | allow | allow | allow (own) | allow |
 | Reply as IT, with files | allow | allow | allow | deny (replies as Requester) | deny (actor key) |
 | Delete a reply or file | deny | deny | deny | allow (own plain reply, S3) | deny |
-| Start, request info, resolve, close, close without response | allow | deny (404) | allow (close and close without response only, as today) | deny | deny (actor key) |
+| Start, request info, resolve | allow | deny (404) | deny | deny | deny (actor key) |
+| Close, close without response | allow | deny (404) | allow (as today) | deny | allow (`ticket:close-all` is not an actor key) |
 | Add or remove helpers | deny | deny | allow | deny | allow |
 
 ### States and messages

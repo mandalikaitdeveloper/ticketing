@@ -166,7 +166,7 @@ Migration `ticket_helpers` (D01, `--create-only` for the hand SQL): the table, F
 ### Invariants (D13)
 
 - `ticket_helpers_need_pic` — `CONSTRAINT TRIGGER … AFTER INSERT OR UPDATE ON ticket_helpers DEFERRABLE INITIALLY DEFERRED`: the ticket has a non-null `assignee_id` that differs from `person_id`.
-- `tickets_pic_not_helper` — `CONSTRAINT TRIGGER … AFTER UPDATE OF assignee_id ON tickets DEFERRABLE INITIALLY DEFERRED`: no `ticket_helpers` row of the ticket has `person_id = assignee_id`.
+- `tickets_pic_not_helper` — `CONSTRAINT TRIGGER … AFTER UPDATE OF assignee_id ON tickets DEFERRABLE INITIALLY DEFERRED`: no `ticket_helpers` row of the ticket exists when `assignee_id` is null, and none has `person_id = assignee_id`.
 - Deferred, so the service may delete the new PIC's helper row and update `assignee_id` in either order inside one transaction. The service checks the same rules first under the ticket row lock (D14) and answers 422; the triggers are the second line.
 - "A helper holds `ticketing:ticket:work`" is checked when added only (A16), so it is a service rule, not a constraint.
 

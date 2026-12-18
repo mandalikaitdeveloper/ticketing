@@ -14,7 +14,7 @@ The relation "assigned" (`assignee_id = person`) serves four purposes today: the
 2. **Helpers are rows of a new table `ticket_helpers`** (`ticket_number`, `person_id`, `created_at`; primary key on the pair; FKs `Restrict`). A removed helper is a hard delete: the history row keeps the record (S17). The service writes the rows inside the locked ticket transaction (D14) and checks "helper ≠ PIC" and "helpers need a PIC" first. Two deferred constraint triggers back both rules in the database (D13).
 3. **Two relations instead of one.** `assigned` keeps "the person is the PIC". A new relation `team` means "the person is the PIC or a helper". `TicketRowScope` splits: the read and reply families use `team` for their `-assigned` keys; the close family and the work action grants keep `assigned`. The scope helpers and `canOpenTicketDetail` take the helper ids. A scope check locks the ticket first and then reads `ticket_helpers` in a separate query, so a helper removed while waiting is refused.
 4. **Contract.** Requests gain `helper_ids` (array of person ids, unique, at most 100 = the staff picker page). Assign: optional, default empty. Reassign and change priority: optional; absent keeps the helpers (reassign also drops the new PIC from them). Answers gain `helpers` (`id`, `name`) on the detail, the queue item, and the calendar entry, `viewer_relation` on the detail (the web picks the IT view from it), and `role` (`pic` or `helper`) on the worklist item.
-5. **A new validator action `change_helpers`** from `new`, `in_progress`, `waiting_requester` with a PIC, granted by `ticket:assign`. A request that changes the helpers is checked as it, as ADR 0015 decision 8 does for `change_target`.
+5. **A new validator action `change_helpers`** from `new`, `in_progress`, `waiting_requester` with a PIC, granted by `ticket:assign`. A request that carries `helper_ids` is checked as it, as ADR 0015 decision 8 does for `change_target`.
 6. **History** keeps the five S5 types. The `assigned`, `reassigned`, and `reprioritized` rows add `helpers` (old and new lists of `{ id, name }`) when they change.
 7. **Notifications** add the types `ticket_helper_added` and `ticket_helper_removed` and the audience `helper`, one row per added or removed helper, except the actor and except a helper who becomes the PIC in the same save, with `staff_id` null. The CHECK `notifications_staff_by_type` holds unchanged. Lateness and the other events keep their recipients.
 8. **Counts.** The worklist active tabs and history, the menu counter, `open_tickets`, the workload open count, and the calendar staff filter match the PIC or a helper, counted as distinct (ticket, person) pairs. "Perlu Ditutup", the workload late count, the late list, and the calendar bar owner stay the PIC.
@@ -31,7 +31,7 @@ The relation "assigned" (`assignee_id = person`) serves four purposes today: the
 
 - One migration: the table, its FKs, the index on `person_id` (worklist and counts), two deferred constraint triggers, two values of `NotificationType`, and one value of `NotificationAudience`. No CHECK changes.
 - Reads that filter "my tickets" add an `EXISTS` on `ticket_helpers`. The queue and the calendar read the helpers of a page in one batched query (D09).
-- Existing tickets have no helper rows (A22).
+- Existing tickets have no helper rows (A17).
 
 ## Revisit when
 
