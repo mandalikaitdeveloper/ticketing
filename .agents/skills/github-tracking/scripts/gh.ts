@@ -20,10 +20,13 @@
 //   help                                                 print this list
 //
 // Every command except `help` needs the origin remote and a token. Track PRs in split mode pass
-// --base <feature branch>; the final PR uses the default base main.
+// --base <feature branch>; the final PR uses the default base of the head branch
+// (scripts/branch-base.ts: staging for a work branch, main for hotfix/).
 
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+
+import { prBaseBranch } from "../../../../scripts/branch-base";
 
 const API = "https://api.github.com";
 
@@ -258,7 +261,7 @@ const main = async (): Promise<void> => {
         case "pr create": {
             const pr = (await api("POST", `/repos/${r}/pulls`, {
                 head: needRef(o, "head"),
-                base: typeof o.base === "string" ? needRef(o, "base") : "main",
+                base: typeof o.base === "string" ? needRef(o, "base") : prBaseBranch(needRef(o, "head")),
                 title: need(o, "title"),
                 body: readFileSync(need(o, "body-file"), "utf8"),
                 draft: o.draft === true,
