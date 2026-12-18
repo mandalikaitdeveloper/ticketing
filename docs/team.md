@@ -150,6 +150,10 @@ could.
    no `be` task and no QA testing.
 5. The hand-off message names the next position and its holder. The next holder starts its own
    session.
+6. Before you push to a PR that another holder opened, run
+   `bun scripts/check-positions.ts --base <merge-base> --head HEAD --pr-author <author> --actor <you>`.
+   CI checks that the PR author and the pusher both own every changed path. Move each path the
+   author does not own to your own PR (L211).
 
 ### Position guard
 

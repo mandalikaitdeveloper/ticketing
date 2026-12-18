@@ -121,6 +121,8 @@ Use its own branch `docs/lessons-fold-YYYY-MM-DD` (job type `docs`, flow §2.0).
    - Set its index `Status` to `folded → <owner file>`, a repo-relative path. Keep the row.
 7. Run `check || exit 1` with the commit. `check` fails on a folded row when its entry
    file still exists. It also fails when the owner file is missing or does not cite the id.
+   `check` reads the working tree, not the commit. Stage the owner file and the index with
+   explicit paths, then confirm that `git show --stat HEAD` lists them (L212).
 8. Send the branch to the cross-model reviewer: it changes skills (flow §2.0).
 
 The folded row stays: `new` never reuses an id, and old citations in `docs/reviews/` and
