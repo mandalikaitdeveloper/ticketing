@@ -140,7 +140,7 @@ export function QueueRows({ data, view, onAction, onPageChange, onPageSizeChange
                             </div>
                             <p className="text-sm">{row.requester.name} · {departmentLabel(row)}</p>
                             {assigned && <p className="text-xs text-muted-foreground">
-                                {row.assignee?.name ?? "–"} · {row.priority ? TICKET_PRIORITY_LABELS[row.priority] : "–"}
+                                {assigneeWithHelpers(row.assignee, row.helpers)} · {row.priority ? TICKET_PRIORITY_LABELS[row.priority] : "–"}
                                 {row.target_at && ` · Target ${ParseDate(row.target_at)}`}
                             </p>}
                             {assigned && <TargetMarkPill mark={row.target_mark} />}

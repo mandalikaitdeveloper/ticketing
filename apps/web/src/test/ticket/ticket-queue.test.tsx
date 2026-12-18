@@ -211,6 +211,10 @@ it("AC106: the Staf IT column shows the PIC with +N for N helpers, and the name 
     const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
     const staffCell = (row: HTMLElement) => within(row).getAllByRole("cell")[5]?.textContent;
     expect(rows.map((row) => staffCell(row))).toEqual(["Budi +2", "Budi"]);
+    // The mobile list (below lg) shows the same +N, not only the table.
+    const cards = screen.getAllByRole("listitem");
+    expect(within(cards[0]!).getByText(/^Budi \+2 · Tinggi/)).toBeTruthy();
+    expect(within(cards[1]!).getByText(/^Budi · Tinggi/)).toBeTruthy();
 });
 
 it("keeps Aksi after all data columns when switching queue tabs", () => {
