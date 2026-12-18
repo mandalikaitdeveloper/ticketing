@@ -81,7 +81,7 @@ describe("startSession and the person directory", () => {
         expect(await keysOf("ss-log")).toEqual([PERMISSIONS.ticketing.activityLogRead]);
     });
 
-    test("AC13: a later login without the work key deletes its row, so the person is no longer assignable (BR4)", async () => {
+    test("AC11: a later login without the work key deletes its row, so the person is no longer assignable (BR4)", async () => {
         await startSession(identity({ sub: "ss-lose", permissions: [PERMISSIONS.ticketing.ticketWork] }), DEVICE);
 
         await startSession(identity({ sub: "ss-lose", permissions: [PERMISSIONS.ticketing.activityLogRead] }), DEVICE);
