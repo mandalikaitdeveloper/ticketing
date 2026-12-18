@@ -1621,11 +1621,27 @@ describe("the helpers of a ticket on the routes (AC93 to AC99, AC102, AC106, AB1
         expect(res.status).toBe(200);
         expect((await dataOf(res)).helpers).toEqual([{ id: bima.person.id, name: "Bima" }]);
         expect(await helperRows(ticket.number)).toEqual([bima.person.id]);
-        expect((await adminRows()).map((row) => row.description ?? row.activity)).toHaveLength(1);
+        expect((await adminRows()).map((row) => row.description)).toEqual([`Ubah pendamping tiket TKT-${ticket.number}`]);
         const changes = await dataOf(await call("GET", `/${ticket.number}/changes`, tokens.admin));
         expect(changes.items.at(-1)).toMatchObject({
             type: "reprioritized", before: { helpers: [{ name: "Adi" }] }, after: { helpers: [{ name: "Bima" }] },
         });
+    });
+
+    test("N7: the activity subject names priority and helpers, then priority, schedule, and helpers", async () => {
+        const ticket = await assignedTicket({ status: "in_progress", version: 3 });
+
+        const responses = [
+            await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { priority: "low", helper_ids: [adi.person.id], version: 3 }),
+            await call("POST", `/${ticket.number}/change-priority`, tokens.admin, { priority: "medium", target_at: "2099-01-07T08:00:00.000Z", helper_ids: [bima.person.id], version: 4 }),
+        ];
+
+        expect(responses.map((res) => res.status)).toEqual([200, 200]);
+        const texts = (await adminRows()).sort((a, b) => a.id - b.id).map((row) => row.description);
+        expect(texts).toEqual([
+            `Ubah prioritas dan pendamping tiket TKT-${ticket.number}`,
+            `Ubah prioritas, jadwal, dan pendamping tiket TKT-${ticket.number}`,
+        ]);
     });
 
     test("AC98: helper_ids on a resolved ticket gives 409, and an empty body keeps its own 422 message", async () => {
