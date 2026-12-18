@@ -3,6 +3,7 @@ import * as React from "react";
 import { format } from "date-fns";
 import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { DayPicker, getDefaultClassNames, type DayButton } from "react-day-picker";
+import { id as idLocale } from "react-day-picker/locale";
 
 import { cn } from "@/lib/utils/index";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -24,6 +25,8 @@ function Calendar({
     return (
         <DayPicker
             showOutsideDays={showOutsideDays}
+            // The Indonesian accessible labels ("Ke bulan berikutnya"). A caller may override it with `locale`.
+            locale={idLocale}
             className={cn(
                 "group/calendar bg-background p-3 [--cell-size:--spacing(8)] in-data-[slot=card-content]:bg-transparent in-data-[slot=popover-content]:bg-transparent",
                 String.raw`rtl:**:[.rdp-button\_next>svg]:rotate-180`,

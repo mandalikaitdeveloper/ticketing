@@ -131,7 +131,6 @@ export function DatePickerForm<
                                             setOpen(false);
                                         }
                                     }}
-                                    locale={id}
                                     autoFocus
                                 />
                             </PopoverContent>
@@ -256,7 +255,6 @@ export function DateRangePickerFilter({
                         selected={{ from: fromDate, to: toDate }}
                         onSelect={handleSelect}
                         numberOfMonths={2}
-                        locale={id}
                         autoFocus
                     />
                     <div className="flex items-center justify-between gap-2 border-t border-border p-2">

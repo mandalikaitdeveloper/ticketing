@@ -24,3 +24,6 @@ Positions: SA=Mikael (E1 doc); FE=Mikael (E2, E3); QA=Mikael (re-run in the repo
 
 | Date | Who | Step | Result |
 |---|---|---|---|
+| 2026-12-18 | Claude Sonnet (worker) | T1 `06a0627`: dashboard AC2, summary AC18, dashboard `ui.md` States, and the same "Akses Ditolak" drift in dashboard `ui.md` lines 13 and 83 and summary `ui.md` lines 117 and 141 | docs only; API 403 clauses kept; dashboard AC24 names no screen, unchanged |
+| 2026-12-18 | Claude Sonnet (worker) | T2 `2f6cb1e`, `2873e61`: `lib/person-label.ts` (`personLabels`), used by the assignment dialog and the queue "Semua staf IT" filter | RED: `person-label.test.ts` failed on the missing module; GREEN: 4 logic tests + dialog test with duplicate names. The IT calendar staff filter is not changed: its endpoint returns `id` and `name` only (open question) |
+| 2026-12-18 | Claude Sonnet (worker) | T3: `Calendar` defaults `locale` to `react-day-picker/locale` `id`; the two `locale={id}` props of `date-picker.tsx` removed (date-fns `id` stays for text format) | RED: `calendar.test.tsx` failed ("Go to the Previous Month"); GREEN: 2 UI tests, `src/test/components/ui` 51 passed |
