@@ -133,15 +133,15 @@ QA security checks on `e05950a` (no exploit detail needed; nothing open): IDOR a
 
 | ID | Severity | Found in | Description | Owner position | Status |
 |---|---|---|---|---|---|
-| Q1 | low | BB30, WB21 | `docs/modules/department/api.md:43` and `:62` still describe `role: null` on `/me` and a `role` field on a person item. The code has no `role`, and the item names `open_tickets` (`person.schema.ts`). `:83` still says "Add `role` to the `/me` answer". Re-check on `b533e56`: the `role` part is fixed (PR #159, PR #163; `:21`, `:64`; `:83` is a dated history row). Still open: the person item list at `api.md:62-64` does not name `open_tickets`, which `ResponsePersonSchema` returns. | ARC | open (narrowed) |
-| Q2 | low | WB6 | Test titles in `person.service.test.ts` (`AC13`) and `start-session.test.ts` (`AC13`) use AC numbers that differ from README (AC10, AC11). Traceability only. Re-check on `b533e56`: unchanged (`person.service.test.ts:54`, `start-session.test.ts:84`). | BE | open |
-| Q3 | low | header | `docs/modules/department/README.md:3` says `Status: planned`, and most BR rows say `planned`. The BE track is merged (PR #106). Re-check on `b533e56`: `:3` now says `Status: implemented` (PR #167). Still open: 20 AC and BR rows keep the status `planned`. | ARC | open (narrowed) |
+| Q1 | low | BB30, WB21 | `docs/modules/department/api.md:43` and `:62` still describe `role: null` on `/me` and a `role` field on a person item. The code has no `role`, and the item names `open_tickets` (`person.schema.ts`). `:83` still says "Add `role` to the `/me` answer". Re-check on `b533e56`: the `role` part is fixed (PR #159, PR #163; `:21`, `:64`; `:83` is a dated history row). Still open: the person item list at `api.md:62-64` does not name `open_tickets`, which `ResponsePersonSchema` returns. Retest on `6898cee` (PR #175): `api.md:62-64` names `open_tickets`, equal to `ResponsePersonSchema`. | ARC | fixed in `6898cee` |
+| Q2 | low | WB6 | Test titles in `person.service.test.ts` (`AC13`) and `start-session.test.ts` (`AC13`) use AC numbers that differ from README (AC10, AC11). Traceability only. Re-check on `b533e56`: unchanged (`person.service.test.ts:54`, `start-session.test.ts:84`). Retest on `6898cee` (PR #175): the titles say `AC10` (`person.service.test.ts:54`) and `AC11` (`start-session.test.ts:84`), as README AC10 and AC11; the three files pass (118 pass, 0 fail). | BE | fixed in `6898cee` |
+| Q3 | low | header | `docs/modules/department/README.md:3` says `Status: planned`, and most BR rows say `planned`. The BE track is merged (PR #106). Re-check on `b533e56`: `:3` now says `Status: implemented` (PR #167). Still open: 20 AC and BR rows keep the status `planned`. Retest on `6898cee` (PR #175): `grep -c '| planned |$' docs/modules/department/README.md` gives 0. | ARC | fixed in `6898cee` |
 
 ## Sign-off
 
 - [x] Every BB and WB row is PASS, or UNVERIFIED or N/A with a reason and a covering proof. (PASS through CI: WB16. UNVERIFIED: BB33 → WB8. N/A: BB34 to BB36, WB18. The regression on `b533e56` passed.)
 - [x] Every AC, BR, and AB of the module README maps to a row (machine check on `b533e56`: 64 ids, 0 missing).
-- [x] No high or medium finding is open. (Q1 to Q3 are low and open.)
+- [x] No high or medium finding is open. (Q1 to Q3 are fixed in `6898cee`.)
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
 QA sign-off: Ragel Listiyono, 2026-12-18 (QA holder; final regression on `b533e56`).

@@ -135,13 +135,13 @@ QA security checks on the tested code: cross-staff read and work (BB4, BB5); wro
 
 | ID | Severity | Found in | Description | Owner position | Status |
 |---|---|---|---|---|---|
-| Q1 | low | BB24 | README AC66 says a double click on "Tandai Selesai" gives one 200 and one 409 `STALE_VERSION`. Two HTTP requests with the same `idempotency_key` give 200 and 200 (the second is a replay, one solution entry), as BR28 allows. Two keys give 200 and 409. The AC text should name the replay case. Re-check on `b533e56`: AC66 (`docs/modules/ticket/work/README.md:264`) is unchanged. | SA | open |
+| Q1 | low | BB24 | README AC66 says a double click on "Tandai Selesai" gives one 200 and one 409 `STALE_VERSION`. Two HTTP requests with the same `idempotency_key` give 200 and 200 (the second is a replay, one solution entry), as BR28 allows. Two keys give 200 and 409. The AC text should name the replay case. Re-check on `b533e56`: AC66 (`docs/modules/ticket/work/README.md:264`) is unchanged. Retest on `6898cee` (PR #175): AC66 names both cases: two keys give 200 and 409 `STALE_VERSION`, one key gives 200 and 200 (the replay), one solution each time; this matches BR28. | SA | fixed in `6898cee` |
 
 ## Sign-off
 
 - [x] Every BB and WB row is PASS, or UNVERIFIED or N/A with a reason and a covering proof. (BB26 is PASS in the fixed-clock run. UNVERIFIED: BB27 → WB16. N/A: BB28, WB17. The regression on `b533e56` passed.)
 - [x] Every AC, BR, and AB of the module README maps to a row (Self-review ledger).
-- [x] No high or medium finding is open. (Q1 is low and open.)
+- [x] No high or medium finding is open. (Q1 is fixed in `6898cee`.)
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
 QA sign-off: Ragel Listiyono, 2026-12-18 (QA holder; final regression on `b533e56`).

@@ -147,14 +147,14 @@ QA security checks on `e05950a`: IDOR and number enumeration (BB22, BB23, BB25),
 | ID | Severity | Found in | Description | Owner position | Status |
 |---|---|---|---|---|---|
 | Q1 | low | BB6 | `docs/modules/ticket/README.md:206` (AC2) and `:281` (AB4) still say that Eka (Requester + IT Staff keys) gets 403 on create. rbac AC9 and BR7 (2026-12-17) say 201, and the code answers 201. Re-check on `b533e56`: AC2 now says 201 for Eka (rbac BR7), and AB4 no longer names Eka (PR #159, `6090d18`). | SA | fixed in `6090d18` |
-| Q2 | low | BB20b | A number search with the `TKT-` prefix also matches titles that contain the digits (`ticket.service.ts:198-202`). `search=TKT-19` gave #19 and a ticket titled "Ana 19". README A3 is an ASSUMPTION ([Guessing]) and AC27 does not cover the overlap. Decide whether a prefixed search means the number only. Re-check on `b533e56`: README A3 (`:389`) and AC27 (`:231`) are unchanged. | SA | open |
-| Q3 | low | WB17 | `docs/modules/ticket/api.md:101` says 413 above 32 KiB on `POST /tickets`. Since S3 the create is multipart with a 16 MiB limit (`ticket.route.ts:41-42`, `body-limit.shared.ts:11-14`). `api.md:38` and the shapes table do not say multipart. Re-check on `b533e56`: `api.md:38` and `:101` are unchanged. | ARC | open |
+| Q2 | low | BB20b | A number search with the `TKT-` prefix also matches titles that contain the digits (`ticket.service.ts:198-202`). `search=TKT-19` gave #19 and a ticket titled "Ana 19". README A3 is an ASSUMPTION ([Guessing]) and AC27 does not cover the overlap. Decide whether a prefixed search means the number only. Re-check on `b533e56`: README A3 (`:389`) and AC27 (`:231`) are unchanged. Retest on `6898cee` (PR #175): SA decision (2026-12-18): keep the OR match; README A3 (`:389`) records it, and `ticket.read.service.test.ts` → "AC27 (A3): TKT-<n> also finds a title that holds <n>, …" passes. Over HTTP `search=TKT-4` showed TKT-4 and a ticket titled "Ana 4". | SA | fixed in `6898cee` |
+| Q3 | low | WB17 | `docs/modules/ticket/api.md:101` says 413 above 32 KiB on `POST /tickets`. Since S3 the create is multipart with a 16 MiB limit (`ticket.route.ts:41-42`, `body-limit.shared.ts:11-14`). `api.md:38` and the shapes table do not say multipart. Re-check on `b533e56`: `api.md:38` and `:101` are unchanged. Retest on `6898cee` (PR #175): `api.md:38` says `multipart/form-data`, and `:101` gives 16 MiB for the multipart `POST /tickets` and 32 KiB for the JSON routes. | ARC | fixed in `6898cee` |
 
 ## Sign-off
 
 - [x] Every BB and WB row is PASS, or UNVERIFIED or N/A with a reason and a covering proof. (PASS through CI: WB19. UNVERIFIED: BB47 → WB5, WB11; BB48 → WB16; BB49 → WB8. N/A: BB50, WB20. The regression on `b533e56` passed.)
 - [x] Every AC, BR, and AB of the module README maps to a row (machine check on `b533e56`: 116 ids, 0 missing after AB13 was added to BB50).
-- [x] No high or medium finding is open. (Q1 is fixed; Q2 and Q3 are low and open.)
+- [x] No high or medium finding is open. (Q1 is fixed in `6090d18`; Q2 and Q3 are fixed in `6898cee`.)
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
 QA sign-off: Ragel Listiyono, 2026-12-18 (QA holder; final regression on `b533e56`).
