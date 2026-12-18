@@ -101,3 +101,7 @@ Notes:
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
 | self-review SA | – | Kujangga (SA) | – → `48868d6` | – | pass | SA hand-off note (assignment README → Ready, 2026-12-18): nine decisions map to BR25–BR35; AC77–AC92 name screens and checks; AB19–AB21 cover access, concurrent edits, calendar privacy |
+| review-DESIGN | r1 | codex:gpt-6.2-astra (medium) | `9ccc3cc` | `codex exec -s read-only` | REVISE, 1 high + 6 medium open | `docs/reviews/2026-12-18-ticket-target-start-design-r1.md` |
+| review-DESIGN | r2 | codex:gpt-6.2-astra (medium) | `cc41a1f` | `codex exec -s read-only` | REVISE, 1 medium open | `docs/reviews/2026-12-18-ticket-target-start-design-r2.md` |
+| review-DESIGN | r3 | codex:gpt-6.2-astra (medium) | `14280f6` | `codex exec -s read-only` | APPROVED, 0 open | `docs/reviews/2026-12-18-ticket-target-start-design-r3.md` |
+| self-review ARC | – | claude:claude-opus-5-5 (ARC Mikael) | `14280f6` | `feature-plan` checklist, `feature-design` step 6 part B | pass | Every task has Owner, REQUIRED SKILL, Rules, Verification; groups in hand-off order with self-review and hand-off rows; no fe task before T6; no shared path between tracks; every changed endpoint has a consumer (assign, reassign, change priority dialogs; detail; queue; history; proposal); N6 maps AC77–AC92 and AB19–AB21; BR25–BR35 and Q10 covered by T7–T15 and the QA WB rows |
