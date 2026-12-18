@@ -359,4 +359,4 @@ None for the user. A5 waits on the S6 design; the coordinator sequences the S6 a
 
 ## Multiple IT staff per ticket
 
-Planned (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../../architecture/0025-ticket-helpers.md). The workload open count counts PIC and helper tickets; the late count and the late list stay with the PIC; a former IT Staff helper stays visible (BR46, AC104).
+Implemented (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../../architecture/0025-ticket-helpers.md). The workload open count counts PIC and helper tickets; the late count and the late list stay with the PIC; a former IT Staff helper stays visible (BR46, AC104).

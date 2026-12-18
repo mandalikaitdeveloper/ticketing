@@ -153,13 +153,13 @@ L137 check: grep `planned_start` in `scripts/`, `prisma/seed-data/`, `packages/s
 
 ## Multiple IT staff per ticket
 
-Status: planned (`docs/plans/2026-12-18-ticket-multi-assignee.md`). Decision record: [ADR 0025](../../../architecture/0025-ticket-helpers.md).
+Status: implemented (`docs/plans/2026-12-18-ticket-multi-assignee.md`, branch `feature/ticket-multi-assignee`, QA pending). Decision record: [ADR 0025](../../../architecture/0025-ticket-helpers.md).
 
 | Prisma model (table) | Change | Key constraints | Indexes | Status |
 |---|---|---|---|---|
-| `TicketHelper` (`ticket_helpers`) | New. One row per helper of a ticket | PK `(ticket_number, person_id)`; FK `ticket_number` → `tickets.number` `Restrict`; FK `person_id` → `persons.id` `Restrict`; deferred constraint triggers (below) | `@@index([person_id])` (worklist, counter, open count, workload, calendar filter) | planned |
-| `Ticket`, `Person` | Back-relations only: `Ticket.helpers`, `Person.helper_tickets` (relation name `TicketHelperPerson`). No column | unchanged | unchanged | planned |
-| `Notification` | `NotificationType` + `ticket_helper_added`, `ticket_helper_removed`; `NotificationAudience` + `helper` | `notifications_staff_by_type` unchanged: helper notices have `staff_id` null | unchanged | planned |
+| `TicketHelper` (`ticket_helpers`) | New. One row per helper of a ticket | PK `(ticket_number, person_id)`; FK `ticket_number` → `tickets.number` `Restrict`; FK `person_id` → `persons.id` `Restrict`; deferred constraint triggers (below) | `@@index([person_id])` (worklist, counter, open count, workload, calendar filter) | implemented |
+| `Ticket`, `Person` | Back-relations only: `Ticket.helpers`, `Person.helper_tickets` (relation name `TicketHelperPerson`). No column | unchanged | unchanged | implemented |
+| `Notification` | `NotificationType` + `ticket_helper_added`, `ticket_helper_removed`; `NotificationAudience` + `helper` | `notifications_staff_by_type` unchanged: helper notices have `staff_id` null | unchanged | implemented |
 
 Migration `ticket_helpers` (D01, `--create-only` for the hand SQL): the table, FKs, index, three `ALTER TYPE … ADD VALUE`, and two constraint triggers. No new enum value is used in the same transaction (H06). No row changes; existing tickets have no helpers (A17).
 
@@ -167,6 +167,7 @@ Migration `ticket_helpers` (D01, `--create-only` for the hand SQL): the table, F
 
 - `ticket_helpers_need_pic` — `CONSTRAINT TRIGGER … AFTER INSERT OR UPDATE ON ticket_helpers DEFERRABLE INITIALLY DEFERRED`: the ticket has a non-null `assignee_id` that differs from `person_id`.
 - `tickets_pic_not_helper` — `CONSTRAINT TRIGGER … AFTER UPDATE OF assignee_id ON tickets DEFERRABLE INITIALLY DEFERRED`: no `ticket_helpers` row of the ticket exists when `assignee_id` is null, and none has `person_id = assignee_id`.
+- Migration `20261218160000_ticket_helpers_live_row` makes `ticket_helpers_need_pic` skip a row deleted later in the same transaction (BE security F4).
 - Deferred, so the service may delete the new PIC's helper row and update `assignee_id` in either order inside one transaction. The service checks the same rules first under the ticket row lock (D14) and answers 422; the triggers are the second line.
 - "A helper holds `ticketing:ticket:work`" is checked when added only (A16), so it is a service rule, not a constraint.
 

@@ -136,4 +136,4 @@ Result at the lock (2026-12-16, `ARC`, rebased on `origin/feature/s11-integratio
 
 ## Multiple IT staff per ticket
 
-Planned (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../../architecture/0025-ticket-helpers.md). The worker counter counts PIC and helper tickets for `new` and `in_progress`; the ready-to-close part stays with the PIC (BR42).
+Implemented (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../../architecture/0025-ticket-helpers.md). The worker counter counts PIC and helper tickets for `new` and `in_progress`; the ready-to-close part stays with the PIC (BR42).

@@ -103,6 +103,13 @@ Notes:
 - Base commit: `fa19dc1` (approved plan)
 - Environment per track: contract = `ticketing_tmulti_contract` / `_test`, `REDIS_DB` 11 / 12, this worktree; be = `ticketing_tmulti_be` / `_test`, `REDIS_DB` 13 / 14, `../ticketing-multi-assignee-be`; fe = Vitest only, `../ticketing-multi-assignee-fe`. Redis port 6390; indexes 5–10 belong to other worktrees
 
+## Release note
+
+- New: an assignment has one PIC and any number of helpers (Pendamping). Helpers read and reply; only the PIC changes the status. Helpers show in Antrean Saya ("Pendamping"), the calendar staff filter, and the workload open count.
+- "Ubah Prioritas dan Target" is renamed "Ubah Penugasan" and also edits the helpers.
+- Migrations `20261218150844_ticket_helpers` and `20261218160000_ticket_helpers_live_row`: one table with two deferred constraint triggers and three enum values. Existing tickets have no helpers.
+- The request change is additive: an open tab with the old bundle keeps working. Reload to see helpers.
+
 ## Ledger
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
@@ -138,3 +145,5 @@ Notes:
 | self-review FE | T19 | claude:sonnet (FE) | `a81c6e5` → `de705fc` | frontend-security-review (worker report) | pass | FE evidence file, both findings fixed |
 | hand-off be | T14 | claude:claude-opus-5-5 (ARC) | `2e9ed06` → `72c2d4a` | `git merge --no-ff feature/ticket-multi-assignee-be` | 0 | track APPROVED at r2 |
 | hand-off fe | T20 | claude:claude-opus-5-5 (ARC) | `fd1e7c9` → `73164bc` | `git merge --no-ff feature/ticket-multi-assignee-fe` | 0 | track APPROVED at r2; after merge: API and web typecheck 0, parity strict 0, migration 206; PRD `built` |
+| records | T21 | claude:claude-opus-5-5 (ARC Mikael) | `04f671c8` → this commit | module docs and pointers `implemented`; ADR 0025 `Accepted`; product-context terms; PRD `qa`/`Next: QA`; release note; `postman:validate`; `git diff --check` | 0 / 0 | Postman has no ticket requests (gap since S2) |
+| hand-off ARC | T22 | claude:claude-opus-5-5 (ARC Mikael) | this commit | – | – | next QA (Mikael): T23 full gate baseline |

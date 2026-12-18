@@ -181,4 +181,4 @@ S6 has no queue and no job.
 
 ## Multiple IT staff per ticket
 
-Planned (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../../architecture/0025-ticket-helpers.md). Antrean Saya lists PIC and helper tickets in the active tabs and history with `role`; "Perlu Ditutup" and every work action stay with the PIC (BR37, BR42, AB22).
+Implemented (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../../architecture/0025-ticket-helpers.md). Antrean Saya lists PIC and helper tickets in the active tabs and history with `role`; "Perlu Ditutup" and every work action stay with the PIC (BR37, BR42, AB22).

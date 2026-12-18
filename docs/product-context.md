@@ -56,6 +56,8 @@ permissions (`docs/architecture/0007-drp-foundation.md`, renamed by `docs/archit
 | Ticket (Tiket) | A problem report or a help request to the IT team. Shown as `TKT-<number>`. |
 | Requester (Pemohon) | An employee outside the IT department who creates a ticket. The mockup used "Pelapor"; do not use that word. |
 | IT Staff (Staf IT) | A member of the IT team who works on the tickets assigned to them. |
+| PIC (penanggung jawab) | The one IT Staff member of a ticket who runs the work actions (start, request info, resolve, close). Stored as the ticket's assignee. |
+| Helper (Pendamping) | An extra IT Staff member of a ticket. Reads, replies, and counts in Antrean Saya, the calendar, and the workload; never changes the status. |
 | IT Admin (Admin IT) | The IT service manager. Assesses, assigns, and monitors every ticket, and changes the settings. |
 | Request type (Jenis permintaan) | `incident` (Error Sistem), `service` (Permintaan Perubahan), `access` (Permintaan Akses), `project` (Pengembangan Baru), `procurement` (Pengadaan: software, licences, or hardware). No type needs approval: every new ticket starts as `new`. |
 | Category (Kategori) | The system or topic of a ticket. The starting list is ERP, POS, HRIS, DRP, Lainnya. The IT Admin adds or deactivates categories. |

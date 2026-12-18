@@ -158,4 +158,4 @@ S2 edit, S3 delete of a reply or an attachment, S5 change type, and S5 change pr
 
 ## Multiple IT staff per ticket
 
-Planned (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../ticket/assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../architecture/0025-ticket-helpers.md). Two types, `ticket_helper_added` and `ticket_helper_removed`, audience `helper`, actor excluded, the new PIC excluded from "removed"; lateness recipients unchanged (BR43, AC101).
+Implemented (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../ticket/assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../architecture/0025-ticket-helpers.md). Two types, `ticket_helper_added` and `ticket_helper_removed`, audience `helper`, actor excluded, the new PIC excluded from "removed"; lateness recipients unchanged (BR43, AC101).

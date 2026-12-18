@@ -152,4 +152,4 @@ cleanup is unchanged and does not touch `persons`.
 
 ## Multiple IT staff per ticket
 
-Planned (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../ticket/assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../architecture/0025-ticket-helpers.md). `open_tickets` of `GET /api/app/persons` counts PIC and helper tickets as distinct pairs (BR46, AC104).
+Implemented (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../ticket/assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../architecture/0025-ticket-helpers.md). `open_tickets` of `GET /api/app/persons` counts PIC and helper tickets as distinct pairs (BR46, AC104).

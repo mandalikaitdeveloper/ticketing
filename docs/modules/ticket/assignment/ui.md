@@ -454,7 +454,7 @@ The build follows the requirements above, with these choices from the CODE revie
 
 ## Multiple IT staff per ticket
 
-Planned change. [BR36–BR47 and AC93–AC106](README.md#multiple-it-staff-per-ticket) apply. Design choice D5 (user, 2026-12-18): the dialog "Ubah Prioritas dan Target" becomes "Ubah Penugasan" and also edits the helpers. "Alihkan" stays the PIC change and may set the helpers in the same save. No new toolbar action.
+Implemented (plan `docs/plans/2026-12-18-ticket-multi-assignee.md`). [BR36–BR47 and AC93–AC106](README.md#multiple-it-staff-per-ticket) apply. Design choice D5 (user, 2026-12-18): the dialog "Ubah Prioritas dan Target" becomes "Ubah Penugasan" and also edits the helpers. "Alihkan" stays the PIC change and may set the helpers in the same save. No new toolbar action.
 
 ### Screen flow
 
@@ -501,3 +501,9 @@ flowchart LR
 
 - A helper list with the PIC, a non-IT person, or a duplicate: the field shows "Pendamping tidak valid" and nothing saves.
 - After save, refresh the queue, detail, history, Antrean Saya and its counters, and the calendar entries.
+
+### Build notes for helpers (ARC records, 2026-12-18)
+
+- Ubah Penugasan keeps working when the staff list answers 403: the Pendamping field turns read-only with "Staf IT tidak dapat dimuat." and "Coba Lagi"; priority and schedule still save. A 401 still goes to the error boundary.
+- The badge remove control of `MultiSelectForm` is a `span role="button"` with keyboard handlers ("Hapus <nama>"), because it sits inside the trigger button. Follow-up: move the chips out of the trigger.
+- The queue shows "Budi +2" on desktop rows and mobile cards.

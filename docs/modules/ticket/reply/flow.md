@@ -263,4 +263,4 @@ Two Job Schedulers share one queue and one worker file.
 
 ## Multiple IT staff per ticket
 
-Planned (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../../architecture/0025-ticket-helpers.md). A helper reads the thread, opens attachment links, and replies as IT (relation `team`); the helper check runs after the ticket lock; a helper never deletes a reply (BR38, BR39, AB25).
+Implemented (`docs/plans/2026-12-18-ticket-multi-assignee.md`). See [assignment → Multiple IT staff per ticket](../assignment/README.md#multiple-it-staff-per-ticket) and [ADR 0025](../../../architecture/0025-ticket-helpers.md). A helper reads the thread, opens attachment links, and replies as IT (relation `team`); the helper check runs after the ticket lock; a helper never deletes a reply (BR38, BR39, AB25).

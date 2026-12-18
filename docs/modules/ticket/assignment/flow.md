@@ -240,7 +240,7 @@ A reassign that only changes the staff keeps the start and records no start key 
 
 ## Multiple IT staff per ticket
 
-Status: planned (`docs/plans/2026-12-18-ticket-multi-assignee.md`). Rules: [README → Multiple IT staff per ticket](README.md#multiple-it-staff-per-ticket). Decision record: [ADR 0025](../../../architecture/0025-ticket-helpers.md).
+Status: implemented (`docs/plans/2026-12-18-ticket-multi-assignee.md`, branch `feature/ticket-multi-assignee`, QA pending). Rules: [README → Multiple IT staff per ticket](README.md#multiple-it-staff-per-ticket). Decision record: [ADR 0025](../../../architecture/0025-ticket-helpers.md).
 
 ### Relations and scope
 

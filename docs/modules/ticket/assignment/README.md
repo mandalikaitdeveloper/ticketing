@@ -607,7 +607,7 @@ Use January 2027 and WIB. Each example starts with an independent ticket. The as
 
 ## Multiple IT staff per ticket
 
-**Status** — Ready, 2026-12-18 (user; SA Mikael). Designed by ARC, 2026-12-18 ([ADR 0025](../../../architecture/0025-ticket-helpers.md)). This change extends S5 BR4, BR5, BR12, BR16, S6 BR18, S9 BR2, S11 BR4 and BR11, and the S12 workload card.
+**Status** — Ready, 2026-12-18 (user; SA Mikael). Designed by ARC, 2026-12-18 ([ADR 0025](../../../architecture/0025-ticket-helpers.md)). Implemented 2026-12-18 (plan `docs/plans/2026-12-18-ticket-multi-assignee.md`); QA pending. This change extends S5 BR4, BR5, BR12, BR16, S6 BR18, S9 BR2, S11 BR4 and BR11, and the S12 workload card.
 
 Ready: 2026-12-18, user (Mikael, SA).
 

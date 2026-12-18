@@ -1,6 +1,6 @@
 # 0025 Helpers of a ticket assignment
 
-Status: Proposed (2026-12-18, ARC design of the multiple IT staff change; branch `feature/ticket-multi-assignee`). Amends 0015 (validator relations), 0019 (calendar staff filter), 0020 (workload count), and 0023 (the "assigned" relation of the key families). Module docs: `docs/modules/ticket/assignment/` → Multiple IT staff per ticket.
+Status: Accepted (2026-12-18, start bundle of `docs/plans/2026-12-18-ticket-multi-assignee.md`). Amends 0015 (validator relations), 0019 (calendar staff filter), 0020 (workload count), and 0023 (the "assigned" relation of the key families). Module docs: `docs/modules/ticket/assignment/` → Multiple IT staff per ticket.
 
 ## Context
 
