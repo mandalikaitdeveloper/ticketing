@@ -52,14 +52,13 @@ bun run --cwd apps/web build
 git ls-files --error-unmatch apps/web/src/routeTree.gen.ts
 git status --porcelain -- apps/web/src/routeTree.gen.ts
 
-# 6. Canonical greps (6a–6i) on lines added since the merge base with origin/main. Own tool call.
+# 6. Canonical greps (6a–6i) on lines added since the merge base with the PR base (`bun scripts/branch-base.ts`). Own tool call.
 #    Add --include-ui when the diff touches src/components/ui/** (DS-S01 is gated there too).
 bun .agents/skills/frontend-verify/scripts/verify-greps.ts
 
 # 7. Security scan + evidence file (CI job SECURITY QUALITY, flow §7).
 #    The scan reads committed refs only. Commit source and evidence before running it (L158).
-git fetch origin main
-bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD
+bun run check:security -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD
 #    If Re-review: already matches the output, stop. Otherwise update it, commit, and rerun.
 #    If the rerun prints the same PASS line, stop. If it fails or differs, fix, commit, and repeat.
 #    Under the orchestrator, record it in the ledger and follow orchestrator O7 for differences.
@@ -99,7 +98,7 @@ Notes:
   `border-` white or black. 6h `toLocaleString()` or `Intl.NumberFormat()` without a locale (L017). 6i a bare CSS variable in a
   Tailwind arbitrary value, such as `w-[--x]` (L047). Print builders (`*-print.ts`, `print-report`) are exempt from 6a–6c
   and 6g (DS-P01). Test files are exempt except from 6d.
-- **Step 7.** The scan diffs the merge base of `origin/main` and `HEAD` against `HEAD`.
+- **Step 7.** The scan diffs the merge base of the PR base and `HEAD` against `HEAD`.
   Without `--base`, the script uses `GITHUB_BASE_SHA`, then local `main`. A change to
   production source under `apps/web/src/` needs the evidence file
   `docs/reviews/YYYY-MM-DD-<topic>-fe-security.md` from

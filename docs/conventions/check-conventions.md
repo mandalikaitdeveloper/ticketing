@@ -88,8 +88,8 @@ and were removed on 2026-10-19. The checks run in two places:
 
 | Stage | Where | Runs |
 |-------|-------|------|
-| **Before push** | `branch-finish` §1–§2 (explicit steps) | `bun scripts/check-protected-branch.ts --branch <name>`, `bun scripts/check-commit-msg.ts --range origin/main..HEAD`, `backend-verify` / `frontend-verify` (security scan uses merge-base form, L158), `bun scripts/check-parity.ts --strict` |
-| **CI** | GitHub Actions `.github/workflows/sop-gate.yml` on push and PR to `main` | `check:workflow`, `test:scripts`, `typecheck:scripts`, `bunx turbo run gate --filter=<package>` (one job per side: `backend-gate`, `frontend-gate`, `shared-gate`), `check-parity.ts --strict`, `check:security`, and the backend, frontend UI, and migration test jobs (`docs/testing/ci.md`) |
+| **Before push** | `branch-finish` §1–§2 (explicit steps) | `bun scripts/check-protected-branch.ts --branch <name>`, `bun scripts/check-commit-msg.ts --range "$(bun scripts/branch-base.ts)..HEAD"`, `backend-verify` / `frontend-verify` (security scan uses merge-base form, L158), `bun scripts/check-parity.ts --strict` |
+| **CI** | GitHub Actions `.github/workflows/sop-gate.yml` on push and PR to `main` or `staging` | `check:workflow`, `test:scripts`, `typecheck:scripts`, `bunx turbo run gate --filter=<package>` (one job per side: `backend-gate`, `frontend-gate`, `shared-gate`), `check-parity.ts --strict`, `check:security`, and the backend, frontend UI, and migration test jobs (`docs/testing/ci.md`) |
 
 The `backend-gate` job runs `apps/api`'s `check:conventions`, `check:arch`, and `typecheck`, not its
 `test` script; the `backend-integration` CI job runs the API test suite. `packages/shared`'s

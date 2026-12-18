@@ -155,7 +155,7 @@ it in the plan as `Fork SHA`. Tracks: `<branch>-be`, `<branch>-fe` (and `<branch
 for a second backend module). Each worker gets its own test slot (`docs/ai-development-flow.md`
 §6.4). Set up each `be` worktree with the steps below, then launch the tracks in parallel.
 Before you create a track, run `git worktree list`, `git fetch origin --prune`, and
-`git branch -r --no-merged origin/main`. Read each match that changes the same scope (L181).
+`git branch -r --no-merged "$(bun scripts/branch-base.ts)"`. Read each match that changes the same scope (L181).
 
 Worktree environment (each `be` worktree here; the feature worktree before O4 with the
 `contract` databases):
@@ -210,7 +210,7 @@ the `QA` holder's session after the `ARC` records hand-off. `QA` runs the baseli
 coordinates the CODE branch review; no builder session runs them (`docs/team.md` → Hand-offs).
 1. **Baseline.** Run `backend-verify` and `frontend-verify` in full in the feature worktree, then
    `bun scripts/check-parity.ts --strict`. Both verify skills scan from the fetched merge base
-   of `origin/main` and `HEAD`. Record the last security output in the ledger and compare it
+   of the PR base (`bun scripts/branch-base.ts`) and `HEAD`. Record the last security output in the ledger and compare it
    with each evidence file's `Re-review:` line. If a line differs, dispatch an evidence update
    to its owner. Merge the owner's commit into `<branch>` with `git merge --no-ff`, then rerun
    the scan. A failure in worker code goes to its owner as a fix dispatch, even

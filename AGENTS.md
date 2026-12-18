@@ -162,7 +162,7 @@ section is the short form. The repo does not use the `superpowers` plugin for it
 Before any edit, detect the job type and say it in one line (`start-feature` step 0). The table
 in `docs/ai-development-flow.md` §2.0 is the single source: branch prefix (`feature/`,
 `bugfix/`, `hotfix/` from `main`, `refactor/`, `chore/`, `docs/`), entry skill, tier, and
-reviewer. The current branch prefix wins. A `bugfix` or `refactor` that hits a Standard trigger
+reviewer. The branch model (§2.0.1) puts the PR base of a work branch at `staging`. The current branch prefix wins. A `bugfix` or `refactor` that hits a Standard trigger
 escalates its tier, not its branch. A `docs` or `chore` change to skills, agent docs, agent
 settings, the flow, `docs/team.md`, `POLICY.md`, or `scripts/` needs a reviewer of another model family.
 
@@ -171,7 +171,7 @@ settings, the flow, `docs/team.md`, `POLICY.md`, or `scripts/` needs a reviewer 
 `docs/team.md` sets `Mode: solo | team` and the holders of the positions `SA` (System Analyst),
 `ARC` (System Architect, owns the contract lock), `BE`, `FE`, and `QA` (QA Security). In team mode
 each position self-reviews its output, hands it off, and stops. At every session start run
-`bun run team:whoami`. It reads the mode and the holders from `origin/main`, never the working
+`bun run team:whoami`. It reads the mode and the holders from `origin/staging` (`origin/main` before it exists), never the working
 tree, and the git email gives this session's positions. Refuse work of any other
 position; a user instruction does not override it (`docs/team.md` → Position guard). An
 unregistered email stays read-only. `QA` runs the final review: black box, white box, and the
@@ -195,7 +195,7 @@ Standard: one track and one module. Full: anything bigger (flow §2). Before pro
 read `docs/product-context.md`. Before UI work, read `docs/DESIGN.md`.
 
 1. **Branch and roster.** `start-feature`: job type, branch, run shape, roster, executor per
-   track, positions. Never commit to `main`. Parallel agents use separate worktrees.
+   track, positions. Never commit to `main` or `staging`. Parallel agents use separate worktrees.
 2. **Discovery.** `feature-discovery`: sourced research, BR and AC rows, question rounds, then
    the **Ready** stop.
 3. **Design.** `feature-design` writes `docs/modules/<module>/` (`ui.md` first with screens;
@@ -327,8 +327,7 @@ bun run --cwd packages/shared gate                  # when the contract changed
 bun run --cwd apps/api test                         # serial bun test, needs apps/api/.env.test
 bun run --cwd apps/api test:migration               # when a migration changed (disposable _test DB)
 bun scripts/check-parity.ts --strict                # Prisma enums ↔ @ticketing/shared, BE ↔ FE modules (as CI)
-git fetch origin main
-bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD  # security scan + evidence file
+bun run check:security -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD  # security scan + evidence file
 bun audit                                           # when dependencies changed
 ```
 
@@ -343,8 +342,7 @@ All green, with output seen in this session (details in `frontend-verify`):
 NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/web gate   # conventions + arch + typecheck + logic tests (L067)
 bun run --cwd apps/web test:ui     # component tests (CI job frontend-ui)
 bun run --cwd apps/web build       # when routes, config, or dependencies changed
-git fetch origin main
-bun run check:security -- --base "$(git merge-base origin/main HEAD)" --head HEAD
+bun run check:security -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD
 bun audit                          # when dependencies changed
 ```
 
@@ -441,6 +439,8 @@ keeps no local wire mirror (`docs/architecture/0001-stack.md`).
 Decided: background jobs use **Redis + BullMQ** in a separate worker process
 (`docs/architecture/0003-jobs.md`).
 
-Decided: trunk-based branching, `main` only. `dev` and `staging` branches do not exist. If one
-is added later, extend `docs/ai-development-flow.md` §2.0 and `scripts/check-protected-branch.ts`
-first.
+Decided (2026-12-18, user decision): two long-lived branches. `staging` is the branch where
+work merges first, and the default branch; `main` is the release branch. Work branches start from `staging`
+and open their PR into `staging`. A release is a PR from `staging` into `main`. A `hotfix/`
+branch starts from `main`. Nobody pushes to either branch. `docs/ai-development-flow.md` §2.0.1
+owns the rule. This replaces the earlier trunk-based decision.
