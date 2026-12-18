@@ -10,7 +10,7 @@ Slice S12 has one new screen, "Dasbor IT", and no dialog. It changes no screen o
 
 ## Screen flow
 
-The IT Admin enters through the new menu entry "Dasbor IT". The home page of the IT Admin stays the queue (S5 D1, Q8). An `is_system` account uses the same entry, because `dashboard:read` is not an actor key. A person without `dashboard:read` has no entry. A typed URL redirects to `/`, the home page of the keys of the person (History: "Akses Ditolak" before 2026-12-18, E2E report E1).
+The IT Admin enters through the new menu entry "Dasbor IT". The home page of the IT Admin stays the queue (S5 D1, Q8). An `is_system` account uses the same entry, because `dashboard:read` is not an actor key. A person without `dashboard:read` has no entry. A typed URL makes the route guard redirect to `/`, and `/` opens the home page of the keys of the person (for example the IT Staff queue) (History: "Akses Ditolak" before 2026-12-18, E2E report E1).
 
 ```mermaid
 flowchart LR
@@ -73,14 +73,14 @@ The lists have no sort control, no filter, and no pager (README A7, Q4). A title
 
 ## Permission matrix
 
-| Action (`dashboard:read`) | IT Admin preset | `is_system` | IT Staff preset | Requester preset | Requester + IT Staff presets (union, no `dashboard:read`) |
+| Action (`dashboard:read`; a deny on a screen: the route guard redirects to `/` and `/` opens the home page of the keys, the API gives 403) | IT Admin preset | `is_system` | IT Staff preset | Requester preset | Requester + IT Staff presets (union, no `dashboard:read`) |
 |---|---|---|---|---|---|
 | see the menu entry "Dasbor IT" | allow | allow | deny | deny | deny |
 | open `/ticket/dashboard` and read the three cards | allow | allow | deny | deny | deny |
 | open a late ticket from the card (the detail of S5) | allow | allow | deny | deny | deny |
 | open the queue from a staff name (the queue of S5) | allow | allow | deny | deny | deny |
 
-The `is_system` column is listed because S5 lists it too: `dashboard:read` is not an actor key, so the bypass passes it (rbac BR8; history: S1 BR14 role IT Admin, replaced). A deny cell redirects to `/` on the screen and gives 403 on the API (History: "Akses Ditolak" before 2026-12-18, E2E report E1).
+The `is_system` column is listed because S5 lists it too: `dashboard:read` is not an actor key, so the bypass passes it (rbac BR8; history: S1 BR14 role IT Admin, replaced). A deny cell on a screen means: the route guard redirects to `/`, and `/` opens the home page of the keys of the person (for example the IT Staff queue). The API gives 403 (History: "Akses Ditolak" before 2026-12-18, E2E report E1).
 
 ## List loading mode
 
@@ -103,7 +103,7 @@ None.
 
 | Region | Loading | Empty | Error | No permission |
 |---|---|---|---|---|
-| Page | – | – | – | Redirect to `/`, the home page of the keys of the person (route guard, UX only; the API 403 stays the authority). History: "Akses Ditolak" page before 2026-12-18, E2E report E1 |
+| Page | – | – | – | The route guard redirects to `/`, and `/` opens the home page of the keys of the person, for example the IT Staff queue (UX only; the API 403 stays the authority). History: "Akses Ditolak" page before 2026-12-18, E2E report E1 |
 | Each tile and each list | a skeleton in the place of the value or the rows | the empty text of its row above | inside the card: `Alert` "Data tidak dapat dimuat." with the button "Coba Lagi" for that card. The other cards keep their data | – |
 | "Muat Ulang" busy | the button is disabled and shows "Memuat..."; the cards keep their old values until the new ones arrive | – | as above | – |
 
