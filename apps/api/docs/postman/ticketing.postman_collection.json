@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Ticketing API",
-    "description": "Endpoints of Ticketing (from the DRP foundation): SSO session, own session identity, activity log, integration clients, and the integration API auth. Ticketing has no password login. Run the SSO login in a browser, then copy the access token from the refresh response into `access_token`. Keep no credential or token in this file.",
+    "description": "Endpoints of Ticketing: SSO session, own session identity, activity log, integration clients, the integration API auth, tickets (Requester, IT Admin, IT Staff), replies and files, summary and dashboard, notifications, the IT calendar, and settings. Ticketing has no password login. Run the SSO login in a browser, then copy the access token from the refresh response into `access_token`. Keep no credential or token in this file.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -37,6 +37,42 @@
     },
     {
       "key": "job_id",
+      "value": ""
+    },
+    {
+      "key": "ticket_number",
+      "value": "1"
+    },
+    {
+      "key": "ticket_version",
+      "value": "1"
+    },
+    {
+      "key": "reply_id",
+      "value": ""
+    },
+    {
+      "key": "attachment_id",
+      "value": ""
+    },
+    {
+      "key": "category_id",
+      "value": ""
+    },
+    {
+      "key": "department_slug",
+      "value": ""
+    },
+    {
+      "key": "holiday_date",
+      "value": "2027-01-01"
+    },
+    {
+      "key": "notification_id",
+      "value": "1"
+    },
+    {
+      "key": "person_id",
       "value": ""
     }
   ],
@@ -587,6 +623,1728 @@
               ]
             },
             "description": "401 INTEGRATION_UNAUTHORIZED for a missing, unknown, or expired key. 403 INTEGRATION_CLIENT_SUSPENDED for a suspended client. With a valid key the path has no route, so the answer is 404."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ticket (Requester)",
+      "description": "Own tickets. A Requester creates, reads, edits, and cancels. Run Create ticket, then copy the ticket number into `ticket_number`.",
+      "item": [
+        {
+          "name": "Create ticket",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "title",
+                  "value": "Printer does not print",
+                  "type": "text"
+                },
+                {
+                  "key": "type",
+                  "value": "incident",
+                  "type": "text"
+                },
+                {
+                  "key": "category_id",
+                  "value": "{{category_id}}",
+                  "type": "text"
+                },
+                {
+                  "key": "description",
+                  "value": "The printer on the second floor shows an error.",
+                  "type": "text"
+                },
+                {
+                  "key": "idempotency_key",
+                  "value": "{{$guid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": [],
+                  "disabled": true
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets"
+              ]
+            },
+            "description": "Permission ticketing:ticket:create. Multipart. Text parts: title, type, category_id, description, idempotency_key. Attach up to 3 files (pdf, jpg, png, txt; 5 MiB each) in the part files. 201 returns the ticket."
+          }
+        },
+        {
+          "name": "List own tickets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets?page=1&take=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "take",
+                  "value": "20"
+                },
+                {
+                  "key": "search",
+                  "value": "printer",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "new",
+                  "disabled": true
+                },
+                {
+                  "key": "type",
+                  "value": "incident",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Permission ticketing:ticket:read-own. Optional filters: search, status, type."
+          }
+        },
+        {
+          "name": "Ticket categories",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/categories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "categories"
+              ]
+            },
+            "description": "Permission ticketing:category:read. Active categories for the ticket form."
+          }
+        },
+        {
+          "name": "Ticket detail",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}"
+              ]
+            },
+            "description": "Permission ticketing:ticket:read-own, ticketing:ticket:read-assigned, or ticketing:ticket:read-all. A ticket outside the scope of the session answers 404."
+          }
+        },
+        {
+          "name": "Ticket history",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}/changes?page=1&take=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}",
+                "changes"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "take",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Permission ticketing:ticket:read-own, ticketing:ticket:read-assigned, or ticketing:ticket:read-all. The append-only change history of the ticket."
+          }
+        },
+        {
+          "name": "Edit ticket",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Printer does not print\",\n  \"type\": \"incident\",\n  \"category_id\": \"{{category_id}}\",\n  \"description\": \"The printer on the second floor shows an error.\",\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}"
+              ]
+            },
+            "description": "Permission ticketing:ticket:update-own. Own ticket with status new only. Use the current ticket version."
+          }
+        },
+        {
+          "name": "Cancel ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}/cancel",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}",
+                "cancel"
+              ]
+            },
+            "description": "Permission ticketing:ticket:cancel-own. Own ticket that is not assigned yet. Use the current ticket version."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ticket assignment (IT Admin)",
+      "description": "Queue, assignment, and ticket changes of the IT Admin. Every JSON body carries the ticket version. Copy `version` from the ticket detail into `ticket_version` and into the JSON body.",
+      "item": [
+        {
+          "name": "Assignment queue",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/assignments?view=unassigned&page=1&take=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "assignments"
+              ],
+              "query": [
+                {
+                  "key": "view",
+                  "value": "unassigned"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "take",
+                  "value": "20"
+                },
+                {
+                  "key": "search",
+                  "value": "printer",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "new",
+                  "disabled": true
+                },
+                {
+                  "key": "type",
+                  "value": "incident",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Permission ticketing:ticket:read-all. View unassigned or assigned. The filters priority and assignee_id apply to the view assigned only."
+          }
+        },
+        {
+          "name": "Target suggestion",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}/target-suggestion?priority=medium",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}",
+                "target-suggestion"
+              ],
+              "query": [
+                {
+                  "key": "priority",
+                  "value": "medium"
+                },
+                {
+                  "key": "start_at",
+                  "value": "2027-01-04T09:00:00+07:00",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Permission ticketing:ticket:assign. Proposes a target for one priority. start_at is the optional anchor of the finish."
+          }
+        },
+        {
+          "name": "Assign ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assignee_id\": \"{{person_id}}\",\n  \"priority\": \"medium\",\n  \"target_at\": \"2027-01-08T17:00:00+07:00\",\n  \"start_mode\": \"now\",\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}/assign",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}",
+                "assign"
+              ]
+            },
+            "description": "Permission ticketing:ticket:assign. start_mode is now or scheduled; scheduled needs planned_start_at. helper_ids is optional. Use the current ticket version."
+          }
+        },
+        {
+          "name": "Reassign ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"assignee_id\": \"{{person_id}}\",\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}/reassign",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}",
+                "reassign"
+              ]
+            },
+            "description": "Permission ticketing:ticket:assign. Priority, target, start, and helpers stay as they are unless sent. Use the current ticket version."
+          }
+        },
+        {
+          "name": "Reject ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"The request belongs to another team.\",\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}/reject",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}",
+                "reject"
+              ]
+            },
+            "description": "Permission ticketing:ticket:reject. Ticket with status new only. Use the current ticket version."
+          }
+        },
+        {
+          "name": "Change type and category",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"service\",\n  \"category_id\": \"{{category_id}}\",\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}/change-type",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}",
+                "change-type"
+              ]
+            },
+            "description": "Permission ticketing:ticket:reclassify. Use the current ticket version."
+          }
+        },
+        {
+          "name": "Change priority, target, start, or helpers",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"priority\": \"high\",\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}/change-priority",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}",
+                "change-priority"
+              ]
+            },
+            "description": "Permission ticketing:ticket:assign. Send at least one of priority, target_at, start_mode, planned_start_at, and helper_ids. Use the current ticket version."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ticket work (IT Staff)",
+      "description": "The worklist and the work steps of the assignee. Multipart requests read `ticket_version`; JSON requests use a literal version.",
+      "item": [
+        {
+          "name": "Worklist",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/worklist?tab=active&page=1&take=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "worklist"
+              ],
+              "query": [
+                {
+                  "key": "tab",
+                  "value": "active"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "take",
+                  "value": "20"
+                },
+                {
+                  "key": "search",
+                  "value": "printer",
+                  "disabled": true
+                },
+                {
+                  "key": "status",
+                  "value": "in_progress",
+                  "disabled": true
+                },
+                {
+                  "key": "priority",
+                  "value": "medium",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Permission ticketing:ticket:read-assigned. Tab active, to_close, or history. Optional filters: search, status, priority."
+          }
+        },
+        {
+          "name": "Start work",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}/start",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}",
+                "start"
+              ]
+            },
+            "description": "Permission ticketing:ticket:work. Assigned ticket only. Use the current ticket version."
+          }
+        },
+        {
+          "name": "Request info",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "body",
+                  "value": "Which error code does the printer show?",
+                  "type": "text"
+                },
+                {
+                  "key": "version",
+                  "value": "{{ticket_version}}",
+                  "type": "text"
+                },
+                {
+                  "key": "idempotency_key",
+                  "value": "{{$guid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": [],
+                  "disabled": true
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}/request-info",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}",
+                "request-info"
+              ]
+            },
+            "description": "Permission ticketing:ticket:work. Multipart. The part body holds the question. The status becomes waiting_requester."
+          }
+        },
+        {
+          "name": "Resolve ticket",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "body",
+                  "value": "We replaced the toner and the printer works.",
+                  "type": "text"
+                },
+                {
+                  "key": "version",
+                  "value": "{{ticket_version}}",
+                  "type": "text"
+                },
+                {
+                  "key": "idempotency_key",
+                  "value": "{{$guid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": [],
+                  "disabled": true
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}/resolve",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}",
+                "resolve"
+              ]
+            },
+            "description": "Permission ticketing:ticket:work. Multipart. The part body holds the solution."
+          }
+        },
+        {
+          "name": "Reopen ticket",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "body",
+                  "value": "The printer shows the same error again.",
+                  "type": "text"
+                },
+                {
+                  "key": "version",
+                  "value": "{{ticket_version}}",
+                  "type": "text"
+                },
+                {
+                  "key": "idempotency_key",
+                  "value": "{{$guid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": [],
+                  "disabled": true
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}/reopen",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}",
+                "reopen"
+              ]
+            },
+            "description": "Permission ticketing:ticket:reopen-own. Multipart. Own resolved ticket only. The part body holds the explanation."
+          }
+        },
+        {
+          "name": "Close ticket",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}/close",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}",
+                "close"
+              ]
+            },
+            "description": "Permission ticketing:ticket:close-assigned or ticketing:ticket:close-all. Resolved ticket after the close time. Use the current ticket version."
+          }
+        },
+        {
+          "name": "Close ticket without response",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"The requester gave no answer.\",\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}/close-without-response",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}",
+                "close-without-response"
+              ]
+            },
+            "description": "Permission ticketing:ticket:close-assigned or ticketing:ticket:close-all. For a waiting ticket with no answer. Use the current ticket version."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ticket replies and files",
+      "item": [
+        {
+          "name": "List replies",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}/replies?page=1&take=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}",
+                "replies"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "take",
+                  "value": "20"
+                }
+              ]
+            },
+            "description": "Permission ticketing:ticket:read-own, ticketing:ticket:read-assigned, or ticketing:ticket:read-all. The thread of the ticket."
+          }
+        },
+        {
+          "name": "Post reply",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "body",
+                  "value": "I restarted the printer.",
+                  "type": "text"
+                },
+                {
+                  "key": "version",
+                  "value": "{{ticket_version}}",
+                  "type": "text"
+                },
+                {
+                  "key": "idempotency_key",
+                  "value": "{{$guid}}",
+                  "type": "text"
+                },
+                {
+                  "key": "files",
+                  "type": "file",
+                  "src": [],
+                  "disabled": true
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}/replies",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}",
+                "replies"
+              ]
+            },
+            "description": "Permission ticketing:ticket:reply-own, ticketing:ticket:reply-assigned, or ticketing:ticket:reply-all. Multipart. Text parts: body, version, idempotency_key. Attach up to 3 files in the part files."
+          }
+        },
+        {
+          "name": "Delete reply",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}/replies/{{reply_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}",
+                "replies",
+                "{{reply_id}}"
+              ]
+            },
+            "description": "Permission ticketing:ticket:reply-own. Own reply only. Use the current ticket version."
+          }
+        },
+        {
+          "name": "Delete attachment",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}/attachments/{{attachment_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}",
+                "attachments",
+                "{{attachment_id}}"
+              ]
+            },
+            "description": "Permission ticketing:ticket:reply-own. Own file only. Use the current ticket version."
+          }
+        },
+        {
+          "name": "Issue attachment link",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/{{ticket_number}}/attachments/{{attachment_id}}/links",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "{{ticket_number}}",
+                "attachments",
+                "{{attachment_id}}",
+                "links"
+              ]
+            },
+            "description": "Permission ticketing:ticket:read-own, ticketing:ticket:read-assigned, or ticketing:ticket:read-all. Returns a short-lived download url. The request has no body."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Ticket summary and dashboard",
+      "item": [
+        {
+          "name": "Counters",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/counters",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "counters"
+              ]
+            },
+            "description": "Permission ticketing:ticket:read-own, ticketing:ticket:read-assigned, or ticketing:ticket:read-all. The counters that the held keys allow."
+          }
+        },
+        {
+          "name": "Dashboard: status counts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/dashboard/status-counts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "dashboard",
+                "status-counts"
+              ]
+            },
+            "description": "Permission ticketing:dashboard:read. Tickets by status."
+          }
+        },
+        {
+          "name": "Dashboard: priority counts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/dashboard/priority-counts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "dashboard",
+                "priority-counts"
+              ]
+            },
+            "description": "Permission ticketing:dashboard:read. Open tickets by priority."
+          }
+        },
+        {
+          "name": "Dashboard: category counts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/dashboard/category-counts",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "dashboard",
+                "category-counts"
+              ]
+            },
+            "description": "Permission ticketing:dashboard:read. Tickets by category."
+          }
+        },
+        {
+          "name": "Dashboard: resolution time",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/dashboard/resolution-time",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "dashboard",
+                "resolution-time"
+              ]
+            },
+            "description": "Permission ticketing:dashboard:read. Resolution time of the last 30 days."
+          }
+        },
+        {
+          "name": "Dashboard: late tickets",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/dashboard/late",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "dashboard",
+                "late"
+              ]
+            },
+            "description": "Permission ticketing:dashboard:read. Open tickets past their target."
+          }
+        },
+        {
+          "name": "Dashboard: workload",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/dashboard/workload",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "dashboard",
+                "workload"
+              ]
+            },
+            "description": "Permission ticketing:dashboard:read. Open tickets for each IT staff member."
+          }
+        },
+        {
+          "name": "Dashboard: first response",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/tickets/dashboard/first-response",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "tickets",
+                "dashboard",
+                "first-response"
+              ]
+            },
+            "description": "Permission ticketing:dashboard:read. First response time of the last 30 days."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Notifications",
+      "item": [
+        {
+          "name": "List notifications",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/notifications",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "notifications"
+              ]
+            },
+            "description": "Permission ticketing:notification:read. The 20 latest own notifications and the unseen count."
+          }
+        },
+        {
+          "name": "Mark notifications seen",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"up_to_id\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/notifications/seen",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "notifications",
+                "seen"
+              ]
+            },
+            "description": "Permission ticketing:notification:read. Marks own rows up to up_to_id as seen. Use the largest id of the list."
+          }
+        },
+        {
+          "name": "Mark notification read",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/notifications/{{notification_id}}/read",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "notifications",
+                "{{notification_id}}",
+                "read"
+              ]
+            },
+            "description": "Permission ticketing:notification:read. Marks one own notification as read. The request has no body."
+          }
+        }
+      ]
+    },
+    {
+      "name": "IT calendar",
+      "item": [
+        {
+          "name": "Calendar entries",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/it-calendar/entries?from=2027-01-01&to=2027-01-31",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "it-calendar",
+                "entries"
+              ],
+              "query": [
+                {
+                  "key": "from",
+                  "value": "2027-01-01"
+                },
+                {
+                  "key": "to",
+                  "value": "2027-01-31"
+                },
+                {
+                  "key": "staff_id",
+                  "value": "{{person_id}}",
+                  "disabled": true
+                },
+                {
+                  "key": "label",
+                  "value": "scheduled",
+                  "disabled": true
+                },
+                {
+                  "key": "type",
+                  "value": "incident",
+                  "disabled": true
+                },
+                {
+                  "key": "mine",
+                  "value": "true",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Permission ticketing:calendar:read. The range from to to holds at most 62 days. Optional filters: staff_id, label, type, mine."
+          }
+        },
+        {
+          "name": "Calendar IT staff",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/it-calendar/it-staff",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "it-calendar",
+                "it-staff"
+              ]
+            },
+            "description": "Permission ticketing:calendar:read. IT staff for the calendar filter."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Settings",
+      "description": "Departments, persons, categories, holidays, and target defaults.",
+      "item": [
+        {
+          "name": "Departments: list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/departments?page=1&take=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "departments"
+              ],
+              "query": [
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "take",
+                  "value": "20"
+                },
+                {
+                  "key": "search",
+                  "value": "finance",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Permission ticketing:department:read. Optional filter: search."
+          }
+        },
+        {
+          "name": "Departments: rename",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"display_name\": \"Finance\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/departments/{{department_slug}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "departments",
+                "{{department_slug}}"
+              ]
+            },
+            "description": "Permission ticketing:department:manage. Changes the display name only."
+          }
+        },
+        {
+          "name": "Persons: list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/persons?it_staff=false&page=1&take=20",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "persons"
+              ],
+              "query": [
+                {
+                  "key": "it_staff",
+                  "value": "false"
+                },
+                {
+                  "key": "page",
+                  "value": "1"
+                },
+                {
+                  "key": "take",
+                  "value": "20"
+                },
+                {
+                  "key": "search",
+                  "value": "andi",
+                  "disabled": true
+                },
+                {
+                  "key": "department",
+                  "value": "{{department_slug}}",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Permission ticketing:person:read. it_staff true lists the persons that hold ticketing:ticket:work. Optional filters: search, department."
+          }
+        },
+        {
+          "name": "Categories: list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/categories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "categories"
+              ]
+            },
+            "description": "Permission ticketing:category:manage. All categories, active and inactive."
+          }
+        },
+        {
+          "name": "Categories: create",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Network\",\n  \"sort_order\": 6\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/categories",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "categories"
+              ]
+            },
+            "description": "Permission ticketing:category:manage. At most 100 categories. sort_order is optional (1 to 999)."
+          }
+        },
+        {
+          "name": "Categories: update",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Network\",\n  \"sort_order\": 6\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/categories/{{category_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "categories",
+                "{{category_id}}"
+              ]
+            },
+            "description": "Permission ticketing:category:manage. Send name, sort_order, or both."
+          }
+        },
+        {
+          "name": "Categories: deactivate",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/categories/{{category_id}}/deactivate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "categories",
+                "{{category_id}}",
+                "deactivate"
+              ]
+            },
+            "description": "Permission ticketing:category:manage. The request has no body."
+          }
+        },
+        {
+          "name": "Categories: activate",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/categories/{{category_id}}/activate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "categories",
+                "{{category_id}}",
+                "activate"
+              ]
+            },
+            "description": "Permission ticketing:category:manage. The request has no body."
+          }
+        },
+        {
+          "name": "Holidays: list",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/holidays",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "holidays"
+              ],
+              "query": [
+                {
+                  "key": "year",
+                  "value": "2027",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Permission ticketing:holiday:read. year is optional and must be one of the years of the answer."
+          }
+        },
+        {
+          "name": "Holidays: add",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"start_date\": \"2027-01-01\",\n  \"end_date\": \"2027-01-02\",\n  \"name\": \"New Year\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/holidays",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "holidays"
+              ]
+            },
+            "description": "Permission ticketing:holiday:manage. end_date is optional. One request adds at most 14 dates."
+          }
+        },
+        {
+          "name": "Holidays: rename",
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"New Year\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/holidays/{{holiday_date}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "holidays",
+                "{{holiday_date}}"
+              ]
+            },
+            "description": "Permission ticketing:holiday:manage. The date in the path is the key. The body changes the name only."
+          }
+        },
+        {
+          "name": "Holidays: delete",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/holidays/{{holiday_date}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "holidays",
+                "{{holiday_date}}"
+              ]
+            },
+            "description": "Permission ticketing:holiday:manage. The date in the path is the key."
+          }
+        },
+        {
+          "name": "Target defaults: get",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/app/target-defaults",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "target-defaults"
+              ]
+            },
+            "description": "Permission ticketing:target-default:read. Default resolution hours for each priority."
+          }
+        },
+        {
+          "name": "Target defaults: save",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"high_hours\": 8,\n  \"medium_hours\": 24,\n  \"low_hours\": 48\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/app/target-defaults",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "app",
+                "target-defaults"
+              ]
+            },
+            "description": "Permission ticketing:target-default:manage. All three values are required (1 to 720 hours). The order high, medium, low must not fall."
           }
         }
       ]
