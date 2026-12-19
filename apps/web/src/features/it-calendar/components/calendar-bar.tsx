@@ -38,8 +38,8 @@ export function CalendarBar({ segment, onOpen, block = false }: CalendarBarProps
             {entry.label === "done" ? <Check aria-hidden="true" /> : null}
             {/* Three spans: the title shrinks first, the PIC keeps some room, "+N" never shrinks (AC103). The space text nodes are not drawn in a flex row; they keep the accessible name "title · PIC +N". */}
             <span className="min-w-0 shrink-[3] truncate">{entry.title}</span>{" "}
-            <span className="min-w-0 max-w-[40%] shrink truncate">· {entry.assignee?.name ?? "–"}</span>
-            {entry.assignee && entry.helpers.length ? (
+            <span className="min-w-0 max-w-[40%] shrink truncate">· {entry.assignee.name}</span>
+            {entry.helpers.length ? (
                 <>
                     {" "}
                     <span className="shrink-0">+{entry.helpers.length}</span>

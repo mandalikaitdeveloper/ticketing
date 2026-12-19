@@ -38,6 +38,15 @@ describe("MultiSelectForm remove control", () => {
         }
     });
 
+    test("each remove button is a keyboard stop: a native type=button takes focus, so Enter and Space press it without a form submit", () => {
+        render(<Harness />);
+        const remove = screen.getByRole("button", { name: "Hapus Citra" }) as HTMLButtonElement;
+        expect(remove.type).toBe("button");
+        expect(remove.tabIndex).toBe(0);
+        remove.focus();
+        expect(document.activeElement).toBe(remove);
+    });
+
     test("a click removes only that item and does not open the list", () => {
         render(<Harness />);
         fireEvent.click(screen.getByRole("button", { name: "Hapus Citra" }));
