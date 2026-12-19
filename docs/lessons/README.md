@@ -234,3 +234,4 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L212 | 2026-12-18 | process | After each commit, compare git show --stat with the intended files; build the review diff from that commit. | git commit, git rm, staged, show --stat, fold, review diff, working tree, missing file | active |
 | L213 | 2026-12-19 | process | Copy each commit id from git output in the same call, never from memory. | SHA, commit id, ledger, plan, placeholder, memory, git rev-parse | active |
 | L214 | 2026-12-19 | backend | In a migration test of a RESTRICT foreign key, accept 23001 and 23503, and assert the constraint name. | migration test, ON DELETE RESTRICT, 23001, 23503, Postgres 16, CI | active |
+| L215 | 2026-12-19 | review | In a Codex reviewer prompt, allow read-only shell reads, forbid git, and list the exact files to open. | codex, reviewer, read-only, shell, git, sandbox, BLOCKED | active |

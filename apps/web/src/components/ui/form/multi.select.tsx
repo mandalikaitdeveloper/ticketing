@@ -95,17 +95,9 @@ function MultiSelectField({
         }
     };
 
-    const handleRemove = (e: React.MouseEvent | React.KeyboardEvent, removed: string | number) => {
-        e.stopPropagation();
+    const handleRemove = (removed: string | number) => {
         if (isDisabled) return;
         onChange(selectedValues.filter((v) => String(v) !== String(removed)));
-    };
-
-    // The badge sits inside the trigger Button, so a nested button is invalid HTML. The span takes focus and the keys of a button.
-    const handleRemoveKey = (e: React.KeyboardEvent, removed: string | number) => {
-        if (e.key !== "Enter" && e.key !== " ") return;
-        e.preventDefault();
-        handleRemove(e, removed);
     };
 
     const filteredOptions = canSearching
@@ -136,30 +128,7 @@ function MultiSelectField({
                     >
                         <div className="flex flex-wrap items-center gap-1.5 w-full mr-4 pr-1">
                             {selectedValues.length > 0 ? (
-                                selectedValues.map((val) => {
-                                    const opt = options.find((o) => String(o.value) === String(val));
-                                    const text = opt?.label ?? String(val);
-                                    return (
-                                        <Badge
-                                            variant="secondary"
-                                            key={val}
-                                            className="px-2 py-0.5 rounded-sm font-medium truncate max-w-[150px] bg-muted/80 hover:bg-muted"
-                                        >
-                                            <span className="truncate">{text}</span>
-                                            <span
-                                                role="button"
-                                                aria-label={`Hapus ${text}`}
-                                                aria-disabled={isDisabled || undefined}
-                                                tabIndex={isDisabled ? -1 : 0}
-                                                className="ml-1 rounded-sm opacity-60 hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-primary shrink-0 cursor-pointer"
-                                                onClick={(e) => handleRemove(e, val)}
-                                                onKeyDown={(e) => handleRemoveKey(e, val)}
-                                            >
-                                                <X className="h-3 w-3" aria-hidden="true" />
-                                            </span>
-                                        </Badge>
-                                    );
-                                })
+                                <span className="mr-auto">{selectedValues.length} dipilih</span>
                             ) : (
                                 <span className="text-muted-foreground mr-auto">{placeholder}</span>
                             )}
@@ -233,6 +202,35 @@ function MultiSelectField({
                     </Command>
                 </PopoverContent>
             </Popover>
+
+            {selectedValues.length > 0 && (
+                <div className="flex flex-wrap items-center gap-1.5">
+                    {selectedValues.map((val) => {
+                        const opt = options.find((o) => String(o.value) === String(val));
+                        const text = opt?.label ?? String(val);
+                        return (
+                            <Badge
+                                variant="secondary"
+                                key={val}
+                                className="gap-1 pr-0.5 py-0.5 rounded-sm font-medium max-w-[200px] bg-muted/80 hover:bg-muted"
+                            >
+                                <span className="truncate">{text}</span>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label={`Hapus ${text}`}
+                                    disabled={isDisabled}
+                                    className="size-5 rounded-sm opacity-60 hover:opacity-100 focus-visible:opacity-100 shrink-0"
+                                    onClick={() => handleRemove(val)}
+                                >
+                                    <X className="size-3" aria-hidden="true" />
+                                </Button>
+                            </Badge>
+                        );
+                    })}
+                </div>
+            )}
 
             {error?.message && <p role="alert" className="text-xs text-destructive mt-1.5">{error.message}</p>}
 

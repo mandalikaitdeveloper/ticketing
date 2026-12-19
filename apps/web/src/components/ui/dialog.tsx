@@ -90,7 +90,7 @@ function DialogContent({
                 ref={contentRef}
                 data-slot="dialog-content"
                 className={cn(
-                    "bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg duration-200 outline-none overflow-y-auto max-h-[90vh] scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent",
+                    "group/dialog bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg duration-200 outline-none overflow-y-auto max-h-[90vh] scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent",
                     className
                 )}
                 onPointerDownOutside={(e) => {
@@ -118,7 +118,8 @@ function DialogContent({
             >
                 {children}
                 {showScrollIndicator && (
-                    <div className="absolute bottom-4 left-1/2 -translate-x-1/2 pointer-events-none animate-bounce z-50">
+                    // A dialog with a sticky footer lifts the indicator above it (two stacked buttons on a phone, one row from sm).
+                    <div className="absolute bottom-4 group-has-[[data-slot=dialog-footer]]/dialog:bottom-36 sm:group-has-[[data-slot=dialog-footer]]/dialog:bottom-24 left-1/2 -translate-x-1/2 pointer-events-none animate-bounce z-50">
                         <div className="bg-background/80 backdrop-blur-sm rounded-full p-1 border shadow-md flex items-center justify-center">
                             <ChevronDown className="size-4 text-muted-foreground" />
                         </div>
@@ -152,7 +153,8 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
     return (
         <div
             data-slot="dialog-footer"
-            className={cn("flex flex-col-reverse gap-2 sm:flex-row sm:justify-end", className)}
+            // Sticky at the bottom of the scrolling DialogContent. Sticky stops at the p-6 edge, so `-bottom-6` moves it to the visible edge. `-mx-6 -mb-6` reach the p-6 edges; `px-6 pb-6` give back the p-6 look.
+            className={cn("sticky -bottom-6 z-10 -mx-6 -mb-6 flex flex-col-reverse gap-2 border-t bg-background px-6 pt-4 pb-6 sm:flex-row sm:justify-end", className)}
             {...props}
         />
     );

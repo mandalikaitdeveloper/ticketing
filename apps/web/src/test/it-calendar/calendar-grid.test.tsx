@@ -57,7 +57,7 @@ describe("CalendarMonthGrid", () => {
 
     test("a bar across a week edge continues on the next row with one Tab stop", () => {
         setup([entry("VPN putus", "2027-01-14", "2027-01-20")]);
-        const bars = screen.getAllByText(/VPN putus · Rani Pratama/).map((node) => node.closest("button"));
+        const bars = screen.getAllByText("VPN putus").map((node) => node.closest("button"));
         expect(bars).toHaveLength(2);
         expect(bars[0]?.getAttribute("tabindex")).toBeNull();
         expect(bars[1]?.getAttribute("tabindex")).toBe("-1");
@@ -81,7 +81,7 @@ describe("CalendarMonthGrid", () => {
     test("AC43: a title with markup renders as text", () => {
         const { container } = setup([entry('<img src=x onerror="alert(1)">', "2027-01-11", "2027-01-11")]);
         expect(container.querySelector("img")).toBeNull();
-        expect(screen.getByText(/<img src=x onerror="alert\(1\)"> · Rani Pratama/)).toBeTruthy();
+        expect(screen.getByText('<img src=x onerror="alert(1)">')).toBeTruthy();
     });
 
     test("AC103: a bar shows the PIC with +N for N helpers, and the name alone without helpers", () => {
@@ -89,6 +89,15 @@ describe("CalendarMonthGrid", () => {
         setup([entry("Printer gudang", "2027-01-11", "2027-01-11", { helpers }), entry("Scanner kantor", "2027-01-12", "2027-01-12")]);
         expect(screen.getByRole("button", { name: /^Printer gudang · Rani Pratama \+2/ })).toBeTruthy();
         expect(screen.getByRole("button", { name: /^Scanner kantor · Rani Pratama(?! \+)/ })).toBeTruthy();
+    });
+
+    test("AC103: the PIC and +N are separate visible text, so a narrow bar cuts the title first", () => {
+        const helpers = [{ id: "a", name: "Andi" }, { id: "c", name: "Citra" }];
+        setup([entry("Printer gudang", "2027-01-11", "2027-01-11", { helpers })]);
+        const bar = screen.getByRole("button", { name: /^Printer gudang/ });
+        expect(within(bar).getByText("Printer gudang").className).toContain("truncate");
+        expect(within(bar).getByText("· Rani Pratama")).toBeTruthy();
+        expect(within(bar).getByText("+2").className).toContain("shrink-0");
     });
 
     test("AC45: each label has its text and its token class", () => {

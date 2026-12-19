@@ -63,7 +63,7 @@ async function chooseNina() {
 /** The remove control of a helper chip is locked while the staff list loads (F3); click it once it is unlocked. */
 async function removeHelper(name: RegExp | string) {
     const remove = await screen.findByRole("button", { name });
-    await waitFor(() => expect(remove.getAttribute("aria-disabled")).toBeNull());
+    await waitFor(() => expect(remove).toHaveProperty("disabled", false));
     fireEvent.click(remove);
 }
 
