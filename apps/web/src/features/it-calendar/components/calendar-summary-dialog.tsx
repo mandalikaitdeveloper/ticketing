@@ -37,14 +37,14 @@ export function CalendarSummaryDialog({ entry, onClose, returnFocusFallback }: C
     const returnFocus = useReturnFocus(returnFocusFallback);
     return (
         <Dialog open={entry !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
-            <DialogContent {...returnFocus} showCloseButton={false} className="max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:rounded-none sm:max-w-md">
+            <DialogContent {...returnFocus} showCloseButton={false} className="max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:grid-rows-[auto_1fr_auto] max-sm:rounded-none sm:max-w-md">
                 {entry ? (
                     <>
                         <DialogHeader>
                             <DialogTitle className="break-words">{entry.title}</DialogTitle>
                             <DialogDescription className="sr-only">Ringkasan pekerjaan IT dari kalender.</DialogDescription>
                         </DialogHeader>
-                        <dl className="grid gap-2">
+                        <dl className="grid content-start gap-2">
                             <Field name="Keterangan">
                                 <Badge variant="outline" className={cn(CALENDAR_LABEL_CLASS[entry.label])}>
                                     {CALENDAR_LABEL_TEXT[entry.label]}
