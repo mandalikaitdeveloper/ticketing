@@ -21,6 +21,7 @@ Status: PASS
 - Dialog footer: CSS classes only. The scroll indicator stays `pointer-events-none`; no new handler.
 - Uploads and downloads: not touched.
 - Dependencies: none changed; `bun audit` is not needed.
+- Later source commits `562ac60` and `56d2424` (CODE review r1 and r3): CSS classes on `DialogFooter` and the two calendar dialogs, the removal of a dead fallback in `calendar-bar.tsx`, and one test. No handler, data path, or permission changed; the checklist result stays the same.
 
 ## Scan
 

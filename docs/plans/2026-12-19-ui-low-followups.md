@@ -42,9 +42,29 @@ Repro: QA screenshots `calendar-1280.png` (Q1) and `assign-scheduled-390-scrolle
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| execute | T1–T3 | claude:sonnet (FE), cap USD 30 | `a408b65` → `50e4533`, `255562d`, `b3cfef4` | `/tmp/ui-low/ui.spec`; T2 RED `test:ui -- multi-select` | 1 (RED), then 0 | RED 6 of 6 failed; the worker could not run the gate: `node_modules` lacked `@radix-ui/react-radio-group` |
+| verify | T1–T3 | claude:claude-opus-5-5 (orchestrator) | `b3cfef4` | `bun install --frozen-lockfile`; web `gate`; `test:ui` | 0 | gate: conventions 0/0, arch 10, logic 833 passed; `test:ui` 748 passed |
+| browser | T1, T3 | claude:claude-opus-5-5 (orchestrator) | `b3cfef4` → `8cd944c` | Playwright on scratch DB `ticketing_uilow`, `REDIS_DB=5`; `/tmp/ui-low/shots.py` | 0 | 1280 month bar shows "· Budi Sant… +2"; footer `bottom-0` left a 24 px gap, fixed with `-bottom-6` in `8cd944c`; footer bottom equals dialog bottom at 390 and 1280 |
+| security | T4 | claude:claude-opus-5-5 (FE self-review) | `8cd944c` → `3cab4cd` | `frontend-security-review`; `bun run check:security` | 0 | `docs/reviews/2026-12-19-ui-low-followups-fe-security.md`, `security-quality: PASS (8 changed files, 1 security scope(s))` |
+| self-review FE | T1–T3 | claude:claude-opus-5-5 (FE Mikael) | `3cab4cd` | diff read; security checklist | pass | no finding before the CODE review |
+| review | T4 | codex:gpt-6-luna medium | `3cab4cd` → `562ac60` | CODE r1 | REVISE | `docs/reviews/2026-12-19-ui-low-followups-code-branch-r1.md`: F1 partly accepted, F2 rejected (contract), F3 accepted |
+| review | T4 | codex:gpt-6-luna medium | `a3d400a` | CODE r2 | REVISE | `-r2.md`: F1 rejected with `calendar-grid.test.tsx:89-90` |
+| review | T4 | codex:gpt-6-luna medium | `865e4e4` → `56d2424` | CODE r3; browser 390 px | REVISE | `-r3.md`: footer border mid-screen on the phone summary dialog, fixed in `56d2424` |
+| review | T4 | codex:gpt-6-luna medium | `9988b2a` | CODE r4 | REVISE | `-r4.md`: no new evidence (reviewer could not read callers) |
+| review | T4 | codex:gpt-6-luna medium | `f7c4ad5` | CODE r5 | APPROVED | `-r5.md`: F1 low, no change |
+| verify | T4 | claude:claude-opus-5-5 (QA Mikael) | `9988b2a` | web `gate`; `test:ui` | 0 | logic 833 passed; `test:ui` 749 passed (affected runs after `56d2424`: calendar 65 passed) |
 
 ## Record
 
-QA report: PENDING
+Bug: (1) the month bar cut "· Budi +1" at 1280 px; (2) the chip remove control was a `span role="button"` inside the trigger button; (3) the assign dialog footer was below the fold at 390 px.
+Root cause: (1) one `truncate` span held the title and the staff, so the end was cut first — `calendar-bar.tsx:40` on `6d90415`; (2) chips rendered inside `PopoverTrigger` — `multi.select.tsx:147-177`; (3) `DialogContent` scrolls and `DialogFooter` was a normal flow child — `dialog.tsx`.
+Fix: three spans with shrink order (`50e4533`, `562ac60`); chips below the trigger with a real `Button` (`255562d`); sticky `DialogFooter` at `-bottom-6` (`b3cfef4`, `8cd944c`, `562ac60`) and packed rows for the two full-height calendar dialogs (`56d2424`).
+Test: `multi-select.test.tsx` — 6 of 6 failed before `255562d`, 7 pass after (keyboard stop added in `562ac60`); `calendar-grid.test.tsx` AC103 split-text test passes. Rendering for (1) and (3): browser screenshots in `/tmp/ui-low/` (scratch).
+Verification: web `gate` exit 0 (logic 833 passed) and `test:ui` 749 passed on `9988b2a`; the full gate runs again in `branch-finish`.
+Security: none — checked: permission layers, XSS of the bar and chip text, client trust of `helper_ids`, CSS-only footer change (`docs/reviews/2026-12-19-ui-low-followups-fe-security.md`, `security-quality: PASS`).
+Review: `docs/reviews/2026-12-19-ui-low-followups-code-branch-r5.md` APPROVED (r1–r4 REVISE, dispositions in each record).
+Related risks: the day dialog of the calendar at 390 px was not seen in the browser; it opens only from "+N lainnya" of the month grid, which a phone does not show.
 
-Lessons: PENDING
+QA report: n/a — Bug tier; the plan mini Record holds the verify output (`docs/qa/README.md`).
+
+Lessons: L215 — Codex reviewer prompts allow read-only shell reads, forbid git, and list the exact files.
