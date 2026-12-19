@@ -22,7 +22,7 @@ export function CalendarDayDialog({ date, entries, holidays, onOpenEntry, onClos
     const returnFocus = useReturnFocus();
     return (
         <Dialog open={date !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
-            <DialogContent {...returnFocus} showCloseButton={false} className="max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:rounded-none sm:max-w-md">
+            <DialogContent {...returnFocus} showCloseButton={false} className="max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:grid-rows-[auto_1fr_auto] max-sm:rounded-none sm:max-w-md">
                 {date ? (
                     <>
                         <DialogHeader>
@@ -31,7 +31,7 @@ export function CalendarDayDialog({ date, entries, holidays, onOpenEntry, onClos
                                 {holiday ? `Hari libur: ${holiday.name}` : "Pekerjaan IT pada hari ini."}
                             </DialogDescription>
                         </DialogHeader>
-                        <ul className="grid grid-cols-[minmax(0,1fr)] gap-1.5">
+                        <ul className="grid grid-cols-[minmax(0,1fr)] content-start gap-1.5">
                             {entriesOnDay(entries, date).map((entry, index) => (
                                 <li key={`${entry.detail?.number ?? "x"}-${entry.start_date}-${index}`}>
                                     <CalendarBar segment={{ entry, continuesFromPrev: false, continuesToNext: false }} onOpen={onOpenEntry} block />
