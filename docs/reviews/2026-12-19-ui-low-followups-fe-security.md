@@ -27,5 +27,5 @@ Status: PASS
 `bun run check:security -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD` (base `6d90415`, run on the commit that added this file):
 
 ```
-PENDING
+security-quality: PASS (8 changed files, 1 security scope(s))
 ```
