@@ -6,7 +6,7 @@
 
 ## Reply
 
-Verdict: APPROVED  
+Verdict: APPROVED
 Summary: **[Certain]** F1 tidak terbukti pada pemanggil yang diperiksa. Dialog memakai `DialogContent` dengan `p-6`; footer tetap berada dalam area gulir, dan class tambahan yang ditemukan tidak menghapus perilaku sticky.
 
 Findings:
@@ -17,7 +17,7 @@ Findings:
   evidence: `DialogFooter` memakai `sticky -bottom-6` dan margin negatif `-mx-6 -mb-6`, yang sesuai dengan padding `p-6` pada `DialogContent`. Pemanggil yang memberi class tambahan hanya menambah `gap-2` atau `mt-2`; `cn` menggabungkan class pemanggil terakhir. `calendar-day-dialog.tsx` mengubah tinggi dan baris grid di layar kecil, tetapi tidak mengubah padding atau scroll container.
   fix: Tidak perlu perubahan.
 
-Coverage: `dialog.tsx`; pemanggil dengan class footer `calendar-summary-dialog.tsx`, `clean-dialog.tsx`, `dialog.confirm.tsx`, `dialog.alert.tsx`; pemanggil pengubah box `calendar-summary-dialog.tsx`, `calendar-day-dialog.tsx`; `/tmp/ui-low/footer-callers.txt`; hasil `rg` untuk daftar pemanggil.  
+Coverage: `dialog.tsx`; pemanggil dengan class footer `calendar-summary-dialog.tsx`, `clean-dialog.tsx`, `dialog.confirm.tsx`, `dialog.alert.tsx`; pemanggil pengubah box `calendar-summary-dialog.tsx`, `calendar-day-dialog.tsx`; `/tmp/ui-low/footer-callers.txt`; hasil `rg` untuk daftar pemanggil.
 Limitations: Diff lengkap `/tmp/ui-low/review-full-web.diff` dan record r1–r4 tidak dibuka dalam pemeriksaan ini. Pemeriksaan browser tidak dijalankan.
 ## Dispositions
 

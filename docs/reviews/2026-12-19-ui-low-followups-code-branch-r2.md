@@ -5,7 +5,7 @@
 
 ## Reply
 
-Verdict: REVISE  
+Verdict: REVISE
 Summary: [Certain] F1 dan F2 ronde pertama sudah ditangani dengan perubahan kode dan bukti yang dicatat. Delta ronde kedua menghapus pemeriksaan `mt-auto` sesuai disposisi F1, tetapi temuan F2 tentang nama aksesibel belum terselesaikan.
 
 Findings:
@@ -16,7 +16,7 @@ Findings:
   evidence: Bar menyusun nama aksesibel dari judul, PIC, dan jumlah helper melalui teks anak. Catatan ronde pertama menyatakan tes AC103 memeriksa nama tombol, tetapi diff ronde kedua tidak mengubah tes kalender. Saya tidak dapat memverifikasi tes atau kontrak yang dikutip karena isi file tersebut tidak tampil dalam pembacaan yang diizinkan.
   fix: Pastikan tes AC103 memeriksa nama aksesibel lengkap dan mengunci urutan “judul · PIC +N”. Jika tes itu tidak mencakup nama lengkap, tambahkan pemeriksaan tersebut.
 
-Coverage: Membaca `AGENTS.md`, plan mini, catatan CODE ronde pertama beserta disposisinya, katalog F*, `DESIGN.md`, testing policy, checklist code review dan security review, serta delta ronde kedua.  
+Coverage: Membaca `AGENTS.md`, plan mini, catatan CODE ronde pertama beserta disposisinya, katalog F*, `DESIGN.md`, testing policy, checklist code review dan security review, serta delta ronde kedua.
 Limitations: Saya tidak dapat memastikan keseluruhan diff dan file-file berubah, karena pembacaan batch terpotong. Saya juga tidak membuka screenshot atau menjalankan tes, sesuai batasan read-only.
 ## Dispositions
 

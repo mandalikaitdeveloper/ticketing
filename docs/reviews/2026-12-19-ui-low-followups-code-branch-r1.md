@@ -6,7 +6,7 @@
 
 ## Reply
 
-Verdict: REVISE  
+Verdict: REVISE
 Summary: [Certain] Ada temuan medium pada footer dialog yang mengubah tata letak semua dialog, dan pada nama aksesibel bar kalender. Pengujian chip menghapus pemeriksaan keyboard yang sebelumnya ada.
 
 Findings:

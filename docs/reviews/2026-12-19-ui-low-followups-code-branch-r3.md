@@ -5,9 +5,9 @@
 
 ## Reply
 
-Verdict: REVISE  
-Summary: [Certain] DialogFooter kini sticky di semua dialog, termasuk dialog dengan konten pendek atau konten yang tidak dapat scroll. Efeknya perlu diperiksa pada seluruh pemakaian sebelum perubahan dinyatakan aman.  
- 
+Verdict: REVISE
+Summary: [Certain] DialogFooter kini sticky di semua dialog, termasuk dialog dengan konten pendek atau konten yang tidak dapat scroll. Efeknya perlu diperiksa pada seluruh pemakaian sebelum perubahan dinyatakan aman.
+
 Findings:
 - id: F1
   severity: medium
@@ -16,7 +16,7 @@ Findings:
   evidence: Perubahan `DialogFooter` berlaku global. Footer sticky dengan margin negatif dan latar belakang dapat menutupi konten pada dialog pendek atau mengubah tata letak dialog tanpa scroll; belum ada bukti yang menunjukkan pemakaian lain tetap benar.
   fix: Tinjau setiap pemanggil `DialogFooter`, `DialogContent`, `ConfirmDialog`, dan `AlertDialog`. Batasi pola sticky pada dialog yang memang memerlukan footer tetap, atau pastikan ruang scroll dan tata letak konten aman.
 
-Coverage: Membaca AGENTS.md, plan mini, aturan frontend, checklist review kode dan keamanan, DESIGN.md, testing policy, diff, serta tes kalender AC103. Tes tersebut masih menguji nama aksesibel lengkap, PIC tanpa helper, dan pemisahan teks `+N`; disposisi F1 r2 tidak saya tolak.  
+Coverage: Membaca AGENTS.md, plan mini, aturan frontend, checklist review kode dan keamanan, DESIGN.md, testing policy, diff, serta tes kalender AC103. Tes tersebut masih menguji nama aksesibel lengkap, PIC tanpa helper, dan pemisahan teks `+N`; disposisi F1 r2 tidak saya tolak.
 Limitations: Tidak dapat menyelesaikan inspeksi seluruh file diff dan seluruh pemanggil dialog karena output pembacaan terpotong. Git juga gagal membuat cache sementara di `/tmp` dalam sandbox.
 ## Dispositions
 
