@@ -153,8 +153,8 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
     return (
         <div
             data-slot="dialog-footer"
-            // Sticky at the bottom of the scrolling DialogContent. `-mx-6 -mb-6` reach the p-6 edges; `px-6 pb-6` give back the p-6 look.
-            className={cn("sticky bottom-0 z-10 -mx-6 -mb-6 mt-auto flex flex-col-reverse gap-2 border-t bg-background px-6 pt-4 pb-6 sm:flex-row sm:justify-end", className)}
+            // Sticky at the bottom of the scrolling DialogContent. Sticky stops at the p-6 edge, so `-bottom-6` moves it to the visible edge. `-mx-6 -mb-6` reach the p-6 edges; `px-6 pb-6` give back the p-6 look.
+            className={cn("sticky -bottom-6 z-10 -mx-6 -mb-6 mt-auto flex flex-col-reverse gap-2 border-t bg-background px-6 pt-4 pb-6 sm:flex-row sm:justify-end", className)}
             {...props}
         />
     );
