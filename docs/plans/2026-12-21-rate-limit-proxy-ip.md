@@ -1,7 +1,95 @@
 # Plan: rate-limit-proxy-ip
 
-Date: 2026-12-21 · Branch: `bugfix/rate-limit-proxy-ip` (flow §2.0) · Tier: Standard (security trigger: rate limiting, client identity, new env var) · Job: bugfix
-Modules: [auth](../modules/auth/README.md) (platform change, no module folder of its own)
+Date: 2026-12-21 · Branch: `bugfix/rate-limit-proxy-ip` (flow §2.0) · Tier: Standard (security trigger: rate limiting, client identity, new env vars) · Job: bugfix
+Modules: [auth](../modules/auth/README.md) (platform change; the design is [ADR 0026](../architecture/0026-trusted-proxies-client-address.md))
+
+## Change brief
+
+- What: one `clientIp(c)` in `apps/api/src/lib/client-ip.ts` picks the client address behind a trusted proxy. The rate limiters, `getDevice`, and the integration key usage stamp call it. The SSO login and callback limit becomes env-configurable with new defaults (120 per 60 s, block 60 s).
+- Why: QA finding #1. Behind Caddy every user shares the proxy address, so UAT users lock each other out for 5 minutes.
+- Design: [ADR 0026](../architecture/0026-trusted-proxies-client-address.md); docs delta in [auth README](../modules/auth/README.md) BR14, BR15, AB9, AB10 and [auth api](../modules/auth/api.md) → Client address and rate limit. Findings: `## Discovery` below.
+- No contract lock: no Prisma change, no `@ticketing/shared` change, no endpoint change, no web change (inspected: the change touches only `apps/api/src/{lib,config,middleware,modules/auth}`).
+- Non-goals: `apps/api/src/app.ts` and `/health` (parallel branch `bugfix/web-security-headers`; a follow-up makes `/health` call `clientIp`); a bucket per IPv6 /64; the global, refresh, and back-channel limit values.
+- Server step after merge (the user's step, listed in the PR body): `TRUSTED_PROXIES=loopback,uniquelocal` in `apps/api/.env` of each server, restart API and worker. Caddy needs no change while it is the only edge.
+- Note N1: `sso.route.ts`, `auth.route.ts`, and `app.ts` are not edited for the import: `rate.limit.ts` re-exports `clientIp`. Only `sso.route.ts` changes, for the limit values (T9).
+
+## Per position
+
+Hand-off order: SA → ARC → BE → ARC (records) → QA. FE is `n/a`.
+
+| Position | Holder | Tasks | Done when | Hand-off to |
+|---|---|---|---|---|
+| SA | mikaeladityan | T1–T3 | Ready stop passed (2026-12-21); self-review in the ledger | ARC (mikaeladityan) |
+| ARC | mikaeladityan | T4–T5 | DESIGN+PLAN review approved, start bundle approved, `self-review ARC` row | BE (mikaeladityan) |
+| BE | mikaeladityan | T6–T11 | `be` tasks in the ledger, affected tests and API type check green, security checklist, security evidence file | ARC (mikaeladityan) for records |
+| ARC (records) | mikaeladityan | T12–T13 | Docs status `implemented`, ADR `Accepted`, deploy doc and `.env.example` current | QA (mikaeladityan) |
+| QA | mikaeladityan | T14–T17 | CODE review `APPROVED`, QA report PASS, sign-off | User (end stop) |
+
+The full gate (`backend-verify`) runs once on the final commit in `branch-finish` §2.
+
+## Tasks
+
+| # | Track | Owner | Layer | Files | REQUIRED SKILL | Rules | Verification | Depends |
+|---|---|---|---|---|---|---|---|---|
+| T1 | docs | SA | discovery | `docs/plans/2026-12-21-rate-limit-proxy-ip.md` → Discovery | `feature-discovery` | – | Ready stop recorded (done: commit `a0805052`) | – |
+| T2 | docs | SA | self-review | – | `feature-discovery` | – | Ledger row `self-review SA`: every BR has an AC, every AC has a negative or boundary case | T1 |
+| T3 | docs | SA | hand-off | – | none (hand-off) | – | Hand-off note: commit `a0805052`, next ARC (mikaeladityan). SA stops | T2 |
+| T4 | docs | ARC | self-review | – | `feature-plan` | – | Ledger row `self-review ARC` before the start bundle: plan checklist; no contract lock needed (no schema, no shared, no web) | T3 |
+| T5 | docs | ARC | hand-off | – | none (hand-off) | – | Hand-off message: approval commit, next BE (mikaeladityan). ARC stops until T11 | T4 |
+| T6 | be | BE | lib | `apps/api/src/lib/client-ip.ts`, `apps/api/src/test/lib/client-ip.test.ts` | `backend-dev-flow`, `backend-testing`, `backend-auth` | A03, A08, S15 | `bun run --cwd apps/api test src/test/lib/client-ip.test.ts` (fails first). Covers AC1–AC11 through the pure functions: untrusted peer, trusted chain, split headers, bad entry, all-trusted, IPv6, mapped IPv6, presets, parser errors | T5 |
+| T7 | be | BE | config | `apps/api/src/config/env.ts`, `apps/api/.env.example`, `apps/api/src/test/lib/client-ip.env.test.ts` | `backend-dev-flow`, `backend-testing` | S04, A06 | `bun run --cwd apps/api test src/test/lib/client-ip.env.test.ts` (fails first): child process with `TRUSTED_PROXIES` bad entries stops the start (AC11); `SSO_RATE_LIMIT_*` of `0` or `abc` stops the start; defaults 120, 60, 60 (pattern of `lib/env.defaults.test.ts`) | T6 |
+| T8 | be | BE | callers | `apps/api/src/middleware/rate.limit.ts`, `apps/api/src/modules/auth/auth.shared.ts`, `apps/api/src/middleware/integration-auth.ts`, `apps/api/src/test/middleware/rate.limit.test.ts`, `apps/api/src/test/integration/integration-auth.test.ts`, `apps/api/src/test/auth/` (a device test) | `backend-endpoint`, `backend-auth`, `backend-testing` | S01, S15, A08 | The three tests (fail first): two trusted-peer clients get two `sso-login` buckets and the first locks alone (AC12); the session device IP and the key `last_used_ip` hold the client address (AC13); an untrusted peer with a forged header keeps the peer bucket (AC2). Peer injected with `app.request(url, init, { server: { requestIP } })` | T7 |
+| T9 | be | BE | route | `apps/api/src/modules/auth/sso/sso.route.ts`, `apps/api/src/test/auth/sso/sso.rate-limit.route.test.ts` | `backend-endpoint`, `backend-testing` | S15 | `bun run --cwd apps/api test src/test/auth/sso/sso.rate-limit.route.test.ts` (fails first): the 121st request redirects, `Retry-After: 60`, block 60 s; `SSO_RATE_LIMIT_MAX` read from `env`; the back-channel route still blocks at the 31st (AC14) | T8 |
+| T10 | be | BE | self-review | – | `backend-security-review` | S15, S01 | `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/api gate`; affected tests green; `bun run check:security` evidence file `docs/reviews/2026-12-21-rate-limit-proxy-ip-security.md`; ledger row `self-review BE` | T9 |
+| T11 | be | BE | hand-off | – | none (hand-off) | – | Hand-off: last BE commit, next ARC (mikaeladityan). BE stops | T10 |
+| T12 | docs | ARC | docs | `docs/deploy.md`, `docs/modules/auth/README.md`, `docs/modules/auth/api.md`, `docs/architecture/0026-trusted-proxies-client-address.md`, `docs/architecture/README.md`, `apps/api/docs/` (only if a file describes the rate limit) | `module-documentation` | – | `docs/deploy.md` has the one-line server step and the reason; auth rows `implemented`; ADR `Accepted`; links resolve; committed before the CODE review | T11 |
+| T13 | docs | ARC | hand-off | – | none (hand-off) | – | Hand-off message: records commit, next QA (mikaeladityan). ARC stops | T12 |
+| T14 | qa | QA | black box | `docs/qa/2026-12-21-rate-limit-proxy-ip.md` → Black box | `backend-testing` | – | One BB case per AC1–AC14 (negative and boundary included), run on the test DB and Redis; every row PASS | T13 |
+| T15 | qa | QA | white box | `docs/qa/2026-12-21-rate-limit-proxy-ip.md` → White box, Security review | `backend-security-review`, `backend-code-review` | – | One WB row per BR1–BR8 with `path:line` and its test; security evidence PASS; CODE branch review `APPROVED` | T13 |
+| T16 | qa | QA | self-review | – | none (QA checklist: docs/qa/README.md) | – | Ledger row `self-review QA`; QA final review round `APPROVED` | T14, T15 |
+| T17 | qa | QA | hand-off | `docs/qa/2026-12-21-rate-limit-proxy-ip.md` → Sign-off | none (hand-off) | – | QA sign-off, then `branch-finish`, end stop to the user. QA stops | T16 |
+
+Notes:
+- N2: `client-ip.ts` holds a pure resolver and a parser (explicit trusted list, easy to test) plus `clientIp(c)`. `clientIp(c)` reads `env.TRUSTED_PROXIES` and caches the parsed list by its string, so a test can set the value. `lib/` imports `config/env` already (`lib/clock.ts`).
+- N3: the limiter skips itself when `NODE_ENV=test`. T8 and T9 flip `env.NODE_ENV` as `rate.limit.test.ts` does.
+- N4: `env.NODE_ENV=test` runs use the default `SSO_RATE_LIMIT_*`; the T9 test reads `env.SSO_RATE_LIMIT_MAX` and does not hard-code 120.
+
+## Ownership
+
+| Track | Owner | Worktree / branch | May write | Must not write |
+|---|---|---|---|---|
+| be | BE holder (mikaeladityan), main executor | `bugfix/rate-limit-proxy-ip` | the T6–T9 files above | `apps/web/`, `packages/`, `apps/api/src/app.ts`, `apps/api/prisma/` |
+| docs | ARC holder (mikaeladityan), inline | `bugfix/rate-limit-proxy-ip` | `docs/modules/auth/`, `docs/architecture/`, `docs/deploy.md`, `apps/api/docs/`, the plan's ledger | `apps/*/src/`, `packages/` |
+| qa | QA holder (mikaeladityan) | `bugfix/rate-limit-proxy-ip`, after the records commit | `docs/qa/2026-12-21-rate-limit-proxy-ip.md`, `docs/reviews/`, the plan's ledger | `apps/`, `packages/`, `docs/modules/` |
+
+## Execution Context
+
+- Execution mode: `PENDING`
+- Transport: `inline`
+- Orchestrator: `none`
+- Doc author: `claude:sonnet`
+- Doc reviewer: `codex:gpt-6-luna`, effort medium, read-only (`CODEX_HOME=/Users/mikaeladityan/.codex`)
+- Main executor (contract, or the only track; solo: may also run `be`): `claude:sonnet` (this worker; the coordinator named it)
+- Parallel executors: `be = none (the main executor runs it); fe = none (no frontend track)`
+- Code reviewer: `codex:gpt-6-luna`, effort medium, read-only
+- Review cap: 5
+- Finish: push, draft PR into `dev`, CI check. Never merge
+- GitHub tracking: `no`
+- Team mode: `team`
+- Positions: `SA=mikaeladityan; ARC=mikaeladityan; BE=mikaeladityan; FE=n/a; QA=mikaeladityan`
+- QA report: `docs/qa/2026-12-21-rate-limit-proxy-ip.md`
+- Contract SHA: `n/a`
+- Fork SHA (track worktrees start here): `n/a` (inline)
+- Base commit: `ec7de0df` (`origin/dev`)
+- Environment per track: development database `ticketing_proxyip`, test database `ticketing_proxyip_test`, `REDIS_DB` 6 (dev) and 7 (test), API port 4000 (no server run planned)
+
+## Ledger
+
+Format and writer: `docs/ai-development-flow.md` §7.
+
+| Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
+|---|---|---|---|---|---|---|
+| self-review SA | – | claude:sonnet | – → `a0805052` | checklist: every BR has an AC; every AC has a negative or boundary case; sources cited per `Practice:` line | 0 | BR1–BR8 map to AC1–AC14; negatives AC2, AC6, AC11; boundary AC4, AC8; abuse cases AB1–AB5 |
 
 ## Discovery
 

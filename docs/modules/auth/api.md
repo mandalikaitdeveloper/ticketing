@@ -62,8 +62,22 @@ PASETO v3.local (`apps/api/src/lib/paseto.ts`).
 | refresh | 401 `UNAUTHORIZED` | session ended, past `expires_at`, or token reuse (the whole session ends) | implemented |
 | any `/api/app/*` route | 401 `UNAUTHORIZED` ("Session ended") | the access token is valid, but its session ended, expired, or does not belong to `sub` (`authenticate`, cached 30 s, README → SOP decisions S25) | implemented |
 
+## Client address and rate limit (planned)
+
+Plan: `docs/plans/2026-12-21-rate-limit-proxy-ip.md`. ADR: [0026](../../architecture/0026-trusted-proxies-client-address.md). No endpoint, request, or response changes.
+
+| Env var | Default | Effect |
+|---|---|---|
+| `TRUSTED_PROXIES` | empty | Comma list of presets (`loopback`, `linklocal`, `uniquelocal`) and CIDR ranges. A peer in the list may set the client address through `X-Forwarded-For` (README BR14) |
+| `SSO_RATE_LIMIT_MAX` | 120 | Requests per window per client address on `GET /api/auth/sso/login` and `GET /api/auth/sso/callback` (README BR15) |
+| `SSO_RATE_LIMIT_WINDOW_SEC` | 60 | The window, in seconds. It is also the `Retry-After` value |
+| `SSO_RATE_LIMIT_BLOCK_SEC` | 60 | The block after the limit, in seconds (production only) |
+
+`POST /api/auth/sso/backchannel-logout` keeps 30 per 60 s and a 300 s block.
+
 ## Contract changes
 
 | Date | Change | Breaking (H06) | Plan |
 |---|---|---|---|
+| 2026-12-21 | Client address from `X-Forwarded-For` for a trusted peer; the SSO login and callback limit moves to env vars (defaults 120 per 60 s, block 60 s; was 30 per 60 s, block 300 s). No endpoint change | no | [plan](../../plans/2026-12-21-rate-limit-proxy-ip.md) |
 | 2026-11-17 | Remove `POST /api/auth/login` and the password schemas; add the SSO endpoints; `logout` returns `end_session_url`; `GET /api/app/me` returns the session identity | yes (Ticketing is a new product; no client exists) | plan (`2026-11-17-drp-foundation`, plan in `drp-mwsh`) |
