@@ -54,6 +54,7 @@ its hand-off.
 |---|---|---|---|---|---|---|
 | execute | T1 | claude:sonnet | 1082a03a → 7af75187 | `cd apps/api && NODE_ENV=test bun test --serial --timeout 60000 src/test/ticket/ticket-assignees.route.test.ts src/test/ticket/ticket.queue.service.test.ts` | 1 → 0 | 7 fail → 37 pass 0 fail; api gate green |
 | execute | T2 | claude:sonnet | 7af75187 → 3b0057a2 | `bun run --cwd apps/web test:ui src/test/ticket/work/work-lists.test.tsx` | 1 → 0 | 5 failed → 6 passed 0 failed; web gate green (838 logic tests) |
+| execute | T1 fix (L207) | claude:sonnet | fb45340c → 0d54d735 | `cd apps/api && NODE_ENV=test bun test --serial --timeout 60000 src/test/ticket/ticket-assignees.route.test.ts src/test/ticket/ticket.queue.service.test.ts` | 0 | 37 pass 0 fail; api gate green |
 
 ## Record
 
