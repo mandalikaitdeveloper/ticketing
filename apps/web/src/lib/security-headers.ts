@@ -67,13 +67,13 @@ type Handle<Opts> = (request: Request, opts?: Opts) => Response | Promise<Respon
 export function withSecurityHeaders<Opts>(handle: Handle<Opts>, apiOrigin?: string): (request: Request, opts?: Opts) => Promise<Response> {
   return async (request, opts) => {
     const nonce = generateNonce();
-    const requestHeaders = new Headers(request.headers);
-    requestHeaders.set(NONCE_HEADER, nonce);
-    const forwarded = new Request(request, { headers: requestHeaders });
+    // Set the nonce on the incoming request itself. The Nitro dev server passes a request object that
+    // `new Request(request, ...)` cannot copy, and an overwrite also removes any value the client sent.
+    request.headers.set(NONCE_HEADER, nonce);
 
     let response: Response;
     try {
-      response = await handle(forwarded, opts);
+      response = await handle(request, opts);
     } catch (error) {
       console.error("web request failed", error);
       response = new Response("Internal Server Error", { status: 500 });

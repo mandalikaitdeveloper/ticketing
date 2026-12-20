@@ -17,7 +17,7 @@ Status: Accepted (2026-12-21, branch `bugfix/web-security-headers`, plan `docs/p
 1. **Server entry.** Add `apps/web/src/server.ts` (Start resolves `src/server.ts` by convention).
    It wraps the default Start handler. For each request it:
    - creates a nonce: 16 random bytes from `crypto.getRandomValues`, base64;
-   - clones the request with the header `x-csp-nonce` set to it. The wrapper overwrites any client value;
+   - sets the header `x-csp-nonce` on the incoming request itself. This overwrites any client value. A `new Request(request, ...)` copy fails on the Nitro dev server (L217);
    - awaits `handler.fetch(...)`, then sets the security headers on the response, also on 404 and error responses.
 2. **Router.** `getRouter()` sets `ssr: { nonce }` on the server only. The nonce comes from
    `getRequest().headers.get('x-csp-nonce')`, wrapped in `createIsomorphicFn().server(...)`, so no server code reaches the client bundle. The client path returns `undefined`; Start reads the meta tag.
@@ -38,7 +38,7 @@ Status: Accepted (2026-12-21, branch `bugfix/web-security-headers`, plan `docs/p
    `script-src` never has `'unsafe-inline'` or `'unsafe-eval'`. `style-src 'unsafe-inline'` stays
    because Radix and floating elements write inline `style` attributes, which a nonce cannot cover.
    `<apiOrigin>` is the origin of `VITE_API_URL` when it is absolute and differs from the page, else omitted.
-5. **Scope.** Production server only. `vite dev` does not load the wrapper headers (HMR needs inline scripts). Static files under `/assets` are served by Nitro before the handler and get no headers: they are not documents.
+5. **Scope.** Production server only. `vite dev` loads `src/server.ts` too, so the entry applies the wrapper only when `import.meta.env.PROD` is true. In dev the React refresh preamble is an inline script without a nonce, and HMR uses a websocket (L217). Static files under `/assets` are served by Nitro before the handler and get no headers: they are not documents.
 6. **Caching.** An HTML response without a `Cache-Control` header gets `no-store`, so a shared cache never serves one request's nonce to another request. A policy set by the app stays.
 7. **`/health`.** Keep the route and its dependency checks. A healthy answer is `{"status":"healthy"}` only. An
    unhealthy answer is the existing 503 error envelope, without dependency names. The log keeps the cause. `skipPaths: ["/health"]` stays.
