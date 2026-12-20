@@ -99,6 +99,12 @@ Format and writer: `docs/ai-development-flow.md` §7.
 | self-review SA | – | claude:sonnet | – | – | 0 | Every BR has an AC; negative cases AC2, AC7, AC8; no open question |
 | self-review ARC | – | claude:sonnet | – | – | 0 | Plan checklist run: owners, skills, rules, Verification, ACs mapped (AC1–AC5 → T10, AC6–AC8 → T7, AC9 → T11) |
 | review DESIGN+PLAN | T5 | codex:gpt-6-luna (medium) | d6276922 → 740d86cf | `codex exec -s read-only` ×3 | 0 | APPROVED at round 3; `docs/reviews/2026-12-21-web-security-headers-design-plan.md` |
+| red-green | T7 | claude:sonnet | d59e1c54 → e9497c8c | `bun test --serial src/test/app/health.route.test.ts` | 1 → 0 | RED: 200 test got 500 (`getConnInfo` without a server), 503 test found `requestId` rule too strict and the DB stub needed the `pg-pool` callback form; GREEN 3 pass; with dashboard test 68 pass; `apps/api gate` 0 error. no lesson (one-step slips) |
+| red-green | T10 | claude:sonnet | e9497c8c → c9068685 → dfdf8001 | `vitest run --config vitest.logic.config.ts src/test/lib/security-headers.test.ts src/test/lib/server-entry.test.ts` | 1 → 0 | RED: module missing; GREEN 17 pass. `curl` on `vite dev` found a 500 from `new Request()` and a wrong ADR claim, fixed in `dfdf8001`; lesson L217. Web gate: 10 arch, 855 logic pass |
+| verify | T11 | claude:sonnet | c9068685 | `curl`, Orca browser | 0 | `docs/reviews/2026-12-21-web-security-headers-browser-check.md`: header probe, nonce 5/5, pages rendered, control violation blocked. Re-probed at `dfdf8001` by `curl` |
+| security | T8, T12 | claude:sonnet | e9497c8c, c9068685 → 4b866a21 | `bun run check:security -- --base ec7de0df --head HEAD` | 0 | `security-quality: PASS (18 changed files, 2 security scope(s))`; evidence `…-be-security.md`, `…-fe-security.md`; self-review BE and FE |
+| docs | T14 | claude:sonnet | 4b866a21 → 7a4dd265 | – | 0 | `docs/deploy.md`, `apps/api/docs/README.md`, `docs/testing/browser-ui.md`, ADR 0026 Accepted |
+| qa | T16–T19 | claude:sonnet | dfdf8001 | `curl`, tests | 0 | `docs/qa/2026-12-21-web-security-headers.md` PASS; self-review QA: every AC has a BB case, every BR a WB row |
 
 ## Discovery
 
