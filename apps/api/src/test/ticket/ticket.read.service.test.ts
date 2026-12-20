@@ -196,10 +196,11 @@ describe("getTicket and listTicketChanges: helpers (AC95, AC96, AC102, AC105, AB
 
             const rows = result.items.filter((item) => item.type === "reprioritized");
             expect(rows).toHaveLength(3);
-            expect(rows.flatMap((row) => [row.before, row.after]).every((side) => side?.assignee?.name === "Pic")).toBe(true);
-            // Two batched reads for the whole page: the actor relation of the change rows, then the PIC and helper names.
-            // One read per row would give at least three here.
-            expect(statements.filter((sql) => /FROM "public"\."persons" WHERE "public"\."persons"\."id" IN/.test(sql))).toHaveLength(2);
+            for (const side of rows.flatMap((row) => [row.before, row.after])) expect(side).toMatchObject({ assignee: { name: "Pic" } });
+            expect(rows[2]?.after).toMatchObject({ helpers: [{ id: citra.person.id, name: "Citra" }] });
+            // Every statement that reads persons, in any shape: the caller by sub, the actor relation of the page, and one
+            // batched read of the PIC and helper names. One names read per row would give at least five here.
+            expect(statements.filter((sql) => /"public"\."persons"/.test(sql))).toHaveLength(3);
         } finally {
             spy.mockRestore();
         }
