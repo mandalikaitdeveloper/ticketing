@@ -104,6 +104,7 @@ Format and writer: `docs/ai-development-flow.md` §7.
 | verify | T11 | claude:sonnet | c9068685 | `curl`, Orca browser | 0 | `docs/reviews/2026-12-21-web-security-headers-browser-check.md`: header probe, nonce 5/5, pages rendered, control violation blocked. Re-probed at `dfdf8001` by `curl` |
 | security | T8, T12 | claude:sonnet | e9497c8c, c9068685 → 4b866a21 | `bun run check:security -- --base ec7de0df --head HEAD` | 0 | `security-quality: PASS (18 changed files, 2 security scope(s))`; evidence `…-be-security.md`, `…-fe-security.md`; self-review BE and FE |
 | docs | T14 | claude:sonnet | 4b866a21 → 7a4dd265 | – | 0 | `docs/deploy.md`, `apps/api/docs/README.md`, `docs/testing/browser-ui.md`, ADR 0026 Accepted |
+| review CODE | – | codex:gpt-6-luna (medium) | bf954e67 → 128a2583 | `codex exec -s read-only` ×3 (one void: diff saved against moved `origin/dev`) | 0 | Round 1 REVISE F1–F3 (F1 rejected with evidence, F2 test added, F3 build grep), round 2 APPROVED; `docs/reviews/2026-12-21-web-security-headers-code-r1.md` |
 | qa | T16–T19 | claude:sonnet | dfdf8001 | `curl`, tests | 0 | `docs/qa/2026-12-21-web-security-headers.md` PASS; self-review QA: every AC has a BB case, every BR a WB row |
 
 ## Discovery

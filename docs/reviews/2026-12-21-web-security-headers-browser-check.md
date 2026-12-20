@@ -1,6 +1,6 @@
 # Browser check: web security headers (T11)
 
-Date: 2026-12-21 · Commit under test: `c9068685` · Browser: Orca built-in browser.
+Date: 2026-12-21 · Commit under test: `c9068685`; the header probe and the nonce count were run again on the final build of `dfdf8001` (same result) · Browser: Orca built-in browser.
 Setup: `bun run --cwd apps/web build`; `PORT=4091 bun apps/web/.output/server/index.mjs`; the API on `:4000` from `apps/api` (`WEB_APP_URL=http://localhost:4091`, no ERP, so SSO login ends in `provider_error`).
 Condition from the user (Q1): enforced CSP, `script-src` without `'unsafe-inline'`, a rendered page, no CSP violation.
 
