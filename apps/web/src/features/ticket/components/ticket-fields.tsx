@@ -74,7 +74,10 @@ export function TicketFields({ form, categories, current, busy, typeCategoryLock
             <div className="space-y-1">
                 <TextareaForm name="description" control={control} label="Deskripsi" maxLength={4000} required
                     readOnly={busy} aria-invalid={Boolean(errors.description)} aria-describedby="ticket-password-hint" error={errors.description} />
-                <p id="ticket-password-hint" className="text-xs text-muted-foreground">Jangan menulis kata sandi di deskripsi.</p>
+                <p id="ticket-password-hint" className="text-xs text-muted-foreground">
+                    Jangan menulis kata sandi di deskripsi.
+                    {!current && <span> Bila perlu, sertakan foto atau dokumen di Lampiran.</span>}
+                </p>
             </div>
         </>
     );
