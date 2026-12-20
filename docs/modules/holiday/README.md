@@ -5,7 +5,7 @@ Owner modules: backend `apps/api/src/modules/application/holiday/`, contract `pa
 Base path: `/api/app/holidays` (web route `/holiday`). Design: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md)
 Decision records: [ADR 0015](../../architecture/0015-working-time-and-assignment-validator.md) (working time), [ADR 0017](../../architecture/0017-holiday-calendar-date.md) (calendar date, predicate, today)
 Plans: [`2026-12-16-ticket-holiday-category`](../../plans/2026-12-16-ticket-holiday-category.md)
-Slice: S8 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-holiday-category`](https://github.com/mikaeladityan/ticketing/milestone/8)). The category settings of the same slice are in [`../category/README.md`](../category/README.md)
+Slice: S8 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-holiday-category`](https://github.com/mandalikaitdeveloper/ticketing/milestone/8)). The category settings of the same slice are in [`../category/README.md`](../category/README.md)
 
 Rule IDs in this file (BR, AC, AB, A, Q) belong to this folder. "category BR3" names a rule of the category folder. "S5 BR9" names a rule of `docs/modules/ticket/assignment/README.md`. The IT Staff accounts of the FRM test data are S1, S2, and S3; the text says "IT Staff S1" to tell them from the slices.
 
