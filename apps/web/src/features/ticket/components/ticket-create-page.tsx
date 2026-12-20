@@ -1,8 +1,6 @@
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useRef, useState } from "react";
-import { STICKY_PAGE_FOOTER } from "@/lib/page-sticky";
-import { cn } from "@/lib/utils";
 import { useSetAtom } from "jotai";
 import { useForm, useWatch } from "react-hook-form";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -86,25 +84,30 @@ export function TicketCreatePage() {
     }
 
     return (
-        <div className="flex max-w-3xl flex-col gap-4">
-            <header className="space-y-2">
+        <div className="flex max-h-full max-w-3xl flex-col gap-4">
+            <header className="shrink-0 space-y-2">
                 <Link to="/ticket" className="text-sm font-medium text-primary hover:underline">Tiket Saya</Link>
-                <h1 className="text-2xl font-bold tracking-tight">Buat Tiket</h1>
+                <h1 className="text-2xl font-bold tracking-tight [@media(max-height:500px)]:sr-only">Buat Tiket</h1>
             </header>
-            <Form methods={form} noValidate onSubmit={form.handleSubmit(submit)} className="grid gap-5 rounded-md border bg-card p-4 sm:p-6">
-                {conflict && <Alert variant="destructive"><AlertDescription>
-                    Tiket dari isian ini sudah dibuat. Periksa Tiket Saya sebelum membuat lagi.
-                </AlertDescription></Alert>}
-                <TicketFields form={form} categories={categories} busy={busy} />
-                <TicketAttachmentsField files={files} error={fileError} disabled={busy} onChange={setFiles} onError={setFileError} />
-                {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
-                {/* DS-F06: the page actions stay visible while the form scrolls inside the shell. */}
-                <div className={cn("flex justify-end gap-2 border-t bg-background pt-4", STICKY_PAGE_FOOTER)}>
-                    <Button type="button" variant="outline" disabled={busy} onClick={() => void navigate({ to: "/ticket" })}>Batal</Button>
-                    <Button type="submit" variant="success" disabled={busy || categories.isPending || categories.isError || !categories.data?.items.length}>
-                        {busy ? "Menyimpan..." : "Buat Tiket"}
-                    </Button>
+            <Form methods={form} noValidate onSubmit={form.handleSubmit(submit)} className="flex min-h-0 flex-col rounded-md border bg-card">
+                {/* DS-F06: only the fields scroll, so the actions never cover attachments. */}
+                <div className="grid grid-cols-1 gap-5 overflow-y-auto scroll-py-4 p-4 sm:p-6
+                    [&_label.block]:text-sm [&_label.block]:font-semibold [&_label.block]:normal-case [&_label.block]:text-foreground">
+                    <TicketFields form={form} categories={categories} busy={busy} />
+                    <TicketAttachmentsField compact files={files} error={fileError} disabled={busy} onChange={setFiles} onError={setFileError} />
                 </div>
+                <footer className="shrink-0 space-y-3 border-t px-4 py-3 sm:px-6">
+                    {conflict && <Alert variant="destructive"><AlertDescription>
+                        Tiket dari isian ini sudah dibuat. Periksa Tiket Saya sebelum membuat lagi.
+                    </AlertDescription></Alert>}
+                    {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
+                    <div className="flex flex-wrap justify-end gap-2 max-lg:[&>button]:min-h-11">
+                        <Button type="button" variant="outline" disabled={busy} onClick={() => void navigate({ to: "/ticket" })}>Batal</Button>
+                        <Button type="submit" variant="success" disabled={busy || categories.isPending || categories.isError || !categories.data?.items.length}>
+                            {busy ? "Menyimpan..." : "Buat Tiket"}
+                        </Button>
+                    </div>
+                </footer>
             </Form>
             {blocker.status === "blocked" && <DiscardDialog busy={busy} onKeep={blocker.reset} onDiscard={blocker.proceed} />}
         </div>

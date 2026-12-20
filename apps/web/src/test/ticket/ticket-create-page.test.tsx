@@ -67,14 +67,16 @@ describe("Buat Tiket", () => {
         expect(screen.getByRole("textbox", { name: /Judul/ }).getAttribute("aria-describedby")).toContain(hint.id);
     });
 
-    // DS-F06: the page actions stay visible during scroll. jsdom has no layout, so the test pins the class contract.
-    it("keeps the action footer sticky at the bottom of the scroll area (DS-F06)", () => {
+    it("keeps actions outside the scrolling fields so they cannot cover attachments (DS-F06)", () => {
         setup();
-        const footer = screen.getByRole("button", { name: "Buat Tiket" }).parentElement as HTMLElement;
-        const tokens = footer.className.split(/\s+/);
-        // The offsets equal the padding of the shell (p-4 md:p-6), so the footer sits flush at the bottom (QA r4).
-        for (const token of ["sticky", "-bottom-4", "md:-bottom-6", "bg-background"]) expect(tokens).toContain(token);
-        expect(tokens).not.toContain("bottom-0");
+        const add = screen.getByRole("button", { name: "Tambah File" });
+        const fields = add.closest(".overflow-y-auto");
+        const footer = screen.getByRole("button", { name: "Buat Tiket" }).closest("footer");
+        expect(fields).toBeTruthy();
+        expect(footer).toBeTruthy();
+        expect(fields?.nextElementSibling).toBe(footer);
+        expect(footer?.classList.contains("shrink-0")).toBe(true);
+        expect(footer?.contains(screen.getByRole("button", { name: "Batal" }))).toBe(true);
     });
 
     // R3-3, WAI-ARIA radio group: ArrowDown and ArrowRight move to the next radio AND select it; ArrowUp and ArrowLeft go back.
