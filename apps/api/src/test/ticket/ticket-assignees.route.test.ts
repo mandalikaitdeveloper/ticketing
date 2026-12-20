@@ -1,4 +1,4 @@
-import { beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { z } from "zod";
 import { TICKET_STATUS } from "@ticketing/shared/enums";
 import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
@@ -54,6 +54,14 @@ beforeAll(async () => {
         const open = await tx.ticket.findFirstOrThrow({ where: { status: "in_progress", requester_id: caller } });
         await tx.ticketHelper.create({ data: { ticket_number: open.number, person_id: north } });
     });
+});
+
+// The run is serial on one database: delete every row of this file, children first, so later files see none of them.
+afterAll(async () => {
+    await prisma.ticketHelper.deleteMany({ where: { person_id: { in: ids } } });
+    await prisma.ticket.deleteMany({ where: { requester_id: caller } });
+    await prisma.person.deleteMany({ where: { id: { in: ids } } });
+    await prisma.department.deleteMany({ where: { id: { in: [...departments] } } });
 });
 
 test("the picker requires ticket:assign even for directory readers", async () => {
