@@ -3,7 +3,7 @@
 Date: 2026-12-19 · Branch: `feature/ticket-multi-assignee` · Plan: [2026-12-18-ticket-multi-assignee](../plans/2026-12-18-ticket-multi-assignee.md)
 Modules: [ticket/assignment](../modules/ticket/assignment/README.md#multiple-it-staff-per-ticket), with pointers in it-calendar, ticket/work, ticket/reply, ticket/summary, ticket/dashboard, notification, department
 Head commit: `9abd9d5` (code unchanged since `b974ecf`); this report adds no code · Team mode: team · QA holder: Mikael
-Result: PASS · Sign-off: Mikael (QA), 2026-12-19, pending the user's end stop
+Result: PASS · Sign-off: Mikael (QA), 2026-12-19
 
 ## Environment
 
@@ -75,12 +75,12 @@ CODE review (another model family): `agy:gemini-4-neon-high`. Tracks: be r2 APPR
 
 | ID | Severity | Found in | Description | Owner position | Status |
 |---|---|---|---|---|---|
-| Q1 | low | BB11 | The calendar month cell cuts the bar text, so "· Budi +1" is not visible at 1280 px; the summary shows the PIC and the helpers | FE | open (low): the user decides at the end stop |
-| Q2 | low | CODE fe r1 F6 | The badge remove control stays a `span role="button"` inside the trigger button | FE | open (low): follow-up |
+| Q1 | low | BB11 | The calendar month cell cuts the bar text, so "· Budi +1" is not visible at 1280 px; the summary shows the PIC and the helpers | FE | fixed in `17807d2` (PR #195): splits the bar text so the PIC and "+N" stay visible (AC103) |
+| Q2 | low | CODE fe r1 F6 | The badge remove control stays a `span role="button"` inside the trigger button | FE | fixed in `17807d2` (PR #195): moves the chips out of the trigger, with a real `Button` per chip |
 | Q3 | low | CODE be r1 F4, be r2 F1 | No SQL-count proof for the history read; the `withPic` migration case uses a non-PIC helper | BE | open (low) |
-| Q4 | low | CODE branch r1 F2 | `apps/api/docs/DATABASE.md` misses `ticket_helpers` and the earlier `planned_start_at` and `procurement` | ARC | open (low): separate docs branch |
+| Q4 | low | CODE branch r1 F2 | `apps/api/docs/DATABASE.md` misses `ticket_helpers` and the earlier `planned_start_at` and `procurement` | ARC | fixed in `6d90415` (PR #194): syncs `DATABASE.md` with `schema.prisma` |
 
-Scope note: the Postman collection has no ticket requests (a gap since S2).
+Scope note: the Postman collection has no ticket requests (a gap since S2). Closed by PR #194 (`6d90415`), which adds the ticket requests.
 
 ## Sign-off
 
@@ -88,4 +88,4 @@ Scope note: the Postman collection has no ticket requests (a gap since S2).
 - [x] No high or medium finding is open. Q1–Q4 are low and open for the user's decision at the end stop.
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
-QA sign-off: Mikael (QA), 2026-12-19. The user confirms at the end stop.
+QA sign-off: Mikael (QA), 2026-12-19. End stop: the user merged PR #193 (`cd1c797`) on 2026-12-19. Q3 stays open (low).
