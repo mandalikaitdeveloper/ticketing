@@ -1,4 +1,4 @@
-import { beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, test } from "bun:test";
 import { z } from "zod";
 import { TICKET_STATUS } from "@ticketing/shared/enums";
 import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
@@ -53,6 +53,16 @@ beforeAll(async () => {
         })) });
         const open = await tx.ticket.findFirstOrThrow({ where: { status: "in_progress", requester_id: caller } });
         await tx.ticketHelper.create({ data: { ticket_number: open.number, person_id: north } });
+    });
+});
+
+// The rows must not leak into later files of the serial run (for example the assigned view of ticket.queue.service.test.ts).
+afterAll(async () => {
+    await prisma.$transaction(async (tx) => {
+        await tx.ticketHelper.deleteMany({ where: { OR: [{ person_id: { in: ids } }, { ticket: { requester_id: caller } }] } });
+        await tx.ticket.deleteMany({ where: { requester_id: caller } });
+        await tx.person.deleteMany({ where: { id: { in: ids } } });
+        await tx.department.deleteMany({ where: { id: { in: [...departments] } } });
     });
 });
 
