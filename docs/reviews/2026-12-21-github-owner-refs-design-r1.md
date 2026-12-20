@@ -5,7 +5,7 @@ Author: Claude Code (`claude-opus-5-5`) · Prompt: `/tmp/github-owner-refs/r1.co
 
 ## Reviewer reply (verbatim)
 
-Verdict: APPROVED  
+Verdict: APPROVED
 Summary: [Certain] Policy claims match supplied host evidence and review context. Milestone URLs keep original titles and numbers; live old-owner references appear only in intentional move note.
 
 Findings:

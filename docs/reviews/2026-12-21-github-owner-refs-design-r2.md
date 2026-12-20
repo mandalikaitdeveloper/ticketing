@@ -5,7 +5,7 @@ Author: Claude Code (`claude-opus-5-5`) · Prompt: `/tmp/github-owner-refs/r2.co
 
 ## Reviewer reply (verbatim)
 
-Verdict: APPROVED  
+Verdict: APPROVED
 Summary: [Certain] Round-one F1 fixed: T1 now allows intentional POLICY.md match. Delta adds no defect.
 
 Findings:
