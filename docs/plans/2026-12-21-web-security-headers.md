@@ -69,7 +69,7 @@ Notes:
 
 ## Execution Context
 
-- Execution mode: `PENDING`
+- Execution mode: `1` (full execution). User decision 2026-12-21 04:31 through the coordinator: finish everything without stops except a hard blocker
 - Transport: `inline`
 - Orchestrator: none
 - Doc author: claude:sonnet (this worker)
@@ -96,6 +96,9 @@ Format and writer: `docs/ai-development-flow.md` §7.
 |---|---|---|---|---|---|---|
 | discovery | T1 | claude:sonnet | ec7de0df → e63dc0df | – | 0 | Ready stop 2026-12-21, answers Q1–Q4 in `## Discovery` |
 | design | T4 | claude:sonnet | e63dc0df → f8a56534 | – | 0 | ADR 0026 (Proposed) |
+| self-review SA | – | claude:sonnet | – | – | 0 | Every BR has an AC; negative cases AC2, AC7, AC8; no open question |
+| self-review ARC | – | claude:sonnet | – | – | 0 | Plan checklist run: owners, skills, rules, Verification, ACs mapped (AC1–AC5 → T10, AC6–AC8 → T7, AC9 → T11) |
+| review DESIGN+PLAN | T5 | codex:gpt-6-luna (medium) | d6276922 → 740d86cf | `codex exec -s read-only` ×3 | 0 | APPROVED at round 3; `docs/reviews/2026-12-21-web-security-headers-design-plan.md` |
 
 ## Discovery
 
