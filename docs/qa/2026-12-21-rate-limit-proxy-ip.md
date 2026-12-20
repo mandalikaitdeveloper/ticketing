@@ -2,7 +2,7 @@
 
 Date: 2026-12-21 · Branch: `bugfix/rate-limit-proxy-ip` · Plan: [2026-12-21-rate-limit-proxy-ip](../plans/2026-12-21-rate-limit-proxy-ip.md)
 Modules: [auth](../modules/auth/README.md) (BR14, BR15, AB9, AB10; ADR [0026](../architecture/0026-trusted-proxies-client-address.md))
-Head commit: `HEAD_SHA` · Team mode: team · QA holder: mikaeladityan
+Head commit: `5f3b45f3` (merge of `origin/dev`; the records commit after it changes docs only) · Team mode: team · QA holder: mikaeladityan
 Result: PASS · Sign-off: mikaeladityan, 2026-12-21
 
 ## Environment
@@ -52,7 +52,7 @@ Each case calls the real app or the real limiter with a set peer address and hea
 |---|---|---|---|
 | be | `docs/reviews/2026-12-21-rate-limit-proxy-ip-security.md` | 0 | PASS |
 
-`bun run check:security` PASS (26 changed files). CODE review (another model family): CODE_REVIEW_LINE
+`bun run check:security` PASS (26 changed files). CODE review (another model family): `codex:gpt-6-luna` (medium), 2 rounds (slice A source, slice B callers and tests), verdict APPROVED (one finding rejected with evidence), record `docs/reviews/2026-12-21-rate-limit-proxy-ip-code.md`.
 
 ## Findings
 
