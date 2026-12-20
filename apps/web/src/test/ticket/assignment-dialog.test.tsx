@@ -2,14 +2,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Component, type ReactNode } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { Provider, createStore } from "jotai";
+import { Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssignmentDialog } from "@/features/ticket/components/assignment/assignment-dialog";
 import * as service from "@/features/ticket/ticket.service";
 import * as directory from "@/features/department/person/person.service";
 import { ApiClientError } from "@/lib/api";
 import { errorAtom } from "@/shared/store";
-import { makeTicket, stubFormObservers } from "./ticket.fixture";
+import { assignmentStore, makeTicket, stubFormObservers } from "./ticket.fixture";
 
 vi.mock("@/features/ticket/ticket.service", () => ({
     assign: vi.fn(), reassign: vi.fn(), changePriority: vi.fn(), targetSuggestion: vi.fn(),
@@ -45,7 +45,7 @@ afterEach(() => { vi.resetAllMocks(); vi.unstubAllGlobals(); });
 
 function setup(action: "assign" | "reassign" | "change_priority", ticket: ReturnType<typeof makeTicket>) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const store = createStore();
+    const store = assignmentStore();
     const onClose = vi.fn();
     render(<Provider store={store}><QueryClientProvider client={client}>
         <AssignmentDialog action={action} ticket={ticket} onClose={onClose} />
@@ -188,7 +188,7 @@ describe("assignment form: planned start and finish", () => {
     function setupEdit(action: "reassign" | "change_priority", ticket: ReturnType<typeof makeTicket>) {
         const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
         const onClose = vi.fn();
-        render(<Provider store={createStore()}><QueryClientProvider client={client}>
+        render(<Provider store={assignmentStore()}><QueryClientProvider client={client}>
             <AssignmentDialog action={action} ticket={ticket} onClose={onClose} />
         </QueryClientProvider></Provider>);
         return onClose;
@@ -523,7 +523,7 @@ describe("assignment form: planned start and finish", () => {
 describe("assignment form errors", () => {
     function setupFull(action: "assign" | "reassign", ticket: ReturnType<typeof makeTicket>) {
         const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-        const store = createStore();
+        const store = assignmentStore();
         const onClose = vi.fn();
         const onMissing = vi.fn();
         render(<Provider store={store}><QueryClientProvider client={client}>
@@ -739,7 +739,7 @@ describe("assignment form: PIC and Pendamping", () => {
                 render() { return this.state.status === undefined ? this.props.children : `boundary:${this.state.status}`; }
             }
             const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-            render(<Provider store={createStore()}><QueryClientProvider client={client}><Boundary>
+            render(<Provider store={assignmentStore()}><QueryClientProvider client={client}><Boundary>
                 <AssignmentDialog action="change_priority" ticket={ticket()} onClose={vi.fn()} />
             </Boundary></QueryClientProvider></Provider>);
             expect(await screen.findByText("boundary:401")).toBeTruthy();

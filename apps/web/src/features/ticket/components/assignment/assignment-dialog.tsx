@@ -12,7 +12,6 @@ import { MultiSelectForm } from "@/components/ui/form/multi.select";
 import { RadioGroupForm } from "@/components/ui/form/radio-group";
 import { SelectForm } from "@/components/ui/form/select";
 import { TimeFieldForm } from "@/components/ui/form/time-field";
-import { useStaffOptions } from "@/features/department/person/use.person";
 import { ApiClientError } from "@/lib/api";
 import { isAuthError } from "@/lib/list-page";
 import { personLabels } from "@/lib/person-label";
@@ -22,7 +21,7 @@ import {
     assignmentFieldsSchema, changedHelpers, changedStart, changedTarget, targetOrderError, withoutPerson, type AssignmentFields,
 } from "../../assignment-form.schema";
 import { formatWaitMoment, TICKET_PRIORITY_LABELS, ticketNumber } from "../../ticket.labels";
-import { useFormTicketAssign, useFormTicketChangePriority, useFormTicketReassign, useTicketTargetSuggestion } from "../../use.ticket";
+import { useFormTicketAssign, useFormTicketChangePriority, useFormTicketReassign, useTicketStaffOptions, useTicketTargetSuggestion } from "../../use.ticket";
 import { assignmentFormError, type AssignmentDialogProps } from "./dialog-feedback";
 
 type TargetAction = "assign" | "reassign" | "change_priority";
@@ -72,7 +71,7 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
         },
     });
     // Every dialog loads the staff: the PIC field and the Pendamping field both read it.
-    const staff = useStaffOptions(true);
+    const { staff } = useTicketStaffOptions(true);
     const staffLabels = personLabels(staff.data?.items ?? []);
     const toOption = (person: { id: string; name: string; open_tickets: number }) =>
         ({ value: person.id, label: `${staffLabels.get(person.id) ?? person.name} (${person.open_tickets} tiket terbuka)` });
@@ -105,11 +104,6 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
         ...ticket.helpers.filter((helper) => !listedStaff.some((person) => person.id === helper.id)).map((helper) => ({ value: helper.id, label: helper.name })),
     ].filter((option) => option.value.toLowerCase() !== picId?.toLowerCase());
 
-    // Tugaskan and Alihkan cannot work without the staff list. Ubah Penugasan can survive a 403 (no person:read): the Pendamping
-    // field stays read-only instead. A 401 is an expired session in every dialog.
-    if (isAuthError(staff.error) && (needsStaff || (staff.error instanceof ApiClientError && staff.error.status === 401))) {
-        throw staff.error;
-    }
     if (authError) throw authError;
 
     function setFinishSource(next: FinishSource) {

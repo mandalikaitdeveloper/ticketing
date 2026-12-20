@@ -13,7 +13,7 @@ import { TicketAssignmentPage } from "@/features/ticket/components/queue";
 import { QueueRows } from "@/features/ticket/components/queue/queue-rows";
 import * as service from "@/features/ticket/ticket.service";
 import * as directory from "@/features/department/person/person.service";
-import { makeTicket, stubFormObservers } from "./ticket.fixture";
+import { assignmentStore, makeTicket, stubFormObservers } from "./ticket.fixture";
 
 const router = vi.hoisted(() => ({ search: vi.fn(), navigate: vi.fn() }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
@@ -42,7 +42,7 @@ function renderPage(query: QueryTicketAssignmentDTO, items: ReturnType<typeof ma
         items: [{ id: staffId, name: "Nina" }], total: 1, page: 1, take: 100, query: { it_staff: true, page: 1, take: 100 },
     } as never);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    render(<Provider store={createStore()}><QueryClientProvider client={client}><TicketAssignmentPage /></QueryClientProvider></Provider>);
+    render(<Provider store={assignmentStore([K.ticketReadAll, K.personRead])}><QueryClientProvider client={client}><TicketAssignmentPage /></QueryClientProvider></Provider>);
 }
 
 function renderRowsWith(permissions: string[], ticket: ReturnType<typeof makeTicket>) {

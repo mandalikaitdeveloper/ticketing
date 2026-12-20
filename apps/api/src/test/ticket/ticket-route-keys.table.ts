@@ -44,6 +44,7 @@ export const ROUTE_KEY_TABLE: readonly RouteKeyRow[] = [
     route(ticket, T, "GET", "/", ["ticketReadOwn"], "own rows"),
     route(ticket, T, "POST", "/", ["ticketCreate"], "own person"),
     route(ticket, T, "GET", "/assignments", ["ticketReadAll"], "all rows"),
+    route(ticket, T, "GET", "/assignees", ["ticketAssign"], "none"),
     route(ticket, T, "GET", "/categories", ["categoryRead"], "none"),
     route(ticket, T, "GET", "/:number", READ_ANY, "union of the held keys"),
     route(ticket, T, "GET", "/:number/changes", READ_ANY, "union of the held keys"),

@@ -27,3 +27,36 @@ describe("personLabels", () => {
         expect(personLabels([]).size).toBe(0);
     });
 });
+
+test("distinguishes namesakes by their assignment hints, ignoring case and surrounding spaces", () => {
+    const labels = personLabels([
+        { id: "1", name: " Dwi ", staff_hint: "Analis" },
+        { id: "2", name: "dwi", staff_hint: "Teknisi · Cabang Utara" },
+        { id: "3", name: "Ayu", email: "ayu@example.test" },
+    ]);
+    expect([...labels.values()]).toEqual(["Dwi · Analis", "dwi · Teknisi · Cabang Utara", "Ayu"]);
+});
+
+test("keeps the directory email for namesakes when available", () => {
+    const labels = personLabels([
+        { id: "1", name: "Dwi", email: "a@example.test" },
+        { id: "2", name: "Dwi", email: "b@example.test" },
+    ]);
+    expect([...labels.values()]).toEqual(["Dwi · a@example.test", "Dwi · b@example.test"]);
+});
+
+test.each([undefined, "Teknisi"])("keeps identical or missing hints distinguishable (%s)", (staff_hint) => {
+    const labels = personLabels([
+        { id: "12345678-0000", name: "Dwi", staff_hint },
+        { id: "87654321-0000", name: "Dwi", staff_hint },
+    ]);
+    expect([...labels.values()]).toEqual([expect.stringContaining("ID 12345678"), expect.stringContaining("ID 87654321")]);
+});
+
+test("does not collapse identical names and hints when the IDs start with the same digits", () => {
+    const labels = personLabels(["a", "b"].map((suffix) => ({
+        id: `12345678-0000-4000-8000-00000000000${suffix}`, name: "Dwi", staff_hint: "Teknisi · Utara",
+    })));
+    expect(new Set(labels.values()).size).toBe(2);
+    for (const label of labels.values()) expect(label).toContain("Dwi · Teknisi · Utara");
+});

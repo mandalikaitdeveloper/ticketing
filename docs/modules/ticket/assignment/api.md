@@ -21,6 +21,7 @@ A missing key answers 403 before any ticket lookup (AB1). A ticket outside the k
 | Method | Path | Purpose (consumer) | Gate | Success | Errors | ACs | Status |
 |---|---|---|---|---|---|---|---|
 | GET | `/api/app/tickets/assignments` | The IT Admin queue, paged, with two views (ui.md → queue: View tabs, Search, Status select, Jenis Permintaan select, Prioritas select, Staf IT select, Table toolbar, Pager) | IT Admin gate | 200 | 401, 403, 422 | AC1 to AC9, AC66 | planned |
+| GET | `/api/app/tickets/assignees` | Eligible PIC and helpers with open ticket counts and optional hints for duplicate names, without directory access | `ticket:assign` | 200 | 401, 403 | AC15, AC16, AC70 | implemented |
 | GET | `/api/app/tickets/:number` | One ticket with `allowed_actions` for the viewer. Changed: the IT Admin may read any ticket, and the answer gains `assignee` and `reject_reason` (ui.md → ticket detail: Page data) | ticket reader gate (was Requester gate) | 200 | 401, 403, 404, 422 | AC14, AC59, AC60, AC61, AC64 | planned (changed) |
 | GET | `/api/app/tickets/:number/changes` | The history of a ticket, paged. Changed: the IT Admin reads any ticket, and the item types grow (ui.md → ticket detail: Riwayat section) | ticket reader gate (was Requester gate) | 200 | 401, 403, 404, 422 | AC51, AC53, AC63, AC69 | planned (changed) |
 | GET | `/api/app/tickets/categories` | The active categories. Changed: every preset reads them (ui.md → change type dialog: Kategori) | `category:read` (rbac BR13) | 200 | 401, 403 | AC44, AC46 | planned (changed) |
@@ -57,6 +58,7 @@ Why the detail is shared: the FRM says every actor uses the same screen (§XVII)
 | `POST /tickets/:number/change-priority` | optional `priority`, optional `target_at` (at least one), `version` | the detail of the ticket |
 | `GET /target-defaults` | none | `high_hours`, `medium_hours`, `low_hours` |
 | `PUT /target-defaults` | `high_hours`, `medium_hours`, `low_hours` (all three) | the same three values |
+| `GET /tickets/assignees` | none | Up to 100 eligible workers. Each item contains `id`, `name`, `open_tickets` as PIC or helper, and an optional `staff_hint` to distinguish duplicate names. Used when the caller holds `ticket:assign` without `person:read`. |
 | `GET /persons` | the S1 query | the S1 item plus `open_tickets` (whole number, 0 or more) |
 
 - Every request schema is strict. A key that the schema does not name gives 422 (AB2). `version` is required on each ticket write (BR15). The S5 writes carry no `idempotency_key`: the version is the guard (flow.md → Idempotency).

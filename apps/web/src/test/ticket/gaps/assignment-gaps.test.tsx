@@ -16,7 +16,7 @@ import * as service from "@/features/ticket/ticket.service";
 import * as replies from "@/features/ticket/reply/reply.service";
 import { PERMISSIONS } from "@/shared/permissions";
 import { makeSession } from "@/test/auth/session.fixture";
-import { createdAt, makeTicket, stubFormObservers } from "../ticket.fixture";
+import { createdAt, assignmentStore, makeTicket, stubFormObservers } from "../ticket.fixture";
 
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
     ...await importOriginal<typeof import("@tanstack/react-router")>(),
@@ -24,7 +24,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 }));
 vi.mock("@/features/ticket/ticket.service", () => ({
     detail: vi.fn(), changes: vi.fn(), assign: vi.fn(), reassign: vi.fn(), changePriority: vi.fn(), targetSuggestion: vi.fn(),
-    categories: vi.fn(), list: vi.fn(),
+    categories: vi.fn(), list: vi.fn(), assignees: vi.fn(),
 }));
 vi.mock("@/features/ticket/reply/reply.service", () => ({ list: vi.fn() }));
 vi.mock("@/features/department/person/person.service", () => ({ list: vi.fn() }));
@@ -48,6 +48,7 @@ beforeEach(() => {
     vi.setSystemTime(new Date("2026-12-20T03:00:00Z"));
     vi.mocked(replies.list).mockResolvedValue({ items: [], total: 0, page: 1, take: 20, query: { page: 1, take: 20 } });
     vi.mocked(service.categories).mockResolvedValue({ items: [] });
+    vi.mocked(service.assignees).mockResolvedValue({ items: [{ ...nina, open_tickets: 2 }] });
     vi.mocked(directory.list).mockResolvedValue({
         items: [{ ...nina, email: "nina@example.test", position: null, department: null, last_login_at: new Date(), open_tickets: 2 }],
         page: 1, take: 100, total: 1, query: { it_staff: true, page: 1, take: 100 },
@@ -60,7 +61,7 @@ function client() {
 }
 
 function setupDialog(ticket: ResponseTicketDTO) {
-    render(<Provider store={createStore()}><QueryClientProvider client={client()}>
+    render(<Provider store={assignmentStore()}><QueryClientProvider client={client()}>
         <AssignmentDialog action="assign" ticket={ticket} onClose={vi.fn()} />
     </QueryClientProvider></Provider>);
 }

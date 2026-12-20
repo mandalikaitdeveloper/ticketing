@@ -365,6 +365,17 @@ export const ResponseTicketAssignmentListSchema = z.object({
 });
 export type ResponseTicketAssignmentListDTO = z.infer<typeof ResponseTicketAssignmentListSchema>;
 
+export const ResponseTicketAssigneeListSchema = z.object({
+  items: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    // Only for duplicate names. Never an email address or a directory record.
+    staff_hint: z.string().min(1).optional(),
+    open_tickets: z.number().int().nonnegative(),
+  }).strict()).max(100),
+}).strict();
+export type ResponseTicketAssigneeListDTO = z.infer<typeof ResponseTicketAssigneeListSchema>;
+
 // `suggested_at` is null for a `project` ticket (AC21). The answer still names the hours.
 // `start_at` echoes the anchor that the proposal used.
 export const ResponseTicketTargetSuggestionSchema = z.object({
