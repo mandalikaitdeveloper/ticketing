@@ -55,6 +55,18 @@ Options:
 The script never prints a `.env` value. `TICKETING_ENV` is `staging` for `staging` and `production` for `main`.
 Check the result with `pm2 status` and with a request to the web port.
 
+### Health check and security headers
+
+`GET /health` on the API is public. A healthy server answers 200 with the body `{"status":"healthy"}` and nothing else. A failed database or Redis check gives 503 with the standard error body. Read the status code. The body has no IP, uptime, or dependency flag. The cause is in the API log.
+
+The web server sets its own security headers on every page (ADR 0027): `Content-Security-Policy` with a nonce, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Strict-Transport-Security`, `Permissions-Policy`, and `Cross-Origin-Opener-Policy`. After a deploy, check them:
+
+```bash
+curl -sI https://<web host>/auth/signed-out | grep -iE 'content-security-policy|x-frame-options|x-content-type-options|strict-transport-security'
+```
+
+The reverse proxy (Caddy) must pass these headers through. Do not strip or replace them, and do not cache HTML pages: each page has its own nonce. Open the app after a deploy with the browser console open. A message that starts with `Refused to ...` is a CSP violation. Static files under `/assets` carry no security headers. A `header` rule in Caddy can add `X-Content-Type-Options: nosniff` for them.
+
 ## Release to production
 
 1. Deploy `staging` on the test server. Test the app.
