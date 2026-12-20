@@ -28,6 +28,7 @@ What cross-model review rounds taught about the reviewer side. Every prompt that
 - Give a CODE reviewer the list of files to open. Say that truncated output is no reason to stop (L101).
   Give the read order too: the earlier dispositions, the diff, each changed file, then the callers.
 - An import that ends in `.js` names a `.ts` file on disk. Write the `.ts` path in the prompt (L101).
+- A Codex reviewer prompt allows read-only shell reads (`cat`, `sed -n`, `rg`, `ls`), forbids git, and lists the exact files (L215).
 
 ## The prompt names only files that exist (L003)
 
