@@ -1,4 +1,5 @@
 import { cleanEnv, str, port, url, num, makeValidator } from "envalid";
+import { parseTrustedProxies } from "../lib/trusted-proxies.js";
 
 // A whole number of at least 1, for retention windows that must never purge fresh data and for TTLs in whole seconds.
 const positiveInt = makeValidator<number>((input) => {
@@ -118,7 +119,19 @@ const _env = cleanEnv(process.env, {
 
     // Integration API (server-to-server): batas request per client per menit.
     INTEGRATION_RATE_LIMIT_PER_MIN: num({ default: 600 }),
+
+    // Reverse proxy (ADR 0026): presets (loopback, linklocal, uniquelocal) and CIDR ranges whose X-Forwarded-For the API trusts.
+    // Empty: the API trusts no header and uses the peer address. A bad entry stops the start (checked below).
+    TRUSTED_PROXIES: str({ default: "" }),
+
+    // IP limit of GET /api/auth/sso/login and /callback (auth BR15): requests per window per client address, and the block after it.
+    SSO_RATE_LIMIT_MAX: positiveInt({ default: 120 }),
+    SSO_RATE_LIMIT_WINDOW_SEC: positiveInt({ default: 60 }),
+    SSO_RATE_LIMIT_BLOCK_SEC: positiveInt({ default: 60 }),
 });
+
+// The API and the worker both import this file, so a bad list stops both. The message names the entry.
+parseTrustedProxies(_env.TRUSTED_PROXIES);
 
 // Production talks to ERP and the browser over https only (docs/modules/auth/flow.md → Configuration).
 if (_env.NODE_ENV === "production") {
