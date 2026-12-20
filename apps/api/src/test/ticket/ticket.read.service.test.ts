@@ -171,6 +171,41 @@ describe("getTicket and listTicketChanges: helpers (AC95, AC96, AC102, AC105, AB
         expect(row?.after).toMatchObject({ helpers: [{ id: adi.person.id, name: "Adi Baru" }, { id: bima.person.id, name: "Bima Baru" }] });
     });
 
+    // Multi-assignee QA Q3 (CODE be r1 F4): the names of every history row come from one batched persons read, not one per row.
+    test("AC105: three history rows with helpers and a PIC read the current names in batched persons queries, not one per row", async () => {
+        const adi = await staffOf("adi", "Adi");
+        const bima = await staffOf("bima", "Bima");
+        const citra = await staffOf("citra", "Citra");
+        const { ticket, pic } = await teamTicket([adi]);
+        const team = (helpers: { person: { id: string } }[]) => ({
+            helpers: helpers.map(({ person }) => ({ id: person.id, name: "Lama" })), assignee: { id: pic.person.id, name: "Lama" },
+        });
+        await insertChange(ticket.number, adi, "reprioritized", 2, team([adi]), team([adi, bima]));
+        await insertChange(ticket.number, adi, "reprioritized", 3, team([adi, bima]), team([bima, citra]));
+        await insertChange(ticket.number, adi, "reprioritized", 4, team([bima, citra]), team([citra]));
+        const statements: string[] = [];
+        const original = PgClient.prototype.query;
+        const spy = spyOn(PgClient.prototype, "query").mockImplementation(function (this: PgClient, ...args: unknown[]) {
+            const first = args[0];
+            statements.push(typeof first === "string" ? first : String((first as { text?: string }).text));
+            return (original as (...a: unknown[]) => unknown).apply(this, args);
+        } as never);
+
+        try {
+            const result = await listTicketChanges(rina.sub, ticket.number, changeQuery(), REQUESTER_SESSION);
+
+            const rows = result.items.filter((item) => item.type === "reprioritized");
+            expect(rows).toHaveLength(3);
+            for (const side of rows.flatMap((row) => [row.before, row.after])) expect(side).toMatchObject({ assignee: { name: "Pic" } });
+            expect(rows[2]?.after).toMatchObject({ helpers: [{ id: citra.person.id, name: "Citra" }] });
+            // Every statement that reads persons, in any shape: the caller by sub, the actor relation of the page, and one
+            // batched read of the PIC and helper names. One names read per row would give at least five here.
+            expect(statements.filter((sql) => /"public"\."persons"/.test(sql))).toHaveLength(3);
+        } finally {
+            spy.mockRestore();
+        }
+    });
+
     test("AC105: a helper id that no person row holds keeps its stored name", async () => {
         const adi = await staffOf("adi", "Adi");
         const { ticket } = await teamTicket([adi]);
