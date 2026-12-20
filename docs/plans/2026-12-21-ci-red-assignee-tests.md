@@ -55,18 +55,21 @@ its hand-off.
 | execute | T1 | claude:sonnet | 1082a03a → 7af75187 | `cd apps/api && NODE_ENV=test bun test --serial --timeout 60000 src/test/ticket/ticket-assignees.route.test.ts src/test/ticket/ticket.queue.service.test.ts` | 1 → 0 | 7 fail → 37 pass 0 fail; api gate green |
 | execute | T2 | claude:sonnet | 7af75187 → 3b0057a2 | `bun run --cwd apps/web test:ui src/test/ticket/work/work-lists.test.tsx` | 1 → 0 | 5 failed → 6 passed 0 failed; web gate green (838 logic tests) |
 | execute | T1 fix (L207) | claude:sonnet | fb45340c → 0d54d735 | `cd apps/api && NODE_ENV=test bun test --serial --timeout 60000 src/test/ticket/ticket-assignees.route.test.ts src/test/ticket/ticket.queue.service.test.ts` | 0 | 37 pass 0 fail; api gate green |
+| self-review BE | T1 | claude:opus | 7af75187 → 0d54d735 | `backend-security-review` checklist on the own diff: test-only, no route, query, or secret change | 0 | no finding |
+| self-review FE | T2 | claude:opus | 7af75187 → 3b0057a2 | `frontend-security-review` checklist on the own diff: test-only mock change | 0 | no finding |
+| verify | all | claude:opus | 2ed8fe4b | backend-verify + frontend-verify + parity + security (see Record) | 0 | 3125 api pass; 838 + 765 web pass after one flaky rerun |
 
 ## Record
 
 Bug: SOP Gate on `dev` red since `571264a8` (run 50669873705): `backend-integration` 7 fail in `ticket.queue.service.test.ts`, `frontend-ui` 5 fail in `work-lists.test.tsx`; Promote skipped, so the assignee fix (QA finding #3) did not reach staging.
 Root cause: `ticket-assignees.route.test.ts` created 7 tickets, 5 persons, and 2 departments in `beforeAll` with no cleanup; the serial run counted them in the assigned view. `work-lists.test.tsx` mocked `ticket.service` without `assignees`, which `useTicketStaffOptions` (`apps/web/src/features/ticket/use.ticket.ts:37`) calls for `ticket:assign` without `person:read` — evidence: local repro, the two backend files together 7 fail, the queue file alone 34 pass; vitest `No "assignees" export is defined on the mock`.
 Fix: `afterAll` cleanup in one transaction (`7af75187`); `assignees` in the mock, resolved with `{ items: [] }` (`3b0057a2`).
-Test: the existing failing tests are the reproduction — backend 7 fail → 37 pass 0 fail; frontend 5 failed → 6 passed.
-Verification: `apps/api gate` (conventions 0/0, arch 22 pass, tsc clean); `apps/web gate` (tsc clean, logic 838 pass); full gate follows in `branch-finish` §2.
+Test: the existing failing tests are the reproduction — backend 7 fail → 37 pass 0 fail; frontend 5 failed → 6 passed. Follow-up `0d54d735` also deletes the SSO sessions of the file (L207).
+Verification: on `2ed8fe4b`: `check:bun` ok; `apps/api gate` green; `apps/api test` 3125 pass 0 fail (171 files); `check-parity --strict` 0 error 0 warn; `apps/web gate` 838 pass; `apps/web test:ui` 765 pass (first run 1 fail in `ticket-edit-cancel-dialogs.test.tsx`, `Unable to find role="button" and name "Ubah"`; 3 isolated runs and a full rerun pass: flaky under load, not touched by this branch); `check:security` PASS (0 security scope).
 Security: none — checked: test-only diff, no production source; `check:security` → `security-quality: PASS (3 changed files, 0 security scope(s))`.
-Review: PENDING (codex:gpt-6-luna medium, CODE r1)
+Review: `docs/reviews/2026-12-21-ci-red-assignee-tests-code-branch-r1.md` (APPROVED at `fb45340c`, after one BLOCKED read) and `-r2.md` (APPROVED at `125c8a06`, delta with the L207 session cleanup)
 Related risks: `571264a8` was pushed to `dev` without a PR, and its own SOP Gate run was cancelled, so the break surfaced only on the next merge.
 
-QA report: <`docs/qa/<date>-<topic>.md` + sign-off | n/a — <reason>>
+QA report: n/a — Bug tier, test-only diff (`docs/qa/README.md` → When a report is required)
 
-Lessons: <L0NN | none — reason>
+Lessons: L217 (a test file deletes every row it creates), L218 (CODEX_HOME of an Orca session can hold a stale Codex login)
