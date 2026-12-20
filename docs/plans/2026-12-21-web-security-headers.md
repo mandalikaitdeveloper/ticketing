@@ -1,7 +1,101 @@
-# Web security headers and public /health
+# Plan: Web security headers and public /health
 
-Job: bugfix · Branch: `bugfix/web-security-headers` · Tier: Standard (security trigger; backend and frontend tracks)
-Source: QA finding #2, staging `ticket.mandalika.web.id`, 2026-12-21.
+Date: 2026-12-21 · Branch: `bugfix/web-security-headers` (flow §2.0) · Tier: Standard (escalated from Bug: security trigger, backend and frontend tracks)
+Modules: none (platform change). Design: [ADR 0026](../architecture/0026-web-security-headers-and-public-health.md).
+
+## Change brief
+
+- Add the missing security headers to the SSR HTML of `apps/web`, with an enforced nonce-based CSP, through a Start server entry (`apps/web/src/server.ts`) and `getRouter()` `ssr.nonce` (ADR 0026 decisions 1–5).
+- Make `GET /health` public-safe: body `{"status":"healthy"}` only, 503 error envelope on failure, no internals (ADR 0026 decision 6).
+- Why: QA finding #2 on staging `ticket.mandalika.web.id`.
+- Findings and BR/AC rows: `## Discovery` below. Non-goals: rate-limit and proxy-IP work (finding #1, other branch), Caddy config, a CSP report collector.
+- Contract lock: none. No Prisma change, no `@ticketing/shared` change (`/health` is outside the wire contract). Inspected: `apps/api/src/app.ts:92-123`.
+- Reuse: `secureHeaders` stays on the API. The web builder is a small pure function; the API `/health` keeps its `HTTPException(503)` path.
+- Enforced CSP is a user decision (Q1). Condition: the production build passes a real browser check (T11) before the PR.
+
+## Per position
+
+Hand-off order: SA → ARC → BE / FE → ARC (records) → QA. Team mode; this session's git email holds every position.
+
+| Position | Holder | Tasks | Done when | Hand-off to |
+|---|---|---|---|---|
+| SA | mikaeladityan | T1–T3 | Ready stop passed (2026-12-21); self-review row | ARC (mikaeladityan) |
+| ARC | mikaeladityan | T4–T6, T14–T15 | Start bundle approved, `self-review ARC`, records done (ADR Accepted, `docs/deploy.md`, API docs) | BE, FE; then QA |
+| BE | mikaeladityan | T7–T9 | `/health` tests and API typecheck green, security self-review | ARC |
+| FE | mikaeladityan | T10–T13 | Web tests, typecheck, build green; browser check evidence; security self-review | ARC |
+| QA | mikaeladityan | T16–T19 | CODE review `APPROVED`, QA report PASS, sign-off | User (end stop) |
+
+The full gate (`backend-verify`, `frontend-verify`) runs once on the final commit in `branch-finish` §2. It is not a task.
+
+## Tasks
+
+| # | Track | Owner | Layer | Files | REQUIRED SKILL | Rules | Verification | Depends |
+|---|---|---|---|---|---|---|---|---|
+| T1 | docs | SA | discovery | `docs/plans/2026-12-21-web-security-headers.md` (`## Discovery`) | `feature-discovery` | – | Done: commit `e63dc0df`; Ready 2026-12-21 | – |
+| T2 | docs | SA | self-review | – | `feature-discovery` | – | Ledger row `self-review SA`: every BR has an AC; AC2, AC7, AC8 are negative cases; no open question | T1 |
+| T3 | docs | SA | hand-off | – | none (hand-off) | – | Next ARC (mikaeladityan); SA stops | T2 |
+| T4 | docs | ARC | design | `docs/architecture/0026-web-security-headers-and-public-health.md`, `docs/architecture/README.md` | `feature-design` | – | Done: commit `f8a56534`; links resolve | T3 |
+| T5 | docs | ARC | self-review | – | `feature-plan` | – | Ledger row `self-review ARC`: plan checklist; every AC maps to a `Verification` | T4 |
+| T6 | docs | ARC | hand-off | – | none (hand-off) | – | No contract lock; approved plan commit is the hand-off SHA; next BE and FE (mikaeladityan) | T5 |
+| T7 | be | BE | endpoint | `apps/api/src/app.ts` (`/health` handler only), `apps/api/src/test/app/health.route.test.ts` | `backend-endpoint`, `backend-testing` | E04, S24, T02, T03 | Test fails first (AC6, AC7, AC8 plus a Redis-ok/DB-fail case): `cd apps/api && NODE_ENV=test bun test --serial --timeout 60000 src/test/app/health.route.test.ts src/test/ticket/dashboard/dashboard.route.test.ts`; `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/api gate` | T6 |
+| T8 | be | BE | self-review | – | `backend-security-review` | – | `bun run --cwd apps/api test` green; security evidence file `docs/reviews/2026-12-21-web-security-headers-be-security.md`; ledger row `self-review BE` | T7 |
+| T9 | be | BE | hand-off | – | none (hand-off) | – | Same branch (no track branch); next ARC for records. BE stops | T8 |
+| T10 | fe | FE | server entry | `apps/web/src/lib/security-headers.ts`, `apps/web/src/server.ts`, `apps/web/src/router.tsx`, `apps/web/src/test/lib/security-headers.test.ts`, `apps/web/src/test/lib/server-entry.test.ts` | `frontend-route`, `frontend-testing` | FA07, FT01, F001 | Tests fail first (AC1–AC5; two calls give two different 128-bit nonces; client-sent `x-csp-nonce` is overwritten; headers also on a 404 and a thrown error): `bun run --cwd apps/web test:logic -- src/test/lib/security-headers.test.ts src/test/lib/server-entry.test.ts`; `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/web gate` | T9 |
+| T11 | fe | FE | verify | `docs/reviews/2026-12-21-web-security-headers-browser-check.md`, screenshots under `docs/reviews/assets/2026-12-21-web-security-headers/` | `frontend-testing`, `orca-cli` | – | `bun run --cwd apps/web build`, run `bun apps/web/.output/server/index.mjs`, `curl -sI` shows AC1/AC5; Orca browser opens `/auth/signed-out`, an SSO error page, and `/`: console 0 CSP violations and page rendered (AC3, AC4, AC9 for dev). Screenshots and console log kept. A total failure stops and asks | T10 |
+| T12 | fe | FE | self-review | – | `frontend-security-review` | – | `bun run --cwd apps/web test:ui` and `gate` green; evidence file `docs/reviews/2026-12-21-web-security-headers-fe-security.md`; ledger row `self-review FE` | T11 |
+| T13 | fe | FE | hand-off | – | none (hand-off) | – | Same branch; next ARC for records. FE stops | T12 |
+| T14 | docs | ARC | docs | `docs/deploy.md`, `apps/api/docs/README.md`, `docs/testing/browser-ui.md`, `docs/architecture/0026-web-security-headers-and-public-health.md` (Status Accepted), `docs/architecture/README.md` | `module-documentation` | – | Links resolve; `docs/deploy.md` states the `/health` body `{"status":"healthy"}` and the Caddy note; `bun run check:parity` not needed (no module); `bun scripts/check-workflow.ts` if available | T13 |
+| T15 | docs | ARC | hand-off | – | none (hand-off) | – | Records commit; next QA (mikaeladityan) | T14 |
+| T16 | qa | QA | black box | `docs/qa/2026-12-21-web-security-headers.md` → Black box | `frontend-testing`, `backend-testing` | – | One BB case per AC1–AC9 with the command and the observed output; AA1–AA3 as negative cases | T15 |
+| T17 | qa | QA | white box | `docs/qa/2026-12-21-web-security-headers.md` → White box, Security review | `backend-security-review`, `frontend-security-review` | – | One WB row per BR1–BR6 with `path:line` | T16 |
+| T18 | qa | QA | self-review | – | none (QA checklist: docs/qa/README.md) | – | Ledger row `self-review QA`: every AC has a BB case, every BR a WB row | T17 |
+| T19 | qa | QA | hand-off | `docs/qa/2026-12-21-web-security-headers.md` → Sign-off | none (hand-off) | – | QA sign-off, then `branch-finish` and the end stop | T18 |
+
+Notes:
+- N1 (T10): the server entry wraps Start's `createStartHandler(defaultStreamHandler)` and clones the request with `x-csp-nonce`. The wrapper always overwrites a client value. `getRouter()` reads the header only on the server, through `createIsomorphicFn`. If the probe shows that `getRequest()` does not see the cloned header, fall back to `context.nonce` through a Start request middleware, and update ADR 0026 in the same commit.
+- N2 (T11): a check fails when the console shows a CSP violation, the page is blank, or hydration does not finish (no interactive element). `style-src 'unsafe-inline'` is already allowed; a `script-src` violation is never fixed with `'unsafe-inline'`.
+- N3 (T7): the health failure body stays the standard error envelope from `errorHandler`; the test asserts the absence of `database`, `redis`, `ip`, `uptime`.
+- N4: a single holder runs all positions inline on one branch, so BE and FE work have no track branch and no peer PR review (`docs/team.md`, solo-by-one-holder). The CODE review by `codex:gpt-6-luna` covers the whole branch.
+
+## Ownership
+
+| Track | Owner | Worktree / branch | May write | Must not write |
+|---|---|---|---|---|
+| contract | n/a | – | – | – |
+| be | BE holder | `bugfix/web-security-headers` | `apps/api/src/app.ts` (`/health` handler only), `apps/api/src/test/app/health.route.test.ts` | `apps/api/src/middleware/rate.limit.ts`, `apps/api/src/modules/auth/auth.shared.ts`, `apps/api/src/middleware/integration-auth.ts`, `apps/api/src/config/env.ts` (finding #1 worker), `apps/web/` |
+| fe | FE holder | `bugfix/web-security-headers` | `apps/web/src/lib/security-headers.ts`, `apps/web/src/server.ts`, `apps/web/src/router.tsx`, `apps/web/src/test/lib/`, evidence under `docs/reviews/` | `apps/api/`, `packages/shared/` |
+| docs | ARC | `bugfix/web-security-headers`, after the tracks | `docs/deploy.md`, `apps/api/docs/README.md`, `docs/testing/browser-ui.md`, `docs/architecture/`, the plan's ledger | `apps/*/src/` |
+| qa | QA holder | `bugfix/web-security-headers`, after records | `docs/qa/2026-12-21-web-security-headers.md`, `docs/reviews/`, the plan's ledger | `apps/`, `packages/` |
+
+## Execution Context
+
+- Execution mode: `PENDING`
+- Transport: `inline`
+- Orchestrator: none
+- Doc author: claude:sonnet (this worker)
+- Doc reviewer: `codex:gpt-6-luna`, effort medium, read-only. Command prefix: `CODEX_HOME=/Users/mikaeladityan/.codex`
+- Main executor (contract, or the only track): claude:sonnet (this worker)
+- Parallel executors: `be = claude:sonnet (this worker); fe = claude:sonnet (this worker)`
+- Code reviewer: `codex:gpt-6-luna`, effort medium, read-only
+- Review cap: 5
+- Finish: push + draft PR into `dev` + CI check. Never merge
+- GitHub tracking: no
+- Team mode: team
+- Positions: `SA=mikaeladityan; ARC=mikaeladityan; BE=mikaeladityan; FE=mikaeladityan; QA=mikaeladityan`
+- QA report: `docs/qa/2026-12-21-web-security-headers.md`
+- Contract SHA: n/a (no contract lock)
+- Fork SHA: n/a (inline, one branch)
+- Base commit: `ec7de0df` (`origin/dev`)
+- Environment per track: dev DB `ticketing_webhdr`, test DB `ticketing_webhdr_test`, `REDIS_DB` 8 (dev) and 9 (test), API port 4000, Vite port 4001; preview server port 4091
+
+## Ledger
+
+Format and writer: `docs/ai-development-flow.md` §7.
+
+| Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
+|---|---|---|---|---|---|---|
+| discovery | T1 | claude:sonnet | ec7de0df → e63dc0df | – | 0 | Ready stop 2026-12-21, answers Q1–Q4 in `## Discovery` |
+| design | T4 | claude:sonnet | e63dc0df → f8a56534 | – | 0 | ADR 0026 (Proposed) |
 
 ## Discovery
 
