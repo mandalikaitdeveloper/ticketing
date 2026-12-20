@@ -44,6 +44,9 @@ its hand-off.
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
 | T1 | T1 | claude:claude-opus-5-5 | 267c9e4 → 983b9d3 | `bun run check:workflow`; `git diff --check`; `git grep -n mikaeladityan/ticketing -- POLICY.md docs/prd docs/modules`; `gh api repos/mandalikaitdeveloper/ticketing/milestones/<1..12>` | 0; 0; 0; 0 | workflow-check 0 error; no whitespace error; one match left on purpose: the move note at `POLICY.md:39`; 12 milestones resolve under the new owner with the same titles |
+| review DESIGN r1 | – | codex:gpt-6-luna medium | a3eeba7c | `codex exec -s read-only` | 0 | APPROVED, 1 low: F1 (T1 Verification expected no match; the move note at `POLICY.md:39` is one) accepted, fixed in 5217e9a8, no lesson (wording slip in the plan): `docs/reviews/2026-12-21-github-owner-refs-design-r1.md`. First launch failed with exit 1 (`refresh token was already used`: stale `CODEX_HOME` after an Orca account switch), no lesson (environment, not a repo rule) |
+| review DESIGN r2 | – | codex:gpt-6-luna medium | 5217e9a8 | `codex exec -s read-only` (delta `a3eeba7c..5217e9a8`) | 0 | APPROVED, no findings: `docs/reviews/2026-12-21-github-owner-refs-design-r2.md` |
+| hand-off | T2 | claude:claude-opus-5-5 | 5217e9a8 | push, PR into `dev`, `pr checks` | – | Finish per the Execution Context; merge by the user |
 
 ## Record
 
