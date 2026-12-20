@@ -58,7 +58,7 @@ Why the detail is shared: the FRM says every actor uses the same screen (§XVII)
 | `POST /tickets/:number/change-priority` | optional `priority`, optional `target_at` (at least one), `version` | the detail of the ticket |
 | `GET /target-defaults` | none | `high_hours`, `medium_hours`, `low_hours` |
 | `PUT /target-defaults` | `high_hours`, `medium_hours`, `low_hours` (all three) | the same three values |
-| `GET /tickets/assignees` | none | Up to 100 eligible workers. Each item contains `id`, `name`, `open_tickets` as PIC or helper, and an optional `staff_hint` to distinguish duplicate names. Used when the caller holds `ticket:assign` without `person:read`. |
+| `GET /tickets/assignees` | none | Up to 100 eligible workers. Each item contains `id`, `name`, `open_tickets` as PIC or helper, and an optional `staff_hint` to distinguish duplicate names. Used when the caller holds `ticket:assign` without `person:read`. The cap of 100 is a business rule: the IT team holds fewer than 100 people (user, 2026-12-21). |
 | `GET /persons` | the S1 query | the S1 item plus `open_tickets` (whole number, 0 or more) |
 
 - Every request schema is strict. A key that the schema does not name gives 422 (AB2). `version` is required on each ticket write (BR15). The S5 writes carry no `idempotency_key`: the version is the guard (flow.md → Idempotency).

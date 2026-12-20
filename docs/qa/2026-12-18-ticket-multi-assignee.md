@@ -77,7 +77,7 @@ CODE review (another model family): `agy:gemini-4-neon-high`. Tracks: be r2 APPR
 |---|---|---|---|---|---|
 | Q1 | low | BB11 | The calendar month cell cuts the bar text, so "· Budi +1" is not visible at 1280 px; the summary shows the PIC and the helpers | FE | fixed in `17807d2` (PR #195): splits the bar text so the PIC and "+N" stay visible (AC103) |
 | Q2 | low | CODE fe r1 F6 | The badge remove control stays a `span role="button"` inside the trigger button | FE | fixed in `17807d2` (PR #195): moves the chips out of the trigger, with a real `Button` per chip |
-| Q3 | low | CODE be r1 F4, be r2 F1 | No SQL-count proof for the history read; the `withPic` migration case uses a non-PIC helper | BE | open (low) |
+| Q3 | low | CODE be r1 F4, be r2 F1 | No SQL-count proof for the history read; the `withPic` migration case uses a non-PIC helper | BE | fixed in `3c613f3` (batched persons reads, SQL count) and `b0a9f3f` (PIC as the live-row helper), branch `bugfix/qa-low-followups` |
 | Q4 | low | CODE branch r1 F2 | `apps/api/docs/DATABASE.md` misses `ticket_helpers` and the earlier `planned_start_at` and `procurement` | ARC | fixed in `6d90415` (PR #194): syncs `DATABASE.md` with `schema.prisma` |
 
 Scope note: the Postman collection has no ticket requests (a gap since S2). Closed by PR #194 (`6d90415`), which adds the ticket requests.
@@ -88,4 +88,4 @@ Scope note: the Postman collection has no ticket requests (a gap since S2). Clos
 - [x] No high or medium finding is open. Q1–Q4 are low and open for the user's decision at the end stop.
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
-QA sign-off: Mikael (QA), 2026-12-19. End stop: the user merged PR #193 (`cd1c797`) on 2026-12-19. Q3 stays open (low).
+QA sign-off: Mikael (QA), 2026-12-19. End stop: the user merged PR #193 (`cd1c797`) on 2026-12-19. Q3 was fixed on 2026-12-21 (`bugfix/qa-low-followups`).

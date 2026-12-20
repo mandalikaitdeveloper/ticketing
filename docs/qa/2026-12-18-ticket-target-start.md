@@ -75,8 +75,8 @@ CODE review (another model family): `codex:gpt-6.2-astra` (medium). Tracks: be r
 | ID | Severity | Found in | Description | Owner position | Status |
 |---|---|---|---|---|---|
 | Q1 | low | BB22 | At 390 px the dialog footer (Batal, Tugaskan) is below the fold and reachable by scroll, not pinned. ui.md asks to "keep the footer accessible during scroll"; DESIGN.md has no sticky-footer rule | FE | fixed in `17807d2` (PR #195): pins `DialogFooter` at the bottom of every scrolling dialog |
-| Q2 | low | CODE branch r1 F4 | History shows seconds only; a crafted sub-second start change shows equal text on both sides | FE | open (low): the user accepts or asks a follow-up at the end stop |
-| Q3 | low | CODE fe r3, be r3 | Two weak test assertions (empty-proposal case after a failure; boundary at `.000Z`) | FE, BE | open (low): the user accepts or asks a follow-up at the end stop |
+| Q2 | low | CODE branch r1 F4 | History shows seconds only; a crafted sub-second start change shows equal text on both sides | FE | fixed in `52c7a91` (branch `bugfix/qa-low-followups`): the history shows the milliseconds inside one second |
+| Q3 | low | CODE fe r3, be r3 | Two weak test assertions (empty-proposal case after a failure; boundary at `.000Z`) | FE, BE | fixed in `1331214` (split proposal cases) and `fec329d` (bound at `.999Z`), branch `bugfix/qa-low-followups`, with mutation proofs |
 
 Scope note: the Postman collection has no ticket request (a gap since S2). This change adds none; `assignment/api.md` records it. Closed by PR #194 (`6d90415`), which adds the ticket requests.
 
@@ -86,4 +86,4 @@ Scope note: the Postman collection has no ticket request (a gap since S2). This 
 - [x] No high or medium finding is open. Q1–Q3 are low and open for the user's decision at the end stop.
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
-QA sign-off: Mikael (QA), 2026-12-18. End stop: the user merged PR #192 (`e94a476`) on 2026-12-18. Q2 and Q3 stay open (low).
+QA sign-off: Mikael (QA), 2026-12-18. End stop: the user merged PR #192 (`e94a476`) on 2026-12-18. Q2 and Q3 were fixed on 2026-12-21 (`bugfix/qa-low-followups`).

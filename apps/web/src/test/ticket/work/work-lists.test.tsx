@@ -68,8 +68,9 @@ describe("Penugasan Tiket row menu and mark (AC48, AC55, AC57, D4, S10 AC35)", (
     function setupQueue(items: ResponseTicketAssignmentItemDTO[], permissions = adminKeys) {
         router.search.mockReturnValue(view);
         vi.mocked(service.assignments).mockResolvedValue({ items, total: items.length, page: 1, take: 20, query: view });
-        vi.mocked(service.assignees).mockResolvedValue({ items: [] });
         vi.mocked(directory.list).mockResolvedValue({ items: [], total: 0, page: 1, take: 100, query: { it_staff: true, page: 1, take: 100 } });
+        // Without person:read the staff filter reads the assignment picker (GET /tickets/assignees).
+        vi.mocked(service.assignees).mockResolvedValue({ items: [] });
         render_(<TicketAssignmentPage />, permissions);
     }
 
