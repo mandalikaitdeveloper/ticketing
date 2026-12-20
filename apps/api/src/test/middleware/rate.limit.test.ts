@@ -11,6 +11,7 @@ import { validate, getValidated } from "../../lib/validator.js";
 import { RequestRefreshSchema, type RequestRefreshDTO } from "@ticketing/shared/auth/auth.schema";
 import { AppError } from "../../lib/errors.js";
 import { rateLimiter, rateLimitBlockKey, rateLimitRequestKey } from "../../middleware/rate.limit.js";
+import { peer } from "../helpers/peer.js";
 
 describe("rate-limit key namespaces", () => {
     test("separates request windows by namespace", () => {
@@ -265,6 +266,41 @@ describe("rate limiter identify/skip options", () => {
             expect(retryAfter).toBeGreaterThan(0);
             expect(retryAfter).toBeLessThanOrEqual(60);
             for (let i = 0; i < 3; i++) expect((await app.request("/", { headers: { "X-Verified": "yes" } })).status).toBe(200);
+        });
+    });
+});
+
+describe("rate-limit bucket per client address behind a trusted proxy (ADR 0026)", () => {
+    const previousProxies = env.TRUSTED_PROXIES;
+    afterEach(() => { env.TRUSTED_PROXIES = previousProxies; });
+    const send = (app: Hono, forwarded: string, from = "172.18.0.3") =>
+        app.request("/x", { headers: { "X-Forwarded-For": forwarded } }, peer(from));
+
+    test("AC12: two clients behind one trusted proxy use two buckets", async () => {
+        env.TRUSTED_PROXIES = "loopback,uniquelocal";
+        const { app } = limitedApp();
+        await runLimiter(async () => {
+            expect((await send(app, "198.51.100.9")).status).toBe(200);
+            expect((await send(app, "198.51.100.9")).status).toBe(429);
+            expect((await send(app, "198.51.100.10")).status).toBe(200);
+        });
+    });
+
+    test("AC2: a forged header from an untrusted peer does not open a second bucket", async () => {
+        env.TRUSTED_PROXIES = "loopback,uniquelocal";
+        const { app } = limitedApp();
+        await runLimiter(async () => {
+            expect((await send(app, "198.51.100.9", "203.0.113.7")).status).toBe(200);
+            expect((await send(app, "198.51.100.10", "203.0.113.7")).status).toBe(429);
+        });
+    });
+
+    test("with an empty list every caller behind the proxy shares the proxy bucket (the QA finding)", async () => {
+        env.TRUSTED_PROXIES = "";
+        const { app } = limitedApp();
+        await runLimiter(async () => {
+            expect((await send(app, "198.51.100.9")).status).toBe(200);
+            expect((await send(app, "198.51.100.10")).status).toBe(429);
         });
     });
 });
