@@ -224,3 +224,4 @@ Ready: 2026-12-21, user (relayed by the coordinator)
 | review CODE r1 (slice A) | – | codex:gpt-6-luna (medium) | `5f3b45f3` | `codex exec -s read-only` | 0 | APPROVED, no findings |
 | review CODE r2 (slice B) | – | codex:gpt-6-luna (medium) | `5f3b45f3` | `codex exec -s read-only` | 0 | REVISE F1 rejected with evidence: `docs/reviews/2026-12-21-rate-limit-proxy-ip-code.md` |
 | self-review QA | – | claude:sonnet | – | `docs/qa/README.md` checklist | 0 | every AC has a BB row, every BR a WB row, findings Q1, Q2 closed |
+| verify (final tree) | – | claude:sonnet | `5f3b45f3` | `bun run --cwd apps/api gate`; `bun test --serial` (all files except migration) | 0 | gate: 0 error, 22 arch, typecheck clean; tests: 3172 pass, 0 fail, 175 files (incl. `ticket-assignees.route.test.ts` after PR #201) |

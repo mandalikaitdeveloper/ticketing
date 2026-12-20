@@ -59,7 +59,7 @@ Each case calls the real app or the real limiter with a set peer address and hea
 | ID | Severity | Found in | Description | Owner position | Status |
 |---|---|---|---|---|---|
 | Q1 | low | WB5 | A link-local peer with a zone id (`fe80::1%en0`) would fail validation and fall back to `127.0.0.1` | BE | fixed in `e3ff1413` |
-| Q2 | low | full test run | 56 tests fail on a DB that holds rows leaked by `ticket-assignees.route.test.ts` (on `dev`, fixed by PR #201). With a clean DB and that file excluded: 3166 pass, 0 fail | BE (other branch) | accepted: not caused by this change; re-run in CI after PR #201 |
+| Q2 | low | full test run | 56 tests fail on a DB that holds rows leaked by `ticket-assignees.route.test.ts` (on `dev`, fixed by PR #201). With a clean DB and that file excluded: 3166 pass, 0 fail | BE (other branch) | closed: PR #201 is merged into this branch; the full run on `5f3b45f3` passes (3172 pass, 0 fail) |
 
 ## Sign-off
 
