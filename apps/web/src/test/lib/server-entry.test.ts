@@ -93,7 +93,7 @@ describe("withSecurityHeaders", () => {
     expect(cached.headers.get("Cache-Control")).toBe("private, max-age=0");
   });
 
-  it("keeps the status, the other headers, and the streamed body of the handler response", async () => {
+  it("keeps the status, the other headers, and the body of the handler response", async () => {
     const handle = withSecurityHeaders(
       async () => new Response("body", { status: 201, headers: { ...HTML, "X-Custom": "kept" } }),
     );
@@ -103,5 +103,26 @@ describe("withSecurityHeaders", () => {
     expect(response.status).toBe(201);
     expect(response.headers.get("X-Custom")).toBe("kept");
     expect(await response.text()).toBe("body");
+  });
+
+  it("keeps a streamed body and every Set-Cookie header of the handler response", async () => {
+    const handle = withSecurityHeaders(async () => {
+      const body = new ReadableStream<string>({
+        start(controller) {
+          controller.enqueue("part one, ");
+          controller.enqueue("part two");
+          controller.close();
+        },
+      }).pipeThrough(new TextEncoderStream());
+      const headers = new Headers(HTML);
+      headers.append("Set-Cookie", "session=abc; Path=/; HttpOnly");
+      headers.append("Set-Cookie", "theme=dark; Path=/");
+      return new Response(body, { headers });
+    });
+
+    const response = await handle(new Request("http://localhost/"));
+
+    expect(response.headers.getSetCookie()).toEqual(["session=abc; Path=/; HttpOnly", "theme=dark; Path=/"]);
+    expect(await response.text()).toBe("part one, part two");
   });
 });
