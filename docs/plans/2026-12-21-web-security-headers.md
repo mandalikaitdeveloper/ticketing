@@ -106,6 +106,7 @@ Format and writer: `docs/ai-development-flow.md` §7.
 | docs | T14 | claude:sonnet | 4b866a21 → 7a4dd265 | – | 0 | `docs/deploy.md`, `apps/api/docs/README.md`, `docs/testing/browser-ui.md`, ADR 0026 Accepted |
 | review CODE | – | codex:gpt-6-luna (medium) | bf954e67 → 128a2583 | `codex exec -s read-only` ×3 (one void: diff saved against moved `origin/dev`) | 0 | Round 1 REVISE F1–F3 (F1 rejected with evidence, F2 test added, F3 build grep), round 2 APPROVED; `docs/reviews/2026-12-21-web-security-headers-code-r1.md` |
 | qa | T16–T19 | claude:sonnet | dfdf8001 | `curl`, tests | 0 | `docs/qa/2026-12-21-web-security-headers.md` PASS; self-review QA: every AC has a BB case, every BR a WB row |
+| verify (after merge) | all | claude:opus | 79b2235f → 1a45600f | api gate, api test, parity, web gate, web test:ui, web build, check:security, commit-msg | 0 | 3175 api pass 0 fail; 856 + 767 web pass; build ok; security PASS (2 scopes); parity 0/0; merge review `docs/reviews/2026-12-21-web-security-headers-code-merge-r1.md` APPROVED |
 
 ## Discovery
 
