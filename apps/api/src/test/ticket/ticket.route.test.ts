@@ -19,6 +19,8 @@ import {
 // Fixture prefix `trt-` (subs and emails): cleanup deletes only these rows.
 const PREFIX = "trt-";
 const BASE = "/api/app/tickets";
+// The last start_at the proposal accepts: the anchor plus 400 days must stay at or before 9999-12-31T23:59:59.999Z (ticket.service.ts).
+const LAST_ACCEPTED_ANCHOR_MS = Date.UTC(9999, 11, 31, 23, 59, 59, 999) - 400 * 86_400_000;
 
 type Who = "rina" | "dani" | "admin" | "staff" | "eka" | "z" | "norole" | "lost" | "ghost";
 const tokens = {} as Record<Who, string>;
@@ -1393,6 +1395,9 @@ describe("GET /api/app/tickets/:number/target-suggestion with start_at (N9)", ()
         ["a nonproject ticket, the end of year 9999", {}, "9999-12-31T23:59:59Z"],
         ["a project ticket, the end of year 9999", { type: "project" as const }, "9999-12-31T23:59:59Z"],
         ["a procurement ticket, the last day of year 9999", { type: "procurement" as const }, "9999-12-31T00:00:00Z"],
+        // Target-start QA Q3 (CODE be r3 F1): one millisecond after the last accepted anchor, so `<=` cannot become `<` unseen.
+        ["one millisecond after the last accepted anchor, nonproject", {}, new Date(LAST_ACCEPTED_ANCHOR_MS + 1).toISOString()],
+        ["one millisecond after the last accepted anchor, project", { type: "project" as const }, new Date(LAST_ACCEPTED_ANCHOR_MS + 1).toISOString()],
     ])("F1, F2: %s gives 422 on start_at (anchor + 400 days passes year 9999)", async (_label, overrides, startAt) => {
         const ticket = await insertTicket(rina, category, overrides);
 
@@ -1407,8 +1412,8 @@ describe("GET /api/app/tickets/:number/target-suggestion with start_at (N9)", ()
         ["a normal anchor, project", { type: "project" as const }, "2099-01-05T13:00:00+07:00"],
         ["an anchor near the limit, nonproject", {}, "9998-11-01T00:00:00Z"],
         ["an anchor near the limit, project", { type: "project" as const }, "9998-11-01T00:00:00Z"],
-        ["the last accepted anchor (limit minus 400 days), nonproject", {}, new Date(Date.UTC(9999, 11, 31, 23, 59, 59) - 400 * 86_400_000).toISOString()],
-        ["the last accepted anchor (limit minus 400 days), project", { type: "project" as const }, new Date(Date.UTC(9999, 11, 31, 23, 59, 59) - 400 * 86_400_000).toISOString()],
+        ["the last accepted anchor (limit minus 400 days), nonproject", {}, new Date(LAST_ACCEPTED_ANCHOR_MS).toISOString()],
+        ["the last accepted anchor (limit minus 400 days), project", { type: "project" as const }, new Date(LAST_ACCEPTED_ANCHOR_MS).toISOString()],
     ])("F1, F2: %s gives 200 and the whole answer parses with the shared schema", async (_label, overrides, startAt) => {
         const ticket = await insertTicket(rina, category, overrides);
 
