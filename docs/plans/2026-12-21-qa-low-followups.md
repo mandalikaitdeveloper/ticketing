@@ -45,6 +45,10 @@ Bug report (`bug-fix` §8):
 | execute | T3 | claude:claude-opus-5-5 (BE) | → `fec329d` | `bun test ticket.route.test.ts -t "F1, F2"`; mutation | 0; 1 | 13 pass; mutation: 2 fail |
 | execute | T4 | claude:claude-opus-5-5 (BE) | → `3c613f3` | `bun test ticket.read.service.test.ts`; mutation | 0; 1 | 103 pass; mutation: 4 reads, 1 fail |
 | execute | T5 | claude:claude-opus-5-5 (BE) | → `b0a9f3f` | `test:migration -t "live row"` | 0 | 1 pass |
-| execute | T6 | claude:claude-opus-5-5 (QA) | → this commit | – | – | QA rows updated |
+| execute | T6 | claude:claude-opus-5-5 (QA) | → `d7a3453` | – | – | QA rows updated |
+
+| verify | all | claude:claude-opus-5-5 | `d7a3453` | API gate; API test; `test:migration`; web gate; `test:ui`; parity | 1; 0; 0; 0; 0; 0 | API gate: typecheck error in T4 (fixed in `a141c52`); API 3128 pass; migration 206 pass; web logic 838, UI 767 pass; parity 0 error |
+| review r1 | all | codex:gpt-6-luna medium | `d7a3453` | 2 slices, bundles | 0 | fe APPROVED; be REVISE F1 (regex shape) → `a141c52`, mutation 6 reads fails; API gate 0 after the fix |
+| review r2 | all | codex:gpt-6-luna medium | `10dc21a` | delta | 0 | APPROVED |
 
 Lessons: none — no incident. The duplicate PR #201 is the user's other session; the user chose to leave it there.
