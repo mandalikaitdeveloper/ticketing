@@ -62,5 +62,7 @@ that proves it, PASS or FAIL, and a note.
   user gives in the end stop. Write PASS and the sign-off after the answer, before `Ready for PR`.
 - QA sign-off: the QA holder writes the name and date. In `solo` mode the user signs the black
   box part.
+- End the `Result:` line with `Sign-off: <name>, <YYYY-MM-DD>` and no text after the date.
+  `team:queue` reads it to derive `qa-passed` (L216).
 - A FAIL goes back to the position that owns the failing output (`docs/team.md` → Hand-offs).
   QA does not fix code (`docs/team.md` → Position boundary).

@@ -235,3 +235,4 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L213 | 2026-12-19 | process | Copy each commit id from git output in the same call, never from memory. | SHA, commit id, ledger, plan, placeholder, memory, git rev-parse | active |
 | L214 | 2026-12-19 | backend | In a migration test of a RESTRICT foreign key, accept 23001 and 23503, and assert the constraint name. | migration test, ON DELETE RESTRICT, 23001, 23503, Postgres 16, CI | active |
 | L215 | 2026-12-19 | review | In a Codex reviewer prompt, allow read-only shell reads, forbid git, and list the exact files to open. | codex, reviewer, read-only, shell, git, sandbox, BLOCKED | active |
+| L216 | 2026-12-21 | process | End the QA report Result line with Sign-off: <name>, <YYYY-MM-DD> and no text after the date. | sign-off, Result, team:queue, qa-passed, QA report, end stop | active |

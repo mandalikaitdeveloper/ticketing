@@ -58,7 +58,7 @@ CODE review (another model family): codex:gpt-6-luna, effort medium. Slices migr
 | ID | Severity | Found in | Description | Owner position | Status |
 |---|---|---|---|---|---|
 | Q1 | low | release | The move shows every "Aplikasi" ticket as "ERP". Production may hold "Aplikasi" tickets that are not ERP work (SA Check 2) | user | open: release condition, the user checks before the release |
-| Q2 | low | process | Issue #183 (BR28, manual finish for `project`) must add `procurement` when the second branch merges | ARC | open: noted in ticket flow.md and the PR |
+| Q2 | low | process | Issue #183 (BR28, manual finish for `project`) must add `procurement` when the second branch merges | ARC | fixed in `e94a476` (PR #192): names `procurement` in BR28 and AC82 of `ticket/assignment` |
 
 ## Sign-off
 
