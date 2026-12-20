@@ -24,13 +24,13 @@ Bug report (`bug-fix` §8):
 - Symptom: on `dev` `571264a`, SECURITY QUALITY failed ("Security evidence file is required"). Locally, `bun run --cwd apps/api test` gave 56 fail, and `test:ui` gave 5 fail in `work-lists.test.tsx`.
 - Root cause 1 (API): `ticket-assignees.route.test.ts` creates 2 departments, 5 persons, and 7 tickets titled "Test" in `beforeAll` and never deletes them. The suite runs serially on one database, so later files (`ticket.queue.service.test.ts`, the notification jobs) count those rows. Fix: an `afterAll` deletes the helper rows, the tickets, the persons, and the departments of the file.
 - Root cause 2 (web): the queue filter now calls `service.assignees` when the caller holds `ticket:assign` without `person:read`. The mock of `@/features/ticket/ticket.service` in `work-lists.test.tsx` had no `assignees` export. Fix: add it and resolve it with an empty list.
-- Security: no high or medium finding (`docs/reviews/2026-12-21-assignee-picker-security.md`). Lows L1 (Postman gap) and L3 (cap of 100) stay open.
+- Security: no high or medium finding (`docs/reviews/2026-12-21-assignee-picker-security.md`). Low L1 (Postman gap) stays open. L3 (cap of 100) is accepted by the user.
 
 ## Execution Context
 
 - Plan approved: user, 2026-12-21 (answer "Review lalu perbaiki")
 - Execution mode: 1 · Transport: inline · Main executor: claude:claude-opus-5-5 (this session)
-- Code reviewer: PENDING (asked before launch, `.agents/prompt-review.md` rule 9)
+- Code reviewer: codex:gpt-6-luna, effort medium, read-only (user, 2026-12-21)
 - Finish: push + PR to `dev`
 - Team mode: team · Positions: SA=n/a; ARC=Mikael; BE=Mikael; FE=Mikael; QA=Mikael
 
@@ -40,5 +40,6 @@ Bug report (`bug-fix` §8):
 |---|---|---|---|---|---|---|
 | baseline | – | claude:claude-opus-5-5 | `571264a` | API gate; API test; web gate; `test:ui` | 0; 1; 0; 1 | API 56 fail (fixture leak); UI 5 fail (mock); gates green |
 | execute | T1, T2 | claude:claude-opus-5-5 (BE, FE Mikael) | `571264a` → this commit | API test; `test:ui`; `check-parity --strict` | 0 | API 3125 pass, 0 fail; UI 765 pass; parity 0 error |
+| review r1 | T3 | codex:gpt-6-luna medium | `9c7a820` | `codex exec -s read-only`, 3 slices | 0 | first attempt BLOCKED x3 (truncated reads, L004); rerun with one bundle per slice: be REVISE, fe-src REVISE (same cap of 100), fe-test APPROVED; cap accepted by the user |
 
 Lessons: none — T06 (scoped cleanup) and `POLICY.md` (no direct push to `dev`) already hold both rules. The missing guard is branch protection on `dev`, which only the owner `mandalikaitdeveloper` can set.

@@ -5,7 +5,7 @@ Date: 2026-12-21 · Reviewer: claude:claude-opus-5-5 (ARC, BE, FE, QA Mikael) ·
 Scope: apps/api (`ticket.route.ts`, `ticket.controller.ts`, `ticket.service.ts` → `listAssignees`; tests), apps/web (`use.ticket.ts` → `useTicketStaffOptions`, `ticket.queries.ts`, `ticket.service.ts`, `assignment-dialog.tsx`, `queue-filters.tsx`, `lib/person-label.ts`; tests), packages/shared (`ResponseTicketAssigneeListSchema`)
 Skill: backend-security-review, frontend-security-review
 Findings: no high or medium finding. Low: L1 the Postman collection has no request for `GET /tickets/assignees` (S24, docs drift after #194). L2 process: a new endpoint and a shared schema reached `dev` without a PR, a contract lock, or this gate (`POLICY.md` → Manual merge rule). L3 the picker returns at most 100 workers (`take: 100`), the same cap as the S1 directory picker.
-Remediation: L1 and L3 stay open as low follow-ups. L2 is closed by this branch and its PR (review, evidence, full CI).
+Remediation: L1 stays open as a low follow-up. L3 is accepted by the user on 2026-12-21: the IT team holds fewer than 100 people (`assignment/api.md`). L2 is closed by this branch and its PR (review, evidence, full CI).
 Re-review: the checklist below was run on `git diff 6bf80b8..571264a`; the `bun run check:security` output is in the Scan section.
 
 Status: PASS
