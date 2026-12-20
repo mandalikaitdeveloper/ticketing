@@ -41,5 +41,6 @@ Bug report (`bug-fix` §8):
 | baseline | – | claude:claude-opus-5-5 | `571264a` | API gate; API test; web gate; `test:ui` | 0; 1; 0; 1 | API 56 fail (fixture leak); UI 5 fail (mock); gates green |
 | execute | T1, T2 | claude:claude-opus-5-5 (BE, FE Mikael) | `571264a` → this commit | API test; `test:ui`; `check-parity --strict` | 0 | API 3125 pass, 0 fail; UI 765 pass; parity 0 error |
 | review r1 | T3 | codex:gpt-6-luna medium | `9c7a820` | `codex exec -s read-only`, 3 slices | 0 | first attempt BLOCKED x3 (truncated reads, L004); rerun with one bundle per slice: be REVISE, fe-src REVISE (same cap of 100), fe-test APPROVED; cap accepted by the user |
+| review r2 | T3 | codex:gpt-6-luna medium | `c2ea3a2` | `codex exec -s read-only`, delta | 0 | APPROVED |
 
 Lessons: none — T06 (scoped cleanup) and `POLICY.md` (no direct push to `dev`) already hold both rules. The missing guard is branch protection on `dev`, which only the owner `mandalikaitdeveloper` can set.
