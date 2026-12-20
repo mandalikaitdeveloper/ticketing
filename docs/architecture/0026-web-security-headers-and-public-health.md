@@ -1,6 +1,6 @@
 # 0026 Web security headers and public health answer
 
-Status: Proposed (2026-12-21, branch `bugfix/web-security-headers`, plan `docs/plans/2026-12-21-web-security-headers.md`). Closes QA finding #2.
+Status: Accepted (2026-12-21, branch `bugfix/web-security-headers`, plan `docs/plans/2026-12-21-web-security-headers.md`, approved in the start bundle by the user through the coordinator). Closes QA finding #2.
 
 ## Context
 
@@ -39,7 +39,8 @@ Status: Proposed (2026-12-21, branch `bugfix/web-security-headers`, plan `docs/p
    because Radix and floating elements write inline `style` attributes, which a nonce cannot cover.
    `<apiOrigin>` is the origin of `VITE_API_URL` when it is absolute and differs from the page, else omitted.
 5. **Scope.** Production server only. `vite dev` does not load the wrapper headers (HMR needs inline scripts). Static files under `/assets` are served by Nitro before the handler and get no headers: they are not documents.
-6. **`/health`.** Keep the route and its dependency checks. A healthy answer is `{"status":"healthy"}` only. An
+6. **Caching.** An HTML response without a `Cache-Control` header gets `no-store`, so a shared cache never serves one request's nonce to another request. A policy set by the app stays.
+7. **`/health`.** Keep the route and its dependency checks. A healthy answer is `{"status":"healthy"}` only. An
    unhealthy answer is the existing 503 error envelope, without dependency names. The log keeps the cause. `skipPaths: ["/health"]` stays.
 
 ## Alternatives rejected
