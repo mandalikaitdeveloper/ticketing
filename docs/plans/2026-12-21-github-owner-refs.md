@@ -20,7 +20,7 @@ Modules: `-`
 
 | # | Track | Owner | Layer | Files | REQUIRED SKILL | Verification | Depends |
 |---|---|---|---|---|---|---|---|
-| T1 | docs | ARC | docs | `POLICY.md`, `docs/prd/README.md`, the 10 module READMEs above | none (`docs/conventions/writing-standard.md`; docs-only checks of `docs/conventions/testing-policy.md`) | `bun run check:workflow`; `git diff --check origin/dev..HEAD`; `git grep -n mikaeladityan/ticketing -- POLICY.md docs/prd docs/modules` prints nothing | – |
+| T1 | docs | ARC | docs | `POLICY.md`, `docs/prd/README.md`, the 10 module READMEs above | none (`docs/conventions/writing-standard.md`; docs-only checks of `docs/conventions/testing-policy.md`) | `bun run check:workflow`; `git diff --check origin/dev..HEAD`; `git grep -n mikaeladityan/ticketing -- POLICY.md docs/prd docs/modules` prints one match, the move note at `POLICY.md:39` | – |
 | T2 | docs | ARC | hand-off | – | none (hand-off) | DESIGN review (another model family) `APPROVED`; then the Finish of the Execution Context | T1 |
 
 ## Execution Context
