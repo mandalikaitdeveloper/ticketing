@@ -29,8 +29,6 @@ Modules: [ticket](../modules/ticket/README.md)
 
 | # | Track | Owner | Layer | Files | REQUIRED SKILL | Verification | Depends |
 |---|---|---|---|---|---|---|---|
-| execute | T1 | claude:sonnet | 1082a03a → 7af75187 | `cd apps/api && NODE_ENV=test bun test --serial --timeout 60000 src/test/ticket/ticket-assignees.route.test.ts src/test/ticket/ticket.queue.service.test.ts` | 1 → 0 | 7 fail → 37 pass 0 fail; api gate green |
-| execute | T2 | claude:sonnet | 7af75187 → 3b0057a2 | `bun run --cwd apps/web test:ui src/test/ticket/work/work-lists.test.tsx` | 1 → 0 | 5 failed → 6 passed 0 failed; web gate green (838 logic tests) |
 | T1 | be | BE | test | `apps/api/src/test/ticket/ticket-assignees.route.test.ts` | `backend-testing` | `cd apps/api && NODE_ENV=test bun test --serial --timeout 60000 src/test/ticket/ticket-assignees.route.test.ts src/test/ticket/ticket.queue.service.test.ts` (7 fail before, 0 fail after) | – |
 | T2 | fe | FE | test | `apps/web/src/test/ticket/work/work-lists.test.tsx` | `frontend-testing` | `bun run --cwd apps/web test:ui src/test/ticket/work/work-lists.test.tsx` (5 fail before, 0 fail after) | – |
 
@@ -54,10 +52,19 @@ its hand-off.
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| execute | T1 | claude:sonnet | 1082a03a → 7af75187 | `cd apps/api && NODE_ENV=test bun test --serial --timeout 60000 src/test/ticket/ticket-assignees.route.test.ts src/test/ticket/ticket.queue.service.test.ts` | 1 → 0 | 7 fail → 37 pass 0 fail; api gate green |
+| execute | T2 | claude:sonnet | 7af75187 → 3b0057a2 | `bun run --cwd apps/web test:ui src/test/ticket/work/work-lists.test.tsx` | 1 → 0 | 5 failed → 6 passed 0 failed; web gate green (838 logic tests) |
 
 ## Record
 
-Bug only: the `bug-fix` report goes here at the end. Fast: the verify output goes here.
+Bug: SOP Gate on `dev` red since `571264a8` (run 50669873705): `backend-integration` 7 fail in `ticket.queue.service.test.ts`, `frontend-ui` 5 fail in `work-lists.test.tsx`; Promote skipped, so the assignee fix (QA finding #3) did not reach staging.
+Root cause: `ticket-assignees.route.test.ts` created 7 tickets, 5 persons, and 2 departments in `beforeAll` with no cleanup; the serial run counted them in the assigned view. `work-lists.test.tsx` mocked `ticket.service` without `assignees`, which `useTicketStaffOptions` (`apps/web/src/features/ticket/use.ticket.ts:37`) calls for `ticket:assign` without `person:read` — evidence: local repro, the two backend files together 7 fail, the queue file alone 34 pass; vitest `No "assignees" export is defined on the mock`.
+Fix: `afterAll` cleanup in one transaction (`7af75187`); `assignees` in the mock, resolved with `{ items: [] }` (`3b0057a2`).
+Test: the existing failing tests are the reproduction — backend 7 fail → 37 pass 0 fail; frontend 5 failed → 6 passed.
+Verification: `apps/api gate` (conventions 0/0, arch 22 pass, tsc clean); `apps/web gate` (tsc clean, logic 838 pass); full gate follows in `branch-finish` §2.
+Security: none — checked: test-only diff, no production source; `check:security` → `security-quality: PASS (3 changed files, 0 security scope(s))`.
+Review: PENDING (codex:gpt-6-luna medium, CODE r1)
+Related risks: `571264a8` was pushed to `dev` without a PR, and its own SOP Gate run was cancelled, so the break surfaced only on the next merge.
 
 QA report: <`docs/qa/<date>-<topic>.md` + sign-off | n/a — <reason>>
 
