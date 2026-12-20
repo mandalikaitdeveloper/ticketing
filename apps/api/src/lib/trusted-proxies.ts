@@ -101,7 +101,8 @@ export function parseTrustedProxies(raw: string): TrustedProxies {
  * examined (the peer when none). A list of trusted entries only returns the left-most entry.
  */
 export function resolveClientIp(peer: string | undefined, forwardedFor: string | null | undefined, trusted: TrustedProxies): string {
-    const peerIp = peer === undefined ? null : normalizeIp(peer);
+    // The socket may report a zone id on a link-local peer (fe80::1%en0). Only the peer is trusted to carry one; an entry of the header is not.
+    const peerIp = peer === undefined ? null : normalizeIp(peer.split("%")[0]!);
     if (peerIp === null) return UNKNOWN_PEER;
     if (trusted.isEmpty || !trusted.has(peerIp) || !forwardedFor) return peerIp;
 

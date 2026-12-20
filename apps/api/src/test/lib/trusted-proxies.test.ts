@@ -72,6 +72,10 @@ describe("addresses: IPv6 and IPv4-mapped IPv6 (BR5)", () => {
         expect(resolveClientIp("::ffff:203.0.113.7", null, PRESETS)).toBe("203.0.113.7");
         expect(resolveClientIp("2001:DB8::0001", null, PRESETS)).toBe("2001:db8::1");
     });
+    test("a zone id on the peer address is dropped, so a link-local peer keeps its own bucket", () => {
+        expect(resolveClientIp("fe80::1%en0", null, PRESETS)).toBe("fe80::1");
+        expect(resolveClientIp("fe80::1%en0", "198.51.100.9", parseTrustedProxies("linklocal"))).toBe("198.51.100.9");
+    });
     test("normalizeIp rejects text that is not a bare address", () => {
         expect(normalizeIp("1.2.3.4")).toBe("1.2.3.4");
         expect(normalizeIp("::ffff:1.2.3.4")).toBe("1.2.3.4");
