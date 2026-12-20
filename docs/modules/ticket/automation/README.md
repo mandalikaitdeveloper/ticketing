@@ -5,7 +5,7 @@ Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `pac
 Base path: `/api/app/tickets` (web routes `/ticket/...`)
 Plans: [2026-12-16-ticket-waiting-automation](../../../plans/2026-12-16-ticket-waiting-automation.md)
 Decision record: [ADR 0021](../../../architecture/0021-ticket-waiting-automation.md)
-Slice: S10 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-waiting-automation`](https://github.com/mikaeladityan/ticketing/milestone/10))
+Slice: S10 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-waiting-automation`](https://github.com/mandalikaitdeveloper/ticketing/milestone/10))
 
 Rule IDs in this file (BR, AC, AB, A, Q) belong to this feature folder. A rule of another slice is named with its slice: "S5 BR13", "S6 BR14", "S9 BR22". The IT Staff accounts of the FRM test data are S1 and S2. The text says "IT Staff S1" to tell them from the slices.
 

@@ -4,7 +4,7 @@ Status: implemented (contract `dc727c2`, [plan](../../plans/2026-12-16-ticket-re
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Base path: `/api/app/tickets` (web routes `/ticket`)
 Plans: none yet
-Slice: S2 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-request`](https://github.com/mikaeladityan/ticketing/milestone/2), issue #9)
+Slice: S2 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-request`](https://github.com/mandalikaitdeveloper/ticketing/milestone/2), issue #9)
 
 ## Purpose
 
