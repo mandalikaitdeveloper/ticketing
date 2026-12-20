@@ -9,7 +9,7 @@ SOP Gate run 50669873705 on `dev`: 7 `listAssignmentQueue` tests failed with ext
 
 ## Cause
 
-`ticket-assignees.route.test.ts` created departments, persons, tickets, a helper, and SSO sessions in `beforeAll` with no `afterAll`. The serial run resets the database only at its start and end, so a later file counted the rows.
+`ticket-assignees.route.test.ts` created departments, persons, tickets, and a helper in `beforeAll`, and SSO sessions through `request()` in each test, with no `afterAll`. The serial run resets the database only at its start and end, so a later file counted the rows.
 
 ## Rule
 
@@ -21,4 +21,4 @@ None yet. Fold candidate: one line in `backend-testing` next to L207. The CI `ba
 
 ## Evidence
 
-`7af75187`, `0d54d735`; `docs/plans/2026-12-21-ci-red-assignee-tests.md`.
+`7af75187`, `0d54d735`; `docs/plans/2026-12-21-ci-red-assignee-tests.md`. PR #200 fixed the rows first; this branch adds the sessions.
