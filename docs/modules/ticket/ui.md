@@ -14,6 +14,9 @@ Later slices change these screens. Each slice keeps its added and changed rows i
 
 ## Screen flow
 
+> [Planned home navigation](../dashboard/ui.md#screen-flow). Admin IT will land on Dasbor IT. The Requester will still land on Tiket Saya.
+> The flow below describes the current release.
+
 Entry point of the Requester: the menu entry "Tiket Saya", or the home page `/`: after the login the Requester lands on `/ticket` (D2). A person without `ticketing:ticket:read-own` has no entry to the list. A person without `ticketing:ticket:create` has no entry to the create page. A typed URL of these pages gives the standard 403 page.
 
 ```mermaid

@@ -10,6 +10,9 @@ This change adds no screen. It changes what gates a screen: the menu, the home p
 
 ## Screen flow
 
+> [Planned home navigation](../dashboard/ui.md#screen-flow). Dashboard access will take priority over ticket read keys at home. The greeting entry will be removed.
+> The flow below describes the current release.
+
 ```mermaid
 flowchart LR
   login["ERP login, then /"] -->|"no Ticketing key, not is_system"| deny["Akses Ditolak page"]

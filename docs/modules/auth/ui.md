@@ -12,6 +12,9 @@ integration client screens keep their layout; only their permission keys change 
 
 ## Screen flow
 
+> [Planned home navigation](../dashboard/ui.md#screen-flow). The home route will stop showing the greeting after login.
+> The flow below describes the current release.
+
 ```mermaid
 flowchart LR
   any["Any Ticketing route, no session"] -->|"guard"| erp["ERP login / authorize (ERP web)"]

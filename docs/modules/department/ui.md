@@ -10,6 +10,9 @@ Slice S1 has three screens and one dialog. It has no person list screen: see "No
 
 ## Screen flow
 
+> [Planned home navigation](../dashboard/ui.md#screen-flow). The greeting and its Dashboard entry will be removed.
+> The flow below describes the current release.
+
 Entry point for every person: the home page `/` after the ERP login. A person who holds `ticketing:department:read` reaches the department list from the menu. A person without a Ticketing key enters the Akses Ditolak page (BR3).
 
 ```mermaid

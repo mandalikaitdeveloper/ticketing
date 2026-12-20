@@ -10,6 +10,9 @@ Slice S12 has one new screen, "Dasbor IT", and no dialog. It changes no screen o
 
 ## Screen flow
 
+> [Planned home navigation](../../dashboard/ui.md#screen-flow). Dasbor IT will be the first menu entry and home for dashboard readers. This replaces Q8 and AC4 for the planned change.
+> The flow below describes the current release.
+
 The IT Admin enters through the new menu entry "Dasbor IT". The home page of the IT Admin stays the queue (S5 D1, Q8). An `is_system` account uses the same entry, because `dashboard:read` is not an actor key. A person without `dashboard:read` has no entry. A typed URL makes the route guard redirect to `/`, and `/` opens the home page of the keys of the person (for example the IT Staff queue) (History: "Akses Ditolak" before 2026-12-18, E2E report E1).
 
 ```mermaid

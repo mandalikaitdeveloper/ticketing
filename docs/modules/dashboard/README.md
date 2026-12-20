@@ -108,3 +108,17 @@ QA scope includes black-box checks for AC1–AC13 and white-box checks for BR1�
 ## Ready
 
 Ready: 2026-12-20, user. The user approved BR1–BR6, AC1–AC13 and A1. No assumptions remain open.
+
+### SA hand-off to ARC
+
+Kujangga → Mikael, 2026-12-20. No open requirement questions.
+
+- Self-review SA passed. Each rule has an example. The [screen flow and elements](ui.md#elements) cover all 13 acceptance criteria.
+  Boundary cases include mixed keys, missing keys, pending sessions, empty navigation and a denied bookmark.
+  The permission matrix covers seven actions across seven account examples.
+- The approved scope changes frontend navigation only. No backend track or shared contract change is expected.
+  The module index and the [navigation reference](../navigation.md) belong to ARC.
+- The user chose inline execution with Codex GPT-6 for Kujangga (SA and FE). FE starts after the ARC hand-off.
+  Mikael holds ARC. Ragel Listiyono holds QA.
+- The user selected Claude Code Opus with high effort for document and code review, with a five-round limit.
+  Stop before push. Do not create GitHub issues or milestones.
