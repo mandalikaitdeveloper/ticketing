@@ -85,6 +85,8 @@ export const queueHandler = async (c: Context) => {
     return sendSuccess(c, await ticketService.listAssignmentQueue(sessionSub(c), query, sessionActor(c)), 200);
 };
 
+export const assigneesHandler = async (c: Context) => sendSuccess(c, await ticketService.listAssignees(sessionSub(c)), 200);
+
 export const suggestionHandler = async (c: Context) => {
     const { number } = getValidated<ParamTicketDTO>(c, "param");
     const query = getValidated<QueryTicketTargetSuggestionDTO>(c, "query");

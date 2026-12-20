@@ -10,7 +10,7 @@ import replyRoute from "./reply/reply.route.js";
 import summaryRoute from "./summary/summary.route.js";
 import workRoute from "./work/work.route.js";
 import {
-    assignHandler, cancelHandler, categoriesHandler, changePriorityHandler, changesHandler, changeTypeHandler, createHandler, detailHandler,
+    assigneesHandler, assignHandler, cancelHandler, categoriesHandler, changePriorityHandler, changesHandler, changeTypeHandler, createHandler, detailHandler,
     editHandler, listHandler, queueHandler, reassignHandler, rejectHandler, suggestionHandler,
 } from "./ticket.controller.js";
 import {
@@ -43,6 +43,7 @@ ticketRoute.post("/", requirePerm(PERMISSIONS.ticketing.ticketCreate), limitUplo
 
 // Static paths before `/:number`, so a word never reaches the ticket lookup (api.md).
 ticketRoute.get("/assignments", requirePerm(PERMISSIONS.ticketing.ticketReadAll), validate("query", QueryTicketAssignmentSchema), queueHandler);
+ticketRoute.get("/assignees", requirePerm(PERMISSIONS.ticketing.ticketAssign), assigneesHandler);
 ticketRoute.get("/categories", requirePerm(PERMISSIONS.ticketing.categoryRead), categoriesHandler);
 
 // The work endpoints (S6): `/worklist` and the five actions. Mounted before `/:number`, so the word `worklist` never reaches the lookup.

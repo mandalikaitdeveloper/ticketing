@@ -10,11 +10,11 @@ import { GetPagination } from "../../../lib/utils/pagination.js";
 import { businessNow } from "../../../lib/clock.js";
 import { logger } from "../../../lib/logger.js";
 import { proposeTarget, workingDayPredicate, type WorkingDayPredicate } from "../../../lib/working-time.js";
-import type { TicketPriorityDTO, TicketTypeDTO } from "@ticketing/shared/enums";
+import { TICKET_OPEN_STATUSES, type TicketPriorityDTO, type TicketTypeDTO } from "@ticketing/shared/enums";
 import type {
     ParsedTicketAssignDTO, ParsedTicketChangePriorityDTO, ParsedTicketChangeTypeDTO, ParsedTicketReassignDTO, ParsedTicketRejectDTO,
     QueryTicketAssignmentDTO, QueryTicketChangeDTO, QueryTicketDTO, QueryTicketTargetSuggestionDTO, RequestTicketCancelDTO,
-    RequestTicketCreateDTO, RequestTicketEditDTO, ResponseTicketAssignmentListDTO, ResponseTicketCategoryListDTO,
+    RequestTicketCreateDTO, RequestTicketEditDTO, ResponseTicketAssigneeListDTO, ResponseTicketAssignmentListDTO, ResponseTicketCategoryListDTO,
     ResponseTicketChangeListDTO, ResponseTicketTargetSuggestionDTO,
     ResponseTicketCreateDTO, ResponseTicketDTO, ResponseTicketListDTO,
 } from "./ticket.schema.js";
@@ -804,6 +804,48 @@ async function lockTicketForAdmin(tx: Prisma.TransactionClient, number: number):
 }
 
 const stateOf = (ticket: LockedTicket): TicketState => ({ status: ticket.status, assigned: ticket.assignee !== null });
+
+/** The assignment picker needs eligibility and workload without access to the person directory. */
+export async function listAssignees(sub: string): Promise<ResponseTicketAssigneeListDTO> {
+    await requirePerson(sub);
+    const rows = await prisma.person.findMany({
+        where: holdersOf(PERMISSIONS.ticketing.ticketWork),
+        select: {
+            id: true,
+            name: true,
+            position: true,
+            department: { select: { display_name: true, slug: true } },
+            _count: {
+                select: {
+                    assigned_tickets: { where: { status: { in: [...TICKET_OPEN_STATUSES] } } },
+                    helper_tickets: { where: { ticket: { status: { in: [...TICKET_OPEN_STATUSES] } } } },
+                },
+            },
+        },
+        orderBy: [{ name: "asc" }, { id: "asc" }],
+        take: 100,
+    });
+    // Disclose a job title only for namesakes, and a department only if the title is insufficient.
+    const names = new Map<string, number>();
+    const titles = new Map<string, number>();
+    const keyed = rows.map((row) => {
+        const nameKey = row.name.trim().toLowerCase();
+        const position = row.position?.trim();
+        const titleKey = JSON.stringify([nameKey, position?.toLowerCase() || ""]);
+        names.set(nameKey, (names.get(nameKey) ?? 0) + 1);
+        titles.set(titleKey, (titles.get(titleKey) ?? 0) + 1);
+        return { row, nameKey, position, titleKey };
+    });
+    const items = keyed.map(({ row, nameKey, position, titleKey }) => {
+        const item = { id: row.id, name: row.name, open_tickets: row._count.assigned_tickets + row._count.helper_tickets };
+        if (names.get(nameKey) === 1) return item;
+        const department = !position || titles.get(titleKey) !== 1
+            ? row.department?.display_name?.trim() || row.department?.slug : undefined;
+        const hint = [position, department].filter(Boolean).join(" · ");
+        return hint ? { ...item, staff_hint: hint } : item;
+    });
+    return { items };
+}
 
 /** The assignee holds the work key at the last login (BR5, rbac BR10, the predicate of the S1 list). A table read, no import of S1 (A02). */
 async function requireEligibleStaff(tx: Prisma.TransactionClient, id: string) {
