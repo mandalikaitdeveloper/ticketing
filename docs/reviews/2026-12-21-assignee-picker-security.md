@@ -55,4 +55,4 @@ Status: PASS
 
 ## Scan
 
-Pending: the scan runs after this file is committed.
+`bun run check:security -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD` on this branch: `security-quality: PASS (4 changed files, 0 security scope(s))`. The branch changes only tests and docs, so the scan finds no scope; this file is the record for the source of `571264a`.
