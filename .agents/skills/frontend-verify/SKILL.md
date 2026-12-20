@@ -46,6 +46,7 @@ bun run --cwd apps/web test:ui
 
 # 4. Production build — vite build with nitro. Required when routes, vite.config.ts, the root
 #    route, or dependencies changed (AGENTS.md → Definition of done).
+#    After a build or preset change, run the start script once and check that the server answers (L209).
 bun run --cwd apps/web build
 
 # 5. Route tree — the router plugin writes apps/web/src/routeTree.gen.ts. It is tracked.

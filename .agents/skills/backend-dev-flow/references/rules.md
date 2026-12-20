@@ -123,8 +123,8 @@ Read the detail file for the reasons, examples, and the correct pattern.
 | ID | Rule | Enforced by |
 |---|---|---|
 | H01 | MUST define every wire schema in `packages/shared/src/<path>/<feature>.schema.ts` as base pairs (`Request/Response/Query/Param<F>Schema` + DTO); the BE `<feature>.schema.ts` only re-exports; no derived `RequestCreate*`/`RequestUpdate*` exports | conv (R005) + review |
-| H02 | MUST accept JSON bodies only through `validate("json", Schema)` and read them with `getValidated`; never `c.req.json()`; strict types, no `z.coerce.*` | conv (R009) + sec (BSEC002) |
-| H03 | MUST take path and query input only through `validate("param"\|"query", Schema)` with `zQueryNumber`/`zQueryBool`; never read `c.req.param()`/`c.req.query()` raw | review |
+| H02 | MUST accept JSON bodies only through `validate("json", Schema)` and read them with `getValidated`; never `c.req.json()`; strict types, no `z.coerce.*`; each free-text field has one check from `text.ts`: `noControlCharacters` (input) or `noControlCharactersMultiline` (textarea), because Postgres refuses U+0000 (L201, L202) | conv (R009) + sec (BSEC002) |
+| H03 | MUST take path and query input only through `validate("param"\|"query", Schema)` with `zQueryNumber`/`zQueryBool`; never read `c.req.param()`/`c.req.query()` raw; an id for a Postgres `integer` column passes `assertFitsPgInt`, so an id above the range answers 404, never 500 (L205) | review |
 | H04 | MUST return DTOs mapped from rows (`mapResponse`), never a raw Prisma row; no credential or token field in a response schema | sec (BSEC004) + review |
 | H05 | MUST return through `sendSuccess(c, data, status)` or `csvResponse`; status codes: 200 read/update, 201 create, 202 job enqueued, 4xx from `AppError` | conv (R004) + test |
 | H06 | MUST NOT make a breaking contract change without telling the user and updating `apps/web` in the same change. Never add a key to a `.strict()` response schema a deployed client parses; add the data in a new field elsewhere (L034) | verify (`web` typecheck) |
