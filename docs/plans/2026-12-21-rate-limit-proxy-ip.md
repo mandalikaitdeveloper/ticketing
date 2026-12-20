@@ -208,3 +208,5 @@ Session 2026-12-21 (user answers, relayed by the coordinator):
 
 Ready: 2026-12-21, user (relayed by the coordinator)
 | review DESIGN+PLAN r1 | – | codex:gpt-6-luna (medium) | `a115da43` | `codex exec -s read-only` | 0 | REVISE, F1–F3 accepted: `docs/reviews/2026-12-21-rate-limit-proxy-ip-design-r1.md` |
+| review DESIGN+PLAN r2 | – | codex:gpt-6-luna (medium) | `94ad27e9` | `codex exec -s read-only` (delta) | 0 | APPROVED: `docs/reviews/2026-12-21-rate-limit-proxy-ip-design-r2.md` |
+| self-review ARC | – | claude:sonnet | – → `94ad27e9` | plan checklist: every task has skill and Verification; no file owned by two tasks; no contract lock needed (no schema, shared, web) | 0 | T6–T9 own disjoint files; `app.ts` untouched |
