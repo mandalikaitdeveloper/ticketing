@@ -1,6 +1,6 @@
 # 0026 Trusted proxies and the client address
 
-Status: Proposed (2026-12-21, plan `docs/plans/2026-12-21-rate-limit-proxy-ip.md`; the start bundle accepts it). Module docs: `docs/modules/auth/README.md` → BR14, BR15. Amends the comment of `rate.limit.ts` "Trusted peer address".
+Status: Accepted (2026-12-21, start bundle of `docs/plans/2026-12-21-rate-limit-proxy-ip.md`). Module docs: `docs/modules/auth/README.md` → BR14, BR15. Amends the comment of `rate.limit.ts` "Trusted peer address".
 
 ## Context
 

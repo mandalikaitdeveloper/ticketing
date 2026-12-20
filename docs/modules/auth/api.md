@@ -62,9 +62,9 @@ PASETO v3.local (`apps/api/src/lib/paseto.ts`).
 | refresh | 401 `UNAUTHORIZED` | session ended, past `expires_at`, or token reuse (the whole session ends) | implemented |
 | any `/api/app/*` route | 401 `UNAUTHORIZED` ("Session ended") | the access token is valid, but its session ended, expired, or does not belong to `sub` (`authenticate`, cached 30 s, README → SOP decisions S25) | implemented |
 
-## Client address and rate limit (planned)
+## Client address and rate limit
 
-Plan: `docs/plans/2026-12-21-rate-limit-proxy-ip.md`. ADR: [0026](../../architecture/0026-trusted-proxies-client-address.md). No endpoint, request, or response changes.
+Status: implemented. Plan: `docs/plans/2026-12-21-rate-limit-proxy-ip.md`. ADR: [0026](../../architecture/0026-trusted-proxies-client-address.md). No endpoint, request, or response changes.
 
 | Env var | Default | Effect |
 |---|---|---|
