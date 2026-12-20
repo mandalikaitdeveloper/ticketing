@@ -5,7 +5,6 @@ import { logger as honoLogger } from "hono/logger";
 import { compress } from "hono/compress";
 import { timeout } from "hono/timeout";
 import { HTTPException } from "hono/http-exception";
-import { getConnInfo } from "hono/bun";
 
 import { errorHandler } from "./middleware/error.handler.js";
 import { requestId } from "./middleware/request.js";
@@ -89,39 +88,31 @@ app.use(
     }),
 );
 
+// Public liveness answer: the body carries no internals (no IP, uptime, or per-dependency flag).
+// The cause of a failure stays in the log; the client gets only the status code (ADR 0027).
 app.get("/health", async (c) => {
-    const checks = {
-        database: false,
-        redis: false,
-        timestamp: new Date().toISOString(),
-        requestId: c.get("requestId"),
-    };
+    let database = false;
+    let redis = false;
 
     try {
         await prisma.$queryRaw`SELECT 1`;
-        checks.database = true;
+        database = true;
     } catch (error) {
         logger.error("Database health check failed", { error });
     }
 
     try {
         await redisClient.ping();
-        checks.redis = true;
+        redis = true;
     } catch (error) {
         logger.error("Redis health check failed", { error });
     }
 
-    if (!checks.database || !checks.redis) {
+    if (!database || !redis) {
         throw new HTTPException(503, { message: "Service Unhealthy" });
     }
 
-    const info = getConnInfo(c);
-    return c.json({
-        status: "healthy",
-        ...checks,
-        uptime: process.uptime(),
-        ip: info.remote.address,
-    });
+    return c.json({ status: "healthy" });
 });
 
 // Auth & infra: /api/auth (di luar /api/app, infra). Semua modul application digrup
