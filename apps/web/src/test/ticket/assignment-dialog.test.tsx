@@ -413,30 +413,29 @@ describe("assignment form: planned start and finish", () => {
         expect(time(/Jam Selesai/)).toHaveProperty("value", "");
     });
 
-    it("F5 r2: an edit restores the stored finish when an automatic finish is dropped, and a priority-only change saves without target_at", async () => {
+    // Target-start QA Q3 (CODE fe r3 F1): each case starts from an active proposal that differs from the stored finish (16:00),
+    // so a branch that stops restoring the stored finish fails its own case.
+    it.each([
+        ["a failed proposal", () => Promise.reject(new ApiClientError(500, "Boom")), "Usulan tidak dapat dimuat. Isi target sendiri."],
+        ["an empty proposal", () => Promise.resolve(answer(null, start28)), "Tidak ada usulan target. Isi target sendiri."],
+    ])("F5 r2: an edit restores the stored finish after %s, and a priority-only change saves without target_at", async (_label, next, hint) => {
         vi.mocked(service.targetSuggestion)
             .mockResolvedValueOnce({ ...answer(new Date("2026-12-29T03:00:00Z"), start28), priority: "low" })
-            .mockRejectedValueOnce(new ApiClientError(500, "Boom"))
-            .mockResolvedValueOnce(answer(null, start28))
-            .mockResolvedValueOnce(answer(null, start28));
+            .mockImplementationOnce(next);
         vi.mocked(service.changePriority).mockResolvedValueOnce(editTicket({ version: 6 }));
         const onClose = setupEdit("change_priority", editTicket());
         fireEvent.click(screen.getByRole("radio", { name: "Rendah" }));
         fireEvent.click(await screen.findByRole("button", { name: "Gunakan usulan" }));
         expect(time(/Jam Selesai/)).toHaveProperty("value", "10:00");
         fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
-        expect((await screen.findByRole("alert")).textContent).toBe("Usulan tidak dapat dimuat. Isi target sendiri.");
+        expect(await screen.findByText(hint)).toBeTruthy();
         expect(time(/Jam Selesai/)).toHaveProperty("value", "16:00");
-        fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
-        expect(await screen.findByText("Tidak ada usulan target. Isi target sendiri.")).toBeTruthy();
-        expect(time(/Jam Selesai/)).toHaveProperty("value", "16:00");
-        fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
         await waitFor(() => expect(screen.queryByText("Memuat usulan target...")).toBeNull());
         await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Simpan" })); });
         await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
         const [, body] = vi.mocked(service.changePriority).mock.calls[0];
         expect(body).not.toHaveProperty("target_at");
-        expect(body).toHaveProperty("priority");
+        expect(body).toHaveProperty("priority", "medium");
     });
 
     it("F3 r1: an edit with a stored finish shows the empty-proposal message and keeps the manual finish", async () => {

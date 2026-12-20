@@ -52,7 +52,7 @@ built. After that hand-off, backend and frontend can run in parallel.
 - [API conventions](./CONVENTIONS.md)
 - [Error handling](./ERROR_HANDLING.md)
 - [Database map](./DATABASE.md)
-- Public health route: `GET /health` answers `{"status":"healthy"}` (200) or the standard error body (503). It shows no IP, uptime, or dependency flag ([ADR 0026](../../../docs/architecture/0026-web-security-headers-and-public-health.md); [deploy](../../../docs/deploy.md))
+- Public health route: `GET /health` answers `{"status":"healthy"}` (200) or the standard error body (503). It shows no IP, uptime, or dependency flag ([ADR 0027](../../../docs/architecture/0027-web-security-headers-and-public-health.md); [deploy](../../../docs/deploy.md))
 - [Auth module (SSO session)](../../../docs/modules/auth/README.md)
 - [Module-documentation skill](../../../.agents/skills/module-documentation/SKILL.md)
 

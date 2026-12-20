@@ -11,14 +11,16 @@ import { loginHandler, callbackHandler, backchannelLogoutHandler, errorRedirect 
 const ssoRoute = new Hono();
 
 // S01: protocol endpoints. The `state` and the login cookie are the authority; there is no actor yet.
-// S15: one bucket per IP.
-const ipLimit = (namespace: string) =>
-    rateLimiter({ namespace, maxRequests: 30, interval: 60, temporaryBlockDuration: 300, enableBlocking: env.isProduction, identify: clientIp });
+// S15: one bucket per client address (ADR 0026). Login and callback read their limit from env (auth BR15);
+// the back-channel logout is server-to-server and keeps 30 per 60 s with a 300 s block.
+const ipLimit = (namespace: string, limit = { max: 30, windowSec: 60, blockSec: 300 }) =>
+    rateLimiter({ namespace, maxRequests: limit.max, interval: limit.windowSec, temporaryBlockDuration: limit.blockSec, enableBlocking: env.isProduction, identify: clientIp });
+const navigationLimits = () => ({ max: env.SSO_RATE_LIMIT_MAX, windowSec: env.SSO_RATE_LIMIT_WINDOW_SEC, blockSec: env.SSO_RATE_LIMIT_BLOCK_SEC });
 
 // C8: login and callback are browser navigations. A 429 redirects to the web error page, never a JSON envelope.
 // The limiter sets `Retry-After` before it throws; the redirect keeps that header.
 const navigationLimit = (namespace: string): MiddlewareHandler => {
-    const limit = ipLimit(namespace);
+    const limit = ipLimit(namespace, navigationLimits());
     return async (c, next) => {
         // The `try` covers the limiter only: a 429 from a later handler keeps its normal answer.
         try {

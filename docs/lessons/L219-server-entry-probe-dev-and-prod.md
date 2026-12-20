@@ -1,11 +1,11 @@
-# L217 — Probe vite dev and the production server after a server entry change
+# L219 — Probe vite dev and the production server after a server entry change
 
 Date: 2026-12-20 · Area: frontend · Source: browser · Status: active
 Keywords: server entry, vite dev, nitro, csp, request wrapper, start
 
 ## Symptom
 
-ADR 0026 said `vite dev` does not load `src/server.ts`. A `curl` on the dev server then answered 500 with `Cannot read properties of undefined (reading 'window')` from `new Request(request, ...)` in the wrapper.
+ADR 0027 said `vite dev` does not load `src/server.ts`. A `curl` on the dev server then answered 500 with `Cannot read properties of undefined (reading 'window')` from `new Request(request, ...)` in the wrapper.
 
 ## Cause
 

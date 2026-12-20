@@ -1,5 +1,4 @@
 import type { Context, MiddlewareHandler } from "hono";
-import { getConnInfo } from "hono/bun";
 import { getCookie } from "hono/cookie";
 import { bodyLimit } from "hono/body-limit";
 import { decryptAccess, decryptRefresh, type RefreshClaims } from "../lib/paseto.js";
@@ -7,6 +6,7 @@ import { getActiveRefreshRateLimitSession } from "../modules/auth/auth.service.j
 import { redisClient } from "../config/redis.js";
 import { env } from "../config/env.js";
 import { logger } from "../lib/logger.js";
+import { clientIp } from "../lib/client-ip.js";
 import { AppError, PayloadTooLargeError } from "../lib/errors.js";
 
 const MAX_SESSION_BODY_BYTES = 16 * 1024;
@@ -32,14 +32,8 @@ export const rateLimitRequestKey = (namespace: string, identity: string): string
 export const rateLimitBlockKey = (namespace: string, identity: string): string =>
     `ratelimit:block:${namespace}:${identity}`;
 
-/** Trusted peer address; x-forwarded-for can be spoofed. */
-export function clientIp(c: Context): string {
-    try {
-        const connInfo = getConnInfo(c);
-        if (connInfo?.remote?.address) return connInfo.remote.address;
-    } catch {}
-    return "127.0.0.1";
-}
+// The client address (ADR 0026): the peer, or the proxy's client for a peer in TRUSTED_PROXIES. Re-exported for the route files.
+export { clientIp };
 
 async function rateLimitIdentity(c: Context, ip: string): Promise<string> {
     // Refresh/logout use their own credential, including when an access token has expired.
@@ -121,7 +115,7 @@ export function rateLimiter(opts: RateLimiterOptions): MiddlewareHandler {
         // Hanya kredensial yang sudah diverifikasi pemanggil; skipPaths tetap setelah block check.
         if (skip && (await skip(c))) return next();
 
-        // Use getConnInfo for trusted IP — x-forwarded-for can be spoofed
+        // The peer address, or the client address of a trusted proxy (ADR 0026); an untrusted header is never read
         const ip = clientIp(c);
 
         const identity = identify ? identify(c) : await rateLimitIdentity(c, ip);

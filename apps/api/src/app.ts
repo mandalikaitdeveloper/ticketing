@@ -89,7 +89,7 @@ app.use(
 );
 
 // Public liveness answer: the body carries no internals (no IP, uptime, or per-dependency flag).
-// The cause of a failure stays in the log; the client gets only the status code (ADR 0026).
+// The cause of a failure stays in the log; the client gets only the status code (ADR 0027).
 app.get("/health", async (c) => {
     let database = false;
     let redis = false;

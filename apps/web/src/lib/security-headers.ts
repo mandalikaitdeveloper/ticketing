@@ -1,5 +1,5 @@
 /**
- * Security headers of the web server (ADR 0026).
+ * Security headers of the web server (ADR 0027).
  *
  * The Nitro server sends HTML that holds inline scripts, so the CSP needs a nonce that changes on every
  * response. `src/server.ts` wraps the Start handler with `withSecurityHeaders`; `getRouter()` reads the same

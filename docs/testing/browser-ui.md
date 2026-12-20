@@ -26,7 +26,7 @@ design system formal ditunda sampai keputusan visual disetujui.
 | Responsive | Tidak ada clipped action, dialog keluar viewport, touch target memadai |
 | Accessibility | Semantic role/name, focus trap dialog, escape, contrast, screen-reader text |
 | Print | Hanya bila scope mencetak: preview A4, header berulang, grayscale terbaca |
-| CSP | Hanya bila scope mengubah header web (ADR 0026): build produksi (`bun run --cwd apps/web build`, lalu `bun .output/server/index.mjs`), buka halaman di browser. Halaman ter-render dan hidrasi jalan. Sebuah inline script yang disisipkan tangan harus diblok (`securitypolicyviolation`). Konsol Orca tidak selalu menampilkan pelanggaran CSP, jadi jangan jadikan konsol kosong satu-satunya bukti |
+| CSP | Hanya bila scope mengubah header web (ADR 0027): build produksi (`bun run --cwd apps/web build`, lalu `bun .output/server/index.mjs`), buka halaman di browser. Halaman ter-render dan hidrasi jalan. Sebuah inline script yang disisipkan tangan harus diblok (`securitypolicyviolation`). Konsol Orca tidak selalu menampilkan pelanggaran CSP, jadi jangan jadikan konsol kosong satu-satunya bukti |
 
 Periksa hanya state yang relevan dengan perubahan, tetapi selalu sertakan state
 error/loading/empty untuk data-fetching UI.

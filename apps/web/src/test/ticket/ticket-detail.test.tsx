@@ -249,6 +249,16 @@ describe("ticket detail", () => {
             expect(await screen.findByText(/10\.00\.10 → .*10\.00\.40/)).toBeTruthy();
         });
 
+        it("shows the milliseconds when the two starts differ inside one second (target-start QA Q2)", async () => {
+            vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: [] }));
+            vi.mocked(service.changes).mockResolvedValueOnce(row(
+                { priority: "low", planned_start_at: "2026-12-16T03:00:00.100Z" },
+                { priority: "high", planned_start_at: "2026-12-16T03:00:00.900Z" },
+            ));
+            setup();
+            expect(await screen.findByText(/10\.00\.00,100 → .*10\.00\.00,900/)).toBeTruthy();
+        });
+
         it("hides a target line whose two values are the same instant", async () => {
             vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: [] }));
             vi.mocked(service.changes).mockResolvedValueOnce(row(

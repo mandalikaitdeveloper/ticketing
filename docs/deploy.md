@@ -59,7 +59,7 @@ Check the result with `pm2 status` and with a request to the web port.
 
 `GET /health` on the API is public. A healthy server answers 200 with the body `{"status":"healthy"}` and nothing else. A failed database or Redis check gives 503 with the standard error body. Read the status code. The body has no IP, uptime, or dependency flag. The cause is in the API log.
 
-The web server sets its own security headers on every page (ADR 0026): `Content-Security-Policy` with a nonce, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Strict-Transport-Security`, `Permissions-Policy`, and `Cross-Origin-Opener-Policy`. After a deploy, check them:
+The web server sets its own security headers on every page (ADR 0027): `Content-Security-Policy` with a nonce, `X-Frame-Options`, `X-Content-Type-Options`, `Referrer-Policy`, `Strict-Transport-Security`, `Permissions-Policy`, and `Cross-Origin-Opener-Policy`. After a deploy, check them:
 
 ```bash
 curl -sI https://<web host>/auth/signed-out | grep -iE 'content-security-policy|x-frame-options|x-content-type-options|strict-transport-security'
@@ -84,6 +84,22 @@ Warning: a rollback does not undo a database migration. Write each migration so 
 3. Run `./deploy.sh` on the production server.
 
 To fix the test server, fix `dev`. The `staging` job then adds a new commit. Do not rewrite `staging` or `main`.
+
+## Reverse proxy and the client address
+
+Caddy sits in front of the API. Without a setting, the API sees the address of Caddy for every request. All users then share one rate-limit bucket, and one burst of logins locks everybody out (QA finding #1). Fix it once per server:
+
+1. Add one line to `apps/api/.env`: `TRUSTED_PROXIES=loopback,uniquelocal`.
+2. Restart the API and the worker: `pm2 restart ticketing-api-<env> ticketing-worker-<env> --update-env`.
+3. Leave the Caddyfile as it is. Caddy discards the `X-Forwarded-For` of the client and writes the client address itself. Do not set `trusted_proxies` in Caddy unless a CDN or another proxy sits in front of it.
+
+What the line does: the API reads `X-Forwarded-For` only when the connection comes from an address in the list. `loopback` is 127.0.0.0/8 and ::1. `uniquelocal` is 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, and fc00::/7. That covers the Docker bridge address of Caddy, which changes when the container is recreated. `linklocal` (169.254.0.0/16, fe80::/10) is also a preset. A CIDR range such as `172.18.0.0/16` works too. The default is empty: the API then trusts no header. A wrong entry or a `/0` range stops the API and the worker at start, and the message names the entry.
+
+Warning: any private address in the list can set the client address. Make the API port reachable from Caddy only. Keep `HOSTNAME=127.0.0.1`, or close the port with a firewall. A proxy in the list must overwrite the `X-Forwarded-For` of the client. Do not list a proxy that passes the client header on.
+
+Check the result: after a login, `redis-cli -n <REDIS_DB> --scan --pattern 'ratelimit:req:sso-login:*'` shows the address of the user, not the address of Caddy. (`GET /health` still prints the address of the peer until it uses the same function.)
+
+The IP limit of login and callback has three variables in `apps/api/.env`, all optional: `SSO_RATE_LIMIT_MAX` (default 120), `SSO_RATE_LIMIT_WINDOW_SEC` (60), and `SSO_RATE_LIMIT_BLOCK_SEC` (60). Users behind one office NAT share one bucket, so raise `SSO_RATE_LIMIT_MAX` when many users of one office log in at the same time. The block applies in production only.
 
 ## Processes
 

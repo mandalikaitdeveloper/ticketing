@@ -1,7 +1,7 @@
 # QA: web security headers and public /health
 
 Date: 2026-12-21 · Branch: `bugfix/web-security-headers` · Plan: [2026-12-21-web-security-headers](../plans/2026-12-21-web-security-headers.md)
-Modules: none (platform change, [ADR 0026](../architecture/0026-web-security-headers-and-public-health.md))
+Modules: none (platform change, [ADR 0027](../architecture/0027-web-security-headers-and-public-health.md))
 Code head: `dfdf8001`. Later commits change only `docs/` · Team mode: team, one holder · QA holder: mikaeladityan (agent claude:sonnet)
 Result: PASS · Sign-off: see the end
 
@@ -24,7 +24,7 @@ Result: PASS · Sign-off: see the end
 | BB7 | AC6 | main | `curl -s http://127.0.0.1:4000/health` with Postgres and Redis up | 200, body `{"status":"healthy"}` | `{"status":"healthy"}` | PASS | `health.route.test.ts` "answers 200 with only the status"; live `curl` |
 | BB8 | AC7 | negative | Database query fails (`pg` driver stub) | 503, no `database`, `redis`, `ip`, `uptime`, `timestamp`, no error text | 503; none present | PASS | `health.route.test.ts` "database query fails" |
 | BB9 | AC8 | negative | Redis ping fails | 503, same rule | 503; none present | PASS | `health.route.test.ts` "Redis ping fails" |
-| BB10 | AC9 | main | `curl -si http://localhost:4093/auth/signed-out` on `vite dev` | 200, no CSP | 200, 0 CSP headers (first run found a 500, fixed, L217) | PASS | dev probe; `docs/lessons/L217-server-entry-probe-dev-and-prod.md` |
+| BB10 | AC9 | main | `curl -si http://localhost:4093/auth/signed-out` on `vite dev` | 200, no CSP | 200, 0 CSP headers (first run found a 500, fixed, L219) | PASS | dev probe; `docs/lessons/L219-server-entry-probe-dev-and-prod.md` |
 | BB11 | AA1 | abuse | Check frame headers | `frame-ancestors 'none'` and `X-Frame-Options: DENY` | Both present | PASS | BB1 output |
 | BB12 | AA2 | abuse | Read `/health` for IP, uptime, dependency state | None on 200 or 503 | None | PASS | BB7–BB9 |
 | BB13 | AA3 | abuse | Inject an inline script by hand in the browser | Blocked and reported | `script-src-elem` violation for `inline` | PASS | browser-check record, control test |
@@ -55,7 +55,7 @@ DESIGN+PLAN review: `docs/reviews/2026-12-21-web-security-headers-design-plan.md
 
 | ID | Severity | Found in | Description | Owner position | Status |
 |---|---|---|---|---|---|
-| Q1 | medium | BB10 | `vite dev` answered 500: the wrapper copied the request with `new Request()`. The ADR claimed dev was unaffected | FE | fixed in `dfdf8001`, lesson L217 |
+| Q1 | medium | BB10 | `vite dev` answered 500: the wrapper copied the request with `new Request()`. The ADR claimed dev was unaffected | FE | fixed in `dfdf8001`, lesson L219 |
 | Q2 | low | BB13 | Orca `console` does not list CSP violations, even a deliberate one | QA | accepted; the browser check uses hydration and the violation event instead |
 | Q3 | low | scope | The signed-in app shell is not opened under the CSP (no ERP locally) | QA | open risk; check on staging with the console open |
 

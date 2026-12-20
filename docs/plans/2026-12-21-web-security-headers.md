@@ -1,12 +1,12 @@
 # Plan: Web security headers and public /health
 
 Date: 2026-12-21 · Branch: `bugfix/web-security-headers` (flow §2.0) · Tier: Standard (escalated from Bug: security trigger, backend and frontend tracks)
-Modules: none (platform change). Design: [ADR 0026](../architecture/0026-web-security-headers-and-public-health.md).
+Modules: none (platform change). Design: [ADR 0027](../architecture/0027-web-security-headers-and-public-health.md).
 
 ## Change brief
 
-- Add the missing security headers to the SSR HTML of `apps/web`, with an enforced nonce-based CSP, through a Start server entry (`apps/web/src/server.ts`) and `getRouter()` `ssr.nonce` (ADR 0026 decisions 1–5).
-- Make `GET /health` public-safe: body `{"status":"healthy"}` only, 503 error envelope on failure, no internals (ADR 0026 decision 6).
+- Add the missing security headers to the SSR HTML of `apps/web`, with an enforced nonce-based CSP, through a Start server entry (`apps/web/src/server.ts`) and `getRouter()` `ssr.nonce` (ADR 0027 decisions 1–5).
+- Make `GET /health` public-safe: body `{"status":"healthy"}` only, 503 error envelope on failure, no internals (ADR 0027 decision 6).
 - Why: QA finding #2 on staging `ticket.mandalika.web.id`.
 - Findings and BR/AC rows: `## Discovery` below. Non-goals: rate-limit and proxy-IP work (finding #1, other branch), Caddy config, a CSP report collector.
 - Contract lock: none. No Prisma change, no `@ticketing/shared` change (`/health` is outside the wire contract). Inspected: `apps/api/src/app.ts:92-123`.
@@ -34,7 +34,7 @@ The full gate (`backend-verify`, `frontend-verify`) runs once on the final commi
 | T1 | docs | SA | discovery | `docs/plans/2026-12-21-web-security-headers.md` (`## Discovery`) | `feature-discovery` | – | Done: commit `e63dc0df`; Ready 2026-12-21 | – |
 | T2 | docs | SA | self-review | – | `feature-discovery` | – | Ledger row `self-review SA`: every BR has an AC; AC2, AC7, AC8 are negative cases; no open question | T1 |
 | T3 | docs | SA | hand-off | – | none (hand-off) | – | Next ARC (mikaeladityan); SA stops | T2 |
-| T4 | docs | ARC | design | `docs/architecture/0026-web-security-headers-and-public-health.md`, `docs/architecture/README.md` | `feature-design` | – | Done: commit `f8a56534`; links resolve | T3 |
+| T4 | docs | ARC | design | `docs/architecture/0027-web-security-headers-and-public-health.md`, `docs/architecture/README.md` | `feature-design` | – | Done: commit `f8a56534`; links resolve | T3 |
 | T5 | docs | ARC | self-review | – | `feature-plan` | – | Ledger row `self-review ARC`: plan checklist; every AC maps to a `Verification` | T4 |
 | T6 | docs | ARC | hand-off | – | none (hand-off) | – | No contract lock; approved plan commit is the hand-off SHA; next BE and FE (mikaeladityan) | T5 |
 | T7 | be | BE | endpoint | `apps/api/src/app.ts` (`/health` handler only), `apps/api/src/test/app/health.route.test.ts` | `backend-endpoint`, `backend-testing` | E04, S24, T02, T03 | Test fails first (AC6, AC7, AC8, plus a Redis-ok/DB-fail case that injects the failure at the driver with `spyOn(PgClient.prototype, "query").mockRejectedValueOnce`, see N3): `cd apps/api && NODE_ENV=test bun test --serial --timeout 60000 src/test/app/health.route.test.ts src/test/ticket/dashboard/dashboard.route.test.ts`; `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/api gate` | T6 |
@@ -44,7 +44,7 @@ The full gate (`backend-verify`, `frontend-verify`) runs once on the final commi
 | T11 | fe | FE | verify | `docs/reviews/2026-12-21-web-security-headers-browser-check.md`, screenshots under `docs/reviews/assets/2026-12-21-web-security-headers/` | `frontend-testing`, `orca-cli` | – | `bun run --cwd apps/web build`, run `bun apps/web/.output/server/index.mjs`, `curl -sI` shows AC1/AC5; Orca browser opens `/auth/signed-out`, `/auth/sso-error?reason=provider_error` (route `apps/web/src/app/(auth)/auth/sso-error.tsx`), and `/`: console 0 CSP violations and page rendered (AC3, AC4, AC9 for dev). Screenshots and console log kept. A total failure stops and asks | T10 |
 | T12 | fe | FE | self-review | – | `frontend-security-review` | – | `bun run --cwd apps/web test:ui` and `gate` green; evidence file `docs/reviews/2026-12-21-web-security-headers-fe-security.md`; ledger row `self-review FE` | T11 |
 | T13 | fe | FE | hand-off | – | none (hand-off) | – | Same branch; next ARC for records. FE stops | T12 |
-| T14 | docs | ARC | docs | `docs/deploy.md`, `apps/api/docs/README.md`, `docs/testing/browser-ui.md`, `docs/architecture/0026-web-security-headers-and-public-health.md` (Status Accepted), `docs/architecture/README.md` | `module-documentation` | – | Links resolve; `docs/deploy.md` states the `/health` body `{"status":"healthy"}` and the Caddy note; `bun run check:parity` not needed (no module); `bun scripts/check-workflow.ts` if available | T13 |
+| T14 | docs | ARC | docs | `docs/deploy.md`, `apps/api/docs/README.md`, `docs/testing/browser-ui.md`, `docs/architecture/0027-web-security-headers-and-public-health.md` (Status Accepted), `docs/architecture/README.md` | `module-documentation` | – | Links resolve; `docs/deploy.md` states the `/health` body `{"status":"healthy"}` and the Caddy note; `bun run check:parity` not needed (no module); `bun scripts/check-workflow.ts` if available | T13 |
 | T15 | docs | ARC | hand-off | – | none (hand-off) | – | Records commit; next QA (mikaeladityan) | T14 |
 | T16 | qa | QA | black box | `docs/qa/2026-12-21-web-security-headers.md` → Black box | `frontend-testing`, `backend-testing` | – | One BB case per AC1–AC9 with the command and the observed output; AA1–AA3 as negative cases | T15 |
 | T17 | qa | QA | white box | `docs/qa/2026-12-21-web-security-headers.md` → White box, Security review | `backend-security-review`, `frontend-security-review` | – | One WB row per BR1–BR6 with `path:line` | T16 |
@@ -52,7 +52,7 @@ The full gate (`backend-verify`, `frontend-verify`) runs once on the final commi
 | T19 | qa | QA | hand-off | `docs/qa/2026-12-21-web-security-headers.md` → Sign-off | none (hand-off) | – | QA sign-off, then `branch-finish` and the end stop | T18 |
 
 Notes:
-- N1 (T10): the server entry wraps Start's `createStartHandler(defaultStreamHandler)` and clones the request with `x-csp-nonce`. The wrapper always overwrites a client value. `getRouter()` reads the header only on the server, through `createIsomorphicFn`. If the probe shows that `getRequest()` does not see the cloned header, fall back to `context.nonce` through a Start request middleware, and update ADR 0026 in the same commit.
+- N1 (T10): the server entry wraps Start's `createStartHandler(defaultStreamHandler)` and clones the request with `x-csp-nonce`. The wrapper always overwrites a client value. `getRouter()` reads the header only on the server, through `createIsomorphicFn`. If the probe shows that `getRequest()` does not see the cloned header, fall back to `context.nonce` through a Start request middleware, and update ADR 0027 in the same commit.
 - N2 (T11): a check fails when the console shows a CSP violation, the page is blank, or hydration does not finish (no interactive element). `style-src 'unsafe-inline'` is already allowed; a `script-src` violation is never fixed with `'unsafe-inline'`.
 - N3 (T7): the health failure body stays the standard error envelope from `errorHandler`; the test asserts the absence of `database`, `redis`, `ip`, `uptime`. Failures are injected at the external IO boundary, never on the Prisma client: DB failure with `spyOn(PgClient.prototype, "query").mockRejectedValueOnce(new Error("db down"))` (the `pg` driver is the boundary; precedent `apps/api/src/test/ticket/summary/summary.fixture.ts:88-104`), Redis failure with `spyOn(redisClient, "ping").mockRejectedValueOnce(...)` (precedent `apps/api/src/test/integration/integration-auth.test.ts:108`). Each spy is restored in `finally` or `afterEach`. The injected rejection returns at once, so no test waits on a real timeout. T04 holds: Prisma is not mocked.
 - N4: a single holder runs all positions inline on one branch, so BE and FE work have no track branch and no peer PR review (`docs/team.md`, solo-by-one-holder). The CODE review by `codex:gpt-6-luna` covers the whole branch.

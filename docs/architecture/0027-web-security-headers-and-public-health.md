@@ -1,4 +1,4 @@
-# 0026 Web security headers and public health answer
+# 0027 Web security headers and public health answer
 
 Status: Accepted (2026-12-21, branch `bugfix/web-security-headers`, plan `docs/plans/2026-12-21-web-security-headers.md`, approved in the start bundle by the user through the coordinator). Closes QA finding #2.
 
