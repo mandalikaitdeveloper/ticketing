@@ -21,4 +21,4 @@ Status: PASS
 
 ## Scan
 
-Pending: the scan runs after this file is committed.
+`bun run check:security -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD`: `security-quality: PASS (11 changed files, 1 security scope(s))`.
