@@ -29,6 +29,8 @@ Modules: [ticket](../modules/ticket/README.md)
 
 | # | Track | Owner | Layer | Files | REQUIRED SKILL | Verification | Depends |
 |---|---|---|---|---|---|---|---|
+| execute | T1 | claude:sonnet | 1082a03a → 7af75187 | `cd apps/api && NODE_ENV=test bun test --serial --timeout 60000 src/test/ticket/ticket-assignees.route.test.ts src/test/ticket/ticket.queue.service.test.ts` | 1 → 0 | 7 fail → 37 pass 0 fail; api gate green |
+| execute | T2 | claude:sonnet | 7af75187 → 3b0057a2 | `bun run --cwd apps/web test:ui src/test/ticket/work/work-lists.test.tsx` | 1 → 0 | 5 failed → 6 passed 0 failed; web gate green (838 logic tests) |
 | T1 | be | BE | test | `apps/api/src/test/ticket/ticket-assignees.route.test.ts` | `backend-testing` | `cd apps/api && NODE_ENV=test bun test --serial --timeout 60000 src/test/ticket/ticket-assignees.route.test.ts src/test/ticket/ticket.queue.service.test.ts` (7 fail before, 0 fail after) | – |
 | T2 | fe | FE | test | `apps/web/src/test/ticket/work/work-lists.test.tsx` | `frontend-testing` | `bun run --cwd apps/web test:ui src/test/ticket/work/work-lists.test.tsx` (5 fail before, 0 fail after) | – |
 
