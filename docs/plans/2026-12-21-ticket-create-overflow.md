@@ -1,0 +1,46 @@
+# Plan: Buat Tiket page scrolls the whole shell
+
+Date: 2026-12-21 · Branch: `bugfix/ticket-create-overflow` (flow §2.0) · Tier: Bug · Job: bugfix
+Modules: [ticket](../modules/ticket/README.md)
+
+## Brief
+
+- Goal: on `/ticket/new` the document scrolls 55 px on a desktop screen and shows a grey band under the sidebar.
+- Expected result: the document is exactly one screen high; only the fields of the form scroll (DS-F06).
+- Non-goals: no change to the fields, the attachments behavior, or the footer actions of `2f82596e`.
+
+## Design
+
+- Symptom: staging check after the QA finding #5 fix (2026-12-21, 1111 × 797 viewport). `document.scrollingElement`
+  is 852 px high for a 797 px viewport. Other screens (`/ticket/assignment`, `/department`) are 797 px.
+- Root cause: the fields container in `ticket-create-page.tsx` scrolls (`overflow-y-auto`) but has no position.
+  The `sr-only` legend and count status of the compact `FileDropzone` are `position: absolute`. Their containing block
+  is an ancestor outside the scroll container, so the container does not clip them and they extend the document.
+- Proof: in the live page, `position: relative` on the fields container changes the document height from 852 to 797.
+- Fix: add `relative` to the fields container, so it becomes the containing block of the `sr-only` children.
+
+## Tasks
+
+| # | Track | Owner | Layer | Files | REQUIRED SKILL | Verification | Depends |
+|---|---|---|---|---|---|---|---|
+| T1 | fe | FE | component | `apps/web/src/features/ticket/components/ticket-create-page.tsx`, `apps/web/src/test/ticket/ticket-create-page.test.tsx` | `frontend-testing` | `bun run --cwd apps/web test:ui src/test/ticket/ticket-create-page.test.tsx` (1 fail before, 0 fail after); staging document height equals the viewport after deploy | – |
+
+## Execution Context
+
+- Plan approved: user, 2026-12-21 ("kalau gagal atau ada bug lagi kita langsung fix"; Plan stop, flow §5)
+- Execution mode: 1 (after the Plan stop; flow §5)
+- Transport: inline
+- Main executor: claude:opus (this session)
+- Code reviewer: codex:gpt-6-luna medium
+- Review cap: 5
+- Finish: push + PR + CI check + merge + Promote + staging deploy (user instruction, 2026-12-21)
+- Team mode: team
+- Positions: SA=n/a; ARC=n/a; BE=n/a; FE=mikaeladityan; QA=mikaeladityan
+
+## Ledger
+
+Format: `docs/ai-development-flow.md` §7. Each position adds a `self-review <code>` row before
+its hand-off.
+
+| Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
+|---|---|---|---|---|---|---|

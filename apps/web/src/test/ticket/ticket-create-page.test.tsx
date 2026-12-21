@@ -79,6 +79,14 @@ describe("Buat Tiket", () => {
         expect(footer?.contains(screen.getByRole("button", { name: "Batal" }))).toBe(true);
     });
 
+    it("clips the absolute sr-only attachment labels inside the scrolling fields, so the page does not scroll", () => {
+        setup();
+        const fields = screen.getByRole("button", { name: "Tambah File" }).closest(".overflow-y-auto");
+        // An absolute child escapes an overflow container that is not its containing block and grows the document.
+        expect(fields?.querySelector(".sr-only")).toBeTruthy();
+        expect(fields?.classList.contains("relative")).toBe(true);
+    });
+
     // R3-3, WAI-ARIA radio group: ArrowDown and ArrowRight move to the next radio AND select it; ArrowUp and ArrowLeft go back.
     it.each(["ArrowDown", "ArrowRight"])("%s on Jenis Permintaan moves the focus and selects the next radio (R3-3)", async (key) => {
         setup();
