@@ -4,16 +4,19 @@ import type { LegendPayload } from "recharts";
 
 import { cn } from "@/lib/utils";
 
-/** shadcn/ui Chart for Recharts 3. Colors come from CSS variables named in the config (DS-C01). */
+/**
+ * shadcn/ui Chart for Recharts 3. Colors come from CSS variables named in the config (DS-C01).
+ * Changes from the shadcn source: no dark theme (light only) and no injected `<style>` block; the
+ * `--color-<key>` variables go on the container through the `style` prop.
+ */
 
 export type ChartConfig = {
     [key: string]: {
         label?: React.ReactNode;
         icon?: React.ComponentType;
-    } & ({ color?: string; theme?: never } | { color?: never; theme: Record<"light" | "dark", string> });
+        color?: string;
+    };
 };
-
-const THEMES = { light: "", dark: ".dark" } as const;
 
 type ChartContextProps = { config: ChartConfig };
 
@@ -30,6 +33,7 @@ function ChartContainer({
     className,
     children,
     config,
+    style,
     ...props
 }: React.ComponentProps<"div"> & {
     config: ChartConfig;
@@ -37,6 +41,9 @@ function ChartContainer({
 }) {
     const uniqueId = React.useId();
     const chartId = `chart-${id ?? uniqueId.replace(/:/g, "")}`;
+    const colorVariables = Object.fromEntries(
+        Object.entries(config).flatMap(([key, item]) => (item.color ? [[`--color-${key}`, item.color]] : [])),
+    );
 
     return (
         <ChartContext.Provider value={{ config }}>
@@ -47,38 +54,12 @@ function ChartContainer({
                     "flex aspect-video justify-center text-xs [&_.recharts-cartesian-axis-tick_text]:fill-muted-foreground [&_.recharts-dot[stroke='transparent']]:stroke-transparent [&_.recharts-layer]:outline-hidden [&_.recharts-sector]:outline-hidden [&_.recharts-surface]:outline-hidden",
                     className,
                 )}
+                style={{ ...colorVariables, ...style }}
                 {...props}
             >
-                <ChartStyle id={chartId} config={config} />
                 <RechartsPrimitive.ResponsiveContainer>{children}</RechartsPrimitive.ResponsiveContainer>
             </div>
         </ChartContext.Provider>
-    );
-}
-
-function ChartStyle({ id, config }: { id: string; config: ChartConfig }) {
-    const colorConfig = Object.entries(config).filter(([, item]) => item.theme ?? item.color);
-    if (!colorConfig.length) return null;
-
-    return (
-        <style
-            dangerouslySetInnerHTML={{
-                __html: Object.entries(THEMES)
-                    .map(
-                        ([theme, prefix]) => `
-${prefix} [data-chart=${id}] {
-${colorConfig
-    .map(([key, item]) => {
-        const color = item.theme?.[theme as keyof typeof item.theme] ?? item.color;
-        return color ? `  --color-${key}: ${color};` : null;
-    })
-    .join("\n")}
-}
-`,
-                    )
-                    .join("\n"),
-            }}
-        />
     );
 }
 
@@ -185,4 +166,4 @@ function ChartLegendContent({
     );
 }
 
-export { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent, ChartStyle };
+export { ChartContainer, ChartTooltip, ChartTooltipContent, ChartLegend, ChartLegendContent };

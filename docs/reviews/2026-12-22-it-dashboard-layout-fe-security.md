@@ -8,15 +8,15 @@ Reviewer: claude:sonnet (builder self-review; the CODE review by another model f
 Entry points reviewed: 1. `/ticket/dashboard` → `useSummaryCards`, `useDashboardCards` → `summary.service.ts`, `dashboard.service.ts` (unchanged) → `GET /api/app/tickets/dashboard/*` with `dashboard:read`. The change is display only: no new route, service, mutation, permission key, or request field.
 
 Findings:
-1. Informational, no action: `apps/web/src/components/ui/chart.tsx:72` (`ChartStyle`, FS03) uses `dangerouslySetInnerHTML` to write a `<style>` block with the `--color-<key>` variables. Its input is the `ChartConfig` object only: static keys and token strings (`var(--primary)`, `var(--destructive)`) written in the feature code, plus an id from `React.useId`. No API value, user text, or URL value reaches it. Every label, name, and title from the API renders as a React text node (tests assert `<b>x</b>` stays text). A future caller must never put API data in `ChartConfig`; the file comment names the rule.
+1. `apps/web/src/components/ui/chart.tsx:65` (FS03, scanner FSEC002): the shadcn `ChartStyle` used `dangerouslySetInnerHTML` for a `<style>` block. The input was the static `ChartConfig` only (no API data), but the scan rejects the pattern.
 
-Remediation: not needed.
+Remediation: removed `ChartStyle` and the dark theme from `chart.tsx`. `ChartContainer` now sets the `--color-<key>` variables through the `style` prop. No `dangerouslySetInnerHTML` is left in `apps/web/src`. All labels, names, and titles render as React text nodes.
 
 Checklist result:
 - Authorization (FS01): no screen, route guard, `<Can>`, sidebar entry, or permission key changed. The page keeps its existing `dashboard:read` route guard; the backend `requirePerm` is the authority.
 - Tokens and session (FS02): no token, Web Storage, `import.meta.env`, or `VITE_*` use in the diff (grep on added lines).
 - Transport (FS07, FS08): no new `fetch` or `apiFetch` call; the services are unchanged.
-- Rendering (FS03): staff names, category names, ticket titles render as text; no `href` built from user data (links use router `to`, `params`, `search` with ids only); no `eval`, `new Function`, or `target="_blank"`.
+- Rendering (FS03): no `dangerouslySetInnerHTML` in the diff (grep on added lines, after the fix); staff names, category names, ticket titles render as text; no `href` built from user data (links use router `to`, `params`, `search` with ids only); no `eval`, `new Function`, or `target="_blank"`.
 - Redirects (FS04): none added.
 - Errors (FS06): the error state shows the fixed text "Data tidak dapat dimuat."; no `console.*` call.
 - Client trust (FS09 to FS11): no mutation; the only URL data is `view=assigned&assignee_id=<id>` (an id, no personal data). The color of a bar never carries a value alone: every row has its value as text.
