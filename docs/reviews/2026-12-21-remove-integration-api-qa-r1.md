@@ -9,3 +9,8 @@ The reviewer also checked the code delta 9680cf16 (AC5 router test) and the cite
 
 Disposition: **accepted**. BB5 now claims only what the test asserts: only `__root__` matches, and the control
 `/category` matches. Q1 names the gap: no test renders the not-found component.
+
+## Round 2
+
+Reviewed commit: d98c16f8. Exit 0. Verdict: APPROVED. F1 is fixed; no new medium or high finding. The reviewer
+notes Q1 (low) as a fair limit of the evidence.
