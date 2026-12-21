@@ -211,3 +211,6 @@ Evidence at `3888d521` (origin/dev). CodeGraph was not used for this platform sw
 Ready: 2026-12-21, user (SA mikaeladityan).
 
 SA hand-off: self-review passed (every BR has an AC; AC1, AC2, AC3, AC7 are negative cases; no open question). No screen is added, so no `ui.md`. Next: ARC (mikaeladityan) writes the design notes and the plan in this file.
+| PLAN r1 | – | codex:gpt-6-luna (medium) | bfc80dc9 | codex exec -s read-only | 0 | REVISE: F1 medium (AC7 test) accepted, fixed in 6dbc40c0 |
+| PLAN r2 | – | codex:gpt-6-luna (medium) | 6dbc40c0 | codex exec -s read-only | 0 | REVISE: F1 medium (AC7 claim keys) accepted, fixed in 829a6af8 |
+| PLAN r3 | – | codex:gpt-6-luna (medium) | 829a6af8 | codex exec -s read-only | 0 | APPROVED, no finding |
