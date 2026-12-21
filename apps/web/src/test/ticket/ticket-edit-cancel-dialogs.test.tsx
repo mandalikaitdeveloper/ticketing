@@ -6,7 +6,7 @@ import { Provider, createStore } from "jotai";
 import type { ReactNode } from "react";
 import type { ResponseTicketDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { ApiClientError } from "@/lib/api";
-import { TicketDetailPage } from "@/features/ticket/components/ticket-detail-page";
+import { TestTicketDetail } from "./ticket-detail.fixture";
 import * as service from "@/features/ticket/ticket.service";
 import * as replies from "@/features/ticket/reply/reply.service";
 import { category, createdAt, makeTicket, stubFormObservers } from "./ticket.fixture";
@@ -31,7 +31,7 @@ afterEach(() => { vi.resetAllMocks(); vi.unstubAllGlobals(); });
 function setup() {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<Provider store={createStore()}><QueryClientProvider client={client}>
-        <TicketDetailPage number={1087} page={1} onHistoryPageChange={vi.fn()} />
+        <TestTicketDetail number={1087} page={1} onHistoryPageChange={vi.fn()} />
     </QueryClientProvider></Provider>);
 }
 

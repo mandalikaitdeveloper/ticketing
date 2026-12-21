@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { currentUserAtom } from "@/features/auth/auth.store";
 import * as directory from "@/features/department/person/person.service";
 import { AssignmentDialog } from "@/features/ticket/components/assignment/assignment-dialog";
-import { TicketDetailPage } from "@/features/ticket/components/ticket-detail-page";
+import { TestTicketDetail, openTicketTab } from "../ticket-detail.fixture";
 import * as service from "@/features/ticket/ticket.service";
 import * as replies from "@/features/ticket/reply/reply.service";
 import { PERMISSIONS } from "@/shared/permissions";
@@ -70,7 +70,7 @@ function setupDetail(permissions: string[]) {
     const store = createStore();
     if (permissions.length) store.set(currentUserAtom, makeSession({ permissions }));
     render(<Provider store={store}><QueryClientProvider client={client()}>
-        <TicketDetailPage number={1087} page={1} onHistoryPageChange={vi.fn()} />
+        <TestTicketDetail number={1087} page={1} onHistoryPageChange={vi.fn()} />
     </QueryClientProvider></Provider>);
 }
 
@@ -147,6 +147,7 @@ describe("ticket assignment gaps: edit priority dialog on the detail", () => {
         fireEvent.click(dialog.getByRole("button", { name: "Simpan" }));
         await waitFor(() => expect(service.changePriority).toHaveBeenCalledOnce());
         expect(service.changePriority).toHaveBeenCalledWith(1087, { priority: "low", target_at: "2027-01-13T10:00:00+07:00", version: 5 });
+        await openTicketTab("Riwayat");
         const history = (await screen.findByRole("heading", { name: "Riwayat" })).closest("section") as HTMLElement;
         const row = (await within(history).findByText("Prioritas dan target diubah")).closest("tr") as HTMLElement;
         expect(within(row).getByText("Tinggi → Rendah")).toBeTruthy();
@@ -178,6 +179,7 @@ describe("ticket assignment gaps: edit priority dialog on the detail", () => {
         await waitFor(() => expect(service.changePriority).toHaveBeenCalledOnce());
         expect(service.changePriority).toHaveBeenCalledWith(1087, { priority: "low", version: 3 });
         expect(service.assign).not.toHaveBeenCalled();
+        await openTicketTab("Riwayat");
         const history = (await screen.findByRole("heading", { name: "Riwayat" })).closest("section") as HTMLElement;
         const row = (await within(history).findByText("Tinggi → Rendah")).closest("tr") as HTMLElement;
         expect(within(row).getByText("Prioritas dan target diubah")).toBeTruthy();
@@ -209,6 +211,7 @@ describe("ticket assignment gaps: history of an assignment", () => {
         await waitFor(() => expect(dialog.getByRole("textbox", { name: /Jam Selesai/ })).toHaveProperty("value", "18:00"));
         fireEvent.click(dialog.getByRole("button", { name: "Tugaskan" }));
         await waitFor(() => expect(service.assign).toHaveBeenCalledOnce());
+        await openTicketTab("Riwayat");
         const history = (await screen.findByRole("heading", { name: "Riwayat" })).closest("section") as HTMLElement;
         const row = (await within(history).findByText("Ditugaskan", { selector: "td span" })).closest("tr") as HTMLElement;
         const cells = within(row).getAllByRole("cell");

@@ -50,10 +50,12 @@ function renderRowsWith(permissions: string[], ticket: ReturnType<typeof makeTic
     const store = createStore();
     store.set(currentUserAtom, makeSession({ permissions }));
     const query = { view: "assigned" as const, page: 1, take: 20 };
+    const onAction = vi.fn();
     render(<Provider store={store}>
         <QueueRows data={{ items: [ticket], page: 1, take: 20, total: 1, query }} view="assigned"
-            onAction={vi.fn()} onPageChange={vi.fn()} onPageSizeChange={vi.fn()} />
+            onAction={onAction} onPageChange={vi.fn()} onPageSizeChange={vi.fn()} />
     </Provider>);
+    return onAction;
 }
 
 const openMenu = () => fireEvent.keyDown(screen.getAllByRole("button", { name: "Pilih aksi TKT-1087" })[0]!, { key: "Enter" });
@@ -73,11 +75,17 @@ async function choose(trigger: string, option: string) {
 afterEach(() => vi.resetAllMocks());
 
 it("lists only the actions that are allowed for the row and held by the person", async () => {
-    renderRowsWith([K.ticketAssign, K.ticketReject], makeTicket({
+    const onAction = renderRowsWith([K.ticketAssign, K.ticketReject], makeTicket({
         assignee: { id: "staff-1", name: "Nina" }, allowed_actions: ["reassign", "reject", "edit"],
     }));
+    const buttons = screen.getAllByRole("button", { name: "Alihkan TKT-1087" });
+    for (const button of buttons) {
+        fireEvent.click(button);
+        expect(onAction).toHaveBeenLastCalledWith("reassign", expect.objectContaining({ number: 1087 }), button);
+    }
+    expect(onAction).toHaveBeenCalledTimes(2);
     openMenu();
-    expect(await menuLabels()).toEqual(["Alihkan", "Tolak Tiket"]);
+    expect(await menuLabels()).toEqual(["Tolak Tiket"]);
 });
 
 // QA r4: after Escape closed the menu, Radix returned the focus to the trigger and the tooltip opened and stayed.
@@ -94,26 +102,86 @@ it("keeps the focus return but opens no tooltip for it, and still opens it on ho
     expect((await screen.findAllByRole("tooltip", {}, { timeout: 3000 }))[0]?.textContent).toContain("Pilih aksi TKT-1087");
 });
 
-it("hides an action when the person lacks its permission key", async () => {
+it("hides an action when the person lacks its permission key", () => {
     renderRowsWith([K.ticketAssign], makeTicket({ allowed_actions: ["assign", "reject"] }));
-    openMenu();
-    expect(await menuLabels()).toEqual(["Tugaskan"]);
+    expect(screen.getAllByRole("button", { name: "Tugaskan TKT-1087" })).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Pilih aksi TKT-1087" })).toBeNull();
 });
 
-it("hides an action when the key is held but the row does not allow it", async () => {
+it("hides an action when the key is held but the row does not allow it", () => {
     renderRowsWith([K.ticketAssign, K.ticketReject], makeTicket({ allowed_actions: ["assign"] }));
+    expect(screen.getAllByRole("button", { name: "Tugaskan TKT-1087" })).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: "Pilih aksi TKT-1087" })).toBeNull();
+});
+
+it("keeps rejection available without granting assignment", async () => {
+    renderRowsWith([K.ticketReject], makeTicket({ allowed_actions: ["assign", "reject"] }));
+    expect(screen.queryByRole("button", { name: "Tugaskan TKT-1087" })).toBeNull();
     openMenu();
-    expect(await menuLabels()).toEqual(["Tugaskan"]);
+    expect(await menuLabels()).toEqual(["Tolak Tiket"]);
 });
 
 it("renders no action menu when the person holds no assignment key", () => {
     renderRowsWith([K.ticketReadAll], makeTicket({ allowed_actions: ["assign", "reject"] }));
+    expect(screen.queryByRole("button", { name: "Tugaskan TKT-1087" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Pilih aksi TKT-1087" })).toBeNull();
 });
 
 it("shows Tanpa departemen for a row without department", () => {
     renderRowsWith([K.ticketAssign], makeTicket({ department: null }));
     expect(screen.getAllByText("Tanpa departemen").length).toBeGreaterThan(0);
+});
+
+it("applies a compact filter immediately and retains the search", async () => {
+    stubFormObservers();
+    const query = { view: "unassigned", page: 3, take: 20, search: "VPN" } as const;
+    renderPage(query);
+    expect(screen.queryByRole("list", { name: "Filter aktif" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    const dialog = await screen.findByRole("dialog", { name: "Filter tiket" });
+    expect(within(dialog).queryByRole("combobox", { name: "Semua staf IT" })).toBeNull();
+    expect(within(dialog).getAllByRole("combobox")).toHaveLength(2);
+    expect(within(dialog).getByRole("combobox", { name: "Status" }).textContent).toBe("Baru");
+    await choose("Semua jenis permintaan", "Error Sistem");
+    expect(lastSearch(query)).toEqual({ ...query, type: "incident", page: 1 });
+    fireEvent.click(within(dialog).getByRole("button", { name: /Lihat .*tiket/ }));
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+});
+
+it("places the staff picker between status and request type in compact filters", async () => {
+    stubFormObservers();
+    const query = { view: "assigned", page: 2, take: 20, status: "waiting_requester", assignee_id: staffId } as const;
+    renderPage(query);
+    fireEvent.click(screen.getByRole("button", { name: "Filter (2)" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Filter tiket" }));
+    const staff = await dialog.findByRole("combobox", { name: "Semua staf IT" });
+    const status = dialog.getByRole("combobox", { name: "Semua status" });
+    const type = dialog.getByRole("combobox", { name: "Semua jenis permintaan" });
+    const priority = dialog.getByRole("combobox", { name: "Semua prioritas" });
+    expect(status.compareDocumentPosition(staff) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(staff.compareDocumentPosition(type) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(type.compareDocumentPosition(priority) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(status.textContent).toBe("Menunggu Pemohon");
+    await choose("Semua prioritas", "Tinggi");
+    expect(lastSearch(query)).toEqual({ ...query, priority: "high", page: 1 });
+    await choose("Semua status", "Diproses");
+    expect(lastSearch(query)).toEqual({ ...query, status: "in_progress", page: 1 });
+    fireEvent.keyDown(type, { key: "Enter" });
+    fireEvent.click(await screen.findByRole("option", { name: "Error Sistem" }));
+    expect(lastSearch(query)).toEqual({ ...query, type: "incident", page: 1 });
+});
+
+it("shows the selected labels above compact results without repeating the search", async () => {
+    renderPage({
+        view: "assigned", status: "waiting_requester", assignee_id: staffId, type: "incident",
+        priority: "high", search: "VPN", page: 1, take: 20,
+    });
+    const summary = within(screen.getByRole("list", { name: "Filter aktif" }));
+    await summary.findByText("Nina");
+    expect(summary.getAllByRole("listitem").map((item) => item.textContent)).toEqual([
+        "Menunggu Pemohon", "Nina", "Error Sistem", "Tinggi",
+    ]);
+    expect(screen.getByRole("button", { name: "Filter (4)" })).toBeTruthy();
 });
 
 it("writes the type filter to the URL search and resets the page to 1", async () => {
@@ -213,8 +281,12 @@ it("AC106: the Staf IT column shows the PIC with +N for N helpers, and the name 
     expect(rows.map((row) => staffCell(row))).toEqual(["Budi +2", "Budi"]);
     // The mobile list (below lg) shows the same +N, not only the table.
     const cards = screen.getAllByRole("listitem");
-    expect(within(cards[0]!).getByText(/^Budi \+2 · Tinggi/)).toBeTruthy();
-    expect(within(cards[1]!).getByText(/^Budi · Tinggi/)).toBeTruthy();
+    expect(within(cards[0]!).getByText("Budi +2")).toBeTruthy();
+    expect(within(cards[1]!).getByText("Budi")).toBeTruthy();
+    for (const card of cards) {
+        expect(within(card).getByText("Prioritas")).toBeTruthy();
+        expect(within(card).getByText("Tinggi")).toBeTruthy();
+    }
 });
 
 it("keeps Aksi after all data columns when switching queue tabs", () => {
@@ -252,6 +324,9 @@ it("keeps common filters and drops assigned-only filters and page when switching
     render(<Provider store={createStore()}><QueryClientProvider client={client}><TicketAssignmentPage /></QueryClientProvider></Provider>);
 
     expect(await screen.findByText("Halaman ini tidak berisi tiket")).toBeTruthy();
+    const summary = screen.getByRole("list", { name: "Filter aktif" });
+    await within(summary).findByText("Staf IT tidak tersedia");
+    expect(summary.textContent).not.toContain(query.assignee_id);
     expect(screen.getByRole("textbox", { name: "Cari tiket" })).toHaveProperty("value", "VPN");
     fireEvent.mouseDown(screen.getByRole("tab", { name: "Belum Ditugaskan" }), { button: 0 });
     const options = router.navigate.mock.calls[0]?.[0] as { search: (previous: QueryTicketAssignmentDTO) => QueryTicketAssignmentDTO };

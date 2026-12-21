@@ -78,24 +78,30 @@ After success the user goes to the ticket detail. The toast reads "Tiket TKT-<nu
 
 ### Ticket detail `/ticket/$number` (changed)
 
-Floorplan: object page, display mode (DS-F03). The page now has three sections: Deskripsi, Balasan, and Riwayat. A page with more than two sections gets section navigation: anchors, not tabs, because each section is one list or one text.
+Floorplan: object page, display mode (DS-F03). The three tabs show one panel at a time.
+Deskripsi opens by default. It starts with the description and attachments, followed by the ticket facts.
+Balasan uses the total from the thread query. The label omits the count until the query returns.
+The composer retains its draft and selected files when the reader switches tabs on the same ticket.
+Riwayat loads when the reader opens it. Each pager keeps its own tab active.
+The URL fragments `#deskripsi`, `#balasan`, and `#riwayat` select the panel on reload and browser navigation.
+Phones keep the tabs visible during scroll. Larger screens keep the header with the tabs.
+The same history entries form a vertical timeline below `md` and a table on larger screens.
 
 Reply form: the composer sits inline at the end of the Balasan section, not in a dialog. The Requester must see the thread while the Requester types, and the composer holds a file dropzone (a sub-object). The page has one primary action: "Balas". The header keeps no primary action (DS-B01).
+
+The wireframe shows the Deskripsi tab. Balasan and Riwayat each open a separate panel.
 
 ```wireframe
 Sidebar @sidebar | TKT-n Judul tiket @primary | Baru | Ubah | Batalkan Tiket @danger
 Menunggu ditinjau tim IT. @muted
-Jenis | Kategori | Departemen | Prioritas | Target | Pemohon | Dibuat | Diperbarui
-Deskripsi | Balasan | Riwayat @muted
+Deskripsi | Balasan (n) | Riwayat @muted
 Deskripsi dan Lampiran
-Daftar balasan @table
-Balasan | Lampiran | Balas @primary
-Riwayat @table
+Jenis | Kategori | Departemen | Prioritas | Target | Pemohon | Dibuat | Diperbarui
 ```
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Section navigation (added) | fixed anchors "Deskripsi", "Balasan", "Riwayat" | scrolls to the section | each reader | – |
+| Tabs | "Deskripsi", "Balasan (n)", "Riwayat" | show the selected panel and update the URL fragment | each reader | – |
 | Page data (changed) | the S2 fields, plus `attachments` (the files of the create request) and `allowed_actions` with the values `reply` and `remove` | load → `GET /api/app/tickets/:number` | each reader | AC28, AC43 to AC45, AC49 |
 | Lampiran (added; subsection of Deskripsi; hidden when the ticket has no file from create) | each file: `original_name` as plain text, `kind`, `size_bytes`. A deleted file shows "Lampiran dihapus" and `deleted_at`, with no name | – | each reader | AC28, AC32, AC40, AC45 |
 | Buka (added; per file of kind PNG, JPG, or PDF) | – | gets the file link. A PNG or JPG file opens in the photo viewer. A PDF file opens in a new tab → `POST /api/app/tickets/:number/attachments/:attachment_id/links` | each reader | AC33, AC37, AC56, AC60 |

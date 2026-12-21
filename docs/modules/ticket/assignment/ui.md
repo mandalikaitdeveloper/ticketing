@@ -19,13 +19,13 @@ flowchart LR
   home["/ home of the IT Admin"] -->|"redirect"| queue["/ticket/assignment Penugasan Tiket"]
   menu["menu: Penugasan Tiket"] --> queue
   queue -->|"row"| detail["/ticket/$number Detail Tiket"]
-  queue -->|"row menu: Tugaskan"| assign{{"Tugaskan Tiket TKT-n"}}
-  queue -->|"row menu: Alihkan"| reassign{{"Alihkan Tiket TKT-n"}}
+  queue -->|"Tugaskan"| assign{{"Tugaskan Tiket TKT-n"}}
+  queue -->|"Alihkan"| reassign{{"Alihkan Tiket TKT-n"}}
   queue -->|"row menu: Tolak Tiket"| reject{{"Tolak Tiket TKT-n?"}}
   detail -->|"Tugaskan"| assign
   detail -->|"Alihkan"| reassign
   detail -->|"Tolak Tiket"| reject
-  detail -->|"Ubah Jenis dan Kategori"| classify{{"Ubah Jenis dan Kategori"}}
+  detail -->|"Informasi Tiket → Ubah"| classify{{"Ubah Jenis dan Kategori"}}
   detail -->|"Ubah Prioritas dan Target"| prioritize{{"Ubah Prioritas dan Target TKT-n"}}
   settingsmenu["menu: Pengaturan → Target Bawaan"] --> settings["/ticket/target-default Target Bawaan"]
 ```
@@ -85,7 +85,7 @@ Table @table
 | Status select | `status`. In "Belum Ditugaskan": Baru (the default, no empty option), Ditolak, Dibatalkan. In "Sudah Ditugaskan": the seven statuses, empty means all | filter → `GET /api/app/tickets/assignments?view&search&status&type&priority&assignee_id&page&take` (same request) | IT Admin | AC6, AC7 |
 | Jenis Permintaan select | `type` (four types; empty means all) | filter → `GET /api/app/tickets/assignments?view&search&status&type&priority&assignee_id&page&take` (same request) | IT Admin | AC7 |
 | Prioritas select | `priority` (Tinggi, Sedang, Rendah; empty means all). Only in "Sudah Ditugaskan" | filter → `GET /api/app/tickets/assignments?view&search&status&type&priority&assignee_id&page&take` (same request) | IT Admin | AC7 |
-| Staf IT select | `assignee_id`: the IT Staff names, with the `email` added for a shared name as in the assign dialog (History: 2026-12-18, E2E report E2); empty means all. Only in "Sudah Ditugaskan" | options → `GET /api/app/persons?it_staff=true&take=100`; filter → `GET /api/app/tickets/assignments?view&search&status&type&priority&assignee_id&page&take` (same request as the list) | IT Admin | AC7 |
+| Staf IT select | `assignee_id`: the IT Staff names, with the `email` added for a shared name as in the assign dialog (History: 2026-12-18, E2E report E2); empty means all. Only in "Sudah Ditugaskan" | options → `GET /api/app/persons?it_staff=true&take=100` for directory readers or `GET /api/app/tickets/assignees` for other assigners. Filter → `GET /api/app/tickets/assignments?view&search&status&type&priority&assignee_id&page&take` (same request as the list) | IT Admin | AC7 |
 | Atur Ulang | – | clears `search`, `status`, `type`, `priority`, `assignee_id`; keeps the tab. Shows only while a filter differs from its default | IT Admin | AC7 |
 | Table toolbar | count of tickets (`total`) | reload → `GET /api/app/tickets/assignments?view&search&status&type&priority&assignee_id&page&take` (same request as the list) | IT Admin | AC9 |
 | Row: Tiket (first data column) | `number` as `TKT-<number>` in bold, `title` below it | row click → ticket detail | IT Admin | AC5, AC66 |
@@ -95,25 +95,36 @@ Table @table
 | Row: Dibuat (only in "Belum Ditugaskan") | `created_at` in Asia/Jakarta, for example "16 Des 2026, 10.00". The order is oldest first | – | IT Admin | AC5, AC9 |
 | Row: Prioritas, Staf IT, Target (only in "Sudah Ditugaskan") | `priority`, `assignee` (`name`), `target_at` in Asia/Jakarta | – | IT Admin | AC7 |
 | Row: Diperbarui (only in "Sudah Ditugaskan") | `updated_at` in Asia/Jakarta. The order is the latest change first | – | IT Admin | AC7 |
-| Row menu "Pilih aksi" (last column) | items from `allowed_actions` of the row: Tugaskan, Alihkan, Tolak Tiket (last, after a separator, destructive). A row with no allowed action has no menu | Tugaskan → assign dialog; Alihkan → reassign dialog; Tolak Tiket → reject dialog | IT Admin | AC10, AC30, AC35 |
+| Row actions (last column) | Show "Tugaskan" or "Alihkan" directly when the permission and `allowed_actions` allow it. Keep rejection and closure in "Pilih aksi". Hide empty menus. | Each action opens its dialog | IT Admin | AC10, AC30, AC35 |
 | Pager | `page`, `take`, `total` | → `GET /api/app/tickets/assignments?view&search&status&type&priority&assignee_id&page&take` (same request as the list) | IT Admin | AC9 |
 
-On a phone the row shows the title, the number, and the status. The list never sorts by column (no `sortBy`). The text of a title and a requester name shows as typed, never as HTML (BR20). The "Staf IT" filter lists the persons of the IT Staff list. A person who lost the key is not in it, and a row still shows that person as the assignee.
+The desktop table pins actions to the right by default. Below `lg`, each list item shows the ticket, status, requester, department, type and timestamp.
+Assigned items also show staff, priority and target. Search stays visible beside "Filter". The filter dialog updates the URL immediately.
+Users without either permission can clear a shared staff filter without loading staff names.
+In the compact "Sudah Ditugaskan" dialog, "Staf IT" follows "Status", before "Jenis permintaan" and "Prioritas".
+Both compact views use labeled selects. "Belum Ditugaskan" shows only "Status" and "Jenis permintaan".
+The priority choices in the assignment forms remain radio buttons.
+Below the search row, badges show the active filter values in dialog order. They omit the search text and the default unassigned status.
+If the selected staff member is missing from the options, the badge reads "Staf IT tidak tersedia".
+"Lihat n tiket" closes the dialog. On phones, the filter and assignment dialogs use the full screen.
+The fields scroll between the heading and the footer. If the form shrinks, it scrolls the focused time input into view.
+
+The list never sorts by column (no `sortBy`). The text of a title and a requester name shows as typed, never as HTML (BR20). The "Staf IT" filter lists the persons of the IT Staff list. A person who lost the key is not in it, and a row still shows that person as the assignee.
 
 ### Ticket detail `/ticket/$number` (S2 screen, changed by S5)
 
 Floorplan: object page, display mode (DS-F03). This section lists only what S5 adds or changes. The other elements keep the rows of [`../ui.md`](../ui.md) → Ticket detail. Task: the Requester checks who works on an own ticket. The IT Admin reads any ticket and decides the next step.
 
 ```wireframe
-Sidebar @sidebar | TKT-n Judul tiket @primary | Baru | Tugaskan @primary | Ubah Jenis dan Kategori | Tolak Tiket @danger
+Sidebar @sidebar | TKT-n Judul tiket @primary | Baru | Tugaskan @primary | Tolak Tiket @danger
 Menunggu ditinjau tim IT. @muted
+Deskripsi | Balasan (n) | Riwayat @muted
+Deskripsi dan Lampiran
+Informasi Tiket | Ubah
 Jenis | Kategori | Departemen
 Prioritas | Target | Staf IT
 Pemohon | Dibuat | Diperbarui
 Alasan Penolakan
-Deskripsi
-Riwayat @table
-< 1 2 > @muted
 ```
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
@@ -123,7 +134,7 @@ Riwayat @table
 | Ubah, Batalkan Tiket (header, S2) | unchanged. Shown only when `allowed_actions` holds `edit` or `cancel`. After an assignment the server removes both, so the detail hides them | S2 dialogs | Requester | AC54, AC55, AC58, AC67 |
 | Tugaskan (header, primary) | – | → assign dialog. Shown only when `allowed_actions` holds `assign` | IT Admin | AC10, AC11 |
 | Alihkan (header) | – | → reassign dialog. Shown only when `allowed_actions` holds `reassign` | IT Admin | AC35 |
-| Ubah Jenis dan Kategori (header) | – | → change type dialog. Shown only when `allowed_actions` holds `change_type` (status `new` AND no assignee, A3) | IT Admin | AC44 |
+| Ubah (Informasi Tiket, Deskripsi tab) | Pencil icon and accessible name "Ubah Jenis dan Kategori" | → change type dialog. Shown only when `allowed_actions` holds `change_type` (status `new` AND no assignee, A3) | IT Admin | AC44 |
 | Ubah Prioritas dan Target (header) | – | → edit priority dialog. Shown only when `allowed_actions` holds `change_priority` | IT Admin | AC40, AC43 |
 | Tolak Tiket (header, destructive) | – | → reject dialog. Shown only when `allowed_actions` holds `reject` | IT Admin | AC30, AC31 |
 | Next-actor message (`Alert`) | from `status` and `assignee`: "Menunggu ditinjau tim IT." for `new` with no assignee. "Ditugaskan ke <nama staf>. Menunggu pekerjaan dimulai." for `new` with an assignee. "Tiket ditolak. Tidak ada tindakan lanjutan." for `rejected`. The text for `cancelled` is that of S2 | – | Requester, IT Admin | AC60, AC61, AC34 |
@@ -332,7 +343,7 @@ Success toasts: "Tiket TKT-<number> ditugaskan", "Tiket TKT-<number> dialihkan",
 | queue, search or filter finds nothing | – | headline "Tiket tidak ditemukan"; text "Ubah pencarian atau filter." | – | – |
 | ticket detail (IT Admin) | skeleton in the page body | – | headline "Tiket tidak dapat dimuat"; action "Coba lagi" | the standard 403 page |
 | ticket detail, number missing | – | headline "Tiket tidak ditemukan"; text "Periksa nomor tiket atau kembali ke Penugasan Tiket."; action "Penugasan Tiket" (the Requester keeps the S2 text) | – | – |
-| Staf IT options | the select shows its spinner | text under the field "Tidak ada staf IT" | text under the field "Staf IT tidak dapat dimuat." with the link button "Coba lagi"; the dialog cannot send | – |
+| Staf IT options | the select shows its spinner | "Tugaskan" shows "Tidak ada staf IT". "Alihkan" shows "Belum ada staf IT lain yang bisa menggantikan PIC saat ini." Both offer "Muat Ulang Staf IT" and disable submission. | text under the field "Staf IT tidak dapat dimuat." with the link button "Coba lagi"; the dialog cannot send | – |
 | assign, reassign, reject, edit priority, change type, settings | the button shows its busy text and stays busy | – | field message or toast (see Forms) | – |
 | settings | skeleton in the form only | – | headline "Target bawaan tidak dapat dimuat"; action "Coba lagi" | the standard 403 page |
 

@@ -124,6 +124,10 @@ it("skips the staff filter for a read-only queue viewer without directory access
     expect(request).not.toHaveBeenCalled();
     expect(screen.queryByLabelText(/staf IT/)).toBeNull();
     expect(screen.getByLabelText("Semua prioritas")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(screen.queryByText("Staf IT")).toBeNull();
+    expect(request).not.toHaveBeenCalled();
 });
 
 it("shows a shared staff filter and clears just that filter without fetching the directory", async () => {
@@ -137,6 +141,9 @@ it("shows a shared staff filter and clears just that filter without fetching the
     fireEvent.click(remove);
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
     expect(update.mock.calls[0][0]).toStrictEqual({ assignee_id: undefined });
+    fireEvent.click(screen.getByRole("button", { name: "Filter (2)" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Hapus filter staf IT" }));
+    expect(update).toHaveBeenNthCalledWith(2, { assignee_id: undefined });
     expect(request).not.toHaveBeenCalled();
 });
 

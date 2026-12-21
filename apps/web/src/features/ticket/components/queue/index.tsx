@@ -25,6 +25,7 @@ export function TicketAssignmentPage() {
     const list = useTicketAssignments(query);
     const [selection, setSelection] = useState<{ action: QueueAction; row: ResponseTicketAssignmentItemDTO } | null>(null);
     const trigger = useRef<HTMLButtonElement | null>(null);
+    const queue = useRef<HTMLElement>(null);
     const heading = useRef<HTMLHeadingElement>(null);
     const data = list.data;
     const patch = useCallback((next: Partial<QueryTicketAssignmentDTO>) => {
@@ -54,7 +55,11 @@ export function TicketAssignmentPage() {
         onClose: () => setSelection(null),
         onCloseAutoFocus: (event: Event) => {
             event.preventDefault();
-            (trigger.current?.isConnected ? trigger.current : heading.current)?.focus();
+            // A resize can hide the original button while its dialog stays open.
+            const key = trigger.current?.dataset.queueTrigger;
+            const buttons = queue.current?.querySelectorAll<HTMLButtonElement>("[data-queue-trigger]") ?? [];
+            const visible = Array.from(buttons).find((button) => button.dataset.queueTrigger === key && button.getClientRects().length);
+            (visible ?? heading.current)?.focus();
         },
         onMissing: selection ? () => {
             void navigate({ to: "/ticket/$number", params: { number: String(selection.row.number) } });
@@ -63,22 +68,25 @@ export function TicketAssignmentPage() {
     if (isAuthError(list.error)) throw list.error;
 
     return (
-        <div className="min-w-0 space-y-4">
+        <div className="flex w-full min-w-0 flex-col gap-5">
             <header className="space-y-1">
                 <h1 ref={heading} tabIndex={-1} className="text-2xl font-bold tracking-tight">Penugasan Tiket</h1>
                 <p className="text-sm text-muted-foreground">Tiket dari semua pemohon.</p>
             </header>
-            <Tabs value={query.view} onValueChange={changeView}>
-                <TabsList aria-label="Tampilan penugasan">
-                    <TabsTrigger value="unassigned">Belum Ditugaskan</TabsTrigger>
-                    <TabsTrigger value="assigned">Sudah Ditugaskan</TabsTrigger>
+            <Tabs className="min-w-0 gap-3" value={query.view} onValueChange={changeView}>
+                <TabsList className="max-lg:h-auto max-lg:w-full" aria-label="Tampilan penugasan">
+                    <TabsTrigger className="max-lg:min-h-11 max-sm:px-1 max-sm:text-xs max-sm:whitespace-normal" value="unassigned">Belum Ditugaskan</TabsTrigger>
+                    <TabsTrigger className="max-lg:min-h-11 max-sm:px-1 max-sm:text-xs max-sm:whitespace-normal" value="assigned">Sudah Ditugaskan</TabsTrigger>
                 </TabsList>
                 <TabsContent value={query.view} className="space-y-4">
-                    <QueueFilters query={query} search={search} setSearch={setSearch}
+                    <QueueFilters total={list.isError ? undefined : data?.total} query={query} search={search} setSearch={setSearch}
                         update={(next) => patch({ ...next, page: 1 })} reset={resetFilters} />
-                    <section className="min-w-0 space-y-3" aria-label="Daftar tiket penugasan">
+                    <section ref={queue} className="min-w-0 space-y-3" aria-label="Daftar tiket penugasan">
                         <div className="flex items-center justify-between gap-2">
-                            <h2 className="text-sm font-semibold" aria-live="polite">Tiket{data ? ` (${formatNumber(data.total)})` : ""}</h2>
+                            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                                <h2 className="text-sm font-semibold" aria-live="polite">Tiket{data ? ` (${formatNumber(data.total)})` : ""}</h2>
+                                <span className="text-xs text-muted-foreground">{assigned ? "Terakhir diperbarui" : "Terlama dahulu"}</span>
+                            </div>
                             <Button type="button" size="sm" variant="ghost" disabled={list.isFetching} onClick={() => void list.refetch()}>
                                 <RefreshCw aria-hidden="true" />{list.isFetching ? "Memuat ulang..." : "Muat Ulang"}
                             </Button>

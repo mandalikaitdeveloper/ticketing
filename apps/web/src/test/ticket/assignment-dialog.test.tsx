@@ -74,6 +74,29 @@ async function submitWhenReady(name: string) {
     fireEvent.click(button);
 }
 
+it("explains why the current PIC cannot replace themselves and refreshes options without submitting", async () => {
+    vi.mocked(directory.list).mockResolvedValueOnce({
+        items: [{
+            id: previousStaffId, name: "Adi", email: "adi@example.test", position: null,
+            department: null, last_login_at: new Date(), open_tickets: 4,
+        }],
+        page: 1, take: 100, total: 1, query: { it_staff: true, page: 1, take: 100 },
+    });
+    const onClose = setup("reassign", makeTicket({
+        assignee: { id: previousStaffId, name: "Adi" }, allowed_actions: ["reassign"], priority: "high",
+    }));
+    const message = await screen.findByText("Belum ada staf IT lain yang bisa menggantikan PIC saat ini.");
+    const submit = screen.getByRole("button", { name: "Alihkan" });
+    expect(submit).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByRole("button", { name: "Muat Ulang Staf IT" }));
+    await chooseNina();
+    expect(message.isConnected).toBe(false);
+    expect(submit).toHaveProperty("disabled", false);
+    expect(directory.list).toHaveBeenCalledTimes(2);
+    expect(service.reassign).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+});
+
 // QA r2 N5: an empty submit of "Tugaskan" showed only "Prioritas wajib dipilih". The staff rule was an object-level
 // refine (Zod 4 skips it when a field has a type error), and the target was checked in `submit`, after the schema passed.
 describe("assignment form: every required field shows its message on submit (N5)", () => {

@@ -126,15 +126,16 @@ After success the user goes to the ticket detail, and the toast reads "Tiket TKT
 
 Floorplan: object page, display mode (DS-F03). Task: the Requester checks the status of an own ticket, and now and then edits or cancels it. The tasks of IT are in the files of S5 and S6.
 
+The wireframe shows the Deskripsi tab. Balasan and Riwayat each open a separate panel.
+
 ```wireframe
 Sidebar @sidebar | TKT-n Judul tiket @primary | Baru | Ubah | Batalkan Tiket @danger
 Menunggu ditinjau tim IT. @muted
+Deskripsi | Balasan (n) | Riwayat @muted
+Deskripsi dan Lampiran
 Jenis | Kategori | Departemen
 Prioritas | Target | Staf IT
 Pemohon | Dibuat | Diperbarui
-Deskripsi
-Riwayat @table
-< 1 2 > @muted
 ```
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
@@ -148,7 +149,7 @@ Riwayat @table
 | Key facts, group "Informasi Tiket" | `type`, `category` (`name`), `department` (`display_name`, or `slug` when no name is set, or "Tanpa departemen"). From S5 `priority` and `target_at` are in the group "Penanganan" ([assignment/ui.md](assignment/ui.md)) | – | each reader | AC13, AC16, AC17 |
 | Key facts, group "Pencatatan" | `requester` (`name`, the current name), `created_at`, `updated_at` | – | each reader | AC16, AC31 |
 | Deskripsi section | `description` as plain text, line breaks kept | – | each reader | AC19 |
-| Riwayat section (table, paged, 20 rows; the pager "Sebelumnya", "Berikutnya", and "n / total" shows only when the total is above 20, `ticket-history.tsx`) | each row: `type` as "Dibuat", "Diubah", or "Dibatalkan" (the later slices add their types); `actor` (`name`, the current name; "Sistem" when empty, S10); `created_at`; for an edit, each changed field with its `before` and `after` value as plain text | load and page → `GET /api/app/tickets/:number/changes?page&take` | each reader | AC29, AC19 |
+| Riwayat section (phone timeline or table, paged, 20 rows; the pager "Sebelumnya", "Berikutnya", and "n / total" shows only when the total is above 20, `ticket-history.tsx`) | each row: `type` as "Dibuat", "Diubah", or "Dibatalkan" (the later slices add their types); `actor` (`name`, the current name; "Sistem" when empty, S10); `created_at`; for an edit, each changed field with its `before` and `after` value as plain text | load and page → `GET /api/app/tickets/:number/changes?page&take` | each reader | AC29, AC19 |
 
 When `allowed_actions` is empty (for example `cancelled`) the header shows no action at all (AC34). The buttons are a UX control: the backend decides (BR22). Edit and cancel are secondary decisions on an existing object. The primary action of the Requester is "Balas" in the composer (S3).
 

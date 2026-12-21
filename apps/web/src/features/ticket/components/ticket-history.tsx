@@ -94,7 +94,7 @@ export function TicketHistory({ number, page, onPageChange }: { number: number; 
     const recoveryPage = data && outOfRangePage(data);
 
     return (
-        <section id="riwayat" className="scroll-mt-4 space-y-3 rounded-md border bg-card p-4">
+        <section className="space-y-3 rounded-md border bg-card p-4">
             <h2 className="font-semibold">Riwayat</h2>
             {history.isPending && <Skeleton className="h-24 w-full" />}
             {history.isError && (
@@ -107,13 +107,19 @@ export function TicketHistory({ number, page, onPageChange }: { number: number; 
                 <Button type="button" variant="outline" onClick={() => onPageChange(recoveryPage)}>Kembali ke halaman {recoveryPage}</Button>
             ) : data && !history.isError && (
                 <>
-                    <Table>
-                        <TableHeader><TableRow><TableHead>Perubahan</TableHead><TableHead>Oleh</TableHead><TableHead>Waktu</TableHead></TableRow></TableHeader>
-                        <TableBody>{data.items.map((change) => (
-                            <TableRow key={change.version}>
-                                <TableCell className="whitespace-normal"><span className="font-medium">{TICKET_CHANGE_LABELS[change.type]}</span><ChangedFields change={change} /></TableCell>
-                                <TableCell className="whitespace-normal">{change.actor?.name ?? "Sistem"}</TableCell>
-                                <TableCell className="whitespace-normal">{ParseDate(change.created_at)}</TableCell>
+                    <Table className="max-md:block">
+                        <TableHeader className="max-md:sr-only"><TableRow><TableHead>Perubahan</TableHead><TableHead>Oleh</TableHead><TableHead>Waktu</TableHead></TableRow></TableHeader>
+                        <TableBody className="max-md:block max-md:pl-1.5">{data.items.map((change) => (
+                            <TableRow key={change.version}
+                                className="group max-md:relative max-md:flex max-md:flex-wrap max-md:gap-x-2 max-md:gap-y-1 max-md:border-b-0 max-md:pb-5 max-md:pl-5 max-md:last:pb-0 max-md:hover:bg-transparent">
+                                <TableCell className="whitespace-normal max-md:w-full max-md:p-0 max-md:text-sm max-md:wrap-anywhere">
+                                    <span aria-hidden="true" className="absolute top-2 left-0 h-full border-l group-last:hidden md:hidden" />
+                                    <span aria-hidden="true" className="absolute top-1.5 -left-1 size-2.5 rounded-full bg-primary md:hidden" />
+                                    <span className="font-medium">{TICKET_CHANGE_LABELS[change.type]}</span>
+                                    <ChangedFields change={change} />
+                                </TableCell>
+                                <TableCell className="whitespace-normal max-md:p-0 max-md:text-xs max-md:wrap-anywhere">{change.actor?.name ?? "Sistem"}</TableCell>
+                                <TableCell className="whitespace-normal max-md:p-0 max-md:text-xs max-md:text-muted-foreground">{ParseDate(change.created_at)}</TableCell>
                             </TableRow>
                         ))}</TableBody>
                     </Table>
