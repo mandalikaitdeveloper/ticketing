@@ -10,3 +10,7 @@ Summary (reviewer): the rejection of F1 holds. Every `is_system: true` session g
 
 Findings: none.
 Coverage (reviewer): the r1 record, the whole r2 delta, scope.ts, permissions.ts, home-page.ts, require-permission.ts, and the route guards under apps/web/src/app/(application)/ticket/.
+
+# CODE delta review after the dev merge
+
+Reviewed commit: 67ea6c36 (merge 64d9f59e with conflict resolutions after #212, plus the option-count fix). Reviewer: codex:gpt-6-luna (medium), read-only. Exit 0. Verdict: APPROVED, no findings.

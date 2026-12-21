@@ -112,3 +112,6 @@ Notes:
 | self-review QA | T14 | claude:claude-opus-5-5 | – | docs/qa/README.md checklist | – | 13 BB + 6 WB PASS in Vitest; security PASS; CODE r2 APPROVED; Result FAIL only for Q1 (browser check not run) |
 | QA browser | – | claude:claude-opus-5-5 | be7fd027 | Playwright Chromium on scratch API/web, sessions minted with startSession | 0 | Q1 fixed: browser cases PASS; QA Result PASS; scratch DB dropped, Redis db 5 flushed |
 | QA final r6–r7 | – | codex:gpt-6-luna (medium) | 201c3bb4, 3d4e6f1a | codex exec -s read-only -c approval_policy=never | 0 | r6 REVISE (BB12 wording) fixed; r7 APPROVED; past the cap on the user's merge instruction |
+| merge dev | – | claude:claude-opus-5-5 | e64a43bf → 64d9f59e | `git merge --no-edit origin/dev` (after #212) | 0 | Conflicts in sidebar.config.ts, 5 layout tests, auth/ui.md, navigation.md, prd/README.md resolved to keep both removals; restored the `filterSidebarItems` tests that T7 had dropped |
+| FE fix | – | claude:claude-opus-5-5 | 64d9f59e → 67ea6c36 | web gate; test:ui; build; parity --strict; check:security | 0 each after the fix | test:ui 1 fail (option count 12) → 754 pass; gate 849 logic; `security-quality: PASS (33 changed files, 1 security scope(s))` |
+| CODE delta | – | codex:gpt-6-luna (medium) | 67ea6c36 | codex exec -s read-only -c approval_policy=never | 0 | APPROVED, no findings |
