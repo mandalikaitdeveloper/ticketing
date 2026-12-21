@@ -1,0 +1,66 @@
+# QA: single IT dashboard
+
+Date: 2026-12-22 · Branch: `bugfix/single-it-dashboard` · Plan: [2026-12-21-single-it-dashboard](../plans/2026-12-21-single-it-dashboard.md)
+Modules: [dashboard](../modules/dashboard/README.md)
+Head commit: `deeccc23` · Team mode: team · QA holder: Mikael Aditya N
+Result: PENDING (browser check of AC2, AC5, AC10, AC12 not run; finding Q1) · Sign-off: pending
+
+## Environment
+
+- Vitest 5 logic and UI suites in `apps/web` (jsdom); no API or database: the change is frontend only.
+- Accounts per role: the preset fixtures `PRESET_ADMIN_IT`, `PRESET_IT_STAFF`, `PRESET_REQUESTER` and key lists in the tests; no real account.
+- Browser verification: skipped — not requested in this session. The plan asks a browser check with the presets for AC2, AC5, AC10, AC12 (T12). It needs the user's yes and a live ERP-FLAMBOYAN session (`frontend-testing` → Browser and E2E gate).
+
+## Black box
+
+Cases from AC1–AC13 of the module README. "Vitest" means the case ran as a route or hook test that drives the real router, guard, or hook.
+
+| ID | AC | Type | Steps | Expected | Actual | Result | Evidence |
+|---|---|---|---|---|---|---|---|
+| BB1 | AC1 | main | System account; open the sidebar and Cari menu | No greeting entry, no link to `/` | No greeting entry for any key set | PASS | `sidebar.permissions.test.ts` → "has no greeting entry"; `use.navigation.test.tsx` → "shows no greeting entry for %s (AC1)"; `navigation-search.test.ts` → "finds one Dasbor IT and no greeting entry" |
+| BB2 | AC2 | main | Admin IT preset opens `/` | Dasbor IT opens; Penugasan Tiket stays in the menu | Navigate to `/ticket/dashboard` | PASS (Vitest); browser not run | `home-redirect.test.ts` → "sends the Admin IT preset to Dasbor IT, before Penugasan tiket (AC2)" |
+| BB3 | AC3 | main | Only `dashboard:read`; open `/` and Cari menu | Dasbor IT is the first link and opens; search lists it once | First entry, one search result | PASS | `sidebar.permissions.test.ts` → "shows Dasbor IT for dashboard:read only, first …"; `home-page.test.ts` → AC3 |
+| BB4 | AC4 | boundary | `is_system` with no key opens `/` | Dasbor IT opens; one dashboard entry | Navigate to `/ticket/dashboard` | PASS | `home-redirect.test.ts` → AC4; `home-page.test.ts` → "never sends an is_system account to a ticket page …" |
+| BB5 | AC5 | main | Only `ticket:read-all` opens `/` | Penugasan Tiket with its default search | Navigate with the default search | PASS (Vitest); browser not run | `home-redirect.test.ts` → AC5 |
+| BB6 | AC6 | main | Staf IT, with and without the Pemohon preset | Antrean Saya with its default search | Navigate to `/ticket/worklist` | PASS | `home-redirect.test.ts` → "sends %s to Antrean saya …" (2 cases) |
+| BB7 | AC7 | main | Pemohon preset opens `/` | Tiket Saya; Kalender IT stays | Navigate to `/ticket` | PASS | `home-redirect.test.ts` → AC7 |
+| BB8 | AC8 | main | Only `activity-log:read` | Log Aktivitas | Navigate to `/activity-log` | PASS | `home-redirect.test.ts` → AC8; `sidebar.permissions.test.ts` → "names the first visible destination" |
+| BB9 | AC9 | boundary | Only `notification:read` (no sidebar link) | Profil | Navigate to `/me` | PASS | `home-redirect.test.ts` → AC9 |
+| BB10 | AC10 | negative | Regular account with no key | Akses Ditolak, no navigation | Home renders nothing, no navigate; the shell shows Akses Ditolak | PASS (Vitest); browser not run | `home-redirect.test.ts` → AC10 |
+| BB11 | AC11 | boundary | `/me` still pending | Loading state, no redirect | `role="status"`, no navigate | PASS | `home-redirect.test.ts` → AC11 |
+| BB12 | AC12 | permission | Pemohon, Staf IT, Admin IT without the key open `/ticket/dashboard` | Guard returns to `/`, which opens their ticket page; no loop | Redirect to `/` before any card request; `/` resolves to the ticket page (BB6, BB7) | PASS (Vitest); browser not run | `ticket/dashboard/dashboard.route.test.ts` → "redirects %s before any card request" |
+| BB13 | AC13 | permission | Pemohon and Staf IT search the menu | Neither dashboard appears | Hidden in sidebar and search | PASS | `use.navigation.test.tsx` → "hides Dasbor IT in the sidebar and the menu search for the %s (AC13)" |
+
+## White box
+
+| ID | BR / AC | Code location | Path or branch | Test that proves it | Result | Note |
+|---|---|---|---|---|---|---|
+| WB1 | BR1 | `apps/web/src/components/layout/sidebar.config.ts:71` | The Dashboard `/` entry and its `home` gate are gone; Dasbor IT is the first item | `sidebar.permissions.test.ts` → "has no greeting entry" | PASS | |
+| WB2 | BR2 | `apps/web/src/features/auth/home-page.ts:25` | Effective `dashboard:read` true → Dasbor IT; false → next rule | `home-page.test.ts` → AC2, AC3, AC4, is_system invariant | PASS | |
+| WB3 | BR3 | `apps/web/src/features/auth/home-page.ts:28-31` | read-all, then read-assigned, then read-own, from the session keys | `home-page.test.ts` → AC5, AC6, AC7 | PASS | |
+| WB4 | BR4 | `apps/web/src/features/auth/home-page.ts:32-33`, `apps/web/src/components/layout/use.navigation.ts:27-31` | Other `ticketing:` key → first visible destination, else Profil | `home-page.test.ts` → AC8, AC9; `sidebar.permissions.test.ts` → AC8, AC9 | PASS | |
+| WB5 | BR5 | `apps/web/src/app/(application)/index.tsx:19-24`, `home-page.ts:35` | No session → loading; denied → null | `home-redirect.test.ts` → AC10, AC11; `home-page.test.ts` → "ignores a key outside the Ticketing prefix" | PASS | |
+| WB6 | BR6 | `apps/web/src/app/(application)/ticket/dashboard.tsx:10`, `apps/web/src/features/auth/require-permission.ts:45` | Guard without the key → redirect to `/`; API denial unchanged | `dashboard.route.test.ts` → "redirects %s …"; the backend 403 tests of the dashboard are unchanged | PASS | |
+
+## Security review
+
+| Track | Evidence file | High/medium open | Result |
+|---|---|---|---|
+| fe | `docs/reviews/2026-12-21-single-it-dashboard-fe-security.md` | 0 | PASS |
+
+CODE review (another model family): `codex:gpt-6-luna` (medium), round 2, verdict APPROVED, record
+`docs/reviews/2026-12-21-single-it-dashboard-code-r2.md` (round 1: `…-code-r1.md`, F1 rejected with evidence).
+
+## Findings
+
+| ID | Severity | Found in | Description | Owner position | Status |
+|---|---|---|---|---|---|
+| Q1 | medium | BB2, BB5, BB10, BB12 | The plan's browser check with the presets did not run. Vitest drives the real router and guards, but no real ERP session checked the redirect | QA (needs the user's yes and a live ERP session) | open |
+
+## Sign-off
+
+- [x] Every BB and WB row is PASS in Vitest.
+- [ ] No high or medium finding is open (Q1 is open).
+- [x] No password, token, cookie, or reset link appears in the evidence.
+
+QA sign-off: pending Q1.

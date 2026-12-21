@@ -100,3 +100,4 @@ Notes:
 | hand-off ARC | T11 | claude:claude-opus-5-5 | fb8b2f38 | – | – | ARC → QA (Mikael, same holder): CODE branch review, QA report |
 | CODE r1 | – | codex:gpt-6-luna (medium) | 681d1f43 | codex exec -s read-only -c approval_policy=never | 0 | REVISE: F1 (high, FS01) rejected with evidence (scope.ts:7, permissions.ts:25); invariant test added in d40daaae (11 pass, typecheck 0); docs/reviews/2026-12-21-single-it-dashboard-code-r1.md |
 | CODE r2 | – | codex:gpt-6-luna (medium) | a532b8e8 | codex exec -s read-only -c approval_policy=never | 0 | APPROVED, no findings; docs/reviews/2026-12-21-single-it-dashboard-code-r2.md |
+| QA | T12, T13 | claude:claude-opus-5-5 | deeccc23 | evidence read from the tests; CODE r2 APPROVED | – | docs/qa/2026-12-21-single-it-dashboard.md: 13 BB + 6 WB PASS in Vitest; Q1 (medium) open: browser check of AC2, AC5, AC10, AC12 not run (needs user yes + live ERP); Result PENDING |
