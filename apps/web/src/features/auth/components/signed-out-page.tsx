@@ -1,6 +1,6 @@
 import { Loader2 } from "lucide-react";
 import { useEffect } from "react";
-import { autoSsoLogin } from "../auth.sso";
+import { startSsoLoginAfterSignOut } from "../auth.sso";
 
 export function LogoutSpinner() {
   return (
@@ -13,7 +13,7 @@ export function LogoutSpinner() {
 
 export function SignedOutPage() {
   useEffect(() => {
-    autoSsoLogin(undefined, "replace");
+    startSsoLoginAfterSignOut();
   }, []);
 
   return <LogoutSpinner />;

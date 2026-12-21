@@ -1,5 +1,5 @@
-import { LOGOUT_INCOMPLETE_MESSAGE, LOGOUT_INCOMPLETE_TITLE, ssoErrorMessage } from "../auth.labels";
-import { LOGOUT_INCOMPLETE_REASON } from "../auth.sso";
+import { AUTO_LOGIN_STOPPED_MESSAGE, LOGOUT_INCOMPLETE_MESSAGE, LOGOUT_INCOMPLETE_TITLE, ssoErrorMessage } from "../auth.labels";
+import { AUTO_LOGIN_STOPPED_REASON, LOGOUT_INCOMPLETE_REASON } from "../auth.sso";
 import { AuthMessageCard } from "./auth-message-card";
 
 export function SsoErrorPage({ reason }: { reason: string | undefined }) {
@@ -10,7 +10,7 @@ export function SsoErrorPage({ reason }: { reason: string | undefined }) {
   return (
     <AuthMessageCard
       title="Tidak bisa masuk ke Ticketing"
-      message={ssoErrorMessage(reason)}
+      message={reason === AUTO_LOGIN_STOPPED_REASON ? AUTO_LOGIN_STOPPED_MESSAGE : ssoErrorMessage(reason)}
       actionLabel="Coba Lagi"
     />
   );
