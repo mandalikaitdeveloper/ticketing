@@ -1,5 +1,4 @@
 import {
-  Home,
   History,
   PlugZap,
   Building2,
@@ -13,7 +12,6 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { ResponseTicketCountersDTO } from "@ticketing/shared/ticket/summary/summary.schema";
-import type { HomeKind } from "@/features/auth/home-page";
 import { PERMISSIONS, type PermissionKey } from "@/shared/permissions";
 
 /** Key of a menu counter in the answer of `GET /api/app/tickets/counters`. */
@@ -53,11 +51,6 @@ export type SidebarItemConfig = {
   perm?: PermissionKey | PermissionKey[];
   /** Every listed permission is required in addition to the existing any-of `perm` gate. */
   allOf?: readonly PermissionKey[];
-  /**
-   * Home gate (D4, rbac BR12). The item shows only to a person whose home page is of this kind
-   * (`homeFor`). The kind is the third argument of the filter; without it the item is hidden.
-   */
-  home?: HomeKind;
   items?: SidebarItemConfig[];
 };
 
@@ -68,14 +61,14 @@ export type SidebarGroupConfig = {
 };
 
 /**
- * Static navigation tree. The foundation keeps the dashboard, the integration client
- * admin, and the activity log (ADR 0011 item 6). Own-account pages (Profil) live in the
+ * Static navigation tree. Dasbor IT is the first entry and the only dashboard (docs/modules/dashboard BR1, BR2);
+ * the foundation also keeps the integration client admin and the activity log (ADR 0011 item 6). Own-account pages (Profil) live in the
  * profile menu (`account-menu-items.tsx`), not in a sidebar group (DS-L06).
  */
 export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
   {
     items: [
-      { title: "Dashboard", url: "/", icon: Home, home: "dashboard" },
+      { title: "Dasbor IT", url: "/ticket/dashboard", icon: LayoutDashboard, perm: PERMISSIONS.ticketing.dashboardRead },
       {
         title: "Tiket Saya",
         url: "/ticket",
@@ -88,7 +81,6 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
       { title: "Antrean Saya", url: "/ticket/worklist", icon: ListChecks, perm: PERMISSIONS.ticketing.ticketReadAssigned, counter: "worklist" },
       { title: "Penugasan Tiket", url: "/ticket/assignment", icon: ClipboardList, perm: PERMISSIONS.ticketing.ticketReadAll, counter: "assignment_queue" },
       { title: "Kalender IT", url: "/it-calendar", icon: CalendarDays, perm: PERMISSIONS.ticketing.calendarRead },
-      { title: "Dasbor IT", url: "/ticket/dashboard", icon: LayoutDashboard, perm: PERMISSIONS.ticketing.dashboardRead },
     ],
   },
   {
@@ -150,9 +142,8 @@ export function isSidebarLeafActive(item: SidebarItemConfig, pathname: string, s
 /** Predicate supplied by the caller (wraps `usePermissions().hasAny`). */
 export type PermPredicate = (perm: PermissionKey | PermissionKey[]) => boolean;
 
-function isItemAllowed(item: SidebarItemConfig, can: PermPredicate, home?: HomeKind): boolean {
+function isItemAllowed(item: SidebarItemConfig, can: PermPredicate): boolean {
   return (
-    (item.home === undefined || item.home === home) &&
     (item.perm === undefined || can(item.perm)) &&
     (item.allOf === undefined || item.allOf.every((key) => can(key)))
   );
@@ -179,7 +170,6 @@ function pruneOrphanLabels(items: SidebarItemConfig[]): SidebarItemConfig[] {
 export function filterSidebarItems(
   items: SidebarItemConfig[],
   can: PermPredicate,
-  home?: HomeKind,
 ): SidebarItemConfig[] {
   const kept: SidebarItemConfig[] = [];
 
@@ -188,10 +178,10 @@ export function filterSidebarItems(
       kept.push(item);
       continue;
     }
-    if (!isItemAllowed(item, can, home)) continue;
+    if (!isItemAllowed(item, can)) continue;
 
     if (item.items?.length) {
-      const children = filterSidebarItems(item.items, can, home);
+      const children = filterSidebarItems(item.items, can);
       if (children.some((c) => c.url || c.items?.length)) {
         kept.push({ ...item, items: children });
       }
@@ -207,12 +197,32 @@ export function filterSidebarItems(
 export function filterSidebarGroups(
   groups: SidebarGroupConfig[],
   can: PermPredicate,
-  home?: HomeKind,
 ): SidebarGroupConfig[] {
   return groups
     .map((group) => ({
       ...group,
-      items: filterSidebarItems(group.items, can, home),
+      items: filterSidebarItems(group.items, can),
     }))
     .filter((group) => group.items.some((i) => i.url || i.items?.length));
+}
+
+/** URL of the first link in the visible tree, in sidebar order, or null when no link is visible (BR4). */
+export function firstSidebarDestination(groups: SidebarGroupConfig[]): string | null {
+  const first = (items: SidebarItemConfig[]): string | null => {
+    for (const item of items) {
+      if (item.label) continue;
+      if (item.items?.length) {
+        const nested = first(item.items);
+        if (nested) return nested;
+        continue;
+      }
+      if (item.url) return item.url;
+    }
+    return null;
+  };
+  for (const group of groups) {
+    const url = first(group.items);
+    if (url) return url;
+  }
+  return null;
 }

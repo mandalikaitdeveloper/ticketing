@@ -174,10 +174,11 @@ describe("S2 ticket routes", () => {
         expect(router.state.matches.at(-1)?.meta).not.toContainEqual({ title: "Ticketing — Dashboard" });
     });
 
-    it("keeps the page title for a person who holds a key", async () => {
-        const router = setup("/", [], true); // an is_system account lands on the Dashboard
+    it("names the tab Memuat, not Dashboard, while home resolves for a person who holds a key (dashboard BR1)", async () => {
+        const router = setup("/", [], true); // an is_system account; home then opens Dasbor IT
         await router.load();
-        expect(router.state.matches.at(-1)?.meta).toContainEqual({ title: "Ticketing — Dashboard" });
+        expect(router.state.matches.at(-1)?.meta).toContainEqual({ title: "Ticketing — Memuat" });
+        expect(router.state.matches.at(-1)?.meta).not.toContainEqual({ title: "Ticketing — Dashboard" });
     });
 
     it("opens the ticket list with the defaults for a typed bad search (F3)", async () => {

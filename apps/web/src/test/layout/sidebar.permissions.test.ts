@@ -1,22 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
     SIDEBAR_GROUPS,
-    filterSidebarGroups as filterGroupsByHome,
-    filterSidebarItems,
+    filterSidebarGroups,
+    firstSidebarDestination,
     type SidebarGroupConfig,
     type SidebarItemConfig,
     type PermPredicate,
 } from "@/components/layout/sidebar.config";
-import type { HomeKind } from "@/features/auth/home-page";
 import { PERMISSIONS, getAllPermissionKeys } from "@/shared/permissions";
-
-/**
- * Key gating tests assume the greeting home page, where the entry Dashboard shows (D4).
- * The "home gate" tests below pass the kind of home page on purpose.
- */
-function filterSidebarGroups(groups: SidebarGroupConfig[], can: PermPredicate, home: HomeKind | undefined = "dashboard") {
-    return filterGroupsByHome(groups, can, home);
-}
 
 /** Any-of semantics, like `usePermissions().hasAny`; `isSystem` stands for an `is_system` account that passes every key (BR8) in these fixtures. */
 function canFrom(perms: string[], isSystem = false): PermPredicate {
@@ -45,11 +36,11 @@ function labelsOf(groups: SidebarGroupConfig[]): Array<string | undefined> {
 }
 
 const ALL_TITLES = [
-    "Dashboard", "Tiket Saya", "Antrean Saya", "Penugasan Tiket", "Kalender IT", "Dasbor IT",
+    "Dasbor IT", "Tiket Saya", "Antrean Saya", "Penugasan Tiket", "Kalender IT",
     "Integrasi API", "Log Aktivitas", "Departemen", "Target Bawaan", "Hari Libur", "Kategori",
 ];
 const ALL_URLS = [
-    "/", "/ticket", "/ticket/worklist", "/ticket/assignment", "/it-calendar", "/ticket/dashboard",
+    "/ticket/dashboard", "/ticket", "/ticket/worklist", "/ticket/assignment", "/it-calendar",
     "/integration-client", "/activity-log", "/department", "/ticket/target-default", "/holiday", "/category",
 ];
 
@@ -78,41 +69,41 @@ describe("sidebar tree", () => {
         const requester = [PERMISSIONS.ticketing.calendarRead, PERMISSIONS.ticketing.ticketReadOwn];
         const staff = [PERMISSIONS.ticketing.calendarRead, PERMISSIONS.ticketing.ticketReadAssigned];
         const admin = [PERMISSIONS.ticketing.calendarRead, PERMISSIONS.ticketing.ticketReadAll];
-        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom(requester)))).toEqual(["Dashboard", "Tiket Saya", "Kalender IT"]);
-        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom(staff)))).toEqual(["Dashboard", "Antrean Saya", "Kalender IT"]);
-        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom(admin)))).toEqual(["Dashboard", "Penugasan Tiket", "Kalender IT"]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom(requester)))).toEqual(["Tiket Saya", "Kalender IT"]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom(staff)))).toEqual(["Antrean Saya", "Kalender IT"]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom(admin)))).toEqual(["Penugasan Tiket", "Kalender IT"]);
     });
 
     it("AC40: hides Kalender IT for a person without calendar:read", () => {
         const noKey = canFrom([PERMISSIONS.ticketing.ticketReadOwn, PERMISSIONS.ticketing.categoryRead]);
-        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, noKey))).toEqual(["Dashboard", "Tiket Saya"]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, noKey))).toEqual(["Tiket Saya"]);
     });
 
     it("shows Hari Libur for holiday:read and Kategori for category:manage, each alone", () => {
         const holiday = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.holidayRead]));
-        expect(titlesOf(holiday)).toEqual(["Dashboard", "Hari Libur"]);
-        expect(labelsOf(holiday)).toEqual([undefined, "Pengaturan"]);
+        expect(titlesOf(holiday)).toEqual(["Hari Libur"]);
+        expect(labelsOf(holiday)).toEqual(["Pengaturan"]);
         const category = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.categoryManage]));
-        expect(titlesOf(category)).toEqual(["Dashboard", "Kategori"]);
+        expect(titlesOf(category)).toEqual(["Kategori"]);
     });
 
     it("keeps Kategori hidden for category:read alone", () => {
         const can = canFrom([PERMISSIONS.ticketing.categoryRead]);
-        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dashboard"]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual([]);
     });
 
     it("shows Antrean Saya for ticket:read-assigned only, and reads the key, not a role (AC70)", () => {
         const can = canFrom([PERMISSIONS.ticketing.ticketReadAssigned]);
-        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dashboard", "Antrean Saya"]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Antrean Saya"]);
         const withoutKey = canFrom([PERMISSIONS.ticketing.ticketWork, PERMISSIONS.ticketing.ticketReadOwn, PERMISSIONS.ticketing.ticketCloseAssigned]);
-        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, withoutKey))).toEqual(["Dashboard", "Tiket Saya"]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, withoutKey))).toEqual(["Tiket Saya"]);
     });
 
-    it("shows Dasbor IT for dashboard:read only, after Penugasan Tiket (AC1, AC2)", () => {
+    it("shows Dasbor IT for dashboard:read only, first and before Penugasan Tiket (dashboard BR2, AC2, AC3)", () => {
         const can = canFrom([PERMISSIONS.ticketing.dashboardRead]);
-        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dashboard", "Dasbor IT"]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dasbor IT"]);
         const both = canFrom([PERMISSIONS.ticketing.dashboardRead, PERMISSIONS.ticketing.ticketReadAll]);
-        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, both))).toEqual(["Dashboard", "Penugasan Tiket", "Dasbor IT"]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, both))).toEqual(["Dasbor IT", "Penugasan Tiket"]);
     });
 
     it("names one counter on each entry that has one, and none on Dasbor IT (BR1)", () => {
@@ -127,51 +118,51 @@ describe("sidebar tree", () => {
 
     it("shows Tiket Saya for ticket:read-own only", () => {
         const can = canFrom([PERMISSIONS.ticketing.ticketReadOwn]);
-        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dashboard", "Tiket Saya"]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Tiket Saya"]);
     });
 
     it("shows Penugasan Tiket for ticket:read-all only", () => {
         const can = canFrom([PERMISSIONS.ticketing.ticketReadAll]);
-        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dashboard", "Penugasan Tiket"]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Penugasan Tiket"]);
     });
 
     it.each([
         PERMISSIONS.ticketing.ticketCreate, PERMISSIONS.ticketing.ticketWork, PERMISSIONS.ticketing.ticketCloseAssigned,
     ])("hides every ticket and settings destination for %s", (permission) => {
-        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([permission])))).toEqual(["Dashboard"]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([permission])))).toEqual([]);
     });
 
     it("shows Departemen for department:read and Target Bawaan for target-default:read", () => {
         const department = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.departmentRead]));
-        expect(titlesOf(department)).toEqual(["Dashboard", "Departemen"]);
+        expect(titlesOf(department)).toEqual(["Departemen"]);
         const target = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.targetDefaultRead]));
-        expect(titlesOf(target)).toEqual(["Dashboard", "Target Bawaan"]);
-        expect(labelsOf(target)).toEqual([undefined, "Pengaturan"]);
+        expect(titlesOf(target)).toEqual(["Target Bawaan"]);
+        expect(labelsOf(target)).toEqual(["Pengaturan"]);
     });
 
     it("does not show Departemen for department:manage alone", () => {
         const can = canFrom([PERMISSIONS.ticketing.departmentManage]);
-        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual(["Dashboard"]);
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, can))).toEqual([]);
     });
 
     it("shows every destination for an is_system account (BR8)", () => {
         expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([], true)))).toEqual(ALL_TITLES);
     });
 
-    it("shows only Dashboard for a user with no permissions and hides the empty groups", () => {
+    it("shows no entry for a user with no permissions and hides every empty group (dashboard BR1)", () => {
         const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([]));
-        expect(titlesOf(groups)).toEqual(["Dashboard"]);
-        expect(labelsOf(groups)).toEqual([undefined]);
+        expect(titlesOf(groups)).toEqual([]);
+        expect(labelsOf(groups)).toEqual([]);
     });
 
     it("shows Integrasi API only for ticketing:integration:read", () => {
         const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.integrationRead]));
-        expect(titlesOf(groups)).toEqual(["Dashboard", "Integrasi API"]);
+        expect(titlesOf(groups)).toEqual(["Integrasi API"]);
     });
 
     it("shows Log Aktivitas only for ticketing:activity-log:read", () => {
         const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.activityLogRead]));
-        expect(titlesOf(groups)).toEqual(["Dashboard", "Log Aktivitas"]);
+        expect(titlesOf(groups)).toEqual(["Log Aktivitas"]);
     });
 
     it("links each item to its route and gives it an icon for the collapsed rail", () => {
@@ -181,50 +172,22 @@ describe("sidebar tree", () => {
     });
 });
 
-describe("home gate of the entry Dashboard (D4, BR12)", () => {
+describe("single dashboard entry (dashboard BR1, BR2, BR4)", () => {
     const everything = canFrom(getAllPermissionKeys());
 
-    it.each<HomeKind>(["assignments", "worklist", "mine", "denied"])("hides Dashboard when the home page is %s", (home) => {
-        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, everything, home))).not.toContain("Dashboard");
+    it("has no greeting entry: no link to / and no title Dashboard, whatever keys the person holds", () => {
+        const urls = SIDEBAR_GROUPS.flatMap((group) => group.items).map((item) => item.url);
+        expect(urls).not.toContain("/");
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, everything))).not.toContain("Dashboard");
+        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, everything)).filter((title) => title === "Dasbor IT")).toHaveLength(1);
     });
 
-    it("hides Dashboard when the home kind is unknown, whatever keys the person holds", () => {
-        expect(titlesOf(filterGroupsByHome(SIDEBAR_GROUPS, everything, undefined))).not.toContain("Dashboard");
-        expect(titlesOf(filterGroupsByHome(SIDEBAR_GROUPS, everything))).not.toContain("Dashboard");
+    it("names the first visible destination in sidebar order (AC8)", () => {
+        expect(firstSidebarDestination(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.activityLogRead])))).toBe("/activity-log");
+        expect(firstSidebarDestination(filterSidebarGroups(SIDEBAR_GROUPS, everything))).toBe("/ticket/dashboard");
     });
 
-    it("shows Dashboard when the home page is the greeting page, first in the menu", () => {
-        expect(titlesOf(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([]), "dashboard"))).toEqual(["Dashboard"]);
-    });
-});
-
-describe("filterSidebarItems", () => {
-    const tree: SidebarItemConfig[] = [
-        { label: "Section" },
-        {
-            title: "Branch",
-            perm: PERMISSIONS.ticketing.activityLogRead,
-            items: [
-                { title: "Open child", url: "/open" },
-                { title: "Gated child", url: "/gated", perm: PERMISSIONS.ticketing.integrationRead },
-            ],
-        },
-        { title: "Both keys", url: "/both", allOf: [PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.integrationRead] },
-    ];
-
-    it("keeps a branch with the children the user may see", () => {
-        const kept = filterSidebarItems(tree, canFrom([PERMISSIONS.ticketing.activityLogRead]));
-        expect(titlesOf([{ items: kept }])).toEqual(["Branch", "Open child"]);
-    });
-
-    it("drops a branch whose gate fails and prunes the label that led it", () => {
-        expect(filterSidebarItems(tree, canFrom([]))).toEqual([]);
-    });
-
-    it("requires every allOf key in addition to the any-of gate", () => {
-        const one = filterSidebarItems(tree, canFrom([PERMISSIONS.ticketing.activityLogRead]));
-        expect(titlesOf([{ items: one }])).not.toContain("Both keys");
-        const both = filterSidebarItems(tree, canFrom([PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.integrationRead]));
-        expect(titlesOf([{ items: both }])).toContain("Both keys");
+    it("names no destination when no link is visible (AC9)", () => {
+        expect(firstSidebarDestination(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.notificationRead])))).toBeNull();
     });
 });

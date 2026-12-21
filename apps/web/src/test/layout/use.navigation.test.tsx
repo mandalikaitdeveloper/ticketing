@@ -40,7 +40,7 @@ describe("shared navigation visibility", () => {
     it("updates visible menus after permission changes", () => {
         const { result, store } = setup(user([]));
         act(() => store.set(currentUserAtom, user([PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.integrationRead])));
-        expect(urlsOf(result)).toEqual(["/", "/integration-client", "/activity-log"]);
+        expect(urlsOf(result)).toEqual(["/integration-client", "/activity-log"]);
         act(() => store.set(currentUserAtom, user([])));
         expect(urlsOf(result)).toEqual([]);
     });
@@ -49,7 +49,7 @@ describe("shared navigation visibility", () => {
         const { result } = setup(user([], { is_system: true }));
         // Tiket Saya needs ticket:read-own, an actor key: the system account never gets it.
         expect(urlsOf(result)).toEqual([
-            "/", "/ticket/assignment", "/it-calendar", "/ticket/dashboard", "/integration-client", "/activity-log",
+            "/ticket/dashboard", "/ticket/assignment", "/it-calendar", "/integration-client", "/activity-log",
             "/department", "/ticket/target-default", "/holiday", "/category",
         ]);
     });
@@ -60,40 +60,34 @@ describe("shared navigation visibility", () => {
     });
 });
 
-describe("AC24: the entry Dashboard shows only when the home page is the greeting page (BR12, D4)", () => {
+describe("single dashboard entry in the shell (dashboard BR1, BR2, BR6)", () => {
     it.each([
         ["Pemohon preset", PRESET_REQUESTER],
         ["Staf IT preset", PRESET_IT_STAFF],
         ["Admin IT preset", PRESET_IT_ADMIN],
-        ["Pemohon and Staf IT", [...PRESET_REQUESTER, ...PRESET_IT_STAFF]],
-        ["Staf IT and Admin IT", [...PRESET_IT_STAFF, ...PRESET_IT_ADMIN]],
-        ["Pemohon and Admin IT", [...PRESET_REQUESTER, ...PRESET_IT_ADMIN]],
         ["all three presets", [...PRESET_REQUESTER, ...PRESET_IT_STAFF, ...PRESET_IT_ADMIN]],
-        ["only ticket:read-own", [PERMISSIONS.ticketing.ticketReadOwn]],
-    ])("hides Dashboard for %s", (_name, keys) => {
+        ["only activity-log:read", [PERMISSIONS.ticketing.activityLogRead]],
+    ])("shows no greeting entry for %s (AC1)", (_name, keys) => {
         const { result } = setup(user([...keys]));
         expect(urlsOf(result)).not.toContain("/");
     });
 
-    it("shows Dashboard for a person who holds only a foundation key", () => {
-        const { result } = setup(user([PERMISSIONS.ticketing.activityLogRead]));
-        expect(urlsOf(result)).toEqual(["/", "/activity-log"]);
+    it("puts Dasbor IT first for the Admin IT preset and keeps Penugasan Tiket (AC2)", () => {
+        const { result } = setup(user([...PRESET_IT_ADMIN]));
+        expect(urlsOf(result).slice(0, 2)).toEqual(["/ticket/dashboard", "/ticket/assignment"]);
     });
 
-    it("shows Dashboard for an is_system account without a ticket key, though the bypass adds ticket:read-all", () => {
+    it("shows Dasbor IT first to an is_system account without explicit keys (AC4)", () => {
         const { result } = setup(user([], { is_system: true }));
-        expect(urlsOf(result)[0]).toBe("/");
+        expect(urlsOf(result)[0]).toBe("/ticket/dashboard");
     });
 
-    it("hides Dashboard for an is_system account that holds a ticket read key", () => {
-        const { result } = setup(user([PERMISSIONS.ticketing.ticketReadOwn], { is_system: true }));
-        expect(urlsOf(result)).not.toContain("/");
-    });
-
-    it("keeps the menu search in step: the catalog lists / only when the entry shows", () => {
-        const hidden = setup(user([...PRESET_IT_ADMIN])).result;
-        expect(buildNavigationCatalog(hidden.current.sidebarGroups, []).map(entry => entry.item.url)).not.toContain("/");
-        const shown = setup(user([PERMISSIONS.ticketing.activityLogRead])).result;
-        expect(buildNavigationCatalog(shown.current.sidebarGroups, []).map(entry => entry.item.url)).toContain("/");
+    it.each([
+        ["Pemohon preset", PRESET_REQUESTER],
+        ["Staf IT preset", PRESET_IT_STAFF],
+    ])("hides Dasbor IT in the sidebar and the menu search for the %s (AC13)", (_name, keys) => {
+        const { result } = setup(user([...keys]));
+        expect(urlsOf(result)).not.toContain("/ticket/dashboard");
+        expect(buildNavigationCatalog(result.current.sidebarGroups, []).map(entry => entry.item.url)).not.toContain("/ticket/dashboard");
     });
 });
