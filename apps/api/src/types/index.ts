@@ -12,10 +12,3 @@ export type ApiResponse<T> =
     | { success: false; message: string; code: string };
 
 export type { PaginatedResponse } from "@ticketing/shared";
-
-export type IntegrationClientContext = {
-    id: string;
-    code: string;
-    scopes: string[];
-    keyId: string;
-};

@@ -11,14 +11,12 @@ import { requestId } from "./middleware/request.js";
 import { sanitizer } from "./middleware/sanitizer.js";
 import { redactQueryInLine, requestLogger } from "./middleware/request.logger.js";
 import { rateLimiter } from "./middleware/rate.limit.js";
-import { isVerifiedIntegrationRequest } from "./middleware/integration-auth.js";
 import { logger } from "./lib/logger.js";
 import { corsConfig, env } from "./config/env.js";
 import prisma from "./config/prisma.js";
 import { redisClient } from "./config/redis.js";
 import authRoute from "./modules/auth/auth.route.js";
 import appRoutes from "./modules/application/app.routes.js";
-import integrationRoutes from "./modules/integration/integration.routes.js";
 
 type Variables = {
     requestId: string;
@@ -82,7 +80,6 @@ app.use(
         interval: env.isDevelopment || env.isTest ? 300 : 15,
         temporaryBlockDuration: env.isDevelopment || env.isTest ? 60 : 300,
         skipPaths: ["/health"],
-        skip: isVerifiedIntegrationRequest,
         enableBlocking: env.isProduction,
         enableLogging: env.isProduction,
     }),
@@ -117,11 +114,7 @@ app.get("/health", async (c) => {
 
 // Auth & infra: /api/auth (di luar /api/app, infra). Semua modul application digrup
 // di app.routes.ts dan di-mount sekali di /api/app (tambah modul baru di sana, bukan di sini).
-// /api/integration/v1: client server-to-server ber-API key — terpisah dari token user.
-const routes = app
-    .route("/api/auth", authRoute)
-    .route("/api/app", appRoutes)
-    .route("/api/integration/v1", integrationRoutes);
+const routes = app.route("/api/auth", authRoute).route("/api/app", appRoutes);
 
 export type AppType = typeof routes;
 
