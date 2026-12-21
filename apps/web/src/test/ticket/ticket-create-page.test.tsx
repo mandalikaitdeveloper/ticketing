@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createStore, Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TICKET_ATTACHMENT_MAX_BYTES } from "@ticketing/shared/ticket/ticket.schema";
@@ -82,8 +82,14 @@ describe("Buat Tiket", () => {
     it("clips the absolute sr-only attachment labels inside the scrolling fields, so the page does not scroll", () => {
         setup();
         const fields = screen.getByRole("button", { name: "Tambah File" }).closest(".overflow-y-auto");
+        const attachments = screen.getByRole("group", { name: "Lampiran" });
+        const legend = attachments.querySelector("legend");
+        const count = within(attachments).getByRole("status").querySelector(".sr-only");
         // An absolute child escapes an overflow container that is not its containing block and grows the document.
-        expect(fields?.querySelector(".sr-only")).toBeTruthy();
+        for (const label of [legend, count]) {
+            expect(label?.classList.contains("sr-only")).toBe(true);
+            expect(fields?.contains(label ?? null)).toBe(true);
+        }
         expect(fields?.classList.contains("relative")).toBe(true);
     });
 

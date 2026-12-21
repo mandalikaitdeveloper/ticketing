@@ -44,3 +44,12 @@ its hand-off.
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+
+## Record
+
+Bug: on staging `/ticket/new` (1111 × 797 viewport) the document is 852 px high, so the whole shell scrolls 55 px and a grey band shows under the sidebar.
+Repro: sign in, open `/ticket/new`, read `document.scrollingElement.scrollHeight` (852) against `innerHeight` (797). `/ticket/assignment` and `/department` give 797.
+Root cause: the fields container of `ticket-create-page.tsx` has `overflow-y-auto` and no position. The compact `FileDropzone` renders a `sr-only` legend and a `sr-only` count label (`position: absolute`). Their containing block is outside the scroller, so the scroller does not clip them — evidence: in the live page, `position: relative` on the container changes the height from 852 to 797.
+Fix: `relative` on the fields container (`3bb267c6`).
+Test: `ticket-create-page.test.tsx` asserts that the `sr-only` legend and count label of Lampiran sit inside the scroller and that the scroller is `relative`. It fails without the fix (1 failed, 19 passed) and passes with it (20 passed). jsdom has no layout, so the staging height check after deploy is the layout proof.
+Security: none — checked: one CSS class and one test; no data, request, auth, or rendering of user input changed.
