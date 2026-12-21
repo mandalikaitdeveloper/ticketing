@@ -5,7 +5,7 @@ const WEB = "https://ticketing.example";
 
 describe("sanitizeReturnTo (README BR7)", () => {
     test("keeps a same-origin path, query, and fragment-free form", () => {
-        expect(sanitizeReturnTo("/integration-client?status=ACTIVE", WEB)).toBe("/integration-client?status=ACTIVE");
+        expect(sanitizeReturnTo("/category?status=ACTIVE", WEB)).toBe("/category?status=ACTIVE");
         expect(sanitizeReturnTo("/", WEB)).toBe("/");
     });
 

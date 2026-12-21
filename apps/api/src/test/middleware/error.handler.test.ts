@@ -29,7 +29,7 @@ function buildApp(): Hono {
     throw new ForbiddenError("Tidak diizinkan");
   });
   app.get("/busy", () => {
-    throw new ServiceUnavailableError("Sibuk", "INTEGRATION_BUSY", 1);
+    throw new ServiceUnavailableError("Sibuk", "SERVICE_BUSY", 1);
   });
   app.get("/unavailable", () => {
     throw new ServiceUnavailableError("Tidak tersedia");
@@ -59,7 +59,7 @@ describe("canonical error envelope", () => {
     ["/conflict", 409, "STALE_PURCHASE_ORDER_VERSION"],
     ["/not-found", 404, "NOT_FOUND"],
     ["/forbidden", 403, "FORBIDDEN"],
-    ["/busy", 503, "INTEGRATION_BUSY"],
+    ["/busy", 503, "SERVICE_BUSY"],
     ["/unavailable", 503, "SERVICE_UNAVAILABLE"],
     ["/http", 418, "HTTP_EXCEPTION"],
     ["/plain", 500, "INTERNAL_SERVER_ERROR"],

@@ -4,13 +4,7 @@ import { redisClient } from "../config/redis.js";
 import { flushRedis, resetDatabase } from "./setup.js";
 
 describe("resetDatabase", () => {
-    test("removes API keys before the client they restrict, and sessions with their refresh tokens", async () => {
-        const client = await prisma.integrationClient.create({
-            data: { code: "reset_client", name: "Reset client", scopes: [], created_by: "reset@test.local" },
-        });
-        await prisma.integrationApiKey.create({
-            data: { client_id: client.id, key_prefix: "resetkey", key_hash: "a".repeat(64), label: "reset", created_by: "reset@test.local" },
-        });
+    test("removes sessions with their refresh tokens", async () => {
         const session = await prisma.ssoSession.create({
             data: {
                 sub: "reset-sub", sid: "reset-sid", email: "reset@test.local", name: "Reset", is_system: false,
@@ -23,8 +17,6 @@ describe("resetDatabase", () => {
 
         await resetDatabase();
 
-        expect(await prisma.integrationApiKey.count()).toBe(0);
-        expect(await prisma.integrationClient.count()).toBe(0);
         expect(await prisma.refreshToken.count()).toBe(0);
         expect(await prisma.ssoSession.count()).toBe(0);
     });

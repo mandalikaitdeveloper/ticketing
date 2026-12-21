@@ -41,7 +41,7 @@ describe("POST /api/auth/refresh", () => {
 
     test("rotates the token and builds the access token from the session claims", async () => {
         const { session, refreshToken, jti } = await createSessionToken({
-            is_system: false, permissions: ["ticketing:integration:read"], division: "ops", position: "staff",
+            is_system: false, permissions: ["ticketing:holiday:read"], division: "ops", position: "staff",
         });
 
         const res = await post("/refresh", { cookie: cookie(refreshToken) });
@@ -49,7 +49,7 @@ describe("POST /api/auth/refresh", () => {
         expect(res.status).toBe(200);
         const { data } = await res.json();
         const access = await decryptAccess(data.accessToken);
-        expect(access).toMatchObject({ sub: session.sub, fid: session.id, perms: ["ticketing:integration:read"], is_system: false, role: "ops/staff", email: session.email });
+        expect(access).toMatchObject({ sub: session.sub, fid: session.id, perms: ["ticketing:holiday:read"], is_system: false, role: "ops/staff", email: session.email });
         const next = await decryptRefresh(cookieToken(res));
         expect(next.jti).not.toBe(jti);
         const setCookie = res.headers.get("set-cookie") ?? "";
