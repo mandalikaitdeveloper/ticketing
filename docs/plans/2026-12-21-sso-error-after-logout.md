@@ -53,6 +53,7 @@ its hand-off.
 | fix r1 | T1, T2 | claude:opus-5.5 | 8d15b45b → 29f2f6de | `bun run --cwd apps/web test:logic src/test/auth/auth.sso.test.ts`; `tsc --noEmit` | 0 | 43 passed; typecheck clean |
 | CODE r1 | all | codex:gpt-6-luna medium | 8d15b45b | read-only review | 0 | REVISE, F1 accepted, F2 accepted in part |
 | CODE r2 | all | codex:gpt-6-luna medium | a4af7d18 | read-only review | 0 | APPROVED |
+| T3 | T3 | claude:opus-5.5 | staging `19d70819` (dev `c5c18926`) | Orca browser: `/auth/signed-out`, then open `/` three times within 30 s | 0 | signed-out and 2 opens → ERP login form; 3rd open → `reason=auto_login_stopped`, text "Masuk otomatis dihentikan karena terlalu banyak percobaan. Klik Coba Lagi untuk masuk.", no "ERP tidak dapat dihubungi" |
 | self-review FE | T1, T2 | claude:opus-5.5 | a4af7d18 | diff read against plan Design | 0 | breaker kept; only the planned signed-out step is uncounted; shared contract unchanged |
 
 ## Record
@@ -61,7 +62,7 @@ Bug: after Keluar, opening Ticketing again within 30 s showed "ERP tidak dapat d
 Root cause: `SignedOutPage` counted an attempt of the loop breaker, and the breaker used `reason=provider_error` — evidence: Orca popup trace on staging `2964de52` (signed-out wrote 1 attempt, one reopen the 2nd); RED tests.
 Fix: `startSsoLoginAfterSignOut` (uncounted, same `leaving` guard); web-only `reason=auto_login_stopped` with its own text; unused `navigation` parameter removed (8c32163c, 29f2f6de).
 Test: "does not count the SSO login of the signed-out page" (with the third-login trip), "says that the automatic login stopped ...", loop-breaker tests with the new reason — failed before, pass after.
-Verification: web gate 863 tests, `test:ui` 769, typecheck clean, `check:security` PASS. T3 runs on staging after the deploy.
+Verification: web gate 863 tests, `test:ui` 769, typecheck clean, `check:security` PASS. T3 passed on staging `19d70819` (ledger row T3).
 Security: none — checked: breaker still trips on a real loop, fixed SSO URL, constant text, no contract change; docs/reviews/2026-12-21-sso-error-after-logout-fe-security.md.
 Review: docs/reviews/2026-12-21-sso-error-after-logout-code-r1.md (REVISE), docs/reviews/2026-12-21-sso-error-after-logout-code-r2.md (APPROVED).
 Related risks: none known.
