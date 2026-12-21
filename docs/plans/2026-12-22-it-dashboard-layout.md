@@ -6,7 +6,7 @@ Modules: [ticket/dashboard](../modules/ticket/dashboard/README.md), [ticket/summ
 ## Discovery
 
 - Problem: the page holds seven KPI and count cards and two lists of the same weight. On a 1440×900 screen the late count and the workload sit below the fold; on a 390 px phone the late list comes after all four count cards. Evidence: screenshots of a scratch run (`/tmp/itdash/before-desktop.png`, `/tmp/itdash/before-mobile.png`; scratch data of 37 tickets).
-- Decisions: dashboard README → Clarifications → Session 2026-12-22 (Q12 to Q17), BR16 to BR19, AC28 to AC34. Ready: 2026-12-22, user.
+- Decisions: dashboard README → Clarifications → Session 2026-12-22 (Q12 to Q17), BR16 to BR19, AC28 to AC36. Ready: 2026-12-22, user.
 - Practice: compare categorical counts with bars on a common baseline, not with pie or donut angles; label each bar with its value. Source: Cleveland & McGill (1984), "Graphical Perception", JASA 79(387), ranking of position and length over angle and area. [Certain]
 - Practice: the shadcn/ui `Chart` component wraps Recharts and reads colors from CSS variables; `accessibilityLayer` adds keyboard and screen-reader support. Source: <https://ui.shadcn.com/docs/components/chart>. [Likely: read 2026-12-22 from memory of the docs; T1 checks the installed component text]
 - Codebase findings: the page is `features/ticket/dashboard/components/dashboard-page.tsx`; the S7 cards are `features/ticket/summary/components/*`; the workload answer is already ordered by BR7 (`apps/api/src/modules/application/ticket/dashboard/dashboard.service.ts`). No chart library is installed (`apps/web/package.json`); `recharts` 3.11.3 peers accept React 19 and need `react-is` (`bun info recharts peerDependencies`). No chart tokens exist in `styles.css`; the charts use `--primary` and `--destructive`.
@@ -32,12 +32,12 @@ Modules: [ticket/dashboard](../modules/ticket/dashboard/README.md), [ticket/summ
 
 | # | Track | Owner | Layer | Files | REQUIRED SKILL | Rules | Verification | Depends |
 |---|---|---|---|---|---|---|---|---|
-| T1 | fe | FE | ui | `apps/web/package.json`, `bun.lock`, `apps/web/src/components/ui/chart.tsx` | `frontend-ui` | DS-N04, FU, dependency audit | `bun audit` no high or critical; `bun run --cwd apps/web typecheck` 0 | – |
+| T1 | fe | FE | ui | `apps/web/package.json`, `bun.lock`, `apps/web/src/components/ui/chart.tsx` | `frontend-ui` | DS-N04, FU, dependency audit | `bun audit` no high or critical; `bun pm ls --all \| rg 'recharts\|react-is'` shows `recharts@3.x` and `react-is@19.x` (peers of React 19); `rg -n 'accessibilityLayer\|ResponsiveContainer' apps/web/src/components/ui/chart.tsx` names the props the charts use; `bun run --cwd apps/web typecheck` 0 | – |
 | T2 | fe | FE | logic | `apps/web/src/features/ticket/dashboard/dashboard.charts.ts`, `apps/web/src/test/ticket/dashboard/dashboard.charts.test.ts` | `frontend-testing` | FD08, FQ01 | `bun run --cwd apps/web test:logic src/test/ticket/dashboard/dashboard.charts.test.ts` fails first, then passes (AC30 to AC33) | T1 |
-| T3 | fe | FE | ui | `apps/web/src/features/ticket/dashboard/components/*`, `apps/web/src/features/ticket/summary/components/*`, `apps/web/src/test/ticket/dashboard/dashboard-page.test.tsx`, `apps/web/src/test/ticket/summary/summary-cards.test.tsx`, `apps/web/src/test/setup.ts` (ResizeObserver stub only if Recharts needs it in jsdom) | `frontend-design`, `frontend-ui`, `frontend-testing` | DS-F, DS-G06, FU04, FU08, FQ02 | `bun run --cwd apps/web test:ui src/test/ticket` pass (AC28, AC34 block order and color); `bun run --cwd apps/web typecheck` 0; visual: desktop and phone | T2 |
+| T3 | fe | FE | ui | `apps/web/src/features/ticket/dashboard/components/*`, `apps/web/src/features/ticket/summary/components/*`, `apps/web/src/test/ticket/dashboard/dashboard-page.test.tsx`, `apps/web/src/test/ticket/summary/summary-cards.test.tsx`, `apps/web/src/test/setup.ts` (ResizeObserver stub only if Recharts needs it in jsdom) | `frontend-design`, `frontend-ui`, `frontend-testing` | DS-F, DS-G06, FU04, FU08, FQ02 | `bun run --cwd apps/web test:ui src/test/ticket` pass: block order (AC28); Lewat Target color (AC34); Tiket Terbuka value and hint (AC36); staff name link with `assignee_id` (AC35); the value text of each chart row and the workload text "6 terbuka · 4 lewat target" (AC30, AC33); loading skeleton, error Alert with "Coba Lagi", and empty text per chart (DS-G06, FU04). `bun run --cwd apps/web typecheck` 0; visual: desktop and phone | T2 |
 | T4 | fe | FE | self-review | evidence `docs/reviews/2026-12-22-it-dashboard-layout-fe-security.md` | `frontend-security-review` | FS01 to FS11 | evidence file `Status: PASS`; ledger `self-review FE` | T3 |
 | T5 | docs | ARC | docs | `docs/modules/ticket/dashboard/{README,ui}.md` status, `docs/prd/README.md` row (`qa`, `Next: QA`) | `module-documentation` | – | `git diff --stat` only these files | T4 |
-| T6 | qa | QA | black box | `docs/qa/2026-12-22-it-dashboard-layout.md` | `frontend-testing` | FQ06 | browser run AC28, AC29, AC33, AC34 on the scratch data; screenshots in `/tmp/itdash/` | T5 |
+| T6 | qa | QA | black box | `docs/qa/2026-12-22-it-dashboard-layout.md` | `frontend-testing` | FQ06 | browser run on the scratch data: AC28, AC29, AC33, AC34, AC35 (click a staff name), a tooltip on hover, keyboard focus reaches every link; desktop 1440 and phone 390 screenshots in `/tmp/itdash/` (never committed) | T5 |
 | T7 | qa | QA | self-review | QA report white box BR16 to BR19 | none (QA checklist: docs/qa/README.md) | – | report `Result: PASS` | T6 |
 | T8 | qa | QA | hand-off | PR into `dev` | none (hand-off) | POLICY.md | `ci-ok` green; user merges | T7 |
 
@@ -52,7 +52,7 @@ Notes:
 
 | Track | May write |
 |---|---|
-| fe | `apps/web/package.json`, `bun.lock`, `apps/web/src/components/ui/chart.tsx`, `apps/web/src/features/ticket/{dashboard,summary}/`, `apps/web/src/test/ticket/{dashboard,summary}/`, `apps/web/src/test/setup.ts`, `docs/reviews/2026-12-22-it-dashboard-layout-fe-security.md` |
+| fe | `apps/web/package.json`, `bun.lock`, `apps/web/src/components/ui/chart.tsx`, `apps/web/src/features/ticket/{dashboard,summary}/` (T1 to T3), `apps/web/src/test/ticket/{dashboard,summary}/`, `apps/web/src/test/setup.ts`, `docs/reviews/2026-12-22-it-dashboard-layout-fe-security.md` |
 | docs (ARC) | `docs/modules/ticket/{dashboard,summary}/`, `docs/prd/README.md`, this plan's ledger |
 | qa | `docs/qa/2026-12-22-it-dashboard-layout.md`, `docs/reviews/2026-12-22-it-dashboard-layout-*` |
 
@@ -72,7 +72,7 @@ Notes:
 - GitHub tracking: `no`
 - Team mode: `team`
 - Positions: `SA=Mikael; ARC=Mikael; BE=n/a; FE=Mikael; QA=Mikael`
-- QA report: `docs/qa/2026-12-22-it-dashboard-layout.md` (scope: AC28 to AC34, BR16 to BR19)
+- QA report: `docs/qa/2026-12-22-it-dashboard-layout.md` (scope: AC28 to AC36, BR16 to BR19)
 - Browser verification: yes (user, 2026-12-22): scratch database `ticketing_itdash`, Redis 6390 db 6, API :4100, web :4101, minted sessions
 - Contract SHA: `n/a`
 - Base commit: `0bf8cf79`

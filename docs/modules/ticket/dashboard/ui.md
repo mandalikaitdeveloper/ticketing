@@ -79,8 +79,12 @@ Data pukul 10.00 @muted
 | Chart Beban Kerja Staf: title | "Beban Kerja Staf" and a legend "Dalam target", "Lewat target" | – (same request as the tile Tiket Terbuka) | IT Admin | AC10, AC33 |
 | Chart Beban Kerja Staf: bar | one stacked bar per row in the answer order (BR7): `open_count` − `late_count` ("Dalam target", primary) and `late_count` ("Lewat target", destructive); value text "<open_count> terbuka · <late_count> lewat target"; `person.name` as the axis label, a link; the mark "Bukan Staf IT lagi" (muted `Badge`) when `is_it_staff` is false | name click → `/ticket/assignment?view=assigned&assignee_id=<person.id>` | IT Admin | AC10, AC11, AC12, AC33 |
 | Chart Beban Kerja Staf: empty | headline "Belum ada Staf IT." and the text "Staf IT tampil setelah masuk ke Ticketing dengan izin Staf IT." | – | IT Admin | AC10 |
-| Charts Jumlah per Status, Jumlah per Prioritas, Jumlah per Kategori, Waktu Selesai per Prioritas | the data of the four S7 cards ([../summary/ui.md](../summary/ui.md) → S7 cards): one bar per row in the same order and with the same labels; header "Total <total>" on the three count charts; the duration text on the time chart; "Belum ada data" with no bar for a priority without tickets (BR17) | load → the four S7 endpoints | IT Admin | AC30, AC31, AC32 (S7 AC14 to AC17, AC24) |
-| Data time (footer of each list and of the average tile) | `generated_at` of the card in Asia/Jakarta, "Data pukul 10.00" | – | IT Admin | AC19 |
+| Chart Jumlah per Status | `items[].status` as its label (Baru to Dibatalkan, in the order of S7), `items[].count`; header "Total <total>" | load → `GET /api/app/tickets/dashboard/status-counts` | IT Admin | AC30, AC31 (S7 AC14, AC15) |
+| Chart Jumlah per Prioritas | `items[].priority` as its label (Tinggi, Sedang, Rendah; null as "Belum Ditetapkan"), `items[].count`; header "Total <total>" | load → `GET /api/app/tickets/dashboard/priority-counts` | IT Admin | S7 AC16 |
+| Chart Jumlah per Kategori | `items[].category.name` as its label, with the muted `Badge` "Nonaktif" when `category.is_active` is false; `items[].count`; header "Total <total>"; empty: "Belum ada kategori." | load → `GET /api/app/tickets/dashboard/category-counts` | IT Admin | S7 AC17 |
+| Chart Waktu Selesai per Prioritas | `by_priority[].priority` as its label (Tinggi, Sedang, Rendah); bar length `average_minutes`; value text the duration format and "(<ticket_count> tiket)", or "Belum ada data" with no bar when `ticket_count` is 0 | load → `GET /api/app/tickets/dashboard/resolution-time` | IT Admin | AC32 (S7 AC24) |
+| Value text of every bar | the number (or duration) as text at the bar end and in the tooltip; the workload text names both parts ("6 terbuka · 4 lewat target"), so no value depends on color alone | – | IT Admin | AC30, AC33 |
+| Data time (footer of each list, each chart, and the average tiles) | `generated_at` of the card in Asia/Jakarta, "Data pukul 10.00" | – | IT Admin | AC19 |
 
 The lists have no sort control, no filter, and no pager (README A7, Q4). A title and a person name show as typed, never as HTML (AB8). The late time and the average come from the server. The web formats them and computes no time (BR10). The data loads when the page opens, again when the browser window gets the focus, and on "Muat Ulang". No timer runs (BR11).
 
@@ -117,7 +121,7 @@ None.
 | Region | Loading | Empty | Error | No permission |
 |---|---|---|---|---|
 | Page | – | – | – | The route guard redirects to `/`, and `/` opens the home page of the keys of the person, for example the IT Staff queue (UX only; the API 403 stays the authority). History: "Akses Ditolak" page before 2026-12-18, E2E report E1 |
-| Each tile and each list | a skeleton in the place of the value or the rows | the empty text of its row above | inside the card: `Alert` "Data tidak dapat dimuat." with the button "Coba Lagi" for that card. The other cards keep their data | – |
+| Each tile, each list, and each chart | a skeleton in the place of the value or the rows | the empty text of its row above | inside the card: `Alert` "Data tidak dapat dimuat." with the button "Coba Lagi" for that card. The other cards keep their data | – |
 | "Muat Ulang" busy | the button is disabled and shows "Memuat..."; the cards keep their old values until the new ones arrive | – | as above | – |
 
 Each card loads on its own, so a failure of one card does not hide the others (DS-G06: "load failed" has its own text).
