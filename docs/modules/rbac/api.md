@@ -31,6 +31,7 @@ Behavior of the guard and the service (accepted by the orchestrator, 2026-12-17)
 | GET | `/tickets` | `ticket:read-own` | own rows | 401, 403, 422 | `role:requester` + role |
 | POST | `/tickets` | `ticket:create` | - | 401, 403, 409, 413, 422 | `role:requester` + role |
 | GET | `/tickets/assignments` | `ticket:read-all` | all rows | 401, 403, 422 | `role:it-admin` + role |
+| GET | `/tickets/assignees` | `ticket:assign` | eligible IT staff | 401, 403 | role |
 | GET | `/tickets/categories` | `category:read` | - | 401, 403 | `role:requester` or `role:it-admin` + role |
 | GET | `/tickets/worklist` | `ticket:read-assigned` | assigned rows | 401, 403, 422 | `role:it-staff` + role |
 | GET | `/tickets/counters` | A: `ticket:read-own`, `ticket:read-assigned`, `ticket:read-all` | a counter is null when its key is missing (ADR 0022 decision 2) | 401, 403 | any role key + role |

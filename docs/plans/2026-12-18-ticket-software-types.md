@@ -47,6 +47,8 @@ Requirements: [ticket README → Software request types and categories](../modul
 
 Check 2 of the SA hand-off: the move shows every "Aplikasi" ticket as "ERP". The user said production may hold "Aplikasi" tickets that are not ERP work. The user checks them and decides before the release. The build goes on. The PR names this condition.
 
+Checked (user, 2026-12-21): every production "Aplikasi" ticket is ERP work. The condition is met; the release date is the user's choice.
+
 ## Execution Context
 
 - Plan approved: user, 2026-12-18, start bundle (design and plan at 575e824)

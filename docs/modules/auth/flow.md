@@ -77,6 +77,10 @@ matches it by the path `/auth/signed-out`, posts nothing, and replaces the page 
 `/auth/sso-error?reason=logout_incomplete` ([ui.md](ui.md) → SSO error). The ERP session can still be
 active, so the web app does not start a login.
 
+The same page shows when the end-session POST cannot leave the page: a CSP `form-action` violation, or no
+navigation within 10 s. The web server must list the ERP origin in CSP `form-action` (`ERP_ORIGIN`, ADR 0027
+amendment). Without it the browser blocks the POST and the ERP session stays active.
+
 ## Back-channel logout (ERP → Ticketing)
 
 ERP posts `logout_token` (form field). Ticketing verifies the signature with the ERP JWKS, `iss`,
@@ -97,6 +101,10 @@ no `sid`. A token that matches no active session still answers 200.
 | `ERP_WEB_URL` | `http://localhost:3001` | `erp_profile_url` |
 | `SSO_SESSION_MAX_AGE_SEC` | 43,200 | session `expires_at` (plan BR19) |
 | `WEB_APP_URL` | `http://localhost:4001` | redirect target base after callback and on error |
+
+| Env (`apps/web/.env`, web server runtime) | Default | Use |
+|---|---|---|
+| `ERP_ORIGIN` | – (empty: logout blocked in production, error logged) | CSP `form-action` for the end-session POST; the origin of `ERP_OIDC_ISSUER` |
 
 Production requires `https` for every URL above, as the ERP provider does.
 

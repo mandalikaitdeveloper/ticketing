@@ -2,14 +2,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Component, type ReactNode } from "react";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { Provider, createStore } from "jotai";
+import { Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssignmentDialog } from "@/features/ticket/components/assignment/assignment-dialog";
 import * as service from "@/features/ticket/ticket.service";
 import * as directory from "@/features/department/person/person.service";
 import { ApiClientError } from "@/lib/api";
 import { errorAtom } from "@/shared/store";
-import { makeTicket, stubFormObservers } from "./ticket.fixture";
+import { assignmentStore, makeTicket, stubFormObservers } from "./ticket.fixture";
 
 vi.mock("@/features/ticket/ticket.service", () => ({
     assign: vi.fn(), reassign: vi.fn(), changePriority: vi.fn(), targetSuggestion: vi.fn(),
@@ -45,7 +45,7 @@ afterEach(() => { vi.resetAllMocks(); vi.unstubAllGlobals(); });
 
 function setup(action: "assign" | "reassign" | "change_priority", ticket: ReturnType<typeof makeTicket>) {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const store = createStore();
+    const store = assignmentStore();
     const onClose = vi.fn();
     render(<Provider store={store}><QueryClientProvider client={client}>
         <AssignmentDialog action={action} ticket={ticket} onClose={onClose} />
@@ -73,6 +73,29 @@ async function submitWhenReady(name: string) {
     await waitFor(() => expect(button).toHaveProperty("disabled", false));
     fireEvent.click(button);
 }
+
+it("explains why the current PIC cannot replace themselves and refreshes options without submitting", async () => {
+    vi.mocked(directory.list).mockResolvedValueOnce({
+        items: [{
+            id: previousStaffId, name: "Adi", email: "adi@example.test", position: null,
+            department: null, last_login_at: new Date(), open_tickets: 4,
+        }],
+        page: 1, take: 100, total: 1, query: { it_staff: true, page: 1, take: 100 },
+    });
+    const onClose = setup("reassign", makeTicket({
+        assignee: { id: previousStaffId, name: "Adi" }, allowed_actions: ["reassign"], priority: "high",
+    }));
+    const message = await screen.findByText("Belum ada staf IT lain yang bisa menggantikan PIC saat ini.");
+    const submit = screen.getByRole("button", { name: "Alihkan" });
+    expect(submit).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByRole("button", { name: "Muat Ulang Staf IT" }));
+    await chooseNina();
+    expect(message.isConnected).toBe(false);
+    expect(submit).toHaveProperty("disabled", false);
+    expect(directory.list).toHaveBeenCalledTimes(2);
+    expect(service.reassign).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+});
 
 // QA r2 N5: an empty submit of "Tugaskan" showed only "Prioritas wajib dipilih". The staff rule was an object-level
 // refine (Zod 4 skips it when a field has a type error), and the target was checked in `submit`, after the schema passed.
@@ -188,7 +211,7 @@ describe("assignment form: planned start and finish", () => {
     function setupEdit(action: "reassign" | "change_priority", ticket: ReturnType<typeof makeTicket>) {
         const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
         const onClose = vi.fn();
-        render(<Provider store={createStore()}><QueryClientProvider client={client}>
+        render(<Provider store={assignmentStore()}><QueryClientProvider client={client}>
             <AssignmentDialog action={action} ticket={ticket} onClose={onClose} />
         </QueryClientProvider></Provider>);
         return onClose;
@@ -413,30 +436,29 @@ describe("assignment form: planned start and finish", () => {
         expect(time(/Jam Selesai/)).toHaveProperty("value", "");
     });
 
-    it("F5 r2: an edit restores the stored finish when an automatic finish is dropped, and a priority-only change saves without target_at", async () => {
+    // Target-start QA Q3 (CODE fe r3 F1): each case starts from an active proposal that differs from the stored finish (16:00),
+    // so a branch that stops restoring the stored finish fails its own case.
+    it.each([
+        ["a failed proposal", () => Promise.reject(new ApiClientError(500, "Boom")), "Usulan tidak dapat dimuat. Isi target sendiri."],
+        ["an empty proposal", () => Promise.resolve(answer(null, start28)), "Tidak ada usulan target. Isi target sendiri."],
+    ])("F5 r2: an edit restores the stored finish after %s, and a priority-only change saves without target_at", async (_label, next, hint) => {
         vi.mocked(service.targetSuggestion)
             .mockResolvedValueOnce({ ...answer(new Date("2026-12-29T03:00:00Z"), start28), priority: "low" })
-            .mockRejectedValueOnce(new ApiClientError(500, "Boom"))
-            .mockResolvedValueOnce(answer(null, start28))
-            .mockResolvedValueOnce(answer(null, start28));
+            .mockImplementationOnce(next);
         vi.mocked(service.changePriority).mockResolvedValueOnce(editTicket({ version: 6 }));
         const onClose = setupEdit("change_priority", editTicket());
         fireEvent.click(screen.getByRole("radio", { name: "Rendah" }));
         fireEvent.click(await screen.findByRole("button", { name: "Gunakan usulan" }));
         expect(time(/Jam Selesai/)).toHaveProperty("value", "10:00");
         fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
-        expect((await screen.findByRole("alert")).textContent).toBe("Usulan tidak dapat dimuat. Isi target sendiri.");
+        expect(await screen.findByText(hint)).toBeTruthy();
         expect(time(/Jam Selesai/)).toHaveProperty("value", "16:00");
-        fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
-        expect(await screen.findByText("Tidak ada usulan target. Isi target sendiri.")).toBeTruthy();
-        expect(time(/Jam Selesai/)).toHaveProperty("value", "16:00");
-        fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
         await waitFor(() => expect(screen.queryByText("Memuat usulan target...")).toBeNull());
         await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Simpan" })); });
         await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
         const [, body] = vi.mocked(service.changePriority).mock.calls[0];
         expect(body).not.toHaveProperty("target_at");
-        expect(body).toHaveProperty("priority");
+        expect(body).toHaveProperty("priority", "medium");
     });
 
     it("F3 r1: an edit with a stored finish shows the empty-proposal message and keeps the manual finish", async () => {
@@ -523,7 +545,7 @@ describe("assignment form: planned start and finish", () => {
 describe("assignment form errors", () => {
     function setupFull(action: "assign" | "reassign", ticket: ReturnType<typeof makeTicket>) {
         const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-        const store = createStore();
+        const store = assignmentStore();
         const onClose = vi.fn();
         const onMissing = vi.fn();
         render(<Provider store={store}><QueryClientProvider client={client}>
@@ -678,6 +700,54 @@ describe("assignment form: PIC and Pendamping", () => {
             status: "in_progress", version: 7, priority: "high", target_at: target, assignee: adi, helpers: [citra], allowed_actions: ["change_priority"],
         });
 
+        const editable = () => makeTicket({
+            ...ticket(), helpers: [nina, citra], allowed_actions: ["change_priority", "reassign", "change_helpers"],
+        });
+
+        it("preselects the PIC and transfers the ticket and helper changes in one request", async () => {
+            vi.mocked(service.reassign).mockResolvedValueOnce({ ...editable(), assignee: nina, helpers: [citra], version: 8 });
+            const onClose = setup("change_priority", editable());
+            expect((await screen.findByRole("combobox", { name: /PIC/ })).textContent).toContain("Adi");
+            expect(screen.getByRole("button", { name: "Simpan" })).toBeTruthy();
+            await chooseNina();
+            expect(screen.queryByRole("button", { name: /Hapus Nina/ })).toBeNull();
+            fireEvent.click(screen.getByRole("button", { name: "Alihkan" }));
+            await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+            expect(service.reassign).toHaveBeenCalledExactlyOnceWith(1087, { assignee_id: staffId, helper_ids: [citraId], version: 7 });
+            expect(service.changePriority).not.toHaveBeenCalled();
+        });
+
+        it("returns to a normal save when the admin restores the current PIC", async () => {
+            const original = { ...editable(), helpers: [citra] };
+            vi.mocked(service.changePriority).mockResolvedValueOnce({ ...original, priority: "medium", version: 8 });
+            const onClose = setup("change_priority", original);
+            await chooseNina();
+            expect(screen.getByRole("button", { name: "Alihkan" })).toBeTruthy();
+            fireEvent.click(screen.getByRole("combobox", { name: /PIC/ }));
+            fireEvent.click(await screen.findByRole("option", { name: /Adi/ }));
+            expect(screen.queryByRole("button", { name: "Alihkan" })).toBeNull();
+            fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
+            fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+            await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+            expect(service.changePriority).toHaveBeenCalledExactlyOnceWith(1087, { priority: "medium", version: 7 });
+            expect(service.reassign).not.toHaveBeenCalled();
+        });
+
+        it("keeps an edit available without a replacement and saves only changed fields", async () => {
+            vi.mocked(directory.list).mockResolvedValueOnce({
+                items: [], total: 0, page: 1, take: 100, query: { it_staff: true, page: 1, take: 100 },
+            });
+            vi.mocked(service.changePriority).mockResolvedValueOnce({ ...editable(), priority: "medium", version: 8 });
+            const onClose = setup("change_priority", editable());
+            await screen.findByRole("button", { name: "Muat Ulang Staf IT" });
+            expect(screen.getByRole("combobox", { name: /PIC/ })).toHaveProperty("disabled", true);
+            fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
+            fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+            await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+            expect(service.changePriority).toHaveBeenCalledExactlyOnceWith(1087, { priority: "medium", version: 7 });
+            expect(service.reassign).not.toHaveBeenCalled();
+        });
+
         it("AC98: opens with the title, loads the staff, shows the saved helpers, and has no PIC field", async () => {
             setup("change_priority", ticket());
             expect(await screen.findByRole("dialog", { name: /Ubah Penugasan TKT-1087/ })).toBeTruthy();
@@ -739,7 +809,7 @@ describe("assignment form: PIC and Pendamping", () => {
                 render() { return this.state.status === undefined ? this.props.children : `boundary:${this.state.status}`; }
             }
             const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-            render(<Provider store={createStore()}><QueryClientProvider client={client}><Boundary>
+            render(<Provider store={assignmentStore()}><QueryClientProvider client={client}><Boundary>
                 <AssignmentDialog action="change_priority" ticket={ticket()} onClose={vi.fn()} />
             </Boundary></QueryClientProvider></Provider>);
             expect(await screen.findByText("boundary:401")).toBeTruthy();

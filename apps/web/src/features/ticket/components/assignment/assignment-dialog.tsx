@@ -12,7 +12,6 @@ import { MultiSelectForm } from "@/components/ui/form/multi.select";
 import { RadioGroupForm } from "@/components/ui/form/radio-group";
 import { SelectForm } from "@/components/ui/form/select";
 import { TimeFieldForm } from "@/components/ui/form/time-field";
-import { useStaffOptions } from "@/features/department/person/use.person";
 import { ApiClientError } from "@/lib/api";
 import { isAuthError } from "@/lib/list-page";
 import { personLabels } from "@/lib/person-label";
@@ -22,7 +21,7 @@ import {
     assignmentFieldsSchema, changedHelpers, changedStart, changedTarget, targetOrderError, withoutPerson, type AssignmentFields,
 } from "../../assignment-form.schema";
 import { formatWaitMoment, TICKET_PRIORITY_LABELS, ticketNumber } from "../../ticket.labels";
-import { useFormTicketAssign, useFormTicketChangePriority, useFormTicketReassign, useTicketTargetSuggestion } from "../../use.ticket";
+import { useFormTicketAssign, useFormTicketChangePriority, useFormTicketReassign, useTicketStaffOptions, useTicketTargetSuggestion } from "../../use.ticket";
 import { assignmentFormError, type AssignmentDialogProps } from "./dialog-feedback";
 
 type TargetAction = "assign" | "reassign" | "change_priority";
@@ -43,11 +42,26 @@ const manualTargetHelp: Partial<Record<TicketTypeDTO, string>> = {
     procurement: "Tiket pengadaan tidak punya usulan. Isi target sendiri.",
 };
 
+// A phone can shrink the form after the time input has already received focus.
+function keepInputVisible(body: HTMLDivElement | null) {
+    if (!body) return;
+    const observer = new ResizeObserver(() => {
+        const input = document.activeElement;
+        if (body.clientHeight && input instanceof HTMLInputElement && body.contains(input)) {
+            input.scrollIntoView({ block: "nearest" });
+        }
+    });
+    observer.observe(body);
+    return () => observer.disconnect();
+}
+
 export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, onMissing }: AssignmentDialogProps & {
     action: TargetAction;
     ticket: TargetTicket;
 }) {
     const needsStaff = action !== "change_priority";
+    const currentPic = action === "change_priority" && ticket.allowed_actions.includes("reassign") ? ticket.assignee : null;
+    const showPic = needsStaff || !!currentPic;
     const targetLocked = action !== "assign" && !ticket.allowed_actions.includes("change_target");
     // The assign action sets the start itself. An edit needs `change_start`: it is missing after work begins (flow.md → Web flow).
     const startEditable = action === "assign" || ticket.allowed_actions.includes("change_start");
@@ -62,21 +76,24 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
         needsStaff, requiresTarget: action === "assign",
         requiresStart: startEditable && values.start_mode === "scheduled" && (action === "assign" || previous.start_date !== ""),
     }))(values, context, options);
-    // Alihkan and Ubah Penugasan open with the saved helpers (AC98, AC99).
+    // Editing starts with the saved helpers (AC98, AC99).
     const savedHelperIds = ticket.helpers.map((helper) => helper.id);
     const form = useForm<AssignmentFields>({
         resolver,
         defaultValues: {
             priority: ticket.priority ?? undefined, start_mode: action === "assign" ? "now" : "scheduled", ...previous,
-            helper_ids: savedHelperIds,
+            assignee_id: currentPic?.id, helper_ids: savedHelperIds,
         },
     });
     // Every dialog loads the staff: the PIC field and the Pendamping field both read it.
-    const staff = useStaffOptions(true);
+    const { staff } = useTicketStaffOptions(true);
     const staffLabels = personLabels(staff.data?.items ?? []);
     const toOption = (person: { id: string; name: string; open_tickets: number }) =>
         ({ value: person.id, label: `${staffLabels.get(person.id) ?? person.name} (${person.open_tickets} tiket terbuka)` });
     const staffOptions = (staff.data?.items ?? []).filter((person) => person.id !== ticket.assignee?.id).map(toOption);
+    const picOptions = currentPic
+        ? [{ value: currentPic.id, label: `${currentPic.name} (saat ini)` }, ...staffOptions]
+        : staffOptions;
     const assign = useFormTicketAssign(ticket.number);
     const reassign = useFormTicketReassign(ticket.number);
     const changePriority = useFormTicketChangePriority(ticket.number);
@@ -92,12 +109,14 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
     const [proposalIssue, setProposalIssue] = useState<"failed" | "empty" | null>(null);
     const [authError, setAuthError] = useState<unknown>();
     const busy = form.formState.isSubmitting || assign.isPending || reassign.isPending || changePriority.isPending;
-    const { title, confirm, busy: busyLabel } = copy[action];
     const values = form.watch();
+    const replacingPic = (id?: string) => !!currentPic && !!id && id !== currentPic.id;
+    const transferring = replacingPic(values.assignee_id);
+    const { title } = copy[action];
+    const { confirm, busy: busyLabel } = copy[transferring ? "reassign" : action];
     // While an automatic finish waits for its proposal, the old value is not judged yet.
     const orderError = proposing && finishSource === "auto" ? undefined : targetOrderError(values, ticket, previous, { startEditable });
-    // The PIC is never a helper. Ubah Penugasan keeps the PIC of the ticket; the other two take the one chosen now.
-    const picId = needsStaff ? values.assignee_id : ticket.assignee?.id;
+    const picId = showPic ? values.assignee_id : ticket.assignee?.id;
     // A saved helper stays an option, also when the person left the IT staff list (A16).
     const listedStaff = staff.data?.items ?? [];
     const helperOptions = [
@@ -105,11 +124,6 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
         ...ticket.helpers.filter((helper) => !listedStaff.some((person) => person.id === helper.id)).map((helper) => ({ value: helper.id, label: helper.name })),
     ].filter((option) => option.value.toLowerCase() !== picId?.toLowerCase());
 
-    // Tugaskan and Alihkan cannot work without the staff list. Ubah Penugasan can survive a 403 (no person:read): the Pendamping
-    // field stays read-only instead. A 401 is an expired session in every dialog.
-    if (isAuthError(staff.error) && (needsStaff || (staff.error instanceof ApiClientError && staff.error.status === 401))) {
-        throw staff.error;
-    }
     if (authError) throw authError;
 
     function setFinishSource(next: FinishSource) {
@@ -205,9 +219,11 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
     }
 
     async function submit(submitted: AssignmentFields) {
-        if (submitting.current || proposing || (needsStaff && (staff.isError || !submitted.assignee_id))) return;
+        const transfer = action === "reassign" || replacingPic(submitted.assignee_id);
+        const needsSelection = action === "assign" || transfer;
+        if (submitting.current || proposing || (needsSelection && (staff.isError || !submitted.assignee_id))) return;
         form.clearErrors("root");
-        if (needsStaff && !staffOptions.some(({ value }) => value === submitted.assignee_id)) {
+        if (needsSelection && !staffOptions.some(({ value }) => value === submitted.assignee_id)) {
             form.setError("assignee_id", { message: "Pilih staf IT yang tersedia." });
             return;
         }
@@ -238,7 +254,7 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
                     assignee_id: submitted.assignee_id, priority: submitted.priority, target_at, ...start.start,
                     ...(submitted.helper_ids.length > 0 && { helper_ids: submitted.helper_ids }), version: ticket.version,
                 });
-            } else if (action === "reassign" && submitted.assignee_id) {
+            } else if (transfer && submitted.assignee_id) {
                 await reassign.mutateAsync({ assignee_id: submitted.assignee_id, ...changes, version: ticket.version });
             } else if (action === "change_priority" && Object.keys(changes).length) {
                 await changePriority.mutateAsync({ ...changes, version: ticket.version });
@@ -263,7 +279,7 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
             <MultiSelectForm name="helper_ids" control={form.control} label="Pendamping" options={helperOptions}
                 placeholder="Pilih pendamping" isLoading={staff.isPending} disabled={busy || staff.isError}
                 error={helperError} />
-            {!needsStaff && staff.isError && <div className="text-sm">
+            {!showPic && staff.isError && <div className="text-sm">
                 <p role="alert">Staf IT tidak dapat dimuat.</p>
                 <Button type="button" size="sm" variant="link" disabled={staff.isFetching}
                     onClick={() => void staff.refetch()}>Coba Lagi</Button>
@@ -273,70 +289,86 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
 
     return (
         <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-            <DialogContent className="sm:max-w-xl" showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}>
-                <DialogHeader>
+            <DialogContent className="sm:max-w-xl max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:grid-rows-[auto_minmax(0,1fr)] max-sm:rounded-none max-sm:p-4"
+                showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}>
+                <DialogHeader className="pr-6 text-left wrap-anywhere">
                     <DialogTitle>{title} {ticketNumber(ticket.number)}</DialogTitle>
                     <DialogDescription>{action === "reassign" ? ticket.assignee?.name ?? ticket.title : ticket.title}</DialogDescription>
                 </DialogHeader>
-                <Form methods={form} noValidate onSubmit={form.handleSubmit(submit)} className="grid gap-4">
-                    {needsStaff && <div className="space-y-2">
-                        <SelectForm name="assignee_id" control={form.control} label="PIC" options={staffOptions}
-                            placeholder="Pilih staf IT" searchPlaceholder="Cari staf IT" emptyMessage="Staf IT tidak ditemukan"
-                            canSearching required isLoading={staff.isPending}
-                            disabled={busy || staff.isError || !staffOptions.length} error={form.formState.errors.assignee_id}
-                            onValueChange={(personId) => form.setValue("helper_ids", withoutPerson(form.getValues("helper_ids"), personId))} />
-                        {staff.isError && <div className="text-sm">
-                            <p role="alert">Staf IT tidak dapat dimuat.</p>
-                            <Button type="button" size="sm" variant="link" disabled={staff.isFetching}
-                                onClick={() => void staff.refetch()}>Coba Lagi</Button>
-                        </div>}
-                        {staff.isSuccess && !staffOptions.length && <p role="status" className="text-sm text-muted-foreground">Tidak ada staf IT</p>}
-                    </div>}
-                    {needsStaff && helperField}
-                    <RadioGroupForm name="priority" control={form.control} label="Prioritas" options={priorityOptions}
-                        disabled={busy} onValueChange={() => void propose()} />
-                    {startEditable ? (
-                        <div className="space-y-2">
-                            <RadioGroupForm name="start_mode" control={form.control} label="Target Mulai (WIB)" options={startModeOptions}
-                                disabled={busy} onValueChange={() => void propose()} />
-                            <p className="text-xs text-muted-foreground">Pekerjaan dimulai saat staf memilih Mulai Proses.</p>
-                            {values.start_mode === "scheduled" && <div className="grid gap-2 sm:grid-cols-2">
-                                <DatePickerForm control={form.control} name="start_date" label="Tanggal Mulai" required
-                                    disabled={busy} onChange={() => void propose()} error={form.formState.errors.start_date} />
-                                <TimeFieldForm control={form.control} name="start_time" label="Jam Mulai" required
-                                    disabled={busy} onValueChange={() => void propose()} />
+                <Form methods={form} noValidate onSubmit={form.handleSubmit(submit)} className="grid min-w-0 gap-4 max-sm:min-h-0 max-sm:grid-rows-[minmax(0,1fr)_auto] max-sm:[&_fieldset]:min-w-0">
+                    <div ref={keepInputVisible} className="sm:contents max-sm:-mx-4 max-sm:grid max-sm:content-start max-sm:gap-4 max-sm:overflow-y-auto max-sm:scroll-py-8 max-sm:px-4 max-sm:py-1">
+                        {showPic && <div className="space-y-2">
+                            <SelectForm name="assignee_id" control={form.control} label="PIC" options={picOptions}
+                                placeholder="Pilih staf IT" searchPlaceholder="Cari staf IT" emptyMessage="Staf IT tidak ditemukan"
+                                canSearching required isLoading={staff.isPending}
+                                disabled={busy || staff.isError || !staffOptions.length} error={form.formState.errors.assignee_id}
+                                onValueChange={(personId) => form.setValue("helper_ids", withoutPerson(form.getValues("helper_ids"), personId))} />
+                            {transferring && <p role="status" className="text-sm text-muted-foreground">
+                                Pilih Alihkan untuk mengganti {currentPic?.name} sebagai PIC.
+                            </p>}
+                            {staff.isError && <div className="text-sm">
+                                <p role="alert">Staf IT tidak dapat dimuat.</p>
+                                <Button type="button" size="sm" variant="link" disabled={staff.isFetching}
+                                    onClick={() => void staff.refetch()}>Coba Lagi</Button>
                             </div>}
-                        </div>
-                    ) : (
-                        <fieldset className="space-y-1">
-                            <legend className="text-sm font-semibold">Target Mulai (WIB)</legend>
-                            <p className="text-sm">{ticket.planned_start_at ? formatWaitMoment(ticket.planned_start_at) : "Belum ditetapkan"}</p>
-                        </fieldset>
-                    )}
-                    <fieldset className="space-y-2">
-                        <legend className="text-sm font-semibold">Target Selesai (WIB)</legend>
-                        <div className="grid gap-2 sm:grid-cols-2">
-                            <DatePickerForm control={form.control} name="target_date" label="Tanggal Selesai" required={action === "assign"}
-                                disabled={busy || targetLocked} onChange={keepManualTarget} error={form.formState.errors.target_date} />
-                            <TimeFieldForm control={form.control} name="target_time" label="Jam Selesai" required={action === "assign"}
-                                disabled={busy || targetLocked} onValueChange={keepManualTarget} />
-                        </div>
-                        {targetLocked && <p className="text-xs text-muted-foreground">Target tidak dapat diubah saat tiket menunggu pemohon.</p>}
-                        {!targetLocked && manualTargetHelp[ticket.type] && <p className="text-xs text-muted-foreground">{manualTargetHelp[ticket.type]}</p>}
-                        {proposing && <p role="status" className="text-xs text-muted-foreground">Memuat usulan target...</p>}
-                        {proposalIssue === "failed" && <p role="alert" className="text-sm">Usulan tidak dapat dimuat. Isi target sendiri.</p>}
-                        {proposalIssue === "empty" && <p role="status" className="text-xs text-muted-foreground">Tidak ada usulan target. Isi target sendiri.</p>}
-                        {orderError && <p role="alert" className="text-sm text-destructive">{orderError}</p>}
-                        {proposed !== null && finishSource === "manual" && <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                            <span>Usulan: {formatWaitMoment(proposed)}</span>
-                            <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={applyProposal}>Gunakan usulan</Button>
+                            {staff.isSuccess && !staffOptions.length && <div className="text-sm">
+                                <p role="status" className="text-muted-foreground">
+                                    {action === "assign" ? "Tidak ada staf IT" : "Belum ada staf IT lain yang bisa menggantikan PIC saat ini."}
+                                </p>
+                                <Button type="button" size="sm" variant="link" className="px-0 max-sm:min-h-11"
+                                    disabled={staff.isFetching} onClick={() => void staff.refetch()}>
+                                    {staff.isFetching ? "Memuat staf IT..." : "Muat Ulang Staf IT"}
+                                </Button>
+                            </div>}
                         </div>}
-                    </fieldset>
-                    {!needsStaff && helperField}
-                    {form.formState.errors.root?.message &&<p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
-                    <DialogFooter>
+                        {showPic && helperField}
+                        <div className="[&_[role=radiogroup]]:grid-cols-3 max-sm:[&_label]:items-center max-sm:[&_label]:justify-center max-sm:[&_label]:gap-1 max-sm:[&_label]:px-1 max-sm:[&_label_span]:text-xs">
+                            <RadioGroupForm name="priority" control={form.control} label="Prioritas" options={priorityOptions}
+                                disabled={busy} onValueChange={() => void propose()} />
+                        </div>
+                        {startEditable ? (
+                            <div className="space-y-2 min-[375px]:[&_[role=radiogroup]]:grid-cols-2">
+                                <RadioGroupForm name="start_mode" control={form.control} label="Target Mulai (WIB)" options={startModeOptions}
+                                    disabled={busy} onValueChange={() => void propose()} />
+                                <p className="text-xs text-muted-foreground">Pekerjaan dimulai saat staf memilih Mulai Proses.</p>
+                                {values.start_mode === "scheduled" && <div className="grid gap-2 min-[375px]:grid-cols-[minmax(0,1fr)_7rem] sm:grid-cols-2">
+                                    <DatePickerForm control={form.control} name="start_date" label="Tanggal Mulai" required
+                                        disabled={busy} onChange={() => void propose()} error={form.formState.errors.start_date} />
+                                    <TimeFieldForm control={form.control} name="start_time" label="Jam Mulai" required
+                                        disabled={busy} onValueChange={() => void propose()} />
+                                </div>}
+                            </div>
+                        ) : (
+                            <fieldset className="space-y-1">
+                                <legend className="text-sm font-semibold">Target Mulai (WIB)</legend>
+                                <p className="text-sm">{ticket.planned_start_at ? formatWaitMoment(ticket.planned_start_at) : "Belum ditetapkan"}</p>
+                            </fieldset>
+                        )}
+                        <fieldset className="space-y-2">
+                            <legend className="text-sm font-semibold">Target Selesai (WIB)</legend>
+                            <div className="grid gap-2 min-[375px]:grid-cols-[minmax(0,1fr)_7rem] sm:grid-cols-2">
+                                <DatePickerForm control={form.control} name="target_date" label="Tanggal Selesai" required={action === "assign"}
+                                    disabled={busy || targetLocked} onChange={keepManualTarget} error={form.formState.errors.target_date} />
+                                <TimeFieldForm control={form.control} name="target_time" label="Jam Selesai" required={action === "assign"}
+                                    disabled={busy || targetLocked} onValueChange={keepManualTarget} />
+                            </div>
+                            {targetLocked && <p className="text-xs text-muted-foreground">Target tidak dapat diubah saat tiket menunggu pemohon.</p>}
+                            {!targetLocked && manualTargetHelp[ticket.type] && <p className="text-xs text-muted-foreground">{manualTargetHelp[ticket.type]}</p>}
+                            {proposing && <p role="status" className="text-xs text-muted-foreground">Memuat usulan target...</p>}
+                            {proposalIssue === "failed" && <p role="alert" className="text-sm">Usulan tidak dapat dimuat. Isi target sendiri.</p>}
+                            {proposalIssue === "empty" && <p role="status" className="text-xs text-muted-foreground">Tidak ada usulan target. Isi target sendiri.</p>}
+                            {orderError && <p role="alert" className="text-sm text-destructive">{orderError}</p>}
+                            {proposed !== null && finishSource === "manual" && <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                                <span>Usulan: {formatWaitMoment(proposed)}</span>
+                                <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={applyProposal}>Gunakan usulan</Button>
+                            </div>}
+                        </fieldset>
+                        {!showPic && helperField}
+                        {form.formState.errors.root?.message &&<p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
+                    </div>
+                    <DialogFooter className="max-sm:static max-sm:-mx-4 max-sm:-mb-4 max-sm:flex-row max-sm:justify-end max-sm:px-4 max-sm:pb-4 max-sm:[&_button]:h-11">
                         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Batal</Button>
-                        <Button type="submit" disabled={busy || proposing || (needsStaff && (!staffOptions.length || staff.isError))}>
+                        <Button type="submit" disabled={busy || proposing || ((needsStaff || transferring) && (!staffOptions.length || staff.isError))}>
                             {busy ? busyLabel : confirm}
                         </Button>
                     </DialogFooter>

@@ -3,6 +3,7 @@ import type { QueryTicketReplyDTO } from "@ticketing/shared/ticket/reply/reply.s
 import { TICKET_KEY } from "../ticket.queries";
 import * as service from "./reply.service";
 
+export const REPLY_PAGE_SIZE = 20;
 export const REPLY_KEY = "replies";
 
 export const replyQueries = {

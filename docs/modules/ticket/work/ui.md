@@ -96,18 +96,18 @@ Order: "Aktif" shows the nearest target first. "Perlu Ditutup" and "Riwayat" sho
 
 Floorplan: object page, display mode (DS-F03). This section lists only what S6 adds or changes. The other elements keep the rows of [`../ui.md`](../ui.md), [`../reply/ui.md`](../reply/ui.md), and [`../assignment/ui.md`](../assignment/ui.md). Task: the worker moves the ticket to the next status. The Requester answers or checks the result. The IT Admin watches and closes.
 
+The wireframe shows the Deskripsi tab. Balasan and Riwayat each open a separate panel.
+
 ```wireframe
 Sidebar @sidebar | TKT-n Judul tiket @primary | Diproses | Tandai Selesai @primary | Minta Info
 Sedang dikerjakan oleh Staf IT. @muted
+Deskripsi | Balasan (n) | Riwayat @muted
+Deskripsi dan Lampiran
+Solusi
 Jenis | Kategori | Departemen
 Prioritas | Target · Lewat target | Staf IT
 Respons pertama | Dapat ditutup mulai
 Pemohon | Dibuat | Diperbarui
-Solusi
-Deskripsi | Balasan | Riwayat @muted
-Daftar balasan @table
-Balasan | Lampiran | Balas
-Riwayat @table
 ```
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |

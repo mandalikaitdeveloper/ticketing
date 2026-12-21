@@ -37,7 +37,7 @@ tests on in-memory ts-morph projects).
 | Change | Tests |
 |---|---|
 | New service function | Success + each error (`statusCode`, `code`) + the change row for documents (T01) |
-| New endpoint | Success with explicit `res.status`, 401, 403 (`is_system: false`; none for an authenticated-only route under `me/`, which tests own-session scope, or for an SSO protocol route, which tests its credential; S01), 422 or the main 4xx (T02) |
+| New endpoint | Success with explicit `res.status`, 401, 403 (`is_system: false`; none for an authenticated-only route under `me/`, which tests own-session scope, or for an SSO protocol route, which tests its credential; S01), 422 or the main 4xx (T02); the 403 fixture has a person row, and the test asserts the error `code` (L203) |
 | New shared schema | Boundary cases at the `packages/shared` source; no duplicate schema tests in the API |
 | Soft-delete model | Hidden from detail and list, trash list, restore, delete twice → 400 (`backend-database` → soft-delete.md) |
 | Bug fix | A test that fails for the bug **first**, then the fix (T03) |
@@ -79,6 +79,8 @@ Rules:
 - One runner per test database and Redis index at a time (`docs/ai-development-flow.md` §6.4).
   Record the owner before you start; release it after the process exits.
 - When a new table restricts its parent, delete its child rows in every parent fixture cleanup, revisions first (L133).
+- Clear shared Redis state that a test counts (limiter bucket, lock, counter) in `beforeEach` (L204).
+- Delete the SSO sessions a test creates in its own hook, and scope each count to them (L207).
 
 ## Run
 
@@ -130,6 +132,7 @@ record it here with its cause and effect. Never weaken its guard to get green (T
 - Assert an absent name with a value that cannot occur in a random hex key (L166).
 - In a `mock.module` factory, copy the real exports first, and never close a shared module
   singleton in a test file (L176).
+- A test titled with an AC id asserts every clause of its row, or names only the proven part (L206).
 
 ## Load tests (T12)
 

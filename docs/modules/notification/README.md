@@ -1,6 +1,6 @@
 # Notification
 
-Status: implemented (contract `4fea637`, [plan](../../plans/2026-12-16-ticket-notification.md); BE merged in PR #116, FE in PR #162 `52b6c74`; QA PASS in [`ticket-fe-takeover`](../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Decision record: [ADR 0018](../../architecture/0018-ticket-notification-write.md). Slice S9, milestone [`ticket-notification`](https://github.com/mikaeladityan/ticketing/milestone/9).
+Status: implemented (contract `4fea637`, [plan](../../plans/2026-12-16-ticket-notification.md); BE merged in PR #116, FE in PR #162 `52b6c74`; QA PASS in [`ticket-fe-takeover`](../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md). Decision record: [ADR 0018](../../architecture/0018-ticket-notification-write.md). Slice S9, milestone [`ticket-notification`](https://github.com/mandalikaitdeveloper/ticketing/milestone/9).
 Owner modules: backend `apps/api/src/modules/application/ticket/notification/`, contract `packages/shared/src/ticket/notification/`, frontend `apps/web/src/features/ticket/notification/` and the top bar (ADR 0018 decision 1)
 Base path: `/api/app/notifications` (FRM-IT-03 §XIV names `/api/notifications`)
 Plans: [2026-12-16-ticket-notification](../../plans/2026-12-16-ticket-notification.md)

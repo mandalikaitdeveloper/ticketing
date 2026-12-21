@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, skipToken } from "@tanstack/react-query";
 import { QueryTicketAssignmentSchema, type QueryTicketAssignmentDTO, type QueryTicketChangeDTO,
     type QueryTicketDTO, type QueryTicketTargetSuggestionInputDTO } from "@ticketing/shared/ticket/ticket.schema";
 import * as service from "./ticket.service";
@@ -25,6 +25,11 @@ export const ticketQueries = {
     categories: () => queryOptions({
         queryKey: [TICKET_KEY, "categories"],
         queryFn: service.categories,
+        staleTime: 30_000,
+    }),
+    assignees: (active: boolean) => queryOptions({
+        queryKey: [TICKET_KEY, "assignees"],
+        queryFn: active ? service.assignees : skipToken,
         staleTime: 30_000,
     }),
     assignments: (query: QueryTicketAssignmentDTO) => queryOptions({

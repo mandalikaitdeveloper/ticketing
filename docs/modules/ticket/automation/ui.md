@@ -37,15 +37,17 @@ Entry per key set: the holder of `ticketing:ticket:read-own` enters the detail f
 
 Floorplan: object page, display mode (DS-F03). This section lists only what S10 adds or changes. The other elements keep the rows of S2, S3, S5, and S6.
 
+The wireframe shows the Deskripsi tab. Balasan and Riwayat each open a separate panel.
+
 ```wireframe
 Sidebar @sidebar | TKT-n Judul tiket @primary | Menunggu Pemohon | Tutup Tanpa Tanggapan
 IT membutuhkan jawaban Anda. Jika belum ada tanggapan sampai 18 Jan 2027, 10.00, prioritas tiket akan turun. @muted
+Deskripsi | Balasan (n) | Riwayat @muted
+Deskripsi dan Lampiran
+Ditutup tanpa tanggapan
 Jenis | Kategori | Departemen
 Prioritas | Target | Staf IT
 Prioritas turun pada | Tutup tanpa tanggapan mulai
-Ditutup tanpa tanggapan
-Deskripsi | Balasan | Riwayat @muted
-Riwayat @table
 ```
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |

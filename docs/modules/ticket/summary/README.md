@@ -5,7 +5,7 @@ Owner modules: backend `apps/api/src/modules/application/ticket/summary/`, contr
 Base path: `/api/app/tickets` (`/counters`, `/dashboard/status-counts`, `/dashboard/priority-counts`, `/dashboard/category-counts`, `/dashboard/resolution-time`); web route `/ticket/dashboard` (S12)
 Decision record: [ADR 0022](../../../architecture/0022-menu-counters-and-resolution-time.md)
 Plans: [2026-12-16-ticket-dashboard](../../../plans/2026-12-16-ticket-dashboard.md)
-Slice: S7 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-dashboard`](https://github.com/mikaeladityan/ticketing/milestone/7), issues #33 to #37 and #86)
+Slice: S7 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-dashboard`](https://github.com/mandalikaitdeveloper/ticketing/milestone/7), issues #33 to #37 and #86)
 
 Rule IDs in this file (BR, AC, AB, A, Q, D) belong to this feature folder. A reference to another slice names it: "S5 BR3", "S12 BR1". The IT Staff accounts of the FRM test data are named S1 and S2. The text says "Staf S1" to tell them from the slices.
 

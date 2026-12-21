@@ -35,11 +35,12 @@ cannot block every bypass. The repo uses no Git hooks or agent hooks
 (`docs/ai-development-flow.md` §8.2). The branch-name, commit-message, and Bun-version checks
 are explicit `branch-finish` steps.
 
-Server-side branch protection and rulesets are not available: the repository
-(`mikaeladityan/ticketing`) is private on the GitHub Free plan. The protection API for `main` and
-the rulesets API both answer 403 ("Upgrade to GitHub Pro or make this repository public to enable
-this feature.") (checked 2026-12-16). GitHub does not block a red merge, a direct push to `dev`, `staging`, or `main`, or a
-force push. Until the plan changes, the manual merge rule below is the binding control. GitHub
+Server-side branch protection and rulesets are not configured. The repository
+(`mandalikaitdeveloper/ticketing`, moved from `mikaeladityan/ticketing` on 2026-12-21) is public,
+so GitHub offers both. On 2026-12-21, `dev`, `staging`, and `main` answer `protected: false`, and
+the rulesets API answers `[]`. Only the owner account `mandalikaitdeveloper` has admin access and
+can change this. GitHub does not block a red merge, a direct push to `dev`, `staging`, or `main`, or a
+force push. Until protection is configured, the manual merge rule below is the binding control. GitHub
 does not delete the head branch after a merge (`delete_branch_on_merge` is off). The user decides
 whether to delete it after the merge; when GitHub tracking is on, `github-tracking` → Branch
 cleanup applies.
@@ -84,7 +85,8 @@ Check every item before you click **Merge** on a pull request into `dev`:
 4. No high or medium review finding is open. Low findings are listed in the PR as accepted risks.
    A Bug fix uses its plan mini (bug report) and `docs/reviews/` file as the evidence.
    When `docs/qa/README.md` requires a QA report (team mode, Standard and Full), its result is
-   PASS and it carries the QA sign-off.
+   PASS and it carries the QA sign-off. Without that sign-off, merge only after a PR comment of
+   the user that names the missing QA sign-off (L182).
 5. Use a merge commit (not squash or rebase), so the reviewed SHAs in `docs/reviews/` stay on `dev`.
 
 Never push to `dev`, `staging`, or `main` directly and never force-push any of them, from any machine

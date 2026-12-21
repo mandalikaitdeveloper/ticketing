@@ -14,6 +14,7 @@ import { encryptAccess } from "../../lib/paseto.js";
 import type { IntegrationClientContext } from "../../types/index.js";
 import { flushRedis, TEST_SUPERADMIN_ID } from "../setup.js";
 import { cleanupIntegrationClients, createIntegrationClientWithKey } from "./integration.fixture.js";
+import { peer } from "../helpers/peer.js";
 
 function guardedApp() {
     const app = new Hono<{ Variables: { integrationClient: IntegrationClientContext } }>();
@@ -101,6 +102,20 @@ describe("authenticateIntegration", () => {
         await Bun.sleep(100);
         const second = await prisma.integrationApiKey.findUniqueOrThrow({ where: { id: keyId } });
         expect(second.last_used_at?.getTime()).toBe(first.last_used_at?.getTime());
+    });
+
+    test("AC13: the key usage IP is the client address behind a trusted proxy", async () => {
+        const previous = env.TRUSTED_PROXIES;
+        env.TRUSTED_PROXIES = "loopback,uniquelocal";
+        try {
+            const { keyId, authHeader } = await createIntegrationClientWithKey({ code: "usageip" });
+            await guardedApp().request("/open", { headers: { ...authHeader, "X-Forwarded-For": "198.51.100.9" } }, peer("172.18.0.3"));
+            await Bun.sleep(100);
+            const row = await prisma.integrationApiKey.findUniqueOrThrow({ where: { id: keyId } });
+            expect(row.last_used_ip).toBe("198.51.100.9");
+        } finally {
+            env.TRUSTED_PROXIES = previous;
+        }
     });
 
     test("usage throttle failing on Redis is swallowed and skips the update (review S2)", async () => {

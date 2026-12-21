@@ -97,6 +97,7 @@ If the browser restores the page from the back-forward cache during logout, the 
 ### Logout callback `/auth/signed-out`
 
 ERP returns the browser here after logout. The same spinner stays visible while the browser replaces the callback with the SSO login URL.
+This redirect does not count as an attempt of the SSO loop breaker. It is the one planned step after the ERP logout, not a loop.
 If the API cannot provide the ERP end-session URL, Ticketing shows the incomplete-logout message.
 The API then returns `ERP_POST_LOGOUT_REDIRECT_URI` instead. Ticketing finds it by the path `/auth/signed-out` only,
 because the configured origin can differ from the page origin.
@@ -120,7 +121,7 @@ Coba lagi @primary
 
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Message | `reason`: `access_denied` → "Akun Anda tidak punya akses ke Ticketing. Hubungi admin ERP."; `invalid_request` → "Permintaan masuk tidak valid atau sudah kedaluwarsa. Coba lagi."; `provider_error` → "ERP tidak dapat dihubungi. Coba lagi beberapa saat lagi." (FRM §XII, LG-07; `docs/prd/frm-it-03-rev01.md` section 2 item 8); a missing or unknown `reason` → "Proses masuk tidak berhasil. Coba lagi." (never renders the value) | – | none | AC8, AC12, AC13, AC14, AC15, AC18 |
+| Message | `reason`: `access_denied` → "Akun Anda tidak punya akses ke Ticketing. Hubungi admin ERP."; `invalid_request` → "Permintaan masuk tidak valid atau sudah kedaluwarsa. Coba lagi."; `provider_error` → "ERP tidak dapat dihubungi. Coba lagi beberapa saat lagi." (FRM §XII, LG-07; `docs/prd/frm-it-03-rev01.md` section 2 item 8); `auto_login_stopped` (web-only: the loop breaker stops the third automatic login inside 30 s, or `sessionStorage` is blocked) → "Masuk otomatis dihentikan karena terlalu banyak percobaan. Klik Coba Lagi untuk masuk."; a missing or unknown `reason` → "Proses masuk tidak berhasil. Coba lagi." (never renders the value) | – | none | AC8, AC12, AC13, AC14, AC15, AC18 |
 | Coba lagi | – | starts a new login: browser to `GET /api/auth/sso/login` | none | AC12 |
 
 `reason=logout_incomplete` is a web-only value; the API never sends it. The Ticketing session has

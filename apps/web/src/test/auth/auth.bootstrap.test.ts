@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeSession } from "./session.fixture";
 
 const LOGIN = "http://localhost:4000/api/auth/sso/login";
-const ERROR_PAGE = "/auth/sso-error?reason=provider_error";
+// The loop breaker has its own web-only reason: "provider_error" would blame ERP for a stopped loop.
+const ERROR_PAGE = "/auth/sso-error?reason=auto_login_stopped";
 const ATTEMPTS = "ticketing.sso.attempts";
 const TOKENS = {
   accessToken: "access-1",

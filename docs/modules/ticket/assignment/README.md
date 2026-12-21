@@ -5,7 +5,7 @@ Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `pac
 Base path: `/api/app/tickets` and `/api/app/target-defaults` (web routes `/ticket/assignment`, `/ticket/$number`, `/ticket/target-default`)
 Decision record: [ADR 0015](../../../architecture/0015-working-time-and-assignment-validator.md)
 Plans: none yet
-Slice: S5 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-assignment`](https://github.com/mikaeladityan/ticketing/milestone/5), issue #24)
+Slice: S5 of `docs/prd/README.md` → Delivery slices (milestone [`ticket-assignment`](https://github.com/mandalikaitdeveloper/ticketing/milestone/5), issue #24)
 
 Rule IDs in this file (BR, AC, AB, A, Q) belong to this feature folder. A reference to a rule of slice S2 says "S2 BR19" and so on. A reference to S1 says "S1 BR7". The IT Staff accounts of the FRM test data are named S1, S2, and S3. The text says "IT Staff S1" to tell them from the slices.
 

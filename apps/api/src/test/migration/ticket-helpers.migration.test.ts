@@ -156,11 +156,13 @@ describe("ticket helpers migration (ticket_helpers)", () => {
                 await client.query("DELETE FROM ticket_helpers WHERE ticket_number = $1 AND person_id = $2", [fixture.ticket, fixture.helper]);
                 await atCommit();
             });
+            // The PIC itself as the short-lived helper: without the live-row guard, the deferred check refuses it at commit
+            // (multi-assignee QA Q3, CODE be r2 F1). Another person as helper would pass with or without the guard.
             const withPic = await afterCommit(
                 (fixture) => assign(fixture, fixture.pic),
                 async (fixture) => {
-                    await addHelper(fixture, fixture.helper);
-                    await client.query("DELETE FROM ticket_helpers WHERE ticket_number = $1 AND person_id = $2", [fixture.ticket, fixture.helper]);
+                    await addHelper(fixture, fixture.pic);
+                    await client.query("DELETE FROM ticket_helpers WHERE ticket_number = $1 AND person_id = $2", [fixture.ticket, fixture.pic]);
                 },
             );
             expect(withoutPic).toBeNull();

@@ -1,3 +1,7 @@
+import { createStore } from "jotai";
+import { currentUserAtom } from "@/features/auth/auth.store";
+import { PERMISSIONS } from "@/shared/permissions";
+import { makeSession } from "@/test/auth/session.fixture";
 import type { ResponseTicketDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { vi } from "vitest";
 
@@ -44,4 +48,12 @@ export function makeTicket(overrides: Partial<ResponseTicketDTO> = {}): Response
         updated_at: createdAt,
         ...overrides,
     };
+}
+
+export function assignmentStore(permissions: string[] = [
+    PERMISSIONS.ticketing.ticketReadAll, PERMISSIONS.ticketing.ticketAssign, PERMISSIONS.ticketing.personRead,
+]) {
+    const store = createStore();
+    store.set(currentUserAtom, makeSession({ permissions }));
+    return store;
 }

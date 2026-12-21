@@ -15,6 +15,8 @@ export function ssoErrorMessage(reason: string | undefined): string {
   return known.success ? SSO_ERROR_MESSAGES[known.data] : SSO_ERROR_GENERIC_MESSAGE;
 }
 
+export const AUTO_LOGIN_STOPPED_MESSAGE = "Masuk otomatis dihentikan karena terlalu banyak percobaan. Klik Coba Lagi untuk masuk.";
+
 export const LOGOUT_INCOMPLETE_TITLE = "Keluar belum selesai";
 export const LOGOUT_INCOMPLETE_MESSAGE =
   "Anda sudah keluar dari Ticketing, tetapi ERP tidak dapat dihubungi. Sesi ERP Anda mungkin masih aktif. Tutup browser agar akun Anda tidak dipakai orang lain.";

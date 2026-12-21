@@ -1,4 +1,6 @@
 import { createRouter as createTanStackRouter, Link } from '@tanstack/react-router'
+import { createIsomorphicFn } from '@tanstack/react-start'
+import { getRequestHeader } from '@tanstack/react-start/server'
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query'
 import { MakeQueryClient } from './lib/query'
 import { routeTree } from './routeTree.gen'
@@ -6,6 +8,7 @@ import { jotaiStore } from './lib/store'
 import { registerAuthBridge } from './features/auth/auth.bridge'
 import { RouteError } from './components/route-error'
 import { RoutePending } from './components/route-pending'
+import { NONCE_HEADER } from './lib/security-headers'
 
 function NotFound() {
   return (
@@ -25,6 +28,12 @@ function NotFound() {
   )
 }
 
+// The server entry (src/server.ts) puts a per-request CSP nonce in a request header. The router stamps it on every
+// inline script. The browser reads it back from the `csp-nonce` meta tag, so the client branch returns nothing.
+const getCspNonce = createIsomorphicFn()
+  .server(() => getRequestHeader(NONCE_HEADER))
+  .client(() => undefined)
+
 export function getRouter() {
   const queryClient = MakeQueryClient()
   registerAuthBridge()
@@ -41,6 +50,7 @@ export function getRouter() {
     defaultPendingComponent: RoutePending,
     defaultPendingMs: 300,
     defaultPendingMinMs: 300,
+    ssr: { nonce: getCspNonce() },
   })
 
   setupRouterSsrQueryIntegration({ router, queryClient })

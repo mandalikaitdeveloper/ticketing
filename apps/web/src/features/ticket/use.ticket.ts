@@ -2,7 +2,10 @@ import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useSetAtom } from "jotai";
+import { usePermissions } from "@/features/auth/use.permissions";
 import { STAFF_OPTIONS_KEY } from "@/features/department/person/person.queries";
+import { useStaffOptions } from "@/features/department/person/use.person";
+import { PERMISSIONS } from "@/shared/permissions";
 import { IT_CALENDAR_KEY } from "@/features/it-calendar/it-calendar.queries";
 import {
     QueryTicketSchema, type QueryTicketDTO, type QueryTicketChangeDTO, type RequestTicketCreateDTO,
@@ -25,6 +28,18 @@ export const useTicket = (number: number) => useQuery(ticketQueries.detail(numbe
 export const useTicketChanges = (number: number, query: QueryTicketChangeDTO) => useQuery(ticketQueries.changes(number, query));
 export const useTicketCategories = () => useQuery(ticketQueries.categories());
 export const useTicketAssignments = (query: QueryTicketAssignmentDTO) => useQuery(ticketQueries.assignments(query));
+
+export function useTicketStaffOptions(active: boolean) {
+    const { has } = usePermissions();
+    const canReadPeople = has(PERMISSIONS.ticketing.personRead);
+    const canAssign = has(PERMISSIONS.ticketing.ticketAssign);
+    const directory = useStaffOptions(active && canReadPeople);
+    const assignees = useQuery(ticketQueries.assignees(active && canAssign && !canReadPeople));
+    const staff = canReadPeople ? directory : assignees;
+    // A forbidden picker is a local error. Only session expiry affects the whole page.
+    if (active && staff.error instanceof ApiClientError && staff.error.status === 401) throw staff.error;
+    return { staff, canListStaff: canReadPeople || canAssign };
+}
 
 /**
  * `startAt` is a timestamp string with an offset. Without it the server anchors the proposal at the request time.

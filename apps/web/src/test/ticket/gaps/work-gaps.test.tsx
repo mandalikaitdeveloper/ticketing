@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResponseTicketReplyDTO } from "@ticketing/shared/ticket/reply/reply.schema";
 import type { QueryTicketWorklistDTO } from "@ticketing/shared/ticket/work/work.schema";
 import { currentUserAtom } from "@/features/auth/auth.store";
-import { TicketDetailPage } from "@/features/ticket/components/ticket-detail-page";
+import { TestTicketDetail, openTicketTab } from "../ticket-detail.fixture";
 import * as replies from "@/features/ticket/reply/reply.service";
 import * as service from "@/features/ticket/ticket.service";
 import { TicketWorklistPage } from "@/features/ticket/work/components/worklist";
@@ -62,7 +62,7 @@ function setupDetail(permissions: string[]) {
     const store = createStore();
     store.set(currentUserAtom, makeSession({ permissions }));
     render(<Provider store={store}><QueryClientProvider client={client}>
-        <TicketDetailPage number={1087} page={1} onHistoryPageChange={vi.fn()} />
+        <TestTicketDetail number={1087} page={1} onHistoryPageChange={vi.fn()} />
     </QueryClientProvider></Provider>);
     return store;
 }
@@ -99,6 +99,7 @@ describe("ticket work gaps: ticket detail", () => {
         vi.mocked(replies.post).mockResolvedValue({ replayed: false } as never); // reason: only `replayed` is read
         setupDetail(requester);
         await screen.findByText("Diproses");
+        await openTicketTab("Balasan");
         fireEvent.change(screen.getByRole("textbox", { name: /Balasan/ }), { target: { value: "Masih terputus." } });
         fireEvent.click(screen.getByRole("button", { name: "Balas" }));
         await waitFor(() => expect(replies.post).toHaveBeenCalledOnce());
@@ -113,6 +114,7 @@ describe("ticket work gaps: ticket detail", () => {
         setThread([]);
         vi.mocked(replies.post).mockRejectedValue(new ApiClientError(409, "Conflict"));
         const store = setupDetail(requester);
+        await openTicketTab("Balasan");
         await screen.findByRole("textbox", { name: /Balasan/ });
         fireEvent.change(screen.getByRole("textbox", { name: /Balasan/ }), { target: { value: "Masih mati." } });
         fireEvent.click(screen.getByRole("button", { name: "Balas" }));
@@ -142,8 +144,9 @@ describe("ticket work gaps: ticket detail", () => {
             vi.mocked(service.detail).mockResolvedValue(makeTicket({ status: "resolved", assignee: sari, allowed_actions: [] }));
             setThread(entries);
             setupDetail(permissions);
+            const thread = await openTicketTab("Balasan");
             await screen.findByText("Lima solusi Sari");
-            const rows = within(document.getElementById("balasan")!).getAllByRole("listitem");
+            const rows = within(thread).getAllByRole("listitem");
             expect(rows).toHaveLength(5);
             rows.forEach((row, index) => {
                 const [body, name, role, kind] = expected[index]!;

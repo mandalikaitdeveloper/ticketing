@@ -60,6 +60,8 @@ The plan IDs are the source; this table keeps the rules of this module.
 | BR12 | The IP rate limit on `GET /api/auth/sso/login` and `GET /api/auth/sso/callback` answers a browser navigation, not an API call: a 429 becomes a 302 to `${WEB_APP_URL}/auth/sso-error` with no `reason` (the page shows its generic text) and keeps the `Retry-After` header. `POST /api/auth/sso/backchannel-logout` is server-to-server and keeps the JSON 429 | `docs/prd/frm-it-03-rev01.md` section 3.4 gap C8 (user choice, 2026-12-17: no new `reason`, no contract change); S15 | route | implemented |
 | BR11 | The API and the worker refuse to start when `NODE_ENV` is not set. No default exists, so a server never runs as `development` by mistake. `development` turns off the origin guard and accepts any CORS origin with credentials | OWASP CSRF Prevention Cheat Sheet (Origin check); ASVS 5.0 V3.5; `docs/prd/frm-it-03-rev01.md` section 2 item 7 (user, 2026-12-17) | config | implemented |
 | BR13 | A control character in the ID token claims `sub`, `sid`, or `email` fails the login with `invalid_request`. A control character in `name`, `erp_division`, or `erp_position` is removed. The set is C0 (U+0000 to U+001F), DEL, C1 (U+0080 to U+009F), and the bidi controls U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069. A `name` of such characters only fails the login; a division or position of such characters only becomes null. Postgres refuses NUL in text, so the callback must never answer 500 | `docs/plans/2026-12-17-text-nul-422.md`; `docs/plans/2026-12-17-single-line-control-chars.md`; L201; L202; user decision 2026-12-17 (no debt) | schema (`sso.schema.ts`) | implemented |
+| BR14 | The client address of a request is the peer address, unless the peer is in `TRUSTED_PROXIES`. For a trusted peer, it is the first untrusted entry of the joined `X-Forwarded-For` list, walked from the right. A missing or empty header gives the peer address. A bad entry stops the walk: the address is the last trusted entry examined, or the peer when the bad entry is the right-most. A list of trusted entries only gives the left-most entry (Express `proxy-addr` semantics). A header from an untrusted peer is ignored. The rate limiters, the session device IP, and the integration key usage IP use this one address. `TRUSTED_PROXIES` is empty by default and holds presets (`loopback`, `linklocal`, `uniquelocal`) and CIDR ranges; a bad entry or a `/0` prefix stops the API and the worker at start | plan `2026-12-21-rate-limit-proxy-ip` BR1–BR7; [ADR 0026](../../architecture/0026-trusted-proxies-client-address.md) | unit, route | implemented |
+| BR15 | The IP limit of `GET /api/auth/sso/login` and `GET /api/auth/sso/callback` is `SSO_RATE_LIMIT_MAX` requests in `SSO_RATE_LIMIT_WINDOW_SEC` seconds, with a block of `SSO_RATE_LIMIT_BLOCK_SEC` seconds (production only). Defaults: 120, 60, 60. Each is a whole number of at least 1, else the API and the worker stop at start. The back-channel logout limit stays 30 per 60 s, block 300 s. Amends BR12 (the 429 answer stays the redirect) | plan `2026-12-21-rate-limit-proxy-ip` BR8; user decision Q3 | route | implemented |
 
 Deploy note (BR11): a production host must set `NODE_ENV=production`. The repo has no deploy document, so this line is the
 only place that states it. `apps/api/.env.example` sets `NODE_ENV=development` for local work. A host that copies the template
@@ -101,6 +103,8 @@ The plan ACs are the source. Screen per AC:
 | AB4 | Forged logout | A fake logout token to log users out | signature check fails → 400 | BR4 | route test (AC20) | implemented |
 | AB5 | Logout replay | The same logout token sent twice | second `jti` → 400, no change | BR4 | route test | implemented |
 | AB6 | Open redirect | `return_to` to another site | `/` | BR7 | route test (AC1) | implemented |
+| AB9 | Forged client address | A client sends `X-Forwarded-For: <victim>` to the API port, or through the proxy, to fill another bucket or hide its own | An untrusted peer: the header is ignored. A trusted peer: the right-most untrusted entry is used, which the proxy added | BR14 | unit (plan AC2, AC4) | implemented |
+| AB10 | Bad proxy list | `TRUSTED_PROXIES=0.0.0.0/0` or a typo | The API and the worker do not start and name the entry | BR14 | unit (plan AC11) | implemented |
 | AB7 | Refresh token theft | A rotated refresh token is used again | the session ends (`REUSE`) | BR3 | service test | implemented |
 
 ## SOP decisions
@@ -119,7 +123,7 @@ The plan ACs are the source. Screen per AC:
 
 ## Coverage
 
-See the plan → `## Discovery` → `Coverage` (all Clear).
+See the plan → `## Discovery` → `Coverage` (all Clear). BR14 and BR15: see `docs/plans/2026-12-21-rate-limit-proxy-ip.md` → `## Discovery` (AC1–AC14 there are the examples; they are not the numbered ACs above).
 
 ## Clarifications
 

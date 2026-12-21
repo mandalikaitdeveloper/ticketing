@@ -8,7 +8,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { currentUserAtom } from "@/features/auth/auth.store";
 import * as replies from "@/features/ticket/reply/reply.service";
-import { TicketDetailPage } from "@/features/ticket/components/ticket-detail-page";
+import { TestTicketDetail } from "./ticket-detail.fixture";
 import * as service from "@/features/ticket/ticket.service";
 import { PERMISSIONS } from "@/shared/permissions";
 import { makeSession } from "@/test/auth/session.fixture";
@@ -41,7 +41,7 @@ function openAsRina(ticket: ReturnType<typeof makeTicket>) {
     store.set(currentUserAtom, makeSession({ permissions: [PERMISSIONS.ticketing.ticketReadOwn] }));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(<Provider store={store}><QueryClientProvider client={client}>
-        <TicketDetailPage number={1087} page={1} onHistoryPageChange={vi.fn()} />
+        <TestTicketDetail number={1087} page={1} onHistoryPageChange={vi.fn()} />
     </QueryClientProvider></Provider>);
 }
 

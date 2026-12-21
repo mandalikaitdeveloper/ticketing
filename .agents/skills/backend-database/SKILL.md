@@ -97,6 +97,8 @@ Never edit a migration that ran anywhere outside your machine. Add a new one.
 - Run that test on the real migrated tables (one transaction, rolled back), never on a table the
   test creates itself: a fake table hides a wrong column (L021).
 - When a soft delete cascades to a child, grep every writer that clears the parent `deleted_at`, not only restore (L112).
+- In a seed or data migration test, rebuild the start state in a rolled-back transaction, then run the migration (L210).
+- In a migration test of a RESTRICT foreign key, accept 23001 and 23503, and assert the constraint name (L214).
 
 ## Transactions and locks (D03, D12–D14)
 

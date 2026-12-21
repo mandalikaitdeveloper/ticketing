@@ -21,7 +21,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
     useSearch: router.search,
     useNavigate: () => router.navigate,
 }));
-vi.mock("@/features/ticket/ticket.service", () => ({ list: vi.fn(), assignments: vi.fn() }));
+vi.mock("@/features/ticket/ticket.service", () => ({ list: vi.fn(), assignments: vi.fn(), assignees: vi.fn() }));
 vi.mock("@/features/department/person/person.service", () => ({ list: vi.fn() }));
 vi.mock("@/features/ticket/work/work.service", () => ({ close: vi.fn(), closeWithoutResponse: vi.fn() }));
 
@@ -69,6 +69,8 @@ describe("Penugasan Tiket row menu and mark (AC48, AC55, AC57, D4, S10 AC35)", (
         router.search.mockReturnValue(view);
         vi.mocked(service.assignments).mockResolvedValue({ items, total: items.length, page: 1, take: 20, query: view });
         vi.mocked(directory.list).mockResolvedValue({ items: [], total: 0, page: 1, take: 100, query: { it_staff: true, page: 1, take: 100 } });
+        // Without person:read the staff filter reads the assignment picker (GET /tickets/assignees).
+        vi.mocked(service.assignees).mockResolvedValue({ items: [] });
         render_(<TicketAssignmentPage />, permissions);
     }
 
@@ -81,11 +83,12 @@ describe("Penugasan Tiket row menu and mark (AC48, AC55, AC57, D4, S10 AC35)", (
     it("adds 'Tutup Tiket' disabled with its text before the grace period, never 'Mulai Proses' (AC55, D4)", async () => {
         setupQueue([item({ status: "resolved", allowed_actions: ["reassign", "close"], close_open: false, close_allowed_at: new Date("2027-01-18T03:00:00Z") })]);
         await screen.findAllByText("VPN gudang");
+        expect(screen.getAllByRole("button", { name: "Alihkan TKT-1087" })).toHaveLength(2);
         openMenu();
         const close = await screen.findByRole("menuitem", { name: /Tutup Tiket/ });
         expect(close.getAttribute("aria-disabled")).toBe("true");
         expect(within(close).getByText("Dapat ditutup mulai Senin, 18 Jan 2027, 10.00")).toBeTruthy();
-        expect(screen.getByRole("menuitem", { name: "Alihkan" })).toBeTruthy();
+        expect(screen.queryByRole("menuitem", { name: "Alihkan" })).toBeNull();
         expect(screen.queryByRole("menuitem", { name: "Mulai Proses" })).toBeNull();
     });
 
