@@ -74,6 +74,19 @@ async function choose(trigger: string, option: string) {
 
 afterEach(() => vi.resetAllMocks());
 
+it("opens the same editor from the assigned row and card when the PIC can also change", () => {
+    const onAction = renderRowsWith([K.ticketAssign], makeTicket({
+        assignee: { id: staffId, name: "Nina" }, allowed_actions: ["reassign", "change_priority"],
+    }));
+    const buttons = screen.getAllByRole("button", { name: "Ubah Penugasan TKT-1087" });
+    expect(buttons).toHaveLength(2);
+    expect(screen.queryByRole("button", { name: /Alihkan/ })).toBeNull();
+    for (const button of buttons) {
+        fireEvent.click(button);
+        expect(onAction).toHaveBeenLastCalledWith("change_priority", expect.objectContaining({ number: 1087 }), button);
+    }
+});
+
 it("lists only the actions that are allowed for the row and held by the person", async () => {
     const onAction = renderRowsWith([K.ticketAssign, K.ticketReject], makeTicket({
         assignee: { id: "staff-1", name: "Nina" }, allowed_actions: ["reassign", "reject", "edit"],

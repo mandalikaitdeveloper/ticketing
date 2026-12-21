@@ -700,6 +700,54 @@ describe("assignment form: PIC and Pendamping", () => {
             status: "in_progress", version: 7, priority: "high", target_at: target, assignee: adi, helpers: [citra], allowed_actions: ["change_priority"],
         });
 
+        const editable = () => makeTicket({
+            ...ticket(), helpers: [nina, citra], allowed_actions: ["change_priority", "reassign", "change_helpers"],
+        });
+
+        it("preselects the PIC and transfers the ticket and helper changes in one request", async () => {
+            vi.mocked(service.reassign).mockResolvedValueOnce({ ...editable(), assignee: nina, helpers: [citra], version: 8 });
+            const onClose = setup("change_priority", editable());
+            expect((await screen.findByRole("combobox", { name: /PIC/ })).textContent).toContain("Adi");
+            expect(screen.getByRole("button", { name: "Simpan" })).toBeTruthy();
+            await chooseNina();
+            expect(screen.queryByRole("button", { name: /Hapus Nina/ })).toBeNull();
+            fireEvent.click(screen.getByRole("button", { name: "Alihkan" }));
+            await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+            expect(service.reassign).toHaveBeenCalledExactlyOnceWith(1087, { assignee_id: staffId, helper_ids: [citraId], version: 7 });
+            expect(service.changePriority).not.toHaveBeenCalled();
+        });
+
+        it("returns to a normal save when the admin restores the current PIC", async () => {
+            const original = { ...editable(), helpers: [citra] };
+            vi.mocked(service.changePriority).mockResolvedValueOnce({ ...original, priority: "medium", version: 8 });
+            const onClose = setup("change_priority", original);
+            await chooseNina();
+            expect(screen.getByRole("button", { name: "Alihkan" })).toBeTruthy();
+            fireEvent.click(screen.getByRole("combobox", { name: /PIC/ }));
+            fireEvent.click(await screen.findByRole("option", { name: /Adi/ }));
+            expect(screen.queryByRole("button", { name: "Alihkan" })).toBeNull();
+            fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
+            fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+            await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+            expect(service.changePriority).toHaveBeenCalledExactlyOnceWith(1087, { priority: "medium", version: 7 });
+            expect(service.reassign).not.toHaveBeenCalled();
+        });
+
+        it("keeps an edit available without a replacement and saves only changed fields", async () => {
+            vi.mocked(directory.list).mockResolvedValueOnce({
+                items: [], total: 0, page: 1, take: 100, query: { it_staff: true, page: 1, take: 100 },
+            });
+            vi.mocked(service.changePriority).mockResolvedValueOnce({ ...editable(), priority: "medium", version: 8 });
+            const onClose = setup("change_priority", editable());
+            await screen.findByRole("button", { name: "Muat Ulang Staf IT" });
+            expect(screen.getByRole("combobox", { name: /PIC/ })).toHaveProperty("disabled", true);
+            fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
+            fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+            await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+            expect(service.changePriority).toHaveBeenCalledExactlyOnceWith(1087, { priority: "medium", version: 7 });
+            expect(service.reassign).not.toHaveBeenCalled();
+        });
+
         it("AC98: opens with the title, loads the staff, shows the saved helpers, and has no PIC field", async () => {
             setup("change_priority", ticket());
             expect(await screen.findByRole("dialog", { name: /Ubah Penugasan TKT-1087/ })).toBeTruthy();

@@ -10,6 +10,7 @@ Coverage: Ticket assignment queue, assignment dialogs, and ticket detail on desk
 Use the existing project controls, permission checks, and ticket data.
 Keep the current staff sources and allow users to clear unavailable staff filters.
 Put classification next to the fields it changes.
+Use one assignment editor. Verify the save action and request body with and without a PIC change.
 Preserve reply drafts when the reader switches tabs on the same ticket.
 
 ## Tasks

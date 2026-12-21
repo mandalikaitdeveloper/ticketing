@@ -33,17 +33,10 @@ import { TicketHistory } from "./ticket-history";
 import { AttachmentList } from "../reply/components/attachment-list";
 import { ReplyDeleteDialog, type ReplyDeleteTarget } from "../reply/components/reply-delete-dialog";
 import { ReplyThread } from "../reply/components/reply-thread";
+import { assignmentAction } from "./assignment/assignment-action";
 import { AssignmentDialog } from "./assignment/assignment-dialog";
 import { ChangeTypeDialog } from "./assignment/change-type-dialog";
 import { RejectDialog } from "./assignment/reject-dialog";
-
-/** Each action shows when the response lists it (relation and status) and the person holds its key (rbac ui.md). */
-const adminActions = [
-    { kind: "assign", label: "Tugaskan", variant: "default", perm: PERMISSIONS.ticketing.ticketAssign },
-    { kind: "reassign", label: "Alihkan", variant: "outline", perm: PERMISSIONS.ticketing.ticketAssign },
-    { kind: "change_priority", label: "Ubah Penugasan", variant: "outline", perm: PERMISSIONS.ticketing.ticketAssign },
-    { kind: "reject", label: "Tolak Tiket", variant: "destructive", perm: PERMISSIONS.ticketing.ticketReject },
-] as const;
 
 const BACK_LABELS: Record<BackTarget, string> = { assignment: "Penugasan Tiket", worklist: "Antrean Saya", mine: "Tiket Saya" };
 
@@ -116,8 +109,12 @@ export function TicketDetailPage({ number, tab, onTabChange, page, onHistoryPage
     const canEdit = actionsReady && ticket.allowed_actions.includes("edit");
     const canCancel = actionsReady && ticket.allowed_actions.includes("cancel");
     const workEntries = actionsReady ? workHeaderEntries(ticket, has) : [];
-    const adminEntries = actionsReady
-        ? adminActions.filter(({ kind, perm }) => ticket.allowed_actions.includes(kind) && has(perm)) : [];
+    const assignment = actionsReady && assignmentAction(ticket.allowed_actions, has);
+    const canReject = actionsReady && ticket.allowed_actions.includes("reject") && has(PERMISSIONS.ticketing.ticketReject);
+    const adminEntries = [
+        ...(assignment ? [assignment] : []),
+        ...(canReject ? [{ kind: "reject", label: "Tolak Tiket", variant: "destructive" } as const] : []),
+    ];
     // An IT Admin who also works the ticket sees both sets: the S5 actions go to "Lainnya" (ui.md → Ticket detail).
     const foldAdmin = workEntries.length > 0 && adminEntries.length > 0;
     function openAction(kind: TicketActionEnumDTO, element: HTMLButtonElement) {

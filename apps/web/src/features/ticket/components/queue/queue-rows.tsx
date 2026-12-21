@@ -1,5 +1,5 @@
 import { useMemo, useRef } from "react";
-import { Ellipsis, UserRoundPlus } from "lucide-react";
+import { Ellipsis, Pencil, UserRoundPlus } from "lucide-react";
 import type { QueryTicketAssignmentDTO, ResponseTicketAssignmentItemDTO, ResponseTicketAssignmentListDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,27 +16,23 @@ import { PERMISSIONS } from "@/shared/permissions";
 import { assigneeWithHelpers, TICKET_PRIORITY_LABELS, TICKET_TYPE_LABELS, ticketNumber } from "../../ticket.labels";
 import { WorkMenuItems } from "../../work/components/work-menu-items";
 import { workMenuEntries, type WorkAction } from "../../work/work-actions";
+import { assignmentAction } from "../assignment/assignment-action";
 import { TicketStatusPill } from "../status-pill";
 import { TicketRowLink } from "../table/columns";
 import { TargetMarkPill } from "../target-mark-pill";
 
-export type QueueAction = "assign" | "reassign" | "reject" | Exclude<WorkAction, "start">;
+export type QueueAction = "assign" | "reassign" | "change_priority" | "reject" | Exclude<WorkAction, "start">;
 type Row = ResponseTicketAssignmentItemDTO;
 type OpenAction = (action: QueueAction, row: Row, trigger: HTMLButtonElement | null) => void;
 const queuePins = { start: [], end: ["actions"] };
 const pageLengths = [10, 20, 50, 100];
-const assignments = [
-    { action: "assign", label: "Tugaskan" },
-    { action: "reassign", label: "Alihkan" },
-] as const;
 
 function RowActions({ row, onAction }: { row: Row; onAction: OpenAction }) {
     const trigger = useRef<HTMLButtonElement>(null);
     const routedToDialog = useRef(false);
     const tip = useTooltipFocusReturn();
     const { has } = usePermissions();
-    const direct = has(PERMISSIONS.ticketing.ticketAssign)
-        ? assignments.find(({ action }) => row.allowed_actions.includes(action)) : undefined;
+    const direct = assignmentAction(row.allowed_actions, has);
     const canReject = row.allowed_actions.includes("reject") && has(PERMISSIONS.ticketing.ticketReject);
     // The queue adds the two closes after the S5 actions. "Mulai Proses" belongs to the worker, not to this queue (D4).
     const closes = workMenuEntries(row, has).filter((entry) => entry.action !== "start");
@@ -44,11 +40,12 @@ function RowActions({ row, onAction }: { row: Row; onAction: OpenAction }) {
     if (!direct && !showMenu) return null;
 
     return (
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 max-lg:ml-auto">
             {direct && <Button type="button" size="sm" variant="outline" className="text-primary max-lg:h-11"
-                data-queue-trigger={`${direct.action}-${row.number}`} aria-label={`${direct.label} ${ticketNumber(row.number)}`}
-                onClick={(event) => onAction(direct.action, row, event.currentTarget)}>
-                <UserRoundPlus aria-hidden="true" />{direct.label}
+                data-queue-trigger={`${direct.kind}-${row.number}`} aria-label={`${direct.label} ${ticketNumber(row.number)}`}
+                onClick={(event) => onAction(direct.kind, row, event.currentTarget)}>
+                {direct.kind === "change_priority" ? <Pencil aria-hidden="true" /> : <UserRoundPlus aria-hidden="true" />}
+                {direct.label}
             </Button>}
             {showMenu && <DropdownMenu>
                 <Tooltip {...tip.tooltipProps}>
@@ -153,7 +150,7 @@ export function QueueRows({ data, view, onAction, onPageChange, onPageSizeChange
                                 </dd>
                             </dl>}
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                <p className="flex flex-1 flex-wrap gap-x-1 text-xs text-muted-foreground">
+                                <p className="flex min-w-24 flex-1 flex-wrap gap-x-1 text-xs text-muted-foreground">
                                     <span>{assigned ? "Diperbarui" : "Dibuat"}</span>
                                     <span>{ParseDate(assigned ? row.updated_at : row.created_at)}</span>
                                 </p>

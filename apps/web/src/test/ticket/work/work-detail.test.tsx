@@ -290,8 +290,16 @@ describe("detail for an IT Admin who also works the ticket (ui.md → Lainnya)",
         expect(screen.queryByRole("button", { name: "Alihkan" })).toBeNull();
         expect(screen.getByRole("link", { name: "Penugasan Tiket" })).toBeTruthy();
         fireEvent.keyDown(screen.getByRole("button", { name: "Lainnya" }), { key: "Enter" });
-        expect(await screen.findByRole("menuitem", { name: "Alihkan" })).toBeTruthy();
-        expect(screen.getByRole("menuitem", { name: "Ubah Penugasan" })).toBeTruthy();
+        expect(await screen.findByRole("menuitem", { name: "Ubah Penugasan" })).toBeTruthy();
+        expect(screen.queryByRole("menuitem", { name: "Alihkan" })).toBeNull();
+    });
+
+    it("offers one assignment editor when the admin can also replace the PIC", async () => {
+        show({ status: "in_progress", assignee: sari, allowed_actions: ["reassign", "change_priority"] });
+        setup(both);
+        expect(await button("Ubah Penugasan")).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "Alihkan" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Lainnya" })).toBeNull();
     });
 
     it("shows the S5 actions inline when the IT Admin has no work action", async () => {

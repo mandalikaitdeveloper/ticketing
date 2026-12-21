@@ -41,3 +41,9 @@ Status: PASS
 - FS03 and FS11. Only the three known tabs can render. An unknown fragment opens Deskripsi. The URL contains no draft text or file data.
 - FD04. Reply and history pagination keep the selected tab. The history query runs when its panel opens.
 - FF07. Changing tabs retains the reply form on the same ticket. The route keys the detail by ticket number to isolate drafts.
+
+## Assignment editor
+
+- FS01. The queue and detail require the assignment permission and an allowed action. The editor offers a replacement only with `reassign`.
+- FF07. A transfer validates the replacement against the staff options and sends one versioned request. Other edits omit `assignee_id`.
+- FS09. Both actions retain the existing API checks. The editor uses the existing staff query and does not change the session.

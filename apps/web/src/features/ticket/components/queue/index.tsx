@@ -119,7 +119,7 @@ export function TicketAssignmentPage() {
             {selection?.action === "reject" && <RejectDialog ticket={selection.row} {...dialogProps} />}
             {(selection?.action === "close" || selection?.action === "close_without_response") &&
                 <WorkActionDialog action={selection.action} ticket={selection.row} {...dialogProps} />}
-            {(selection?.action === "assign" || selection?.action === "reassign") &&
+            {(selection?.action === "assign" || selection?.action === "reassign" || selection?.action === "change_priority") &&
                 <AssignmentDialog action={selection.action} ticket={selection.row} {...dialogProps} />}
         </div>
     );
