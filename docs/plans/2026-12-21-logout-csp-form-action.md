@@ -34,7 +34,7 @@ Modules: [auth](../modules/auth/README.md)
 - Transport: inline. When the Main executor is not this session, hand the plan mini to that
   executor's session; it runs inline there. A plan mini never goes to the `orchestrator`
 - Main executor: claude:opus-5.5 (this session)
-- Code reviewer: codex:gpt high
+- Code reviewer: codex:gpt-6-luna medium (user, 2026-12-21)
 - Review cap: 5
 - Finish: stop before push (default)
 - Team mode: team
