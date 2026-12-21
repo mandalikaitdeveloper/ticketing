@@ -190,14 +190,14 @@ Staf S1, Staf S2, and Staf S3 hold the IT Staff key. Staf S3 has no ticket.
 | AC28 | BR16 | Given an IT Admin on a 1440 px wide screen, when the page opens, then the KPI row shows Lewat Target, Tiket Terbuka, Rata-rata Respons Pertama, Rata-rata Waktu Selesai in this order, and the late list and the workload chart stand above the four charts | `/ticket/dashboard` | UI test (block order) + visual |
 | AC29 | BR16 | Given a 390 px wide screen, when the page opens, then the blocks stack in the order of BR16, the four tiles first | `/ticket/dashboard` | visual |
 | AC30 | BR17 | Given the status counts Baru 7, Diproses 11, Menunggu Pemohon 3, Selesai 6, Ditutup 7, Ditolak 2, Dibatalkan 1 (total 37), when the chart Jumlah per Status shows, then the header shows "Total 37", the axis ends at 11, the bar of Diproses fills the track, the bar of Baru is 7/11 of it, and each of the 7 rows shows its label and its number | `/ticket/dashboard` | logic test (chart rows) + visual |
-| AC31 | BR17 | Given every status count is 0 (total 0), when the chart shows, then each of the 7 rows (Baru to Dibatalkan) shows its label and the text 0, and no row has a bar | `/ticket/dashboard` | logic test |
+| AC31 | BR17 | Given every status count is 0 (total 0), when the chart shows, then each of the 7 rows (Baru, Diproses, Menunggu Pemohon, Selesai, Ditutup, Ditolak, Dibatalkan) shows its label and the text 0, and no row has a bar | `/ticket/dashboard` | logic test |
 | AC32 | BR17 | Given Rendah has no resolved ticket in 30 days, when the chart Waktu Selesai per Prioritas shows, then the row Rendah shows "Belum ada data" and no bar | `/ticket/dashboard` | logic test |
 | AC33 | BR18 | Given Dimas with 6 open and 4 late, and Budi with 6 open and 0 late, when the workload chart shows, then the bar of Dimas has 2 "Dalam target" and 4 "Lewat target", the text is "6 terbuka · 4 lewat target", and Dimas comes before Budi (BR7) | `/ticket/dashboard` | logic test (chart rows) + visual |
 | AC34 | BR19 | Given 7 late tickets, when the tile Lewat Target shows, then its value 7 is in the destructive color; given 0, then 0 is in the foreground color | `/ticket/dashboard` | UI test |
 | AC35 | BR18 | Given the workload row of Dimas (`person.id` d-1), when the IT Admin clicks the name Dimas in the workload chart, then the queue `/ticket/assignment?view=assigned&assignee_id=d-1` opens | `/ticket/dashboard` | UI test |
 | AC36 | BR19 | Given workload rows with open counts 6, 5, 6, 0 and 4 rows with `is_it_staff` true, when the tile Tiket Terbuka shows, then its value is 17 and its hint is "4 Staf IT" | `/ticket/dashboard` | UI test |
 
-QA scope: report needed: black box AC1 to AC27 (DB-03, DB-04 part), white box BR1 to BR15. `feature-plan` copies this line into `Execution Context`.
+QA scope: report needed: black box AC1 to AC27 (DB-03, DB-04 part), white box BR1 to BR15. `feature-plan` copies this line into `Execution Context`. Layout change 2026-12-22: black box AC28 to AC36, white box BR16 to BR19.
 
 ## Abuse cases
 
@@ -267,7 +267,7 @@ The PRD row of S12 is in the write set of this branch: its scope gains "first re
 | C1 | Problem and outcome | Clear | `Problem and impact`; FRM-IT-03 §XI no. 15, §XVII; SA draft §2.1 |
 | C2 | Actors, permissions, scope | Clear | IT Admin only: FRM-IT-03 DB-04; S5 BR1. `is_system`: S1 BR14. No organization scope (S09) |
 | C3 | Scope and non-goals | Clear | user Q1 (three cards), Q2 (page), Q4 (no queue filter); S7 owns F-25 |
-| C4 | Rules and examples | Clear | BR1 to BR15 each have an example (AC1 to AC26) |
+| C4 | Rules and examples | Clear | BR1 to BR15 each have an example (AC1 to AC26); BR16 to BR19 have AC28 to AC36 (2026-12-22) |
 | C5 | Data, lifecycle, delete strategy | Clear | Reads only, no stored data (A3). No delete |
 | C6 | States and transitions | N/A | S12 changes no status. It reads the statuses of S2 and S5 (BR3) |
 | C7 | UX flow and list mode | Clear | One page, three cards, no list with paging: the late list has at most 5 rows (FRM), the workload list one row per IT Staff (A7). Refresh A4. Menu and home Q8 |
