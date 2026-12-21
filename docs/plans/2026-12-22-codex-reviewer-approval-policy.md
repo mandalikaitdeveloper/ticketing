@@ -46,6 +46,11 @@ Reproduce: `codex exec -s read-only [-c approval_policy=never] -C "$PWD" -m gpt-
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| T1 | T1 | claude:sonnet (subagent) | 87510f3f → a7244ece | Edit; rg grep; lessons.ts check | 0 | grep prints nothing; lessons: ok; no lesson (incident already L221) |
+| DESIGN r1 | – | codex:gpt-6-luna (medium) | a7244ece | codex exec -s read-only -c approval_policy=never | 0 | REVISE: F1 (medium), F2 (low) accepted; F3 (low) rejected with evidence; docs/reviews/2026-12-22-codex-reviewer-approval-policy-design-r1.md |
+| T1 fix | T1 | claude:sonnet (subagent) | a7244ece → 26ce7945 | Edit; rg grep; lessons.ts check | 0 | F1, F2 applied; lessons: ok |
+| DESIGN r2 | – | codex:gpt-6-luna (medium) | 26ce7945 | codex exec -s read-only -c approval_policy=never | 0 | APPROVED, no findings; docs/reviews/2026-12-22-codex-reviewer-approval-policy-design-r2.md |
+| self-review QA | T2 | claude:opus | 26ce7945 | plan Design vs diff; probe logs | 0 | every Design item present; no other file changed |
 
 ## Record
 
