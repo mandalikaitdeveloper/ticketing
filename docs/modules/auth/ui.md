@@ -118,7 +118,7 @@ Coba lagi @primary
 
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Message | `reason`: `access_denied` → "Akun Anda tidak punya akses ke Ticketing. Hubungi admin ERP."; `invalid_request` → "Permintaan masuk tidak valid atau sudah kedaluwarsa. Coba lagi."; `provider_error` → "ERP tidak dapat dihubungi. Coba lagi beberapa saat lagi." (FRM §XII, LG-07; `docs/prd/frm-it-03-rev01.md` section 2 item 8); `auto_login_stopped` (web-only: the loop breaker of the automatic login, 2 attempts in 30 s, or blocked `sessionStorage`) → "Masuk otomatis dihentikan karena terlalu banyak percobaan. Klik Coba Lagi untuk masuk."; a missing or unknown `reason` → "Proses masuk tidak berhasil. Coba lagi." (never renders the value) | – | none | AC8, AC12, AC13, AC14, AC15, AC18 |
+| Message | `reason`: `access_denied` → "Akun Anda tidak punya akses ke Ticketing. Hubungi admin ERP."; `invalid_request` → "Permintaan masuk tidak valid atau sudah kedaluwarsa. Coba lagi."; `provider_error` → "ERP tidak dapat dihubungi. Coba lagi beberapa saat lagi." (FRM §XII, LG-07; `docs/prd/frm-it-03-rev01.md` section 2 item 8); `auto_login_stopped` (web-only: the loop breaker stops the third automatic login inside 30 s, or `sessionStorage` is blocked) → "Masuk otomatis dihentikan karena terlalu banyak percobaan. Klik Coba Lagi untuk masuk."; a missing or unknown `reason` → "Proses masuk tidak berhasil. Coba lagi." (never renders the value) | – | none | AC8, AC12, AC13, AC14, AC15, AC18 |
 | Coba lagi | – | starts a new login: browser to `GET /api/auth/sso/login` | none | AC12 |
 
 `reason=logout_incomplete` is a web-only value; the API never sends it. The Ticketing session has

@@ -285,6 +285,10 @@ describe("autoSsoLogin loop breaker", () => {
       expect(assign.mock.calls.at(-1)?.[0]).not.toBe(ERROR_PAGE);
       expect(assign).toHaveBeenCalledTimes(step);
     }
+
+    // A real loop after the logout (callback → app page without a session → SSO again) still trips.
+    (await pageLoad()).autoSsoLogin("/");
+    expect(assign.mock.calls.at(-1)).toEqual([ERROR_PAGE]);
   });
 
   it("clearSsoAttempts resets the counter", async () => {
