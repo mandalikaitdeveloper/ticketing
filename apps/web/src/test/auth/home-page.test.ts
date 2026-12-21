@@ -18,6 +18,13 @@ describe("homeFor", () => {
     expect(homeFor([], true)).toEqual({ kind: "dashboard", path: "/ticket/dashboard" });
   });
 
+  it("never sends an is_system account to a ticket page, whatever ticket keys it holds (BR2, BR6, AC12)", () => {
+    // dashboard:read is a non-actor key, so effectiveKeys always adds it for is_system: the ticket guards never run.
+    for (const keys of [[K.ticketReadOwn], [K.ticketReadAssigned], [K.ticketReadAll], [K.ticketReadOwn, K.ticketReadAssigned]]) {
+      expect(homeFor(keys, true)).toEqual({ kind: "dashboard", path: "/ticket/dashboard" });
+    }
+  });
+
   it("sends a person with ticket:read-all and no dashboard key to Penugasan tiket (BR3, AC5)", () => {
     const home = homeFor([K.ticketReadOwn, K.ticketReadAssigned, K.ticketReadAll]);
     expect(home).toEqual({ kind: "assignments", path: "/ticket/assignment" });
