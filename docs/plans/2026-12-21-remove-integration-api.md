@@ -91,10 +91,10 @@ Notes:
 - Team mode: `team`
 - Positions: `SA=mikaeladityan; ARC=mikaeladityan; BE=mikaeladityan; FE=mikaeladityan; QA=mikaeladityan`
 - QA report: `docs/qa/2026-12-21-remove-integration-api.md` (scope: AC1–AC11, BR1–BR7 from `## Discovery`)
-- Contract SHA: `PENDING`
-- Fork SHA (track worktrees start here): `PENDING`
-- Base commit: `PENDING`
-- Environment per track: `PENDING` (O3)
+- Contract SHA: `c1b41370`
+- Fork SHA (track worktrees start here): `c1b41370`
+- Base commit: `8e80dd50`
+- Environment per track: contract = dev `ticketing_rmint_contract`, test `ticketing_rmint_contract_test`, Redis 127.0.0.1:6390 db 3 (dev) / db 1 (test); be = dev `ticketing_rmint_be`, test `ticketing_rmint_be_test`, Redis 6390 db 4 / db 2; fe = Vitest only. Port 6390 is a scratch Redis with empty indexes; every index of the main Redis (6379) holds data of other projects (L105)
 
 ## Ledger
 
@@ -219,3 +219,8 @@ SA hand-off: self-review passed (every BR has an AC; AC1, AC2, AC3, AC7 are nega
 | PLAN r2 | – | codex:gpt-6-luna (medium) | 6dbc40c0 | codex exec -s read-only | 0 | REVISE: F1 medium (AC7 claim keys) accepted, fixed in 829a6af8 |
 | PLAN r3 | – | codex:gpt-6-luna (medium) | 829a6af8 | codex exec -s read-only | 0 | APPROVED, no finding |
 | PLAN r4 (fix-only) | – | codex:gpt-6-luna (medium) | d9fa619f | codex exec -s read-only | 0 | APPROVED: scan commands moved to N6 unchanged |
+| O3 smoke | – | claude:opus, claude:sonnet (CLI 2.1.345) | – | worker probe in a scratch worktree | 0 | both made two commits; bun, git, pg_isready, redis-cli exit 0 |
+| contract phase A | T4 | claude:opus | 8e80dd50 → (uncommitted) | schema edit; `bunx prisma validate` | 0 | 3 blocks removed; name remove_integration_api |
+| migrate diff | T4 | orchestrator | – | `bunx prisma migrate diff --from-config-datasource --to-schema` | 0 | SQL: drop FK, 2 DROP TABLE, DROP TYPE; checksum b42c9462 matches the file |
+| contract | T4 | claude:opus | 8e80dd50 → c1b41370 | migrate deploy/status; generate; test:migration; shared manifest; shared gate; typecheck:heap api/web; check:parity | 0; 0; 0; 1→0; 0; 0; N1 only; 0 | RED drp-baseline → GREEN 207; RED permissions.test → GREEN shared gate 750 (rerun by orchestrator: 750 pass); sso-manifest.test.ts also updated (inside ownership); one test:migration rerun failed on leftover `persons` rows from the RED run, green on the next run, no lesson (expected after an aborted reset) |
+| hand-off ARC | T6 | orchestrator | c1b41370 | – | – | Contract SHA c1b41370 to BE and FE (mikaeladityan); caller lists: API 16 files (T7), web 26 files (T11), in /tmp/remove-integration-api/contract-b.out |
