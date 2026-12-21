@@ -59,5 +59,5 @@ Test: `ticket-create-page.test.tsx` asserts that the `sr-only` legend and count 
 Security: none — checked: one CSS class and one test. No data, request, auth, or user-input rendering changed.
 Review: `docs/reviews/2026-12-21-ticket-create-overflow-code-r1.md` (REVISE at `3bb267c6`), `-r2.md` (REVISE at `f3a6f102`, writing only), `-r3.md` (APPROVED at `40800752`)
 Verification: on `40800752`: `apps/web gate` exit 0; `apps/web test:ui` 88 files, 768 passed; `check:security` PASS (6 changed files, 1 security scope). Build not run: no route, config, or dependency change.
-QA report: n/a — Bug tier, one CSS class (`docs/qa/README.md` → When a report is required)
+QA report: not required — Bug tier (`docs/qa/README.md` → When a report is required: "Fast, Bug: Not required").
 Lessons: L016 repeat (a background `codex exec` waited on open stdin); no new lesson.
