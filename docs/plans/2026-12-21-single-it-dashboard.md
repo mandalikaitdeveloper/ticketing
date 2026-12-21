@@ -65,7 +65,7 @@ Notes:
 - Transport: `inline`
 - Orchestrator: none
 - Doc author: SA Kujangga (Codex GPT-6, per the SA hand-off note); ARC this session `claude:claude-opus-5-5` (plan)
-- Doc reviewer: `PENDING` (the module docs come from the openai family, the plan from the anthropic family; see the start bundle)
+- Doc reviewer: `codex:gpt-6-luna`, effort medium, for the combined DESIGN+PLAN review (user choice 2026-12-21; the user accepted that the module docs review is not independent: SA wrote them with Codex GPT-6)
 - Main executor (fe): this session, `claude:claude-opus-5-5` (user choice 2026-12-21)
 - Parallel executors: none
 - Code reviewer: `codex:gpt-6-luna`, effort medium (user choice 2026-12-21)
