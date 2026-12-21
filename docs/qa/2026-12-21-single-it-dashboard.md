@@ -2,7 +2,7 @@
 
 Date: 2026-12-22 · Branch: `bugfix/single-it-dashboard` · Plan: [2026-12-21-single-it-dashboard](../plans/2026-12-21-single-it-dashboard.md)
 Modules: [dashboard](../modules/dashboard/README.md)
-Head commit: `deeccc23` · Team mode: team · QA holder: Mikael Aditya N
+Head commit: `deeccc23` (the last code and records commit QA tested; the report commit after it adds only this file and a ledger row) · Team mode: team · QA holder: Mikael Aditya N
 Result: PENDING (browser check of AC2, AC5, AC10, AC12 not run; finding Q1) · Sign-off: pending
 
 ## Environment
