@@ -33,7 +33,7 @@ describe("isPathActive", () => {
     });
 
     it("matches a nested path below the target", () => {
-        expect(isPathActive("/integration-client/some-client-id", "/integration-client")).toBe(true);
+        expect(isPathActive("/department/some-department-id", "/department")).toBe(true);
     });
 
     it("does not match a sibling that only shares a prefix", () => {

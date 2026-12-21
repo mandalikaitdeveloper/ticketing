@@ -1,10 +1,17 @@
 # Template — List Route (three loading modes)
 
-Example feature: `integration-client` (real code). The backend list endpoint is
-`GET /api/app/integration-clients` with `search`, `status`, `page`, and `take` (shared
-`QueryIntegrationClientSchema`). It returns
-`PaginatedResponse<ResponseIntegrationClientDTO, QueryIntegrationClientDTO>`. Drop the params
+Example feature: `distribution-center`. It is illustrative: Ticketing has no such module yet. The
+backend list endpoint is `GET /api/app/distribution-centers` with `search`, `status`, `page`, and
+`take` (shared `QueryDistributionCenterSchema`). It returns
+`PaginatedResponse<ResponseDistributionCenterDTO, QueryDistributionCenterDTO>`. Drop the params
 your endpoint does not have. This list has no sort params; the template shows none.
+
+Real code to read before you copy:
+- Paged list route, query factory, and table state hook: `apps/web/src/app/(application)/activity-log/index.tsx`
+  and `apps/web/src/features/activity-log/` (`QueryActivityLogSchema`, `activityLogQueries.list`,
+  `useActivityLogTableState`).
+- Permission guard, `<Can>`, and create and edit dialogs: `apps/web/src/app/(application)/category/index.tsx`
+  and `apps/web/src/features/category/components/index.tsx`. That list is not paged.
 
 Before you copy: read the screen's mode in `docs/modules/<module>/ui.md` → "List loading mode".
 If it is missing, ask the user exactly:
@@ -32,10 +39,10 @@ Owned elsewhere, used here:
 The search schema is the shared query schema. Do not write a local one (FT02, FD01).
 
 ```ts
-// packages/shared/src/integration/client/client.schema.ts (contract, backend owner)
-export const QueryIntegrationClientSchema = z.object({
+// packages/shared/src/distribution-center/distribution-center.schema.ts (contract, backend owner)
+export const QueryDistributionCenterSchema = z.object({
   search: z.string().trim().max(100).optional(),
-  status: IntegrationClientStatusEnumSchema.optional(),
+  status: DistributionCenterStatusEnumSchema.optional(),
   page: zQueryNumber.pipe(z.number().int().min(1)).default(1).optional(),
   take: zQueryNumber.pipe(z.number().int().min(1).max(100)).default(25).optional(),
 });
@@ -49,68 +56,69 @@ export const QueryIntegrationClientSchema = z.object({
 ## Mode 1 `paged` — route file
 
 ```tsx
-// src/app/(application)/integration-client/index.tsx
+// src/app/(application)/distribution-center/index.tsx
 import { createFileRoute } from "@tanstack/react-router";
 import { requirePermission } from "@/features/auth/require-permission";
 import { PERMISSIONS } from "@ticketing/shared/rbac/permissions";
 import { TableSkeleton } from "@/components/ui/usage/table.skeleton";
-import { QueryIntegrationClientSchema } from "@ticketing/shared/integration/client/client.schema";
-import { integrationClientQueries } from "@/features/integration-client/integration-client.queries";
-import { IntegrationClientList } from "@/features/integration-client/components";
+import { QueryDistributionCenterSchema } from "@ticketing/shared/distribution-center/distribution-center.schema";
+import { distributionCenterQueries } from "@/features/distribution-center/distribution-center.queries";
+import { DistributionCenterList } from "@/features/distribution-center/components";
 
-export const Route = createFileRoute("/(application)/integration-client/")({
-    beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.integrationRead),
-    validateSearch: (search) => QueryIntegrationClientSchema.parse(search),
+export const Route = createFileRoute("/(application)/distribution-center/")({
+    beforeLoad: ({ context }) => requirePermission(context.store, PERMISSIONS.ticketing.distributionCenterRead),
+    validateSearch: (search) => QueryDistributionCenterSchema.parse(search),
     loaderDeps: ({ search }) => ({ search }),
     loader: ({ context, deps }) =>
-        context.queryClient.query({ ...integrationClientQueries.list(deps.search), staleTime: "static" }),
+        context.queryClient.query({ ...distributionCenterQueries.list(deps.search), staleTime: "static" }),
     pendingComponent: () => <TableSkeleton />,
-    component: IntegrationClientList,
+    component: DistributionCenterList,
 });
 ```
 
-The real file differs in two places. It uses `ensureQueryData` in the loader, and it has no
-`pendingComponent`. New lines use `query` (FD05).
+The real `activity-log` route differs in three places. It uses `ensureQueryData` in the loader,
+`searchOrDefaults(...)` in `validateSearch`, and an inline `pendingComponent`. New lines use
+`query` (FD05).
 
 ## Mode 1 `paged` — list component (excerpt)
 
 ```tsx
-// src/features/integration-client/components/index.tsx
-export function IntegrationClientList() {
-    usePageTitle("Integrasi API");
-    const table = useIntegrationClientTableState();
-    const { clients, isLoading, isFetching } = useIntegrationClients(table.queryParams);
+// src/features/distribution-center/components/index.tsx
+export function DistributionCenterList() {
+    usePageTitle("Pusat Distribusi");
+    const table = useDistributionCenterTableState();
+    const { distributionCenters, isLoading, isFetching } = useDistributionCenters(table.queryParams);
     const [formOpen, setFormOpen] = useState(false);
-    const columns = useMemo(() => IntegrationClientColumns(), []);
+    const columns = useMemo(() => DistributionCenterColumns(), []);
 
     return (
         <div className="flex w-full flex-col gap-5">
-            {/* header: h1 + description + <Can perm={PERMISSIONS.ticketing.integrationManage}> create Button */}
+            {/* header: h1 + description + <Can perm={PERMISSIONS.ticketing.distributionCenterManage}> create Button */}
             <Card className="rounded-md border-border shadow-none">
                 <CardHeader className="p-4 md:p-6">
                     <InputGroup className="w-full bg-card md:w-72">
                         <InputGroupAddon><Search className="size-4 text-muted-foreground" /></InputGroupAddon>
-                        <InputGroupInput placeholder="Cari kode atau nama client..." value={table.search}
-                            onChange={(event) => table.setSearch(event.target.value)} aria-label="Cari client integrasi" />
+                        <InputGroupInput placeholder="Cari kode atau nama pusat distribusi..." value={table.search}
+                            onChange={(event) => table.setSearch(event.target.value)} aria-label="Cari pusat distribusi" />
                     </InputGroup>
                 </CardHeader>
                 <CardContent className="border-t border-border p-6">
                     {isLoading || isFetching ? <TableSkeleton /> : (
                         <DataTable
-                            tableId="integration-client-table"
+                            tableId="distribution-center-table"
                             columns={columns}
-                            data={clients?.items ?? []}
+                            data={distributionCenters?.items ?? []}
                             page={table.queryParams.page ?? 1}
                             pageSize={table.queryParams.take ?? 25}
-                            total={clients?.total ?? 0}
+                            total={distributionCenters?.total ?? 0}
                             onPageChange={table.setPage}
                             onPageSizeChange={table.setPageSize}
-                            getRowId={(row: ResponseIntegrationClientDTO) => row.code}
+                            getRowId={(row: ResponseDistributionCenterDTO) => row.slug}
                         />
                     )}
                 </CardContent>
             </Card>
-            <IntegrationClientFormDialog client={null} open={formOpen} onOpenChange={setFormOpen} />
+            <DistributionCenterFormDialog id={null} open={formOpen} onOpenChange={setFormOpen} />
         </div>
     );
 }
@@ -129,18 +137,18 @@ export function IntegrationClientList() {
 // loader: first page only; page and take never come from the URL
 loader: ({ context, deps }) => {
     const { page: _page, take: _take, ...filters } = deps.search;
-    return context.queryClient.infiniteQuery({ ...integrationClientQueries.feed(filters), staleTime: "static" });
+    return context.queryClient.infiniteQuery({ ...distributionCenterQueries.feed(filters), staleTime: "static" });
 },
 ```
 
 ```tsx
 // feature component (excerpt)
 const { page: _page, take: _take, ...filters } = table.queryParams;
-const feed = useInfiniteQuery(integrationClientQueries.feed(filters));
+const feed = useInfiniteQuery(distributionCenterQueries.feed(filters));
 const rows = feed.data?.pages.flatMap((p) => p.items) ?? [];      // derived in render (FT05)
 const total = feed.data?.pages[0]?.total ?? 0;
 
-<DataTable tableId="integration-client-feed" columns={columns} data={rows}
+<DataTable tableId="distribution-center-feed" columns={columns} data={rows}
     page={1} pageSize={rows.length || 1} total={rows.length}
     onPageChange={() => {}} onPageSizeChange={() => {}} virtualize={false} />
 <DataTableLoadMore                               // new: components/ui/table/data-table-load-more.tsx (frontend-ui)
@@ -149,7 +157,7 @@ const total = feed.data?.pages[0]?.total ?? 0;
     onLoadMore={() => void feed.fetchNextPage()} />
 ```
 
-- `integrationClientQueries.feed` is the `infiniteQueryOptions` from `references/list-modes.md`;
+- `distributionCenterQueries.feed` is the `infiniteQueryOptions` from `references/list-modes.md`;
   it does not exist in this feature yet.
 - `DataTable` always renders its pager today. Hiding it for modes 2 and 3 is part of the new
   footer task in `frontend-ui`; agree the props there before you build the screen.

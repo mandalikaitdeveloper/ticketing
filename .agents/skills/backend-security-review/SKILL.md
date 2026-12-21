@@ -137,7 +137,7 @@ Stock, money, and document status are fraud targets. Apply every check that fits
 - [ ] An actor cannot decide their own document, manage their own account, or grant keys they do
       not hold; access for these checks is read from the database in the transaction (S14).
 - [ ] Domain history tables gain no update or delete path (S17).
-- [ ] Login, refresh, integration, export, and message endpoints are rate limited; responses do
+- [ ] Login, refresh, export, and message endpoints are rate limited; responses do
       not reveal whether an account exists (S15).
 - [ ] An inbound callback (none exist today) verifies signature, timestamp, event id, and
       re-reads the provider (S16).
@@ -154,8 +154,8 @@ Stock, money, and document status are fraud targets. Apply every check that fits
 
 ### 9. Identity, outbound calls, cost, surface (S20–S26)
 
-- [ ] `/api/app/*` accepts only a PASETO access token, `/api/integration/v1/*` only an
-      integration API key. A credential of the other kind is 401, with a test per group (S20).
+- [ ] `/api/app/*` accepts only a PASETO access token, `/api/auth/refresh` only a refresh
+      token. A credential of the other kind is 401, with a test per group (S20).
       No identity or role is read from a path, header, or body field.
 - [ ] No request goes to a URL from a user, a setting, or a job payload without the host and
       scheme allowlist and the private-address block after DNS resolution (S21).
@@ -167,14 +167,12 @@ Stock, money, and document status are fraud targets. Apply every check that fits
 - [ ] Third-party responses (the ERP OIDC discovery and JWKS, Google Sheets) are parsed, validated,
       size-capped, and timed out, and re-checked before they change money or status (S23, C04).
 - [ ] No debug, test, or documentation route is served; public routes stay `/health` and
-      `modules/auth/`. A new integration route is in its module docs and the Postman collection (S24).
+      `modules/auth/`. A new public route is in its module docs and the Postman collection (S24).
 - [ ] Ticketing stores no password. SSO login checks the state cookie, PKCE, the nonce, and the ERP ID
       token signature and claims. Back-channel logout checks the logout token and refuses a
       replayed `jti`. A logout or back-channel logout ends the SSO session. A reused refresh
       token ends the session. The session stops at the 12 h limit, and `authenticate` checks the
       session on every request (S25).
-- [ ] Integration API keys are stored as a SHA-256 hash of a 256-bit secret. A new client shows
-      the key once. `authenticateIntegration` and `requireScope` check each call (S25).
 - [ ] User values reach logs as winston metadata, not in the message string. Header values carry
       no raw user text. A redirect goes to a fixed or allowlisted target (S26).
 - [ ] When a change adds a user value to one activity log, strip control characters in every log of that controller (L139).

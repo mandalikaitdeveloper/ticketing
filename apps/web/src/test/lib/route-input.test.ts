@@ -7,7 +7,6 @@ import { QueryTicketWorklistSchema } from "@ticketing/shared/ticket/work/work.sc
 import { QueryActivityLogSchema } from "@ticketing/shared/activity-log/activity-log.schema";
 import { QueryDepartmentSchema } from "@ticketing/shared/department/department.schema";
 import { QueryHolidayListSchema } from "@ticketing/shared/holiday/holiday.schema";
-import { QueryIntegrationClientSchema } from "@ticketing/shared/integration/client/client.schema";
 import { CategorySearchSchema } from "@/features/category/category.labels";
 import { paramsOrNotFound, searchOrDefaults } from "@/lib/route-input";
 
@@ -37,7 +36,7 @@ describe("searchOrDefaults", () => {
         const bad = [{ page: 0 }, { take: 1000 }, { take: "abc" }, { status: "hack" }, { page: [1, 2] }, { search: 4 }, { tab: "close" }];
         const schemas = [
             QueryTicketSchema, QueryTicketAssignmentSchema, QueryTicketWorklistSchema, QueryActivityLogSchema,
-            QueryDepartmentSchema, QueryHolidayListSchema, QueryIntegrationClientSchema, CategorySearchSchema,
+            QueryDepartmentSchema, QueryHolidayListSchema, CategorySearchSchema,
         ];
         for (const schema of schemas) {
             expect(() => schema.parse({}), "the schema must open with no search").not.toThrow();

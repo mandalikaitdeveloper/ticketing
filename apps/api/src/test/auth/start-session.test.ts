@@ -157,9 +157,9 @@ describe("startSession and the person directory", () => {
         });
     });
 
-    test("N4: a session with all 32 registry keys makes an access token under 4 KB", async () => {
+    test("N4: a session with all 30 registry keys makes an access token under 4 KB", async () => {
         const all = getAllPermissionKeys();
-        expect(all.length).toBe(32);
+        expect(all.length).toBe(30);
 
         const result = await startSession(identity({ sub: "ss-big", permissions: all }), DEVICE);
 

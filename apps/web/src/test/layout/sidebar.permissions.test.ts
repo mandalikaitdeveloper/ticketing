@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     SIDEBAR_GROUPS,
     filterSidebarGroups,
+    filterSidebarItems,
     firstSidebarDestination,
     type SidebarGroupConfig,
     type SidebarItemConfig,
@@ -31,17 +32,29 @@ function titlesOf(groups: SidebarGroupConfig[]): string[] {
     return titles;
 }
 
+function urlsOf(groups: SidebarGroupConfig[]): string[] {
+    const urls: string[] = [];
+    const walk = (items: SidebarItemConfig[]) => {
+        for (const item of items) {
+            if (item.url) urls.push(item.url);
+            if (item.items) walk(item.items);
+        }
+    };
+    groups.forEach((g) => walk(g.items));
+    return urls;
+}
+
 function labelsOf(groups: SidebarGroupConfig[]): Array<string | undefined> {
     return groups.map((group) => group.label);
 }
 
 const ALL_TITLES = [
     "Dasbor IT", "Tiket Saya", "Antrean Saya", "Penugasan Tiket", "Kalender IT",
-    "Integrasi API", "Log Aktivitas", "Departemen", "Target Bawaan", "Hari Libur", "Kategori",
+    "Log Aktivitas", "Departemen", "Target Bawaan", "Hari Libur", "Kategori",
 ];
 const ALL_URLS = [
     "/ticket/dashboard", "/ticket", "/ticket/worklist", "/ticket/assignment", "/it-calendar",
-    "/integration-client", "/activity-log", "/department", "/ticket/target-default", "/holiday", "/category",
+    "/activity-log", "/department", "/ticket/target-default", "/holiday", "/category",
 ];
 
 describe("sidebar tree", () => {
@@ -155,9 +168,15 @@ describe("sidebar tree", () => {
         expect(labelsOf(groups)).toEqual([]);
     });
 
-    it("shows Integrasi API only for ticketing:integration:read", () => {
-        const groups = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.integrationRead]));
-        expect(titlesOf(groups)).toEqual(["Integrasi API"]);
+    it("AC4: shows no Integrasi API entry and no integration link to a system account or any other key holder", () => {
+        const isIntegrationUrl = (url: string) => url.startsWith("/integration");
+        const system = filterSidebarGroups(SIDEBAR_GROUPS, canFrom([], true));
+        expect(titlesOf(system)).not.toContain("Integrasi API");
+        expect(urlsOf(system).some(isIntegrationUrl)).toBe(false);
+        const everyKey = filterSidebarGroups(SIDEBAR_GROUPS, canFrom(getAllPermissionKeys()));
+        expect(titlesOf(everyKey)).not.toContain("Integrasi API");
+        expect(urlsOf(everyKey).some(isIntegrationUrl)).toBe(false);
+        expect(urlsOf(SIDEBAR_GROUPS).some(isIntegrationUrl)).toBe(false);
     });
 
     it("shows Log Aktivitas only for ticketing:activity-log:read", () => {
@@ -189,5 +208,36 @@ describe("single dashboard entry (dashboard BR1, BR2, BR4)", () => {
 
     it("names no destination when no link is visible (AC9)", () => {
         expect(firstSidebarDestination(filterSidebarGroups(SIDEBAR_GROUPS, canFrom([PERMISSIONS.ticketing.notificationRead])))).toBeNull();
+    });
+});
+
+describe("filterSidebarItems", () => {
+    const tree: SidebarItemConfig[] = [
+        { label: "Section" },
+        {
+            title: "Branch",
+            perm: PERMISSIONS.ticketing.activityLogRead,
+            items: [
+                { title: "Open child", url: "/open" },
+                { title: "Gated child", url: "/gated", perm: PERMISSIONS.ticketing.departmentRead },
+            ],
+        },
+        { title: "Both keys", url: "/both", allOf: [PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.departmentRead] },
+    ];
+
+    it("keeps a branch with the children the user may see", () => {
+        const kept = filterSidebarItems(tree, canFrom([PERMISSIONS.ticketing.activityLogRead]));
+        expect(titlesOf([{ items: kept }])).toEqual(["Branch", "Open child"]);
+    });
+
+    it("drops a branch whose gate fails and prunes the label that led it", () => {
+        expect(filterSidebarItems(tree, canFrom([]))).toEqual([]);
+    });
+
+    it("requires every allOf key in addition to the any-of gate", () => {
+        const one = filterSidebarItems(tree, canFrom([PERMISSIONS.ticketing.activityLogRead]));
+        expect(titlesOf([{ items: one }])).not.toContain("Both keys");
+        const both = filterSidebarItems(tree, canFrom([PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.departmentRead]));
+        expect(titlesOf([{ items: both }])).toContain("Both keys");
     });
 });

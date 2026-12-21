@@ -154,8 +154,8 @@ has a backend module.
 ## URL conventions
 
 - Prefixes: `/api/app/<module>` (user token: `authenticate` in
-  `app.routes.ts`), `/api/auth/*` (public SSO auth), `/api/integration/v1/*` (API-key clients).
-- Path segments are kebab-case (`/activity-logs`, `/integration-clients`). Follow the neighbor
+  `app.routes.ts`), `/api/auth/*` (public SSO auth).
+- Path segments are kebab-case (`/activity-logs`, `/categories`). Follow the neighbor
   module when the parent already uses another form.
 - Items are addressed by `slug` (`/:slug`); internal numeric or uuid ids stay internal unless
   the module already uses them (`/:id` in master data).

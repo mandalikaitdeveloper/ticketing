@@ -1,6 +1,5 @@
 import {
   History,
-  PlugZap,
   Building2,
   Ticket,
   ClipboardList,
@@ -62,7 +61,7 @@ export type SidebarGroupConfig = {
 
 /**
  * Static navigation tree. Dasbor IT is the first entry and the only dashboard (docs/modules/dashboard BR1, BR2);
- * the foundation also keeps the integration client admin and the activity log (ADR 0011 item 6). Own-account pages (Profil) live in the
+ * the foundation also keeps the activity log (ADR 0011 item 6). Own-account pages (Profil) live in the
  * profile menu (`account-menu-items.tsx`), not in a sidebar group (DS-L06).
  */
 export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
@@ -86,12 +85,6 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
   {
     label: "Administrasi",
     items: [
-      {
-        title: "Integrasi API",
-        url: "/integration-client",
-        icon: PlugZap,
-        perm: PERMISSIONS.ticketing.integrationRead,
-      },
       {
         title: "Log Aktivitas",
         url: "/activity-log",

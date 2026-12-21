@@ -22,8 +22,8 @@ A `demand-forecast` CSV upload is a data import (preview → execute, Redis sess
 
 | Side | Path | Why |
 |---|---|---|
-| Backend | No Ticketing reference yet; follow the template | Full set to build: per-owner permission, `assertDocumentFile`, idempotency with content hash, version check, S3 cleanup, tombstone delete, audit. For the module layout, copy `apps/api/src/modules/application/integration-client/` |
-| Frontend | No Ticketing reference yet; follow the template | Idempotency key in the hook, safe download URL check, tests for helper, service, hooks, dialogs. For the feature layout, copy `apps/web/src/features/integration-client/` |
+| Backend | No Ticketing reference yet; follow the template | Full set to build: per-owner permission, `assertDocumentFile`, idempotency with content hash, version check, S3 cleanup, tombstone delete, audit. For the module layout, copy `apps/api/src/modules/application/category/` |
+| Frontend | No Ticketing reference yet; follow the template | Idempotency key in the hook, safe download URL check, tests for helper, service, hooks, dialogs. For the feature layout, copy `apps/web/src/features/category/` |
 
 ## Drift
 

@@ -48,7 +48,7 @@ return type when you need only some fields.
 
 ## Service (logic suite, FQ07)
 
-Real source: `src/test/integration-client/integration-client.service.test.ts`. The sample below
+Real source: `src/test/category/category.service.test.ts`. The sample below
 uses the illustrative `distribution-center` (Ticketing has no such module yet).
 
 ```ts
@@ -101,11 +101,11 @@ it("nests every key under the feature root and splits by params", () => {
 
 Infinite options: call `getNextPageParam` with `{ page: 1, take: 100, total: 150 }` → `2`, and
 with `{ page: 2, take: 100, total: 150 }` → `undefined`. No infinite-query test exists yet;
-`src/test/integration-client/integration-client.queries.test.ts` shows the plain query factory style.
+`src/test/category/category.queries.test.ts` shows the plain query factory style.
 
 ## Feature hook (logic suite)
 
-Real source: `src/test/integration-client/use.integration-client.test.tsx`. The file name starts with `use.` so it runs in
+Real source: `src/test/category/use.category.test.tsx`. The file name starts with `use.` so it runs in
 the logic suite.
 
 ```tsx
@@ -181,7 +181,7 @@ it("converts the lead time string to a number for the wire body", () => {
 });
 ```
 
-Real source for a form schema test: `src/test/integration-client/integration-client.form.test.ts`.
+Real source for a form schema test: `src/test/category/category-form.schema.test.ts`.
 
 Shared schemas (`@ticketing/shared`) have their own `bun test` suite in `packages/shared`
 (`backend-testing`). Test only the FE extension and the converter here.
@@ -199,20 +199,20 @@ import { filterSidebarGroups, SIDEBAR_GROUPS } from "@/components/layout/sidebar
 import { PERMISSIONS, type PermissionKey } from "@/shared/permissions";
 
 it("does nothing before the user loads (bootstrap race)", () => {
-    expect(() => requirePermission(createStore(), PERMISSIONS.ticketing.integrationRead)).not.toThrow();
+    expect(() => requirePermission(createStore(), PERMISSIONS.ticketing.categoryManage)).not.toThrow();
 });
 
 it("redirects a user without the key", () => {
     const store = createStore();
     store.set(currentUserAtom, makeUser({ permissions: [] }));
-    expect(() => requirePermission(store, PERMISSIONS.ticketing.integrationRead)).toThrow();
+    expect(() => requirePermission(store, PERMISSIONS.ticketing.categoryManage)).toThrow();
 });
 
 it("hides the sidebar entry without the key", () => {
     const can = (perm: PermissionKey | PermissionKey[]) =>
-        (Array.isArray(perm) ? perm : [perm]).some((p) => p !== PERMISSIONS.ticketing.integrationRead);
+        (Array.isArray(perm) ? perm : [perm]).some((p) => p !== PERMISSIONS.ticketing.categoryManage);
     const urls = filterSidebarGroups(SIDEBAR_GROUPS, can).flatMap((g) => g.items.flatMap((i) => [i.url, ...(i.items ?? []).map((s) => s.url)]));
-    expect(urls).not.toContain("/integration-client");
+    expect(urls).not.toContain("/category");
 });
 ```
 
@@ -224,8 +224,8 @@ a super-admin passes every check and proves nothing. More cases:
 
 With a long option list, wait on the option count before a role query by name (L027).
 
-Real source: `src/test/integration-client/integration-client-form-dialog.test.tsx`. Mock the feature hook
-module, render the real dialog and shadcn parts.
+Real source: `src/test/category/category-page.test.tsx`. Mock the feature hook
+module, render the real page, its dialogs, and the shadcn parts.
 
 ```tsx
 /** @vitest-environment jsdom */

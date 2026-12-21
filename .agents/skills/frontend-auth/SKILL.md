@@ -116,7 +116,7 @@ Backend: authenticate (token + live session) → requirePerm("ticketing:module:a
 - [ ] The route uses keys from `PERMISSIONS` only; a key outside the registry hides the screen
       from every real user.
 - [ ] Reference: `app/(application)/activity-log/index.tsx` (guard) and
-      `features/integration-client/components/` (`<Can>`).
+      `features/category/components/index.tsx` (`<Can>`).
 
 ## Checklist C — tests (FQ04)
 

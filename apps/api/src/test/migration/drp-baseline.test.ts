@@ -6,6 +6,7 @@ import { env } from "../../config/env.js";
 
 // Run only this path: bun test --serial src/test/migration/drp-baseline.test.ts
 // The baseline migration creates the five DRP tables. ticket_roles_department adds the directory tables.
+// The later migration remove_integration_api drops the two integration tables and their enum, so three baseline tables stay.
 const API_ROOT = join(import.meta.dir, "../../..");
 const MIGRATIONS = join(API_ROOT, "prisma/migrations");
 const client = new Client({ connectionString: env.DATABASE_URL });
@@ -19,7 +20,9 @@ afterAll(async () => {
 
 // Later slices add their own tables and migrations (ticket, notification, ...). Each assertion below names the
 // tables of the baseline and of ticket_roles_department, so another slice edits its own group and never this one.
-const BASELINE_TABLES = ["integration_api_keys", "integration_clients", "logging_activities", "refresh_tokens", "sso_sessions"];
+// The baseline also created integration_api_keys and integration_clients; remove_integration_api drops them (BR4).
+const BASELINE_TABLES = ["logging_activities", "refresh_tokens", "sso_sessions"];
+const DROPPED_INTEGRATION_TABLES = ["integration_api_keys", "integration_clients"];
 const DIRECTORY_TABLES = ["categories", "departments", "persons"];
 // S2 group (ticket_request). The foreign keys of these tables are listed by constraint name below,
 // because later slices add keys to `tickets` (for example the assignee).
@@ -70,7 +73,7 @@ describe("drp baseline migration", () => {
         expect({ code, output: code === 0 ? "" : stdout + stderr }).toEqual({ code: 0, output: "" });
     }, 60_000);
 
-    it("creates the five baseline tables, the three directory tables, and the two ticket tables", async () => {
+    it("keeps the three baseline tables, the three directory tables, and the two ticket tables", async () => {
         const { rows } = await client.query<{ table_name: string }>(
             `SELECT table_name FROM information_schema.tables
              WHERE table_schema = 'public' AND table_type = 'BASE TABLE' AND table_name = ANY($1)
@@ -126,7 +129,21 @@ describe("drp baseline migration", () => {
         expect(keys.rows).toEqual([]);
     });
 
-    it("cascades refresh tokens with their session, and restricts API keys with their client and persons with their department", async () => {
+    it("drops the two integration tables and the enum IntegrationClientStatus (remove_integration_api, AC8)", async () => {
+        const tables = await client.query<{ table_name: string }>(
+            `SELECT table_name FROM information_schema.tables
+             WHERE table_schema = 'public' AND table_name = ANY($1)`,
+            [DROPPED_INTEGRATION_TABLES],
+        );
+        const enums = await client.query<{ typname: string }>(
+            `SELECT t.typname FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace
+             WHERE n.nspname = 'public' AND t.typname = 'IntegrationClientStatus'`,
+        );
+        expect(tables.rows).toEqual([]);
+        expect(enums.rows).toEqual([]);
+    });
+
+    it("cascades refresh tokens with their session, and restricts persons with their department", async () => {
         const { rows } = await client.query<{ table_name: string; delete_rule: string }>(
             `SELECT tc.table_name, rc.delete_rule
              FROM information_schema.table_constraints tc
@@ -136,7 +153,6 @@ describe("drp baseline migration", () => {
             [OWN_TABLES],
         );
         expect(rows).toEqual([
-            { table_name: "integration_api_keys", delete_rule: "RESTRICT" },
             { table_name: "persons", delete_rule: "RESTRICT" },
             { table_name: "refresh_tokens", delete_rule: "CASCADE" },
         ]);

@@ -4,6 +4,16 @@ Status: ready to send to the ERP admin (code merged on `feature/rbac-per-action-
 Audience: the ERP integration admin and the ERP admin who edits Jabatan.
 ERP code change: none. ERP takes the keys from a manifest file (ERP ADR 0006; ERP `docs/integration/sso.md` → Permission catalog).
 
+## Follow-up 2026-12-21: integration keys removed
+
+Plan `docs/plans/2026-12-21-remove-integration-api.md` removes the integration API of Ticketing. The registry loses
+`ticketing:integration:read` and `ticketing:integration:manage`. The manifest now has 30 keys (2 foundation keys, 28 keys of this change).
+
+1. Before the Ticketing deploy, the ERP integration admin uploads the regenerated `docs/integration/ticketing-permissions.json`.
+2. The preview must show 2 retired keys (`integration:read`, `integration:manage`) and no added key.
+3. The admin applies the file. A Jabatan that holds a retired key keeps it as "Tidak dipakai lagi" until the admin removes it.
+4. Until the upload, Ticketing ignores both keys at login: `isValidPermissionKey` drops a key outside the registry (`apps/api/src/modules/auth/sso/sso.service.ts`).
+
 ## What changes
 
 | Item | Today | After |
@@ -67,13 +77,13 @@ Group names are at most 50 characters and descriptions at most 100. `Level` is t
 | `department:read` | Pengaturan | view | - | Lihat departemen |
 | `department:manage` | Pengaturan | full | `department:read` | Ubah nama tampilan departemen |
 | `person:read` | Pengaturan | view | - | Lihat daftar orang dan Staf IT |
-| `activity-log:read`, `activity-log:clean`, `integration:read`, `integration:manage` | Log Aktivitas, Integrasi | as today | as today | Unchanged |
+| `activity-log:read`, `activity-log:clean` | Log Aktivitas | as today | as today | Unchanged (`integration:read` and `integration:manage` were removed on 2026-12-21, see the follow-up above) |
 
-The ERP limits hold: 32 active keys (limit 200); 3 retired keys at most (limit 1000 stored rows). `depends_on` has no cycle and each list is at most 20 keys.
+The ERP limits hold: 32 active keys at this release, 30 after the 2026-12-21 follow-up (limit 200); 3 retired keys at most (limit 1000 stored rows). `depends_on` has no cycle and each list is at most 20 keys.
 
 ## Jabatan presets (equal to FRM-IT-03 §IV)
 
-The ERP admin creates one Jabatan per preset, or edits an existing Jabatan. Give exactly these Ticketing keys. The foundation keys (`activity-log:*`, `integration:*`) stay with the ERP admin Jabatan as today.
+The ERP admin creates one Jabatan per preset, or edits an existing Jabatan. Give exactly these Ticketing keys. The foundation keys (`activity-log:*`; `integration:*` until the 2026-12-21 follow-up) stay with the ERP admin Jabatan as today.
 
 | Preset | Keys |
 |---|---|

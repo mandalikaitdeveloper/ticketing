@@ -24,8 +24,7 @@
         "check:arch": "NODE_ENV=test ARCH_ONLY=1 bun test --timeout 60000 src/test/arch/",
         "check": "bun run check:conventions && bun run check:arch",
         "gate": "bun run check:conventions && bun run check:arch && bun run typecheck",
-        "gen:feature": "bun scripts/gen-feature.ts",
-        "integration:seed-client": "bun scripts/seed-integration-client.ts"
+        "gen:feature": "bun scripts/gen-feature.ts"
     },
     "dependencies": {
         "@aws-sdk/client-s3": "^3.1191.0",

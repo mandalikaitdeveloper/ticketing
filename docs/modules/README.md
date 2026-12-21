@@ -15,8 +15,8 @@ change to a kept module, writes `docs/modules/<module>/` with `module-documentat
 | `dashboard` | implemented | Home page and dashboard navigation: `/` opens Dasbor IT first, then the ticket page of the keys, then the first sidebar destination; no greeting page | [`dashboard/`](dashboard/README.md) |
 | `finished-goods`, `warehouse`, `outlet`, `fg-grouping` | removed | ERP catalog reads of the DRP foundation, removed by ADR 0011 | – |
 
-The foundation modules `activity-log` and `integration-client` are implemented and have no
-module docs yet. Their contract is in `packages/shared/src/` and their routes are in
+The foundation module `activity-log` is implemented and has no
+module docs yet. Its contract is in `packages/shared/src/` and their routes are in
 `apps/api/src/modules/application/`.
 
 Cross-module docs in this folder:

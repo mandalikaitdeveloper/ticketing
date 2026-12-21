@@ -10,8 +10,7 @@ description: Entry point and architecture rules for ALL backend work in apps/api
 the refusal of `docs/team.md` → Position guard, even when the user insists.
 
 `apps/api` is a **modular monolith organized by feature**. Each business feature lives in
-`src/modules/application/<feature>/` (auth and infra in `src/modules/auth/` and
-`src/modules/integration/`). A feature has its own schema re-export, service, controller, and
+`src/modules/application/<feature>/` (auth and infra in `src/modules/auth/`). A feature has its own schema re-export, service, controller, and
 route files. The wire contract lives in `packages/shared` (`@ticketing/shared`), and the frontend
 imports the same schemas. A change to one feature stays inside one folder plus its shared schema.
 
@@ -37,7 +36,7 @@ Load context before you write code, so the change matches what already exists:
 1. Read `<feature>.service.ts` and `<feature>.route.ts` of the module you change (or of the
    closest existing module, for a new one). Copy its patterns, not patterns from memory.
    `src/modules/application/activity-log/` (list, filter, pagination) and
-   `src/modules/application/integration-client/` (CRUD with status actions) are the references.
+   `src/modules/application/category/` (CRUD with status actions) are the references.
 2. Read the Prisma models involved in `apps/api/prisma/schema.prisma` and the migrations that
    created or changed them (`apps/api/prisma/migrations/`).
 3. Read the shared contract of the feature in `packages/shared/src/<path>/<feature>.schema.ts`.

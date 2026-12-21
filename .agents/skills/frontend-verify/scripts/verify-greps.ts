@@ -105,7 +105,7 @@ const CHECKS: Check[] = [
         rule: "FA02 API calls only in *.service.ts (apiFetch, fetch, axios, hono/client)",
         pattern: /\bapiFetch(Blob)?(<[^>\n]*>)?\(|(^|[^\w.$])fetch\(|\baxios\b|["']hono\/client["']/,
         roots: ["src/features/", "src/app/", "src/components/", "src/hooks/", "src/shared/"],
-        // Text samples shown to integration clients are documentation, not calls.
+        // Text samples shown to API callers are documentation, not calls.
         exclude: (f) => f.endsWith(".service.ts") || f.endsWith(".samples.ts") || isTest(f),
     },
     {

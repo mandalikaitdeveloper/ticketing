@@ -143,19 +143,17 @@ Anda sudah keluar dari Ticketing, tetapi ERP tidak dapat dihubungi. Sesi ERP And
 Ticketing has no role: the rights come from the ERP keys ([rbac](../rbac/README.md) BR1). The columns are ERP Jabatan by the Ticketing keys they hold. An `is_system`
 Jabatan passes every non-actor key (rbac BR8) and is not listed.
 
-| Action (permission) | Ticketing user (`sso:ticketing:access` only) | Integration admin (`ticketing:integration:*`) | Auditor (`ticketing:activity-log:read`) |
-|---|---|---|---|
-| open the home page of the keys (one `ticketing:` key) | deny (Akses Ditolak) | allow (first visible menu entry, else Profil) | allow (Log Aktivitas) |
-| open Profil (session) | allow | allow | allow |
-| Keluar (session) | allow | allow | allow |
-| read activity log (`ticketing:activity-log:read`) | deny | deny | allow |
-| clean activity log (`ticketing:activity-log:clean`) | deny | deny | deny |
-| read integration clients (`ticketing:integration:read`) | deny | allow | deny |
-| manage integration clients and keys (`ticketing:integration:manage`) | deny | allow | deny |
+| Action (permission) | Ticketing user (`sso:ticketing:access` only) | Auditor (`ticketing:activity-log:read`) |
+|---|---|---|
+| open the home page of the keys (one `ticketing:` key) | deny (Akses Ditolak) | allow (Log Aktivitas, the first visible menu entry) |
+| open Profil (session) | allow | allow |
+| Keluar (session) | allow | allow |
+| read activity log (`ticketing:activity-log:read`) | deny | allow |
+| clean activity log (`ticketing:activity-log:clean`) | deny | deny |
 
 ## List loading mode (user decision, FD04)
 
-No new list screen. The activity log and integration client lists keep their current mode.
+No new list screen. The activity log list keeps its current mode.
 
 ## Forms
 

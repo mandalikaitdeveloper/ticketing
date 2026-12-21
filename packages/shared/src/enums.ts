@@ -2,7 +2,6 @@ import { z } from "zod";
 
 // Canonical enums — value-matched to apps/api/prisma/schema.prisma. Source of
 // truth is Prisma; keep these arrays in sync (check-parity enforces it).
-export const INTEGRATION_CLIENT_STATUS = ["ACTIVE", "SUSPENDED"] as const;
 export const SSO_SESSION_END_REASON = ["LOGOUT", "BACKCHANNEL", "REUSE"] as const;
 export const LogActivities = ["CREATE", "UPDATE", "DELETE", "CLEAN", "LOGIN", "LOGOUT"] as const;
 export const TICKET_STATUS = ["new", "in_progress", "waiting_requester", "resolved", "closed", "rejected", "cancelled"] as const;
@@ -26,7 +25,6 @@ export const zChoice = <const T extends readonly [string, ...string[]]>(values: 
     error: (issue) => (issue.input === undefined || issue.input === "" || issue.input === null ? `${label} wajib dipilih` : `${label} tidak valid`),
   });
 
-export const IntegrationClientStatusEnumSchema = zChoice(INTEGRATION_CLIENT_STATUS, "Status");
 export const SsoSessionEndReasonEnumSchema = z.enum(SSO_SESSION_END_REASON);
 export const LogActivitiesEnumSchema = zChoice(LogActivities, "Aktivitas");
 export const TicketStatusEnumSchema = zChoice(TICKET_STATUS, "Status");
@@ -39,7 +37,6 @@ export const TicketReplyKindEnumSchema = z.enum(TICKET_REPLY_KIND);
 export const NotificationTypeEnumSchema = z.enum(NOTIFICATION_TYPE);
 export const NotificationAudienceEnumSchema = z.enum(NOTIFICATION_AUDIENCE);
 
-export type IntegrationClientStatusDTO = z.infer<typeof IntegrationClientStatusEnumSchema>;
 export type SsoSessionEndReasonDTO = z.infer<typeof SsoSessionEndReasonEnumSchema>;
 export type LogActivitiesDTO = z.infer<typeof LogActivitiesEnumSchema>;
 export type TicketStatusDTO = z.infer<typeof TicketStatusEnumSchema>;

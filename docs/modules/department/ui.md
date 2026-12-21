@@ -47,7 +47,7 @@ The S1 menu shows only screens that exist (user, Q10). The foundation entries ke
 | Entry | Shown to | Permission | AC |
 |---|---|---|---|
 | Pengaturan → Departemen | a holder of `ticketing:department:read` (the IT Admin preset), and any `is_system` account: the `requirePerm` bypass passes this non-actor key (`apps/api/src/middleware/permission.ts:12`, BR14, Q2) | `ticketing:department:read` | AC3, AC22, AC28 |
-| Administrasi → Integrasi API, Log Aktivitas (exist) | persons with their foundation keys | `ticketing:integration:read`, `ticketing:activity-log:read` | – |
+| Administrasi → Log Aktivitas (exists) | persons with the foundation key | `ticketing:activity-log:read` | – |
 | Tiket Saya (S2) | Requester | [ticket/ui.md](../ticket/ui.md) → Menu and home | AC29 |
 | Penugasan Tiket, Pengaturan → Target Bawaan (S5) | a holder of `ticketing:ticket:read-all` (the IT Admin preset) | [assignment/ui.md](../ticket/assignment/ui.md) → Menu and home | – |
 | Antrean Saya (S6) | a holder of `ticketing:ticket:read-assigned` | [work/ui.md](../ticket/work/ui.md) → Menu and home | – |

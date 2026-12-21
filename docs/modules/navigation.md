@@ -20,7 +20,6 @@ The sidebar config is `SIDEBAR_GROUPS` in `apps/web/src/components/layout/sideba
 | (no label) | Antrean Saya | `/ticket/worklist` | `ticketing:ticket:read-assigned` | `worklist` |
 | (no label) | Penugasan Tiket | `/ticket/assignment` | `ticketing:ticket:read-all` | `assignment_queue` |
 | (no label) | Kalender IT | `/it-calendar` | `ticketing:calendar:read` | – |
-| Administrasi | Integrasi API | `/integration-client` | `ticketing:integration:read` | – |
 | Administrasi | Log Aktivitas | `/activity-log` | `ticketing:activity-log:read` | – |
 | Pengaturan | Departemen | `/department` | `ticketing:department:read` | – |
 | Pengaturan | Target Bawaan | `/ticket/target-default` | `ticketing:target-default:read` | – |

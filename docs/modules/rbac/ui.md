@@ -60,7 +60,6 @@ Each entry shows when the person holds the key. An entry with two keys shows whe
 | Pengaturan → Kategori | `/category` | `category:manage` |
 | Pengaturan → Hari libur | `/holiday` | `holiday:read` |
 | Pengaturan → Target default | `/ticket/target-default` | `target-default:read` |
-| Administrasi → Integrasi API | `/integration-client` | `integration:read` |
 | Administrasi → Log Aktivitas | `/activity-log` | `activity-log:read` |
 
 The route paths of the ticket screens are provisional. The module docs of those screens set them. This file fixes only the key of each entry.

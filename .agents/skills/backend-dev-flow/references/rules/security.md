@@ -70,7 +70,7 @@ renamed to match, or the pattern MUST be extended in the same change. Never log 
 
 ## S04 — Secrets come from the environment
 
-Database URL, `PASETO_LOCAL_KEY`, ERP OIDC client secret, storage or provider credentials, and integration secrets are
+Database URL, `PASETO_LOCAL_KEY`, ERP OIDC client secret, storage or provider credentials are
 read in `src/config/env.ts` (envalid; it fails at start when a required value is missing or
 `PASETO_LOCAL_KEY` is not 64 hex characters). They never appear in code, tests, fixtures, or
 committed files. `**/.env.*` is gitignored. `apps/api/.env.example` lists the names with empty or
@@ -238,16 +238,14 @@ without the key approves a plan → 403. The change row has `before`, `after`, a
   block in production. It is off when `NODE_ENV=test`.
 - SSO login start, callback, and back-channel logout: per-IP limiters (`src/modules/auth/sso/sso.route.ts`).
 - Refresh: a per-IP limiter and a per-session limiter (`src/modules/auth/auth.route.ts`).
-- Integration API: per client (`integration.routes.ts`, `INTEGRATION_RATE_LIMIT_PER_MIN`).
 - The client IP comes from `getConnInfo`, not from `X-Forwarded-For`.
 - Ticketing has no password login: ERP-FLAMBOYAN owns the login form and its lockout (ADR 0007).
 
-**Test.** N + 1 attempts → 429. An unknown and a revoked integration key give equal bodies.
+**Test.** N + 1 attempts → 429.
 
 ## S16 — Verified external callbacks
 
-Ticketing has no inbound webhook today. Integration clients call `/api/integration/v1` with an API key
-(`authenticateIntegration`, `requireScope`). The first webhook needs: HMAC over the raw body with
+Ticketing has no inbound webhook today. The first webhook needs: HMAC over the raw body with
 a constant-time compare (`crypto.timingSafeEqual`), a timestamp window of 5 minutes or less, a
 unique provider event id (replay → 200, no effect), and a re-read from the provider before any
 state change. Design it with the user first.
@@ -302,25 +300,19 @@ that touches the gap fixes it or records it in the review.
 
 ## S20 — One identity per route group
 
-**Why.** An integration client that calls an application route, or a user token that works on
-the integration API, merges two identities. A route that reads a `role` from the body lets a
+**Why.** A refresh token that works as an access token merges two identities. A route that reads a `role` from the body lets a
 user call functions they do not hold (OWASP API5).
 
 **Pattern.** Each group has one credential and one middleware:
 - `/api/app/*`: `authenticate` (`src/middleware/auth.ts`) accepts only a PASETO access token.
   `decryptAccess` rejects any token whose `type` is not `"access"` (`src/lib/paseto.ts:49`), so a
-  refresh token or an integration key is 401.
-- `/api/integration/v1/*`: `authenticateIntegration` (`src/middleware/integration-auth.ts:42`)
-  accepts only an `erp_<prefix>_<secret>` key (`src/lib/integration-key.ts:4`). A user token
-  does not match the key pattern, so it is 401 `INTEGRATION_UNAUTHORIZED`.
+  refresh token is 401.
 - `/api/auth/refresh`: only a refresh token (`decryptRefresh`, `type: "refresh"`).
 - The actor, role, permissions, and `is_system` come from the verified credential. Never from a
   path, a header, or a body field (S10).
 
-**Test.** A user access token on an integration route → 401 (`src/test/integration/integration-auth.test.ts:42`).
-An integration key on one `/api/app/*` route → 401. A refresh token as the Bearer token on one
-`/api/app/*` route → 401. Gap: no route test covers the last two today (`paseto.test.ts` covers the
-`type` check only at unit level). Add both when a change touches `authenticate` or adds a route group.
+**Test.** A refresh token as the Bearer token on one `/api/app/*` route → 401. Gap: no route test
+covers this today (`paseto.test.ts` covers the `type` check only at unit level). Add it when a change touches `authenticate` or adds a route group.
 
 ## S21 — No server-side request to a user-supplied URL (SSRF)
 
@@ -392,13 +384,13 @@ attacker a map or a control panel (OWASP API9).
 
 **Pattern.**
 - Public routes are only `/health` (`src/app.ts:92`) and the routes in `src/modules/auth/`.
-  Every other route sits under `authenticate` or `authenticateIntegration`.
+  Every other route sits under `authenticate`.
 - The API serves no documentation, debug, or job-board route. The Postman collection is a file
   (`apps/api/docs/postman/ticketing.postman_collection.json`), not a route.
-- Every integration route appears in its module docs and the Postman collection. A new route in
-  `integration.routes.ts` updates both in the same change.
+- Every route appears in its module docs and the Postman collection. A new route updates both in
+  the same change.
 
-**Test.** Gap: no test compares the registered integration routes with the Postman collection.
+**Test.** Gap: no test compares the registered routes with the Postman collection.
 Review checks it by hand.
 
 ## S25 — Credential storage
@@ -408,8 +400,6 @@ that survives a logout keeps a thief logged in (OWASP API2).
 
 **Pattern.**
 - Ticketing stores no password. The ERP SSO authenticates the person (ADR 0007).
-- Integration keys: only the SHA-256 hash of a 256-bit random secret is stored
-  (`src/lib/integration-key.ts:11`). The lookup is by hash; revoked and expired keys fail.
 - Refresh tokens: PASETO v3.local; the `refresh_tokens` row holds the `jti`, family, and expiry.
   Each refresh rotates the row in one transaction; a reused token ends the session
   (`end_reason: "REUSE"`, `src/modules/auth/auth.service.ts`).
@@ -423,7 +413,7 @@ issued with. `authenticate` checks the `SsoSession` on every request (Redis cach
 an ended session gets 401 at once. A change that needs instant permission loss is an open decision.
 
 **Test.** After a logout, the old refresh token → 401. A reused refresh token ends the
-session. A revoked integration key → 401.
+session.
 
 ## S26 — No injection into logs, headers, or redirects
 

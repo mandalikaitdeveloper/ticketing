@@ -41,7 +41,7 @@ Use the label for its meaning only. Do not use two labels for one meaning.
 
 | Label | Use when | Never confuse with |
 |---|---|---|
-| Buat | **Ticketing:** the user starts a new document or process object: "Buat Rencana Replenishment", "Buat API Key" | Tambah, Simpan |
+| Buat | **Ticketing:** the user starts a new document or process object: "Buat Rencana Replenishment", "Buat Tiket" | Tambah, Simpan |
 | Tambah | **Ticketing:** the user adds a master-data record, or puts an item or a line into a list: "Tambah Pusat Distribusi", "Tambah Baris" | Buat |
 | Simpan | The user saves changes to an existing object. A create form finishes with its create verb instead: "Tambah" or "Buat" | Buat, Tambah, Ajukan, Terapkan |
 | Ajukan | The object enters an approval flow | Simpan, Kirim |

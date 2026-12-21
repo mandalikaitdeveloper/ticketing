@@ -33,8 +33,6 @@ export const PERMISSION_PREREQUISITES = {
   "ticketing:person:read": [],
   "ticketing:activity-log:read": [],
   "ticketing:activity-log:clean": ["ticketing:activity-log:read"],
-  "ticketing:integration:read": [],
-  "ticketing:integration:manage": ["ticketing:integration:read"],
 } as const satisfies Record<PermissionKey, readonly PermissionKey[]>;
 
 const PREREQUISITES: Record<string, readonly string[]> = PERMISSION_PREREQUISITES;

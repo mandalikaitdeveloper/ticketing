@@ -41,7 +41,7 @@ describe("tokens issued by paseto 3.1.4 (BR1)", () => {
 describe("tokens issued by the current code", () => {
     test("an access token carries exactly the session claims (AC4)", async () => {
         const token = await codec.encryptAccess({
-            sub: "s-1", role: "ops/staff", perms: ["ticketing:integration:read"], is_system: false, email: "a@test.local", fid: "f-1",
+            sub: "s-1", role: "ops/staff", perms: ["ticketing:holiday:read"], is_system: false, email: "a@test.local", fid: "f-1",
         });
 
         const claims = await codec.decryptAccess(token);

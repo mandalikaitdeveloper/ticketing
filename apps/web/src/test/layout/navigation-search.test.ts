@@ -38,7 +38,6 @@ describe("navigation catalog", () => {
             "/ticket/worklist",
             "/ticket/assignment",
             "/it-calendar",
-            "/integration-client",
             "/activity-log",
             "/department",
             "/ticket/target-default",
@@ -46,6 +45,11 @@ describe("navigation catalog", () => {
             "/category",
             "/me",
         ]);
+    });
+
+    it("AC4: finds no Integrasi API destination for a person who holds every key", () => {
+        expect(searchNavigation(catalog(), "integrasi")).toEqual([]);
+        expect(catalog().map(entry => entry.title)).not.toContain("Integrasi API");
     });
 
     it("finds Kalender IT by its title and keeps it out of the catalog without calendar:read", () => {

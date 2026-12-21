@@ -22,9 +22,8 @@ describe("permission levels", () => {
 
     test("read keys are view; clean and manage keys are full", () => {
         expect(permissionLevel("ticketing:activity-log:read")).toBe("view");
-        expect(permissionLevel("ticketing:integration:read")).toBe("view");
         expect(permissionLevel("ticketing:activity-log:clean")).toBe("full");
-        expect(permissionLevel("ticketing:integration:manage")).toBe("full");
+        expect(permissionLevel("ticketing:category:manage")).toBe("full");
     });
 
     test("the levels of the per-action keys follow README → Actors and permissions", () => {
@@ -46,7 +45,7 @@ describe("permission levels", () => {
     });
 
     test("the default maps read keys to view, daily writes to manage, and the rest to full", () => {
-        expect(defaultPermissionLevel("ticketing:integration:read")).toBe("view");
+        expect(defaultPermissionLevel("ticketing:thing:read")).toBe("view");
         expect(defaultPermissionLevel("ticketing:thing:create")).toBe("manage");
         expect(defaultPermissionLevel("ticketing:thing:clean")).toBe("full");
     });

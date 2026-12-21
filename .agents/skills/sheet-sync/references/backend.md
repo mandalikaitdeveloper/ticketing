@@ -137,4 +137,4 @@ Never call the real API (T04).
 | `<module>.service.sheet-hook.test.ts` | CRUD writes enqueue the right action |
 
 Reference folders: No Ticketing reference yet; follow the template. For route test layout see
-`apps/api/src/test/activity-log/` and `apps/api/src/test/integration-client/`.
+`apps/api/src/test/activity-log/` and `apps/api/src/test/category/`.

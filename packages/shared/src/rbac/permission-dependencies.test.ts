@@ -19,8 +19,7 @@ describe("permission dependencies", () => {
 
     test("a non-read key needs the read key of its own scope", () => {
         expect(permissionPrerequisites("ticketing:activity-log:clean")).toEqual(["ticketing:activity-log:read"]);
-        expect(permissionPrerequisites("ticketing:integration:manage")).toEqual(["ticketing:integration:read"]);
-        expect(permissionPrerequisites("ticketing:integration:read")).toEqual([]);
+        expect(permissionPrerequisites("ticketing:activity-log:read")).toEqual([]);
     });
 
 
@@ -41,8 +40,8 @@ describe("permission dependencies", () => {
     });
 
     test("dependents are the reverse of prerequisites", () => {
-        expect(permissionDependents("ticketing:integration:read")).toEqual(["ticketing:integration:manage"]);
+        expect(permissionDependents("ticketing:category:read")).toEqual(["ticketing:category:manage"]);
         expect(permissionDependents("ticketing:activity-log:read")).toEqual(["ticketing:activity-log:clean"]);
-        expect(permissionDependents("ticketing:integration:manage")).toEqual([]);
+        expect(permissionDependents("ticketing:activity-log:clean")).toEqual([]);
     });
 });

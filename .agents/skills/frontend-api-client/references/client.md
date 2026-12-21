@@ -2,7 +2,7 @@
 
 Code shapes for the shared transport and one example feature (`distribution-center`). The example
 is illustrative: Ticketing has no distribution center module yet (`docs/product-context.md` → Implementation Status).
-For real code, read `apps/web/src/features/activity-log/` and `apps/web/src/features/integration-client/` before you copy a pattern.
+For real code, read `apps/web/src/features/activity-log/` and `apps/web/src/features/category/` before you copy a pattern.
 
 | File | Owns |
 |---|---|
@@ -12,7 +12,7 @@ For real code, read `apps/web/src/features/activity-log/` and `apps/web/src/feat
 | `src/lib/api-client.ts` | `api = hc<AppType>("/")` typed Hono client (available; no feature uses it yet) |
 | `src/lib/utils/error.ts` | `handleApiFormError`, legacy `FetchError` / `ResponseError` |
 | `src/shared/store.ts` | `errorAtom`, `notificationAtom`, `authErrorAtom` |
-| `src/features/distribution-center/*` | Illustrative feature (not in Ticketing yet). Real references: `src/features/activity-log/`, `src/features/integration-client/` |
+| `src/features/distribution-center/*` | Illustrative feature (not in Ticketing yet). Real references: `src/features/activity-log/`, `src/features/category/` |
 
 Owned elsewhere: the auth bridge and session (`frontend-auth`), route loaders and URL state
 (`frontend-route`), form schemas and converters (`frontend-forms`).

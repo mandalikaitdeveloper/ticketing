@@ -113,7 +113,7 @@ describe("ERP Jabatan presets (BR6, AC7, AC8)", () => {
   test("the foundation keys stay outside the presets", () => {
     for (const actor of ACTORS) {
       for (const key of PRESETS[actor]) {
-        expect(key.startsWith("ticketing:activity-log:") || key.startsWith("ticketing:integration:")).toBe(false);
+        expect(key.startsWith("ticketing:activity-log:")).toBe(false);
       }
     }
   });

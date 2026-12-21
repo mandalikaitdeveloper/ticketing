@@ -95,7 +95,7 @@ describe("isPrismaUniqueErrorOn", () => {
         });
 
     test("is true when the default unique index of the table names the field", () => {
-        expect(isPrismaUniqueErrorOn(indexViolation("integration_clients", "integration_clients_code_key"), "code")).toBe(true);
+        expect(isPrismaUniqueErrorOn(indexViolation("departments", "departments_slug_key"), "slug")).toBe(true);
     });
 
     test("is true for each column of a composite unique index", () => {
@@ -106,9 +106,9 @@ describe("isPrismaUniqueErrorOn", () => {
     });
 
     test("is false for another field, another table prefix, or another error code", () => {
-        expect(isPrismaUniqueErrorOn(indexViolation("integration_clients", "integration_clients_code_key"), "name")).toBe(false);
-        expect(isPrismaUniqueErrorOn(indexViolation("integration_clients", "other_code_key"), "code")).toBe(false);
-        expect(isPrismaUniqueErrorOn(knownError("P2025", "Not found", { target: ["code"] }), "code")).toBe(false);
+        expect(isPrismaUniqueErrorOn(indexViolation("departments", "departments_slug_key"), "name")).toBe(false);
+        expect(isPrismaUniqueErrorOn(indexViolation("departments", "other_slug_key"), "slug")).toBe(false);
+        expect(isPrismaUniqueErrorOn(knownError("P2025", "Not found", { target: ["slug"] }), "slug")).toBe(false);
     });
 
     test("keeps the field list shape of older Prisma releases", () => {

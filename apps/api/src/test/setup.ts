@@ -8,9 +8,7 @@ export const TEST_STAFF_ID      = "aaaaaaaa-0000-0000-0000-000000000002";
 
 export async function resetDatabase(): Promise<void> {
   await assertCurrentTestEnvironment();
-  // API keys restrict their client; refresh tokens cascade with their session.
-  await prisma.integrationApiKey.deleteMany();
-  await prisma.integrationClient.deleteMany();
+  // Refresh tokens cascade with their session.
   await prisma.loggingActivity.deleteMany();
   await prisma.refreshToken.deleteMany();
   await prisma.ssoSession.deleteMany();
