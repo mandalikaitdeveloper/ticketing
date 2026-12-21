@@ -51,6 +51,14 @@ flowchart LR
 - A client that owns an IPv6 /64 can still rotate addresses to dodge a per-address bucket. This already holds today.
 - With the new SSO defaults, a login flood is bounded at 120 requests per minute per address instead of 30.
 
+## Amendment 2026-12-21 (staging audit after QA finding W1)
+
+Servers set `TRUSTED_PROXIES` to the subnet of the Docker network of Caddy, not `loopback,uniquelocal`.
+`uniquelocal` trusts every private host, so a host of the cloud network or another Docker network could forge the header.
+The subnet keeps the property of item 2: a recreated Caddy container gets an address inside the same subnet.
+The test server uses `172.18.0.0/16` (network `proxy`); ufw allows ports 4000 and 4001 only from that subnet.
+Check: a request with a forged `X-Forwarded-For` through Caddy opens a rate-limit bucket for the real client address.
+
 ## Revisit when
 
 - A CDN or a second proxy layer sits in front of Caddy: add its range to `TRUSTED_PROXIES` and set Caddy `trusted_proxies`.
