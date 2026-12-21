@@ -15,6 +15,8 @@ const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 // Loop breaker: the SSO login runs without a user click when the session is missing. If the
 // refresh cookie never sticks, the page would bounce between Ticketing and ERP forever. Only time
 // stamps are stored: no token, no session data, no path (FS02).
+/** Time the browser gets to start leaving the page after the end-session POST before the logout counts as failed. */
+const END_SESSION_TIMEOUT_MS = 10_000;
 const ATTEMPTS_KEY = "ticketing.sso.attempts";
 const ATTEMPT_WINDOW_MS = 30_000;
 const MAX_ATTEMPTS = 2;
@@ -141,7 +143,8 @@ export function redirectToSsoLogin(returnTo?: string | null): Promise<never> {
  * `id_token_hint` never sits in a URL (browser history, proxy logs; FS02). The ERP end-session
  * endpoint accepts POST. If the API returns the local callback as a fallback, ERP has
  * not ended its session. Starting SSO automatically could sign the user straight back in, so
- * the browser shows the incomplete-logout page, which has no login action.
+ * the browser shows the incomplete-logout page, which has no login action. The same page shows when the
+ * POST cannot leave: a CSP form-action block, or no navigation start after END_SESSION_TIMEOUT_MS (Ragel #4).
  */
 export function goToEndSession(endSessionUrl: string): void {
   if (!isHttpUrl(endSessionUrl)) {
@@ -166,5 +169,27 @@ export function goToEndSession(endSessionUrl: string): void {
     form.appendChild(input);
   }
   document.body.appendChild(form);
+  watchEndSessionSubmit();
   form.submit();
+}
+
+/**
+ * Leave the logout spinner for the incomplete-logout page when the end-session POST is blocked or never starts.
+ * `beforeunload` marks the start of the navigation: from then on a slow ERP answer must not be cut off, so only
+ * the timer stops. A CSP violation still counts.
+ */
+function watchEndSessionSubmit(): void {
+  const onViolation = (event: Pick<SecurityPolicyViolationEvent, "effectiveDirective">) => {
+    if (event.effectiveDirective === "form-action") fail();
+  };
+  const stopTimer = () => clearTimeout(timer);
+  const timer = setTimeout(fail, END_SESSION_TIMEOUT_MS);
+  function fail() {
+    stopTimer();
+    window.removeEventListener("beforeunload", stopTimer);
+    document.removeEventListener("securitypolicyviolation", onViolation);
+    window.location.replace(LOGOUT_INCOMPLETE_PATH);
+  }
+  window.addEventListener("beforeunload", stopTimer);
+  document.addEventListener("securitypolicyviolation", onViolation);
 }
