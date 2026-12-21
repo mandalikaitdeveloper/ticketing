@@ -2,7 +2,7 @@
 
 Date: 2026-12-22 · Branch: `feature/it-dashboard-layout` · Plan: [2026-12-22-it-dashboard-layout](../plans/2026-12-22-it-dashboard-layout.md)
 Modules: [ticket/dashboard](../modules/ticket/dashboard/README.md), [ticket/summary](../modules/ticket/summary/README.md)
-Head commit: `4795d73a` (code head `ecded199`; later commits are docs and review records) · Team mode: team · QA holder: Mikael Aditya N
+Head commit: `4795d73a`, the branch head that this report checks (code head `ecded199`; the commits after it change only docs and review records). The report commit itself comes after it · Team mode: team · QA holder: Mikael Aditya N
 Result: PASS · Sign-off: Mikael Aditya N, 2026-12-22
 
 ## Environment
@@ -25,7 +25,7 @@ Result: PASS · Sign-off: Mikael Aditya N, 2026-12-22
 | BB8 | AC36 | main | Read the tile Tiket Terbuka | Sum of open counts and the IT Staff count | "17", "4 Staf IT" (6+5+4+2) | PASS | qa.py output |
 | BB9 | BR17 | a11y | Hover row 6 of Jumlah per Kategori | Tooltip with the full label and the value | "Akun dan akses / Jumlah / 4" | PASS | `qa-tooltip.png` |
 | BB10 | BR16 | a11y | Press Tab 30 times from the top bar | Every link of the late list, "Lihat antrean", and each staff name takes focus | 5 ticket links, "Lihat antrean", 4 staff links in order; then 6 chart surfaces (Recharts `accessibilityLayer`) and the shell | PASS | qa.py output |
-| BB11 | AC31, AC34 (0) | boundary | Zero data | 7 rows of 0, no bar; Lewat Target 0 in the foreground color | Not run in the browser (seed has data); covered by UI tests "shows 7 rows of 0 and Total 0 without NaN (AC31, AC15)" and AC34 | PASS (UI test) | `dashboard-page.test.tsx` |
+| BB11 | AC31, AC34 (0) | boundary | Zero data | 7 rows of 0, no bar; Lewat Target 0 in the foreground color | Not run in the browser (seed has data); covered by UI tests: `dashboard-page.test.tsx:200` "shows 7 rows of 0 and Total 0 without NaN (AC31, AC15)" (asserts "Total 0", 7 list items ending ": 0", no "NaN") and `:106` (AC34, the value 0 has `text-foreground` and no `text-destructive`) | PASS (UI test) | `dashboard-page.test.tsx` |
 
 Page errors during the runs: none.
 
