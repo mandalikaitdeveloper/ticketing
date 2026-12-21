@@ -93,6 +93,18 @@ describe("withSecurityHeaders", () => {
     expect(cached.headers.get("Cache-Control")).toBe("private, max-age=0");
   });
 
+  it("puts the ERP origin into form-action and the API origin into connect-src", async () => {
+    const handle = withSecurityHeaders(async () => new Response("<html></html>", { headers: HTML }), {
+      apiOrigin: "https://api.example.test",
+      erpOrigin: "https://erp.example.test",
+    });
+
+    const csp = (await handle(new Request("http://localhost/"))).headers.get("Content-Security-Policy") ?? "";
+
+    expect(csp).toContain("form-action 'self' https://erp.example.test;");
+    expect(csp).toContain("connect-src 'self' https://api.example.test;");
+  });
+
   it("keeps the status, the other headers, and the body of the handler response", async () => {
     const handle = withSecurityHeaders(
       async () => new Response("body", { status: 201, headers: { ...HTML, "X-Custom": "kept" } }),

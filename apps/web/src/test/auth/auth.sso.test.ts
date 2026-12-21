@@ -65,13 +65,66 @@ describe("goToEndSession", () => {
       submit,
     };
     const append = vi.fn();
-    vi.stubGlobal("window", { location: { assign, replace, origin: "https://ticketing.example" } });
+    const listeners = new Map<string, (event: { effectiveDirective: string }) => void>();
+    const windowListeners = new Map<string, () => void>();
+    vi.stubGlobal("window", {
+      location: { assign, replace, origin: "https://ticketing.example" },
+      addEventListener: (type: string, listener: () => void) => void windowListeners.set(type, listener),
+      removeEventListener: (type: string) => void windowListeners.delete(type),
+    });
     vi.stubGlobal("document", {
       createElement: (tag: string) => (tag === "form" ? form : { type: "", name: "", value: "" }),
       body: { appendChild: append },
+      addEventListener: (type: string, listener: (event: { effectiveDirective: string }) => void) => void listeners.set(type, listener),
+      removeEventListener: (type: string) => void listeners.delete(type),
     });
-    return { assign, replace, submit, inputs, form, append };
+    const violate = (effectiveDirective: string) => listeners.get("securitypolicyviolation")?.({ effectiveDirective });
+    const startLeaving = () => windowListeners.get("beforeunload")?.();
+    return { assign, replace, submit, inputs, form, append, listeners, violate, startLeaving };
   }
+
+  // Ragel #4: a CSP that blocks the POST left the logout spinner forever while the ERP session stayed alive.
+  it("shows the incomplete-logout page when the CSP blocks the end-session form", () => {
+    const { replace, violate, listeners } = stubBrowser();
+
+    goToEndSession(`${END_SESSION}?id_token_hint=abc`);
+    violate("form-action");
+
+    expect(replace.mock.calls).toEqual([[LOGOUT_INCOMPLETE]]);
+    expect(listeners.has("securitypolicyviolation")).toBe(false);
+  });
+
+  it("ignores a CSP violation of another directive", () => {
+    const { replace, violate } = stubBrowser();
+
+    goToEndSession(`${END_SESSION}?id_token_hint=abc`);
+    violate("img-src");
+
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("shows the incomplete-logout page when the browser has not left the page after 10 s", () => {
+    vi.useFakeTimers();
+    const { replace } = stubBrowser();
+
+    goToEndSession(`${END_SESSION}?id_token_hint=abc`);
+    vi.advanceTimersByTime(9_999);
+    expect(replace).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+
+    expect(replace.mock.calls).toEqual([[LOGOUT_INCOMPLETE]]);
+  });
+
+  it("does not cut off a slow ERP answer once the navigation has started", () => {
+    vi.useFakeTimers();
+    const { replace, startLeaving } = stubBrowser();
+
+    goToEndSession(`${END_SESSION}?id_token_hint=abc`);
+    startLeaving();
+    vi.advanceTimersByTime(60_000);
+
+    expect(replace).not.toHaveBeenCalled();
+  });
 
   it("posts a hidden form to the end-session URL without a query string (F1)", () => {
     const { assign, submit, inputs, form, append } = stubBrowser();

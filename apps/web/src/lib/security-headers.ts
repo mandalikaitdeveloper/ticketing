@@ -17,7 +17,10 @@ export function generateNonce(): string {
   return btoa(String.fromCharCode(...bytes));
 }
 
-/** The origin of an absolute API URL, or `undefined` when the API is same-origin (`'self'` covers it). */
+/**
+ * The origin of an absolute http(s) URL, or `undefined` when the value is empty or not such a URL. Used for the
+ * API URL (same-origin when empty: `'self'` covers it) and for `ERP_ORIGIN`.
+ */
 export function resolveApiOrigin(apiUrl: string | undefined): string | undefined {
   if (!apiUrl) return undefined;
   try {
@@ -28,10 +31,13 @@ export function resolveApiOrigin(apiUrl: string | undefined): string | undefined
   }
 }
 
-export type SecurityHeaderOptions = { nonce: string; apiOrigin?: string };
+export type SecurityHeaderOptions = { nonce: string; apiOrigin?: string; erpOrigin?: string };
 
-export function buildSecurityHeaders({ nonce, apiOrigin }: SecurityHeaderOptions): Record<string, string> {
+export function buildSecurityHeaders({ nonce, apiOrigin, erpOrigin }: SecurityHeaderOptions): Record<string, string> {
   const connectSrc = ["'self'", ...(apiOrigin ? [apiOrigin] : [])];
+  // The logout posts a hidden form to the ERP end-session endpoint (goToEndSession, FS02). form-action
+  // applies to that POST, so the ERP origin must be in it, or the browser blocks the logout.
+  const formAction = ["'self'", ...(erpOrigin ? [erpOrigin] : [])];
   // style-src keeps 'unsafe-inline': Radix and floating elements write inline `style` attributes, which a nonce cannot cover.
   // script-src never has 'unsafe-inline' or 'unsafe-eval'.
   const csp = [
@@ -43,7 +49,7 @@ export function buildSecurityHeaders({ nonce, apiOrigin }: SecurityHeaderOptions
     `connect-src ${connectSrc.join(" ")}`,
     "object-src 'none'",
     "base-uri 'none'",
-    "form-action 'self'",
+    `form-action ${formAction.join(" ")}`,
     "frame-ancestors 'none'",
   ].join("; ");
 
@@ -64,7 +70,10 @@ type Handle<Opts> = (request: Request, opts?: Opts) => Response | Promise<Respon
  * Wrap a Start fetch handler: give each request a fresh nonce, and set the security headers on every response
  * (also 404, redirect, and error). The response is rebuilt because a redirect response has immutable headers.
  */
-export function withSecurityHeaders<Opts>(handle: Handle<Opts>, apiOrigin?: string): (request: Request, opts?: Opts) => Promise<Response> {
+export function withSecurityHeaders<Opts>(
+  handle: Handle<Opts>,
+  origins: { apiOrigin?: string; erpOrigin?: string } = {},
+): (request: Request, opts?: Opts) => Promise<Response> {
   return async (request, opts) => {
     const nonce = generateNonce();
     // Set the nonce on the incoming request itself. The Nitro dev server passes a request object that
@@ -80,7 +89,7 @@ export function withSecurityHeaders<Opts>(handle: Handle<Opts>, apiOrigin?: stri
     }
 
     const headers = new Headers(response.headers);
-    for (const [name, value] of Object.entries(buildSecurityHeaders({ nonce, apiOrigin }))) headers.set(name, value);
+    for (const [name, value] of Object.entries(buildSecurityHeaders({ nonce, ...origins }))) headers.set(name, value);
     // A shared cache must never reuse an HTML page with another request's nonce.
     if (headers.get("Content-Type")?.includes("text/html") && !headers.has("Cache-Control")) headers.set("Cache-Control", "no-store");
 

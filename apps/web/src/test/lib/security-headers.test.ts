@@ -51,6 +51,17 @@ describe("buildSecurityHeaders", () => {
     expect(csp.get("default-src")).toEqual(["'self'"]);
   });
 
+  // The logout posts a hidden form to the ERP end-session endpoint (goToEndSession). Without the ERP origin in
+  // form-action the browser blocks that POST and the ERP session stays alive (Ragel #4).
+  it("adds the ERP origin to form-action only when one is given", () => {
+    const without = directives(buildSecurityHeaders({ nonce: NONCE })["Content-Security-Policy"]);
+    const withErp = directives(buildSecurityHeaders({ nonce: NONCE, erpOrigin: "https://erp.example.test" })["Content-Security-Policy"]);
+
+    expect(without.get("form-action")).toEqual(["'self'"]);
+    expect(withErp.get("form-action")).toEqual(["'self'", "https://erp.example.test"]);
+    expect(withErp.get("connect-src")).toEqual(["'self'"]);
+  });
+
   it("allows inline style attributes only in style-src", () => {
     const csp = directives(buildSecurityHeaders({ nonce: NONCE })["Content-Security-Policy"]);
 

@@ -26,6 +26,7 @@ Warning: use one folder and one branch per server. The test server tracks `stagi
    - Production server: `git clone --branch main --single-branch <repository-url> ticketing`
 4. Create `apps/api/.env` from `apps/api/.env.example`. Fill every variable. Set a different `REDIS_DB` and database per environment.
 5. Create `apps/web/.env` from `apps/web/.env.example`. Set `PORT` for the web server. Set the `VITE_` variables.
+   Set `ERP_ORIGIN` to the origin of `ERP_OIDC_ISSUER` in `apps/api/.env`. Without it the CSP blocks the logout.
    `vite build` reads the `VITE_` variables, so change them before you deploy.
 6. Keep the `.env` files out of git. The files are in `.gitignore`.
 7. Run `./deploy.sh` from any folder. Use `./deploy.sh --dry-run` first to read the steps.
