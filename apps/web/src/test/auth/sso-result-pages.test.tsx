@@ -32,6 +32,14 @@ describe("SsoErrorPage", () => {
     },
   );
 
+  it("says that the automatic login stopped, not that ERP is down, for auto_login_stopped", () => {
+    render(<SsoErrorPage reason="auto_login_stopped" />);
+
+    expect(screen.getByText("Masuk otomatis dihentikan karena terlalu banyak percobaan. Klik Coba Lagi untuk masuk.")).toBeTruthy();
+    expect(screen.queryByText(/ERP tidak dapat dihubungi/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Coba Lagi" })).toBeTruthy();
+  });
+
   it("does not render an unknown reason value", () => {
     render(<SsoErrorPage reason="<b>hack</b>" />);
 

@@ -3,7 +3,8 @@ import { goToEndSession, ssoLoginUrl, startSsoLogin } from "@/features/auth/auth
 
 // In the node test env backendOrigin() resolves to the server fallback.
 const LOGIN = "http://localhost:4000/api/auth/sso/login";
-const ERROR_PAGE = "/auth/sso-error?reason=provider_error";
+// The loop breaker has its own web-only reason: "provider_error" would blame ERP for a stopped loop.
+const ERROR_PAGE = "/auth/sso-error?reason=auto_login_stopped";
 const SIGNED_OUT = "/auth/signed-out";
 const LOGOUT_INCOMPLETE = "/auth/sso-error?reason=logout_incomplete";
 
@@ -265,6 +266,25 @@ describe("autoSsoLogin loop breaker", () => {
     sso.autoSsoLogin("/me");
 
     expect(assign.mock.calls).toEqual([[`${LOGIN}?return_to=%2Fme`]]);
+  });
+
+  // The redirect of /auth/signed-out is the one planned step after the ERP logout, not a loop. Counting it
+  // tripped the breaker when the user opened Ticketing again within 30 s.
+  it("does not count the SSO login of the signed-out page", async () => {
+    stubWindow();
+    const replace = vi.fn();
+    vi.stubGlobal("window", { ...window, location: { assign, replace } });
+
+    (await pageLoad()).startSsoLoginAfterSignOut();
+    expect(replace).toHaveBeenCalledTimes(1);
+    expect(storage.size).toBe(0);
+
+    for (const step of [1, 2]) {
+      (await pageLoad()).autoSsoLogin("/");
+      vi.advanceTimersByTime(5_000);
+      expect(assign.mock.calls.at(-1)?.[0]).not.toBe(ERROR_PAGE);
+      expect(assign).toHaveBeenCalledTimes(step);
+    }
   });
 
   it("clearSsoAttempts resets the counter", async () => {
