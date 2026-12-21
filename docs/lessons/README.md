@@ -239,3 +239,4 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L217 | 2026-12-20 | backend | Give every test file that writes rows in beforeAll an afterAll that deletes them, sessions included. | beforeAll, afterAll, cleanup, leak, serial, createSessionToken | active |
 | L218 | 2026-12-20 | tooling | When codex reports a used refresh token, launch it with the CODEX_HOME of the fresh login. | codex, CODEX_HOME, orca, refresh token, login, reviewer | active |
 | L219 | 2026-12-20 | frontend | Probe both vite dev and the production server before you document that a server entry change skips one mode. | server entry, vite dev, nitro, csp, request wrapper, start | active |
+| L220 | 2026-12-21 | frontend | After a CSP change, run every form submit and cross-origin navigation of the app in a production build. | csp, form-action, logout, end-session, security-headers | active |
