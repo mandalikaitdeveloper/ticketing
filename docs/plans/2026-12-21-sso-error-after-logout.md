@@ -47,9 +47,25 @@ its hand-off.
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| RED | T1 | claude:opus-5.5 | 1e047272 → (uncommitted) | `bun run --cwd apps/web test:logic src/test/auth`; `vitest --config vitest.ui.config.ts src/test/auth/sso-result-pages.test.tsx` | 1 | 5 + 1 failed (breaker sends `provider_error`; signed-out counts; no text for `auto_login_stopped`) |
+| GREEN | T1, T2 | claude:opus-5.5 | 1e047272 → 8c32163c | `bun run --cwd apps/web gate`; `test:ui` | 0 | 863 logic, 769 UI |
+| security | T1 | claude:opus-5.5 | 8d15b45b | `bun run check:security` | 0 | `security-quality: PASS (10 changed files, 1 security scope(s))` |
+| fix r1 | T1, T2 | claude:opus-5.5 | 8d15b45b → 29f2f6de | `bun run --cwd apps/web test:logic src/test/auth/auth.sso.test.ts`; `tsc --noEmit` | 0 | 43 passed; typecheck clean |
+| CODE r1 | all | codex:gpt-6-luna medium | 8d15b45b | read-only review | 0 | REVISE, F1 accepted, F2 accepted in part |
+| CODE r2 | all | codex:gpt-6-luna medium | a4af7d18 | read-only review | 0 | APPROVED |
+| self-review FE | T1, T2 | claude:opus-5.5 | a4af7d18 | diff read against plan Design | 0 | breaker kept; only the planned signed-out step is uncounted; shared contract unchanged |
 
 ## Record
 
-QA report: PENDING
+Bug: after Keluar, opening Ticketing again within 30 s showed "ERP tidak dapat dihubungi" although ERP worked.
+Root cause: `SignedOutPage` counted an attempt of the loop breaker, and the breaker used `reason=provider_error` — evidence: Orca popup trace on staging `2964de52` (signed-out wrote 1 attempt, one reopen the 2nd); RED tests.
+Fix: `startSsoLoginAfterSignOut` (uncounted, same `leaving` guard); web-only `reason=auto_login_stopped` with its own text; unused `navigation` parameter removed (8c32163c, 29f2f6de).
+Test: "does not count the SSO login of the signed-out page" (with the third-login trip), "says that the automatic login stopped ...", loop-breaker tests with the new reason — failed before, pass after.
+Verification: web gate 863 tests, `test:ui` 769, typecheck clean, `check:security` PASS. T3 runs on staging after the deploy.
+Security: none — checked: breaker still trips on a real loop, fixed SSO URL, constant text, no contract change; docs/reviews/2026-12-21-sso-error-after-logout-fe-security.md.
+Review: docs/reviews/2026-12-21-sso-error-after-logout-code-r1.md (REVISE), docs/reviews/2026-12-21-sso-error-after-logout-code-r2.md (APPROVED).
+Related risks: none known.
 
-Lessons: PENDING
+QA report: n/a — Bug tier; T3 black-box check on staging goes in the ledger
+
+Lessons: none — a wrong reuse of one reason for two causes, caught by the user on first sight; the test now pins each reason
