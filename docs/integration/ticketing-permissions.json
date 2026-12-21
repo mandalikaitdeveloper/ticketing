@@ -247,22 +247,6 @@
       "depends_on": [
         "ticketing:activity-log:read"
       ]
-    },
-    {
-      "key": "ticketing:integration:read",
-      "description": "Lihat client & API key integrasi",
-      "group": "Integrasi",
-      "level": "view",
-      "depends_on": []
-    },
-    {
-      "key": "ticketing:integration:manage",
-      "description": "Kelola client & API key integrasi",
-      "group": "Integrasi",
-      "level": "full",
-      "depends_on": [
-        "ticketing:integration:read"
-      ]
     }
   ]
 }

@@ -16,7 +16,7 @@ describe("effectiveKeys (BR8)", () => {
     expect(keys).toContain("ticketing:ticket:read-all");
     expect(keys).toContain("ticketing:ticket:assign");
     expect(keys).toContain("ticketing:department:read");
-    expect(keys).toContain("ticketing:integration:manage");
+    expect(keys).toContain("ticketing:activity-log:clean");
     expect(keys).not.toContain("ticketing:ticket:create");
     expect(keys).not.toContain("ticketing:ticket:work");
     for (const actorKey of ACTOR_KEYS) expect(keys).not.toContain(actorKey);
