@@ -1,9 +1,9 @@
 import type { Context, MiddlewareHandler } from "hono";
-import { getConnInfo } from "hono/bun";
 import { ForbiddenError, UnauthorizedError } from "../lib/errors.js";
 import { hashIntegrationSecret, parseIntegrationKey, type ParsedIntegrationKey } from "../lib/integration-key.js";
 import type { IntegrationKeyEntry } from "../lib/integration-auth-registry.js";
 import { logger } from "../lib/logger.js";
+import { clientIp } from "../lib/client-ip.js";
 import { resolveIntegrationKey, touchIntegrationKeyUsage } from "../modules/integration/auth/integration-auth.service.js";
 import type { IntegrationClientContext } from "../types/index.js";
 
@@ -53,12 +53,7 @@ export const authenticateIntegration: MiddlewareHandler<{ Variables: { integrati
 
     c.set("integrationClient", { id: entry.client.id, code: entry.client.code, scopes: entry.client.scopes, keyId: entry.keyId });
 
-    let ip: string | null = null;
-    try {
-        ip = getConnInfo(c).remote.address ?? null;
-    } catch {
-        ip = null;
-    }
+    const ip = clientIp(c);
     // Fire and forget: the usage stamp must not delay the response. The catch below logs a failure.
     void touchIntegrationKeyUsage(entry.keyId, ip).catch((error: unknown) => {
         logger.error("Integration key usage update failed", { error, keyId: entry.keyId });

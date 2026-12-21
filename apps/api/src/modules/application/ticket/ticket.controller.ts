@@ -15,6 +15,19 @@ import type {
 
 // The session `sub` is the only identity the service gets (S05, S10). The effective keys come from the session, never from a body.
 
+/** The parts that a change-priority save changed, as the subject of the activity log: "prioritas", "prioritas dan pendamping", "prioritas, jadwal, dan pendamping". */
+function changedParts(changes: { priorityChanged?: boolean | undefined; scheduleChanged?: boolean | undefined; helpersChanged?: boolean | undefined }): string {
+    const parts = [
+        ...(changes.priorityChanged ? ["prioritas"] : []),
+        ...(changes.scheduleChanged ? ["jadwal"] : []),
+        ...(changes.helpersChanged ? ["pendamping"] : []),
+    ];
+    const [first] = parts;
+    if (first === undefined) return "prioritas";
+    if (parts.length === 1) return first;
+    return `${parts.slice(0, -1).join(", ")}${parts.length > 2 ? "," : ""} dan ${parts.at(-1)}`;
+}
+
 export const listHandler = async (c: Context) => {
     const query = getValidated<QueryTicketDTO>(c, "query");
     return sendSuccess(c, await ticketService.listTickets(sessionSub(c), query), 200);
@@ -72,6 +85,8 @@ export const queueHandler = async (c: Context) => {
     return sendSuccess(c, await ticketService.listAssignmentQueue(sessionSub(c), query, sessionActor(c)), 200);
 };
 
+export const assigneesHandler = async (c: Context) => sendSuccess(c, await ticketService.listAssignees(sessionSub(c)), 200);
+
 export const suggestionHandler = async (c: Context) => {
     const { number } = getValidated<ParamTicketDTO>(c, "param");
     const query = getValidated<QueryTicketTargetSuggestionDTO>(c, "query");
@@ -115,7 +130,9 @@ export const changeTypeHandler = async (c: Context) => {
 export const changePriorityHandler = async (c: Context) => {
     const { number } = getValidated<ParamTicketDTO>(c, "param");
     const body = getValidated<ParsedTicketChangePriorityDTO>(c, "json");
-    const { ticket, changed } = await ticketService.changeTicketPriority(sessionSub(c), number, body, sessionActor(c));
-    if (changed) await logActivity(c, "UPDATE", `Ubah prioritas tiket TKT-${number}`);
+    const { ticket, changed, priorityChanged, scheduleChanged, helpersChanged } = await ticketService.changeTicketPriority(sessionSub(c), number, body, sessionActor(c));
+    if (changed) {
+        await logActivity(c, "UPDATE", `Ubah ${changedParts({ priorityChanged, scheduleChanged, helpersChanged })} tiket TKT-${number}`);
+    }
     return sendSuccess(c, ticket, 200);
 };

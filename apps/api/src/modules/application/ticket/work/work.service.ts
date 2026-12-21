@@ -16,7 +16,7 @@ import { decideStored, findReplyByKey } from "../internal/reply-record.shared.js
 import { notifyTicketEvent } from "../notification/notification.service.js";
 import type { RequestTicketReplyDTO } from "../reply/reply.schema.js";
 import { DETAIL_SELECT, TX_OPTIONS, assertTicketNumber, requirePerson, scopeSql, scopeWhere, searchFilter, staleVersion, ticketNotFound, viewerGrants, toTicketDetail } from "../ticket.service.js";
-import { allowedActions, canAct, closeOpenFlags, grantsOf, replyRequestHash, targetMark, transition, waitScheduleFrom, type SessionActor, type SenderRole, type TransitionAction, type WorkAction } from "../ticket.utils.js";
+import { allowedActions, canAct, closeOpenFlags, grantsOf, replyRequestHash, targetMark, transition, waitScheduleFrom, type SessionActor, type SenderRole, type WorkAction } from "../ticket.utils.js";
 import type { ResponseTicketDTO } from "../ticket.schema.js";
 import type {
     QueryTicketWorklistDTO, RequestTicketCloseDTO, RequestTicketCloseNoResponseDTO, RequestTicketStartDTO, ResponseTicketWorklistDTO, ResponseTicketWorkResultDTO,
@@ -54,6 +54,7 @@ const WORKLIST_SELECT = {
     created_at: true,
     updated_at: true,
     requester_id: true,
+    assignee_id: true,
     requester: { select: { name: true } },
     department: { select: { slug: true, display_name: true } },
 } satisfies Prisma.TicketSelect;
@@ -73,10 +74,15 @@ export async function listWorklist(
     session: WorkSession,
     now: Date = businessNow(),
 ): Promise<ResponseTicketWorklistDTO> {
-    if (!ticketScope(session.keys).read.assigned) throw noWorklistKey();
+    if (!ticketScope(session.keys).read.team) throw noWorklistKey();
     const person = await requirePerson(sub);
+    // ADR 0025 decision 8: the active and history tabs list the tickets where the person is the PIC or a helper. Perlu Ditutup stays PIC-only.
+    // The condition sits in `AND`, because `searchFilter` owns the top-level `OR`.
+    const mine: Prisma.TicketWhereInput = query.tab === "to_close"
+        ? { assignee_id: person.id }
+        : { OR: [{ assignee_id: person.id }, { helpers: { some: { person_id: person.id } } }] };
     const where: Prisma.TicketWhereInput = {
-        assignee_id: person.id,
+        AND: [mine],
         status: query.status !== undefined ? query.status : { in: [...TAB_STATUSES[query.tab]] },
         ...(query.priority ? { priority: query.priority } : {}),
         ...searchFilter(query.search),
@@ -89,6 +95,8 @@ export async function listWorklist(
     const items = rows.map((row) => {
         // The CHECK `tickets_assignment_complete` gives every assigned ticket a priority and a target. Null here is a data fault.
         if (row.priority === null || row.target_at === null) throw new Error(`ticket ${row.number} is assigned without a priority or a target`);
+        // The where clause matched the PIC or a helper row of the person: no read per row is needed to tell them apart (D09).
+        const role = row.assignee_id === person.id ? "pic" as const : "helper" as const;
         return {
             number: row.number,
             title: row.title,
@@ -96,12 +104,13 @@ export async function listWorklist(
             priority: row.priority,
             target_at: row.target_at,
             target_mark: targetMark({ status: row.status, assigned: true, target_at: row.target_at, resolved_at: row.resolved_at }, now),
+            role,
             requester: row.requester,
             department: row.department,
             version: row.version,
             allowed_actions: allowedActions(
                 { status: row.status, assigned: true },
-                grantsOf(session.keys, person.id, { requester_id: row.requester_id, assignee_id: person.id }),
+                grantsOf(session.keys, person.id, { requester_id: row.requester_id, assignee_id: row.assignee_id, helper_ids: role === "helper" ? [person.id] : [] }),
             ),
             close_allowed_at: row.close_allowed_at,
             no_response_close_at: row.no_response_close_at,
@@ -170,7 +179,7 @@ function answerOf(
     session: WorkSession,
     now: Date,
 ): ResponseTicketDTO {
-    return toTicketDetail(updated, viewerGrants(updated, session, personId), now);
+    return toTicketDetail(updated, viewerGrants(updated, session, personId), personId, now);
 }
 
 const stateOf = (row: { status: TicketStatusDTO; assignee_id: string | null }) => ({ status: row.status, assigned: row.assignee_id !== null });
@@ -191,7 +200,7 @@ export async function startTicket(
 
     return prisma.$transaction(async (tx) => {
         const current = await lockForWork(tx, number, actionScope("start", session, person.id).sql);
-        const grants = grantsOf(session.keys, person.id, { requester_id: current.requester_id, assignee_id: current.assignee_id });
+        const grants = grantsOf(session.keys, person.id, { requester_id: current.requester_id, assignee_id: current.assignee_id, helper_ids: [] });
         if (!canAct("start", grants)) throw notWorker();
         if (current.version !== body.version) throw staleVersion();
         const status = transition("start", stateOf(current), grants);
@@ -231,7 +240,7 @@ export async function closeTicket(
 
     return prisma.$transaction(async (tx) => {
         const current = await lockForWork(tx, number, actionScope("close", session, person.id).sql);
-        const grants = grantsOf(session.keys, person.id, { requester_id: current.requester_id, assignee_id: current.assignee_id });
+        const grants = grantsOf(session.keys, person.id, { requester_id: current.requester_id, assignee_id: current.assignee_id, helper_ids: [] });
         if (!canAct("close", grants)) throw notWorker();
         const role = closeRoleOf(grants);
         if (current.version !== body.version) throw staleVersion();
@@ -275,7 +284,7 @@ export async function closeWithoutResponse(
 
     return prisma.$transaction(async (tx) => {
         const current = await lockForWork(tx, number, actionScope("close_without_response", session, person.id).sql);
-        const grants = grantsOf(session.keys, person.id, { requester_id: current.requester_id, assignee_id: current.assignee_id });
+        const grants = grantsOf(session.keys, person.id, { requester_id: current.requester_id, assignee_id: current.assignee_id, helper_ids: [] });
         if (!canAct("close_without_response", grants)) throw notWorker();
         const role = closeRoleOf(grants);
         if (current.version !== body.version) throw staleVersion();
@@ -354,7 +363,8 @@ async function postTextAction(
     const key = body.idempotency_key.toLowerCase();
     const hash = replyRequestHash(number, text, fileHashParts(files), spec.kind);
     const scope = actionScope(spec.action, session, person.id);
-    const grantsFor = (row: { requester_id: string; assignee_id: string | null }) => grantsOf(session.keys, person.id, row);
+    // The work scope is the PIC (`actionScope`), so a helper never reaches this grant check.
+    const grantsFor = (row: { requester_id: string; assignee_id: string | null }) => grantsOf(session.keys, person.id, { ...row, helper_ids: [] });
 
     /** A replay answers with the ticket as it is now. `null` means the request is new. A conflict throws 409. */
     const replayOf = async (db: Prisma.TransactionClient | typeof prisma): Promise<ResponseTicketWorkResultDTO | null> => {

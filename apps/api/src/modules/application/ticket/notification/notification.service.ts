@@ -6,7 +6,7 @@ import { MAX_PG_INT, assertFitsPgInt } from "../../../../lib/pg-int.js";
 import { personIdsHolding } from "../../../../lib/persons-holding.js";
 import {
     NOTIFICATION_LIST_MAX, TICKET_EVENT_TYPES,
-    type RequestNotificationSeenDTO, type ResolvedRecipient, type ResponseNotificationDTO, type ResponseNotificationListDTO,
+    type HelperChange, type RequestNotificationSeenDTO, type ResolvedRecipient, type ResponseNotificationDTO, type ResponseNotificationListDTO,
     type ResponseNotificationSeenDTO, type TicketEvent, type TicketEventType,
 } from "./notification.schema.js";
 
@@ -103,6 +103,29 @@ export async function notifyTicketEvent(tx: Prisma.TransactionClient, event: Tic
         })),
         skipDuplicates: true,
     });
+}
+
+/**
+ * Write the helper notices of one save in the caller's transaction (ADR 0025 decision 7, BR43): one `ticket_helper_added` row per added
+ * helper and one `ticket_helper_removed` row per removed helper, audience `helper`, `staff_id` null. The actor gets no row. A helper who
+ * becomes the PIC in the same save is not "removed": that person gets the assigned notice. One `createMany`; a save with no
+ * recipient writes nothing. The dedupe key holds the type, so the two notices of one version never collide (BR7).
+ */
+export async function notifyHelperChanges(tx: Prisma.TransactionClient, input: HelperChange): Promise<void> {
+    const notice = (type: "ticket_helper_added" | "ticket_helper_removed", recipientId: string) => ({
+        recipient_id: recipientId,
+        ticket_number: input.ticket_number,
+        type,
+        audience: "helper" as const,
+        staff_id: null,
+        dedupe_key: `${type}:${input.ticket_number}:v${input.version}`,
+    });
+    const rows = [
+        ...input.added_ids.filter((id) => id !== input.actor_id).map((id) => notice("ticket_helper_added", id)),
+        ...input.removed_ids.filter((id) => id !== input.actor_id && id !== input.pic_id).map((id) => notice("ticket_helper_removed", id)),
+    ];
+    if (rows.length === 0) return;
+    await tx.notification.createMany({ data: rows, skipDuplicates: true });
 }
 
 // ---- The bell reads and marks (flow.md → Bell reads). Every read and write is scoped by `recipient_id` (BR18). ----

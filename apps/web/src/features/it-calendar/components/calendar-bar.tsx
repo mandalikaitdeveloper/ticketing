@@ -13,7 +13,7 @@ interface CalendarBarProps {
 }
 
 /**
- * One bar: "title · assignee" over the label color (DS-C08, DS-A05). The title is plain text, so markup in it never runs (AC43).
+ * One bar: "title · assignee +N" (N helpers, AC103) over the label color (DS-C08, DS-A05). The title is plain text, so markup in it never runs (AC43).
  * A bar that crosses a week edge continues on the next row; the continued part is not a second Tab stop.
  */
 export function CalendarBar({ segment, onOpen, block = false }: CalendarBarProps) {
@@ -36,9 +36,15 @@ export function CalendarBar({ segment, onOpen, block = false }: CalendarBarProps
         >
             {entry.label === "waiting_requester" ? <Clock aria-hidden="true" /> : null}
             {entry.label === "done" ? <Check aria-hidden="true" /> : null}
-            <span className="min-w-0 truncate">
-                {entry.title} · {entry.assignee.name}
-            </span>
+            {/* Three spans: the title shrinks first, the PIC keeps some room, "+N" never shrinks (AC103). The space text nodes are not drawn in a flex row; they keep the accessible name "title · PIC +N". */}
+            <span className="min-w-0 shrink-[3] truncate">{entry.title}</span>{" "}
+            <span className="min-w-0 max-w-[40%] shrink truncate">· {entry.assignee.name}</span>
+            {entry.helpers.length ? (
+                <>
+                    {" "}
+                    <span className="shrink-0">+{entry.helpers.length}</span>
+                </>
+            ) : null}{" "}
             {/* DS-A05: the status is visible text next to the color and icon; it truncates first when the bar is narrow. */}
             <span className="ml-auto max-w-[45%] shrink truncate pl-1 text-[11px] font-semibold opacity-90">{CALENDAR_LABEL_TEXT[entry.label]}</span>
         </Button>

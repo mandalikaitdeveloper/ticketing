@@ -10,11 +10,13 @@ import { TICKET_TYPE_LABELS, TITLE_PUBLIC_TEXT, TYPE_CATEGORY_LOCKED_TEXT } from
 import type { TicketFieldsValues } from "../ticket-form.schema";
 import { useTicketCategories } from "../use.ticket";
 
+// One example per type (ticket BR38, ui.md → Software request types and categories). No example names a device repair.
 const examples: Record<TicketTypeDTO, string> = {
-    incident: "Printer mati, VPN gagal, lupa kata sandi",
-    service: "Pasang aplikasi, pindah perangkat",
-    access: "Akses baru ke menu ERP atau folder bersama",
-    project: "Aplikasi baru, fitur baru, laporan baru",
+    incident: "Transaksi POS gagal disimpan, laporan ERP tidak muncul",
+    service: "Tambah kolom di laporan, ubah alur persetujuan cuti di HRIS",
+    access: "Akun baru atau tambah hak menu di ERP, POS, HRIS",
+    project: "Modul baru, integrasi POS ke ERP, aplikasi baru",
+    procurement: "Lisensi software, langganan aplikasi, laptop atau server baru",
 };
 
 export const ticketTypeOptions = TICKET_TYPE.map((value) => ({ value, label: TICKET_TYPE_LABELS[value], description: examples[value] }));
@@ -72,7 +74,10 @@ export function TicketFields({ form, categories, current, busy, typeCategoryLock
             <div className="space-y-1">
                 <TextareaForm name="description" control={control} label="Deskripsi" maxLength={4000} required
                     readOnly={busy} aria-invalid={Boolean(errors.description)} aria-describedby="ticket-password-hint" error={errors.description} />
-                <p id="ticket-password-hint" className="text-xs text-muted-foreground">Jangan menulis kata sandi di deskripsi.</p>
+                <p id="ticket-password-hint" className="text-xs text-muted-foreground">
+                    Jangan menulis kata sandi di deskripsi.
+                    {!current && <span> Bila perlu, sertakan foto atau dokumen di Lampiran.</span>}
+                </p>
             </div>
         </>
     );

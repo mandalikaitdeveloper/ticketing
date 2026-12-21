@@ -1,12 +1,11 @@
-import { Search } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { TICKET_PRIORITY, TICKET_STATUS, TICKET_TYPE } from "@ticketing/shared/enums";
 import type { QueryTicketAssignmentDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { Button } from "@/components/ui/button";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
-import { useStaffOptions } from "@/features/department/person/use.person";
-import { isAuthError } from "@/lib/list-page";
 import { personLabels } from "@/lib/person-label";
 import { TICKET_PRIORITY_LABELS, TICKET_STATUS_LABELS, TICKET_TYPE_LABELS } from "../../ticket.labels";
+import { useTicketStaffOptions } from "../../use.ticket";
 import { FilterSelect } from "../filter-select";
 
 export const queueHasFilters = ({ view, search, status, type, priority, assignee_id }: QueryTicketAssignmentDTO) =>
@@ -22,10 +21,10 @@ export function QueueFilters({ query, search, setSearch, update, reset }: {
     reset: () => void;
 }) {
     const assigned = query.view === "assigned";
-    const staff = useStaffOptions(assigned);
-    if (assigned && isAuthError(staff.error)) throw staff.error;
+    const { staff, canListStaff } = useTicketStaffOptions(assigned);
     const people = staff.data?.items ?? [];
     const staffLabels = personLabels(people);
+    const unlistedAssignee = query.assignee_id && (!canListStaff || (!staff.isPending && !staffLabels.has(query.assignee_id)));
 
     return (
         <div className="space-y-2">
@@ -43,14 +42,19 @@ export function QueueFilters({ query, search, setSearch, update, reset }: {
                 {assigned && <>
                     <FilterSelect label="Semua prioritas" value={query.priority} options={TICKET_PRIORITY} labels={TICKET_PRIORITY_LABELS}
                         onChange={(priority) => update({ priority })} />
-                    <FilterSelect label={staff.isPending ? "Memuat staf IT..." : "Semua staf IT"} value={query.assignee_id}
+                    {canListStaff && !unlistedAssignee && <FilterSelect label={staff.isPending ? "Memuat staf IT..." : "Semua staf IT"} value={query.assignee_id}
                         options={people.map((person) => person.id)}
                         labels={Object.fromEntries(people.map((person) => [person.id, staffLabels.get(person.id) ?? person.name]))}
-                        disabled={staff.isPending || staff.isError} onChange={(assignee_id) => update({ assignee_id })} />
+                        disabled={staff.isPending || staff.isError} onChange={(assignee_id) => update({ assignee_id })} />}
+                    {unlistedAssignee && (
+                        <Button type="button" variant="outline" onClick={() => update({ assignee_id: undefined })}>
+                            Hapus filter staf IT <X aria-hidden="true" />
+                        </Button>
+                    )}
                 </>}
                 {(queueHasFilters(query) || search.trim()) && <Button type="button" variant="ghost" onClick={reset}>Atur Ulang</Button>}
             </div>
-            {assigned && staff.isError && <div className="flex items-center gap-2 text-sm">
+            {assigned && canListStaff && staff.isError && <div className="flex items-center gap-2 text-sm">
                 <p role="alert">Staf IT tidak dapat dimuat.</p>
                 <Button type="button" variant="link" size="sm" disabled={staff.isFetching} onClick={() => void staff.refetch()}>Coba Lagi</Button>
             </div>}

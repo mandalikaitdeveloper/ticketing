@@ -6,7 +6,7 @@ import { queryPage, querySearch, queryTake, rejectUnknownField, rejectUnknownKey
 import { noControlCharacters, noControlCharactersMultiline } from "../lib/text.js";
 
 // Actions the detail offers to its viewer. The status table that decides them stays in the backend (ADR 0013).
-export const TICKET_ACTIONS = ["edit", "cancel", "reply", "remove", "assign", "reassign", "reject", "change_type", "change_priority", "change_target", "start", "request_info", "resolve", "reopen", "close", "close_without_response"] as const;
+export const TICKET_ACTIONS = ["edit", "cancel", "reply", "remove", "assign", "reassign", "reject", "change_type", "change_priority", "change_target", "change_start", "change_helpers", "start", "request_info", "resolve", "reopen", "close", "close_without_response"] as const;
 export const TicketActionEnumSchema = z.enum(TICKET_ACTIONS);
 export type TicketActionEnumDTO = z.infer<typeof TicketActionEnumSchema>;
 
@@ -73,28 +73,66 @@ export type RequestTicketCancelDTO = z.input<typeof RequestTicketCancelSchema>;
 const AssigneeIdSchema = z.guid({ message: "Staf IT wajib dipilih" });
 const PrioritySchema = TicketPriorityEnumSchema;
 
-// Assign (T6): the three values go together (BR4). The target is the IT Admin's own input, never computed by the server (BR8).
+// The helpers of a ticket (ADR 0025): at most 100 guids, no duplicate after lowercase, lowercase in the output.
+// Whether a guid names an IT staff member who is not the PIC is the service rule (422), not a shape rule.
+const HELPER_INVALID = "Pendamping tidak valid";
+const HelperIdsSchema = z.array(z.guid({ message: HELPER_INVALID }), { message: HELPER_INVALID })
+  .max(100, HELPER_INVALID)
+  .superRefine((ids, ctx) => {
+    if (new Set(ids.map((id) => id.toLowerCase())).size !== ids.length) {
+      ctx.addIssue({ code: "custom", message: HELPER_INVALID });
+    }
+  })
+  .transform((ids) => ids.map((id) => id.toLowerCase()));
+
+// Not a Prisma enum (ADR 0024). `now` stores the server time of the request; `scheduled` carries `planned_start_at`.
+export const TICKET_START_MODE = ["now", "scheduled"] as const;
+export const TicketStartModeEnumSchema = z.enum(TICKET_START_MODE, { error: "Pilih cara mulai" });
+export type TicketStartModeEnumDTO = z.infer<typeof TicketStartModeEnumSchema>;
+
+// The start pairing (api.md → Start inputs): `scheduled` needs a time, `now` refuses one, a time alone has no mode.
+// `planned_start_at: null` fails in zDateTime. A request that keeps the start sends neither key.
+const checkStartPairing = (body: { start_mode?: TicketStartModeEnumDTO | undefined; planned_start_at?: Date | undefined }, ctx: z.RefinementCtx) => {
+  if (body.start_mode === undefined) {
+    if (body.planned_start_at !== undefined) ctx.addIssue({ code: "custom", message: "Pilih cara mulai", path: ["start_mode"] });
+    return;
+  }
+  if (body.start_mode === "scheduled" && body.planned_start_at === undefined) {
+    ctx.addIssue({ code: "custom", message: "Waktu mulai wajib diisi", path: ["planned_start_at"] });
+  }
+  if (body.start_mode === "now" && body.planned_start_at !== undefined) {
+    ctx.addIssue({ code: "custom", message: "Waktu mulai hanya untuk jadwal", path: ["planned_start_at"] });
+  }
+};
+
+// Assign (T6): the priority, the target, and the start mode go together (BR4, BR25). The target is the IT Admin's own input, never computed by the server (BR8).
 export const RequestTicketAssignSchema = z.strictObject(
   {
     assignee_id: AssigneeIdSchema,
     priority: PrioritySchema,
     target_at: z.string({ message: "Target wajib diisi" }).trim().min(1, "Target wajib diisi").pipe(zDateTime),
+    start_mode: TicketStartModeEnumSchema,
+    planned_start_at: zDateTime.optional(),
+    helper_ids: HelperIdsSchema.optional(),
     version: VersionSchema,
   },
   { error: rejectUnknownField },
-);
+).superRefine(checkStartPairing);
 export type RequestTicketAssignDTO = z.input<typeof RequestTicketAssignSchema>;
 
-// Reassign (T8): the priority and the target stay as they are unless sent. The ticket already holds both.
+// Reassign (T8): the priority, the target, and the start stay as they are unless sent. The ticket already holds them.
 export const RequestTicketReassignSchema = z.strictObject(
   {
     assignee_id: AssigneeIdSchema,
     priority: PrioritySchema.optional(),
     target_at: zDateTime.optional(),
+    start_mode: TicketStartModeEnumSchema.optional(),
+    planned_start_at: zDateTime.optional(),
+    helper_ids: HelperIdsSchema.optional(),
     version: VersionSchema,
   },
   { error: rejectUnknownField },
-);
+).superRefine(checkStartPairing);
 export type RequestTicketReassignDTO = z.input<typeof RequestTicketReassignSchema>;
 
 // The reason rule of a reject (S5) and of a close without response (S10): 1 to 1000 characters after trim.
@@ -123,17 +161,23 @@ export const RequestTicketChangeTypeSchema = z.strictObject(
 );
 export type RequestTicketChangeTypeDTO = z.input<typeof RequestTicketChangeTypeSchema>;
 
-// F-14: one of the priority and the target at least. A request with a target is checked as change_target (ADR 0015 decision 8).
+// F-14: one of the priority, the target, the start, and the helpers at least. A request with a target is checked as change_target (ADR 0015 decision 8).
+// A request with a start is checked as change_start (ADR 0024). A request with helpers is checked as change_helpers (ADR 0025).
 export const RequestTicketChangePrioritySchema = z.strictObject(
   {
     priority: PrioritySchema.optional(),
     target_at: zDateTime.optional(),
+    start_mode: TicketStartModeEnumSchema.optional(),
+    planned_start_at: zDateTime.optional(),
+    helper_ids: HelperIdsSchema.optional(),
     version: VersionSchema,
   },
   { error: rejectUnknownField },
-).refine((body) => body.priority !== undefined || body.target_at !== undefined, {
-  message: "Isi prioritas atau target",
-  path: ["priority"],
+).superRefine((body, ctx) => {
+  if (body.priority === undefined && body.target_at === undefined && body.start_mode === undefined && body.planned_start_at === undefined && body.helper_ids === undefined) {
+    ctx.addIssue({ code: "custom", message: "Isi prioritas, target, waktu mulai, atau pendamping", path: ["priority"] });
+  }
+  checkStartPairing(body, ctx);
 });
 export type RequestTicketChangePriorityDTO = z.input<typeof RequestTicketChangePrioritySchema>;
 
@@ -187,10 +231,13 @@ export const QueryTicketAssignmentSchema = z.strictObject(
 export type QueryTicketAssignmentDTO = z.infer<typeof QueryTicketAssignmentSchema>;
 
 // The proposal read: one priority for the ticket of the path (api.md → Target proposal).
+// `start_at` is the anchor of the finish. Without it the anchor is `now` (ADR 0024).
 export const QueryTicketTargetSuggestionSchema = z.strictObject(
-  { priority: PrioritySchema },
+  { priority: PrioritySchema, start_at: zDateTime.optional() },
   { error: rejectUnknownKey },
 );
+// Input: `start_at` is a string, for the web. Infer: `start_at` is a Date, for the API.
+export type QueryTicketTargetSuggestionInputDTO = z.input<typeof QueryTicketTargetSuggestionSchema>;
 export type QueryTicketTargetSuggestionDTO = z.infer<typeof QueryTicketTargetSuggestionSchema>;
 
 export const QueryTicketChangeSchema = z.strictObject(
@@ -217,6 +264,14 @@ export const ResponseTicketAttachmentSchema = z.object({
 });
 export type ResponseTicketAttachmentDTO = z.infer<typeof ResponseTicketAttachmentSchema>;
 
+// One helper IT staff member of a ticket (ADR 0025): the id and the name, sorted by name by the service.
+const ResponseTicketHelperSchema = z.object({ id: z.string(), name: z.string() }).strict();
+
+// How the viewer relates to the ticket. The detail and the web follow it, not the held keys alone. Not a Prisma enum.
+export const TICKET_VIEWER_RELATION = ["requester", "pic", "helper", "none"] as const;
+export const TicketViewerRelationEnumSchema = z.enum(TICKET_VIEWER_RELATION);
+export type TicketViewerRelationEnumDTO = z.infer<typeof TicketViewerRelationEnumSchema>;
+
 // Never names idempotency_key, request_hash, requester_id, or the category id of the row (H04).
 export const ResponseTicketSchema = z.object({
   number: z.number().int().positive(),
@@ -228,10 +283,13 @@ export const ResponseTicketSchema = z.object({
   department: z.object({ slug: z.string(), display_name: z.string().nullable() }).strict().nullable(),
   requester: z.object({ id: z.string(), name: z.string() }).strict(),
   assignee: z.object({ id: z.string(), name: z.string() }).strict().nullable(),
+  helpers: z.array(ResponseTicketHelperSchema),
+  viewer_relation: TicketViewerRelationEnumSchema,
   // The text of the history row `rejected`. Null unless the status is `rejected`.
   reject_reason: z.string().nullable(),
   priority: TicketPriorityEnumSchema.nullable(),
   target_at: zDate.nullable(),
+  planned_start_at: zDate.nullable(),
   // Lateness mark (BR23, BR24) and the work times (BR18, BR19, BR21). The times are null until the step happens.
   target_mark: TicketTargetMarkEnumSchema.nullable(),
   first_responded_at: zDate.nullable(),
@@ -280,6 +338,7 @@ export const ResponseTicketAssignmentItemSchema = z.object({
   type: TicketTypeEnumSchema,
   priority: TicketPriorityEnumSchema.nullable(),
   target_at: zDate.nullable(),
+  planned_start_at: zDate.nullable(),
   // BR24 and BR21
   target_mark: TicketTargetMarkEnumSchema.nullable(),
   close_allowed_at: zDate.nullable(),
@@ -287,6 +346,7 @@ export const ResponseTicketAssignmentItemSchema = z.object({
   no_response_close_open: z.boolean(),
   close_open: z.boolean(),
   assignee: z.object({ id: z.string(), name: z.string() }).strict().nullable(),
+  helpers: z.array(ResponseTicketHelperSchema),
   requester: z.object({ name: z.string() }).strict(),
   department: z.object({ slug: z.string(), display_name: z.string().nullable() }).strict().nullable(),
   version: z.number().int().positive(),
@@ -305,10 +365,23 @@ export const ResponseTicketAssignmentListSchema = z.object({
 });
 export type ResponseTicketAssignmentListDTO = z.infer<typeof ResponseTicketAssignmentListSchema>;
 
+export const ResponseTicketAssigneeListSchema = z.object({
+  items: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    // Only for duplicate names. Never an email address or a directory record.
+    staff_hint: z.string().min(1).optional(),
+    open_tickets: z.number().int().nonnegative(),
+  }).strict()).max(100),
+}).strict();
+export type ResponseTicketAssigneeListDTO = z.infer<typeof ResponseTicketAssigneeListSchema>;
+
 // `suggested_at` is null for a `project` ticket (AC21). The answer still names the hours.
+// `start_at` echoes the anchor that the proposal used.
 export const ResponseTicketTargetSuggestionSchema = z.object({
   priority: TicketPriorityEnumSchema,
   hours: z.number().int().positive(),
+  start_at: zDate,
   suggested_at: zDate.nullable(),
 }).strict();
 export type ResponseTicketTargetSuggestionDTO = z.infer<typeof ResponseTicketTargetSuggestionSchema>;

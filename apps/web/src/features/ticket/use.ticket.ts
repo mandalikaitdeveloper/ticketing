@@ -2,11 +2,15 @@ import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { useSetAtom } from "jotai";
+import { usePermissions } from "@/features/auth/use.permissions";
 import { STAFF_OPTIONS_KEY } from "@/features/department/person/person.queries";
+import { useStaffOptions } from "@/features/department/person/use.person";
+import { PERMISSIONS } from "@/shared/permissions";
+import { IT_CALENDAR_KEY } from "@/features/it-calendar/it-calendar.queries";
 import {
     QueryTicketSchema, type QueryTicketDTO, type QueryTicketChangeDTO, type RequestTicketCreateDTO,
     type RequestTicketEditDTO, type RequestTicketCancelDTO, type ResponseTicketCreateDTO, type ResponseTicketDTO,
-    type QueryTicketAssignmentDTO, type QueryTicketTargetSuggestionDTO, type RequestTicketAssignDTO, type RequestTicketReassignDTO,
+    type QueryTicketAssignmentDTO, type QueryTicketTargetSuggestionInputDTO, type RequestTicketAssignDTO, type RequestTicketReassignDTO,
     type RequestTicketRejectDTO, type RequestTicketChangeTypeDTO, type RequestTicketChangePriorityDTO,
 } from "@ticketing/shared/ticket/ticket.schema";
 import { apiErrorCode, ApiClientError } from "@/lib/api";
@@ -25,9 +29,29 @@ export const useTicketChanges = (number: number, query: QueryTicketChangeDTO) =>
 export const useTicketCategories = () => useQuery(ticketQueries.categories());
 export const useTicketAssignments = (query: QueryTicketAssignmentDTO) => useQuery(ticketQueries.assignments(query));
 
+export function useTicketStaffOptions(active: boolean) {
+    const { has } = usePermissions();
+    const canReadPeople = has(PERMISSIONS.ticketing.personRead);
+    const canAssign = has(PERMISSIONS.ticketing.ticketAssign);
+    const directory = useStaffOptions(active && canReadPeople);
+    const assignees = useQuery(ticketQueries.assignees(active && canAssign && !canReadPeople));
+    const staff = canReadPeople ? directory : assignees;
+    // A forbidden picker is a local error. Only session expiry affects the whole page.
+    if (active && staff.error instanceof ApiClientError && staff.error.status === 401) throw staff.error;
+    return { staff, canListStaff: canReadPeople || canAssign };
+}
+
+/**
+ * `startAt` is a timestamp string with an offset. Without it the server anchors the proposal at the request time.
+ * That request must not join an older in-flight one: the older one carries an older server time (BR31).
+ */
 export function useTicketTargetSuggestion(number: number) {
     const client = useQueryClient();
-    return (priority: QueryTicketTargetSuggestionDTO["priority"]) => client.query(ticketQueries.targetSuggestion(number, { priority }));
+    return async (priority: QueryTicketTargetSuggestionInputDTO["priority"], startAt?: string) => {
+        const options = ticketQueries.targetSuggestion(number, startAt ? { priority, start_at: startAt } : { priority });
+        if (!startAt) await client.cancelQueries({ queryKey: options.queryKey, exact: true });
+        return client.query(options);
+    };
 }
 
 export function useTicketMutationFeedback(title = "Tiket Saya") {
@@ -65,6 +89,8 @@ function useActionTicketAssignment<Request>(
         onSuccess: (ticket) => {
             saved(ticket, message);
             void client.invalidateQueries({ queryKey: STAFF_OPTIONS_KEY, type: "all" });
+            // A planned start or finish moves a calendar entry (ADR 0024).
+            void client.invalidateQueries({ queryKey: [IT_CALENDAR_KEY, "entries"], type: "all" });
         },
         onError: recover,
     });

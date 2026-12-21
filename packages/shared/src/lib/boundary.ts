@@ -53,13 +53,19 @@ export const zDate = z
 
 // A request time: a full timestamp with an offset or Z. A date only or a time without an offset fails,
 // because zDate reads a date only as 00:00 UTC (api.md → Request and answer shapes). A request carries JSON text, so a Date fails.
+// The normalized UTC instant must stay in 1970-01-01 to 9999-12-31, so it has a 4-digit year that zDate reads back.
+const MIN_DATE_TIME_MS = Date.UTC(1970, 0, 1);
+const MAX_DATE_TIME_MS = Date.UTC(9999, 11, 31, 23, 59, 59, 999);
+
 export const zDateTime = z.string({ message: "Waktu tidak valid" }).trim().superRefine((value, ctx) => {
   const timestamp = ISO_TIMESTAMP.exec(value);
   if (
     timestamp &&
-    isValidCalendarDate(Number(timestamp[1]), Number(timestamp[2]), Number(timestamp[3])) &&
-    Number.isFinite(new Date(value).getTime())
-  ) return;
+    isValidCalendarDate(Number(timestamp[1]), Number(timestamp[2]), Number(timestamp[3]))
+  ) {
+    const instant = new Date(value).getTime();
+    if (Number.isFinite(instant) && instant >= MIN_DATE_TIME_MS && instant <= MAX_DATE_TIME_MS) return;
+  }
   ctx.addIssue({ code: "custom", message: "Waktu tidak valid" });
 }).transform((value) => new Date(value));
 

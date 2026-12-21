@@ -61,6 +61,8 @@ const EVENT_TEXT: Readonly<Partial<Record<NotificationTypeDTO, Partial<Record<No
         requester: plain((n) => `TKT-${n} ditutup tanpa tanggapan`),
         assignee: plain((n) => `TKT-${n} ditutup tanpa tanggapan`),
     },
+    ticket_helper_added: { helper: plain((n) => `Anda ditambahkan sebagai pendamping TKT-${n}`) },
+    ticket_helper_removed: { helper: plain((n) => `Anda dilepas dari TKT-${n}`) },
 };
 
 /** Line 1 of a panel item. An unknown or incomplete pair gives the fallback, so a new type never breaks an older build. */
@@ -75,7 +77,8 @@ const WORKLIST_PATH = "/ticket/worklist";
 
 /** Link per recipient (ui.md → Link per recipient). A plain path: the ticket detail route comes from another branch. */
 export function notificationHref(item: ResponseNotificationDTO): string {
-    return item.audience === "previous_assignee" ? WORKLIST_PATH : `/ticket/${item.ticket.number}`;
+    // A removed helper can no longer read the ticket, so the link goes to Antrean Saya (AC101).
+    return item.audience === "previous_assignee" || item.type === "ticket_helper_removed" ? WORKLIST_PATH : `/ticket/${item.ticket.number}`;
 }
 
 const TIME_FORMAT = new Intl.DateTimeFormat("id-ID", {

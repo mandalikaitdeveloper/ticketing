@@ -10,14 +10,14 @@ export const TICKET_STATUS = ["new", "in_progress", "waiting_requester", "resolv
 export const TICKET_OPEN_STATUSES = ["new", "in_progress", "waiting_requester"] as const satisfies readonly (typeof TICKET_STATUS)[number][];
 // A ticket is late when its status is in this list and target_at is earlier than now (ADR 0020 decision 3). The S6 targetMark states the same rule for one ticket.
 export const TICKET_LATE_STATUSES = ["new", "in_progress"] as const satisfies readonly (typeof TICKET_STATUS)[number][];
-export const TICKET_TYPE = ["incident", "service", "access", "project"] as const;
+export const TICKET_TYPE = ["incident", "service", "access", "project", "procurement"] as const;
 export const TICKET_PRIORITY = ["high", "medium", "low"] as const;
 export const TICKET_CHANGE_TYPE = ["created", "edited", "cancelled", "replied", "reply_deleted", "attachment_deleted", "assigned", "reassigned", "rejected", "reclassified", "reprioritized", "started", "info_requested", "answered", "resolved", "reopened", "closed", "priority_dropped", "closed_no_response"] as const;
 export const TICKET_ATTACHMENT_KIND = ["pdf", "jpg", "png", "txt"] as const;
 export const TICKET_SENDER_ROLE = ["requester", "it_staff", "it_admin"] as const;
 export const TICKET_REPLY_KIND = ["reply", "question", "solution", "explanation"] as const;
-export const NOTIFICATION_TYPE = ["ticket_created", "ticket_cancelled", "ticket_rejected", "ticket_assigned", "ticket_reassigned", "work_started", "info_requested", "requester_replied", "it_replied", "target_missed", "ticket_resolved", "ticket_reopened", "ticket_closed", "priority_reminder", "priority_dropped", "ticket_closed_no_response"] as const;
-export const NOTIFICATION_AUDIENCE = ["requester", "assignee", "previous_assignee", "it_admin"] as const;
+export const NOTIFICATION_TYPE = ["ticket_created", "ticket_cancelled", "ticket_rejected", "ticket_assigned", "ticket_reassigned", "work_started", "info_requested", "requester_replied", "it_replied", "target_missed", "ticket_resolved", "ticket_reopened", "ticket_closed", "priority_reminder", "priority_dropped", "ticket_closed_no_response", "ticket_helper_added", "ticket_helper_removed"] as const;
+export const NOTIFICATION_AUDIENCE = ["requester", "assignee", "previous_assignee", "it_admin", "helper"] as const;
 
 // An enum a request can carry names its field in the message: "<label> wajib dipilih" for an empty value,
 // "<label> tidak valid" for a value outside the list. No Zod default (English) message reaches a user.

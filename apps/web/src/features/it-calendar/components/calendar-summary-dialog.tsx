@@ -3,6 +3,7 @@ import type { ResponseCalendarEntryDTO } from "@ticketing/shared/it-calendar/it-
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { helperNames } from "@/features/ticket/ticket.labels";
 import { cn } from "@/lib/utils";
 import { formatDateRange } from "../it-calendar.dates";
 import { CALENDAR_LABEL_CLASS, CALENDAR_LABEL_TEXT, CALENDAR_PRIORITY_TEXT } from "../it-calendar.labels";
@@ -36,14 +37,14 @@ export function CalendarSummaryDialog({ entry, onClose, returnFocusFallback }: C
     const returnFocus = useReturnFocus(returnFocusFallback);
     return (
         <Dialog open={entry !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
-            <DialogContent {...returnFocus} showCloseButton={false} className="max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:rounded-none sm:max-w-md">
+            <DialogContent {...returnFocus} showCloseButton={false} className="max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:grid-rows-[auto_1fr_auto] max-sm:rounded-none sm:max-w-md">
                 {entry ? (
                     <>
                         <DialogHeader>
                             <DialogTitle className="break-words">{entry.title}</DialogTitle>
                             <DialogDescription className="sr-only">Ringkasan pekerjaan IT dari kalender.</DialogDescription>
                         </DialogHeader>
-                        <dl className="grid gap-2">
+                        <dl className="grid content-start gap-2">
                             <Field name="Keterangan">
                                 <Badge variant="outline" className={cn(CALENDAR_LABEL_CLASS[entry.label])}>
                                     {CALENDAR_LABEL_TEXT[entry.label]}
@@ -52,6 +53,7 @@ export function CalendarSummaryDialog({ entry, onClose, returnFocusFallback }: C
                             <Field name="Tanggal">{formatDateRange(entry.start_date, entry.end_date)}</Field>
                             <Field name="Departemen">{departmentText(entry.department)}</Field>
                             <Field name="Staf IT">{entry.assignee.name}</Field>
+                            {entry.helpers.length > 0 ? <Field name="Pendamping">{helperNames(entry.helpers)}</Field> : null}
                             {detail ? (
                                 <Field name="Tiket">
                                     <span className="flex flex-wrap items-center gap-2">

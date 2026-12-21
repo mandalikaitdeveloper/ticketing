@@ -41,9 +41,12 @@ export async function getTicketCounters(sub: string, session: SessionActor, now:
         const filter = Prisma.sql`requester_id = ${person.id} AND status IN (${statusList(REQUESTER_ATTENTION_STATUSES)})`;
         rules.push({ key: "my_tickets", filter, column: Prisma.sql`count(*) FILTER (WHERE ${filter}) AS my_tickets` });
     }
-    if (read.assigned) {
-        const filter = Prisma.sql`assignee_id = ${person.id} AND (status IN (${statusList(WORKER_ACTIVE_STATUSES)})
-            OR (status = 'resolved'::"TicketStatus" AND close_allowed_at <= ${now}))`;
+    if (read.team) {
+        // ADR 0025 decision 8: a `new` or `in_progress` ticket counts for the PIC and for a helper. The "ready to close" part stays PIC-only.
+        const filter = Prisma.sql`(
+            (status IN (${statusList(WORKER_ACTIVE_STATUSES)}) AND (assignee_id = ${person.id}
+                OR EXISTS (SELECT 1 FROM ticket_helpers h WHERE h.ticket_number = tickets.number AND h.person_id = ${person.id})))
+            OR (assignee_id = ${person.id} AND status = 'resolved'::"TicketStatus" AND close_allowed_at <= ${now}))`;
         rules.push({ key: "worklist", filter, column: Prisma.sql`count(*) FILTER (WHERE ${filter}) AS worklist` });
     }
     if (read.all) {

@@ -15,12 +15,24 @@ export const TICKET_STATUS_LABELS: Record<TicketStatusDTO, string> = {
     cancelled: "Dibatalkan",
 };
 
+/** The one label source of the request types for every screen, the calendar included (ticket BR35, BR37). */
 export const TICKET_TYPE_LABELS: Record<TicketTypeDTO, string> = {
-    incident: "Gangguan",
-    service: "Permintaan Layanan",
+    incident: "Error Sistem",
+    service: "Permintaan Perubahan",
     access: "Permintaan Akses",
-    project: "Permintaan Proyek",
+    project: "Pengembangan Baru",
+    procurement: "Pengadaan",
 };
+
+/** The helper names in the order of the answer, or a dash for an empty list (AC102, AC105). */
+export const helperNames = (helpers: readonly { name: string }[]): string =>
+    helpers.length ? helpers.map((helper) => helper.name).join(", ") : "–";
+
+/** The PIC with the number of helpers: "Budi +2" (AC106). A dash without a PIC. */
+export function assigneeWithHelpers(assignee: { name: string } | null, helpers: readonly unknown[]): string {
+    if (!assignee) return "–";
+    return helpers.length ? `${assignee.name} +${helpers.length}` : assignee.name;
+}
 
 export const TICKET_PRIORITY_LABELS: Record<TicketPriorityDTO, string> = {
     high: "Tinggi",
@@ -75,6 +87,10 @@ export function formatWaitMoment(moment: Date | string): string {
     const weekday = new Intl.DateTimeFormat("id-ID", { timeZone: "Asia/Jakarta", weekday: "long" }).format(new Date(moment));
     return `${weekday}, ${ParseDate(moment)}`;
 }
+
+/** The text of a start that an older assignment never had. The web never invents one (assignment BR34, AC91). */
+export const PLANNED_START_UNSET = "Belum ditetapkan";
+export const formatPlannedStart = (moment: Date | string | null): string => (moment ? formatWaitMoment(moment) : PLANNED_START_UNSET);
 
 /** Helper text of a close control that the server still refuses (BR22). The web compares no time (S10 BR24). */
 export const closeWaitText = (moment: Date | string): string => `Dapat ditutup mulai ${formatWaitMoment(moment)}`;
