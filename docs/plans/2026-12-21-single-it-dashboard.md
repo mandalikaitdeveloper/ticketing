@@ -110,3 +110,4 @@ Notes:
 | FE fix | – | claude:claude-opus-5-5 | 504a24f5 → 83f88417 | `bun run --cwd apps/web test:logic src/test/layout/use.navigation.test.tsx`; web typecheck | 1 → 0; 0 | RED on the 3888d521 navigation code → GREEN 14 pass; test-only delta reviewed in QA final r5; no lesson |
 | QA final r5 | – | codex:gpt-6-luna (medium) | 870d6886 | codex exec -s read-only -c approval_policy=never | 0 | REVISE: F1 (medium, Result line format) accepted and fixed; cap 5 reached, no round 6 (stop rule: user decides) |
 | self-review QA | T14 | claude:claude-opus-5-5 | – | docs/qa/README.md checklist | – | 13 BB + 6 WB PASS in Vitest; security PASS; CODE r2 APPROVED; Result FAIL only for Q1 (browser check not run) |
+| QA browser | – | claude:claude-opus-5-5 | be7fd027 | Playwright Chromium on scratch API/web, sessions minted with startSession | 0 | Q1 fixed: browser cases PASS; QA Result PASS; scratch DB dropped, Redis db 5 flushed |
