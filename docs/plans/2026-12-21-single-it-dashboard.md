@@ -63,7 +63,7 @@ Notes:
 
 ## Execution Context
 
-- Execution mode: `PENDING`
+- Execution mode: `1` (Full execution; start bundle approved by the user 2026-12-21)
 - Transport: `inline`
 - Orchestrator: none
 - Doc author: SA Kujangga (Codex GPT-6, per the SA hand-off note); ARC this session `claude:claude-opus-5-5` (plan)
