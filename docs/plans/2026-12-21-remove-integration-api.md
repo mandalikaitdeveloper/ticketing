@@ -218,3 +218,4 @@ SA hand-off: self-review passed (every BR has an AC; AC1, AC2, AC3, AC7 are nega
 | PLAN r1 | – | codex:gpt-6-luna (medium) | bfc80dc9 | codex exec -s read-only | 0 | REVISE: F1 medium (AC7 test) accepted, fixed in 6dbc40c0 |
 | PLAN r2 | – | codex:gpt-6-luna (medium) | 6dbc40c0 | codex exec -s read-only | 0 | REVISE: F1 medium (AC7 claim keys) accepted, fixed in 829a6af8 |
 | PLAN r3 | – | codex:gpt-6-luna (medium) | 829a6af8 | codex exec -s read-only | 0 | APPROVED, no finding |
+| PLAN r4 (fix-only) | – | codex:gpt-6-luna (medium) | d9fa619f | codex exec -s read-only | 0 | APPROVED: scan commands moved to N6 unchanged |
