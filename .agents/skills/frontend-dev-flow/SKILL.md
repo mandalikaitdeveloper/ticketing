@@ -45,8 +45,8 @@ with steps 2–4.
 
 1. Read `docs/product-context.md` for domain work and `docs/DESIGN.md` for UI work. Read the
    closest existing feature in `src/features/` and its routes. Copy its patterns. A recent,
-   clean reference: `features/integration-client/` and
-   `app/(application)/integration-client/index.tsx`.
+   clean reference: `features/category/` and
+   `app/(application)/category/index.tsx`.
 2. Read the contract you consume in `packages/shared/src/<module>/` (request, response, query
    schemas, enums) and the backend route in `apps/api/src/modules/application/<module>/`
    (path, method, `requirePerm` key). Before the `be` track merges, the route may not exist yet:

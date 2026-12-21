@@ -5,43 +5,45 @@ Hooks. `tsc` and review do. Read the code twice for hook order.
 
 ## Component skeleton
 
+Illustrative: Ticketing has no distribution-center module yet.
+
 ```tsx
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Can } from "@/components/auth/can";
 import { PERMISSIONS } from "@/shared/permissions";
-import type { ResponseIntegrationClientDTO } from "@ticketing/shared/integration/client/client.schema";
-import { INTEGRATION_CLIENT_STATUS_LABELS } from "../integration-client.labels";
+import type { ResponseDistributionCenterDTO } from "@ticketing/shared/distribution-center/distribution-center.schema";
+import { DISTRIBUTION_CENTER_STATUS_LABELS } from "../distribution-center.labels";
 
 interface Props {
-    client: ResponseIntegrationClientDTO;
-    onEdit: (code: string) => void;
+    distributionCenter: ResponseDistributionCenterDTO;
+    onEdit: (slug: string) => void;
 }
 
-export function IntegrationClientCard({ client, onEdit }: Props) {
+export function DistributionCenterCard({ distributionCenter, onEdit }: Props) {
     const [expanded, setExpanded] = useState(false);
-    const status = INTEGRATION_CLIENT_STATUS_LABELS[client.status]; // derived during render (FT05)
+    const status = DISTRIBUTION_CENTER_STATUS_LABELS[distributionCenter.status]; // derived during render (FT05)
 
     return (
         <article className="rounded-md border border-border bg-card p-4">
-            <h2 className="text-sm font-bold text-foreground">{client.name}</h2>
+            <h2 className="text-sm font-bold text-foreground">{distributionCenter.name}</h2>
             <p className="text-sm text-muted-foreground">{status}</p>
             <Button type="button" variant="ghost" size="sm" onClick={() => setExpanded((v) => !v)}>
                 Detail
             </Button>
-            <Can perm={PERMISSIONS.ticketing.integrationManage}>
-                <Button type="button" variant="outline" size="sm" onClick={() => onEdit(client.code)}>
+            <Can perm={PERMISSIONS.ticketing.distributionCenterManage}>
+                <Button type="button" variant="outline" size="sm" onClick={() => onEdit(distributionCenter.slug)}>
                     Edit
                 </Button>
             </Can>
-            {expanded && <p className="text-[11px] text-muted-foreground">{client.code}</p>}
+            {expanded && <p className="text-[11px] text-muted-foreground">{distributionCenter.slug}</p>}
         </article>
     );
 }
 ```
 
 - Named exports. One main component per file; the file name is kebab-case
-  (`integration-client-card.tsx`, an example name). A feature list component is `components/index.tsx`.
+  (`distribution-center-card.tsx`, an example name). A feature list component is `components/index.tsx`.
 - A named `Props` type or interface. No `React.FC`, no `defaultProps` (FT06).
 - Callback props are `onX`. Render props or `children` replace slots.
 - `ref` is a normal prop in React 19. Do not add `forwardRef` to new components (existing
@@ -86,7 +88,7 @@ Accepted effects in this codebase:
 - The URL commit of a debounced search in a TableState hook. New code prefers
   `useDebouncedUrlInput(urlValue, onCommit)`, which also handles back/forward navigation.
 - `form.reset(...)` when a form dialog opens with loaded data
-  (`integration-client-form-dialog.tsx`).
+  (no Ticketing reference yet: `category-edit-dialog.tsx` is mounted only while open, so each open starts clean).
 - A new idempotency key when a dialog opens (FS10). No Ticketing reference yet; follow the template.
 - Window listeners with a cleanup (the `⌘B` sidebar toggle in `(application)/route.tsx`).
 

@@ -22,7 +22,7 @@ Behavior of the guard and the service (accepted by the orchestrator, 2026-12-17)
 1. A missing key answers 403 before any row read.
 2. A ticket outside the key scope answers 404 (README BR5).
 3. A person with `ticket:work` who is not the assignee gets 404 on `POST /tickets/:number/start`.
-4. The route-key table (`apps/api/src/test/`) holds 65 rows. It covers every route under `modules/application/` except `me/` (BR18, AC23). It also lists `activity-log` and `integration-client`.
+4. The route-key table (`apps/api/src/test/`) holds 58 rows. It covers every route under `modules/application/` except `me/` (BR18, AC23). It also lists `activity-log`.
 
 ### Ticket (`ticket.route.ts`, `work.route.ts`, `reply.route.ts`, `summary.route.ts`)
 
@@ -86,7 +86,6 @@ The reply `POST` and the three `close` and `read` forms refuse a call whose key 
 | PATCH | `/departments/:slug` | `department:manage` | 401, 403, 404, 422 | `role:it-admin` |
 | GET | `/persons` | `person:read` | 401, 403, 422 | `role:it-admin` |
 | GET, POST | `/activity-logs` and clean routes | unchanged (`activity-log:read`, `activity-log:clean`) | 401, 403 | unchanged |
-| all | `/integration-clients/*` | unchanged (`integration:read`, `integration:manage`) | 401, 403 | unchanged |
 | GET | `/me` | none (self-service, own session only; S01, S05) | 401 | unchanged guard |
 
 The mount paths follow `apps/api/src/modules/application/app.routes.ts` at `a781edf`. The plan task re-reads each route file before the edit, because they can move.

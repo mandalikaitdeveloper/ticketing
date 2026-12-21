@@ -64,7 +64,7 @@ Reason for a child table and not `String[]`: `schema-design.md` §1 says to move
 | Reference element | Decision | Reason |
 |---|---|---|
 | `SsoSession.permissions String[]` (`schema.prisma:93`) | kept | The session snapshot is read whole at each request and never filtered by key |
-| `ApiKey.scopes String[]` (`schema.prisma:44`) | kept | The integration API scope list is a separate feature |
+| `ApiKey.scopes String[]` (`schema.prisma:44`) | removed on 2026-12-21 | The table went with the integration API (plan `2026-12-21-remove-integration-api`) |
 
 ## Delete strategy (D11)
 

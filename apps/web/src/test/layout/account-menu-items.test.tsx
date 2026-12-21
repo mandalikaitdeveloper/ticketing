@@ -59,7 +59,7 @@ describe("account menu items", () => {
     });
 
     it("adds no permission-gated item for a user who holds permissions", () => {
-        state.permissions = [PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.integrationRead];
+        state.permissions = [PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.departmentRead];
         renderMenu();
         expect(screen.getAllByRole("menuitem")).toHaveLength(2);
     });

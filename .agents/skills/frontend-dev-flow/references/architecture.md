@@ -49,8 +49,8 @@ POST create (react-hook-form → useMutation)
   form.handleSubmit(onSubmit) → create.mutateAsync(body)
     service.create(body) → apiFetch(BASE, { method: "POST", json: body }) → Hono validate + requirePerm
       400/422 → ApiClientError with body.details → handleApiFormError(error, form.setError)  (FF06)
-  onSuccess → notificationAtom toast + invalidateQueries({ queryKey: [INTEGRATION_CLIENT_KEY], type: "all" })
-              (real: features/integration-client/use.integration-client.ts)
+  onSuccess → notificationAtom toast + invalidateQueries({ queryKey: [CATEGORY_KEY], type: "all" })
+              (real: features/category/use.category.ts)
 ```
 
 Public auth pages sit outside the shell: `app/(auth)/auth/signed-out.tsx` and
@@ -120,7 +120,7 @@ apps/web/
 ```
 
 Naming: folders and files are kebab-case. Feature files use the leaf folder name only
-(`features/integration-client/integration-client.service.ts`), never the parent prefix (FA09).
+(`features/category/category.service.ts`), never the parent prefix (FA09).
 Plural and singular follow the backend. Auxiliary widget files may carry their own name.
 
 ## React and TanStack habits, mapped

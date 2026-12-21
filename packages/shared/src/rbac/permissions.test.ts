@@ -5,9 +5,10 @@ import { permissionPrerequisites } from "./permission-dependencies.ts";
 const FOUNDATION_KEYS = [
   "ticketing:activity-log:clean",
   "ticketing:activity-log:read",
-  "ticketing:integration:manage",
-  "ticketing:integration:read",
 ] as const;
+
+// Removed with the integration API (BR3, AC6). ERP can still send them until its admin uploads the new manifest.
+const RETIRED_INTEGRATION_KEYS = ["ticketing:integration:read", "ticketing:integration:manage"] as const;
 
 const ACTION_KEYS = [
   "ticketing:ticket:create",
@@ -40,10 +41,15 @@ const ACTION_KEYS = [
   "ticketing:person:read",
 ] as const;
 
-test("the catalog lists the four foundation keys and the 28 per-action keys, and no role key (BR2)", () => {
+test("the catalog lists the two foundation keys and the 28 per-action keys, and no role key (BR2)", () => {
   expect(ACTION_KEYS).toHaveLength(28);
   expect([...getAllPermissionKeys()].sort()).toEqual([...FOUNDATION_KEYS, ...ACTION_KEYS].sort());
   expect(getAllPermissionKeys().some((key) => key.startsWith("ticketing:role:"))).toBe(false);
+});
+
+test("the catalog has no integration key and PERMISSIONS has no integration leaf (BR3, AC6)", () => {
+  expect(getAllPermissionKeys().filter((key) => key.startsWith("ticketing:integration:"))).toEqual([]);
+  expect(Object.keys(PERMISSIONS.ticketing).filter((leaf) => leaf.startsWith("integration"))).toEqual([]);
 });
 
 test("every key has a group of at most 50 characters and a description of at most 100, because the ERP manifest requires them", () => {
@@ -58,7 +64,7 @@ test("every key has a group of at most 50 characters and a description of at mos
 test("the foundation keys keep their description and group", () => {
   const byKey = new Map(getAllPermissions().map((p) => [p.key, p]));
   expect(byKey.get("ticketing:activity-log:read")).toEqual({ key: "ticketing:activity-log:read", description: "Lihat log aktivitas", module: "ticketing", group: "Log Aktivitas", actor: false });
-  expect(byKey.get("ticketing:integration:manage")).toEqual({ key: "ticketing:integration:manage", description: "Kelola client & API key integrasi", module: "ticketing", group: "Integrasi", actor: false });
+  expect(byKey.get("ticketing:activity-log:clean")).toEqual({ key: "ticketing:activity-log:clean", description: "Bersihkan log aktivitas lama", module: "ticketing", group: "Log Aktivitas", actor: false });
 });
 
 test("exactly ten keys are actor keys (BR8, flow.md → Effective keys)", () => {
@@ -80,7 +86,7 @@ test("exactly ten keys are actor keys (BR8, flow.md → Effective keys)", () => 
 
 test("PERMISSIONS exposes the keys as flat string leaves", () => {
   expect(PERMISSIONS.ticketing.activityLogRead).toBe("ticketing:activity-log:read");
-  expect(PERMISSIONS.ticketing.integrationManage).toBe("ticketing:integration:manage");
+  expect(PERMISSIONS.ticketing.activityLogClean).toBe("ticketing:activity-log:clean");
   expect(PERMISSIONS.ticketing.ticketCreate).toBe("ticketing:ticket:create");
   expect(PERMISSIONS.ticketing.ticketReadAssigned).toBe("ticketing:ticket:read-assigned");
   expect(PERMISSIONS.ticketing.ticketAssign).toBe("ticketing:ticket:assign");
@@ -96,6 +102,7 @@ test("isValidPermissionKey accepts the registry keys and rejects retired and for
     "ticketing:role:it-admin",
     "ticketing:warehouse:read",
     "system:integration:read",
+    ...RETIRED_INTEGRATION_KEYS,
     "activity_log:read",
     "sso:ticketing:access",
     "user:read",
@@ -106,6 +113,6 @@ test("isValidPermissionKey accepts the registry keys and rejects retired and for
 
 test("clean and manage each need their read key", () => {
   expect(permissionPrerequisites("ticketing:activity-log:clean")).toEqual(["ticketing:activity-log:read"]);
-  expect(permissionPrerequisites("ticketing:integration:manage")).toEqual(["ticketing:integration:read"]);
+  expect(permissionPrerequisites("ticketing:category:manage")).toEqual(["ticketing:category:read"]);
   expect(permissionPrerequisites("ticketing:activity-log:read")).toEqual([]);
 });

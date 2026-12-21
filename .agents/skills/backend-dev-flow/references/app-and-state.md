@@ -17,7 +17,7 @@ Order of `app.use("*", …)` (first registered runs first):
 | 5 | `requestLogger`, `honoLogger` → `logger.http` | Request line, validated query, and JSON body; `logger` redacts sensitive keys (S03) |
 | 6 | `timeout(60000)` | Ends a request after 60 s |
 | 7 | `sanitizer` | Rejects null bytes in query parameters (400 `INVALID_INPUT`) |
-| 8 | `rateLimiter({ namespace: "global", … })` | Per account or IP; skips `/health` and verified integration requests; off in tests (S15) |
+| 8 | `rateLimiter({ namespace: "global", … })` | Per account or IP; skips `/health`; off in tests (S15) |
 
 Then:
 
@@ -26,8 +26,7 @@ app.get("/health", …);   // public: checks Postgres (SELECT 1) and Redis (PING
 
 const routes = app
     .route("/api/auth", authRoute)                       // public auth: login, refresh, logout, me
-    .route("/api/app", appRoutes)                        // user token: every application module
-    .route("/api/integration/v1", integrationRoutes);    // API-key clients
+    .route("/api/app", appRoutes);                       // user token: every application module
 
 export type AppType = typeof routes;
 
@@ -83,5 +82,3 @@ distributionCenterRoute.post("/report/csv",
 ```
 
 Auth routes add `originGuard` (`src/middleware/origin.ts`) for cookie-based refresh and logout.
-Integration routes use `authenticateIntegration` and `requireScope(scope)` instead of
-`authenticate` and `requirePerm`.

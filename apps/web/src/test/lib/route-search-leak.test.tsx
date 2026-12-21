@@ -21,7 +21,6 @@ import { useCategoryTableState } from "@/features/category/use.category";
 import { useCalendarState } from "@/features/it-calendar/use.it-calendar";
 import { useDepartmentTableState } from "@/features/department/use.department";
 import { useHolidayTableState } from "@/features/holiday/use.holiday";
-import { useIntegrationClientTableState } from "@/features/integration-client/use.integration-client";
 import { useTicketTableState } from "@/features/ticket/use.ticket";
 
 const BAD_SEARCHES: Array<[string, Record<string, unknown>]> = [
@@ -39,7 +38,6 @@ const HOOKS: Array<[string, () => unknown]> = [
     ["useHolidayTableState", useHolidayTableState],
     ["useCategoryTableState", useCategoryTableState],
     ["useDepartmentTableState", useDepartmentTableState],
-    ["useIntegrationClientTableState", useIntegrationClientTableState],
     ["useActivityLogTableState", useActivityLogTableState],
 ];
 

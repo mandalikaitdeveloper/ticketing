@@ -110,12 +110,11 @@ For Explain or Question to me, docs, specs, plans, skills, code comments, API de
 │  ├─ src/middleware/         # auth (authenticate, checks the session), permission (requirePerm), rate.limit, error.handler, ...
 │  ├─ src/lib/                # business-agnostic helpers: paseto, errors, api.response, prisma-errors, session-cache, logger, ...
 │  ├─ src/modules/auth/       # SSO session: refresh, logout, sso/ (login, callback, back-channel logout), cleanup/
-│  ├─ src/modules/application/<module>/   # activity-log, integration-client, me: <feature>.{schema,service,controller,route}.ts
-│  ├─ src/modules/integration/            # server-to-server integration API (auth only, no resource route yet)
+│  ├─ src/modules/application/<module>/   # activity-log, category, me: <feature>.{schema,service,controller,route}.ts
 │  ├─ src/queues/             # shared BullMQ processors (activity log)
 │  ├─ src/test/               # bun test suites, arch/ (archunit), conventions/, migration/
 │  ├─ prisma/                 # schema.prisma, migrations/ (one baseline), no seed
-│  ├─ scripts/                # check-conventions.ts, gen-feature.ts, integration and Postman scripts
+│  ├─ scripts/                # check-conventions.ts, gen-feature.ts, Postman scripts
 │  └─ docs/                   # global API docs: conventions, errors, database map, Postman collection
 ├─ apps/web/
 │  ├─ vite.config.ts          # tanstackStart (routesDirectory: app), nitro, tailwind, /api proxy → :4000

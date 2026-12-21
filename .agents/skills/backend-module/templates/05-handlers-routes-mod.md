@@ -106,7 +106,7 @@ export default distributionCenterRoute;   // R006
 
 - Order per registration: `requirePerm` → (`bodyLimit`) → `validate(...)` → handler (S01, S06, H02, H03).
 - `PERMISSIONS.<group>.<leaf>` (re-exported by `src/lib/permissions.ts`; for example
-  `PERMISSIONS.ticketing.integrationRead` in `integration-client.route.ts`) or the literal key. The
+  `PERMISSIONS.ticketing.categoryManage` in `category.route.ts`) or the literal key. The
   `distributionCenter*` leaves are example names: add them to the registry first, with a `group`. Both are typed
   as `PermissionKey`, so a key outside the registry does not compile.
 - Every route has its own `requirePerm`, including `/export`, `/import/*`, and

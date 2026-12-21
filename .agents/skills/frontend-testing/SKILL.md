@@ -43,8 +43,8 @@ The base config sets `globals: true`, `setupFiles: ./src/test/setup.ts` (in-memo
 `scripts/__tests__/frontend-test-partition.test.ts` (`bun run test:scripts`) checks it.
 
 - Tests live in `src/test/<module>/...`; the path mirrors `src/features/`
-  (`features/integration-client/integration-client.service.ts` →
-  `src/test/integration-client/integration-client.service.test.ts`; follow the folder that
+  (`features/category/category.service.ts` →
+  `src/test/category/category.service.test.ts`; follow the folder that
   already exists for the module).
 - Do not add colocated `__tests__/` folders.
 - Never put a test file in `src/app/`. The router plugin reads that folder as routes.
@@ -109,8 +109,8 @@ secret in any `VITE_*` value.
 bun run --cwd apps/web test:logic                           # logic suite (also in gate)
 bun run --cwd apps/web test:ui                              # component suite
 bun run --cwd apps/web check:arch                           # architecture and palette tests
-bun run --cwd apps/web test src/test/integration-client            # one folder, all suites
-bun run --cwd apps/web test src/test/integration-client/integration-client.service.test.ts
+bun run --cwd apps/web test src/test/category                   # one folder, all suites
+bun run --cwd apps/web test src/test/category/category.service.test.ts
 bun run --cwd apps/web gate                                 # conventions + arch + typecheck + test:logic
 ```
 

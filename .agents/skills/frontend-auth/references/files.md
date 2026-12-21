@@ -221,10 +221,10 @@ a broken route.
 `{ perms, isSuperAdmin, has, hasAny, hasAll }`. A super-admin passes every check.
 
 ```tsx
-<Can perm={PERMISSIONS.ticketing.integrationManage}>
-  <Button size="sm" onClick={openCreate}>Tambah Client</Button>
+<Can perm={PERMISSIONS.ticketing.categoryManage}>
+  <Button size="sm" onClick={openCreate}>Tambah Kategori</Button>
 </Can>
-<Can anyOf={[PERMISSIONS.ticketing.integrationRead, PERMISSIONS.ticketing.integrationManage]}>…</Can>
+<Can anyOf={[PERMISSIONS.ticketing.categoryRead, PERMISSIONS.ticketing.categoryManage]}>…</Can>
 ```
 
 `<Can>` props: `perm` (one key), `anyOf`, `allOf`, `fallback` (default nothing). All given

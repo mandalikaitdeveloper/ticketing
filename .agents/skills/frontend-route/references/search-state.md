@@ -6,21 +6,21 @@ this file holds the code. Rules: FD04, FU06, FT05.
 ### Table state hook
 
 `use<X>TableState` in `use.<feature>.ts` is the only place that reads and writes list search
-params. The list component calls it; the route file only declares `validateSearch`. Source:
-`apps/web/src/features/integration-client/use.integration-client.ts:83-108`
-(`useIntegrationClientTableState`). The route is
-`apps/web/src/app/(application)/integration-client/index.tsx`.
+params. The list component calls it; the route file only declares `validateSearch`. Real source with the same shape:
+`apps/web/src/features/activity-log/use.activity-log.ts` (`useActivityLogTableState`). The route is
+`apps/web/src/app/(application)/activity-log/index.tsx`. The sample below uses the illustrative
+`distribution-center` (Ticketing has no such module yet).
 
 ```ts
-const ROUTE_ID = "/(application)/integration-client/";   // route id: keeps the group
-const ROUTE_PATH = "/integration-client/";               // URL path: no group
+const ROUTE_ID = "/(application)/distribution-center/";   // route id: keeps the group
+const ROUTE_PATH = "/distribution-center/";               // URL path: no group
 
-export function useIntegrationClientTableState() {
+export function useDistributionCenterTableState() {
     const navigate = useNavigate({ from: ROUTE_PATH });
-    const search = QueryIntegrationClientSchema.parse(useSearch({ from: ROUTE_ID }));
+    const search = QueryDistributionCenterSchema.parse(useSearch({ from: ROUTE_ID }));
     const patch = useCallback(
-        (next: Partial<QueryIntegrationClientDTO>) =>
-            navigate({ from: ROUTE_PATH, search: (prev: QueryIntegrationClientDTO) => ({ ...prev, ...next }) }),
+        (next: Partial<QueryDistributionCenterDTO>) =>
+            navigate({ from: ROUTE_PATH, search: (prev: QueryDistributionCenterDTO) => ({ ...prev, ...next }) }),
         [navigate],
     );
     // No commit on mount (a deep link keeps its page); the input follows the URL on Back.
@@ -29,7 +29,7 @@ export function useIntegrationClientTableState() {
     }, [patch]);
     const { value: searchInput, setValue: setSearchInput } = useDebouncedUrlInput(search.search ?? "", commitSearch);
 
-    const queryParams = useMemo<QueryIntegrationClientDTO>(
+    const queryParams = useMemo<QueryDistributionCenterDTO>(
         () => ({ page: search.page ?? 1, take: search.take ?? 25, search: search.search || undefined, status: search.status }),
         [search],
     );

@@ -387,7 +387,7 @@ names the owner.
 | Area | Files |
 |---|---|
 | JS workspace | root `package.json`, `bun.lock`, `turbo.json`, `tsconfig.base.json`, `apps/api/package.json`, `apps/web/package.json`, `packages/shared/package.json` |
-| Backend wiring | `apps/api/src/app.ts`, `apps/api/src/modules/application/app.routes.ts`, `apps/api/src/modules/integration/integration.routes.ts`, `apps/api/src/worker.ts`, `apps/api/src/config/` (`env.ts`, `queue.ts` → `QUEUES`), `apps/api/src/middleware/`, `apps/api/src/lib/`, `apps/api/.env.example` |
+| Backend wiring | `apps/api/src/app.ts`, `apps/api/src/modules/application/app.routes.ts`, `apps/api/src/worker.ts`, `apps/api/src/config/` (`env.ts`, `queue.ts` → `QUEUES`), `apps/api/src/middleware/`, `apps/api/src/lib/`, `apps/api/.env.example` |
 | Backend data | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/` (contract lock owner), `apps/api/prisma/seed-data/rbac.ts` (permission seed), `apps/api/src/test/setup.ts` (`resetDatabase()` delete order) |
 | Contract | `packages/shared/src/index.ts`, `packages/shared/src/enums.ts`, `packages/shared/src/rbac/permissions.ts` (permission registry), `packages/shared/src/<module>/` of the module in the plan, `apps/api/src/rpc.ts` |
 | Gates | `scripts/parity/allowlist.ts` (BE ↔ FE module parity), `apps/api/scripts/check-conventions.ts`, `apps/web/scripts/check-conventions.ts`, `packages/shared/scripts/` |

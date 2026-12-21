@@ -6,7 +6,7 @@ for example a supporting document on a `replenishment-plan`. It has the full set
 type, `assertDocumentFile`, an active limit, `expected_version`, an idempotency key with a request
 hash, S3 cleanup, a tombstone delete, and audit events.
 Simpler variant: one owner type, no idempotency key, owner lock + a change record.
-For the module layout, copy `apps/api/src/modules/application/integration-client/`.
+For the module layout, copy `apps/api/src/modules/application/category/`.
 
 Library helpers (business-agnostic, A08). None of these files exists in Ticketing yet: create each one
 with the first upload feature (single-writer files, flow §6.3):

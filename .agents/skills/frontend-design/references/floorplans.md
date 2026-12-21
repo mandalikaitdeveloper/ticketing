@@ -69,7 +69,7 @@ Table: toolbar, header, rows
 ## Object page
 
 Use it to display, create, or edit one object with several sections. Ticketing example:
-`apps/web/src/app/(application)/integration-client/$code.tsx`.
+`apps/web/src/app/(application)/ticket/$number.tsx`.
 
 Regions, top to bottom:
 

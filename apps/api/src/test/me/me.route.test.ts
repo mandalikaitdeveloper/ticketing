@@ -19,7 +19,7 @@ describe("GET /api/app/me", () => {
 
     test("200 with the session identity and is_system (plan AC16)", async () => {
         const { session, accessToken } = await createSessionToken({
-            is_system: true, name: "Dev", email: "dev@erp.local", division: "it", position: "lead", permissions: ["ticketing:integration:read"],
+            is_system: true, name: "Dev", email: "dev@erp.local", division: "it", position: "lead", permissions: ["ticketing:holiday:read"],
         });
 
         const res = await get(accessToken);
@@ -28,7 +28,7 @@ describe("GET /api/app/me", () => {
         const parsed = ResponseMeSessionSchema.parse((await res.json()).data);
         expect(parsed).toEqual({
             sub: session.sub, email: "dev@erp.local", name: "Dev", is_system: true,
-            division: "it", position: "lead", permissions: ["ticketing:integration:read"],
+            division: "it", position: "lead", permissions: ["ticketing:holiday:read"],
             erp_profile_url: erpProfileUrl(env.ERP_WEB_URL), erp_web_url: env.ERP_WEB_URL,
         });
     });

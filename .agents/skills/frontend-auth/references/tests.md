@@ -32,9 +32,9 @@ it("does nothing when no user is loaded yet (bootstrap race)", () => {
 });
 it("passes with at least one of an array of permissions", () => {
   const store = createStore();
-  store.set(currentUserAtom, makeSession({ permissions: [PERMISSIONS.ticketing.integrationRead] }));
+  store.set(currentUserAtom, makeSession({ permissions: [PERMISSIONS.ticketing.categoryRead] }));
   expect(() =>
-    requirePermission(store, [PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.integrationRead]),
+    requirePermission(store, [PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.categoryRead]),
   ).not.toThrow();
 });
 it("redirects when the user lacks the required permission", () => {

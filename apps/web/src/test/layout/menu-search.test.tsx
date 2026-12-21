@@ -160,7 +160,7 @@ describe("menu search dialog", () => {
         expect(screen.getByRole("listbox", { name: "Hasil pencarian menu" })).toBeTruthy();
         expect(within(dialog).getByRole("button", { name: "Tutup" })).toBeTruthy();
         expect(screen.getByRole("option", { name: "Dashboard Umum" })).toBeTruthy();
-        expect(screen.getByRole("option", { name: "Integrasi API Administrasi" })).toBeTruthy();
+        expect(screen.queryByRole("option", { name: /Integrasi API/ })).toBeNull();
         expect(screen.getByRole("option", { name: "Log Aktivitas Administrasi" })).toBeTruthy();
         expect(screen.getByRole("option", { name: "Departemen Pengaturan" })).toBeTruthy();
         expect(screen.getByRole("option", { name: "Tiket Saya Umum" })).toBeTruthy();
@@ -173,7 +173,7 @@ describe("menu search dialog", () => {
         expect(screen.getByRole("option", { name: "Kategori Pengaturan" })).toBeTruthy();
         expect(screen.getByRole("option", { name: "Profil Akun Saya" })).toBeTruthy();
         expect(screen.queryByRole("option", { name: /Data master/ })).toBeNull();
-        expect(screen.getAllByRole("option")).toHaveLength(13);
+        expect(screen.getAllByRole("option")).toHaveLength(12);
         expect(within(dialog).queryAllByRole("link")).toHaveLength(0);
     });
 
@@ -233,14 +233,14 @@ describe("menu search dialog", () => {
     it("supports ArrowDown, ArrowUp, and Enter without navigating before selection", async () => {
         render(<SearchFixture />);
         const { input } = await openSearch();
-        search(input, "administrasi");
-        await waitFor(() => expect(screen.getByRole("option", { name: "Integrasi API Administrasi" }).getAttribute("aria-selected")).toBe("true"));
+        search(input, "pengaturan");
+        await waitFor(() => expect(screen.getByRole("option", { name: "Departemen Pengaturan" }).getAttribute("aria-selected")).toBe("true"));
         fireEvent.keyDown(input, { key: "ArrowDown" });
-        expect(screen.getByRole("option", { name: "Log Aktivitas Administrasi" }).getAttribute("aria-selected")).toBe("true");
+        expect(screen.getByRole("option", { name: "Target Bawaan Pengaturan" }).getAttribute("aria-selected")).toBe("true");
         fireEvent.keyDown(input, { key: "ArrowUp" });
         expect(mocks.navigate).not.toHaveBeenCalled();
         fireEvent.keyDown(input, { key: "Enter", keyCode: 13 });
-        expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/integration-client" });
+        expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/department" });
     });
 
     it("does not navigate for unmatched text and clears the query on reopening", async () => {
@@ -265,10 +265,10 @@ describe("menu search dialog", () => {
     });
 
     it("removes revoked permissions before Enter can use a stale selection", async () => {
-        state.permissions = [PERMISSIONS.ticketing.integrationRead];
+        state.permissions = [PERMISSIONS.ticketing.activityLogRead];
         const view = render(<SearchFixture />);
         const { input } = await openSearch();
-        search(input, "integrasi");
+        search(input, "log");
         expect(screen.getAllByRole("option")).toHaveLength(1);
         state.permissions = [];
         view.rerender(<SearchFixture />);

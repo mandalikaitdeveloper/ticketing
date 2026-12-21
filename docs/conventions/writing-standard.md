@@ -9,8 +9,7 @@ Written text in this repository follows the rules of ASD-STE100 Simplified Techn
 Apply this standard to:
 
 - Documentation, specs, plans, reviews, skills, prompt templates, and README files.
-- API contract text: schema descriptions in `@ticketing/shared`, the API docs in `apps/api/docs/`, and
-  the Integration API description.
+- API contract text: schema descriptions in `@ticketing/shared`, and the API docs in `apps/api/docs/`.
 - UI text, error messages, and code comments.
 - Commit messages and pull request descriptions.
 

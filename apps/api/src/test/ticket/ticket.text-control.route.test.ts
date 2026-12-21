@@ -86,16 +86,6 @@ describe("a one-line field refuses control characters", () => {
         expect((await prisma.department.findUniqueOrThrow({ where: { slug } })).display_name).toBe(before);
     });
 
-    test.each(ONE_LINE_REFUSED)("integration client: %s in name, domain, and key label gives 422", async (_label, character) => {
-        const token = await tokenOf("integration", PERMISSIONS.ticketing.integrationManage);
-        const add = { code: "tctl_client", name: "Klien", domain: null, description: null, scopes: [] };
-
-        await refusedOn(await json("POST", "/integration-clients", token, { ...add, name: `Klien${character}x` }), "name", oneLine("Nama"));
-        await refusedOn(await json("POST", "/integration-clients", token, { ...add, domain: `a${character}.test` }), "domain", oneLine("Domain"));
-        await refusedOn(await json("POST", "/integration-clients/tctl_none/keys", token, { label: `Kunci${character}x` }), "label", oneLine("Label"));
-        expect(await prisma.integrationClient.count({ where: { code: "tctl_client" } })).toBe(0);
-    });
-
     test.each(ONE_LINE_REFUSED)("category add: %s in the name gives 422 on name and writes no category", async (_label, character) => {
         const token = await tokenOf("category", PERMISSIONS.ticketing.categoryManage);
         const name = `Kat${character}egori`;
@@ -159,13 +149,4 @@ describe("a multi-line field refuses control characters except tab, LF, and CR",
             expect(await prisma.ticketReply.count({ where: { ticket: { number: ticket.number } } })).toBe(0);
         },
     );
-
-    test("integration client add: a newline in the description is accepted, ESC is refused", async () => {
-        const token = await tokenOf("integration", PERMISSIONS.ticketing.integrationManage);
-        const add = { code: "tctl_client", name: "Klien", domain: null, scopes: [] };
-
-        await refusedOn(await json("POST", "/integration-clients", token, { ...add, description: "a\u001bb" }), "description", multiLine("Deskripsi"));
-        expect((await json("POST", "/integration-clients", token, { ...add, description: "a\nb" })).status).not.toBe(422);
-        await prisma.integrationClient.deleteMany({ where: { code: "tctl_client" } });
-    });
 });

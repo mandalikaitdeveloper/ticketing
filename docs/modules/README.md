@@ -14,8 +14,8 @@ change to a kept module, writes `docs/modules/<module>/` with `module-documentat
 | `rbac` | implemented | Per-action and data-scope permission keys that replace the three role keys; ERP Jabatan presets equal to FRM-IT-03 §IV; key snapshot of the person directory (Rev.01 §2 row 6, gap C6) | [`rbac/`](rbac/README.md) |
 | `finished-goods`, `warehouse`, `outlet`, `fg-grouping` | removed | ERP catalog reads of the DRP foundation, removed by ADR 0011 | – |
 
-The foundation modules `activity-log` and `integration-client` are implemented and have no
-module docs yet. Their contract is in `packages/shared/src/` and their routes are in
+The foundation module `activity-log` is implemented and has no
+module docs yet. Its contract is in `packages/shared/src/` and their routes are in
 `apps/api/src/modules/application/`.
 
 Cross-module docs in this folder:

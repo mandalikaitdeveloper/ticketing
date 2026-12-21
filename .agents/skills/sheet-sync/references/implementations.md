@@ -16,7 +16,7 @@ No Ticketing mirror exists. The table shows the names a first mirror uses:
 |---|---|---|
 | Structure, service, worker, tests | No Ticketing reference yet; follow the template. For a BullMQ queue and worker read `apps/api/src/queues/activity-log.queue.ts` and `apps/api/src/modules/auth/cleanup/` | Target: header check before every action; shared response schemas with a state `z.enum` |
 | Enqueue error handling, failure writes | No Ticketing reference yet; follow the template | Enqueue catches and logs; the worker calls `recordFailure` / `resolveFailures` in the service |
-| Frontend | No Ticketing reference yet; follow the template. For the feature layout copy `apps/web/src/features/integration-client/` | A link button, a drawer, and component tests |
+| Frontend | No Ticketing reference yet; follow the template. For the feature layout copy `apps/web/src/features/category/` | A link button, a drawer, and component tests |
 
 ## Gaps to close with the first mirror
 

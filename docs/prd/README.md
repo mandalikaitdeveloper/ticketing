@@ -53,7 +53,6 @@ names are provisional until `feature-design` creates the module folder.
 | Platform | SSO session with ERP-FLAMBOYAN: login, callback, refresh, logout, back-channel logout, session cleanup, session identity (`GET /api/app/me`), profile | `auth` | implemented | `-` | DRP foundation copy ([`docs/modules/auth/`](../modules/auth/README.md)); QA: [`ticket-fe-takeover`](../qa/2026-12-17-ticket-fe-takeover.md) |
 | Platform | RBAC per-action and data-scope keys: replace the three role keys, ERP Jabatan presets equal FRM-IT-03 §IV (Rev.01 §2 row 6, gap C6) | `rbac` | implemented | `-` | [`2026-12-17-rbac-per-action-keys`](../plans/2026-12-17-rbac-per-action-keys.md); QA: [`rbac-per-action-keys`](../qa/2026-12-17-rbac-per-action-keys.md), [`ticket-fe-takeover`](../qa/2026-12-17-ticket-fe-takeover.md) |
 | Platform | Activity log: list, filter, clean | `activity-log` | implemented | `-` | DRP foundation copy (no module docs). QA report: [`foundation-modules`](../qa/2026-12-18-foundation-modules.md) (PASS, signed 2026-12-18) |
-| Platform | Integration clients and API keys; integration API auth (no resource route) | `integration-client` | implemented | `-` | DRP foundation copy (no module docs). QA report: [`foundation-modules`](../qa/2026-12-18-foundation-modules.md) (PASS, signed 2026-12-18) |
 | Platform | Dashboard: greeting screen of the foundation. `/` goes to the home page of the person, chosen from the keys (`homeFor`, rbac BR12). The entry "Dashboard" shows only when the greeting page is that home page (D4). The IT Admin numbers are on Dasbor IT (S7, S12) | `dashboard` | implemented | `-` | DRP foundation copy (no module docs). QA report: [`foundation-modules`](../qa/2026-12-18-foundation-modules.md) (greeting page, home redirect, menu entry); [`dashboard-entry-d4`](../qa/2026-12-18-dashboard-entry-d4.md) covers the menu entry in detail (PASS, signed 2026-12-18) |
 | Service desk | V1 (S2). Tickets of the Requester: create with type and category, list, detail with history, edit while `new`, cancel; idempotent create | `ticket` | implemented | `-` | S2 `ticket-request` ([`docs/plans/2026-12-16-ticket-request.md`](../plans/2026-12-16-ticket-request.md)) |
 | Service desk | V1 (S3). Replies of the Requester with attachments; attachments on create; delete of own replies and attachments; private S3 storage | `ticket` | implemented | `-` | S3 `ticket-reply-attachment` ([`docs/plans/2026-12-16-ticket-reply-attachment.md`](../plans/2026-12-16-ticket-reply-attachment.md)) |
@@ -77,7 +76,7 @@ Records of 2026-12-18 (T5): every `implemented` row has its BE and FE track merg
 [`ticket-fe-takeover`](../qa/2026-12-17-ticket-fe-takeover.md) has `Result: PASS` and the
 sign-off of Mikael Aditya N, 2026-12-18. Its head commit `8ed3be3` is an ancestor of `main`.
 It covers the modules `ticket` (all sub-features), `category`, `department`, `holiday`,
-`it-calendar`, `notification`, `rbac`, and `auth`. Rows `activity-log`, `integration-client`,
+`it-calendar`, `notification`, `rbac`, and `auth`. Rows `activity-log`
 and `dashboard` stay `qa` until the QA sign-off of
 [`foundation-modules`](../qa/2026-12-18-foundation-modules.md).
 

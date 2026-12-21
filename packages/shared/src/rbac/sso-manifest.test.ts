@@ -29,16 +29,17 @@ describe("ERP permission manifest", () => {
         })));
     });
 
-    test("lists 32 keys: the 4 foundation keys and the 28 per-action keys, and no role key (AC20, BR15)", () => {
-        expect(manifest.permissions).toHaveLength(32);
+    test("lists 30 keys: the 2 foundation keys and the 28 per-action keys, and no role or integration key (AC20, BR15, AC6)", () => {
+        expect(manifest.permissions).toHaveLength(30);
         expect(manifest.permissions.some((p) => p.key.startsWith("ticketing:role:"))).toBe(false);
         expect(manifest.permissions.some((p) => p.group === "Peran")).toBe(false);
-        expect(manifest.permissions.filter((p) => p.group === "Log Aktivitas" || p.group === "Integrasi")).toHaveLength(4);
+        expect(manifest.permissions.filter((p) => p.group === "Log Aktivitas")).toHaveLength(2);
+        expect(manifest.permissions.filter((p) => p.key.startsWith("ticketing:integration:") || p.group === "Integrasi")).toEqual([]);
     });
 
     test("lists the groups of the Jabatan editor, each at most 50 characters", () => {
         expect([...new Set(manifest.permissions.map((p) => p.group))].sort()).toEqual(
-            ["Integrasi", "Log Aktivitas", "Pengaturan", "Tiket: Admin IT", "Tiket: Pemohon", "Tiket: Staf IT", "Umum"].sort(),
+            ["Log Aktivitas","Pengaturan", "Tiket: Admin IT", "Tiket: Pemohon", "Tiket: Staf IT", "Umum"].sort(),
         );
     });
 

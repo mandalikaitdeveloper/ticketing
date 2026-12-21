@@ -33,7 +33,7 @@ function expectLoginCookieCleared(res: Response): void {
 
 describe("GET /api/auth/sso/login", () => {
     test("redirects to ERP authorize with S256, state, and nonce (plan AC11)", async () => {
-        const { res, authorize, state, nonce, challenge, loginId } = await startLogin("/integration-client");
+        const { res, authorize, state, nonce, challenge, loginId } = await startLogin("/category");
 
         expect(res.status).toBe(302);
         expect(`${authorize?.origin}${authorize?.pathname}`).toBe(`${env.ERP_OIDC_ISSUER}/authorize`);
@@ -49,7 +49,7 @@ describe("GET /api/auth/sso/login", () => {
     });
 
     test("binds the login to the browser with a short-lived cookie and one Redis record", async () => {
-        const { res, loginId, state, nonce } = await startLogin("/integration-client");
+        const { res, loginId, state, nonce } = await startLogin("/category");
 
         const line = setCookieLine(res, LOGIN_COOKIE);
         expect(line).toContain("HttpOnly");
@@ -59,7 +59,7 @@ describe("GET /api/auth/sso/login", () => {
         expect(loginId).toMatch(/^[A-Za-z0-9_-]{43}$/);
         const key = `sso:login:${loginId}`;
         const stored = JSON.parse((await redisClient.get(key)) ?? "{}");
-        expect(stored).toMatchObject({ state, nonce, return_to: "/integration-client" });
+        expect(stored).toMatchObject({ state, nonce, return_to: "/category" });
         expect(stored.verifier).toBeString();
         expect(await redisClient.ttl(key)).toBeGreaterThan(0);
         expect(await redisClient.ttl(key)).toBeLessThanOrEqual(600);
@@ -152,8 +152,10 @@ describe("GET /api/auth/sso/callback", () => {
         expect(res.headers.getSetCookie().join(";")).not.toContain(session.id_token);
     });
 
-    test("lists app_permissions in GET /api/app/me and is_system as sent (plan AC21)", async () => {
-        const { res } = await loginWith({ claims: { app_permissions: ["ticketing:integration:read", "unknown:key"], erp_is_system: false } });
+    test("keeps only registry keys in the session, GET /api/app/me, and the access token; a removed key and an unknown key drop (AC7, AB3)", async () => {
+        const { res } = await loginWith({
+            claims: { app_permissions: ["ticketing:integration:read", "ticketing:holiday:read", "unknown:key"], erp_is_system: false },
+        });
         const refreshToken = cookieValue(res, env.REFRESH_COOKIE_NAME) ?? "";
         const refreshed = await app.request("/api/auth/refresh", {
             method: "POST", headers: { "Content-Type": "application/json", Cookie: `${env.REFRESH_COOKIE_NAME}=${refreshToken}` }, body: "{}",
@@ -164,9 +166,11 @@ describe("GET /api/auth/sso/callback", () => {
 
         expect(me.status).toBe(200);
         const body = (await me.json()).data;
-        expect(body.permissions).toEqual(["ticketing:integration:read"]);
+        expect(body.permissions).toEqual(["ticketing:holiday:read"]);
         expect(body.is_system).toBe(false);
-        expect((await decryptAccess(accessToken)).perms).toEqual(["ticketing:integration:read"]);
+        expect((await decryptAccess(accessToken)).perms).toEqual(["ticketing:holiday:read"]);
+        const stored = await prisma.ssoSession.findFirstOrThrow({ where: { started_at: { gte: FILE_START } } });
+        expect(stored.permissions).toEqual(["ticketing:holiday:read"]);
     });
 
     test("stores no division or position when ERP sends none", async () => {
@@ -207,9 +211,9 @@ describe("GET /api/auth/sso/callback", () => {
 
     describe("return_to (README AC1, AC4)", () => {
         test("keeps a same-origin path with its query", async () => {
-            const { res } = await loginWith({}, "/integration-client?status=ACTIVE");
+            const { res } = await loginWith({}, "/category?status=ACTIVE");
 
-            expect(res.headers.get("location")).toBe(`${env.WEB_APP_URL}/integration-client?status=ACTIVE`);
+            expect(res.headers.get("location")).toBe(`${env.WEB_APP_URL}/category?status=ACTIVE`);
         });
 
         for (const bad of ["//evil.example", "/\\evil.example", "/%5Cevil.example", "/%2F%2Fevil.example", "https://evil.example", "javascript:alert(1)", "evil.example"]) {

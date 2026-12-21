@@ -29,14 +29,11 @@ Answer these with evidence (`path:line`) before you ask the user anything:
      `validator.ts` (`validate`, `getValidated`, `hasPerm`), `activity-logger.ts`
      (`logActivity`, `logActivityFor`, `logActivityForTransaction`), `paseto.ts` (access and
      refresh tokens), `session-cache.ts` (cache of the session check), `chunk.ts`
-     (`forEachChunk`), `integration-key.ts` and `integration-auth-registry.ts` (integration
-     API keys), `rate-counter.ts`, `logger.ts`, `permissions.ts` (re-export of
+     (`forEachChunk`), `rate-counter.ts`, `logger.ts`, `permissions.ts` (re-export of
      `@ticketing/shared/rbac/permissions`), and `utils/` (`GetPagination`);
    - backend `apps/api/src/middleware/`: `auth.ts` (`authenticate`: token plus session check),
      `permission.ts` (`requirePerm`, `requireAnyPerm`), `rate.limit.ts` (`rateLimiter`),
-     `sanitizer`, `origin.ts` (`originGuard`), `error.handler.ts` (`errorHandler`), and for the
-     integration API `integration-auth.ts` (`authenticateIntegration`) and
-     `integration-scope.ts` (`requireScope`);
+     `sanitizer`, `origin.ts` (`originGuard`), and `error.handler.ts` (`errorHandler`);
    - contract `packages/shared/src/lib/`: `boundary.ts` (`zDate`, `zQueryNumber`,
      `zQueryBool`), `sanitize-number.ts`, `unit-price.ts`;
    - frontend: `apps/web/src/components/ui/` (shadcn primitives, `form/`, `table/`,

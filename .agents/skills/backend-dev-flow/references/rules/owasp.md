@@ -27,7 +27,7 @@ not report tenant isolation as checked; report it as n/a with S09.
 | A01 Broken Access Control (includes SSRF) | S01, S05, S14, S20, S21, FS01, FS04 | Every route has `requirePerm`, except the S01 exceptions (authenticated-only, SSO protocol); scope checks return 404; one identity per route group; no fetch of a user-supplied URL; `next` redirect checked. Tenant isolation: n/a (S09) |
 | A02 Security Misconfiguration | S06, S07, S24, FS07, FS08 | Body limits; CORS on `CORS_ORIGINS`; `secureHeaders` unchanged; no debug or documentation route. Gap: `apps/web` sets no CSP or security headers (FS08) |
 | A03 Software Supply Chain Failures | S08, G15 | `bun install --frozen-lockfile`; `bun audit` on a dependency change; the package added only to the workspace that uses it |
-| A04 Cryptographic Failures | S04, S25, FS02 | Secrets from `env.ts`; `PASETO_LOCAL_KEY` is 64 hex characters; no stored password (ADR 0007); hashed integration keys; refresh cookie httpOnly. TLS ends at the proxy (outside this repo) |
+| A04 Cryptographic Failures | S04, S25, FS02 | Secrets from `env.ts`; `PASETO_LOCAL_KEY` is 64 hex characters; no stored password (ADR 0007); refresh cookie httpOnly. TLS ends at the proxy (outside this repo) |
 | A05 Injection | D04, D05, S18, S26, FS03 | Tagged-template SQL only (BSEC003); sort from an enum; CSV and sheet formula escaping; no user text in a log message string or a header; no `dangerouslySetInnerHTML`; print HTML escaped |
 | A06 Insecure Design | T11, S10, S12–S14 | Abuse-case walk done; server-computed money, status, and actor; invariants with constraints; separation of duties |
 | A07 Authentication Failures | S15, S20, S25, FS02 | Login and refresh rate limits; equal response for an unknown account; one credential type per route group; refresh rotation and revocation |
@@ -44,10 +44,10 @@ not report tenant isolation as checked; report it as n/a with S09.
 | API3 Broken Object Property Level Authorization | H02, H04, S10, FS09 | Bodies through `validate`; mapped response DTOs with no credential field (BSEC004); `hasPerm` strips gated fields; no client-set owner, status, or price |
 | API4 Unrestricted Resource Consumption | S06, S15, S18, S22, D10, C05 | Body, `take`, array, and string caps; report row cap; 60 s request timeout; rate limits on costly calls. Gap: no database `statement_timeout` or pool timeout (S22) |
 | API5 Broken Function Level Authorization | S01, S14, S20 | A permission key per action; `is_system` bypasses a key and has no route of its own; no role read from the request |
-| API6 Unrestricted Access to Sensitive Business Flows | S15, S14, T11 | Rate limit on flows a script can abuse (login, export, integration, message send) |
+| API6 Unrestricted Access to Sensitive Business Flows | S15, S14, T11 | Rate limit on flows a script can abuse (login, export, message send) |
 | API7 Server Side Request Forgery | S21 | No user-supplied URL today; a new one needs the allowlist and the private-address block |
 | API8 Security Misconfiguration | As A02 | As A02 |
-| API9 Improper Inventory Management | S24 | Public routes only `/health` and `modules/auth/`; every integration route in its module docs; Postman collection updated |
+| API9 Improper Inventory Management | S24 | Public routes only `/health` and `modules/auth/`; every route in its module docs; Postman collection updated |
 | API10 Unsafe Consumption of APIs | S23, C04 | Third-party responses (for example an ERP endpoint, Google Sheets) parsed, validated, timed out, and size-capped |
 
 ## Report block
