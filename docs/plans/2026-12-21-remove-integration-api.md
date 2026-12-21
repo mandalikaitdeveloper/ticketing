@@ -247,3 +247,4 @@ SA hand-off: self-review passed (every BR has an AC; AC1, AC2, AC3, AC7 are nega
 | QA final r2 | – | codex:gpt-6-luna (medium) | d98c16f8 | codex exec -s read-only -c approval_policy=never | 0 | APPROVED |
 | self-review QA | T20 | claude:claude-opus-5-5 | – | docs/qa/README.md checklist | – | 11 BB + 7 WB PASS; Q1 low accepted; security PASS; CODE r1 APPROVED; QA final APPROVED |
 | final verify | T21 | claude:claude-opus-5-5 | d98c16f8 | O7 baseline (45b30d59) + web gate, check:security, commit-msg, protected-branch on the final code | 0 each | web logic 846 pass; `security-quality: PASS (136 changed files, 2 security scope(s))`; 33 subjects ok |
+| QA browser | – | claude:claude-opus-5-5 | 29b00291 | Playwright Chromium on scratch API/web, sessions minted with startSession | 0 | Q1 fixed: browser cases PASS; QA Result PASS; scratch DB dropped, Redis db 5 flushed |

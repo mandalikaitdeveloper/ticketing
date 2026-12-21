@@ -11,7 +11,7 @@ Result: PASS · Sign-off: Mikael Aditya N, 2026-12-22
 - Web: Vitest 5 logic and UI suites (jsdom); router tests with `createMemoryHistory` and the real `routeTree`.
 - Migration: `bun run --cwd apps/api test:migration` on a disposable `_test` database.
 - Accounts per role: PASETO tokens from `encryptAccess` (system token, token with every registry key) and session fixtures; no real account.
-- Browser verification: skipped — not requested. AC5 asked a browser check; a router test with the real route tree replaces it (BB5).
+- Browser verification (2026-12-22): Chromium (Playwright), web of this branch on :4102 with a scratch API and database; `is_system` session minted with `startSession`, browser bootstrapped through the refresh cookie. `/integration-client` shows "404 · Halaman tidak ditemukan"; the sidebar has no Integrasi entry.
 
 ## Black box
 
@@ -21,7 +21,7 @@ Result: PASS · Sign-off: Mikael Aditya N, 2026-12-22
 | BB2 | AC2 | permission | `GET /api/app/integration-clients` with a system token, with a token of every registry key, and without the `/app` prefix | 404 | 404 | PASS | same file → "the admin module path answers 404 for a system token (AC2)", "… for a token that holds every registry key (AC2)", "the admin module path without the /app prefix answers 404 for a system token (AC2)" |
 | BB3 | AC3 | negative | Read the global limiter mount | Only `/health` skips the limit; no integration skip | `skipPaths: ["/health"]` only | PASS | `apps/api/src/app.ts:82`; `apps/api/src/test/middleware/rate.limit.test.ts` → "forged bearer and forwarded headers cannot create separate quotas" |
 | BB4 | AC4 | permission | System account and every key holder open the sidebar and Cari menu | No Integrasi entry | None | PASS | `apps/web/src/test/layout/sidebar.permissions.test.ts` → "AC4: shows no Integrasi API entry and no integration link to a system account or any other key holder"; `menu-search.test.tsx` → "shows all available destinations with their group" (asserts no "Integrasi API" option) |
-| BB5 | AC5 | negative | System account opens `/integration-client` and `/integration-client/example_client` | No route of the app matches, so the router falls back to its not-found handling | Only `__root__` matches; control `/category` matches its route. The test does not render the not-found component (Q1) | PASS | `apps/web/src/test/integration-removed/removed-integration-route.test.ts` → "matches no route for %s, even for a system account (AC5)", "still matches a kept screen, so the check above can fail" |
+| BB5 | AC5 | negative | System account opens `/integration-client` and `/integration-client/example_client` | No route of the app matches, so the router falls back to its not-found handling | Only `__root__` matches; control `/category` matches its route. Browser: the 404 page "Halaman tidak ditemukan" renders | PASS | `apps/web/src/test/integration-removed/removed-integration-route.test.ts` → "matches no route for %s, even for a system account (AC5)", "still matches a kept screen, so the check above can fail" |
 | BB6 | AC6 | main | List the registry and the manifest | No `integration*` key; manifest has 30 keys | As expected | PASS | `packages/shared/src/rbac/permissions.test.ts` → "the catalog has no integration key and PERMISSIONS has no integration leaf (BR3, AC6)"; `sso-manifest.test.ts` → "lists 30 keys: the 2 foundation keys and the 28 per-action keys, and no role or integration key (AC20, BR15, AC6)" |
 | BB7 | AC7 | negative | SSO login whose `app_permissions` hold `ticketing:integration:read`, `ticketing:holiday:read`, `unknown:key` | Login succeeds; session, `/me`, and the access token keep only `ticketing:holiday:read` | As expected | PASS | `apps/api/src/test/auth/sso/sso.callback.test.ts` → "keeps only registry keys in the session, GET /api/app/me, and the access token; a removed key and an unknown key drop (AC7, AB3)" |
 | BB8 | AC8 | main | Deploy the migrations on a disposable database | Both tables and the enum are gone; status clean | As expected | PASS | `apps/api/src/test/migration/drp-baseline.test.ts` → "drops the two integration tables and the enum IntegrationClientStatus (remove_integration_api, AC8)"; test:migration 207 pass; `migrate status` clean on dev and test databases (O7) |
@@ -56,7 +56,7 @@ CODE review (another model family): `codex:gpt-6-luna` (medium), whole branch ro
 
 | ID | Severity | Found in | Description | Owner position | Status |
 |---|---|---|---|---|---|
-| Q1 | low | BB5 | The plan asked a browser check for AC5. A router test with the real route tree replaces it; no real browser ran, and no test renders the not-found component (`src/router.tsx` → `defaultNotFoundComponent`) | QA | accepted by QA: the router test proves no route matches; the not-found component is the router default |
+| Q1 | low | BB5 | The plan asked a browser check for AC5. A router test with the real route tree replaces it; no real browser ran, and no test renders the not-found component (`src/router.tsx` → `defaultNotFoundComponent`) | QA | fixed 2026-12-22: browser run shows the 404 page |
 
 ## Release note
 
