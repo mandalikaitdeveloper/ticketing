@@ -48,3 +48,8 @@ Reviewed commit: 870d6886. Exit 0. Verdict: REVISE. Round 4 F1 is fixed; the tes
 
 Disposition: **accepted** and fixed: `Result: FAIL · Sign-off: Mikael Aditya N, 2026-12-22`. The review cap (5) is
 reached, so no round 6 ran. The fix changes only that line and the sign-off sentence.
+
+# QA final review after the browser run
+
+Round 6: reviewed 201c3bb4, REVISE: F1 (medium) BB12 variant "IT Admin without the dashboard key" had no browser evidence. Accepted as a wording fix: AC12 names only Pemohon and Staf IT; the variant is Vitest-only (3d4e6f1a).
+Round 7: reviewed 3d4e6f1a, APPROVED. The user asked to finish QA and merge (2026-12-22), so rounds 6–7 run after the cap of 5.
