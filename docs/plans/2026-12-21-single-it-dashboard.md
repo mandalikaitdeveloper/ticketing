@@ -96,3 +96,5 @@ Notes:
 | security | T6, T7 | claude:claude-opus-5-5 | 73d2d483 → 1af24dff | frontend-security-review; check:security | 0 | docs/reviews/2026-12-21-single-it-dashboard-fe-security.md: no findings, PASS (25 files) |
 | self-review FE | – | claude:claude-opus-5-5 | 1af24dff | frontend-security-review checklist | – | Guard keys of every sidebar destination match its `perm`, so no redirect loop; no `"*"` logic, effectiveKeys only |
 | hand-off FE | – | claude:claude-opus-5-5 | 1af24dff | – | – | FE → ARC (Mikael, same holder): records T10 |
+| ARC records | T10 | claude:claude-opus-5-5 | 1af24dff → fb8b2f38 | `bun run team:queue`; link targets exist | 0 | dashboard docs implemented; navigation.md and rbac/ui.md home tables rewritten; rbac/README.md BR12/AC24 and ticket/dashboard S5 D1/AC4/Q8 marked superseded (rbac/README.md added to T10 Files); old greeting PRD row removed (no "removed" status exists), its history moved to the new row, now `qa`, Next QA; no lesson |
+| hand-off ARC | T11 | claude:claude-opus-5-5 | fb8b2f38 | – | – | ARC → QA (Mikael, same holder): CODE branch review, QA report |
