@@ -58,8 +58,8 @@ Notes:
 
 ## Execution Context
 
-- Plan approved: PENDING
-- Execution mode: PENDING
+- Plan approved: user, 2026-12-22 (start bundle)
+- Execution mode: `1` (Full execution; user, 2026-12-22)
 - Transport: `inline`
 - Orchestrator: none
 - Doc author: this session `claude:claude-opus-5-5` (SA delta, ui.md, plan)
