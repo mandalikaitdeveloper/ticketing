@@ -89,3 +89,5 @@ Notes:
 | self-review SA | – | codex:gpt-6 (Kujangga) | 5ecee741 | – | – | Copied from the SA hand-off note: each rule has an example; ui.md covers AC1–AC13; boundary cases (mixed keys, missing keys, pending session, empty navigation, denied bookmark); permission matrix 7 actions × 7 accounts |
 | merge dev | – | claude:claude-opus-5-5 | 5ecee741 → 70d6ee84 | `git merge --no-edit origin/dev` | 0 | Branch was 123 commits behind; docs-only branch, no conflict |
 | self-review ARC | – | claude:claude-opus-5-5 | 70d6ee84 → plan commit | feature-plan checklist | – | Every task has Owner, skill, rules, Verification; AC1–AC13 map to T6, T7, T12; BR1–BR6 map to T13; no contract; one track owns every app path |
+| DESIGN+PLAN r1 | – | codex:gpt-6-luna (medium) | 92a572a2 | codex exec -s read-only -c approval_policy=never | 0 | Two BLOCKED attempts (approval rejects; prompt too wide), then REVISE: F3, F4, F6 accepted; F1, F2, F5 rejected with evidence; fixed in b49fceac |
+| DESIGN+PLAN r2 | – | codex:gpt-6-luna (medium) | b49fceac | codex exec -s read-only -c approval_policy=never | 0 | APPROVED |
