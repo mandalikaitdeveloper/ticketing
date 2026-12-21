@@ -52,4 +52,6 @@ Repro: sign in, open `/ticket/new`, read `document.scrollingElement.scrollHeight
 Root cause: the fields container of `ticket-create-page.tsx` has `overflow-y-auto` and no position. The compact `FileDropzone` renders a `sr-only` legend and a `sr-only` count label (`position: absolute`). Their containing block is outside the scroller, so the scroller does not clip them — evidence: in the live page, `position: relative` on the container changes the height from 852 to 797.
 Fix: `relative` on the fields container (`3bb267c6`).
 Test: `ticket-create-page.test.tsx` asserts that the `sr-only` legend and count label of Lampiran sit inside the scroller and that the scroller is `relative`. It fails without the fix (1 failed, 19 passed) and passes with it (20 passed). jsdom has no layout, so the staging height check after deploy is the layout proof.
-Security: none — checked: one CSS class and one test; no data, request, auth, or rendering of user input changed.
+Security: none — checked: one CSS class and one test. No data, request, auth, or user-input rendering changed.
+Review: `docs/reviews/2026-12-21-ticket-create-overflow-code-r1.md` (REVISE at `3bb267c6`), `-r2.md` (REVISE at `f3a6f102`, writing only)
+Lessons: L016 repeat (a background `codex exec` waited on open stdin); no new lesson.
