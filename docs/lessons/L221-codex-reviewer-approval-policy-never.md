@@ -13,7 +13,7 @@ The launch used the reviewer row of `orchestrator/references/transports.md` §2 
 
 ## Rule
 
-Launch a read-only codex exec reviewer with -c approval_policy=never; else approval requests are auto-rejected.
+Launch a read-only codex exec reviewer with -c approval_policy=never; else it immediately rejects approval requests.
 
 ## Guard
 
