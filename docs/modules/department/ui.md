@@ -10,6 +10,8 @@ Slice S1 has three screens and one dialog. It has no person list screen: see "No
 
 ## Screen flow
 
+> Since 2026-12-21 the home rule is in [dashboard `ui.md`](../dashboard/ui.md#screen-flow) (plan `single-it-dashboard`). The greeting and its Dashboard entry are removed. Where the text below says otherwise about `/`, the greeting, or the entry "Dashboard", the dashboard docs win.
+
 Entry point for every person: the home page `/` after the ERP login. A person who holds `ticketing:department:read` reaches the department list from the menu. A person without a Ticketing key enters the Akses Ditolak page (BR3).
 
 ```mermaid
@@ -30,7 +32,7 @@ The keys decide the home page after the login, and `/` goes there (FRM-IT-03 §X
 
 | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|
-| `/` (`app/(application)/index.tsx`, exists) | a greeting; a person with a ticket read key goes to the home page of that key (`homeFor`) | session and one `ticketing:` key | – | implemented |
+| `/` (`app/(application)/index.tsx`, exists) | goes to the home page of the keys (`homeFor`, [dashboard BR2–BR5](../dashboard/README.md#business-rules)); no greeting since 2026-12-21 | session and one `ticketing:` key | – | implemented |
 | Akses Ditolak page (the shell shows it; no own route) | Tell a person without a Ticketing key to ask the ERP admin | session | Keluar (session) | implemented |
 | `/department` (`app/(application)/department/`) | Department list | `ticketing:department:read` | Ubah Nama (`ticketing:department:manage`) | implemented |
 
@@ -44,7 +46,6 @@ The S1 menu shows only screens that exist (user, Q10). The foundation entries ke
 
 | Entry | Shown to | Permission | AC |
 |---|---|---|---|
-| Dashboard | A person whose home page is the greeting page (decision D4, user, 2026-12-17; rbac BR12): a Ticketing key and no ticket read key, or `is_system` without a ticket key. The three presets do not see it | no key of its own: shows when rows 1 to 3 of Home page by keys do not match ([rbac/ui.md](../rbac/ui.md) → Menu) | AC1, AC2, AC3, AC28, rbac AC24 |
 | Pengaturan → Departemen | a holder of `ticketing:department:read` (the IT Admin preset), and any `is_system` account: the `requirePerm` bypass passes this non-actor key (`apps/api/src/middleware/permission.ts:12`, BR14, Q2) | `ticketing:department:read` | AC3, AC22, AC28 |
 | Administrasi → Log Aktivitas (exists) | persons with the foundation key | `ticketing:activity-log:read` | – |
 | Tiket Saya (S2) | Requester | [ticket/ui.md](../ticket/ui.md) → Menu and home | AC29 |
@@ -56,7 +57,9 @@ The S1 menu shows only screens that exist (user, Q10). The foundation entries ke
 
 ## Elements
 
-### Dashboard `/` (one page)
+### Dashboard `/` (removed on 2026-12-21)
+
+Removed by plan `single-it-dashboard`. The text below is the record of the removed page.
 
 Floorplan: initial page, as the existing dashboard (`docs/modules/auth/ui.md`). One greeting, no list, no card. The page shows no ticket data. A person with a ticket read key lands on the ticket home page of that key instead (`docs/modules/navigation.md` → Home page).
 
@@ -139,8 +142,7 @@ The columns name the three Jabatan presets ([rbac README](../rbac/README.md)). A
 
 | Action (permission) | Requester | IT Staff | IT Admin | `is_system` | No Ticketing key |
 |---|---|---|---|---|---|
-| see the entry "Dashboard" (rbac BR12) | deny | deny | deny | allow | deny |
-| open `/` (session and one Ticketing key, or `is_system`) | allow (goes to `/ticket`) | allow (goes to `/ticket/worklist`) | allow (goes to `/ticket/assignment`) | allow (greeting) | deny |
+| open `/` (session and one Ticketing key, or `is_system`) | allow (goes to `/ticket`) | allow (goes to `/ticket/worklist`) | allow (goes to `/ticket/dashboard`) | allow (goes to `/ticket/dashboard`) | deny |
 | see the Akses Ditolak page (session, no Ticketing key, no `is_system`) | deny | deny | deny | deny | allow |
 | Keluar (session) | allow | allow | allow | allow | allow |
 | open the department list (`ticketing:department:read`) | deny | deny | allow | allow | deny |
@@ -178,7 +180,7 @@ Success: toast "Nama departemen disimpan". The dialog closes and the row shows t
 
 | Screen | Loading | Empty | Error | No permission |
 |---|---|---|---|---|
-| Dashboard | none (the shell loads `/api/app/me`) | – | the shell error of `docs/modules/auth/ui.md` | – |
+| Home `/` | none (the shell loads `/api/app/me`) | – | the shell error of `docs/modules/auth/ui.md` | – |
 | Akses Ditolak page | none | – | – | – |
 | Department list | `TableSkeleton` in the table region only | headline "Belum ada departemen"; text "Ticketing membuat departemen saat orang dari satu divisi ERP masuk untuk pertama kali."; no action | headline "Departemen tidak dapat dimuat"; action "Coba lagi" | the standard 403 page; the menu hides the entry |
 | Department list, search finds nothing | – | headline "Departemen tidak ditemukan"; text "Ubah pencarian." | – | – |

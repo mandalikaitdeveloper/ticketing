@@ -1,25 +1,31 @@
 import { useMemo } from "react";
-import { useAtomValue } from "jotai";
-import { currentUserAtom } from "@/features/auth/auth.store";
-import { homeFor } from "@/features/auth/home-page";
+import { effectiveKeys } from "@ticketing/shared/rbac/scope";
+import { homeFor, type HomePage } from "@/features/auth/home-page";
 import { usePermissions } from "@/features/auth/use.permissions";
 import { type PermissionKey } from "@/shared/permissions";
 import { ACCOUNT_MENU_ITEMS } from "./account-menu.config";
-import { filterSidebarGroups, filterSidebarItems, SIDEBAR_GROUPS } from "./sidebar.config";
+import { filterSidebarGroups, filterSidebarItems, firstSidebarDestination, SIDEBAR_GROUPS, type PermPredicate } from "./sidebar.config";
 
 /** Keep shell navigation on the same permission snapshot (effective keys, BR8). */
 export function useNavigation() {
     const { hasAny } = usePermissions();
-    const user = useAtomValue(currentUserAtom);
 
     return useMemo(() => {
         const can = (perm: PermissionKey | PermissionKey[]) =>
             hasAny(Array.isArray(perm) ? perm : [perm]);
-        // The home rule reads the keys of the session, not the effective keys (D4, rbac BR12).
-        const home = user ? homeFor(user.permissions, user.is_system).kind : undefined;
         return {
-            sidebarGroups: filterSidebarGroups(SIDEBAR_GROUPS, can, home),
-            accountItems: filterSidebarItems(ACCOUNT_MENU_ITEMS, can, home),
+            sidebarGroups: filterSidebarGroups(SIDEBAR_GROUPS, can),
+            accountItems: filterSidebarItems(ACCOUNT_MENU_ITEMS, can),
         };
-    }, [hasAny, user]);
+    }, [hasAny]);
+}
+
+/**
+ * Home page of a session (docs/modules/dashboard BR2–BR5). The first visible sidebar destination uses the
+ * effective keys, the same snapshot as the sidebar, so home never opens a link the sidebar hides.
+ */
+export function homeForSession(session: { permissions: readonly string[]; is_system: boolean }): HomePage {
+    const held = new Set(effectiveKeys({ is_system: session.is_system, keys: session.permissions }));
+    const can: PermPredicate = (perm) => (Array.isArray(perm) ? perm : [perm]).some((key) => held.has(key));
+    return homeFor(session.permissions, session.is_system, firstSidebarDestination(filterSidebarGroups(SIDEBAR_GROUPS, can)));
 }

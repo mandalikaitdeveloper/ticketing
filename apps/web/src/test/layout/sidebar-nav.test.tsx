@@ -31,11 +31,7 @@ vi.mock("@tanstack/react-router", () => ({
 vi.mock("@/features/auth/use.permissions", () => ({
     usePermissions: () => ({ hasAny: (keys: string[]) => keys.some(key => state.permissions.includes(key)) }),
 }));
-/**
- * Session for the home rule of the entry Dashboard (D4): it shows for the greeting home page.
- * `state.permissions` mocks the effective keys; this sets the keys of the session. A foundation key
- * stands in for "no ticket read key" so the greeting page is the home page.
- */
+/** Session of the shell. `state.permissions` mocks the effective keys that gate each entry. */
 function signIn(keys: string[], isSystem = false) {
     getDefaultStore().set(currentUserAtom, makeSession({ permissions: keys, is_system: isSystem }));
 }
@@ -52,28 +48,28 @@ beforeEach(() => {
 const linkNames = () => screen.getAllByRole("link").map((link) => link.textContent);
 
 describe("sidebar navigation", () => {
-    it("shows only Dashboard to a user whose home page is the greeting page and who may open nothing else", () => {
+    it("shows no link to a user who may open nothing (dashboard AC1)", () => {
         render(<SidebarNav />);
-        expect(linkNames()).toEqual(["Dashboard"]);
+        expect(screen.queryAllByRole("link")).toEqual([]);
     });
 
-    it("hides Dashboard from a person whose home page is a ticket page (AC24)", () => {
+    it("shows only Tiket Saya to a person with ticket:read-own", () => {
         signIn([PERMISSIONS.ticketing.ticketReadOwn]);
         state.permissions = [PERMISSIONS.ticketing.ticketReadOwn];
         render(<SidebarNav />);
         expect(linkNames()).toEqual(["Tiket Saya"]);
     });
 
-    it("shows Dashboard to an is_system account without a ticket key (AC24)", () => {
-        signIn([], true);
+    it("shows Dasbor IT once and first for dashboard:read, before Penugasan Tiket (dashboard AC2, AC3)", () => {
+        state.permissions = [PERMISSIONS.ticketing.ticketReadAll, PERMISSIONS.ticketing.dashboardRead];
         render(<SidebarNav />);
-        expect(linkNames()).toEqual(["Dashboard"]);
+        expect(linkNames()).toEqual(["Dasbor IT", "Penugasan Tiket"]);
     });
 
-    it("shows Dashboard, Log Aktivitas, and Departemen for a user with both keys (AC7)", () => {
+    it("shows Log Aktivitas and Departemen for a user with both keys (AC7)", () => {
         state.permissions = [PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.departmentRead];
         render(<SidebarNav />);
-        expect(linkNames()).toEqual(["Dashboard", "Log Aktivitas", "Departemen"]);
+        expect(linkNames()).toEqual(["Log Aktivitas", "Departemen"]);
         expect(screen.getByText("Administrasi")).toBeTruthy();
     });
 
@@ -96,7 +92,7 @@ describe("sidebar navigation", () => {
     it("shows the Pengaturan destination for department:read", () => {
         state.permissions = [PERMISSIONS.ticketing.departmentRead];
         render(<SidebarNav />);
-        expect(linkNames()).toEqual(["Dashboard", "Departemen"]);
+        expect(linkNames()).toEqual(["Departemen"]);
         expect(screen.getByText("Pengaturan")).toBeTruthy();
     });
 

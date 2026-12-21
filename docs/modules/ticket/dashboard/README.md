@@ -36,7 +36,7 @@ The IT Admin sees in one place which tickets are late, how many open tickets eac
 | S1 A6 | A screen shows the current name of a person. |
 | S2 BR18 | Times are stored in UTC and shown in Asia/Jakarta. |
 | S2 BR31 | Only the global rate limiter applies. |
-| S5 D1 | The IT Admin home page is the queue `/ticket/assignment`. |
+| S5 D1 | The IT Admin home page is the queue `/ticket/assignment`. Superseded on 2026-12-21: a person with `dashboard:read` lands on Dasbor IT ([dashboard BR2](../../dashboard/README.md#business-rules)). |
 | S5 D4 | An open ticket has the status `new`, `in_progress`, or `waiting_requester` (`TICKET_OPEN_STATUSES`). |
 | S5 Q2, ADR 0015 | The target time is counted in calendar hours. The IT Admin may change it. The stored target is the authority. |
 | S5 BR19, data.md | An assigned ticket keeps an assignee, a priority, and a target together (CHECK `tickets_assignment_complete`). |
@@ -159,7 +159,7 @@ Staf S1, Staf S2, and Staf S3 hold the IT Staff key. Staf S3 has no ticket.
 | AC1 | BR1, BR2 | Given an IT Admin, when the IT Admin opens "Dasbor IT" from the menu, then the page `/ticket/dashboard` shows the cards Lewat Target, Beban Kerja Staf, and Rata-rata Respons Pertama in this order | `/ticket/dashboard` | route test + QA black box |
 | AC2 | BR1 | Given the Requester P1 and the IT Staff S1, when each opens `/ticket/dashboard` or calls its API, then the route guard redirects to `/`, which opens the home page of the keys of the person (for example the IT Staff queue), the API answers 403, and the menu has no "Dasbor IT" (DB-04). History: the screen showed "Akses Ditolak" before 2026-12-18, E2E report E1 (rbac `ui.md` → States) | `/ticket/dashboard` | route test + QA black box |
 | AC3 | BR1 | Given an `is_system` account without a Ticketing key, when it opens the page, then it reads the three cards | `/ticket/dashboard` | route test |
-| AC4 | BR1 | Given an IT Admin, when the IT Admin logs in, then the home page is still `/ticket/assignment` | `/` | route test |
+| AC4 | BR1 | Given an IT Admin, when the IT Admin logs in, then the home page is still `/ticket/assignment`. Superseded on 2026-12-21 by [dashboard AC2](../../dashboard/README.md#acceptance-criteria): the home page is Dasbor IT | `/` | route test |
 | AC5 | BR3 | Given the fixtures, when the IT Admin reads the card Lewat Target, then the count is 2: TKT-101 and TKT-102 | `/ticket/dashboard` | service test + QA black box (DB-03) |
 | AC6 | BR3 | Given the fixtures, when the card is read, then TKT-103 (`waiting_requester`), TKT-104 (`resolved`), TKT-108 (`closed`), TKT-105 (target equal to now), and TKT-106 (target one minute later) are not in it | `/ticket/dashboard` | service test |
 | AC7 | BR4 | Given seven late tickets TKT-201 to TKT-207 with the targets 11, 12, 13, 13, 14, 15, and 16 Jan 2027 at 10:00 (TKT-203 and TKT-204 share 13 Jan), when the card is read, then the count is 7 and the rows are TKT-201, TKT-202, TKT-203, TKT-204, TKT-205 in this order | `/ticket/dashboard` | service test |
@@ -281,7 +281,7 @@ Round 2 (user, AskUserQuestion):
 - Q5 (period of the average) → A: the last 30 days, by the time of the first response. (user) Applied to BR8, AC15.
 - Q6 (start of the first-response time) → A: the first assignment (SA draft KPI-04). A later reassign does not restart it. (user) Applied to BR8, AC14.
 - Q7 (a person who lost the IT Staff key but holds open tickets) → A: shows with the mark "Bukan Staf IT lagi" while an open ticket exists. (user) Applied to BR6, AC10, AC11.
-- Q8 (home page of the IT Admin) → A: stays the queue (S5 D1). "Dasbor IT" opens from a new menu entry. (user) Applied to BR1, AC4.
+- Q8 (home page of the IT Admin) → A: stays the queue (S5 D1). "Dasbor IT" opens from a new menu entry. (user) Applied to BR1, AC4. Superseded on 2026-12-21 by the user decision of plan `single-it-dashboard`: Dasbor IT is the home page of a person with `dashboard:read`.
 
 Round 3 (user, AskUserQuestion, asked by the design session; Q9 changes BR8, so the Ready stop is asked again):
 

@@ -10,14 +10,17 @@ This change adds no screen. It changes what gates a screen: the menu, the home p
 
 ## Screen flow
 
+> Since 2026-12-21 the home rule lives in [dashboard `ui.md`](../dashboard/ui.md#screen-flow) (plan `single-it-dashboard`). Dashboard access takes priority over the ticket read keys. The greeting page was removed.
+
 ```mermaid
 flowchart LR
   login["ERP login, then /"] -->|"no Ticketing key, not is_system"| deny["Akses Ditolak page"]
   login -->|"has a key"| home{{"Home page by keys"}}
-  home -->|"ticket:read-all"| assign["Penugasan tiket"]
+  home -->|"dashboard:read or is_system"| dash["Dasbor IT"]
+  home -->|"else ticket:read-all"| assign["Penugasan tiket"]
   home -->|"else ticket:read-assigned"| queue["Antrean saya"]
   home -->|"else ticket:read-own"| mine["Tiket saya"]
-  home -->|"else"| dash["Dashboard (greeting)"]
+  home -->|"else"| first["First visible menu entry, else Profil"]
   deny -->|"Keluar"| out["End session"]
 ```
 
@@ -27,19 +30,20 @@ Entry point for every person: `/` after the ERP login. The first matching line o
 
 | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|
-| `/` (home resolver) | Send the person to the home page of its keys (BR12) | session | none | implemented on `feature/ticket-fe`: `apps/web/src/app/(application)/index.tsx` redirects by `homeFor` to `/ticket/assignment`, `/ticket/worklist`, or `/ticket`, and shows the Dashboard page otherwise (`docs/modules/navigation.md` → Home page) |
+| `/` (home resolver) | Send the person to the home page of its keys (BR12) | session | none | implemented: `apps/web/src/app/(application)/index.tsx` redirects by `homeFor` to `/ticket/dashboard`, `/ticket/assignment`, `/ticket/worklist`, `/ticket`, the first visible menu entry, or `/me`; it shows no page of its own (`docs/modules/navigation.md` → Home page) |
 | Akses Ditolak page (shell, no own route) | Tell a person without a Ticketing key to ask the ERP admin | session | Keluar | implemented. The gate is wired in the `(application)` shell (`apps/web/src/app/(application)/route.tsx`); AC17 |
 | Sidebar and top bar | Show only the destinations whose key the person holds | session | none | implemented |
 
-### Home page by keys (BR12, assumption A2)
+### Home page by keys (BR12, assumption A2; changed by dashboard BR2–BR4 on 2026-12-21)
 
 | Order | Key held | Home page | FRM-IT-03 §XVI |
 |---|---|---|---|
-| 1 | `ticket:read-all` | Penugasan tiket | Admin IT |
-| 2 | `ticket:read-assigned` | Antrean saya | Staf IT |
-| 3 | `ticket:read-own` | Tiket saya | Pemohon |
-| 4 | any other Ticketing key, or `is_system` | Dashboard (greeting) | foundation home |
-| 5 | none | Akses Ditolak page | LG-04 |
+| 1 | `dashboard:read` (effective: `is_system` passes) | Dasbor IT | Admin IT |
+| 2 | `ticket:read-all` | Penugasan tiket | Admin IT without `dashboard:read` |
+| 3 | `ticket:read-assigned` | Antrean saya | Staf IT |
+| 4 | `ticket:read-own` | Tiket saya | Pemohon |
+| 5 | any other Ticketing key | First visible menu entry, else Profil | – |
+| 6 | none | Akses Ditolak page | LG-04 |
 
 ### Menu (sidebar)
 
@@ -47,12 +51,11 @@ Each entry shows when the person holds the key. An entry with two keys shows whe
 
 | Entry | Route | Key |
 |---|---|---|
-| Dashboard | `/` | no key: shows only when row 4 of "Home page by keys" matches (README BR12). Implemented (D4): the `home` gate of the entry, from `homeFor` |
+| Dasbor IT | `/ticket/dashboard` | `dashboard:read` |
 | Tiket saya | `/ticket` | `ticket:read-own` |
 | Antrean saya | `/ticket/worklist` | `ticket:read-assigned` |
 | Penugasan tiket | `/ticket/assignment` | `ticket:read-all` |
 | Kalender IT | `/it-calendar` | `calendar:read` |
-| Dasbor IT | `/ticket/dashboard` | `dashboard:read` |
 | Pengaturan → Departemen | `/department` | `department:read` |
 | Pengaturan → Kategori | `/category` | `category:manage` |
 | Pengaturan → Hari libur | `/holiday` | `holiday:read` |

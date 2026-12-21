@@ -31,7 +31,6 @@ vi.mock("@/features/auth/use.permissions", () => ({ usePermissions: () => ({
 
 beforeEach(() => {
     vi.clearAllMocks();
-    // The entry Dashboard shows only for the greeting home page (D4): a person with one foundation key.
     getDefaultStore().set(currentUserAtom, makeSession({ permissions: [PERMISSIONS.ticketing.activityLogRead] }));
     state.permissions = null;
     state.location = { pathname: "/", search: {} };
@@ -146,8 +145,8 @@ describe("shared sidebar search", () => {
         render(<SearchShell />);
         fireEvent.click(screen.getByRole("button", { name: "Navigasi ponsel" }));
         fireEvent.click(screen.getByRole("button", { name: "Pencarian ponsel" }));
-        fireEvent.click(screen.getByRole("option", { name: "Dashboard Umum" }));
-        expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/" });
+        fireEvent.click(screen.getByRole("option", { name: "Dasbor IT Umum" }));
+        expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/ticket/dashboard" });
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     });
 });
@@ -159,7 +158,7 @@ describe("menu search dialog", () => {
         const dialog = screen.getByRole("dialog", { name: "Cari menu" });
         expect(screen.getByRole("listbox", { name: "Hasil pencarian menu" })).toBeTruthy();
         expect(within(dialog).getByRole("button", { name: "Tutup" })).toBeTruthy();
-        expect(screen.getByRole("option", { name: "Dashboard Umum" })).toBeTruthy();
+        expect(screen.queryByRole("option", { name: "Dashboard Umum" })).toBeNull();
         expect(screen.queryByRole("option", { name: /Integrasi API/ })).toBeNull();
         expect(screen.getByRole("option", { name: "Log Aktivitas Administrasi" })).toBeTruthy();
         expect(screen.getByRole("option", { name: "Departemen Pengaturan" })).toBeTruthy();
@@ -173,7 +172,7 @@ describe("menu search dialog", () => {
         expect(screen.getByRole("option", { name: "Kategori Pengaturan" })).toBeTruthy();
         expect(screen.getByRole("option", { name: "Profil Akun Saya" })).toBeTruthy();
         expect(screen.queryByRole("option", { name: /Data master/ })).toBeNull();
-        expect(screen.getAllByRole("option")).toHaveLength(12);
+        expect(screen.getAllByRole("option")).toHaveLength(11);
         expect(within(dialog).queryAllByRole("link")).toHaveLength(0);
     });
 
@@ -188,10 +187,11 @@ describe("menu search dialog", () => {
     });
 
     it("navigates once on click and closes even when the destination is current", async () => {
+        state.location = { pathname: "/ticket/dashboard", search: {} };
         render(<SearchFixture />);
         await openSearch();
-        fireEvent.click(screen.getByRole("option", { name: "Dashboard Umum" }));
-        expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/" });
+        fireEvent.click(screen.getByRole("option", { name: "Dasbor IT Umum" }));
+        expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/ticket/dashboard" });
         expect(screen.queryByRole("dialog")).toBeNull();
     });
 
@@ -214,7 +214,7 @@ describe("menu search dialog", () => {
         try {
             const { input } = await openSearch();
             const dialog = screen.getByRole("dialog", { name: "Cari menu" });
-            const option = screen.getByRole("option", { name: "Dashboard Umum" });
+            const option = screen.getByRole("option", { name: "Dasbor IT Umum" });
             const select = () => action === "click"
                 ? fireEvent.click(option)
                 : fireEvent.keyDown(input, { key: "Enter", keyCode: 13 });
@@ -222,7 +222,7 @@ describe("menu search dialog", () => {
             expect(dialog.getAttribute("data-state")).toBe("closed");
             expect(dialog.isConnected).toBe(true);
             select();
-            expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/" });
+            expect(mocks.navigate).toHaveBeenCalledExactlyOnceWith({ to: "/ticket/dashboard" });
             expect(onNavigate).toHaveBeenCalledOnce();
         } finally {
             view.unmount();
@@ -253,7 +253,7 @@ describe("menu search dialog", () => {
         fireEvent.click(screen.getByRole("button", { name: "Tutup" }));
         const reopened = await openSearch();
         expect((reopened.input as HTMLInputElement).value).toBe("");
-        expect(screen.getByRole("option", { name: "Dashboard Umum" })).toBeTruthy();
+        expect(screen.getByRole("option", { name: "Dasbor IT Umum" })).toBeTruthy();
     });
 
     it("restores trigger focus after Escape", async () => {
