@@ -37,6 +37,12 @@ describe("Ticketing home", () => {
         expect(navigate).toHaveBeenCalledExactlyOnceWith({ to: "/ticket/dashboard", replace: true });
     });
 
+    it("renders no greeting page at / for a system account (AC1)", () => {
+        renderHome(makeSession({ is_system: true }));
+        expect(screen.queryByRole("heading", { name: "Dashboard" })).toBeNull();
+        expect(screen.queryByText(/Selamat datang/)).toBeNull();
+    });
+
     it("sends ticket:read-all without the dashboard key to Penugasan tiket with its defaults (AC5)", () => {
         renderHome(makeSession({ permissions: [K.ticketReadOwn, K.ticketReadAssigned, K.ticketReadAll] }));
         expect(navigate).toHaveBeenCalledExactlyOnceWith({
