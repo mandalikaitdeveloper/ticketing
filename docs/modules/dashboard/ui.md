@@ -1,6 +1,6 @@
 # Home page and dashboard navigation — UI
 
-Status: planned. [Requirements](README.md) approved on 2026-12-20. The [existing dashboard](../ticket/dashboard/ui.md#elements) keeps its overview layout.
+Status: implemented (plan [`single-it-dashboard`](../../plans/2026-12-21-single-it-dashboard.md)). [Requirements](README.md) approved on 2026-12-20. The [existing dashboard](../ticket/dashboard/ui.md#elements) keeps its overview layout.
 
 ## Screen flow
 
@@ -26,8 +26,8 @@ flowchart TD
 
 | Surface | Purpose | Access | Status |
 |---|---|---|---|
-| `/` | Choose the destination without showing a greeting | Session | planned |
-| Sidebar and Cari menu | Find a permitted destination once | Session with Ticketing access | planned |
+| `/` | Choose the destination without showing a greeting | Session | implemented |
+| Sidebar and Cari menu | Find a permitted destination once | Session with Ticketing access | implemented |
 | `/ticket/dashboard` | Inspect ticket counts, delays and workload | `ticketing:dashboard:read` | implemented |
 
 ## Elements

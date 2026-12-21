@@ -1,6 +1,6 @@
 # Home page and dashboard navigation
 
-Status: ready. Frontend only. The [IT dashboard](../ticket/dashboard/README.md) already exists.
+Status: implemented (plan [`single-it-dashboard`](../../plans/2026-12-21-single-it-dashboard.md)). Frontend only. The [IT dashboard](../ticket/dashboard/README.md) already exists.
 
 ## Problem and impact
 
@@ -44,10 +44,10 @@ All keys below omit the `ticketing:` prefix. Apply the first matching destinatio
 
 | ID | Rule | Source | Status |
 |---|---|---|---|
-| BR1 | Remove the greeting and its Dashboard entry from the sidebar and menu search. Keep `/` as the home address. | User Q1 | planned |
-| BR2 | With effective `dashboard:read`, open Dasbor IT first. Show it once at the top of the sidebar and once in menu search. | User Q1, [RBAC BR8](../rbac/README.md#business-rules) | planned |
-| BR3 | Otherwise, keep the ticket order of `ticket:read-all`, `ticket:read-assigned`, then `ticket:read-own`. | [RBAC BR12](../rbac/ui.md#screens) | planned |
-| BR4 | With another Ticketing key, open the first visible sidebar destination. If none exists, open Profil. | Q2, confirmed A1 | planned |
+| BR1 | Remove the greeting and its Dashboard entry from the sidebar and menu search. Keep `/` as the home address. | User Q1 | implemented |
+| BR2 | With effective `dashboard:read`, open Dasbor IT first. Show it once at the top of the sidebar and once in menu search. | User Q1, [RBAC BR8](../rbac/README.md#business-rules) | implemented |
+| BR3 | Otherwise, keep the ticket order of `ticket:read-all`, `ticket:read-assigned`, then `ticket:read-own`. | [RBAC BR12](../rbac/ui.md#screens) | implemented |
+| BR4 | With another Ticketing key, open the first visible sidebar destination. If none exists, open Profil. | Q2, confirmed A1 | implemented |
 | BR5 | A regular account without a Ticketing key sees Akses Ditolak. Wait for session data before choosing any destination. | [RBAC AC17](../rbac/README.md#acceptance-criteria) | implemented |
 | BR6 | Without effective dashboard access, hide Dasbor IT and preserve the direct URL guard and API denial. | [Dashboard BR1](../ticket/dashboard/README.md#business-rules) | implemented |
 

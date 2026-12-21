@@ -11,16 +11,15 @@ A person finds every destination in the sidebar, the user menu, or the menu sear
 
 ## Destinations
 
-The sidebar config is `SIDEBAR_GROUPS` in `apps/web/src/components/layout/sidebar.config.ts`. The order below is the order on screen. An entry shows when the person holds the key (`hasAny`). An entry without a key always shows, except Dashboard (D4, below).
+The sidebar config is `SIDEBAR_GROUPS` in `apps/web/src/components/layout/sidebar.config.ts`. The order below is the order on screen. An entry shows when the person holds the key (`hasAny`). An entry without a key always shows. The greeting entry "Dashboard" at `/` was removed (dashboard BR1, plan `2026-12-21-single-it-dashboard`); Dasbor IT is the single dashboard entry.
 
 | Group (label) | Entry | Route | Permission key | Counter |
 |---|---|---|---|---|
-| (no label) | Dashboard | `/` | none; shows only for the greeting home page (D4) | – |
+| (no label) | Dasbor IT | `/ticket/dashboard` | `ticketing:dashboard:read` | – |
 | (no label) | Tiket Saya | `/ticket` | `ticketing:ticket:read-own` | `my_tickets` |
 | (no label) | Antrean Saya | `/ticket/worklist` | `ticketing:ticket:read-assigned` | `worklist` |
 | (no label) | Penugasan Tiket | `/ticket/assignment` | `ticketing:ticket:read-all` | `assignment_queue` |
 | (no label) | Kalender IT | `/it-calendar` | `ticketing:calendar:read` | – |
-| (no label) | Dasbor IT | `/ticket/dashboard` | `ticketing:dashboard:read` | – |
 | Administrasi | Integrasi API | `/integration-client` | `ticketing:integration:read` | – |
 | Administrasi | Log Aktivitas | `/activity-log` | `ticketing:activity-log:read` | – |
 | Pengaturan | Departemen | `/department` | `ticketing:department:read` | – |
@@ -69,19 +68,21 @@ Rules (code: `sidebar-nav.tsx`, `features/ticket/summary/use.summary.ts`, `summa
 
 ## Home page
 
-The route `/` decides where a person lands. It reads the keys of the session (`permissions` of `GET /api/app/me`), not the effective keys. It waits for `/me` and never redirects before the keys are known. Code: `homeFor` in `apps/web/src/features/auth/home-page.ts`, `apps/web/src/app/(application)/index.tsx`.
+The route `/` decides where a person lands (`docs/modules/dashboard/README.md` → BR2–BR5). It waits for `GET /api/app/me` and never redirects before the keys are known. It shows no page of its own. Code: `homeFor` in `apps/web/src/features/auth/home-page.ts`, `homeForSession` in `apps/web/src/components/layout/use.navigation.ts`, and `apps/web/src/app/(application)/index.tsx`.
 
 The first matching row decides:
 
 | Row | Condition | Result |
 |---|---|---|
-| 1 | holds `ticket:read-all` | redirect to `/ticket/assignment` |
-| 2 | holds `ticket:read-assigned` | redirect to `/ticket/worklist` |
-| 3 | holds `ticket:read-own` | redirect to `/ticket` |
-| 4 | the account is `is_system`, or holds any key with the prefix `ticketing:` | the Dashboard page at `/` |
-| 5 | none of the above | Akses Ditolak page |
+| 1 | effective keys hold `dashboard:read` (the session key, or `is_system`) | redirect to `/ticket/dashboard` (Dasbor IT) |
+| 2 | session keys hold `ticket:read-all` | redirect to `/ticket/assignment` |
+| 3 | session keys hold `ticket:read-assigned` | redirect to `/ticket/worklist` |
+| 4 | session keys hold `ticket:read-own` | redirect to `/ticket` |
+| 5 | another key with the prefix `ticketing:`, and a visible sidebar destination exists | redirect to the first visible sidebar destination (`firstSidebarDestination`) |
+| 6 | another `ticketing:` key, and no visible sidebar destination | redirect to `/me` (Profil) |
+| 7 | none of the above | Akses Ditolak page |
 
-An `is_system` account without a ticket key lands on the Dashboard, because the bypass of BR8 would otherwise add `ticket:read-all` and pick row 1. The Dashboard page is a title block ("Dashboard", "Selamat datang di Ticketing · per <date>").
+Rows 2–4 read the session keys, not the effective keys: the `is_system` bypass of BR8 adds ticket keys that must not pick a ticket page. Row 1 reads the effective keys, so an `is_system` account lands on Dasbor IT. This replaces the greeting page and decision D4 (2026-12-18).
 
 ## User flow of menu search
 
@@ -90,7 +91,7 @@ An `is_system` account without a ticket key lands on the Dashboard, because the 
 3. Select a result, or use arrow keys and Enter.
 4. Press Escape or select **Tutup** to close the dialog.
 
-The empty query shows every available destination in its existing order. Each result shows its title and parent context. The group of the result is its sidebar label, or "Umum" for the group without a label. The user menu destinations follow the sidebar groups under **Akun Saya**. The search trigger sits below the sidebar logo, before Dashboard.
+The empty query shows every available destination in its existing order. Each result shows its title and parent context. The group of the result is its sidebar label, or "Umum" for the group without a label. The user menu destinations follow the sidebar groups under **Akun Saya**. The search trigger sits below the sidebar logo, before the first entry.
 
 Opening focuses the search input and clears the previous query. Closing restores focus to the control that opened the dialog. An unmatched query shows **Menu tidak ditemukan**. Enter then does nothing. The opening shortcut ignores text editing, composition, repeated key events, and another open modal. Code: `menu-search.tsx`, `menu-search-trigger.tsx`, `navigation-search.ts`.
 
@@ -98,7 +99,7 @@ Opening focuses the search input and clears the previous query. Closing restores
 
 `useNavigation` (`use.navigation.ts`) applies the permission rules to the sidebar and the user menu. It uses one snapshot of the effective keys (`usePermissions().hasAny`). The catalog of the menu search includes only the permitted entries.
 
-The entry "Dashboard" has a home gate (D4, rbac BR12, AC24). It shows only when `homeFor(permissions, is_system)` returns the kind `dashboard`: row 4 of the home page rule. `useNavigation` passes that kind to `filterSidebarGroups`, so the menu search follows the same rule. The call reads the keys of the session, not the effective keys. The three presets and their combinations do not see the entry. A person with only a foundation `ticketing:` key sees it. An `is_system` account without a ticket key sees it.
+The home gate of the removed "Dashboard" entry (D4) is gone. Every entry, Dasbor IT included, follows only its key. The menu search lists Dasbor IT once.
 
 An `is_system` account passes every key except an actor key (BR8, `docs/modules/rbac/README.md`). In the sidebar it sees every entry of the table except "Tiket Saya" and "Antrean Saya", which need actor keys. The user menu does not depend on a key: "Profil" and "Keluar" always show. "Buka ERP" shows when `erp_web_url` is a valid http or https URL.
 
