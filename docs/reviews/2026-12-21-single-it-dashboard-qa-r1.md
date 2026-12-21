@@ -29,3 +29,13 @@ Reviewed commit: 680bcac7. Exit 0. Verdict: REVISE. Round 2 F1 is fixed.
 Disposition: **accepted**. FE adds the test "renders no greeting page at / for a system account (AC1)" in baa3197f.
 RED: with the `index.tsx` of 3888d521 the test fails (5 failed, 6 passed in the file). GREEN: 11 passed. Web typecheck 0.
 BB1 cites the test. The report head commit is now baa3197f.
+
+# QA final review r4
+
+Reviewed commit: 504a24f5. Exit 0. Verdict: REVISE. Round 3 F1 is fixed; the test-only delta has no finding.
+
+## F1 (medium) — BB1 claimed the sidebar and menu search for a system account without a matching test
+
+Disposition: **accepted**. FE adds "shows no greeting entry in the sidebar or the menu search for an is_system account (AC1)"
+in 83f88417. RED: with `sidebar.config.ts`, `use.navigation.ts`, and `home-page.ts` of 3888d521 the test fails. GREEN: 14 passed.
+Web typecheck 0. BB1 now names exactly what the two tests assert.

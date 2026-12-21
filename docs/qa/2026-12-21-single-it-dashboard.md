@@ -2,7 +2,7 @@
 
 Date: 2026-12-22 · Branch: `bugfix/single-it-dashboard` · Plan: [2026-12-21-single-it-dashboard](../plans/2026-12-21-single-it-dashboard.md)
 Modules: [dashboard](../modules/dashboard/README.md)
-Head commit: `baa3197f` (the last code commit QA tested; later commits change only this report, review records, and ledger rows) · Team mode: team · QA holder: Mikael Aditya N
+Head commit: `83f88417` (the last code commit QA tested; later commits change only this report, review records, and ledger rows) · Team mode: team · QA holder: Mikael Aditya N
 Result: FAIL · Sign-off: pending
 
 ## Environment
@@ -18,7 +18,7 @@ Cases from AC1–AC13 of the module README. "Vitest" means the case ran as a rou
 
 | ID | AC | Type | Steps | Expected | Actual | Result | Evidence |
 |---|---|---|---|---|---|---|---|
-| BB1 | AC1 | main | System account; open the sidebar and Cari menu | No greeting entry, no link to `/` | No greeting entry for any key set | PASS | `dashboard/home-redirect.test.ts` → "renders no greeting page at / for a system account (AC1)" (added in baa3197f; fails on the old `index.tsx`); `sidebar.permissions.test.ts` → "has no greeting entry: no link to / and no title Dashboard, whatever keys the person holds"; `use.navigation.test.tsx` → "shows no greeting entry for %s (AC1)"; `navigation-search.test.ts` → "finds one Dasbor IT and no greeting entry" |
+| BB1 | AC1 | main | System account (`is_system`, no key); open `/`, the sidebar, and Cari menu | No greeting page at `/`; no greeting entry and no link to `/` in the sidebar or the menu search; one Dasbor IT | No greeting text or heading at `/`; no `/` link and no "Dashboard" title in the sidebar; no `/` result and one Dasbor IT in the menu search | PASS | `layout/use.navigation.test.tsx` → "shows no greeting entry in the sidebar or the menu search for an is_system account (AC1)" (added in 83f88417; fails on the code of 3888d521); `dashboard/home-redirect.test.ts` → "renders no greeting page at / for a system account (AC1)" |
 | BB2 | AC2 | main | Admin IT preset opens `/` | Dasbor IT opens; Penugasan Tiket stays in the menu | Navigate to `/ticket/dashboard` | PASS (Vitest); browser not run | `home-redirect.test.ts` → "sends the Admin IT preset to Dasbor IT, before Penugasan tiket (AC2)" |
 | BB3 | AC3 | main | Only `dashboard:read`; open `/` and Cari menu | Dasbor IT is the first link and opens; search lists it once | First entry, one search result | PASS | `sidebar.permissions.test.ts` → "shows Dasbor IT for dashboard:read only, first and before Penugasan Tiket (dashboard BR2, AC2, AC3)"; `home-page.test.ts` → "sends a person with only dashboard:read to Dasbor IT (BR2, AC3)" |
 | BB4 | AC4 | boundary | `is_system` with no key opens `/` | Dasbor IT opens; one dashboard entry | Navigate to `/ticket/dashboard` | PASS | `home-redirect.test.ts` → "sends an is_system account without a key to Dasbor IT (AC4)"; `home-page.test.ts` → "never sends an is_system account to a ticket page, whatever ticket keys it holds (BR2, BR6, AC12)" |
