@@ -76,7 +76,7 @@ Notes:
 
 ## Execution Context
 
-- Execution mode: `PENDING`
+- Execution mode: `1` (Full execution; start bundle approved by the user 2026-12-21)
 - Transport: `cli` (`ORCA_TERMINAL_HANDLE` unset; claude 2.1.345, codex 0.179.0)
 - Orchestrator: this session, `claude:claude-opus-5-5`
 - Doc author: this session, `claude:claude-opus-5-5` (SA and ARC)
