@@ -82,3 +82,7 @@ Notes:
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| self-review SA | – | claude:claude-opus-5-5 | 0bf8cf79 → 5eba3962 | discovery checklist (Ready 2026-12-22, user) | 0 | BR16 to BR19, AC28 to AC34, no ASSUMPTION |
+| self-review ARC | – | claude:claude-opus-5-5 | 5eba3962 | feature-plan checklist | 0 | owner, skill, rules, Verification per task; one owner per path |
+| DESIGN+PLAN r1 | – | codex:gpt-6-luna (medium) | 5eba3962 | codex exec -s read-only -c approval_policy=never | 0 | REVISE: F1 in part, F2–F8 accepted; docs/reviews/2026-12-22-it-dashboard-layout-design-plan-r1.md |
+| DESIGN+PLAN r2 | – | codex:gpt-6-luna (medium) | 410136fc | codex exec -s read-only -c approval_policy=never | 0 | REVISE: AC31 labels and QA scope accepted, fixed in d8fd5d55; cap reached, no high or medium open; docs/reviews/2026-12-22-it-dashboard-layout-design-plan-r2.md |
