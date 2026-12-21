@@ -114,7 +114,7 @@ function ChartTooltipContent({
                     return (
                         <div key={key} className="flex w-full items-center gap-2">
                             <div
-                                className="h-2.5 w-2.5 shrink-0 rounded-[2px]"
+                                className="h-2.5 w-2.5 shrink-0 rounded-sm"
                                 style={{ backgroundColor: item.color }}
                                 aria-hidden="true"
                             />
@@ -154,7 +154,7 @@ function ChartLegendContent({
                     return (
                         <div key={key} className="flex items-center gap-1.5">
                             <div
-                                className="h-2 w-2 shrink-0 rounded-[2px]"
+                                className="h-2 w-2 shrink-0 rounded-sm"
                                 style={{ backgroundColor: item.color }}
                                 aria-hidden="true"
                             />
