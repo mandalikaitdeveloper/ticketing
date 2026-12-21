@@ -54,7 +54,7 @@ Layout (BR16, user Q13, 2026-12-22; replaces D2). The page has three bands. Thin
 
 On a phone every block stacks in this order: the four tiles, the late list, the workload chart, the four charts.
 
-Charts (BR17, BR18, user Q15 to Q17). Every chart is a horizontal bar chart of the shadcn/ui `Chart` component (`components/ui/chart.tsx`, Recharts). The value axis runs from 0 to the largest value of the chart. Each bar shows its value as text at its end, on one line. A label shows in full; it wraps to a second line before it truncates. A tooltip repeats the label and the value. The chart sets `accessibilityLayer`. Colors come only from `styles.css` tokens: bars in `--primary`; "Lewat target" in `--destructive`. The number as text stays the value; the bar helps the eye (DS-C rule: color is never the only carrier).
+Charts (BR17, BR18, user Q15 to Q17). Every chart is a horizontal bar chart of the shadcn/ui `Chart` component (`components/ui/chart.tsx`, Recharts). The value axis runs from 0 to the largest value of the chart. Each bar shows its value as text at its end, on one line. A label wraps to a second line; a longer label truncates there, and the tooltip of its bar shows the full label. A tooltip repeats the label and the value. The chart sets `accessibilityLayer`. Colors come only from `styles.css` tokens: bars in `--primary`; "Lewat target" in `--destructive`. The number as text stays the value; the bar helps the eye (DS-C rule: color is never the only carrier).
 
 ```wireframe
 Sidebar @sidebar | Dasbor IT @primary | Muat Ulang
