@@ -14,3 +14,7 @@ Disposition: **accepted**. BB5 now claims only what the test asserts: only `__ro
 
 Reviewed commit: d98c16f8. Exit 0. Verdict: APPROVED. F1 is fixed; no new medium or high finding. The reviewer
 notes Q1 (low) as a fair limit of the evidence.
+
+## Round 3 (after the browser run)
+
+Reviewed commit: 201c3bb4. Exit 0. Verdict: APPROVED. The browser evidence matches BB5; Result PASS follows the rules.
