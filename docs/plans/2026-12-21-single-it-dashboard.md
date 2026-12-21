@@ -91,3 +91,8 @@ Notes:
 | self-review ARC | – | claude:claude-opus-5-5 | 70d6ee84 → plan commit | feature-plan checklist | – | Every task has Owner, skill, rules, Verification; AC1–AC13 map to T6, T7, T12; BR1–BR6 map to T13; no contract; one track owns every app path |
 | DESIGN+PLAN r1 | – | codex:gpt-6-luna (medium) | 92a572a2 | codex exec -s read-only -c approval_policy=never | 0 | Two BLOCKED attempts (approval rejects; prompt too wide), then REVISE: F3, F4, F6 accepted; F1, F2, F5 rejected with evidence; fixed in b49fceac |
 | DESIGN+PLAN r2 | – | codex:gpt-6-luna (medium) | b49fceac | codex exec -s read-only -c approval_policy=never | 0 | APPROVED |
+| FE | T6 | claude:claude-opus-5-5 | 6d5023b5 → 2151982a | `bun run --cwd apps/web test:logic src/test/auth/home-page.test.ts` | 1 → 0 | RED 5 fail → GREEN 10 pass; no lesson |
+| FE | T7 | claude:claude-opus-5-5 | 2151982a → 73d2d483 | test:logic layout, dashboard, auth; test:ui; web gate; build | 0 each | RED 4 fail with the old index → GREEN; 205 logic, 777 ui; ticket-route.test.ts title added to T7 Files; no lesson |
+| security | T6, T7 | claude:claude-opus-5-5 | 73d2d483 → 1af24dff | frontend-security-review; check:security | 0 | docs/reviews/2026-12-21-single-it-dashboard-fe-security.md: no findings, PASS (25 files) |
+| self-review FE | – | claude:claude-opus-5-5 | 1af24dff | frontend-security-review checklist | – | Guard keys of every sidebar destination match its `perm`, so no redirect loop; no `"*"` logic, effectiveKeys only |
+| hand-off FE | – | claude:claude-opus-5-5 | 1af24dff | – | – | FE → ARC (Mikael, same holder): records T10 |

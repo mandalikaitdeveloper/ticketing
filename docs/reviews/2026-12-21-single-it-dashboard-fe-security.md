@@ -4,7 +4,7 @@ Skill: frontend-security-review
 Scope: apps/web/src/features/auth/home-page.ts, apps/web/src/app/(application)/index.tsx, apps/web/src/components/layout/sidebar.config.ts, apps/web/src/components/layout/use.navigation.ts, and their tests (commits 2151982a, 73d2d483)
 Findings: none
 Remediation: not needed
-Re-review: pending the scan below
+Re-review: `bun run check:security -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD` → `security-quality: PASS (25 changed files, 1 security scope(s))` at 2026-12-21; affected tests: test:logic 205 pass (layout, dashboard, auth), test:ui 777 pass, web gate 0, build 0
 Status: PASS
 
 ## Entry points reviewed
