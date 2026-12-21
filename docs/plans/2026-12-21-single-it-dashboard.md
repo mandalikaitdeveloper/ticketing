@@ -104,3 +104,5 @@ Notes:
 | QA final r1 | – | codex:gpt-6-luna (medium) | 7481d4ce | codex exec -s read-only -c approval_policy=never | 0 | REVISE: F1 (head commit) rejected, wording fixed in 6de4950e |
 | QA final r2 | – | codex:gpt-6-luna (medium) | 6de4950e | codex exec -s read-only -c approval_policy=never | 0 | REVISE: F1 (medium, Result format and test titles) accepted and fixed; Result FAIL (Q1 open) |
 | final verify | – | claude:claude-opus-5-5 | 6de4950e | check:bun; protected-branch; commit-msg; web gate; test:ui; build; parity --strict; check:security | 0 each | gate 861 logic, 777 ui; security-quality: PASS (33 changed files, 1 security scope(s)) |
+| QA final r3 | – | codex:gpt-6-luna (medium) | 680bcac7 | codex exec -s read-only -c approval_policy=never | 0 | REVISE: F1 (medium, AC1 shell proof) accepted |
+| FE fix | – | claude:claude-opus-5-5 | 680bcac7 → baa3197f | `bun run --cwd apps/web test:logic src/test/dashboard/home-redirect.test.ts`; web typecheck | 1 → 0; 0 | RED on the old index.tsx (5 fail) → GREEN 11 pass; test-only delta, reviewed in QA final r4 (CODE cap 2 already used); no lesson |

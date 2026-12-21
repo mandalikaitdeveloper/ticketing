@@ -19,3 +19,13 @@ Reviewed commit: 6de4950e. Exit 0. Verdict: REVISE. The reviewer accepts the F1 
 Disposition: **accepted**. Fixes in the report:
 - The Result line is now `Result: FAIL · Sign-off: pending`. PENDING is for solo mode only (`docs/qa/README.md` → Findings and result). The reason (open Q1) moved to Environment.
 - Every BB row cites the full test title. BB10 also cites `layout/application-shell.test.tsx` for the Akses Ditolak shell.
+
+# QA final review r3
+
+Reviewed commit: 680bcac7. Exit 0. Verdict: REVISE. Round 2 F1 is fixed.
+
+## F1 (medium) — BB1 did not prove that `/` shows no greeting
+
+Disposition: **accepted**. FE adds the test "renders no greeting page at / for a system account (AC1)" in baa3197f.
+RED: with the `index.tsx` of 3888d521 the test fails (5 failed, 6 passed in the file). GREEN: 11 passed. Web typecheck 0.
+BB1 cites the test. The report head commit is now baa3197f.
