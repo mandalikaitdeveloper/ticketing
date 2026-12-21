@@ -106,3 +106,7 @@ Notes:
 | QA final r2 | – | codex:gpt-6-luna (medium) | report fix | codex exec -s read-only -c approval_policy=never | 0 | APPROVED; docs/reviews/2026-12-22-it-dashboard-layout-qa-r2.md |
 | lessons close-out | – | claude:claude-opus-5-5 | – | lessons.ts check | 0 | L223 (web .env breaks tests), L224 (ChartStyle FSEC002). No lesson: missed gaps test (L055 exists; plan did not apply it), chart band width (design correction found by the planned visual check) |
 | final verify | – | claude:claude-opus-5-5 | 073c1d81 | check:bun; web gate; test:ui; build; partition test; check-parity --strict; check:security; bun audit | 0 each | logic 116 files / 855; ui 81 files / 758; build 0, client dashboard chunk 404.62 kB (115.62 kB gzip); partition 1 pass; parity 0/0; security PASS (33 files); audit 2 moderate (minimatch under apps/api, existed before) |
+| CI r1 | – | GitHub Actions | 35a9ecdb | SOP Gate run 50879278692 | 1 | frontend-gate verify-greps [6g] DS-S01: `rounded-[2px]` at workload-card.tsx:56-57; backend-migration Docker Hub rate limit (infrastructure) |
+| fix DS-S01 | fe | claude:sonnet | 01040b59 | verify-greps; test:ui src/test/ticket; tsc | 0 each | 0 hits; 33 files / 375 tests |
+| fix DS-S01 ui | fe | claude:claude-opus-5-5 | b1854510 | verify-greps --include-ui; test:ui src/test/ticket; tsc | 0 each | chart.tsx 2 hits fixed; 33 files / 375; lesson L225 |
+| CODE r3 (delta) | – | codex:gpt-6-luna (medium) | b1854510 | codex exec -s read-only -c approval_policy=never | 0 | APPROVED; docs/reviews/2026-12-22-it-dashboard-layout-code-r3.md |
