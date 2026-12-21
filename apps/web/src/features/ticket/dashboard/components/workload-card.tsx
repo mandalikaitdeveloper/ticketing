@@ -53,8 +53,8 @@ export function WorkloadChart({ query }: { query: WorkloadQuery }) {
                         ) : (
                             <>
                                 <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs" aria-label="Keterangan warna">
-                                    <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-[2px] bg-primary" />Dalam target</li>
-                                    <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-[2px] bg-destructive" />Lewat target</li>
+                                    <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-sm bg-primary" />Dalam target</li>
+                                    <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-sm bg-destructive" />Lewat target</li>
                                 </ul>
                                 <div className="grid grid-cols-[fit-content(60%)_minmax(0,1fr)] items-start gap-x-3">
                                     <ul>
