@@ -98,3 +98,7 @@ Notes:
 | T3 fix 2 | T3 | claude:sonnet (subagent) | 333a738a → ecded199 | gate; test:ui; check:security | 0 | badge under the label; phone 390 labels whole |
 | visual check | T3 | claude:claude-opus-5-5 | ecded199 | shot.py 1440×1700 and 390×3600 | 0 | desktop and phone pass; frontend-design overview checklist pass |
 | T5 | T5 | claude:claude-opus-5-5 (ARC) | ecded199 | records | 0 | BR16–BR19 implemented; ui.md status; PRD row qa, Next QA |
+| CODE r1 | – | codex:gpt-6-luna (medium) | 1b42cfa2 | codex exec -s read-only -c approval_policy=never | 0 | REVISE: F1 (medium) accepted in part: ui.md text fixed, tooltip shows the full label; docs/reviews/2026-12-22-it-dashboard-layout-code-r1.md |
+| CODE r2 | – | codex:gpt-6-luna (medium) | ui.md fix | codex exec -s read-only -c approval_policy=never | 0 | APPROVED; docs/reviews/2026-12-22-it-dashboard-layout-code-r2.md |
+| T6 | T6 | claude:claude-opus-5-5 (QA) | ecded199 | /tmp/itdash/qa.py, shot.py | 0 | BB1–BB11 PASS; no page error |
+| T7 | T7 | claude:claude-opus-5-5 (QA) | – | QA checklist docs/qa/README.md | 0 | docs/qa/2026-12-22-it-dashboard-layout.md Result PASS |
