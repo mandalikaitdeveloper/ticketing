@@ -66,7 +66,12 @@ describe("goToEndSession", () => {
     };
     const append = vi.fn();
     const listeners = new Map<string, (event: { effectiveDirective: string }) => void>();
-    vi.stubGlobal("window", { location: { assign, replace, origin: "https://ticketing.example" } });
+    const windowListeners = new Map<string, () => void>();
+    vi.stubGlobal("window", {
+      location: { assign, replace, origin: "https://ticketing.example" },
+      addEventListener: (type: string, listener: () => void) => void windowListeners.set(type, listener),
+      removeEventListener: (type: string) => void windowListeners.delete(type),
+    });
     vi.stubGlobal("document", {
       createElement: (tag: string) => (tag === "form" ? form : { type: "", name: "", value: "" }),
       body: { appendChild: append },
@@ -74,7 +79,8 @@ describe("goToEndSession", () => {
       removeEventListener: (type: string) => void listeners.delete(type),
     });
     const violate = (effectiveDirective: string) => listeners.get("securitypolicyviolation")?.({ effectiveDirective });
-    return { assign, replace, submit, inputs, form, append, listeners, violate };
+    const startLeaving = () => windowListeners.get("beforeunload")?.();
+    return { assign, replace, submit, inputs, form, append, listeners, violate, startLeaving };
   }
 
   // Ragel #4: a CSP that blocks the POST left the logout spinner forever while the ERP session stayed alive.
@@ -107,6 +113,17 @@ describe("goToEndSession", () => {
     vi.advanceTimersByTime(1);
 
     expect(replace.mock.calls).toEqual([[LOGOUT_INCOMPLETE]]);
+  });
+
+  it("does not cut off a slow ERP answer once the navigation has started", () => {
+    vi.useFakeTimers();
+    const { replace, startLeaving } = stubBrowser();
+
+    goToEndSession(`${END_SESSION}?id_token_hint=abc`);
+    startLeaving();
+    vi.advanceTimersByTime(60_000);
+
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it("posts a hidden form to the end-session URL without a query string (F1)", () => {
