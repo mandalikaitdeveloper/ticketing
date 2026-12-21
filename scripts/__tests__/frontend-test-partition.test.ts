@@ -31,5 +31,5 @@ test("frontend CI suites cover every test exactly once, including JSX hooks", ()
     expect(architecture.length).toBeGreaterThan(0);
     expect(new Set(combined).size).toBe(combined.length);
     expect(combined.sort()).toEqual(all.sort());
-    expect(logic.some((file) => file.endsWith("/use.integration-client.test.tsx"))).toBe(true);
+    expect(logic.some((file) => file.endsWith("/use.category.test.tsx"))).toBe(true);
 }, 30_000);
