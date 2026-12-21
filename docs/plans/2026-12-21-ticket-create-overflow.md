@@ -44,6 +44,10 @@ its hand-off.
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| execute | T1 | claude:opus | dc85bd8b → 3bb267c6 | `bun run --cwd apps/web test:ui src/test/ticket/ticket-create-page.test.tsx` | 1 → 0 | 1 failed → 20 passed |
+| execute | T1 fix (r1) | claude:opus | 3bb267c6 → f3a6f102 | same command; also run once with `relative` removed | 0 | 20 passed; 1 failed without the fix |
+| self-review FE | T1 | claude:opus | dc85bd8b → 40800752 | `frontend-security-review` on the own diff | 0 | no finding (`docs/reviews/2026-12-21-ticket-create-overflow-fe-security.md`) |
+| verify | all | claude:opus | 40800752 | `apps/web gate`; `apps/web test:ui`; `check:security` | 0 | gate exit 0; 768 UI tests pass; security PASS (1 scope) |
 
 ## Record
 
@@ -53,5 +57,7 @@ Root cause: the fields container of `ticket-create-page.tsx` has `overflow-y-aut
 Fix: `relative` on the fields container (`3bb267c6`).
 Test: `ticket-create-page.test.tsx` asserts that the `sr-only` legend and count label of Lampiran sit inside the scroller and that the scroller is `relative`. It fails without the fix (1 failed, 19 passed) and passes with it (20 passed). jsdom has no layout, so the staging height check after deploy is the layout proof.
 Security: none — checked: one CSS class and one test. No data, request, auth, or user-input rendering changed.
-Review: `docs/reviews/2026-12-21-ticket-create-overflow-code-r1.md` (REVISE at `3bb267c6`), `-r2.md` (REVISE at `f3a6f102`, writing only)
+Review: `docs/reviews/2026-12-21-ticket-create-overflow-code-r1.md` (REVISE at `3bb267c6`), `-r2.md` (REVISE at `f3a6f102`, writing only), `-r3.md` (APPROVED at `40800752`)
+Verification: on `40800752`: `apps/web gate` exit 0; `apps/web test:ui` 88 files, 768 passed; `check:security` PASS (6 changed files, 1 security scope). Build not run: no route, config, or dependency change.
+QA report: n/a — Bug tier, one CSS class (`docs/qa/README.md` → When a report is required)
 Lessons: L016 repeat (a background `codex exec` waited on open stdin); no new lesson.
