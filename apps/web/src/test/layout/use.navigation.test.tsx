@@ -39,8 +39,8 @@ describe("shared navigation visibility", () => {
 
     it("updates visible menus after permission changes", () => {
         const { result, store } = setup(user([]));
-        act(() => store.set(currentUserAtom, user([PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.integrationRead])));
-        expect(urlsOf(result)).toEqual(["/", "/integration-client", "/activity-log"]);
+        act(() => store.set(currentUserAtom, user([PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.departmentRead])));
+        expect(urlsOf(result)).toEqual(["/", "/activity-log", "/department"]);
         act(() => store.set(currentUserAtom, user([])));
         expect(urlsOf(result)).toEqual([]);
     });
@@ -49,7 +49,7 @@ describe("shared navigation visibility", () => {
         const { result } = setup(user([], { is_system: true }));
         // Tiket Saya needs ticket:read-own, an actor key: the system account never gets it.
         expect(urlsOf(result)).toEqual([
-            "/", "/ticket/assignment", "/it-calendar", "/ticket/dashboard", "/integration-client", "/activity-log",
+            "/", "/ticket/assignment", "/it-calendar", "/ticket/dashboard", "/activity-log",
             "/department", "/ticket/target-default", "/holiday", "/category",
         ]);
     });

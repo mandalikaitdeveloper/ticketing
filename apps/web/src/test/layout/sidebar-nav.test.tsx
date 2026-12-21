@@ -70,15 +70,15 @@ describe("sidebar navigation", () => {
         expect(linkNames()).toEqual(["Dashboard"]);
     });
 
-    it("shows Dashboard, Integrasi API, and Log Aktivitas for a user with both keys (AC7)", () => {
-        state.permissions = [PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.integrationRead];
+    it("shows Dashboard, Log Aktivitas, and Departemen for a user with both keys (AC7)", () => {
+        state.permissions = [PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.departmentRead];
         render(<SidebarNav />);
-        expect(linkNames()).toEqual(["Dashboard", "Integrasi API", "Log Aktivitas"]);
+        expect(linkNames()).toEqual(["Dashboard", "Log Aktivitas", "Departemen"]);
         expect(screen.getByText("Administrasi")).toBeTruthy();
     });
 
     it("marks only the link of the current path as active", () => {
-        state.permissions = [PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.integrationRead];
+        state.permissions = [PERMISSIONS.ticketing.activityLogRead, PERMISSIONS.ticketing.departmentRead];
         state.location = { pathname: "/activity-log", search: {} };
         render(<SidebarNav />);
         const current = screen.getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page");
