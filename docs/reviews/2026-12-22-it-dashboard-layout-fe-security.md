@@ -37,5 +37,5 @@ minimatch@10.2.6
 2 vulnerabilities (2 moderate)
 ```
 
-Re-review: after the fix, `bun run check:security -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD` prints `security-quality: PASS (27 changed files, 1 security scope(s))`. The first run, before the fix, failed with FSEC002 at `chart.tsx:65`. After the fix, `gate` exit 0 (116 files, 854 tests), `test:ui src/test/ticket` 375 tests passed, `build` exit 0.
+Re-review: after the fix, `bun run check:security -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD` prints `security-quality: PASS (27 changed files, 1 security scope(s))`. The first run, before the fix, failed with FSEC002 at `chart.tsx:65`. After the fix, `gate` exit 0 (116 files, 854 tests), `test:ui src/test/ticket` 375 tests passed, `build` exit 0. Final verify on 073c1d81 (after the QA and review records): `security-quality: PASS (33 changed files, 1 security scope(s))`.
 Status: PASS
