@@ -86,3 +86,4 @@ Notes:
 | self-review ARC | – | claude:claude-opus-5-5 | 5eba3962 | feature-plan checklist | 0 | owner, skill, rules, Verification per task; one owner per path |
 | DESIGN+PLAN r1 | – | codex:gpt-6-luna (medium) | 5eba3962 | codex exec -s read-only -c approval_policy=never | 0 | REVISE: F1 in part, F2–F8 accepted; docs/reviews/2026-12-22-it-dashboard-layout-design-plan-r1.md |
 | DESIGN+PLAN r2 | – | codex:gpt-6-luna (medium) | 410136fc | codex exec -s read-only -c approval_policy=never | 0 | REVISE: AC31 labels and QA scope accepted, fixed in d8fd5d55; cap reached, no high or medium open; docs/reviews/2026-12-22-it-dashboard-layout-design-plan-r2.md |
+| baseline | – | claude:claude-opus-5-5 | 75c39b7f | apps/api build; NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/web gate | 1, then 0 | first run: 7 auth SSO tests failed because a scratch `apps/web/.env` set VITE_API_URL; file moved out, gate 0: 115 files, 849 tests. Lesson L223 |
