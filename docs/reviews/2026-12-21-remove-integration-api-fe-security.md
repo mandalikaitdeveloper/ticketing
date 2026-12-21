@@ -4,7 +4,7 @@ Skill: frontend-security-review
 Scope: apps/web (git diff c1b41370..HEAD -- apps/web; T11 commit)
 Findings: none
 Remediation: not needed
-Re-review: pending the check:security scan after this commit
+Re-review: no fix was needed. `bun run check:security -- --base 3888d521d659da0dcdaa688d562c792e927533b6 --head HEAD` printed `security-quality: PASS (36 changed files, 1 security scope(s))`.
 Status: PASS
 
 ## What the diff changes
