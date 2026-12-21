@@ -82,6 +82,16 @@ describe("single dashboard entry in the shell (dashboard BR1, BR2, BR6)", () => 
         expect(urlsOf(result)[0]).toBe("/ticket/dashboard");
     });
 
+    it("shows no greeting entry in the sidebar or the menu search for an is_system account (AC1)", () => {
+        const { result } = setup(user([], { is_system: true }));
+        const titles = result.current.sidebarGroups.flatMap(group => leaves(group.items)).map(item => item.title);
+        const catalog = buildNavigationCatalog(result.current.sidebarGroups, []);
+        expect(urlsOf(result)).not.toContain("/");
+        expect(titles).not.toContain("Dashboard");
+        expect(catalog.map(entry => entry.item.url)).not.toContain("/");
+        expect(catalog.filter(entry => entry.title === "Dasbor IT")).toHaveLength(1);
+    });
+
     it.each([
         ["Pemohon preset", PRESET_REQUESTER],
         ["Staf IT preset", PRESET_IT_STAFF],
