@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useLocation } from "@tanstack/react-router";
 import { ParamTicketSchema, QueryTicketChangeSchema } from "@ticketing/shared/ticket/ticket.schema";
 import { QueryTicketReplySchema } from "@ticketing/shared/ticket/reply/reply.schema";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -39,7 +39,10 @@ function TicketDetailRoute() {
     const { number } = Route.useParams();
     const { page, reply_page: replyPage } = searchOrDefaults(DetailSearchSchema, Route.useSearch());
     const navigate = Route.useNavigate();
+    const hash = useLocation({ select: (location) => location.hash });
+    const tab = hash === "balasan" || hash === "riwayat" ? hash : "deskripsi";
     return <TicketDetailPage key={number} number={Number(number)} page={page} replyPage={replyPage}
-        onHistoryPageChange={(next) => { void navigate({ search: { page: next, reply_page: replyPage } }); }}
+        tab={tab} onTabChange={(next) => { void navigate({ search: true, hash: next, resetScroll: false }); }}
+        onHistoryPageChange={(next) => { void navigate({ search: { page: next, reply_page: replyPage }, hash: "riwayat" }); }}
         onReplyPageChange={(next) => { void navigate({ search: { page, reply_page: next }, hash: "balasan" }); }} />;
 }

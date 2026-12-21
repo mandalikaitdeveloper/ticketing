@@ -8,13 +8,12 @@ import { isAuthError, lastPage, outOfRangePage } from "@/lib/list-page";
 import { cn, formatNumber, ParseDate } from "@/lib/utils";
 import { TICKET_REPLY_KIND_LABELS } from "../../ticket.labels";
 import { backTarget } from "../../work/work-actions";
-import { replyQueries } from "../reply.queries";
+import { REPLY_PAGE_SIZE, replyQueries } from "../reply.queries";
 import { useReplies } from "../use.reply";
 import { AttachmentList } from "./attachment-list";
 import { ReplyComposer } from "./reply-composer";
 import type { ReplyDeleteTarget } from "./reply-delete-dialog";
 
-const pageSize = 20;
 /** The detail header shows one of these as its primary action, so the composer button is not primary (DS-B01). */
 const HEADER_PRIMARY_ACTIONS: readonly string[] = ["start", "resolve", "close", "reopen"];
 const senderLabels: Record<TicketSenderRoleDTO, string> = {
@@ -31,7 +30,7 @@ export function ReplyThread({ ticket, page, onPageChange, onRemove }: {
     const { has } = usePermissions();
     // IT reads the ticket as the worker or the IT Admin; the Requester answers a question (composer text, work ui.md).
     const itViewer = backTarget(has, ticket.viewer_relation) !== "mine";
-    const query = { page, take: pageSize };
+    const query = { page, take: REPLY_PAGE_SIZE };
     const thread = useReplies(ticket.number, query);
     const data = thread.data;
     if (isAuthError(thread.error)) throw thread.error;
@@ -40,12 +39,12 @@ export function ReplyThread({ ticket, page, onPageChange, onRemove }: {
     function sent(replayed: boolean) {
         const updated = client.getQueryState(replyQueries.list(ticket.number, query).queryKey);
         const total = updated?.status === "success" && updated.data ? updated.data.total : (data?.total ?? 0) + (replayed ? 0 : 1);
-        const next = lastPage(total, pageSize);
+        const next = lastPage(total, REPLY_PAGE_SIZE);
         if (next !== page) onPageChange(next);
     }
 
     return (
-        <section id="balasan" className="scroll-mt-4 space-y-3 rounded-md border bg-card p-4">
+        <section className="space-y-3 rounded-md border bg-card p-4">
             <h2 className="font-semibold">Balasan{data ? ` (${formatNumber(data.total)})` : ""}</h2>
             {thread.isPending && <Skeleton className="h-24 w-full" />}
             {thread.isError && (
@@ -89,12 +88,12 @@ export function ReplyThread({ ticket, page, onPageChange, onRemove }: {
                     ))}
                 </ul>
             )}
-            {data && !thread.isError && data.total > pageSize && (
+            {data && !thread.isError && data.total > REPLY_PAGE_SIZE && (
                 <nav aria-label="Halaman balasan" className="flex flex-wrap items-center justify-end gap-2">
                     <Button type="button" size="sm" variant="outline" disabled={page <= 1}
                         onClick={() => onPageChange(page - 1)}>Sebelumnya</Button>
-                    <span className="text-xs text-muted-foreground">{page} / {lastPage(data.total, pageSize)}</span>
-                    <Button type="button" size="sm" variant="outline" disabled={page >= lastPage(data.total, pageSize)}
+                    <span className="text-xs text-muted-foreground">{page} / {lastPage(data.total, REPLY_PAGE_SIZE)}</span>
+                    <Button type="button" size="sm" variant="outline" disabled={page >= lastPage(data.total, REPLY_PAGE_SIZE)}
                         onClick={() => onPageChange(page + 1)}>Berikutnya</Button>
                 </nav>
             )}
