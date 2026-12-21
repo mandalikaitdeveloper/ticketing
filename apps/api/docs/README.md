@@ -62,7 +62,7 @@ built. After that hand-off, backend and frontend can run in parallel.
 |---|---|
 | `auth` | [`docs/modules/auth/`](../../../docs/modules/auth/README.md) |
 | `me` | [`docs/modules/auth/api.md`](../../../docs/modules/auth/api.md) (`GET /api/app/me`) |
-| `activity-log`, `integration-client` | No module docs yet. See the Postman folders and `packages/shared/src/`. |
+| `activity-log` | No module docs yet. See the Postman folders and `packages/shared/src/`. |
 
 One Postman collection covers all of Ticketing:
 [`postman/ticketing.postman_collection.json`](./postman/ticketing.postman_collection.json). Add folders to it.

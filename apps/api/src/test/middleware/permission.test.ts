@@ -6,7 +6,7 @@ import * as permissionModule from "../../middleware/permission.js";
 import { hasPerm } from "../../lib/validator.js";
 
 // @ts-expect-error permission middleware must reject keys outside the shared registry
-requirePerm("ticketing:integration:mange");
+requirePerm("ticketing:holiday:mange");
 // @ts-expect-error the three role keys left the registry (AB6)
 requirePerm("ticketing:role:it-admin");
 import { errorHandler } from "../../middleware/error.handler.js";
@@ -18,7 +18,7 @@ import type { RequestUser } from "../../types/index.js";
  * isolation from the auth stack.
  */
 
-function appWith(user: RequestUser | undefined, key: PermissionKey = "ticketing:integration:read") {
+function appWith(user: RequestUser | undefined, key: PermissionKey = "ticketing:holiday:read") {
     const app = new Hono<{ Variables: { user: RequestUser } }>();
     app.onError(errorHandler);
     app.use("*", async (c, next) => {
@@ -55,7 +55,7 @@ describe("requirePerm", () => {
     });
 
     test("200 when user holds the permission", async () => {
-        const res = await appWith({ ...baseUser, perms: ["ticketing:integration:read"] }).request("/guarded");
+        const res = await appWith({ ...baseUser, perms: ["ticketing:holiday:read"] }).request("/guarded");
         expect(res.status).toBe(200);
     });
 
@@ -105,7 +105,7 @@ describe("requirePerm", () => {
 
 describe("requireAnyPerm", () => {
     const keyA: PermissionKey = "ticketing:activity-log:clean";
-    const keyB: PermissionKey = "ticketing:integration:manage";
+    const keyB: PermissionKey = "ticketing:holiday:manage";
     const keys: PermissionKey[] = [keyA, keyB];
 
     test("403 when user holds neither key", async () => {

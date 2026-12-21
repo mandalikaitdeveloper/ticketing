@@ -105,12 +105,4 @@ export const ROUTE_KEY_TABLE: readonly RouteKeyRow[] = [
     route("activity-log/activity-log.route.ts", "/activity-logs", "GET", "/", ["activityLogRead"], "none"),
     route("activity-log/activity-log.route.ts", "/activity-logs", "POST", "/clean", ["activityLogClean"], "none"),
     route("activity-log/activity-log.route.ts", "/activity-logs", "GET", "/clean/:jobId", ["activityLogClean"], "none"),
-    route("integration-client/integration-client.route.ts", "/integration-clients", "GET", "/", ["integrationRead"], "none"),
-    route("integration-client/integration-client.route.ts", "/integration-clients", "POST", "/", ["integrationManage"], "none"),
-    route("integration-client/integration-client.route.ts", "/integration-clients", "GET", "/:code", ["integrationRead"], "none"),
-    route("integration-client/integration-client.route.ts", "/integration-clients", "PUT", "/:code", ["integrationManage"], "none"),
-    route("integration-client/integration-client.route.ts", "/integration-clients", "POST", "/:code/suspend", ["integrationManage"], "none"),
-    route("integration-client/integration-client.route.ts", "/integration-clients", "POST", "/:code/activate", ["integrationManage"], "none"),
-    route("integration-client/integration-client.route.ts", "/integration-clients", "POST", "/:code/keys", ["integrationManage"], "none"),
-    route("integration-client/integration-client.route.ts", "/integration-clients", "POST", "/:code/keys/:prefix/revoke", ["integrationManage"], "none"),
 ];

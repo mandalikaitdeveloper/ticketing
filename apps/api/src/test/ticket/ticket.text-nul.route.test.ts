@@ -1,9 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import app from "../../app.js";
 import prisma from "../../config/prisma.js";
-import { PERMISSIONS } from "../../lib/permissions.js";
 import { installFakeStorage, type FakeStorage } from "../helpers/fake-storage.js";
-import { createSessionToken } from "../helpers/session.js";
 import { cleanupTickets, createBody, insertTicket, multipartBody, seedCategory } from "./ticket.fixture.js";
 import { clearTickets, createRouteWorld, type RouteWorld } from "./reply/reply.route.fixture.js";
 
@@ -116,7 +114,6 @@ describe("a NUL byte in a query param", () => {
         ["the department list", "/departments?search=a%00b", "admin"],
         ["the person list", "/persons?search=a%00b", "admin"],
         ["the person list by department", "/persons?department=a%00b", "admin"],
-        ["the integration client list", "/integration-clients?search=a%00b", "admin"],
         ["the activity log (search)", "/activity-logs?search=a%00b", "admin"],
         ["the activity log (email)", "/activity-logs?email=a%00b", "admin"],
     ] as const)("%s gives 400 INVALID_INPUT, not 500", async (_label, path, who) => {
@@ -127,7 +124,7 @@ describe("a NUL byte in a query param", () => {
     });
 });
 
-describe("a NUL byte in a department, an integration client, and a path", () => {
+describe("a NUL byte in a department and a path", () => {
     test("department rename: a NUL in display_name gives 422 on display_name", async () => {
         const slug = `${PREFIX}gudang`;
         await prisma.department.upsert({ where: { slug }, create: { slug }, update: {} });
@@ -142,26 +139,4 @@ describe("a NUL byte in a department, an integration client, and a path", () => 
 
         await refusedOn(res, "slug");
     });
-
-    test.each([["name", { name: `Klien${NUL}` }], ["domain", { domain: `a${NUL}.test` }], ["description", { description: `Isi${NUL}` }]] as const)(
-        "integration client add: a NUL in %s gives 422 on that field",
-        async (field, override) => {
-            const body = { code: "tnul_client", name: "Klien", domain: null, description: null, scopes: [], ...override };
-
-            const manager = (await createSessionToken({ sub: `${PREFIX}integration-sub`, email: `${PREFIX}integration@test.local`, permissions: [PERMISSIONS.ticketing.integrationManage] })).accessToken;
-
-            await refusedOn(await json("POST", "/integration-clients", manager, body), field);
-            expect(await prisma.integrationClient.count({ where: { code: "tnul_client" } })).toBe(0);
-        },
-    );
-
-    // Validation runs before the service, so the client code needs no row.
-    test.each([["PUT", "", { name: `Klien${NUL}` }, "name"], ["POST", "/keys", { label: `Kunci${NUL}` }, "label"]] as const)(
-        "integration client %s%s: a NUL in %s gives 422 on that field",
-        async (method, suffix, body, field) => {
-            const manager = (await createSessionToken({ sub: `${PREFIX}integration-sub`, email: `${PREFIX}integration@test.local`, permissions: [PERMISSIONS.ticketing.integrationManage] })).accessToken;
-
-            await refusedOn(await json(method, `/integration-clients/tnul_none${suffix}`, manager, body), field);
-        },
-    );
 });

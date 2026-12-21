@@ -18,8 +18,6 @@ interface RateLimiterOptions {
     interval: number; // seconds
     temporaryBlockDuration: number; // seconds
     skipPaths?: string[];
-    /** Kredensial terverifikasi: lewati limiter seluruhnya, termasuk block IP (dievaluasi sebelum block check). */
-    skip?: (c: Context) => boolean | Promise<boolean>;
     /** Ganti identitas bucket (default: akun/IP via rateLimitIdentity). */
     identify?: (c: Context) => string;
     enableBlocking?: boolean;
@@ -100,7 +98,6 @@ export function rateLimiter(opts: RateLimiterOptions): MiddlewareHandler {
         interval,
         temporaryBlockDuration,
         skipPaths = [],
-        skip,
         identify,
         enableBlocking = true,
         enableLogging = false,
@@ -111,9 +108,6 @@ export function rateLimiter(opts: RateLimiterOptions): MiddlewareHandler {
     return async (c, next) => {
         // Skip rate limiting in test environment to avoid test pollution
         if (env.NODE_ENV === "test") return next();
-
-        // Hanya kredensial yang sudah diverifikasi pemanggil; skipPaths tetap setelah block check.
-        if (skip && (await skip(c))) return next();
 
         // The peer address, or the client address of a trusted proxy (ADR 0026); an untrusted header is never read
         const ip = clientIp(c);

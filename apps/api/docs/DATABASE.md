@@ -11,7 +11,6 @@ Rules for the schema, the migrations, queries, and transactions: skill `backend-
 ```mermaid
 erDiagram
     SSO_SESSION ||--o{ REFRESH_TOKEN : rotates
-    INTEGRATION_CLIENT ||--o{ INTEGRATION_API_KEY : holds
     DEPARTMENT ||--o{ PERSON : "groups (department_id, nullable)"
     PERSON ||--o{ PERSON_PERMISSION : "holds keys (person_id, cascade)"
     PERSON ||--o{ TICKET : "requests (requester_id)"
@@ -188,21 +187,6 @@ erDiagram
         datetime expires_at
         datetime revoked_at
     }
-    INTEGRATION_CLIENT {
-        string id PK
-        string code UK
-        string name
-        string_array scopes
-        enum status
-    }
-    INTEGRATION_API_KEY {
-        string id PK
-        string client_id FK
-        string key_prefix UK
-        string key_hash UK
-        datetime expires_at
-        datetime revoked_at
-    }
 ```
 
 `LoggingActivity` has no foreign key. Its `email` column holds the ERP email of the actor.
@@ -215,8 +199,6 @@ erDiagram
 | `SsoSession` (`sso_sessions`) | One Ticketing session per SSO login, with a snapshot of the ID token claims | `auth` |
 | `RefreshToken` (`refresh_tokens`) | One row per issued refresh token; rotation by session | `auth` |
 | `LoggingActivity` (`logging_activities`) | Activity log of the app | `activity-log` |
-| `IntegrationClient` (`integration_clients`) | Server-to-server client | `integration-client` |
-| `IntegrationApiKey` (`integration_api_keys`) | API key of a client; only the SHA-256 hash is stored | `integration-client` |
 | `Department` (`departments`) | Department of the ERP, written at login. CHECKs `departments_slug_not_blank`, `departments_display_name_not_blank` | `department` |
 | `Person` (`persons`) | Person directory, written at login. Holds `email`, `name`, `is_system`, `department_id`, `position`, `last_login_at`. No role-key flag: the registry keys are rows of `person_permissions` (rbac). CHECKs `persons_sub_not_blank`, `persons_name_not_blank` | `department`, `me` |
 | `PersonPermission` (`person_permissions`) | The Ticketing registry keys that a person held at the last login. A snapshot: the login deletes the rows it no longer lists. PK `(person_id, permission_key)`. Hard delete, cascade with the person. CHECK `person_permissions_key_prefix` (`permission_key LIKE 'ticketing:%'`) | `me`, `auth` |
@@ -252,7 +234,6 @@ erDiagram
 | Prisma enum | Values |
 |---|---|
 | `LogActivities` | `CREATE`, `UPDATE`, `DELETE`, `CLEAN`, `LOGIN`, `LOGOUT` |
-| `IntegrationClientStatus` | `ACTIVE`, `SUSPENDED` |
 | `SsoSessionEndReason` | `LOGOUT`, `BACKCHANNEL`, `REUSE` |
 | `TicketStatus` | `new`, `in_progress`, `waiting_requester`, `resolved`, `closed`, `rejected`, `cancelled` |
 | `TicketType` | `incident`, `service`, `access`, `project`, `procurement` |
