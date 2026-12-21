@@ -90,8 +90,9 @@ export function TicketCreatePage() {
                 <h1 className="text-2xl font-bold tracking-tight [@media(max-height:500px)]:sr-only">Buat Tiket</h1>
             </header>
             <Form methods={form} noValidate onSubmit={form.handleSubmit(submit)} className="flex min-h-0 flex-col rounded-md border bg-card">
-                {/* DS-F06: only the fields scroll, so the actions never cover attachments. */}
-                <div className="grid grid-cols-1 gap-5 overflow-y-auto scroll-py-4 p-4 sm:p-6
+                {/* DS-F06: only the fields scroll, so the actions never cover attachments.
+                    `relative` makes this box clip its absolute sr-only children; otherwise they scroll the whole page. */}
+                <div className="relative grid grid-cols-1 gap-5 overflow-y-auto scroll-py-4 p-4 sm:p-6
                     [&_label.block]:text-sm [&_label.block]:font-semibold [&_label.block]:normal-case [&_label.block]:text-foreground">
                     <TicketFields form={form} categories={categories} busy={busy} />
                     <TicketAttachmentsField compact files={files} error={fileError} disabled={busy} onChange={setFiles} onError={setFileError} />
