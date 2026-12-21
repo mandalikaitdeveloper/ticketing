@@ -59,3 +59,9 @@ Status: Accepted (2026-12-21, branch `bugfix/web-security-headers`, plan `docs/p
 - Third-party embeds (maps, analytics) need an explicit CSP change in `security-headers.ts`.
 - Caddy must not strip or override these headers. Check on staging with `curl -sI`.
 - `/health` readers that parse removed keys break. None found in the repo.
+
+## Amendment 2026-12-21 (plan `docs/plans/2026-12-21-logout-csp-form-action.md`)
+
+`form-action 'self'` blocked the logout: `goToEndSession` posts a hidden form to the ERP end-session endpoint (Ragel #4).
+The CSP is now `form-action 'self' <erpOrigin>`. The web server reads `ERP_ORIGIN` from `apps/web/.env` at runtime.
+When it is empty in production, the server logs an error and keeps serving; the logout then shows the incomplete-logout page.

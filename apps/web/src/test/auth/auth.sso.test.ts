@@ -65,13 +65,49 @@ describe("goToEndSession", () => {
       submit,
     };
     const append = vi.fn();
+    const listeners = new Map<string, (event: { effectiveDirective: string }) => void>();
     vi.stubGlobal("window", { location: { assign, replace, origin: "https://ticketing.example" } });
     vi.stubGlobal("document", {
       createElement: (tag: string) => (tag === "form" ? form : { type: "", name: "", value: "" }),
       body: { appendChild: append },
+      addEventListener: (type: string, listener: (event: { effectiveDirective: string }) => void) => void listeners.set(type, listener),
+      removeEventListener: (type: string) => void listeners.delete(type),
     });
-    return { assign, replace, submit, inputs, form, append };
+    const violate = (effectiveDirective: string) => listeners.get("securitypolicyviolation")?.({ effectiveDirective });
+    return { assign, replace, submit, inputs, form, append, listeners, violate };
   }
+
+  // Ragel #4: a CSP that blocks the POST left the logout spinner forever while the ERP session stayed alive.
+  it("shows the incomplete-logout page when the CSP blocks the end-session form", () => {
+    const { replace, violate, listeners } = stubBrowser();
+
+    goToEndSession(`${END_SESSION}?id_token_hint=abc`);
+    violate("form-action");
+
+    expect(replace.mock.calls).toEqual([[LOGOUT_INCOMPLETE]]);
+    expect(listeners.has("securitypolicyviolation")).toBe(false);
+  });
+
+  it("ignores a CSP violation of another directive", () => {
+    const { replace, violate } = stubBrowser();
+
+    goToEndSession(`${END_SESSION}?id_token_hint=abc`);
+    violate("img-src");
+
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it("shows the incomplete-logout page when the browser has not left the page after 10 s", () => {
+    vi.useFakeTimers();
+    const { replace } = stubBrowser();
+
+    goToEndSession(`${END_SESSION}?id_token_hint=abc`);
+    vi.advanceTimersByTime(9_999);
+    expect(replace).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+
+    expect(replace.mock.calls).toEqual([[LOGOUT_INCOMPLETE]]);
+  });
 
   it("posts a hidden form to the end-session URL without a query string (F1)", () => {
     const { assign, submit, inputs, form, append } = stubBrowser();
