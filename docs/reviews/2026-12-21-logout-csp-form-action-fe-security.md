@@ -5,7 +5,7 @@ Skill: frontend-security-review
 Scope: apps/web/src/lib/security-headers.ts, apps/web/src/server.ts, apps/web/src/features/auth/auth.sso.ts (`goToEndSession`), their tests
 Findings: none
 Remediation: not needed
-Re-review: `bun run --cwd apps/web gate` exit 0 (121 files, 861 tests); production build CSP probe: `form-action 'self' https://staging-erp.mandalika.web.id` with `ERP_ORIGIN` set, `form-action 'self'` plus the error log when it is empty
+Re-review: `bun run check:security` → `security-quality: PASS (12 changed files, 1 security scope(s))`; `bun run --cwd apps/web gate` exit 0 (121 files, 861 tests); production build CSP probe: `form-action 'self' https://staging-erp.mandalika.web.id` with `ERP_ORIGIN` set, `form-action 'self'` plus the error log when it is empty
 Status: PASS
 
 ## Checklist
