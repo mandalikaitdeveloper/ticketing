@@ -9,11 +9,10 @@ interface ChartCardProps<T extends { generated_at: Date }> {
     rows: (data: T) => ChartRow[];
     aside?: (data: T) => string;
     emptyText?: string;
-    textWidth?: number;
 }
 
 /** One chart card of band 3: heading, bars, data time, with its own loading and error states. */
-function ChartCard<T extends { generated_at: Date }>({ label, query, rows, aside, emptyText, textWidth }: ChartCardProps<T>) {
+function ChartCard<T extends { generated_at: Date }>({ label, query, rows, aside, emptyText }: ChartCardProps<T>) {
     return (
         <CardShell label={label} query={query}>
             {(data) => {
@@ -24,7 +23,7 @@ function ChartCard<T extends { generated_at: Date }>({ label, query, rows, aside
                         {chartRows.length === 0 ? (
                             <p className="text-sm text-muted-foreground">{emptyText ?? "Belum ada data"}</p>
                         ) : (
-                            <RowsBarChart rows={chartRows} name={label} textWidth={textWidth} />
+                            <RowsBarChart rows={chartRows} name={label} />
                         )}
                     </>
                 );
@@ -51,5 +50,5 @@ export function CategoryChart({ query }: { query: CardQuery<ResponseTicketCatego
 }
 
 export function ResolutionChart({ query }: { query: CardQuery<ResponseTicketResolutionTimeDTO> }) {
-    return <ChartCard label="Waktu Selesai per Prioritas" query={query} rows={resolutionRows} textWidth={120} />;
+    return <ChartCard label="Waktu Selesai per Prioritas" query={query} rows={resolutionRows} />;
 }

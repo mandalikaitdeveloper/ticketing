@@ -8,7 +8,7 @@ import { axisMax, workloadRows } from "../dashboard.charts";
 
 type WorkloadQuery = CardQuery<ResponseTicketDashboardWorkloadDTO>;
 
-const ROW_HEIGHT = 48;
+const ROW_HEIGHT = 56;
 const CONFIG = {
     inTarget: { label: "Dalam target", color: "var(--primary)" },
     late: { label: "Lewat target", color: "var(--destructive)" },
@@ -56,25 +56,25 @@ export function WorkloadChart({ query }: { query: WorkloadQuery }) {
                                     <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-[2px] bg-primary" />Dalam target</li>
                                     <li className="flex items-center gap-1.5"><span aria-hidden="true" className="size-2 rounded-[2px] bg-destructive" />Lewat target</li>
                                 </ul>
-                                <div className="flex items-start gap-3">
-                                    <ul className="w-1/2 shrink-0">
+                                <div className="grid grid-cols-[fit-content(60%)_minmax(0,1fr)] items-start gap-x-3">
+                                    <ul>
                                         {rows.map((row) => (
-                                            <li key={row.id} className="flex flex-col justify-center overflow-hidden" style={{ height: ROW_HEIGHT }}>
-                                                <span className="flex items-center gap-2">
+                                            <li key={row.id} className="flex flex-col justify-center gap-0.5 overflow-hidden" style={{ height: ROW_HEIGHT }}>
+                                                <span className="flex items-center gap-2 leading-4">
                                                     <Link
                                                         to="/ticket/assignment"
                                                         search={{ view: "assigned", assignee_id: row.id }}
-                                                        className="truncate text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                                                        className="line-clamp-2 min-w-0 break-words text-sm font-medium text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring"
                                                     >
                                                         {row.name}
                                                     </Link>
                                                     {!row.isItStaff && <Badge variant="secondary" className="shrink-0">Bukan Staf IT lagi</Badge>}
                                                 </span>
-                                                <span className="text-xs tabular-nums text-muted-foreground">{row.valueText}</span>
+                                                <span className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">{row.valueText}</span>
                                             </li>
                                         ))}
                                     </ul>
-                                    <ChartContainer config={CONFIG} className="aspect-auto min-w-0 flex-1" style={{ height: rows.length * ROW_HEIGHT }}>
+                                    <ChartContainer config={CONFIG} className="aspect-auto min-w-0" style={{ height: rows.length * ROW_HEIGHT }}>
                                         <BarChart
                                             accessibilityLayer
                                             data={rows}

@@ -38,11 +38,11 @@ export function DashboardPage() {
                 <FirstResponseTile query={dashboard.firstResponse} />
                 <ResolutionTile query={summary.resolution} />
             </div>
-            <div className="grid gap-4 lg:grid-cols-3">
+            <div className="grid items-start gap-4 lg:grid-cols-3">
                 <LateList query={dashboard.late} />
                 <WorkloadChart query={dashboard.workload} />
             </div>
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <div className="grid items-start gap-4 md:grid-cols-2">
                 <StatusChart query={summary.status} />
                 <PriorityChart query={summary.priority} />
                 <CategoryChart query={summary.category} />

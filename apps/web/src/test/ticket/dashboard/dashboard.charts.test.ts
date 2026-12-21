@@ -96,4 +96,20 @@ describe("resolution rows (AC32)", () => {
             { key: "low", label: "Rendah", value: 0, valueText: "Belum ada data", hasBar: false },
         ]);
     });
+
+    it("gives the slowest priority the largest value, so its bar fills the axis (BR17)", () => {
+        const dto: ResponseTicketResolutionTimeDTO = {
+            generated_at, period_start: new Date("2027-01-01T00:00:00Z"),
+            overall: { average_minutes: 900, ticket_count: 12 },
+            by_priority: [
+                { priority: "high", average_minutes: 360, ticket_count: 3 },
+                { priority: "medium", average_minutes: 1200, ticket_count: 6 },
+                { priority: "low", average_minutes: 3000, ticket_count: 3 },
+            ],
+        };
+        const rows = resolutionRows(dto);
+        expect(axisMax(rows.map((row) => row.value))).toBe(3000);
+        expect(rows.find((row) => row.value === 3000)?.label).toBe("Rendah");
+        expect(rows.map((row) => row.valueText)).toEqual(["6 jam (3 tiket)", "20 jam (6 tiket)", "2 hari 2 jam (3 tiket)"]);
+    });
 });
