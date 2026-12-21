@@ -90,15 +90,18 @@ To fix the test server, fix `dev`. The `staging` job then adds a new commit. Do 
 
 Caddy sits in front of the API. Without a setting, the API sees the address of Caddy for every request. All users then share one rate-limit bucket, and one burst of logins locks everybody out (QA finding #1). Fix it once per server:
 
-1. Add one line to `apps/api/.env`: `TRUSTED_PROXIES=loopback,uniquelocal`.
-2. Restart the API and the worker: `pm2 restart ticketing-api-<env> ticketing-worker-<env> --update-env`.
-3. Leave the Caddyfile as it is. Caddy discards the `X-Forwarded-For` of the client and writes the client address itself. Do not set `trusted_proxies` in Caddy unless a CDN or another proxy sits in front of it.
+1. Find the subnet of the Docker network that Caddy uses: `sudo docker network inspect <network> --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'`.
+   On the test server, the network is `proxy` and the subnet is `172.18.0.0/16`.
+2. Add one line to `apps/api/.env` with that subnet only, for example `TRUSTED_PROXIES=172.18.0.0/16`.
+   Use `loopback` instead when Caddy runs on the host itself.
+3. Restart the API and the worker: `pm2 restart ticketing-api-<env> ticketing-worker-<env> --update-env`.
+4. Leave the Caddyfile as it is. Caddy discards the `X-Forwarded-For` of the client and writes the client address itself. Do not set `trusted_proxies` in Caddy unless a CDN or another proxy sits in front of it.
 
-What the line does: the API reads `X-Forwarded-For` only when the connection comes from an address in the list. `loopback` is 127.0.0.0/8 and ::1. `uniquelocal` is 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, and fc00::/7. That covers the Docker bridge address of Caddy, which changes when the container is recreated. `linklocal` (169.254.0.0/16, fe80::/10) is also a preset. A CIDR range such as `172.18.0.0/16` works too. The default is empty: the API then trusts no header. A wrong entry or a `/0` range stops the API and the worker at start, and the message names the entry.
+What the line does: the API reads `X-Forwarded-For` only when the connection comes from an address in the list. `loopback` is 127.0.0.0/8 and ::1. `uniquelocal` is 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, and fc00::/7. Do not use `uniquelocal` on a server: it trusts every private host, also other hosts of the cloud network and other Docker networks. The subnet of the Caddy network keeps working when the container is recreated, because the address stays inside the subnet. `linklocal` (169.254.0.0/16, fe80::/10) is also a preset. A CIDR range such as `172.18.0.0/16` works too. The default is empty: the API then trusts no header. A wrong entry or a `/0` range stops the API and the worker at start, and the message names the entry.
 
-Warning: any private address in the list can set the client address. Make the API port reachable from Caddy only. Keep `HOSTNAME=127.0.0.1`, or close the port with a firewall. A proxy in the list must overwrite the `X-Forwarded-For` of the client. Do not list a proxy that passes the client header on.
+Warning: any address in the list can set the client address. Make the API port reachable from Caddy only. Keep `HOSTNAME=127.0.0.1`, or close the port with a firewall. The test server allows ports 4000 and 4001 only from the Caddy subnet (`sudo ufw status`). A proxy in the list must overwrite the `X-Forwarded-For` of the client. Do not list a proxy that passes the client header on.
 
-Check the result: after a login, `redis-cli -n <REDIS_DB> --scan --pattern 'ratelimit:req:sso-login:*'` shows the address of the user, not the address of Caddy. (`GET /health` still prints the address of the peer until it uses the same function.)
+Check the result: send `curl -H 'X-Forwarded-For: 6.6.6.6' https://<host>/api/auth/sso/login`. Then `redis-cli -n <REDIS_DB> --scan --pattern 'ratelimit:req:sso-login:*'` shows your own address, not `6.6.6.6` and not the address of Caddy. (`GET /health` still prints the address of the peer until it uses the same function.)
 
 The IP limit of login and callback has three variables in `apps/api/.env`, all optional: `SSO_RATE_LIMIT_MAX` (default 120), `SSO_RATE_LIMIT_WINDOW_SEC` (60), and `SSO_RATE_LIMIT_BLOCK_SEC` (60). Users behind one office NAT share one bucket, so raise `SSO_RATE_LIMIT_MAX` when many users of one office log in at the same time. The block applies in production only.
 

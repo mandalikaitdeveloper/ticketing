@@ -53,6 +53,7 @@ its hand-off.
 | CODE r1 | all | codex:gpt-6-luna medium | e0b2f466 | read-only review | 0 | REVISE, 2 accepted (docs/reviews/...-code-r1.md) |
 | fix r1 | T2 | claude:opus-5.5 | e0b2f466 → a5c2f119 | `bun run --cwd apps/web gate`; build | 0 | 862 tests |
 | CODE r2 | all | codex:gpt-6-luna medium | a5c2f119 | read-only review | 0 | APPROVED (docs/reviews/...-code-r2.md) |
+| T3 | T3 | claude:opus-5.5 | staging `2964de52` (dev `f12d236d`) | Orca browser on `https://ticket.mandalika.web.id`: Keluar, reopen after 30 s, reload | 0 | ERP login form; reload stays there; no `/api/auth/sso/callback`; 0 CSP violations; header `form-action 'self' https://staging-erp.mandalika.web.id` |
 | self-review FE | T1, T2 | claude:opus-5.5 | a5c2f119 | diff read against plan Design | 0 | fix at the cause (CSP builder), fallback only for the user; no other directive changed |
 
 ## Record
@@ -61,11 +62,11 @@ Bug: Keluar left an endless `LogoutSpinner`; the ERP session stayed active, and 
 Root cause: `apps/web/src/lib/security-headers.ts:46` set `form-action 'self'` (PR #204), and `goToEndSession` posts a hidden form to the ERP origin — evidence: QA `chromium-plain.log` CSP violation, RED tests.
 Fix: ERP origin in `form-action` from the runtime env `ERP_ORIGIN` (error log when empty in production); `goToEndSession` falls back to the incomplete-logout page on a `form-action` violation or when no navigation starts within 10 s (b1cf5441, a5c2f119).
 Test: "adds the ERP origin to form-action only when one is given", "shows the incomplete-logout page when the CSP blocks the end-session form", "... after 10 s" — failed before, pass after; plus server-entry wrapper test and "does not cut off a slow ERP answer".
-Verification: `bun run --cwd apps/web gate` exit 0 (121 files, 862 tests) on a5c2f119; `bun run --cwd apps/web build` ok; production server CSP probe as in the ledger; `check:security` PASS. The full gate follows in `branch-finish`. T3 (Keluar in a real browser against ERP) is open: it needs the staging deploy and `ERP_ORIGIN` in the staging `apps/web/.env`.
+Verification: `bun run --cwd apps/web gate` exit 0 (121 files, 862 tests) on a5c2f119; `bun run --cwd apps/web build` ok; production server CSP probe as in the ledger; `check:security` PASS. The full gate follows in `branch-finish`. T3 passed on staging `2964de52` after `ERP_ORIGIN` was set in `apps/web/.env` (ledger row T3).
 Security: none — checked: CSP widening to the IdP origin only (origin parsed, no path), token only in the POST body, constant fallback path, server-only env; docs/reviews/2026-12-21-logout-csp-form-action-fe-security.md.
 Review: docs/reviews/2026-12-21-logout-csp-form-action-code-r1.md (REVISE, 2 accepted), docs/reviews/2026-12-21-logout-csp-form-action-code-r2.md (APPROVED).
-Related risks: a browser extension that blocks the POST without a CSP event and without `beforeunload` falls to the 10 s timer; no browser e2e in CI yet.
+Related risks: reopening Ticketing within 30 s after Keluar shows the loop-breaker page `sso-error?reason=provider_error` ("ERP tidak dapat dihubungi"); safe, but the text misleads. A browser extension that blocks the POST without a CSP event and without `beforeunload` falls to the 10 s timer; no browser e2e in CI yet.
 
-QA report: pending T3 on staging (team mode QA final review after the deploy)
+QA report: n/a — Bug tier; T3 black-box pass on staging is in the ledger, QA input was Ragel's report
 
 Lessons: L220
