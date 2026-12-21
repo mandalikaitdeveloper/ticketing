@@ -39,3 +39,12 @@ Reviewed commit: 504a24f5. Exit 0. Verdict: REVISE. Round 3 F1 is fixed; the tes
 Disposition: **accepted**. FE adds "shows no greeting entry in the sidebar or the menu search for an is_system account (AC1)"
 in 83f88417. RED: with `sidebar.config.ts`, `use.navigation.ts`, and `home-page.ts` of 3888d521 the test fails. GREEN: 14 passed.
 Web typecheck 0. BB1 now names exactly what the two tests assert.
+
+# QA final review r5 (last round of the cap)
+
+Reviewed commit: 870d6886. Exit 0. Verdict: REVISE. Round 4 F1 is fixed; the test-only delta has no finding.
+
+## F1 (medium) — the Result line must end with a name and a date
+
+Disposition: **accepted** and fixed: `Result: FAIL · Sign-off: Mikael Aditya N, 2026-12-22`. The review cap (5) is
+reached, so no round 6 ran. The fix changes only that line and the sign-off sentence.

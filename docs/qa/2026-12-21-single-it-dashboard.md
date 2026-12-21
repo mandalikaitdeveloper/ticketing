@@ -3,7 +3,7 @@
 Date: 2026-12-22 · Branch: `bugfix/single-it-dashboard` · Plan: [2026-12-21-single-it-dashboard](../plans/2026-12-21-single-it-dashboard.md)
 Modules: [dashboard](../modules/dashboard/README.md)
 Head commit: `83f88417` (the last code commit QA tested; later commits change only this report, review records, and ledger rows) · Team mode: team · QA holder: Mikael Aditya N
-Result: FAIL · Sign-off: pending
+Result: FAIL · Sign-off: Mikael Aditya N, 2026-12-22
 
 ## Environment
 
@@ -64,4 +64,4 @@ CODE review (another model family): `codex:gpt-6-luna` (medium), round 2, verdic
 - [ ] No high or medium finding is open (Q1 is open).
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
-QA sign-off: pending Q1.
+QA sign-off: Mikael Aditya N, 2026-12-22, on a FAIL result: Q1 stays open until the user runs or waives the browser check.
