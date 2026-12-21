@@ -5,7 +5,7 @@ Skill: frontend-security-review
 Scope: apps/web/src/features/auth/auth.sso.ts, auth.labels.ts, components/signed-out-page.tsx, components/sso-error-page.tsx, their tests
 Findings: none
 Remediation: not needed
-Re-review: `bun run --cwd apps/web gate` exit 0 (121 files, 863 tests); `bun run --cwd apps/web test:ui` 769 passed
+Re-review: `bun run check:security` → `security-quality: PASS (10 changed files, 1 security scope(s))`; `bun run --cwd apps/web gate` exit 0 (121 files, 863 tests); `bun run --cwd apps/web test:ui` 769 passed
 Status: PASS
 
 ## Checklist
