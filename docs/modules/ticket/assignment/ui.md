@@ -12,8 +12,7 @@ The user answered the design choices D1 to D4 (README → Clarifications).
 
 ## Screen flow
 
-> [Planned home navigation](../../dashboard/ui.md#screen-flow). Admin IT will open Penugasan Tiket from the menu. It remains home for ticket read-all without dashboard access.
-> The flow below describes the current release.
+> Since 2026-12-21 the home rule is in [dashboard `ui.md`](../../dashboard/ui.md#screen-flow) (plan `single-it-dashboard`). Admin IT lands on Dasbor IT and opens Penugasan Tiket from the menu. Penugasan Tiket stays the home page for `ticket:read-all` without dashboard access. Where the text below says otherwise about `/`, the greeting, or the entry "Dashboard", the dashboard docs win.
 
 A person who holds `ticketing:ticket:read-all` (the IT Admin preset) enters through the menu entry "Penugasan Tiket". The home page `/` also leads there: after the login that person lands on `/ticket/assignment`. An `is_system` account passes the non-actor keys of these screens and uses the same entries (BR8). Without a ticket key, its home page is the greeting page (`docs/modules/navigation.md` → Home page). The IT Staff and the Requester have no entry and get 403 on a typed URL. The Requester keeps the S2 screens.
 

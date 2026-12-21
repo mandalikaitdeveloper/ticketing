@@ -12,8 +12,7 @@ integration client screens keep their layout; only their permission keys change 
 
 ## Screen flow
 
-> [Planned home navigation](../dashboard/ui.md#screen-flow). The home route will stop showing the greeting after login.
-> The flow below describes the current release.
+> Since 2026-12-21 the home rule is in [dashboard `ui.md`](../dashboard/ui.md#screen-flow) (plan `single-it-dashboard`). The home route shows no greeting. Where the text below says otherwise about `/`, the greeting, or the entry "Dashboard", the dashboard docs win.
 
 ```mermaid
 flowchart LR
@@ -36,7 +35,7 @@ enter (plan BR13). Ticketing reads the permission keys of the ERP token (ADR 002
 
 | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|
-| `/` (`app/(application)/index.tsx`) | Goes to the home page of the keys of the session; without a Ticketing key, Akses Ditolak ([navigation.md](../navigation.md) → Home page). The foundation page is the greeting below | session | – | implemented |
+| `/` (`app/(application)/index.tsx`) | Goes to the home page of the keys of the session; without a Ticketing key, Akses Ditolak ([navigation.md](../navigation.md) → Home page). It shows no page of its own; the greeting was removed on 2026-12-21 | session | – | implemented |
 | `/me` (`app/(application)/me/index.tsx`) | Profile, read-only | session | open the ERP profile | implemented |
 | `/auth/signed-out` (`app/(auth)/auth/signed-out.tsx`) | Spinner during the redirect to ERP login | none | automatic | implemented |
 | `/auth/sso-error` (`app/(auth)/auth/sso-error.tsx`) | Message after a refused or failed SSO login | none | Coba lagi | implemented |
@@ -45,7 +44,9 @@ enter (plan BR13). Ticketing reads the permission keys of the ERP token (ADR 002
 
 ## Elements
 
-### Dashboard `/`
+### Dashboard `/` (removed on 2026-12-21)
+
+Removed by plan `single-it-dashboard`: `/` only redirects ([dashboard `ui.md`](../dashboard/ui.md#screen-flow)). The text below is the record of the removed page.
 
 Floorplan: initial page (one greeting, no list, no KPI; plan BR9). From S2, S5, and S6 a
 holder of a ticket read key lands on another home page ([rbac/ui.md](../rbac/ui.md) → Home page by keys).
@@ -144,7 +145,7 @@ Jabatan passes every non-actor key (rbac BR8) and is not listed.
 
 | Action (permission) | Ticketing user (`sso:ticketing:access` only) | Integration admin (`ticketing:integration:*`) | Auditor (`ticketing:activity-log:read`) |
 |---|---|---|---|
-| open the home page of the keys (one `ticketing:` key) | deny (Akses Ditolak) | allow (greeting) | allow (greeting) |
+| open the home page of the keys (one `ticketing:` key) | deny (Akses Ditolak) | allow (first visible menu entry, else Profil) | allow (Log Aktivitas) |
 | open Profil (session) | allow | allow | allow |
 | Keluar (session) | allow | allow | allow |
 | read activity log (`ticketing:activity-log:read`) | deny | deny | allow |
@@ -165,7 +166,7 @@ None. Ticketing has no profile form and no login form.
 | Screen | Loading | Empty | Error | No permission |
 |---|---|---|---|---|
 | Shell (guard) | full-page spinner while the refresh cookie bootstrap runs | – | refresh 401 → browser to `GET /api/auth/sso/login?return_to=<current path>` | – |
-| Dashboard | none (no request) | – | – | – |
+| Home `/` | the shell loading indicator until `/me` answers; no redirect before | – | the shell error | – |
 | Profil | skeleton of the two sections | – | `Alert` "Profil tidak bisa dimuat. Muat ulang halaman." | – |
 | Keluar | button busy | – | toast "Gagal keluar. Coba lagi." and the session stays | – |
 | Kept screens | unchanged | unchanged | unchanged | sidebar hides the menu; direct URL shows the standard 403 page |
