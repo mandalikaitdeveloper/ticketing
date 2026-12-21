@@ -102,3 +102,6 @@ Notes:
 | CODE r2 | – | codex:gpt-6-luna (medium) | ui.md fix | codex exec -s read-only -c approval_policy=never | 0 | APPROVED; docs/reviews/2026-12-22-it-dashboard-layout-code-r2.md |
 | T6 | T6 | claude:claude-opus-5-5 (QA) | ecded199 | /tmp/itdash/qa.py, shot.py | 0 | BB1–BB11 PASS; no page error |
 | T7 | T7 | claude:claude-opus-5-5 (QA) | – | QA checklist docs/qa/README.md | 0 | docs/qa/2026-12-22-it-dashboard-layout.md Result PASS |
+| QA final r1 | – | codex:gpt-6-luna (medium) | 2d3c2186 | codex exec -s read-only -c approval_policy=never | 0 | REVISE: F1 accepted (head wording), F2 rejected with test lines; docs/reviews/2026-12-22-it-dashboard-layout-qa-r1.md |
+| QA final r2 | – | codex:gpt-6-luna (medium) | report fix | codex exec -s read-only -c approval_policy=never | 0 | APPROVED; docs/reviews/2026-12-22-it-dashboard-layout-qa-r2.md |
+| lessons close-out | – | claude:claude-opus-5-5 | – | lessons.ts check | 0 | L223 (web .env breaks tests), L224 (ChartStyle FSEC002). No lesson: missed gaps test (L055 exists; plan did not apply it), chart band width (design correction found by the planned visual check) |
