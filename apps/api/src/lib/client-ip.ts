@@ -5,7 +5,7 @@ import { parseTrustedProxies, resolveClientIp, type TrustedProxies } from "./tru
 
 /**
  * The address of the client of a request (ADR 0026). Use it for the rate limiters, the session device IP, and the
- * integration key usage IP. It is the peer address unless the peer is in `TRUSTED_PROXIES`; the header of an untrusted
+ * login audit. It is the peer address unless the peer is in `TRUSTED_PROXIES`; the header of an untrusted
  * peer is never read, because a client can write it.
  */
 

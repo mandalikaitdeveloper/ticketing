@@ -117,9 +117,6 @@ const _env = cleanEnv(process.env, {
     POSTMAN_API_KEY: str({ default: "" }),
     POSTMAN_COLLECTION_UID: str({ default: "" }),
 
-    // Integration API (server-to-server): batas request per client per menit.
-    INTEGRATION_RATE_LIMIT_PER_MIN: num({ default: 600 }),
-
     // Reverse proxy (ADR 0026): presets (loopback, linklocal, uniquelocal) and CIDR ranges whose X-Forwarded-For the API trusts.
     // Empty: the API trusts no header and uses the peer address. A bad entry stops the start (checked below).
     TRUSTED_PROXIES: str({ default: "" }),
@@ -146,10 +143,6 @@ if (_env.NODE_ENV === "production") {
 // A test clock on a production server shifts every deadline (AB6). The API and the worker both import this file.
 if (_env.TEST_CLOCK_AT !== "" && _env.DEPLOYMENT_STAGE === "production") {
     throw new Error("TEST_CLOCK_AT must be empty when DEPLOYMENT_STAGE is production");
-}
-
-if (_env.INTEGRATION_RATE_LIMIT_PER_MIN <= 0) {
-    throw new Error("INTEGRATION_RATE_LIMIT_PER_MIN must be positive");
 }
 
 if (!/^[0-9a-fA-F]{64}$/.test(_env.PASETO_LOCAL_KEY)) {
