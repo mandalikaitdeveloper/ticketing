@@ -44,8 +44,8 @@ erDiagram
 | `SsoSession` (`sso_sessions`) | One Ticketing session per SSO login; holds the ID token claims for the whole session | `expires_at` = `started_at` + `SSO_SESSION_MAX_AGE_SEC` (default 43,200) | `@@index([sid])`, `@@index([sub])`, `@@index([expires_at])` | implemented |
 | `RefreshToken` (`refresh_tokens`) | One row per issued refresh token; rotation by session (the session is the family) | `jti` unique; FK `session_id` → `sso_sessions.id` `onDelete: Cascade`; `expires_at` ≤ session `expires_at` | `@@index([session_id])`, `@@index([expires_at])` | implemented (reworked) |
 
-Kept models outside this module: `LoggingActivity` (actor `email`, no foreign key),
-`IntegrationClient` (without the `sso_*` columns and SSO relations), `IntegrationApiKey`. Every
+Kept models outside this module: `LoggingActivity` (actor `email`, no foreign key). `IntegrationClient`
+and `IntegrationApiKey` were removed on 2026-12-21 (plan `2026-12-21-remove-integration-api`). Every
 other model of the ERP schema is not in the baseline (ADR 0007).
 
 ## Enums

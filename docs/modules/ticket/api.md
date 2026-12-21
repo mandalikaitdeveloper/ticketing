@@ -107,8 +107,7 @@ When two 409 causes hold at once, `STALE_VERSION` wins (flow.md → Order of che
 ## Rate limit (open item 7)
 
 No ticket route skips the global limiter. `app.use("*", rateLimiter(...))` runs before the
-route mount (`apps/api/src/app.ts:78-90`). It skips only `/health` and a verified integration API
-key. That skip needs the path prefix `/api/integration/` (`apps/api/src/middleware/integration-auth.ts:10` and `:36-37`), and a
+route mount (`apps/api/src/app.ts:78-90`). It skips only `/health` (`skipPaths`, `apps/api/src/app.ts:82`). A
 ticket route lives under `/api/app`, which accepts a PASETO token only (S20). The limiter
 identity is the account or the IP. In production the limit is 100 requests in 15 seconds, with a
 block of 300 seconds. Under `NODE_ENV=test` the limiter returns at once (`apps/api/src/middleware/rate.limit.ts:119`), so AC56 needs no new test (BR31, user Q9).
