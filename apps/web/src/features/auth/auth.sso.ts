@@ -5,7 +5,9 @@ import { endingSessionAtom } from "./auth.store";
 
 // Browser navigation to the API (not an apiFetch call): the API answers with a redirect to ERP.
 const SSO_LOGIN_PATH = "/api/auth/sso/login";
-const SSO_ERROR_PATH = "/auth/sso-error?reason=provider_error";
+/** Web-only reason: the loop breaker stopped the automatic login. The API never sends it. */
+export const AUTO_LOGIN_STOPPED_REASON = "auto_login_stopped";
+const SSO_ERROR_PATH = `/auth/sso-error?reason=${AUTO_LOGIN_STOPPED_REASON}`;
 const SIGNED_OUT_PATH = "/auth/signed-out";
 /** Web-only reason: the API never sends it. ERP was not reached, so its session can still be active. */
 export const LOGOUT_INCOMPLETE_REASON = "logout_incomplete";
@@ -107,26 +109,37 @@ export function reloadIfRestoredWhileLeaving(event: PageTransitionEvent): void {
  * starts the login by hand (FS04). One page navigates once: parallel 401 responses call this
  * several times and count as one attempt.
  */
-export function autoSsoLogin(returnTo?: string | null, navigation: "assign" | "replace" = "assign"): void {
+export function autoSsoLogin(returnTo?: string | null): void {
   // A concurrent 401 must not start login before ERP finishes ending the session.
   if (leaving || jotaiStore.get(endingSessionAtom)) return;
   leaving = true;
   const now = Date.now();
   const attempts = readAttempts(now);
   if (attempts === null) {
-    window.location[navigation](SSO_ERROR_PATH);
+    window.location.assign(SSO_ERROR_PATH);
     return;
   }
   if (attempts.length >= MAX_ATTEMPTS) {
     writeAttempts([]);
-    window.location[navigation](SSO_ERROR_PATH);
+    window.location.assign(SSO_ERROR_PATH);
     return;
   }
   if (!writeAttempts([...attempts, now])) {
-    window.location[navigation](SSO_ERROR_PATH);
+    window.location.assign(SSO_ERROR_PATH);
     return;
   }
-  window.location[navigation](ssoLoginUrl(returnTo));
+  window.location.assign(ssoLoginUrl(returnTo));
+}
+
+/**
+ * The SSO login of `/auth/signed-out`, the one planned step after the ERP logout. It is not a loop, so it
+ * does not count an attempt: counting it tripped the breaker when the user opened Ticketing again within
+ * 30 s. A real loop still trips, because the callback returns to an app page whose guard counts.
+ */
+export function startSsoLoginAfterSignOut(): void {
+  if (leaving) return;
+  leaving = true;
+  window.location.replace(ssoLoginUrl());
 }
 
 /**
