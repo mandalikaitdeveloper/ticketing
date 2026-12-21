@@ -1,7 +1,103 @@
 # Plan: Remove the integration API
 
 Date: 2026-12-21 · Branch: `feature/remove-integration-api` (flow §2.0) · Tier: Full (Prisma migration, contract change, RBAC keys, destructive operation, backend and frontend tracks)
-Modules: none (platform change). The `integration-client` row of `docs/prd/README.md` has no module docs.
+Modules: none (platform change). The `integration-client` row of `docs/prd/README.md` has no module docs. No ADR: user decision Q4; this plan records the decision.
+
+## Change brief
+
+- Remove the server-to-server integration API and its admin module from Ticketing: routes, middleware, screens, permission keys, Prisma models, env variable, seed script, and tests.
+- Why: the user decided on 2026-12-21 that Ticketing does not need it. The router has no resource route, so no system loses data access (`## Discovery` → Codebase findings).
+- Contract lock: drop `IntegrationClient`, `IntegrationApiKey`, and `IntegrationClientStatus` with one migration; remove `packages/shared/src/integration/`, the enum schema in `enums.ts`, and the two `ticketing:integration:*` keys from the registry, the level map, the dependency map, and the ERP manifest.
+- Repoint the agent docs from `integration-client` to `category` as the reference module (Q2). Remove the `integration-client` PRD row (Q4).
+- Release step (manual, after production deploy): an ERP admin uploads the new manifest to the SSO client `ticketing` and removes the two keys from ERP Jabatan (`docs/integration/ticketing-rbac-erp-change.md` steps 1–3).
+- Non-goals: historical records (ADRs, plans, reviews, lessons, QA reports) stay unchanged; no change to `activity-log`, `me`, or `auth` behavior.
+- Diagrams: none. The change removes a leaf module and two leaf tables; no other model relates to them (`schema.prisma:38-76`), and no remaining flow changes.
+
+## Per position
+
+Hand-off order: SA → ARC → BE / FE → ARC (records) → QA. Team mode; this session's git email holds every position.
+
+| Position | Holder | Tasks | Done when | Hand-off to |
+|---|---|---|---|---|
+| SA | mikaeladityan | T1–T3 | Ready stop passed (2026-12-21, commit `9ee25a82`); SA hand-off note | ARC (mikaeladityan) |
+| ARC | mikaeladityan | T4–T6, T14–T17 | Start bundle approved, `self-review ARC`, contract SHA with `packages/shared gate` green; agent docs repointed; records (PRD row removed, module docs, Postman) | BE, FE; after T17: QA (mikaeladityan) |
+| BE | mikaeladityan | T7–T10 | API code and tests removed, affected tests and API typecheck green, security self-review, track merged | ARC (mikaeladityan) |
+| FE | mikaeladityan | T11–T13 | Web code and tests removed, logic and UI tests and web typecheck green, security self-review, track merged | ARC (mikaeladityan) |
+| QA | mikaeladityan | T18–T21 | CODE branch review `APPROVED`, QA report PASS, sign-off | User (end stop) |
+
+The full gate (`backend-verify`, `frontend-verify`) runs once on the final commit in `branch-finish` §2. It is not a task.
+
+## Tasks
+
+| # | Track | Owner | Layer | Files | REQUIRED SKILL | Rules | Verification | Depends |
+|---|---|---|---|---|---|---|---|---|
+| T1 | docs | SA | discovery | `docs/plans/2026-12-21-remove-integration-api.md` (`## Discovery`) | `feature-discovery` | – | Done: commit `9ee25a82`; Ready 2026-12-21 | – |
+| T2 | docs | SA | self-review | – | `feature-discovery` | – | Ledger row `self-review SA`: every BR has an AC; AC1, AC2, AC3, AC7 are negative cases; no open question | T1 |
+| T3 | docs | SA | hand-off | – | none (hand-off) | – | Next ARC (mikaeladityan); SA stops | T2 |
+| T4 | contract | ARC | migration, shared contract | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/<ts>_remove_integration_api/migration.sql`, `apps/api/src/test/migration/drp-baseline.test.ts`, `apps/api/src/test/setup.ts`, `packages/shared/src/integration/` (delete), `packages/shared/src/enums.ts`, `packages/shared/src/rbac/{permissions,permission-levels,permission-dependencies}.ts` and their `.test.ts`, `packages/shared/src/rbac/scope.test.ts`, `docs/integration/ticketing-permissions.json` (regenerated) | `backend-database`, `backend-auth` | D01, D11, H01, H07, S01 | One contract-lock commit (L111), two phases (N2). From `apps/api`: `env DATABASE_URL=<contract dev db> bunx prisma migrate deploy`; same with `migrate status`; `bunx prisma generate`; `env DATABASE_URL=<contract test db> bunx prisma migrate deploy`; `bun run test:migration` (the baseline test fails first on the dropped tables, AC8). `bun run --cwd packages/shared manifest`; `bun run --cwd packages/shared gate` (AC6). `bun run --cwd apps/api typecheck` and `bun run --cwd apps/web typecheck` show errors only in the caller list of N1 | T5 |
+| T5 | contract | ARC | self-review | – | `feature-plan` | – | Ledger row `self-review ARC` before the start bundle: plan checklist; every AC maps to a Verification; every grep hit has an owner | T3 |
+| T6 | contract | ARC | hand-off | – | none (hand-off) | – | Contract SHA and the N1 caller list to BE and FE (mikaeladityan). ARC stops until T10 and T13 | T4, T5 |
+| T7 | be | BE | endpoint | Delete `apps/api/src/modules/integration/`, `apps/api/src/modules/application/integration-client/`, `apps/api/src/middleware/integration-{auth,scope}.ts`, `apps/api/src/lib/integration-{auth-registry,key}.ts`, `apps/api/scripts/seed-integration-client.ts`, `apps/api/src/test/integration/`, `apps/api/src/test/integration-client/`, `apps/api/src/test/lib/integration-key.test.ts`. Edit `apps/api/src/app.ts`, `apps/api/src/modules/application/app.routes.ts`, `apps/api/src/config/env.ts`, `apps/api/src/types/index.ts`, `apps/api/package.json` (script), the tests in N3. Add `apps/api/src/test/app/removed-integration.route.test.ts` | `backend-endpoint`, `backend-auth`, `backend-testing` | A01, S01, S02, T02, T03 | New test fails first (AC1, AC2: both paths answer 404 with an admin token and with an API key header): `cd apps/api && NODE_ENV=test bun test --serial src/test/app/removed-integration.route.test.ts`; then the N3 files; `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/api gate`; `grep -rniE "integration-client|integrationClient|IntegrationApiKey|INTEGRATION_RATE|isVerifiedIntegration" apps/api/src apps/api/scripts apps/api/package.json` empty (AC3, AC9) | T6 |
+| T8 | be | BE | docs | `apps/api/README.md`, `apps/api/docs/README.md`, `apps/api/docs/DATABASE.md` | `backend-dev-flow` | – | `grep -niE "integration" apps/api/README.md apps/api/docs/README.md apps/api/docs/DATABASE.md` shows no integration API row; links resolve | T7 |
+| T9 | be | BE | self-review | – | `backend-security-review` | – | Affected tests and API typecheck green; security evidence file; ledger row `self-review BE` | T8 |
+| T10 | be | BE | hand-off | – | none (hand-off) | – | Track branch `feature/remove-integration-api-be` merged into the plan branch after the CODE review; next ARC. BE stops | T9 |
+| T11 | fe | FE | route, ui | Delete `apps/web/src/app/(application)/integration-client/`, `apps/web/src/features/integration-client/`, `apps/web/src/test/integration-client/`. Edit `apps/web/src/components/layout/sidebar.config.ts`, `apps/web/src/routeTree.gen.ts` (regenerated), the tests in N4 | `frontend-route`, `frontend-auth`, `frontend-testing` | FA01, FS1, FT02 | Sidebar and menu-search tests fail first on a system account that still sees Integrasi (AC4): `bun run --cwd apps/web test:logic src/test/layout`; `bun run --cwd apps/web test:ui src/test/layout`; `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/web gate`; `bun run --cwd apps/web build`; `bun run check:parity`; `grep -rniE "integration-client|integrationRead|integrationManage" apps/web/src` empty (AC9) | T6 |
+| T12 | fe | FE | self-review | – | `frontend-security-review` | – | Affected tests, web typecheck, and build green; security evidence file; ledger row `self-review FE` | T11 |
+| T13 | fe | FE | hand-off | – | none (hand-off) | – | Track branch `feature/remove-integration-api-fe` merged into the plan branch after the CODE review; next ARC. FE stops | T12 |
+| T14 | docs | ARC | tests | `scripts/__tests__/frontend-test-partition.test.ts` | `frontend-testing` | – | `bun test scripts/__tests__/frontend-test-partition.test.ts`; `bun run typecheck:scripts` | T13 |
+| T15 | docs | ARC | docs | The 42 `.agents/skills/` files of the discovery grep, `AGENTS.md`, `docs/ai-development-flow.md`, `docs/conventions/discovery.md` | `lessons-learned`, `module-documentation` | – | `grep -rniE "integration-client|integration-auth|integration-scope|modules/integration" .agents AGENTS.md docs/ai-development-flow.md docs/conventions` empty (AC10); each repointed example names a real `category` file; DESIGN review (flow §2.0, `.agents/` change) | T14 |
+| T16 | docs | ARC | docs | `docs/prd/README.md` (remove the row and its footnote mention), `docs/modules/README.md`, `docs/modules/navigation.md`, `docs/modules/{rbac,auth,department,ticket}/` hits, `docs/integration/ticketing-rbac-erp-change.md` (key count and release note), `apps/api/docs/postman/ticketing.postman_collection.json` | `module-documentation` | – | `bun run --cwd apps/api postman:validate`; `bun run team:queue` passes without an `integration-client` row (AC11); links resolve | T10, T13, T15 |
+| T17 | docs | ARC | hand-off | – | none (hand-off) | – | Records commit; next QA (mikaeladityan). ARC stops | T16 |
+| T18 | qa | QA | black box | `docs/qa/2026-12-21-remove-integration-api.md` → Black box | `frontend-testing`, `backend-testing` | – | One BB case per AC1–AC11; AC5 by a browser check of `/integration-client` (not-found page); every row PASS | T17 |
+| T19 | qa | QA | white box | same file → White box, Security review | `backend-security-review`, `frontend-security-review`, `backend-code-review`, `frontend-code-review` | – | One WB row per BR1–BR7 with `path:line` and its test; security evidence PASS; CODE branch review `APPROVED` | T17 |
+| T20 | qa | QA | self-review | – | none (QA checklist: docs/qa/README.md) | – | Ledger row `self-review QA`; QA final review round `APPROVED` | T18, T19 |
+| T21 | qa | QA | hand-off | same file → Sign-off | none (hand-off) | – | QA sign-off, then `branch-finish`; end stop. QA stops | T20 |
+
+Notes:
+- N1 (caller list after the contract lock): the API typecheck fails in the files that T7 deletes or edits (`app.ts`, `app.routes.ts`, `types/index.ts`, the integration modules, middleware, lib, seed script, and the tests in N3). The web typecheck fails in the files that T11 deletes or edits (`sidebar.config.ts`, the feature folder, the routes, and the tests in N4). No other caller may fail.
+- N2 (migration): the contract worker edits `schema.prisma` only and stops (`Outcome: checkpoint`). The orchestrator writes the SQL with `migrate diff` (non-interactive session, L085). The worker checks that the SQL holds only the two `DROP TABLE` statements, their foreign key, and `DROP TYPE "IntegrationClientStatus"`. `drp-baseline.test.ts` and `setup.ts` move with the contract, because `test:migration` and every API suite read them.
+- N3 (BE test edits): `src/test/setup.reset.test.ts`, `middleware/permission.test.ts`, `auth/session.route.test.ts`, `auth/sso/sso.utils.test.ts`, `auth/sso/sso.callback.test.ts`, `me/me.route.test.ts`, `lib/prisma-errors.test.ts`, `lib/paseto.test.ts`, `ticket/ticket.text-nul.route.test.ts`, `ticket/ticket.text-control.route.test.ts`, `ticket/ticket-route-keys.table.ts`. Replace a sample key with another registry key; remove rows of removed routes. Keep each test's intent.
+- N4 (FE test edits): `test/auth/use.permissions.test.tsx`, `test/auth/require-permission.test.ts`, `test/layout/{account-menu-items,use.navigation,sidebar-nav,menu-search}.test.tsx`, `test/layout/{navigation-target,sidebar.permissions,sidebar.active-path,navigation-search}.test.ts`, `test/lib/route-search-leak.test.tsx`, `test/lib/route-input.test.ts`.
+- N5 (paths without a Path ownership row belong to `ARC`, `docs/team.md`): `scripts/`, `.agents/`, `docs/integration/`, `AGENTS.md`. The repo-root partition test (T14) runs after the FE merge, because it names a web test file that T11 deletes.
+
+## Ownership
+
+| Track | Owner | Worktree / branch | May write | Must not write |
+|---|---|---|---|---|
+| contract | ARC (mikaeladityan) via `claude:opus` worker | `feature/remove-integration-api` | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/`, `apps/api/src/test/migration/drp-baseline.test.ts`, `apps/api/src/test/setup.ts`, `packages/shared/src/integration/`, `packages/shared/src/enums.ts`, `packages/shared/src/rbac/`, `docs/integration/ticketing-permissions.json` | `apps/web/`, other `apps/api/src/` paths |
+| be | BE (mikaeladityan) via `claude:sonnet` worker | `feature/remove-integration-api-be` | `apps/api/src/` (except the contract paths), `apps/api/scripts/seed-integration-client.ts`, `apps/api/package.json`, `apps/api/README.md`, `apps/api/docs/README.md`, `apps/api/docs/DATABASE.md` | `apps/web/`, `packages/`, `apps/api/prisma/`, Postman |
+| fe | FE (mikaeladityan) via `claude:sonnet` worker | `feature/remove-integration-api-fe` | `apps/web/src/app/`, `apps/web/src/features/integration-client/`, `apps/web/src/components/layout/sidebar.config.ts`, `apps/web/src/test/`, `apps/web/src/routeTree.gen.ts` | `apps/api/`, `packages/` |
+| docs | ARC (this session) | `feature/remove-integration-api`, after the tracks merge | `scripts/__tests__/frontend-test-partition.test.ts`, `.agents/skills/`, `AGENTS.md`, `docs/ai-development-flow.md`, `docs/conventions/`, `docs/modules/`, `docs/prd/README.md`, `docs/integration/ticketing-rbac-erp-change.md`, Postman collection, the plan ledger | `apps/*/src/`, `packages/` |
+| qa | QA (mikaeladityan) | `feature/remove-integration-api`, after the records commit | `docs/qa/2026-12-21-remove-integration-api.md`, its review records, the plan ledger | `apps/`, `packages/`, `docs/modules/` |
+
+## Execution Context
+
+- Execution mode: `PENDING`
+- Transport: `cli` (`ORCA_TERMINAL_HANDLE` unset; claude 2.1.345, codex 0.179.0)
+- Orchestrator: this session, `claude:claude-opus-5-5`
+- Doc author: this session, `claude:claude-opus-5-5` (SA and ARC)
+- Doc reviewer: `codex:gpt-6-luna`, effort medium (user choice 2026-12-21)
+- Main executor (contract, ARC): `claude:opus` worker (user choice 2026-12-21)
+- Parallel executors: `be = claude:sonnet; fe = claude:sonnet` (user choice 2026-12-21)
+- Cost cap per Claude worker launch: `--max-budget-usd 15`
+- Code reviewer: `codex:gpt-6-luna`, effort medium
+- Review cap: 5 per stage
+- Finish: push + draft PR + CI check
+- GitHub tracking: `no`
+- Team mode: `team`
+- Positions: `SA=mikaeladityan; ARC=mikaeladityan; BE=mikaeladityan; FE=mikaeladityan; QA=mikaeladityan`
+- QA report: `docs/qa/2026-12-21-remove-integration-api.md` (scope: AC1–AC11, BR1–BR7 from `## Discovery`)
+- Contract SHA: `PENDING`
+- Fork SHA (track worktrees start here): `PENDING`
+- Base commit: `PENDING`
+- Environment per track: `PENDING` (O3)
+
+## Ledger
+
+| Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
+|---|---|---|---|---|---|---|
+| self-review SA | – | claude:claude-opus-5-5 | 9ee25a82 | – | – | Copied from the SA hand-off note: every BR has an AC; AC1, AC2, AC3, AC7 are negative cases; no open question |
+| self-review ARC | – | claude:claude-opus-5-5 | 9ee25a82 → plan commit | feature-plan checklist | – | Every task has Owner, skill, rules, Verification; groups in hand-off order with self-review and hand-off rows; AC1–AC11 and BR1–BR7 map to T4, T7, T11, T15, T16, T18, T19; every grep hit of apps/, packages/, docs/, .agents/, scripts/ has an owner row (L055, L192); no fe task before the contract SHA |
 
 ## Discovery
 
