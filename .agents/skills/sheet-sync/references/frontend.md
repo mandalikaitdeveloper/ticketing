@@ -4,7 +4,7 @@
 > `distribution-center` module (UI: "Pusat Distribusi").
 
 Canonical: No Ticketing reference yet; follow the template. For the feature layout copy
-`apps/web/src/features/integration-client/`. Files to create:
+`apps/web/src/features/category/`. Files to create:
 - `apps/web/src/features/distribution-center/sheet/{sheet.service.ts,use.sheet.ts}`
 - `apps/web/src/features/distribution-center/components/{distribution-center-sheet-link-button.tsx,distribution-center-sheet-sync-drawer.tsx}`
 - Tests: `apps/web/src/test/distribution-center/sheet/` (service, hooks, link button, drawer).

@@ -30,7 +30,7 @@ Mutation hooks (`useForm<X>`, `useAction<X>`): `frontend-api-client/references/c
 ```ts
 // src/features/distribution-center/distribution-center-form.schema.ts
 // Illustrative: Ticketing has no distribution-center module yet. A real form schema:
-// src/features/integration-client/integration-client-form.schema.ts
+// src/features/category/category-form.schema.ts
 export const DistributionCenterFormSchema = RequestDistributionCenterBaseSchema.extend({
     status: z.enum(["ACTIVE", "INACTIVE"]),
     lead_time_days: z.string().trim(),                 // text in the form, number on the wire
@@ -108,7 +108,7 @@ failure. Never `window.confirm`, a link, or a GET request. Template:
 
 Test-first in `bun run test:logic`: the form schema and the converter, and the mutation hook
 (invalidation, toast, idempotency key reuse). One component test per form shape that proves a
-400/422 detail reaches its field (`src/test/integration-client/` (an `integration-client` form dialog test)
+400/422 detail reaches its field (`src/test/category/category-page.test.tsx`
 pattern, `bun run test:ui`). Recipes: `frontend-testing/references/patterns.md` (FQ01,
 FQ02, FQ07).
 

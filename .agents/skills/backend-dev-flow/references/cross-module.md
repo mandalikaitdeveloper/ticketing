@@ -6,7 +6,7 @@ business-agnostic), D03 (transactions).
 ## The boundary
 
 A top-level feature is the first folder under `src/modules/application/` (`activity-log`,
-`integration-client`, `me`, …). A service must not import a file of another top-level feature.
+`category`, `me`, …). A service must not import a file of another top-level feature.
 Sub-features inside one top-level feature may import each other.
 
 | Need | Mechanism |

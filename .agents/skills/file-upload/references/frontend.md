@@ -2,7 +2,7 @@
 
 > **Status:** Ticketing has no upload feature yet. Use the pattern, not a path. No Ticketing reference yet;
 > follow the template. The example is a supporting document on a `replenishment-plan`
-> (UI: "Rencana Replenishment"). For the feature layout, copy `apps/web/src/features/integration-client/`.
+> (UI: "Rencana Replenishment"). For the feature layout, copy `apps/web/src/features/category/`.
 
 Files to create (example names):
 - `apps/web/src/features/<module>/attachment/attachment.service.ts` (upload, download, remove)

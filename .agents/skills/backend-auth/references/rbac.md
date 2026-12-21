@@ -25,7 +25,7 @@ packages/shared/src/rbac/permissions.ts      ← Ticketing copy of the keys (CAT
 const CATALOG = {
   ticketing: {
     activityLogRead: { key: "ticketing:activity-log:read", description: "Lihat log aktivitas", group: "Log Aktivitas" },
-    integrationRead: { key: "ticketing:integration:read", description: "Lihat client & API key integrasi", group: "Integrasi" },
+    categoryManage: { key: "ticketing:category:manage", description: "Mengelola kategori tiket", group: "Pengaturan" },
     // ...
   },
 } as const;

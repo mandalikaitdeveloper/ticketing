@@ -49,7 +49,7 @@ const auth = (t: string) => ({ Authorization: `Bearer ${t}` });
 const json = (t: string) => ({ ...auth(t), "content-type": "application/json" });
 
 const res = await app.request("/api/app/activity-logs?search=login", { headers: auth(readerToken) });
-const created = await app.request("/api/app/integration-clients", { method: "POST", headers: json(superToken), body: JSON.stringify(payload) });
+const created = await app.request("/api/app/categories", { method: "POST", headers: json(superToken), body: JSON.stringify(payload) });
 ```
 
 Multipart upload:
@@ -67,7 +67,7 @@ const res = await app.request("/api/app/demand-forecast/import/preview", { metho
 // success: { status: "success", data }
 const body = (await res.json()) as { data: { slug: string } };
 expect(res.status).toBe(201);
-expect(ResponseIntegrationClientSchema.safeParse(body.data).success).toBe(true);
+expect(ResponseCategoryItemSchema.safeParse(body.data).success).toBe(true);
 
 // error: { success: false, error, message, code, details?, requestId }
 const err = (await res.json()) as { code: string; details?: unknown };
@@ -96,5 +96,5 @@ through the global limiter.
 ## Spying inside a route test
 
 A route test may `spyOn` a service function to force an error path the data cannot reach
-or to observe the call (for example `spyOn(integrationClientService, "<function>")`). Restore it in `afterEach` (`mockRestore()`). Never `mock.module` on a
+or to observe the call (for example `spyOn(categoryService, "listCategories")`). Restore it in `afterEach` (`mockRestore()`). Never `mock.module` on a
 module that other test files import.

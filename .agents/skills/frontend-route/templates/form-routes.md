@@ -12,8 +12,8 @@ Owned elsewhere, used here:
 
 | Screen | Shape | Real example |
 |---|---|---|
-| Master data create / edit (few fields) | Form dialog opened from the list | `features/integration-client/components/integration-client-form-dialog.tsx` |
-| Detail view | Page route `$code.tsx` (`$slug/index.tsx` for a slug) | `app/(application)/integration-client/$code.tsx` |
+| Master data create / edit (few fields) | Form dialog opened from the list | `features/category/components/category-add-dialog.tsx` and `category-edit-dialog.tsx` |
+| Detail view | Page route `$number.tsx` (`$slug/index.tsx` for a slug) | `app/(application)/ticket/$number.tsx` |
 | Long document edit | Page route `$slug/edit.tsx` | No Ticketing reference yet; follow the template. |
 | Create that depends on the user's permissions | Redirect route | No Ticketing reference yet; follow the template. |
 

@@ -15,7 +15,7 @@ Before you start, read `../backend-dev-flow/SKILL.md` (preflight + rule summary)
 example, `distribution-center` (UI: "Pusat Distribusi"): master data with a slug identity, soft
 delete with trash, P2002 mapping, and an activity log. It is an example only: no module of that
 name exists yet. Real Ticketing modules to copy for structure: `activity-log/` (list, filter,
-pagination) and `integration-client/` (CRUD with status actions) in
+pagination) and `category/` (CRUD with status actions) in
 `apps/api/src/modules/application/`. Copy the pattern, rename, and cut what the feature does not
 need.
 
@@ -29,7 +29,7 @@ by copying the closest module.
 - Folder: `src/modules/application/<module>/` for a new top-level feature, or
   `<feature>/<sub-feature>/` inside an existing one (for example `distribution-center/region/`).
 - Files: `<feature>.{schema,service,controller,route}.ts` (singular or the folder name, as the
-  neighbors do: `integration-client.*.ts` in `integration-client/`).
+  neighbors do: `category.*.ts` in `category/`).
 - Prisma model: PascalCase singular (`DistributionCenter`), table `@@map("distribution_centers")`.
 - URL: `/api/app/<module>` (kebab-case, mounted in `app.routes.ts`) or under the parent route.
 - Permission keys: `ticketing:<module>:<action>` (for example `ticketing:distribution-center:write`) in

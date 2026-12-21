@@ -74,7 +74,7 @@ describe("DistributionCenterService.softDelete", () => {
 Per service function: success + every error it throws (T01). For a document service, add the
 T07 race (Pattern B with a held row lock when order matters), the T08 idempotency tests, and one
 test per abuse-case row (T11) — `backend-testing` → `references/integrity.md`. A real Ticketing service
-test to copy for structure: `src/test/integration-client/integration-client.service.test.ts`.
+test to copy for structure: `src/test/category/category.service.test.ts`.
 
 ## `src/test/distribution-center/distribution-center.routes.test.ts`
 

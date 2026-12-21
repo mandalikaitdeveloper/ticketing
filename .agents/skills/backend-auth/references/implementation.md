@@ -9,10 +9,9 @@ apps/api/src/
 ├─ middleware/auth.ts         # authenticate
 ├─ middleware/permission.ts   # requirePerm, requireAnyPerm
 ├─ middleware/origin.ts       # originGuard (cookie-based refresh and logout)
-├─ middleware/integration-auth.ts, integration-scope.ts   # API-key clients
 ├─ modules/auth/             # refresh, logout, cleanup/, sso/ (login, callback, back-channel logout)
 ├─ modules/application/me/   # GET /api/app/me: the identity of the session
-└─ types/index.ts             # RequestUser, IntegrationClientContext
+└─ types/index.ts             # RequestUser, ApiResponse, PaginatedResponse re-export
 ```
 
 Ticketing has no password, account table, role, or division. ERP-FLAMBOYAN owns them. The user signs
@@ -87,19 +86,11 @@ await service.create(body, user.email);                     // actorEmail for cr
 ## Field gating — `hasPerm(c, key)`
 
 ```ts
-const canSee = hasPerm(c, PERMISSIONS.ticketing.integrationManage);
+const canSee = hasPerm(c, PERMISSIONS.ticketing.categoryManage);
 return sendSuccess(c, canSee ? data : stripManageFields(data), 200);
 ```
 
 It mirrors `requirePerm` (is_system → true) and reads `user.perms`, never `user.permissions`.
-
-## Integration clients — `/api/integration/v1`
-
-`authenticateIntegration` verifies the API key from the Bearer header and sets
-`c.get("integrationClient")` (`{ id, code, scopes, keyId }`). `requireScope(scope)` returns 403
-`INTEGRATION_FORBIDDEN_SCOPE` when the client lacks the scope. A per-client rate limiter follows
-the authentication. Clients and keys are managed under `/api/app/integration-clients` with
-`ticketing:integration:read|manage`. `modules/integration/` has the auth only and no resource route yet.
 
 ## Rate limits (S15)
 

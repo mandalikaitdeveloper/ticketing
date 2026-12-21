@@ -6,7 +6,7 @@ this file holds the code. Rules: FF01–FF08, FS10, FT05, FU04.
 ## 4. The form component — `DistributionCenterFormDialog`
 
 Illustrative shape: Ticketing has no distribution-center module yet. A real Ticketing dialog:
-`src/features/integration-client/components/integration-client-form-dialog.tsx`.
+`src/features/category/components/category-add-dialog.tsx` (create) and `category-edit-dialog.tsx` (edit).
 The dialog owns `open`. The form owns validation, field errors, and the pending state.
 
 ```tsx

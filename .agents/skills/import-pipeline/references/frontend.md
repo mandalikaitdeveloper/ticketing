@@ -7,7 +7,7 @@ Rules: FA02, FA04, FA09, FT02, FT03, FT05, FT09, FD01–FD03, FD05, FD10, FF07, 
 FU05, FU08, FS01, FS08, FQ01, FQ03, FQ04, FQ07.
 Reference implementation: No Ticketing reference yet; follow the template. For the feature layout copy
 `apps/web/src/features/activity-log/`; for a route under `apps/web/src/app/(application)/` see
-`activity-log` and `integration-client`. Tests go in `apps/web/src/test/<module>/<scope>/import/`.
+`activity-log` and `category`. Tests go in `apps/web/src/test/<module>/<scope>/import/`.
 
 ## Folder
 

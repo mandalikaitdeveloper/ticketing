@@ -29,8 +29,8 @@ const router = createTanStackRouter({
 
 `apiFetch` throws `ApiClientError` for every non-2xx, also 404 (FD03). No Ticketing code calls
 `notFound()` today. A detail route that needs a "not found" text overrides `errorComponent`
-and checks the status. Illustrative: Ticketing has no such route yet. Closest real route:
-`app/(application)/integration-client/$code.tsx`.
+and checks the status. The sample below is illustrative. Closest real route:
+`app/(application)/ticket/$number.tsx`.
 
 ```tsx
 function DistributionCenterDetailError({ error }: { error: unknown }) {

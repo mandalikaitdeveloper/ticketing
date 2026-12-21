@@ -54,7 +54,7 @@ create a module folder.
    no DTO shape.
    **Consumer rule** (this rule's owner). It applies to a module with screens. Every endpoint
    in `api.md` has a consumer. A consumer is an `Elements` row, a job in `flow.md`, or an
-   external caller (for example the integration API). Name an external caller in the
+   external caller (a system outside the web app). Name an external caller in the
    endpoint's `Purpose` cell. A module without screens is exempt.
 3. **Mark the status of each item:** `implemented`, `planned (<plan path>)`, or `removed`. An
    agent must see what exists today. The `Status` column of `docs/modules/README.md` uses the

@@ -14,17 +14,17 @@ apps/api/
 │  ├─ seed.ts, seed-rbac.ts, seed-charge-categories.ts, seed-data/
 ├─ prisma.config.ts            # schema + migrations path, seed command, DATABASE_URL via dotenv/config
 ├─ bunfig.toml                 # [test] preload = ["./src/test/preload.ts"]
-├─ scripts/                    # check-conventions.ts + conventions/, gen-feature.ts (stub), integration and Postman scripts
+├─ scripts/                    # check-conventions.ts + conventions/, gen-feature.ts (stub), Postman scripts
 └─ src/
    ├─ server.ts                # Bun.serve(app.fetch) + init + graceful shutdown
    ├─ worker.ts                # BullMQ worker registry + Job Scheduler bootstrap + shutdown
    ├─ app.ts, rpc.ts           # app-and-state.md
    ├─ config/                  # env.ts, prisma.ts, redis.ts, queue.ts
-   ├─ middleware/              # auth, active, permission, system, rate.limit, error.handler, request, request.logger, sanitizer, origin, integration-*
+   ├─ middleware/              # auth, active, permission, system, rate.limit, error.handler, request, request.logger, sanitizer, origin
    ├─ lib/                     # business-agnostic helpers (A08)
    ├─ queues/                  # shared processors: activity-log
-   ├─ types/index.ts           # RequestUser, PaginatedResponse re-export, IntegrationClientContext
-   ├─ modules/{auth,application,integration}/
+   ├─ types/index.ts           # RequestUser, ApiResponse, PaginatedResponse re-export
+   ├─ modules/{auth,application}/
    └─ test/                    # preload.ts, setup.ts, test-environment.ts, arch/, conventions/, migration/, <feature>/
 ```
 
@@ -86,5 +86,4 @@ add it to `apps/api/.env.example` with a placeholder, and add it to the CI `env:
 | `check:conventions` | `bun scripts/check-conventions.ts` | R001–R011 (`--rule R002` for one rule) |
 | `check:arch` | `NODE_ENV=test ARCH_ONLY=1 bun test --timeout 60000 src/test/arch/` | Structural rules, no database |
 | `check` / `gate` | conventions + arch (+ typecheck in `gate`) | Package gate used by `turbo run gate` |
-| `integration:seed-client` | `bun scripts/seed-integration-client.ts` | Seeds an integration client. Ticketing has no `prisma/seed` and no RBAC seed (ADR 0007) |
 | `gen:feature` | `bun scripts/gen-feature.ts` | Stub: prints "not implemented yet". Scaffold by copying a module (`backend-module`) |
