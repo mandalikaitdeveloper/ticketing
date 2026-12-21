@@ -1,13 +1,14 @@
 import { usePageTitle } from "@/components/providers/page-title";
 import { Button } from "@/components/ui/button";
-import { SummaryCards } from "../../summary/components/summary-cards";
 import { useSummaryCards } from "../../summary/use.summary";
 import { useDashboardCards } from "../use.dashboard";
+import { CategoryChart, PriorityChart, ResolutionChart, StatusChart } from "./count-charts";
 import { FirstResponseTile } from "./first-response-tile";
 import { LateList, LateTile } from "./late-card";
-import { WorkloadList, WorkloadTile } from "./workload-card";
+import { ResolutionTile } from "./resolution-tile";
+import { OpenTile, WorkloadChart } from "./workload-card";
 
-/** Overview page. The four S7 cards stand above the three S12 tiles and the two lists (S7 BR10, S12 BR2). */
+/** Overview page in three bands: KPI tiles, the late list with the workload chart, four charts (BR16). */
 export function DashboardPage() {
     usePageTitle("Dasbor IT");
     const summary = useSummaryCards();
@@ -31,15 +32,21 @@ export function DashboardPage() {
                     {busy ? "Memuat..." : "Muat Ulang"}
                 </Button>
             </header>
-            <SummaryCards cards={summary} />
-            <div className="grid gap-4 md:grid-cols-3">
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
                 <LateTile query={dashboard.late} />
-                <WorkloadTile query={dashboard.workload} />
+                <OpenTile query={dashboard.workload} />
                 <FirstResponseTile query={dashboard.firstResponse} />
+                <ResolutionTile query={summary.resolution} />
             </div>
             <div className="grid gap-4 lg:grid-cols-3">
                 <LateList query={dashboard.late} />
-                <WorkloadList query={dashboard.workload} />
+                <WorkloadChart query={dashboard.workload} />
+            </div>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+                <StatusChart query={summary.status} />
+                <PriorityChart query={summary.priority} />
+                <CategoryChart query={summary.category} />
+                <ResolutionChart query={summary.resolution} />
             </div>
         </div>
     );

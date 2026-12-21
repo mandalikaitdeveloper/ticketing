@@ -1,14 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { barPercent, counterAccessibleName, counterLabel } from "@/features/ticket/summary/summary.utils";
-
-describe("barPercent", () => {
-    it("gives the share of the total, and no bar when the total is 0", () => {
-        expect(barPercent(3, 12)).toBe(25);
-        expect(barPercent(12, 12)).toBe(100);
-        expect(barPercent(0, 12)).toBe(0);
-        expect(barPercent(0, 0)).toBeNull();
-    });
-});
+import { counterAccessibleName, counterLabel } from "@/features/ticket/summary/summary.utils";
 
 describe("counterLabel (AC10)", () => {
     it("hides 0 and null, shows 1 to 99, and caps at 99+", () => {

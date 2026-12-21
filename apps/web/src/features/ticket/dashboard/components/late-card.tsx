@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { ResponseTicketDashboardLateDTO } from "@ticketing/shared/ticket/dashboard/dashboard.schema";
+import { cn } from "@/lib/utils";
 import { CardHeading, CardShell, type CardQuery } from "../../summary/components/card-shell";
 import { ticketNumber } from "../../ticket.labels";
 import { formatDuration, formatTargetTime } from "../dashboard.utils";
@@ -12,7 +13,7 @@ export function LateTile({ query }: { query: LateQuery }) {
             {(data) => (
                 <>
                     <CardHeading label="LEWAT TARGET" />
-                    <p className="text-3xl font-bold tabular-nums">{data.count}</p>
+                    <p className={cn("text-3xl font-bold tabular-nums", data.count > 0 ? "text-destructive" : "text-foreground")}>{data.count}</p>
                     <p className="text-xs text-muted-foreground">Tiket Baru atau Diproses yang melewati target.</p>
                 </>
             )}
@@ -41,16 +42,18 @@ export function LateList({ query }: { query: LateQuery }) {
                                     <Link
                                         to="/ticket/$number"
                                         params={{ number: String(item.number) }}
-                                        className="flex items-center justify-between gap-3 py-2 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
+                                        className="grid gap-1 px-2 py-3 hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
                                     >
-                                        <span className="min-w-0">
-                                            <span className="block font-bold">{ticketNumber(item.number)}</span>
-                                            <span className="block truncate text-sm text-muted-foreground">{item.title}</span>
+                                        <span className="flex items-baseline justify-between gap-3">
+                                            <span className="font-bold">{ticketNumber(item.number)}</span>
+                                            <span className="shrink-0 text-base font-bold tabular-nums text-destructive">
+                                                Lewat {formatDuration(item.late_minutes)}
+                                            </span>
                                         </span>
-                                        <span className="shrink-0 text-right text-xs">
-                                            <span className="block">{item.assignee.name}</span>
-                                            <span className="block text-muted-foreground">{formatTargetTime(item.target_at)}</span>
-                                            <span className="block font-semibold text-destructive">{formatDuration(item.late_minutes)}</span>
+                                        <span className="block truncate text-sm font-medium">{item.title}</span>
+                                        <span className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted-foreground">
+                                            <span>{item.assignee.name}</span>
+                                            <span>{formatTargetTime(item.target_at)}</span>
                                         </span>
                                     </Link>
                                 </li>
