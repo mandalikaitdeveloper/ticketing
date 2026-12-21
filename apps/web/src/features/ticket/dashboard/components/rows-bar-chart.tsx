@@ -4,6 +4,8 @@ import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } f
 import { axisMax, type ChartRow } from "../dashboard.charts";
 
 const ROW_HEIGHT = 40;
+/** A badge stands under the label, so every row of a chart with a badge gets the taller height and the bars stay aligned. */
+const ROW_HEIGHT_WITH_BADGE = 60;
 const CONFIG = { value: { label: "Jumlah", color: "var(--primary)" } } satisfies ChartConfig;
 
 /**
@@ -14,18 +16,19 @@ const CONFIG = { value: { label: "Jumlah", color: "var(--primary)" } } satisfies
  */
 export function RowsBarChart({ rows, name }: { rows: readonly ChartRow[]; name: string }) {
     const max = axisMax(rows.map((row) => row.value));
+    const rowHeight = rows.some((row) => row.inactive) ? ROW_HEIGHT_WITH_BADGE : ROW_HEIGHT;
     return (
         <>
             <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-start gap-x-3">
                 <ul aria-hidden="true">
                     {rows.map((row) => (
-                        <li key={row.key} className="flex items-center gap-2 overflow-hidden text-sm leading-4" style={{ height: ROW_HEIGHT }}>
-                            <span className="line-clamp-2 min-w-0 break-words">{row.label}</span>
+                        <li key={row.key} className="flex flex-col items-start justify-center gap-1 overflow-hidden text-sm leading-4" style={{ height: rowHeight }}>
+                            <span className="line-clamp-2 min-w-0 max-w-full break-words">{row.label}</span>
                             {row.inactive && <Badge variant="secondary" className="shrink-0">Nonaktif</Badge>}
                         </li>
                     ))}
                 </ul>
-                <ChartContainer config={CONFIG} className="aspect-auto min-w-0 justify-start" style={{ height: rows.length * ROW_HEIGHT }}>
+                <ChartContainer config={CONFIG} className="aspect-auto min-w-0 justify-start" style={{ height: rows.length * rowHeight }}>
                     <BarChart
                         accessibilityLayer
                         data={rows}
@@ -44,7 +47,7 @@ export function RowsBarChart({ rows, name }: { rows: readonly ChartRow[]; name: 
                 </ChartContainer>
                 <ul aria-hidden="true" className="text-right">
                     {rows.map((row) => (
-                        <li key={row.key} className="flex items-center justify-end whitespace-nowrap text-sm font-semibold tabular-nums" style={{ height: ROW_HEIGHT }}>
+                        <li key={row.key} className="flex items-center justify-end whitespace-nowrap text-sm font-semibold tabular-nums" style={{ height: rowHeight }}>
                             {row.valueText}
                         </li>
                     ))}
