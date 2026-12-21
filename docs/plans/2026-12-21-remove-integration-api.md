@@ -164,7 +164,7 @@ Evidence at `3888d521` (origin/dev). CodeGraph was not used for this platform sw
 | AC4 | BR2 | Given a system account, when it opens the sidebar and menu search, then no Integrasi entry appears. | Sidebar and menu-search tests |
 | AC5 | BR2 | Given a system account, when it opens `/integration-client` directly, then the not-found page appears. | Browser check (QA black box) |
 | AC6 | BR3 | Given the registry, when `PERMISSIONS.ticketing` is listed, then it has no `integration*` key, and the manifest test passes without them. | `packages/shared` tests |
-| AC7 | BR3 | Given an ERP ID token that still carries `ticketing:integration:read`, when the user signs in, then sign-in succeeds and the key grants nothing. | `apps/api/src/test/auth/sso/sso.callback.test.ts:156-169` (T7 rewrites the case, N3) |
+| AC7 | BR3 | Given an ERP ID token whose `app_permissions` carry `ticketing:integration:read`, one registry key (for example `ticketing:holiday:read`), and `unknown:key`, when the user signs in, then sign-in succeeds and the session, the `/me` answer, and the access token keep only the registry key. | `apps/api/src/test/auth/sso/sso.callback.test.ts:156-169` (T7 rewrites the case, N3) |
 | AC8 | BR4 | Given a database at the previous migration, when `migrate deploy` runs, then both tables and the enum are gone and `migrate status` is clean. | `test:migration` |
 | AC9 | BR5 | Given the repo, when `grep -ri "integration-client\|integrationClient\|INTEGRATION_RATE_LIMIT" apps packages` runs, then it finds nothing outside migrations. | Grep in verify |
 | AC10 | BR6 | Given the agent docs, when `grep -ri "integration-client" .agents AGENTS.md docs/conventions docs/testing` runs, then it finds nothing. | Grep in verify; DESIGN review |
