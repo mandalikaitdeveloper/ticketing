@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResponseTicketReplyDTO } from "@ticketing/shared/ticket/reply/reply.schema";
 import { ApiClientError } from "@/lib/api";
 import { currentUserAtom } from "@/features/auth/auth.store";
-import { TicketDetailPage } from "@/features/ticket/components/ticket-detail-page";
+import { TestTicketDetail, openTicketTab } from "../ticket-detail.fixture";
 import * as replies from "@/features/ticket/reply/reply.service";
 import * as service from "@/features/ticket/ticket.service";
 import { PERMISSIONS } from "@/shared/permissions";
@@ -53,7 +53,7 @@ function setup(permissions: string[]) {
     const store = createStore();
     store.set(currentUserAtom, makeSession({ permissions }));
     render(<Provider store={store}><QueryClientProvider client={client}>
-        <TicketDetailPage number={1087} page={1} onHistoryPageChange={vi.fn()} />
+        <TestTicketDetail number={1087} page={1} onHistoryPageChange={vi.fn()} />
     </QueryClientProvider></Provider>);
 }
 const show = (overrides: Parameters<typeof makeTicket>[0]) => vi.mocked(service.detail).mockResolvedValue(makeTicket(overrides));
@@ -182,6 +182,7 @@ describe("detail for the Requester (AC21, AC30, AC37)", () => {
         ]);
         setup(requester);
         expect(await screen.findByText("IT membutuhkan jawaban Anda. Jika belum ada tanggapan sampai 18 Jan 2027, 10.00, prioritas tiket akan turun.")).toBeTruthy();
+        await openTicketTab("Balasan");
         expect(await screen.findByRole("button", { name: "Kirim Tanggapan" })).toBeTruthy();
         const question = (await screen.findByText("Versi Windows?")).closest("li");
         expect(question?.className).toContain("border-l-4");
@@ -192,6 +193,7 @@ describe("detail for the Requester (AC21, AC30, AC37)", () => {
     it("shows 'Balas', not 'Kirim Tanggapan', to the IT worker on the same ticket (AC26)", async () => {
         show({ status: "waiting_requester", assignee: sari, allowed_actions: ["reply", "close_without_response"] });
         setup(worker);
+        await openTicketTab("Balasan");
         expect(await screen.findByRole("button", { name: "Balas" })).toBeTruthy();
         expect(screen.queryByRole("button", { name: "Kirim Tanggapan" })).toBeNull();
     });
@@ -200,10 +202,12 @@ describe("detail for the Requester (AC21, AC30, AC37)", () => {
         const dual = [...requester, K.ticketReadAssigned, K.ticketWork];
         show({ status: "waiting_requester", assignee: sari, viewer_relation: "pic", allowed_actions: ["reply", "close_without_response"] });
         setup(dual);
+        await openTicketTab("Balasan");
         expect(await screen.findByRole("button", { name: "Balas" })).toBeTruthy();
         cleanup();
         show({ status: "waiting_requester", assignee: sari, viewer_relation: "requester", allowed_actions: ["reply"] });
         setup(dual);
+        await openTicketTab("Balasan");
         expect(await screen.findByRole("button", { name: "Kirim Tanggapan" })).toBeTruthy();
     });
 
@@ -211,6 +215,7 @@ describe("detail for the Requester (AC21, AC30, AC37)", () => {
         const dual = [...requester, K.ticketReadAssigned, K.ticketWork, K.ticketReplyAssigned];
         show({ status: "waiting_requester", assignee: sari, helpers: [{ id: "a1", name: "Andi" }], viewer_relation: "helper", allowed_actions: ["reply"] });
         setup(dual);
+        await openTicketTab("Balasan");
         expect(await screen.findByRole("button", { name: "Balas" })).toBeTruthy();
         expect(screen.queryByRole("button", { name: "Kirim Tanggapan" })).toBeNull();
         expect(screen.getByRole("link", { name: "Antrean Saya" })).toBeTruthy();
@@ -223,6 +228,7 @@ describe("detail for the Requester (AC21, AC30, AC37)", () => {
     it("makes the composer button not primary while the header holds the primary action (DS-B01, AC29)", async () => {
         show({ status: "in_progress", assignee: sari, allowed_actions: ["request_info", "resolve", "reply"] });
         setup(worker);
+        await openTicketTab("Balasan");
         const composer = await screen.findByRole("button", { name: "Balas" });
         const resolve = screen.getByRole("button", { name: "Tandai Selesai" });
         expect(composer.className).toContain("border-border");
@@ -237,6 +243,7 @@ describe("detail for the Requester (AC21, AC30, AC37)", () => {
             reply({ id: "e1", kind: "explanation", sender: { name: "Rina" }, sender_role: "requester", body: "Masih mati" }),
         ]);
         setup(requester);
+        await openTicketTab("Balasan");
         expect(await screen.findByText(/Solusi$/, { selector: "span" })).toBeTruthy();
         expect(screen.getByText(/Penjelasan Masih Bermasalah/)).toBeTruthy();
         expect(screen.queryByRole("button", { name: "Hapus Balasan" })).toBeNull();
@@ -283,8 +290,16 @@ describe("detail for an IT Admin who also works the ticket (ui.md → Lainnya)",
         expect(screen.queryByRole("button", { name: "Alihkan" })).toBeNull();
         expect(screen.getByRole("link", { name: "Penugasan Tiket" })).toBeTruthy();
         fireEvent.keyDown(screen.getByRole("button", { name: "Lainnya" }), { key: "Enter" });
-        expect(await screen.findByRole("menuitem", { name: "Alihkan" })).toBeTruthy();
-        expect(screen.getByRole("menuitem", { name: "Ubah Penugasan" })).toBeTruthy();
+        expect(await screen.findByRole("menuitem", { name: "Ubah Penugasan" })).toBeTruthy();
+        expect(screen.queryByRole("menuitem", { name: "Alihkan" })).toBeNull();
+    });
+
+    it("offers one assignment editor when the admin can also replace the PIC", async () => {
+        show({ status: "in_progress", assignee: sari, allowed_actions: ["reassign", "change_priority"] });
+        setup(both);
+        expect(await button("Ubah Penugasan")).toBeTruthy();
+        expect(screen.queryByRole("button", { name: "Alihkan" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Lainnya" })).toBeNull();
     });
 
     it("shows the S5 actions inline when the IT Admin has no work action", async () => {
@@ -311,6 +326,7 @@ describe("detail history (AC8, AC65, S10 AC20)", () => {
             total: 3, page: 1, take: 20, query: { page: 1, take: 20 },
         });
         setup(worker);
+        await openTicketTab("Riwayat");
         const rows = (await screen.findAllByRole("row")).slice(1);
         expect(within(rows[0]!).getByText("Informasi diterima")).toBeTruthy();
         expect(within(rows[0]!).getByText(/14 Jan 2027, 18\.00 → 18 Jan 2027, 18\.00/)).toBeTruthy();

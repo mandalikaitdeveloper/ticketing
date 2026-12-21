@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { Ellipsis } from "lucide-react";
+import { Ellipsis, Pencil } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
 import type { ResponseTicketDTO, TicketActionEnumDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePageTitle } from "@/components/providers/page-title";
 import { usePermissions } from "@/features/auth/use.permissions";
@@ -27,22 +28,15 @@ import { TargetMarkPill } from "./target-mark-pill";
 import { TicketStatusPill } from "./status-pill";
 import { TicketCancelDialog } from "./ticket-cancel-dialog";
 import { TicketEditDialog } from "./ticket-edit-dialog";
+import { TicketSectionNav } from "./ticket-section-nav";
 import { TicketHistory } from "./ticket-history";
 import { AttachmentList } from "../reply/components/attachment-list";
 import { ReplyDeleteDialog, type ReplyDeleteTarget } from "../reply/components/reply-delete-dialog";
 import { ReplyThread } from "../reply/components/reply-thread";
+import { assignmentAction } from "./assignment/assignment-action";
 import { AssignmentDialog } from "./assignment/assignment-dialog";
 import { ChangeTypeDialog } from "./assignment/change-type-dialog";
 import { RejectDialog } from "./assignment/reject-dialog";
-
-/** Each action shows when the response lists it (relation and status) and the person holds its key (rbac ui.md). */
-const adminActions = [
-    { kind: "assign", label: "Tugaskan", variant: "default", perm: PERMISSIONS.ticketing.ticketAssign },
-    { kind: "reassign", label: "Alihkan", variant: "outline", perm: PERMISSIONS.ticketing.ticketAssign },
-    { kind: "change_type", label: "Ubah Jenis dan Kategori", variant: "outline", perm: PERMISSIONS.ticketing.ticketReclassify },
-    { kind: "change_priority", label: "Ubah Penugasan", variant: "outline", perm: PERMISSIONS.ticketing.ticketAssign },
-    { kind: "reject", label: "Tolak Tiket", variant: "destructive", perm: PERMISSIONS.ticketing.ticketReject },
-] as const;
 
 const BACK_LABELS: Record<BackTarget, string> = { assignment: "Penugasan Tiket", worklist: "Antrean Saya", mine: "Tiket Saya" };
 
@@ -65,8 +59,10 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
     );
 }
 
-export function TicketDetailPage({ number, page, onHistoryPageChange, replyPage = 1, onReplyPageChange }: {
+export function TicketDetailPage({ number, tab, onTabChange, page, onHistoryPageChange, replyPage = 1, onReplyPageChange }: {
     number: number;
+    tab: string;
+    onTabChange: (tab: string) => void;
     page: number;
     onHistoryPageChange: (page: number) => void;
     replyPage?: number;
@@ -109,11 +105,16 @@ export function TicketDetailPage({ number, page, onHistoryPageChange, replyPage 
 
     const note = ticketNote(ticket, back !== "mine") ?? (ticket.status === "new" ? "Menunggu ditinjau tim IT." : undefined);
     const actionsReady = !query.isError && !query.isFetching;
+    const canReclassify = actionsReady && ticket.allowed_actions.includes("change_type") && has(PERMISSIONS.ticketing.ticketReclassify);
     const canEdit = actionsReady && ticket.allowed_actions.includes("edit");
     const canCancel = actionsReady && ticket.allowed_actions.includes("cancel");
     const workEntries = actionsReady ? workHeaderEntries(ticket, has) : [];
-    const adminEntries = actionsReady
-        ? adminActions.filter(({ kind, perm }) => ticket.allowed_actions.includes(kind) && has(perm)) : [];
+    const assignment = actionsReady && assignmentAction(ticket.allowed_actions, has);
+    const canReject = actionsReady && ticket.allowed_actions.includes("reject") && has(PERMISSIONS.ticketing.ticketReject);
+    const adminEntries = [
+        ...(assignment ? [assignment] : []),
+        ...(canReject ? [{ kind: "reject", label: "Tolak Tiket", variant: "destructive" } as const] : []),
+    ];
     // An IT Admin who also works the ticket sees both sets: the S5 actions go to "Lainnya" (ui.md → Ticket detail).
     const foldAdmin = workEntries.length > 0 && adminEntries.length > 0;
     function openAction(kind: TicketActionEnumDTO, element: HTMLButtonElement) {
@@ -129,126 +130,139 @@ export function TicketDetailPage({ number, page, onHistoryPageChange, replyPage 
     }
 
     return (
-        <div className="flex min-w-0 flex-col gap-4">
+        <Tabs value={tab} onValueChange={onTabChange} className="min-w-0 gap-4">
             {/* DS-F06: the title, the status, and the page actions stay visible during scroll. */}
-            <header className={cn("space-y-3 pb-3", STICKY_PAGE_HEADER)}>
-                <TicketBackLink target={back} />
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0 space-y-2">
-                        <h1 ref={heading} tabIndex={-1} className="break-words text-2xl font-bold tracking-tight">
-                            <span className="block text-xs font-medium text-muted-foreground">{ticketNumber(number)}</span>{" "}
-                            {ticket.title}
-                        </h1>
-                        <TicketStatusPill status={ticket.status} />
-                    </div>
-                    <div className="flex flex-wrap justify-end gap-2">
-                        {canEdit && <Button type="button" variant="outline" onClick={(event) => openAction("edit", event.currentTarget)}>Ubah</Button>}
-                        {canCancel && <Button type="button" variant="outline" className="text-destructive"
-                            onClick={(event) => openAction("cancel", event.currentTarget)}>Batalkan Tiket</Button>}
-                        <WorkHeaderActions entries={workEntries} onOpen={openAction} />
-                        {!foldAdmin && adminEntries.map(({ kind, label, variant }) => (
-                            <Button key={kind} type="button" variant={variant} onClick={(event) => openAction(kind, event.currentTarget)}>{label}</Button>
-                        ))}
-                        {foldAdmin && (
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button type="button" variant="outline" aria-label="Lainnya"><Ellipsis aria-hidden="true" />Lainnya</Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent align="end">
-                                    {adminEntries.map(({ kind, label }) => (
-                                        <DropdownMenuItem key={kind} variant={kind === "reject" ? "destructive" : "default"}
-                                            onSelect={() => setAction({ kind, ticket })}>{label}</DropdownMenuItem>
-                                    ))}
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                        )}
+            <header className={cn("contents md:block md:space-y-2", STICKY_PAGE_HEADER)}>
+                <div className="space-y-3 pb-3">
+                    <TicketBackLink target={back} />
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                        <div className="min-w-0 space-y-2">
+                            <h1 ref={heading} tabIndex={-1} className="break-words text-2xl font-bold tracking-tight">
+                                <span className="block text-xs font-medium text-muted-foreground">{ticketNumber(number)}</span>{" "}
+                                {ticket.title}
+                            </h1>
+                            <TicketStatusPill status={ticket.status} />
+                        </div>
+                        <div className="flex flex-wrap justify-end gap-2">
+                            {canEdit && <Button type="button" variant="outline" onClick={(event) => openAction("edit", event.currentTarget)}>Ubah</Button>}
+                            {canCancel && <Button type="button" variant="outline" className="text-destructive"
+                                onClick={(event) => openAction("cancel", event.currentTarget)}>Batalkan Tiket</Button>}
+                            <WorkHeaderActions entries={workEntries} onOpen={openAction} />
+                            {!foldAdmin && adminEntries.map(({ kind, label, variant }) => (
+                                <Button key={kind} type="button" variant={variant} onClick={(event) => openAction(kind, event.currentTarget)}>{label}</Button>
+                            ))}
+                            {foldAdmin && (
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger asChild>
+                                        <Button type="button" variant="outline" aria-label="Lainnya"><Ellipsis aria-hidden="true" />Lainnya</Button>
+                                    </DropdownMenuTrigger>
+                                    <DropdownMenuContent align="end">
+                                        {adminEntries.map(({ kind, label }) => (
+                                            <DropdownMenuItem key={kind} variant={kind === "reject" ? "destructive" : "default"}
+                                                onSelect={() => setAction({ kind, ticket })}>{label}</DropdownMenuItem>
+                                        ))}
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            )}
+                        </div>
                     </div>
                 </div>
+                {query.isError && <Alert variant="destructive"><AlertDescription>
+                    Tiket tidak dapat dimuat
+                    <Button type="button" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>Coba Lagi</Button>
+                </AlertDescription></Alert>}
+                {note && <Alert role="status"><AlertDescription>{note}</AlertDescription></Alert>}
+                <TicketSectionNav tab={tab} number={number} replyPage={replyPage} />
             </header>
-            {query.isError && <Alert variant="destructive"><AlertDescription>
-                Tiket tidak dapat dimuat
-                <Button type="button" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>Coba Lagi</Button>
-            </AlertDescription></Alert>}
-            {note && <Alert role="status"><AlertDescription>{note}</AlertDescription></Alert>}
-            <section className="space-y-2 rounded-md border bg-card p-4">
-                <h2 className="font-semibold">Informasi Tiket</h2>
-                <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                    <Fact label="Jenis">{TICKET_TYPE_LABELS[ticket.type]}</Fact>
-                    <Fact label="Kategori">{ticket.category.name}</Fact>
-                    <Fact label="Departemen">{ticket.department?.display_name ?? ticket.department?.slug ?? "Tanpa departemen"}</Fact>
-                </dl>
-            </section>
-            <section className="space-y-2 rounded-md border bg-card p-4">
-                <h2 className="font-semibold">Penanganan</h2>
-                <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                    <Fact label="Prioritas">{ticket.priority ? TICKET_PRIORITY_LABELS[ticket.priority] : "Belum ditetapkan"}</Fact>
-                    <Fact label="Staf IT">
-                        {ticket.assignee ? `${ticket.assignee.name} (PIC)` : "Belum ditugaskan"}
-                        {ticket.helpers.length > 0 && <span className="block">Pendamping: {helperNames(ticket.helpers)}</span>}
-                    </Fact>
-                    <Fact label="Respons pertama">{ticket.first_responded_at ? ParseDate(ticket.first_responded_at) : "Belum ada"}</Fact>
-                    {ticket.status === "resolved" && ticket.close_allowed_at && <Fact label="Dapat ditutup mulai">{ParseDate(ticket.close_allowed_at)}</Fact>}
-                </dl>
-            </section>
-            {/* DS-F03: the two targets are their own facts group. Only the finish carries the lateness mark (BR33). */}
-            <section className="space-y-2 rounded-md border bg-card p-4">
-                <h2 className="font-semibold">Jadwal (WIB)</h2>
-                <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                    <Fact label="Target Mulai">{formatPlannedStart(ticket.planned_start_at)}</Fact>
-                    <Fact label="Target Selesai">
-                        <span className="flex flex-wrap items-center gap-2">
-                            {ticket.target_at ? formatWaitMoment(ticket.target_at) : "–"}
-                            <TargetMarkPill mark={ticket.target_mark} />
-                        </span>
-                    </Fact>
-                </dl>
-            </section>
-            {/* DS-F03: a key-fact group shows at most 5 facts, so the two waiting dates have their own group. */}
-            {ticket.status === "waiting_requester" && (ticket.priority_drop_at || ticket.no_response_close_at) && (
+            <TabsContent value="deskripsi" className="space-y-4">
                 <section className="space-y-2 rounded-md border bg-card p-4">
-                    <h2 className="font-semibold">Batas Waktu</h2>
+                    <h2 className="font-semibold">Deskripsi</h2>
+                    <p className="whitespace-pre-wrap break-words text-sm">{ticket.description}</p>
+                    {ticket.attachments.length > 0 && <div className="space-y-2 pt-2">
+                        <h3 className="text-sm font-semibold">Lampiran</h3>
+                        <AttachmentList number={ticket.number} files={ticket.attachments} onRemove={beginRemoval} />
+                    </div>}
+                </section>
+                {ticket.status === "rejected" && ticket.reject_reason && <section className="space-y-2 rounded-md border bg-card p-4">
+                    <h2 className="font-semibold">Alasan Penolakan</h2>
+                    <p className="whitespace-pre-wrap wrap-anywhere text-sm">{ticket.reject_reason}</p>
+                </section>}
+                {ticket.close_reason && <section className="space-y-2 rounded-md border bg-card p-4">
+                    <h2 className="font-semibold">Ditutup Tanpa Tanggapan</h2>
+                    <p className="whitespace-pre-wrap wrap-anywhere text-sm">{ticket.close_reason}</p>
+                </section>}
+                {ticket.solution && <section className="space-y-2 rounded-md border bg-card p-4">
+                    <h2 className="font-semibold">Solusi</h2>
+                    <p className="text-xs text-muted-foreground">{ticket.solution.sender.name} · {ParseDate(ticket.solution.created_at)}</p>
+                    <p className="whitespace-pre-wrap wrap-anywhere text-sm">{ticket.solution.body}</p>
+                </section>}
+                <section className="space-y-2 rounded-md border bg-card p-4">
+                    <div className="flex items-center justify-between gap-2">
+                        <h2 className="font-semibold">Informasi Tiket</h2>
+                        {canReclassify && (
+                            <Button type="button" variant="ghost" size="sm" className="text-primary max-md:h-11"
+                                aria-label="Ubah Jenis dan Kategori" onClick={(event) => openAction("change_type", event.currentTarget)}>
+                                <Pencil aria-hidden="true" />Ubah
+                            </Button>
+                        )}
+                    </div>
                     <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                        {ticket.priority_drop_at && <Fact label="Prioritas turun pada">{ParseDate(ticket.priority_drop_at)}</Fact>}
-                        {ticket.no_response_close_at && <Fact label="Tutup tanpa tanggapan mulai">{ParseDate(ticket.no_response_close_at)}</Fact>}
+                        <Fact label="Jenis">{TICKET_TYPE_LABELS[ticket.type]}</Fact>
+                        <Fact label="Kategori">{ticket.category.name}</Fact>
+                        <Fact label="Departemen">{ticket.department?.display_name ?? ticket.department?.slug ?? "Tanpa departemen"}</Fact>
                     </dl>
                 </section>
-            )}
-            <section className="space-y-2 rounded-md border bg-card p-4">
-                <h2 className="font-semibold">Pencatatan</h2>
-                <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
-                    <Fact label="Pemohon">{ticket.requester.name}</Fact>
-                    <Fact label="Dibuat">{ParseDate(ticket.created_at)}</Fact>
-                    <Fact label="Diperbarui">{ParseDate(ticket.updated_at)}</Fact>
-                </dl>
-            </section>
-            <nav aria-label="Bagian tiket" className="flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-primary">
-                <a className="hover:underline" href="#deskripsi">Deskripsi</a>
-                <a className="hover:underline" href="#balasan">Balasan</a>
-                <a className="hover:underline" href="#riwayat">Riwayat</a>
-            </nav>
-            {ticket.status === "rejected" && ticket.reject_reason && <section className="space-y-2 rounded-md border bg-card p-4">
-                <h2 className="font-semibold">Alasan Penolakan</h2>
-                <p className="whitespace-pre-wrap wrap-anywhere text-sm">{ticket.reject_reason}</p>
-            </section>}
-            {ticket.close_reason && <section className="space-y-2 rounded-md border bg-card p-4">
-                <h2 className="font-semibold">Ditutup Tanpa Tanggapan</h2>
-                <p className="whitespace-pre-wrap wrap-anywhere text-sm">{ticket.close_reason}</p>
-            </section>}
-            {ticket.solution && <section className="space-y-2 rounded-md border bg-card p-4">
-                <h2 className="font-semibold">Solusi</h2>
-                <p className="text-xs text-muted-foreground">{ticket.solution.sender.name} · {ParseDate(ticket.solution.created_at)}</p>
-                <p className="whitespace-pre-wrap wrap-anywhere text-sm">{ticket.solution.body}</p>
-            </section>}
-            <section id="deskripsi" className="scroll-mt-4 space-y-2 rounded-md border bg-card p-4">
-                <h2 className="font-semibold">Deskripsi</h2>
-                <p className="whitespace-pre-wrap break-words text-sm">{ticket.description}</p>
-                {ticket.attachments.length > 0 && <div className="space-y-2 pt-2">
-                    <h3 className="text-sm font-semibold">Lampiran</h3>
-                    <AttachmentList number={ticket.number} files={ticket.attachments} onRemove={beginRemoval} />
-                </div>}
-            </section>
-            <ReplyThread ticket={ticket} page={replyPage} onPageChange={(next) => onReplyPageChange?.(next)} onRemove={beginRemoval} />
-            <TicketHistory number={number} page={page} onPageChange={onHistoryPageChange} />
+                <section className="space-y-2 rounded-md border bg-card p-4">
+                    <h2 className="font-semibold">Penanganan</h2>
+                    <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                        <Fact label="Prioritas">{ticket.priority ? TICKET_PRIORITY_LABELS[ticket.priority] : "Belum ditetapkan"}</Fact>
+                        <Fact label="Staf IT">
+                            {ticket.assignee ? `${ticket.assignee.name} (PIC)` : "Belum ditugaskan"}
+                            {ticket.helpers.length > 0 && <span className="block">Pendamping: {helperNames(ticket.helpers)}</span>}
+                        </Fact>
+                        <Fact label="Respons pertama">{ticket.first_responded_at ? ParseDate(ticket.first_responded_at) : "Belum ada"}</Fact>
+                        {ticket.status === "resolved" && ticket.close_allowed_at && <Fact label="Dapat ditutup mulai">{ParseDate(ticket.close_allowed_at)}</Fact>}
+                    </dl>
+                </section>
+                {/* DS-F03: the two targets are their own facts group. Only the finish carries the lateness mark (BR33). */}
+                <section className="space-y-2 rounded-md border bg-card p-4">
+                    <h2 className="font-semibold">Jadwal (WIB)</h2>
+                    <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                        <Fact label="Target Mulai">{formatPlannedStart(ticket.planned_start_at)}</Fact>
+                        <Fact label="Target Selesai">
+                            <span className="flex flex-wrap items-center gap-2">
+                                {ticket.target_at ? formatWaitMoment(ticket.target_at) : "–"}
+                                <TargetMarkPill mark={ticket.target_mark} />
+                            </span>
+                        </Fact>
+                    </dl>
+                </section>
+                {/* DS-F03: a key-fact group shows at most 5 facts, so the two waiting dates have their own group. */}
+                {ticket.status === "waiting_requester" && (ticket.priority_drop_at || ticket.no_response_close_at) && (
+                    <section className="space-y-2 rounded-md border bg-card p-4">
+                        <h2 className="font-semibold">Batas Waktu</h2>
+                        <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                            {ticket.priority_drop_at && <Fact label="Prioritas turun pada">{ParseDate(ticket.priority_drop_at)}</Fact>}
+                            {ticket.no_response_close_at && <Fact label="Tutup tanpa tanggapan mulai">{ParseDate(ticket.no_response_close_at)}</Fact>}
+                        </dl>
+                    </section>
+                )}
+                <section className="space-y-2 rounded-md border bg-card p-4">
+                    <h2 className="font-semibold">Pencatatan</h2>
+                    <dl className="grid grid-cols-2 gap-3 md:grid-cols-3">
+                        <Fact label="Pemohon">{ticket.requester.name}</Fact>
+                        <Fact label="Dibuat">{ParseDate(ticket.created_at)}</Fact>
+                        <Fact label="Diperbarui">{ParseDate(ticket.updated_at)}</Fact>
+                    </dl>
+                </section>
+            </TabsContent>
+            {/* Keep the draft and its selected files while the reader checks another tab. */}
+            <TabsContent value="balasan" forceMount hidden={tab !== "balasan"}>
+                <ReplyThread ticket={ticket} page={replyPage} onPageChange={(next) => onReplyPageChange?.(next)} onRemove={beginRemoval} />
+            </TabsContent>
+            <TabsContent value="riwayat">
+                <TicketHistory number={number} page={page} onPageChange={onHistoryPageChange} />
+            </TabsContent>
             {action?.kind === "edit" && <TicketEditDialog ticket={action.ticket} onClose={() => setAction(null)} onCloseAutoFocus={restoreFocus} />}
             {action?.kind === "cancel" && <TicketCancelDialog ticket={action.ticket} onClose={() => setAction(null)} onCloseAutoFocus={restoreFocus} />}
             {action?.kind === "reject" && <RejectDialog ticket={action.ticket} {...adminDialog} />}
@@ -262,6 +276,6 @@ export function TicketDetailPage({ number, page, onHistoryPageChange, replyPage 
             {action?.kind === "reopen" && <StillBrokenDialog ticket={action.ticket} {...adminDialog} />}
             {removal && <ReplyDeleteDialog number={number} version={removal.version} target={removal.target}
                 onClose={() => setRemoval(null)} onCloseAutoFocus={restoreFocus} />}
-        </div>
+        </Tabs>
     );
 }

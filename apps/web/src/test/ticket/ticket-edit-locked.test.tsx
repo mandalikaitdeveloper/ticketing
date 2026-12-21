@@ -4,7 +4,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { Provider, createStore } from "jotai";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { TicketDetailPage } from "@/features/ticket/components/ticket-detail-page";
+import { TestTicketDetail } from "./ticket-detail.fixture";
 import * as service from "@/features/ticket/ticket.service";
 import * as replies from "@/features/ticket/reply/reply.service";
 import { ApiClientError } from "@/lib/api";
@@ -32,7 +32,7 @@ afterEach(() => { vi.resetAllMocks(); vi.unstubAllGlobals(); });
 function setup() {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<Provider store={createStore()}><QueryClientProvider client={client}>
-        <TicketDetailPage number={1087} page={1} onHistoryPageChange={vi.fn()} />
+        <TestTicketDetail number={1087} page={1} onHistoryPageChange={vi.fn()} />
     </QueryClientProvider></Provider>);
 }
 

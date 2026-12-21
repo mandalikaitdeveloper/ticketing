@@ -83,11 +83,12 @@ describe("Penugasan Tiket row menu and mark (AC48, AC55, AC57, D4, S10 AC35)", (
     it("adds 'Tutup Tiket' disabled with its text before the grace period, never 'Mulai Proses' (AC55, D4)", async () => {
         setupQueue([item({ status: "resolved", allowed_actions: ["reassign", "close"], close_open: false, close_allowed_at: new Date("2027-01-18T03:00:00Z") })]);
         await screen.findAllByText("VPN gudang");
+        expect(screen.getAllByRole("button", { name: "Alihkan TKT-1087" })).toHaveLength(2);
         openMenu();
         const close = await screen.findByRole("menuitem", { name: /Tutup Tiket/ });
         expect(close.getAttribute("aria-disabled")).toBe("true");
         expect(within(close).getByText("Dapat ditutup mulai Senin, 18 Jan 2027, 10.00")).toBeTruthy();
-        expect(screen.getByRole("menuitem", { name: "Alihkan" })).toBeTruthy();
+        expect(screen.queryByRole("menuitem", { name: "Alihkan" })).toBeNull();
         expect(screen.queryByRole("menuitem", { name: "Mulai Proses" })).toBeNull();
     });
 

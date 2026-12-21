@@ -5,7 +5,7 @@ import { Provider, createStore } from "jotai";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TicketCreatePage } from "@/features/ticket/components/ticket-create-page";
-import { TicketDetailPage } from "@/features/ticket/components/ticket-detail-page";
+import { TestTicketDetail } from "../ticket-detail.fixture";
 import * as service from "@/features/ticket/ticket.service";
 import * as replies from "@/features/ticket/reply/reply.service";
 import { category, makeTicket, stubFormObservers } from "../ticket.fixture";
@@ -66,7 +66,7 @@ describe("ticket create gaps: Buat Tiket", () => {
 describe("ticket create gaps: Ubah Tiket", () => {
     it("AC55: the edit form shows the warning about passwords in the description", async () => {
         vi.mocked(service.detail).mockResolvedValue(makeTicket());
-        mount(<TicketDetailPage number={1087} page={1} onHistoryPageChange={vi.fn()} />);
+        mount(<TestTicketDetail number={1087} page={1} onHistoryPageChange={vi.fn()} />);
         fireEvent.click(await screen.findByRole("button", { name: "Ubah" }));
         const dialog = within(await screen.findByRole("dialog", { name: "Ubah Tiket" }));
         await waitFor(() => expect(dialog.getByRole("button", { name: "Simpan" })).toHaveProperty("disabled", false));

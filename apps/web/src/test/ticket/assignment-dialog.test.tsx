@@ -74,6 +74,29 @@ async function submitWhenReady(name: string) {
     fireEvent.click(button);
 }
 
+it("explains why the current PIC cannot replace themselves and refreshes options without submitting", async () => {
+    vi.mocked(directory.list).mockResolvedValueOnce({
+        items: [{
+            id: previousStaffId, name: "Adi", email: "adi@example.test", position: null,
+            department: null, last_login_at: new Date(), open_tickets: 4,
+        }],
+        page: 1, take: 100, total: 1, query: { it_staff: true, page: 1, take: 100 },
+    });
+    const onClose = setup("reassign", makeTicket({
+        assignee: { id: previousStaffId, name: "Adi" }, allowed_actions: ["reassign"], priority: "high",
+    }));
+    const message = await screen.findByText("Belum ada staf IT lain yang bisa menggantikan PIC saat ini.");
+    const submit = screen.getByRole("button", { name: "Alihkan" });
+    expect(submit).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByRole("button", { name: "Muat Ulang Staf IT" }));
+    await chooseNina();
+    expect(message.isConnected).toBe(false);
+    expect(submit).toHaveProperty("disabled", false);
+    expect(directory.list).toHaveBeenCalledTimes(2);
+    expect(service.reassign).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+});
+
 // QA r2 N5: an empty submit of "Tugaskan" showed only "Prioritas wajib dipilih". The staff rule was an object-level
 // refine (Zod 4 skips it when a field has a type error), and the target was checked in `submit`, after the schema passed.
 describe("assignment form: every required field shows its message on submit (N5)", () => {
@@ -675,6 +698,54 @@ describe("assignment form: PIC and Pendamping", () => {
     describe("Ubah Penugasan", () => {
         const ticket = () => makeTicket({
             status: "in_progress", version: 7, priority: "high", target_at: target, assignee: adi, helpers: [citra], allowed_actions: ["change_priority"],
+        });
+
+        const editable = () => makeTicket({
+            ...ticket(), helpers: [nina, citra], allowed_actions: ["change_priority", "reassign", "change_helpers"],
+        });
+
+        it("preselects the PIC and transfers the ticket and helper changes in one request", async () => {
+            vi.mocked(service.reassign).mockResolvedValueOnce({ ...editable(), assignee: nina, helpers: [citra], version: 8 });
+            const onClose = setup("change_priority", editable());
+            expect((await screen.findByRole("combobox", { name: /PIC/ })).textContent).toContain("Adi");
+            expect(screen.getByRole("button", { name: "Simpan" })).toBeTruthy();
+            await chooseNina();
+            expect(screen.queryByRole("button", { name: /Hapus Nina/ })).toBeNull();
+            fireEvent.click(screen.getByRole("button", { name: "Alihkan" }));
+            await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+            expect(service.reassign).toHaveBeenCalledExactlyOnceWith(1087, { assignee_id: staffId, helper_ids: [citraId], version: 7 });
+            expect(service.changePriority).not.toHaveBeenCalled();
+        });
+
+        it("returns to a normal save when the admin restores the current PIC", async () => {
+            const original = { ...editable(), helpers: [citra] };
+            vi.mocked(service.changePriority).mockResolvedValueOnce({ ...original, priority: "medium", version: 8 });
+            const onClose = setup("change_priority", original);
+            await chooseNina();
+            expect(screen.getByRole("button", { name: "Alihkan" })).toBeTruthy();
+            fireEvent.click(screen.getByRole("combobox", { name: /PIC/ }));
+            fireEvent.click(await screen.findByRole("option", { name: /Adi/ }));
+            expect(screen.queryByRole("button", { name: "Alihkan" })).toBeNull();
+            fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
+            fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+            await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+            expect(service.changePriority).toHaveBeenCalledExactlyOnceWith(1087, { priority: "medium", version: 7 });
+            expect(service.reassign).not.toHaveBeenCalled();
+        });
+
+        it("keeps an edit available without a replacement and saves only changed fields", async () => {
+            vi.mocked(directory.list).mockResolvedValueOnce({
+                items: [], total: 0, page: 1, take: 100, query: { it_staff: true, page: 1, take: 100 },
+            });
+            vi.mocked(service.changePriority).mockResolvedValueOnce({ ...editable(), priority: "medium", version: 8 });
+            const onClose = setup("change_priority", editable());
+            await screen.findByRole("button", { name: "Muat Ulang Staf IT" });
+            expect(screen.getByRole("combobox", { name: /PIC/ })).toHaveProperty("disabled", true);
+            fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
+            fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
+            await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+            expect(service.changePriority).toHaveBeenCalledExactlyOnceWith(1087, { priority: "medium", version: 7 });
+            expect(service.reassign).not.toHaveBeenCalled();
         });
 
         it("AC98: opens with the title, loads the staff, shows the saved helpers, and has no PIC field", async () => {

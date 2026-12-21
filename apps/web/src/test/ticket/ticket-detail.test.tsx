@@ -9,7 +9,7 @@ import { currentUserAtom } from "@/features/auth/auth.store";
 import { PERMISSIONS } from "@/shared/permissions";
 import { makeSession } from "@/test/auth/session.fixture";
 import { errorAtom } from "@/shared/store";
-import { TicketDetailPage } from "@/features/ticket/components/ticket-detail-page";
+import { TestTicketDetail, openTicketTab } from "./ticket-detail.fixture";
 import * as service from "@/features/ticket/ticket.service";
 import * as replies from "@/features/ticket/reply/reply.service";
 import { category, createdAt, makeTicket, stubFormObservers } from "./ticket.fixture";
@@ -19,7 +19,7 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
     Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
 }));
 vi.mock("@/features/ticket/ticket.service", () => ({
-    detail: vi.fn(), changes: vi.fn(), edit: vi.fn(), cancel: vi.fn(), categories: vi.fn(),
+    detail: vi.fn(), changes: vi.fn(), edit: vi.fn(), cancel: vi.fn(), categories: vi.fn(), changeType: vi.fn(),
 }));
 vi.mock("@/features/ticket/reply/reply.service", () => ({ list: vi.fn() }));
 
@@ -45,20 +45,46 @@ function setup(permissions: string[] = []) {
     const store = createStore();
     if (permissions.length) store.set(currentUserAtom, makeSession({ permissions }));
     render(<Provider store={store}><QueryClientProvider client={client}>
-        <TicketDetailPage number={1087} page={1} onHistoryPageChange={vi.fn()} />
+        <TestTicketDetail number={1087} page={1} onHistoryPageChange={vi.fn()} />
     </QueryClientProvider></Provider>);
     return store;
 }
 
 describe("ticket detail", () => {
+    it("shows one panel at a time and keeps an unsent draft while reading history", async () => {
+        vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: ["reply"] }));
+        setup(adminKeys);
+        const tabs = within(await screen.findByRole("tablist", { name: "Bagian tiket" }));
+        expect(tabs.getByRole("tab", { selected: true }).textContent).toBe("Deskripsi");
+        expect(await tabs.findByRole("tab", { name: "Balasan (0)" })).toBeTruthy();
+        const description = screen.getByRole("heading", { name: "Deskripsi" });
+        expect(description.compareDocumentPosition(screen.getByRole("heading", { name: "Informasi Tiket" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+        expect(service.changes).not.toHaveBeenCalled();
+        await openTicketTab("Balasan");
+        expect(screen.queryByRole("heading", { name: "Deskripsi" })).toBeNull();
+        fireEvent.change(await screen.findByRole("textbox", { name: /Balasan/ }), { target: { value: "Draf saya" } });
+        await openTicketTab("Riwayat");
+        expect(screen.queryByRole("textbox", { name: /Balasan/ })).toBeNull();
+        expect(await screen.findByText(/VPN lama → VPN gudang/)).toBeTruthy();
+        await openTicketTab("Balasan");
+        expect(screen.getByRole("textbox", { name: /Balasan/ })).toHaveProperty("value", "Draf saya");
+        await openTicketTab("Deskripsi");
+        expect(screen.getByRole("heading", { name: "Deskripsi" })).toBeTruthy();
+        expect(replies.list).toHaveBeenCalledTimes(1);
+    });
+
     it("shows administrative actions from the response and the key that backs each one", async () => {
         vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: ["assign", "reject", "change_type", "reply"] }));
         setup(adminKeys);
         expect(await screen.findByRole("button", { name: "Tugaskan" })).toBeTruthy();
         expect(screen.getByRole("button", { name: "Tolak Tiket" })).toBeTruthy();
-        expect(screen.getByRole("button", { name: "Ubah Jenis dan Kategori" })).toBeTruthy();
+        const info = screen.getByRole("heading", { name: "Informasi Tiket" }).closest("section")!;
+        const changeType = within(info).getByRole("button", { name: "Ubah Jenis dan Kategori" });
+        expect(changeType.textContent).toBe("Ubah");
         expect(screen.getByRole("link", { name: "Penugasan Tiket" })).toBeTruthy();
         expect(screen.queryByRole("button", { name: "Ubah" })).toBeNull();
+        fireEvent.click(changeType);
+        expect(await screen.findByRole("dialog", { name: "Ubah Jenis dan Kategori" })).toBeTruthy();
     });
 
     it("hides an action whose key the person lacks, even when the response lists it", async () => {
@@ -72,6 +98,7 @@ describe("ticket detail", () => {
     it("reads the reply thread of a person who holds ticket:read-all", async () => {
         vi.mocked(service.detail).mockResolvedValue(makeTicket({ allowed_actions: ["reply"] }));
         setup(adminKeys);
+        await openTicketTab("Balasan");
         expect(await screen.findByRole("heading", { name: /Balasan/ })).toBeTruthy();
         expect(vi.mocked(replies.list).mock.calls.map(([number]) => number)).toEqual([1087]);
     });
@@ -86,6 +113,7 @@ describe("ticket detail", () => {
         });
         setup();
         expect(await screen.findByText("Ditugaskan ke Nina. Menunggu pekerjaan dimulai.")).toBeTruthy();
+        await openTicketTab("Riwayat");
         expect(await screen.findByText("– → Nina")).toBeTruthy();
         expect(screen.queryByRole("button", { name: "Ubah" })).toBeNull();
     });
@@ -133,6 +161,7 @@ describe("ticket detail", () => {
                 total: 2, page: 1, take: 20, query: { page: 1, take: 20 },
             });
             setup([K.ticketReadOwn]);
+            await openTicketTab("Riwayat");
             const history = (await screen.findByRole("heading", { name: "Riwayat" })).closest("section") as HTMLElement;
             const lines = (await within(history).findAllByText(/^Pendamping:/)).map((line) => line.closest("li")?.textContent);
             expect(lines).toEqual(["Pendamping: Andi, Citra → Andi, Dewi", "Pendamping: – → Andi"]);
@@ -205,6 +234,7 @@ describe("ticket detail", () => {
                 total: 2, page: 1, take: 20, query: { page: 1, take: 20 },
             });
             setup();
+            await openTicketTab("Riwayat");
             const history = await group("Riwayat");
             const reassigned = (await history.findByText("Dialihkan")).closest("tr") as HTMLElement;
             expect(within(reassigned).getByText("Target Mulai")).toBeTruthy();
@@ -225,6 +255,7 @@ describe("ticket detail", () => {
                 total: 1, page: 1, take: 20, query: { page: 1, take: 20 },
             });
             setup();
+            await openTicketTab("Riwayat");
             const history = await group("Riwayat");
             expect(await history.findByText("Rendah → Tinggi")).toBeTruthy();
             expect(history.queryByText("Target Mulai")).toBeNull();
@@ -246,6 +277,7 @@ describe("ticket detail", () => {
                 { priority: "high", target_at: "2026-12-16T03:00:40.000Z" },
             ));
             setup();
+            await openTicketTab("Riwayat");
             expect(await screen.findByText(/10\.00\.10 → .*10\.00\.40/)).toBeTruthy();
         });
 
@@ -256,6 +288,7 @@ describe("ticket detail", () => {
                 { priority: "high", planned_start_at: "2026-12-16T03:00:00.900Z" },
             ));
             setup();
+            await openTicketTab("Riwayat");
             expect(await screen.findByText(/10\.00\.00,100 → .*10\.00\.00,900/)).toBeTruthy();
         });
 
@@ -266,6 +299,7 @@ describe("ticket detail", () => {
                 { priority: "high", target_at: "2026-12-16T03:00:00.000Z" },
             ));
             setup();
+            await openTicketTab("Riwayat");
             expect(await screen.findByText("Rendah → Tinggi")).toBeTruthy();
             // The key facts of the page also have a "Target" label: look in the history section only.
             const history = screen.getByRole("heading", { name: "Riwayat" }).closest("section") as HTMLElement;
@@ -279,6 +313,7 @@ describe("ticket detail", () => {
                 { target_at: "2026-12-16T03:00:00.000Z" },
             ));
             setup();
+            await openTicketTab("Riwayat");
             const history = (await screen.findByRole("heading", { name: "Riwayat" })).closest("section") as HTMLElement;
             await within(history).findByText("Prioritas dan target diubah");
             expect(history.querySelectorAll("ul")).toHaveLength(0);
@@ -291,6 +326,7 @@ describe("ticket detail", () => {
                 { priority: "high", target_at: "2026-12-17T03:00:00.000Z" },
             ));
             setup();
+            await openTicketTab("Riwayat");
             const line = await screen.findByText(/16 Des 2026.* → .*17 Des 2026/);
             expect(line.textContent).not.toMatch(/\d{2}\.\d{2}\.\d{2}/);
         });
@@ -304,6 +340,7 @@ describe("ticket detail", () => {
         expect(screen.getAllByText("Belum ditetapkan")).toHaveLength(2);
         expect(screen.getByText("gudang")).toBeTruthy();
         expect(screen.getByText("Menunggu ditinjau tim IT.")).toBeTruthy();
+        await openTicketTab("Riwayat");
         expect(await screen.findByText(/VPN lama → VPN gudang/)).toBeTruthy();
         expect(screen.queryByRole("button", { name: "Ubah" })).toBeNull();
         expect(screen.queryByRole("button", { name: "Batalkan Tiket" })).toBeNull();
@@ -318,6 +355,7 @@ describe("ticket detail", () => {
         });
         setup();
         expect(await screen.findByText("Error Sistem")).toBeTruthy();
+        await openTicketTab("Riwayat");
         expect(await screen.findByText(/Permintaan Perubahan → Pengadaan/)).toBeTruthy();
     });
 
@@ -354,6 +392,7 @@ describe("ticket detail", () => {
             total: 1, page: 1, take: 20, query: { page: 1, take: 20 },
         });
         setup();
+        await openTicketTab("Riwayat");
         expect(await screen.findByText("Sistem")).toBeTruthy();
         expect(screen.getByText("Prioritas turun otomatis")).toBeTruthy();
     });
