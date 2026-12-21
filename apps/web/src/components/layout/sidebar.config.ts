@@ -1,7 +1,6 @@
 import {
   Home,
   History,
-  PlugZap,
   Building2,
   Ticket,
   ClipboardList,
@@ -68,8 +67,8 @@ export type SidebarGroupConfig = {
 };
 
 /**
- * Static navigation tree. The foundation keeps the dashboard, the integration client
- * admin, and the activity log (ADR 0011 item 6). Own-account pages (Profil) live in the
+ * Static navigation tree. The foundation keeps the dashboard and the activity log
+ * (ADR 0011 item 6). Own-account pages (Profil) live in the
  * profile menu (`account-menu-items.tsx`), not in a sidebar group (DS-L06).
  */
 export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
@@ -94,12 +93,6 @@ export const SIDEBAR_GROUPS: SidebarGroupConfig[] = [
   {
     label: "Administrasi",
     items: [
-      {
-        title: "Integrasi API",
-        url: "/integration-client",
-        icon: PlugZap,
-        perm: PERMISSIONS.ticketing.integrationRead,
-      },
       {
         title: "Log Aktivitas",
         url: "/activity-log",

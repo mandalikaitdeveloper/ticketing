@@ -29,7 +29,7 @@ describe("usePermissions (effectiveKeys, BR8)", () => {
   it("gives an is_system session every non-actor key", () => {
     const can = setup(makeSession({ is_system: true, permissions: [] }));
     expect(can.has(K.ticketAssign)).toBe(true);
-    expect(can.has(K.integrationManage)).toBe(true);
+    expect(can.has(K.activityLogRead)).toBe(true);
   });
 
   it("gives an is_system session no actor key, so no Tiket saya key (AC16)", () => {
@@ -47,6 +47,6 @@ describe("usePermissions (effectiveKeys, BR8)", () => {
 
   it("gives the wildcard string no bypass", () => {
     const can = setup(makeSession({ permissions: ["*"] }));
-    expect(can.has(K.integrationRead)).toBe(false);
+    expect(can.has(K.activityLogRead)).toBe(false);
   });
 });
