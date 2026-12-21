@@ -1,6 +1,6 @@
 # Ticket dashboard cards — UI
 
-Status: implemented (same as the [README](README.md); QA PASS in [`ticket-fe-takeover`](../../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18).
+Status: implemented; layout and charts (BR16 to BR19) built on `feature/it-dashboard-layout`, QA pending ([plan](../../../plans/2026-12-22-it-dashboard-layout.md)). Before: implemented (same as the [README](README.md); QA PASS in [`ticket-fe-takeover`](../../../qa/2026-12-17-ticket-fe-takeover.md), signed 2026-12-18).
 
 Design rules: `docs/DESIGN.md`. Rules and examples: [README](README.md). Feature code: `apps/web/src/features/ticket/dashboard/` (provisional). Route: `apps/web/src/app/(application)/ticket/dashboard.tsx` (provisional). QA report (black box per AC): `docs/qa/2026-12-17-ticket-fe-takeover.md`.
 
