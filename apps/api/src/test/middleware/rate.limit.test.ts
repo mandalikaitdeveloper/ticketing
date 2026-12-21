@@ -232,8 +232,8 @@ describe("account rate-limit isolation", () => {
     });
 });
 
-describe("rate limiter identify/skip options", () => {
-    function optionApp(opts: { identify?: (c: Context) => string; skip?: (c: Context) => boolean | Promise<boolean> }) {
+describe("rate limiter identify option", () => {
+    function optionApp(opts: { identify?: (c: Context) => string }) {
         const namespace = `test-limit-${crypto.randomUUID()}`;
         namespaces.push(namespace);
         const app = new Hono();
@@ -254,18 +254,17 @@ describe("rate limiter identify/skip options", () => {
         });
     });
 
-    test("async skip bypasses counting and an existing IP block", async () => {
+    test("an existing IP block answers 429 with the remaining block TTL in Retry-After", async () => {
         await runLimiter(async () => {
-            const { app, namespace } = optionApp({ skip: async (c) => c.req.header("X-Verified") === "yes" });
+            const { app, namespace } = optionApp({});
             await redisClient.set(rateLimitBlockKey(namespace, "127.0.0.1"), "1", "EX", 60);
             const blocked = await app.request("/");
             expect(blocked.status).toBe(429);
             expect(await blocked.json()).toMatchObject({ code: "RATE_LIMIT_BLOCKED" });
-            // Sisa TTL blok, bukan jendela limiter (review I3): consumer tahu kapan boleh mencoba lagi.
+            // The remaining block TTL, not the limiter window: the caller learns when to retry.
             const retryAfter = Number(blocked.headers.get("Retry-After"));
             expect(retryAfter).toBeGreaterThan(0);
             expect(retryAfter).toBeLessThanOrEqual(60);
-            for (let i = 0; i < 3; i++) expect((await app.request("/", { headers: { "X-Verified": "yes" } })).status).toBe(200);
         });
     });
 });

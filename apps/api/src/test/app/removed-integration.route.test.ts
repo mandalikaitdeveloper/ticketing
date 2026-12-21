@@ -7,8 +7,6 @@ import { createSessionToken } from "../helpers/session.js";
 
 // AC1, AC2 (BR1): the integration API and its admin module no longer exist.
 const SUB_PREFIX = "sub-removed-integration-";
-// The path of the removed admin module. Built from parts so the N6 scan of the plan finds no old name in src.
-const REMOVED_ADMIN = ["integration", "clients"].join("-");
 
 async function sessionToken(options: { is_system: boolean; permissions: string[] }) {
     const sub = `${SUB_PREFIX}${crypto.randomUUID()}`;
@@ -43,7 +41,7 @@ describe("removed integration API", () => {
     test("the admin module path answers 404 for a system token (AC2)", async () => {
         const token = await sessionToken({ is_system: true, permissions: [] });
 
-        const res = await get(`/api/app/${REMOVED_ADMIN}`, { Authorization: `Bearer ${token}` });
+        const res = await get("/api/app/integration-clients", { Authorization: `Bearer ${token}` });
         const body = (await res.json()) as { code?: string };
 
         expect(res.status).toBe(404);
@@ -53,7 +51,7 @@ describe("removed integration API", () => {
     test("the admin module path answers 404 for a token that holds every registry key (AC2)", async () => {
         const token = await sessionToken({ is_system: false, permissions: getAllPermissionKeys() });
 
-        const res = await get(`/api/app/${REMOVED_ADMIN}`, { Authorization: `Bearer ${token}` });
+        const res = await get("/api/app/integration-clients", { Authorization: `Bearer ${token}` });
 
         expect(res.status).toBe(404);
     });
@@ -61,7 +59,7 @@ describe("removed integration API", () => {
     test("the admin module path without the /app prefix answers 404 for a system token (AC2)", async () => {
         const token = await sessionToken({ is_system: true, permissions: [] });
 
-        const res = await get(`/api/${REMOVED_ADMIN}`, { Authorization: `Bearer ${token}` });
+        const res = await get("/api/integration-clients", { Authorization: `Bearer ${token}` });
 
         expect(res.status).toBe(404);
     });
