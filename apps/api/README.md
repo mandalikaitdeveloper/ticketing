@@ -9,7 +9,7 @@ Connect). ERP owns people, divisions, Jabatan, and the Ticketing permission keys
 - SSO session with ERP-FLAMBOYAN: login, callback, refresh, logout, back-channel logout (`docs/modules/auth/`).
 - PASETO v3.local access token and a rotated refresh cookie per 12 h session.
 - Permission keys from the ERP ID token, checked by `requirePerm`.
-- Activity log, integration client setup, and `GET /api/app/me`.
+- Activity log and `GET /api/app/me`.
 - Background work on Redis and BullMQ in a separate worker process.
 
 ## Tech stack
@@ -47,9 +47,8 @@ src/
 ├── lib/           # business-agnostic helpers (paseto, errors, api.response, logger)
 ├── middleware/    # authenticate, requirePerm, rate limit, error handler
 ├── modules/
-│   ├── application/   # activity-log, integration-client, me
-│   ├── auth/          # SSO session: login, callback, refresh, logout, back-channel logout
-│   └── integration/   # server-to-server integration API (auth only)
+│   ├── application/   # activity-log, me, and the other feature modules
+│   └── auth/          # SSO session: login, callback, refresh, logout, back-channel logout
 ├── queues/        # shared BullMQ processors
 ├── test/          # bun test suites, arch, conventions, migration
 ├── app.ts         # Hono app and route registration
@@ -69,7 +68,6 @@ src/
 | `bun run test:setup` | Migrate the test database |
 | `bun run test:migration` | Migration contract tests |
 | `bun run postman:validate` | Validate the Postman collection |
-| `bun run integration:seed-client` | Create an integration client for local work |
 
 ## Documentation
 
