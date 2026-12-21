@@ -46,12 +46,21 @@ Floorplan: overview page (`frontend-design` → floorplans). Task: the IT Admin 
 
 The overview rule asks for 3 or more cards from 2 or more modules. The page has three cards from the ticket module and the person directory of S1. The four S7 cards stand above them (BR2; [../summary/ui.md](../summary/ui.md)).
 
-Layout (user D2). On a wide screen, row 1 holds three KPI tiles and row 2 holds two lists. The late list takes two thirds of the width and the workload list one third. On a phone every block stacks in this order: tile Lewat Target, tile Beban Kerja Staf, tile Rata-rata Respons Pertama, list Lewat Target, list Beban Kerja Staf (BR2).
+Layout (BR16, user Q13, 2026-12-22; replaces D2). The page has three bands. Things to act on come first.
+
+1. KPI row: four tiles, one row on a wide screen, two columns on a medium screen, stacked on a phone.
+2. The late list takes two thirds of the width; the workload chart takes one third.
+3. Four charts: two columns on a medium screen, four on a wide one (`xl`).
+
+On a phone every block stacks in this order: the four tiles, the late list, the workload chart, the four charts.
+
+Charts (BR17, BR18, user Q15 to Q17). Every chart is a horizontal bar chart of the shadcn/ui `Chart` component (`components/ui/chart.tsx`, Recharts). The value axis runs from 0 to the largest value of the chart. Each bar shows its value as text at its end. A tooltip repeats the label and the value. The chart sets `accessibilityLayer`. Colors come only from `styles.css` tokens: bars in `--primary`; "Lewat target" in `--destructive`. The number as text stays the value; the bar helps the eye (DS-C rule: color is never the only carrier).
 
 ```wireframe
 Sidebar @sidebar | Dasbor IT @primary | Muat Ulang
-LEWAT TARGET 7 | BEBAN KERJA STAF 6 tiket terbuka, 3 Staf IT | RATA-RATA RESPONS PERTAMA 3 jam 15 menit, 2 tiket, 30 hari terakhir
-Lewat Target: 5 terlama @table | Beban Kerja Staf @table
+LEWAT TARGET 7 @destructive | TIKET TERBUKA 17, 4 Staf IT | RATA-RATA RESPONS PERTAMA 1 jam 44 menit | RATA-RATA WAKTU SELESAI 22 jam 37 menit
+Lewat Target: 5 terlama @table | Beban Kerja Staf: Dimas ██▓▓▓▓ 6 terbuka · 4 lewat target
+Jumlah per Status ▇▇▇ 11 | Jumlah per Prioritas ▇▇▇ 14 | Jumlah per Kategori ▇▇ 5 | Waktu Selesai per Prioritas ▇▇ 2 hari 2 jam
 Data pukul 10.00 @muted
 ```
 
@@ -59,16 +68,18 @@ Data pukul 10.00 @muted
 |---|---|---|---|---|
 | Title block | fixed text "Dasbor IT" (`h1`) and "Keterlambatan dan beban kerja tim IT." | – | IT Admin | AC1 |
 | Muat Ulang (header, secondary) | – | reload all three cards → `GET /api/app/tickets/dashboard/late`, `GET /api/app/tickets/dashboard/workload`, `GET /api/app/tickets/dashboard/first-response` (in parallel) | IT Admin | AC19 |
-| Tile Lewat Target (KPI) | label "LEWAT TARGET"; value: the count of late tickets (`count` of the late card); hint "Tiket Baru atau Diproses yang melewati target." | load → `GET /api/app/tickets/dashboard/late` | IT Admin | AC5, AC7, AC18 |
-| Tile Beban Kerja Staf (KPI) | label "BEBAN KERJA STAF"; value: "<n> tiket terbuka", the sum of `open_count` over all workload rows; hint "<m> Staf IT", the number of rows with `is_it_staff` true | load → `GET /api/app/tickets/dashboard/workload` | IT Admin | AC10 |
+| Tile Lewat Target (KPI) | label "LEWAT TARGET"; value: the count of late tickets (`count` of the late card), in the destructive color above 0 (BR19); hint "Tiket Baru atau Diproses yang melewati target." | load → `GET /api/app/tickets/dashboard/late` | IT Admin | AC5, AC7, AC18 |
+| Tile Tiket Terbuka (KPI) | label "TIKET TERBUKA"; value: the sum of `open_count` over all workload rows; hint "<m> Staf IT", the number of rows with `is_it_staff` true (BR19) | load → `GET /api/app/tickets/dashboard/workload` | IT Admin | AC10, AC28 |
 | Tile Rata-rata Respons Pertama (KPI) | label "RATA-RATA RESPONS PERTAMA"; value: `average_minutes` as "<j> jam <m> menit" ("<m> menit" under one hour, "<j> jam" when the minutes are 0), or "Belum ada data" when `ticket_count` is 0; hint "Dari <ticket_count> tiket, 30 hari terakhir. Dihitung sejak penugasan pertama." | load → `GET /api/app/tickets/dashboard/first-response` | IT Admin | AC13 to AC17, AC26 |
+| Tile Rata-rata Waktu Selesai (KPI) | label "RATA-RATA WAKTU SELESAI"; value: `overall.average_minutes` of the S7 resolution card in the duration format, or "Belum ada data"; hint "Dari <ticket_count> tiket selesai, 30 hari terakhir." | load → `GET /api/app/tickets/dashboard/resolution-time` | IT Admin | AC28 (S7 AC24 to AC31) |
 | List Lewat Target: title row | "Lewat Target" and "5 terlama" in muted text | – (same request as the tile Lewat Target) | IT Admin | AC7 |
 | List Lewat Target: row | `number` as `TKT-<number>` in bold with `title` below it (one line, truncated with CSS); `assignee` (`name`); `target_at` in Asia/Jakarta, for example "15 Jan 2027, 10.00"; `late_minutes` as "<d> hari <j> jam", "<j> jam", or "<m> menit" (BR5) | row click → `/ticket/$number` | IT Admin | AC7, AC9, AC22 |
 | List Lewat Target: empty | headline "Tidak ada tiket lewat target." and the text "Semua tiket Baru dan Diproses masih dalam target." | – | IT Admin | AC8 |
 | List Lewat Target: footer link "Lihat antrean" | shows only when the count of late tickets is above 0 (`late-card.tsx`) | → `/ticket/assignment?view=assigned` | IT Admin | – |
-| List Beban Kerja Staf: header | columns "Staf IT", "Terbuka", "Lewat Target" | – (same request as the tile Beban Kerja Staf) | IT Admin | AC10 |
-| List Beban Kerja Staf: row | `person` (`name`); the mark "Bukan Staf IT lagi" (a muted `Badge`) when `is_it_staff` is false; `open_count`; `late_count` (shown in the destructive text color when above 0, with the number as text) | name click → `/ticket/assignment?view=assigned&assignee_id=<person.id>` | IT Admin | AC10, AC11, AC12 |
-| List Beban Kerja Staf: empty | headline "Belum ada Staf IT." and the text "Staf IT tampil setelah masuk ke Ticketing dengan izin Staf IT." | – | IT Admin | AC10 |
+| Chart Beban Kerja Staf: title | "Beban Kerja Staf" and a legend "Dalam target", "Lewat target" | – (same request as the tile Tiket Terbuka) | IT Admin | AC10, AC33 |
+| Chart Beban Kerja Staf: bar | one stacked bar per row in the answer order (BR7): `open_count` − `late_count` ("Dalam target", primary) and `late_count` ("Lewat target", destructive); value text "<open_count> terbuka · <late_count> lewat target"; `person.name` as the axis label, a link; the mark "Bukan Staf IT lagi" (muted `Badge`) when `is_it_staff` is false | name click → `/ticket/assignment?view=assigned&assignee_id=<person.id>` | IT Admin | AC10, AC11, AC12, AC33 |
+| Chart Beban Kerja Staf: empty | headline "Belum ada Staf IT." and the text "Staf IT tampil setelah masuk ke Ticketing dengan izin Staf IT." | – | IT Admin | AC10 |
+| Charts Jumlah per Status, Jumlah per Prioritas, Jumlah per Kategori, Waktu Selesai per Prioritas | the data of the four S7 cards ([../summary/ui.md](../summary/ui.md) → S7 cards): one bar per row in the same order and with the same labels; header "Total <total>" on the three count charts; the duration text on the time chart; "Belum ada data" with no bar for a priority without tickets (BR17) | load → the four S7 endpoints | IT Admin | AC30, AC31, AC32 (S7 AC14 to AC17, AC24) |
 | Data time (footer of each list and of the average tile) | `generated_at` of the card in Asia/Jakarta, "Data pukul 10.00" | – | IT Admin | AC19 |
 
 The lists have no sort control, no filter, and no pager (README A7, Q4). A title and a person name show as typed, never as HTML (AB8). The late time and the average come from the server. The web formats them and computes no time (BR10). The data loads when the page opens, again when the browser window gets the focus, and on "Muat Ulang". No timer runs (BR11).

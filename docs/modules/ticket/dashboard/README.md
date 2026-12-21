@@ -122,7 +122,7 @@ Status `draft` means the rule rests on the FRM or on a decision. Status `assumpt
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
 | BR1 | The page "Dasbor IT" and its data need `dashboard:read`. The IT Admin preset holds it. An `is_system` account passes, because it is not an actor key. A person without the key gets 403, whatever other keys the person holds. The menu entry "Dasbor IT" follows the same key. The home page of the IT Admin stays the queue. | FRM-IT-03 §IV, §XVI, DB-04; S1 BR2, BR14; S5 BR1, D1; rbac BR7, BR8; OWASP API5; user Q8 | guard + web | clear |
-| BR2 | S12 creates the page "Dasbor IT" with three cards in this order: Lewat Target, Beban Kerja Staf, Rata-rata Respons Pertama. Each card shows a number at the top (a KPI tile). The cards Lewat Target and Beban Kerja Staf also show their list below the tiles. S7 puts its four cards above these three (S7 BR10). | user Q2, D2; FRM-IT-03 §XVII | web | clear |
+| BR2 | S12 creates the page "Dasbor IT" with three cards in this order: Lewat Target, Beban Kerja Staf, Rata-rata Respons Pertama. Each card shows a number at the top (a KPI tile). The cards Lewat Target and Beban Kerja Staf also show their list below the tiles. S7 puts its four cards above these three (S7 BR10). | user Q2, D2; FRM-IT-03 §XVII | web | superseded by BR16 (2026-12-22) |
 | BR3 | A ticket is late when its status is `new` or `in_progress` and the time now is later than its target time. A ticket with the status `waiting_requester`, `resolved`, `closed`, `rejected`, or `cancelled` is never late on the dashboard. A ticket without a target is never late. A target equal to the time now is not late. | FRM-IT-03 §VIII "Penanda keterlambatan", WB-08; SA draft BR-09 | service | implemented |
 | BR4 | The card Lewat Target shows the count of all late tickets and at most five of them: the earliest target first, then the lower ticket number. Each row shows the ticket number, the title, the assigned IT Staff, the target time, and the late time. A click on a row opens the ticket detail. | FRM-IT-03 §XVII; user Q4 | service + web | clear |
 | BR5 | The late time is the time now minus the target time, in calendar time. It is shown in days and hours, or in minutes when it is less than one hour. | S5 Q2 (calendar hours); A1 | web | assumption (A1) |
@@ -136,6 +136,10 @@ Status `draft` means the rule rests on the FRM or on a decision. Status `assumpt
 | BR13 | The answer holds only the fields that the cards show. It holds no email, no `sub`, no permission flag, no requester, and no description. | OWASP API3:2023; UU 27/2022 Pasal 16 ayat (2) (secondary); A6 | shared schema + service | assumption (A6) |
 | BR14 | A late ticket counts in the card Lewat Target whoever its assignee is, also when the assignee lost the IT Staff key. | BR3; user Q7 | service | implemented |
 | BR15 | The card reads the target that the ticket holds now. When S6 moves the target after a wait, the card uses the moved target. | FRM-IT-03 §VIII point 8; SA draft BR-10; A5 | service | assumption (A5) |
+| BR16 | Since 2026-12-22 the page has three bands. Band 1 is one KPI row with four tiles in this order: Lewat Target, Tiket Terbuka, Rata-rata Respons Pertama, Rata-rata Waktu Selesai. Band 2 holds the late list (two thirds of the width) and the workload chart (one third). Band 3 holds four charts: Jumlah per Status, Jumlah per Prioritas, Jumlah per Kategori, Waktu Selesai per Prioritas. On a phone every block stacks in this order. | user Q12, Q13, Q14 (2026-12-22) | web | clear |
+| BR17 | Each chart is a horizontal bar chart. Its value axis runs from 0 to the largest value of that chart, so the largest bar fills the track. Each bar shows its value as text at its end. A row with the value 0 or without data shows its label and its text and no bar. | user Q15, Q16 (2026-12-22); plan `2026-12-22-it-dashboard-layout` → Discovery (Practice) | web | clear |
+| BR18 | The workload chart has one stacked bar per row of BR6, in the order of BR7. The part "Dalam target" is the open count minus the late count, in the primary color. The part "Lewat target" is the late count, in the destructive color. The value text is "<open> terbuka · <late> lewat target". A click on the name opens the queue of BR7. | user Q17 (2026-12-22); BR6, BR7 | web | clear |
+| BR19 | The tile Lewat Target shows its value in the destructive color when the count is above 0, and in the foreground color at 0. The tile Tiket Terbuka shows the sum of the open counts of BR7 and the count of IT Staff rows as its hint. The tile Rata-rata Waktu Selesai shows the overall average of S7 BR14. | user Q14 (2026-12-22); S7 BR14 | web | clear |
 
 ## Acceptance criteria
 
@@ -183,6 +187,13 @@ Staf S1, Staf S2, and Staf S3 hold the IT Staff key. Staf S3 has no ticket.
 | AC25 | BR2 | Given S7 is not merged, when the IT Admin opens the page, then the page shows only the three S12 cards and no empty place for S7 cards | `/ticket/dashboard` | visual |
 | AC26 | BR8 | Given now 10 Feb 2027 10:00, ticket D with an IT Admin reply at Monday 1 Feb 2027 09:00 and the first assignment at 09:30, and ticket E with the first assignment at 1 Feb 2027 10:00 and the first response at 11:00, when the card holds only D and E, then D counts as 0 minutes and the card shows "30 menit" from 2 tickets ((0 + 60) / 2) | `/ticket/dashboard` | service test |
 | AC27 | BR8 | Given now 10 Feb 2027 10:00, ticket F first assigned Monday 1 Feb 2027 10:00 with the first response at 12:00, and F is then `rejected`, when the card holds only F, then it shows "2 jam" from 1 ticket | `/ticket/dashboard` | service test (`dashboard.first-response.service.test.ts`) |
+| AC28 | BR16 | Given an IT Admin on a 1440 px wide screen, when the page opens, then the KPI row shows Lewat Target, Tiket Terbuka, Rata-rata Respons Pertama, Rata-rata Waktu Selesai in this order, and the late list and the workload chart stand above the four charts | `/ticket/dashboard` | UI test (block order) + visual |
+| AC29 | BR16 | Given a 390 px wide screen, when the page opens, then the blocks stack in the order of BR16, the four tiles first | `/ticket/dashboard` | visual |
+| AC30 | BR17 | Given the status counts Baru 7, Diproses 11, Ditutup 7, Dibatalkan 1, when the chart Jumlah per Status shows, then the axis ends at 11, the bar of Diproses fills the track, and each bar shows its number | `/ticket/dashboard` | logic test (chart rows) + visual |
+| AC31 | BR17 | Given every status count is 0, when the chart shows, then each of the 7 rows shows its label and 0 and no bar | `/ticket/dashboard` | logic test |
+| AC32 | BR17 | Given Rendah has no resolved ticket in 30 days, when the chart Waktu Selesai per Prioritas shows, then the row Rendah shows "Belum ada data" and no bar | `/ticket/dashboard` | logic test |
+| AC33 | BR18 | Given Dimas with 6 open and 4 late, and Budi with 6 open and 0 late, when the workload chart shows, then the bar of Dimas has 2 "Dalam target" and 4 "Lewat target", the text is "6 terbuka · 4 lewat target", and Dimas comes before Budi (BR7) | `/ticket/dashboard` | logic test (chart rows) + visual |
+| AC34 | BR19 | Given 7 late tickets, when the tile Lewat Target shows, then its value 7 is in the destructive color; given 0, then 0 is in the foreground color | `/ticket/dashboard` | UI test |
 
 QA scope: report needed: black box AC1 to AC27 (DB-03, DB-04 part), white box BR1 to BR15. `feature-plan` copies this line into `Execution Context`.
 
@@ -300,6 +311,17 @@ Kenapa penting: Ini menentukan apakah angka utama terbaca dalam sekali lihat, da
 
 - D2 → A: option 1. (user) Applied to BR2, `ui.md` → Dasbor IT.
 
+### Session 2026-12-22 (layout and charts)
+
+Problem (user): the page "Dasbor IT" has seven KPI and count cards and two lists of the same weight. The late count and the workload sit below the fold on a 1440×900 screen. On a phone the late list comes after all four count cards. Source: screenshots of the scratch run, `docs/plans/2026-12-22-it-dashboard-layout.md` → Discovery.
+
+- Q12 (what is unclear) → A: all four: too many small cards, counts hard to compare, the workload table hard to read, the late list dense. (user) Applied to BR16 to BR19.
+- Q13 (order of the blocks) → A: action first: KPI row, then the late list and the workload chart, then the count charts. (user) Applied to BR16, AC28, AC29.
+- Q14 (KPI row) → A: four tiles: Lewat Target (destructive color above 0), Tiket Terbuka with the IT Staff count, Rata-rata Respons Pertama, Rata-rata Waktu Selesai. (user) Applied to BR16, BR19, AC34.
+- Q15 (bar scale) → A: the largest value of the chart, with the number at the end of each bar. (user) Applied to BR17, AC30.
+- Q16 (chart technique) → A: the shadcn/ui `Chart` component on Recharts, horizontal bars, with tooltip and legend. The user first chose SVG/CSS, then allowed a chart library. (user) Applied to BR17 and the plan.
+- Q17 (workload chart) → A: one stacked bar per person, "Dalam target" and "Lewat target", in the order of BR7. (user) Applied to BR18, AC33.
+
 ASSUMPTION rows (the start bundle shows them):
 
 - ASSUMPTION A1 (late time): calendar time, shown as days and hours, or minutes under one hour. Source: S5 Q2 (the target is in calendar hours); [Guessing] for the format. Applied to BR5, AC9.
@@ -316,6 +338,8 @@ ASSUMPTION rows (the start bundle shows them):
 Ready: 2026-12-16, user (Mikael, SA). The user approved the summary with every ASSUMPTION row (A1 to A8). Next: `SA` writes the `ui.md` requirements (`feature-design` step 6 part A).
 
 Ready again: 2026-12-16, user (Mikael, SA), after Q9 changed BR8 and added AC26.
+
+Ready again: 2026-12-22, user (Mikael, SA), for the layout and chart change (BR16 to BR19, AC28 to AC34, no ASSUMPTION).
 
 ### SA hand-off (2026-12-16, `SA` Mikael, `feature-design` step 6 part A)
 

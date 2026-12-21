@@ -1,0 +1,84 @@
+# Plan: Dasbor IT layout and charts
+
+Date: 2026-12-22 · Branch: `feature/it-dashboard-layout` (flow §2.0) · Tier: Standard · Job: feature
+Modules: [ticket/dashboard](../modules/ticket/dashboard/README.md), [ticket/summary](../modules/ticket/summary/README.md)
+
+## Discovery
+
+- Problem: the page holds seven KPI and count cards and two lists of the same weight. On a 1440×900 screen the late count and the workload sit below the fold; on a 390 px phone the late list comes after all four count cards. Evidence: screenshots of a scratch run (`/tmp/itdash/before-desktop.png`, `/tmp/itdash/before-mobile.png`; scratch data of 37 tickets).
+- Decisions: dashboard README → Clarifications → Session 2026-12-22 (Q12 to Q17), BR16 to BR19, AC28 to AC34. Ready: 2026-12-22, user.
+- Practice: compare categorical counts with bars on a common baseline, not with pie or donut angles; label each bar with its value. Source: Cleveland & McGill (1984), "Graphical Perception", JASA 79(387), ranking of position and length over angle and area. [Certain]
+- Practice: the shadcn/ui `Chart` component wraps Recharts and reads colors from CSS variables; `accessibilityLayer` adds keyboard and screen-reader support. Source: <https://ui.shadcn.com/docs/components/chart>. [Likely: read 2026-12-22 from memory of the docs; T1 checks the installed component text]
+- Codebase findings: the page is `features/ticket/dashboard/components/dashboard-page.tsx`; the S7 cards are `features/ticket/summary/components/*`; the workload answer is already ordered by BR7 (`apps/api/src/modules/application/ticket/dashboard/dashboard.service.ts`). No chart library is installed (`apps/web/package.json`); `recharts` 3.11.3 peers accept React 19 and need `react-is` (`bun info recharts peerDependencies`). No chart tokens exist in `styles.css`; the charts use `--primary` and `--destructive`.
+
+## Change brief
+
+- What: rebuild the page into three bands (BR16): four KPI tiles; the late list and a stacked workload bar chart; four horizontal bar charts for the S7 data. Add the shadcn/ui `Chart` component and `recharts`.
+- Why: the user cannot see where to start, and the counts are hard to compare (Q12).
+- Contract: none. No Prisma, `@ticketing/shared`, endpoint, or permission change. The approval commit is the hand-off SHA.
+- Reuse: `CardShell` and `CardHeading` (loading, error, data time per card), `formatDuration` / `formatAverage`, the label maps of `ticket.labels.ts`, `useSummaryCards`, `useDashboardCards`.
+- Non-goals: trend charts (no time series endpoint), filters, new KPIs, dark mode.
+
+## Per position
+
+| Position | Holder | Tasks | Done when | Hand-off to |
+|---|---|---|---|---|
+| SA | Mikael | discovery delta (done) | Ready 2026-12-22 | ARC |
+| ARC | Mikael | this plan; T5 records | plan approved; records committed | FE; QA |
+| FE | Mikael (executor claude:sonnet) | T1 to T4 | tests, gate, security gate green | ARC |
+| QA | Mikael | T6 to T8 | QA report PASS, signed | user (merge) |
+
+## Tasks
+
+| # | Track | Owner | Layer | Files | REQUIRED SKILL | Rules | Verification | Depends |
+|---|---|---|---|---|---|---|---|---|
+| T1 | fe | FE | ui | `apps/web/package.json`, `bun.lock`, `apps/web/src/components/ui/chart.tsx` | `frontend-ui` | DS-N04, FU, dependency audit | `bun audit` no high or critical; `bun run --cwd apps/web typecheck` 0 | – |
+| T2 | fe | FE | logic | `apps/web/src/features/ticket/dashboard/dashboard.charts.ts`, `apps/web/src/test/ticket/dashboard/dashboard.charts.test.ts` | `frontend-testing` | FD08, FQ01 | `bun run --cwd apps/web test:logic src/test/ticket/dashboard/dashboard.charts.test.ts` fails first, then passes (AC30 to AC33) | T1 |
+| T3 | fe | FE | ui | `apps/web/src/features/ticket/dashboard/components/*`, `apps/web/src/features/ticket/summary/components/*`, `apps/web/src/test/ticket/dashboard/dashboard-page.test.tsx`, `apps/web/src/test/ticket/summary/summary-cards.test.tsx`, `apps/web/src/test/setup.ts` (ResizeObserver stub only if Recharts needs it in jsdom) | `frontend-design`, `frontend-ui`, `frontend-testing` | DS-F, DS-G06, FU04, FU08, FQ02 | `bun run --cwd apps/web test:ui src/test/ticket` pass (AC28, AC34 block order and color); `bun run --cwd apps/web typecheck` 0; visual: desktop and phone | T2 |
+| T4 | fe | FE | self-review | evidence `docs/reviews/2026-12-22-it-dashboard-layout-fe-security.md` | `frontend-security-review` | FS01 to FS11 | evidence file `Status: PASS`; ledger `self-review FE` | T3 |
+| T5 | docs | ARC | docs | `docs/modules/ticket/dashboard/{README,ui}.md` status, `docs/prd/README.md` row (`qa`, `Next: QA`) | `module-documentation` | – | `git diff --stat` only these files | T4 |
+| T6 | qa | QA | black box | `docs/qa/2026-12-22-it-dashboard-layout.md` | `frontend-testing` | FQ06 | browser run AC28, AC29, AC33, AC34 on the scratch data; screenshots in `/tmp/itdash/` | T5 |
+| T7 | qa | QA | self-review | QA report white box BR16 to BR19 | none (QA checklist: docs/qa/README.md) | – | report `Result: PASS` | T6 |
+| T8 | qa | QA | hand-off | PR into `dev` | none (hand-off) | POLICY.md | `ci-ok` green; user merges | T7 |
+
+Gates (not tasks): the security gate after T3 (T4), the whole-branch CODE review after T5, the QA final review after T7.
+
+Notes:
+- N1: Recharts `ResponsiveContainer` measures its parent; jsdom has no layout. UI tests assert the text rows and the block order, not SVG geometry. The chart rows (T2) carry every number; the components only render them.
+- N2: the value text at the bar end is a Recharts `LabelList`; the same text is in the tooltip. Color never carries a value alone.
+- N3: the summary card components may become unused; remove only files that this change makes unused, with their tests.
+
+## Ownership
+
+| Track | May write |
+|---|---|
+| fe | `apps/web/package.json`, `bun.lock`, `apps/web/src/components/ui/chart.tsx`, `apps/web/src/features/ticket/{dashboard,summary}/`, `apps/web/src/test/ticket/{dashboard,summary}/`, `apps/web/src/test/setup.ts`, `docs/reviews/2026-12-22-it-dashboard-layout-fe-security.md` |
+| docs (ARC) | `docs/modules/ticket/{dashboard,summary}/`, `docs/prd/README.md`, this plan's ledger |
+| qa | `docs/qa/2026-12-22-it-dashboard-layout.md`, `docs/reviews/2026-12-22-it-dashboard-layout-*` |
+
+## Execution Context
+
+- Plan approved: PENDING
+- Execution mode: PENDING
+- Transport: `inline`
+- Orchestrator: none
+- Doc author: this session `claude:claude-opus-5-5` (SA delta, ui.md, plan)
+- Main executor: `claude:sonnet` subagent of this session (user choice 2026-12-22)
+- Parallel executors: none
+- Doc reviewer: `codex:gpt-6-luna`, effort medium (combined DESIGN+PLAN review)
+- Code reviewer: `codex:gpt-6-luna`, effort medium
+- Review cap: Standard, 2
+- Finish: push + PR + CI check; merge after the user's go-ahead
+- GitHub tracking: `no`
+- Team mode: `team`
+- Positions: `SA=Mikael; ARC=Mikael; BE=n/a; FE=Mikael; QA=Mikael`
+- QA report: `docs/qa/2026-12-22-it-dashboard-layout.md` (scope: AC28 to AC34, BR16 to BR19)
+- Browser verification: yes (user, 2026-12-22): scratch database `ticketing_itdash`, Redis 6390 db 6, API :4100, web :4101, minted sessions
+- Contract SHA: `n/a`
+- Base commit: `0bf8cf79`
+- Environment per track: `n/a` for tests (Vitest only)
+
+## Ledger
+
+| Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
+|---|---|---|---|---|---|---|

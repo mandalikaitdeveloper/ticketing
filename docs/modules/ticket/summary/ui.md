@@ -71,6 +71,8 @@ The badge uses the semantic badge tokens of `src/styles.css`, not a raw color (D
 
 ### Dasbor IT `/ticket/dashboard`: S7 cards
 
+> Since 2026-12-22 the four S7 cards show as horizontal bar charts in band 3, and the overall resolution average is also a KPI tile ([dashboard `ui.md`](../dashboard/ui.md#elements), dashboard BR16, BR17). The layout and the bar text below are history. The data, labels, order, and states stay as this file says.
+
 Floorplan: overview page (S12 `ui.md`). S7 adds four cards in one row above the S12 tiles (user Q8, D3). The page header, "Muat Ulang", the access rules, and the S12 cards stay as S12 describes them.
 
 Layout (user D3). On a wide screen the four S7 cards are four equal columns. On a medium screen they are two columns of two. On a phone they stack in this order: Jumlah per Status, Jumlah per Prioritas, Jumlah per Kategori, Rata-rata Waktu Selesai. The S12 blocks follow below them.
