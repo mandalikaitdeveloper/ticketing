@@ -53,7 +53,7 @@ Rules:
    agent reviews those edits too.
 2. The reviewer is read-only. Start it that way, not only by instruction. Use the reviewer rows
    of `orchestrator/references/transports.md` §2 literally; they also apply outside a pipeline:
-   - Codex CLI: `codex exec -s read-only`.
+   - Codex CLI: `codex exec -s read-only -c approval_policy=never` (L221).
    - Claude Code: only the `Read`, `Grep`, and `Glob` tools; no Bash, not even `git`
      (`git diff`, `git log`, and `git show` accept `--output=<file>` and can write files).
    - AGY CLI: `--mode plan --sandbox` (L070). Open the spec with a no-shell rule: file-view tools and absolute paths only (L068).

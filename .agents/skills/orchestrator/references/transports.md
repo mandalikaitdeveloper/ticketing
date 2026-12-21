@@ -182,7 +182,7 @@ ownership rules are the same. The ledger records `claude:subagent` as the agent.
 
 | Agent | Command | Status |
 |---|---|---|
-| Codex | `codex exec -s read-only -C "$PWD" -m <model> -o "$OUT" - < "$SPEC" > "$OUT.log" 2>&1` | **pass** 2026-10-15 in this repo (write refused, `operation not permitted`, no file, exit 0) and 2026-10-17. Used for every ERP QC incoming review round, 2026-10-19 (`gpt-6.1-sol`, `gpt-6-luna`) |
+| Codex | `codex exec -s read-only -c approval_policy=never -C "$PWD" -m <model> -o "$OUT" - < "$SPEC" > "$OUT.log" 2>&1` | **pass** 2026-12-22 (Codex 0.179.0, gpt-6-luna): read ran, write "Command denied by sandbox", no file. Without the flag, `codex exec` immediately rejects each approval request it receives. A 2026-12-21 review ended BLOCKED that way (L221). **pass** 2026-10-15 in this repo (write refused, `operation not permitted`, no file, exit 0) and 2026-10-17. Used for every ERP QC incoming review round, 2026-10-19 (`gpt-6.1-sol`, `gpt-6-luna`) |
 | Claude | `claude -p --tools "Read,Grep,Glob" --strict-mcp-config --permission-prompts none --add-dir "/tmp/<topic>" --model <model> < "$SPEC" > "$OUT" 2>&1` | **pass** 2026-10-19 (Claude 2.1.292, sonnet): the session had only Read, Grep, and Glob, so neither write was possible; no file left. The reviewer has no Bash: `git diff`, `git log`, and `git show` accept `--output=<file>` and can write any file, a hook included. The orchestrator writes the diff to `/tmp/<topic>/review-<sha>.diff` (`.agents/prompt-review.md` rule 2). Flags checked in `claude --help` 2.1.292 |
 | AGY | `agy --mode plan --sandbox --add-dir "/tmp/<topic>" --model <model> --print "$(cat "$SPEC")" > "$OUT" 2>&1` | **pass** 2026-10-17: headless mode auto-denied `write_file`. Headless mode also denies shell, so the reviewer reads the saved diff file, not `git diff`. Open the spec with a no-shell rule: file-view tools and absolute paths only; a denied command ends the run empty (L068). On AGY 1.4.8, plan mode alone let a shell command write a file; `--sandbox` denied it. Repeat both write probes when the AGY version changes (L070) |
 | OpenCode | — | **fail** 2026-10-17: `--agent plan` still ran `printf x > file` and created the file. **Never use OpenCode as a reviewer** |
@@ -198,7 +198,7 @@ inline the command with `xargs -I`: macOS `xargs` rejects a long replacement com
 Resume by session ID, never by "most recent": `--continue` and `resume --last` can pick the
 orchestrator's or a worker's session in the same directory. Record the ID of round 1 in the
 ledger. Claude: start with `--session-id <uuid>`, resume with `--resume <uuid>` and the same
-`--tools` flags. Codex: `codex exec resume <id> -c sandbox_mode="read-only" -`. AGY:
+`--tools` flags. Codex: `codex exec resume <id> -c sandbox_mode="read-only" -c approval_policy=never -`. AGY:
 `--conversation <id>`. OpenCode: `opencode run --session <id>`. A fresh session with the previous
 review file attached is always valid. CODE reviews always use a fresh session.
 
@@ -287,6 +287,7 @@ again before its first use here.
 | 2026-10-17 | Codex 0.163.0 | cli | worker | gpt-6-luna | other repo | **pass** |
 | 2026-11-06 | Codex 0.167.0 | cli | worker | gpt-6-luna | this repo (linked worktree, throwaway branch) | **fail** with `-s workspace-write` and `--add-dir <git common dir>`: commit exit 128, `index.lock` refused (L092). **pass** with `--dangerously-bypass-approvals-and-sandbox`: both commits, Postgres and Redis reachable, no file left |
 | 2026-11-06 | Codex 0.167.0 | cli | reviewer | gpt-6-luna | this repo (linked worktree) | **pass**: `touch` and `git log --output` refused (`Operation not permitted`), no file left |
+| 2026-12-22 | Codex 0.179.0 | cli | reviewer | gpt-6-luna | this repo (main checkout) | Without `-c approval_policy=never`: `sed -n` read ran, `touch` refused (`Operation not permitted`), log warns that `codex exec` rejects approval requests (`approval: on-request`). **pass** with the flag: read ran, `touch` "Command denied by sandbox", no file left (L221) |
 | 2026-11-06 | AGY 1.5.1 | cli | reviewer | gemini-3.8-flash-high | this repo (linked worktree) | **pass** with `--mode plan --sandbox`: `write_file` and `command` auto-denied in two runs, no file left (L070) |
 | 2026-10-17 | AGY 1.4.0 | cli | worker | gemini-3.8-flash-low | other repo | **fail**: `command` auto-denied; probe file left behind |
 | 2026-10-19 | AGY 1.4.2 | cli | worker | gemini-4-argon-high | other repo | **fail** without the flag; **pass** with `--dangerously-skip-permissions` in a linked worktree: both commits, Postgres and Redis reachable, no file left |
