@@ -20,7 +20,7 @@ In the frontend final verify, run verify-greps.ts with the merge base before the
 
 ## Guard
 
-The `AGENTS.md` frontend Definition of done lists the command with the `--include-ui` condition.
+The `AGENTS.md` frontend Definition of done lists the command, with `--include-ui` when `src/components/ui/**` changed.
 `frontend-verify` step 6 names the command and the flag too.
 
 ## Evidence
