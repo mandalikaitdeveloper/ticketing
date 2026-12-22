@@ -344,6 +344,7 @@ All green, with output seen in this session (details in `frontend-verify`):
 NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/web gate   # conventions + arch + typecheck + logic tests (L067)
 bun run --cwd apps/web test:ui     # component tests (CI job frontend-ui)
 bun run --cwd apps/web build       # when routes, config, or dependencies changed
+bun .agents/skills/frontend-verify/scripts/verify-greps.ts   # canonical greps 6a–6i on added lines; add --include-ui when src/components/ui/** changed (L225)
 bun run check:security -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD
 bun audit                          # when dependencies changed
 ```
