@@ -19,6 +19,11 @@ Source of the command and flag: `.agents/skills/frontend-verify/SKILL.md` step 6
 
 | # | Track | Owner | Layer | Files | REQUIRED SKILL | Verification | Depends |
 |---|---|---|---|---|---|---|---|
+| T1 | T1 | claude:sonnet (subagent) | c2541b5a → 7443bf56 | Edit; rg verify-greps AGENTS.md; lessons.ts check | 0 | AGENTS.md:347 line present; lessons: ok; no lesson (incident already L225) |
+| DESIGN r1 | – | codex:gpt-6-luna (medium) | 7443bf56 | codex exec -s read-only -c approval_policy=never | 0 | REVISE: F1 (medium), F2, F3 (low) accepted; docs/reviews/2026-12-22-dod-verify-greps-design-r1.md |
+| T1 fix | T1 | claude:sonnet (subagent) | 7443bf56 → c5cffc82 | Edit; lessons.ts check | 0 | F1–F3 applied; lessons: ok |
+| DESIGN r2 | – | codex:gpt-6-luna (medium) | c5cffc82 | codex exec -s read-only -c approval_policy=never | 0 | APPROVED, no findings; docs/reviews/2026-12-22-dod-verify-greps-design-r2.md |
+| self-review QA | T2 | claude:opus | c5cffc82 | plan Design vs diff | 0 | both Design items present; no other file changed |
 | T1 | docs | ARC | docs | `AGENTS.md`, `docs/lessons/L225-final-verify-runs-verify-greps.md` | `lessons-learned` | `rg -n "verify-greps" AGENTS.md` prints the Definition of done line; `bun .agents/skills/lessons-learned/scripts/lessons.ts check` ok | – |
 | T2 | qa | QA | self-review | – | none (QA checklist: docs/qa/README.md) | DESIGN review by another model family on the final commit | T1 |
 | T3 | qa | QA | hand-off | PR into `dev` | none (hand-off) | `ci-ok` green | T2 |
@@ -43,3 +48,5 @@ Source of the command and flag: `.agents/skills/frontend-verify/SKILL.md` step 6
 ## Record
 
 QA report: n/a — docs-only agent-doc change, no endpoint, screen, or form
+
+Lessons: L225 (guard updated)
