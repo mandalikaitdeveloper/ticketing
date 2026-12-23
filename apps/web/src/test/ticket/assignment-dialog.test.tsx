@@ -704,6 +704,18 @@ describe("assignment form: PIC and Pendamping", () => {
             ...ticket(), helpers: [nina, citra], allowed_actions: ["change_priority", "reassign", "change_helpers"],
         });
 
+        it("AC18: uses the success variant to save and the primary variant to transfer", async () => {
+            setup("change_priority", editable());
+            expect(screen.getByRole("button", { name: "Simpan" }).classList.contains("bg-success")).toBe(true);
+
+            await chooseNina();
+            expect(screen.getByRole("button", { name: "Alihkan" }).classList.contains("bg-primary")).toBe(true);
+
+            fireEvent.click(screen.getByRole("combobox", { name: /PIC/ }));
+            fireEvent.click(await screen.findByRole("option", { name: /Adi/ }));
+            expect(screen.getByRole("button", { name: "Simpan" }).classList.contains("bg-success")).toBe(true);
+        });
+
         it("preselects the PIC and transfers the ticket and helper changes in one request", async () => {
             vi.mocked(service.reassign).mockResolvedValueOnce({ ...editable(), assignee: nina, helpers: [citra], version: 8 });
             const onClose = setup("change_priority", editable());
