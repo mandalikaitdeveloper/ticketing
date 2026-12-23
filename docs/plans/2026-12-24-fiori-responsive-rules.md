@@ -30,12 +30,12 @@ Files: ADR in `docs/architecture/` with its index row; `docs/DESIGN.md` (new DS-
 
 ## Execution Context
 
-- Plan approved: PENDING
+- Plan approved: user, 2026-12-24 (Plan stop, flow §5)
 - Execution mode: 1 (after the Plan stop; flow §5)
 - Transport: inline. When the Main executor is not this session, hand the plan mini to that
   executor's session; it runs inline there. A plan mini never goes to the `orchestrator`
-- Main executor: PENDING
-- Code reviewer: agy (Gemini) — model and effort PENDING (DESIGN review, `.agents/prompt-review.md`)
+- Main executor: claude:sonnet (subagent of this session)
+- Code reviewer: agy:gemini-4-neon-high, effort high (DESIGN review, `.agents/prompt-review.md`)
 - Review cap: 3
 - Finish: stop before push
 - Team mode: team
