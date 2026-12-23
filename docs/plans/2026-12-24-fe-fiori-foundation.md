@@ -555,10 +555,12 @@ Notes:
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
 | self-review SA | – | claude:opus-5-5 (Mikael Aditya N) | 240432a2 → dc98fc27 | – | – | `feature-discovery/references/coverage.md` §2 and §4: every BR has an AC; rejecting rules have a negative AC (AC10, AC13); `## Discovery` → Ready |
-| review-DESIGN r1 | – | agy:gemini-4-neon-high | 1d1007ae | `agy --mode plan --sandbox` | killed at 10 min after the reply (L232) | [r1](../reviews/2026-12-24-fe-fiori-foundation-design-r1.md): REVISE, 3 high, 6 medium, 4 low; all accepted |
+| review-DESIGN | r1 | agy:gemini-4-neon-high | 1d1007ae | `agy --mode plan --sandbox` | REVISE, 1d1007ae, 3 high + 6 medium open (run cut at 10 min after the reply, L232) | [design r1](../reviews/2026-12-24-fe-fiori-foundation-design-r1.md) |
 | task | design r1 fix | claude:opus-5-5 (ARC) | 1d1007ae → 049c96a1, b7148d00 | – | – | Q5 asked (sidebar accent); D1–D12 revised; L232; L010 and L055 owner lines improved |
-| review-DESIGN r2 | – | agy:gemini-4-neon-high | 049c96a1 | `agy --mode plan --sandbox` | 0 | [r2](../reviews/2026-12-24-fe-fiori-foundation-design-r2.md): REVISE, 1 high (dropped `border-input` bullet), 2 medium, 1 low; all accepted |
+| review-DESIGN | r2 | agy:gemini-4-neon-high | 049c96a1 | `agy --mode plan --sandbox` | REVISE, 049c96a1, 1 high + 2 medium open | [design r2](../reviews/2026-12-24-fe-fiori-foundation-design-r2.md) |
 | task | design r2 fix | claude:opus-5-5 (ARC) | 049c96a1 → 5aa799ae, af113ee7 | – | – | D1, D5, D6, D12 fixed; L233 |
-| review-DESIGN r3 | – | agy:gemini-4-neon-high | 5aa799ae | `agy --mode plan --sandbox` | 0 | [r3](../reviews/2026-12-24-fe-fiori-foundation-design-r3.md): APPROVED; 2 low accepted, fixed in a50e716e |
-| review-PLAN r1 | – | agy:gemini-4-neon-high | a50e716e | `agy --mode plan --sandbox` | 0 | [r1](../reviews/2026-12-24-fe-fiori-foundation-plan-r1.md): REVISE, 4 medium, 2 low; all accepted |
-| self-review ARC | – | claude:opus-5-5 (Mikael Aditya N) | this commit | `bun .agents/skills/design-board/scripts/render-board.ts --plan docs/plans/2026-12-24-fe-fiori-foundation.md` | 0 | `feature-plan` checklist: owner, skill, rules, and Verification on every task; AC1–AC23 and BR1–BR14 each map to a task; cited test files exist; token value grep done (L055); board renders without a plan-graph warning |
+| review-DESIGN | r3 | agy:gemini-4-neon-high | 5aa799ae | `agy --mode plan --sandbox` | APPROVED, 5aa799ae, 0 open | [design r3](../reviews/2026-12-24-fe-fiori-foundation-design-r3.md); 2 low fixed in a50e716e |
+| review-PLAN | r1 | agy:gemini-4-neon-high | a50e716e | `agy --mode plan --sandbox` | REVISE, a50e716e, 4 medium open | [plan r1](../reviews/2026-12-24-fe-fiori-foundation-plan-r1.md) |
+| task | plan r1 fix | claude:opus-5-5 (ARC) | a50e716e → d9b95f65 | – | – | F1–F6 fixed; L234 |
+| self-review ARC | – | claude:opus-5-5 (Mikael Aditya N) | d9b95f65 | `bun .agents/skills/design-board/scripts/render-board.ts --plan docs/plans/2026-12-24-fe-fiori-foundation.md` | 0 | `feature-plan` checklist: owner, skill, rules, and Verification on every task; AC1–AC23 and BR1–BR14 each map to a task; cited test files exist; token value grep done (L055); board renders without a plan-graph warning |
+| review-PLAN | r2 | agy:gemini-4-neon-high | d9b95f65 | `agy --mode plan --sandbox` | APPROVED, d9b95f65, 0 open | [plan r2](../reviews/2026-12-24-fe-fiori-foundation-plan-r2.md); 1 low (ledger columns) fixed in the next commit |
