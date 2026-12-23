@@ -45,6 +45,19 @@ What Ticketing takes from the Fiori visual foundations, and what it keeps. `docs
   is a Known Deviation from DS-E02. Moving them to the shadow tokens is a target of the feature
   branch below.
 
+### Form label (DS-T04)
+
+- A form label is sentence case, `text-xs font-semibold text-muted-foreground`, no uppercase and
+  no letter spacing. The existing `*Form` wrappers still render the old label (Known Deviation).
+
+### Layout below `lg` (DS-L08)
+
+- Phone (below `md`): object-cell cards, sequential list and detail, a sticky bottom action bar.
+- Band `md` to below `lg`: a fitting table or cards, sequential list and detail, the primary
+  action in the header.
+- Everywhere below `lg`: filters in a `Sheet`, 44 px targets, 16 px input text.
+- Details: `references/responsive.md`.
+
 ### Breakpoints (DS-L07)
 
 Ticketing uses the Tailwind breakpoints. They win. The Fiori sizes are a reference only and do
@@ -60,7 +73,8 @@ not match them exactly.
 - Write mobile-first: base, then `md`, `lg`, `xl` (DS-L02). The sidebar breakpoint stays `lg`.
 - Page padding grows with the size: `p-4 md:p-6` on `main`. Do not add page padding in a feature.
 - Form columns: 1 at base, up to 2 from `md`, up to 3 from `lg`.
-- A form dialog should be full screen below `sm` (640 px).
+- A form dialog is full screen below `sm` (640 px). The layout below `lg` follows DS-L08
+  (`responsive.md`).
 
 ### Motion and icons
 
@@ -77,18 +91,25 @@ those changes and makes the items binding. The same PR adds their DS ids and upd
 `DESIGN.md` tables (`docs/DESIGN.md` → Change Process). Until then, follow the current
 `DESIGN.md` values. Do not apply a target in a feature file on your own.
 
+### Accessibility targets
+
+The contrast token values for `--input`, `--ring`, destructive text on a tint, and the sidebar
+text are a target. They live in `docs/DESIGN.md` → Accessibility targets (target). Do not apply
+them in a feature file.
+
 ### Content density
 
 | | Fiori | Ticketing today |
 |---|---|---|
 | Compact (mouse and keyboard) | Rows and toolbars 32 px | `Button` `sm` 32 px, `default` 40 px; `Input` 40 px; filter controls 36 px; icon button 32 px |
-| Cozy (touch) | Touch target 44 px | No rule |
+| Cozy (touch) | Touch target 44 px | Binding below `lg` through DS-L08. Existing primitives are a Known Deviation |
 
 Target rules:
 
 - One density per page. Never mix compact and roomy controls in one region.
 - Desktop data screens use compact controls: 32 px rows and toolbar controls.
-- On a touch device, an interactive target is 44 px or more.
+- On a touch device, an interactive target is 44 px or more. Below `lg` this is binding through
+  DS-L08.
 - The font size does not change with density.
 
 ### Minimum text size
@@ -96,7 +117,7 @@ Target rules:
 | | Fiori | Ticketing today |
 |---|---|---|
 | Control text | Medium (14 px in the Quartz scale) | `text-sm` (14 px) |
-| Small text | 12 px, for timestamps and units only | `text-[9px]`, `text-[10px]`, `text-[11px]` in table headers, badges, metadata, form labels |
+| Small text | 12 px, for timestamps and units only | `text-[9px]`, `text-[10px]`, `text-[11px]` in table headers, badges, metadata, form labels. The form label is decided: `text-xs`, sentence case (DS-T04); the wrappers change with a later approved `feature/` branch |
 
 The Horizon scale gives no pixel values in the source. The 12 px and 14 px values come from the
 Quartz scale of the same guidelines.

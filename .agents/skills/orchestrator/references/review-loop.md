@@ -5,7 +5,8 @@ One procedure for every stage: DESIGN (O1), PLAN (O2), CODE per track (O6), CODE
 `transports.md`.
 
 Effort: propose effort `high` for the DESIGN and PLAN reviewers; the roster records the user's choice (Codex
-`-c model_reasoning_effort=high`, AGY `--effort high`; `roster.md` §2). In the 2026-10-20 flow
+`-c model_reasoning_effort=high`, AGY a `-high` model id such as `gemini-4-neon-high`, L231;
+`roster.md` §2). In the 2026-10-20 flow
 trial, a PLAN reviewer at effort `medium` found one new medium finding per round for 6 rounds.
 The prompt also asks for all findings in one reply (`.agents/prompt-review.md`, rule 7).
 

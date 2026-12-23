@@ -10,7 +10,8 @@ decision where the Fiori rule does not transfer. Binding rules: `docs/DESIGN.md`
 - Show by default only the filters that are required, used often, or reduce the list strongly.
 - Preset a value that makes sense, most of all for a required filter and a date range.
 - Use the simplest control that fits. Use a date range picker for a time filter.
-- Apply a filter change at once. Do not add an "apply" button to a normal list.
+- Apply a filter change at once. Do not add an "apply" button to a normal list. Exception: the
+  filter `Sheet` below `lg` applies with "Terapkan" (`responsive.md`, DS-L08).
 - Clear the row selection when the search, a filter, or the sort changes.
 - Do not repeat a filter in the table toolbar when the filter row has it.
 - Remove a filter from the row when a tab or a view switch already applies it.
@@ -113,8 +114,12 @@ Follow [Trash views](#trash-views) for deleted records (DS-B06).
 - Emphasize only the key number of the row.
 - Show status as a `StatusPill` with text. Never use color alone (DS-A05).
 - Show one row state below the identifier at a time: for example "Draf" or "Terkunci".
-- Plan about 8 columns at full width, 3 to 5 in a narrow panel, and 1 or 2 on a phone.
-- On a small screen, keep the identifier and the key attribute. Drop low-priority columns first.
+- Plan about 8 columns at full width. Plan 3 to 5 columns in a narrow panel or from `md` to
+  below `lg`. Drop the low-priority columns first. Keep the identifier and the key attribute.
+- On a phone (below `md`), show object-cell cards, not a table (`responsive.md`, DS-L08). Each card
+  shows the identifier, one key attribute, and the status.
+- From `md` to below `lg`, keep the table only when it fits its container without sideways scroll.
+  Otherwise show cards.
 - **Ticketing:** an empty cell shows "—" (`ux-writing.md`).
 
 ## Sort and column settings

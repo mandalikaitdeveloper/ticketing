@@ -21,7 +21,7 @@ when every line is true. Otherwise use an object page.
 - Never use a form dialog for a plain message or a success confirmation.
 - A dialog saves only on its save action. Closing it changes nothing.
 - A dialog has one or two actions, right-aligned, with one primary. Never make "Batal" primary.
-- Open a form dialog full screen on a phone. Let long content scroll inside the dialog.
+- Open a form dialog full screen below `sm` (DS-L08). Let long content scroll inside the dialog.
 - Put the first focus on the first meaningful field.
 
 ### Single-field quantity dialogs
@@ -43,7 +43,7 @@ Enter to save from this field is a Ticketing adaptation for fast draft entry.
 
 - Order fields in the sequence the user thinks in. Group related fields under a title.
 - A form with one group uses the form title only.
-- Put labels above the fields.
+- Put labels above the fields. A label is sentence case, 12 px or more, no uppercase (DS-T04).
 - Use one column on a phone and in a dialog. Use up to 2 columns from `md` and 3 from `lg`.
 - Balance groups across columns to reduce scrolling.
 - Do not hide groups behind collapsible panels. Reduce the number of fields.
@@ -52,7 +52,7 @@ Enter to save from this field is a Ticketing adaptation for fast draft entry.
 
 ## Labels and required fields
 
-- Every control has a label. Two paired fields may share one label: "Jumlah / Satuan".
+- Every control has a label. Two paired fields may share one label: "Jumlah / satuan".
 - A label is short and names the value. It is never help text.
 - Mark a required field through the `required` prop of the `*Form` wrapper. Never type the asterisk.
 - Show the required mark in edit and create mode only.
@@ -137,8 +137,9 @@ See `ux-writing.md` → Placeholders and helper text. A placeholder is never the
 - Use "Terapkan" for a line or sub-item when the parent form saves everything.
 - Confirm success with a toast, not with a dialog. The one exception is a value the user must
   copy once (DS-M02).
-- **Ticketing:** the save button uses the `success` variant (`docs/DESIGN.md` → Form). It counts as the
-  one primary action of its region.
+- **Ticketing:** among save, create, and send actions, only "Simpan" uses the `success` variant
+  (`docs/DESIGN.md` → Form, DS-B01). It counts as the one primary action of its region.
+  A create or send button uses `default`. A "Setujui" / "Tolak" pair keeps `success` / `destructive` (DS-B03).
 
 ## Unsaved changes
 
@@ -147,10 +148,12 @@ See `ux-writing.md` → Placeholders and helper text. A placeholder is never the
 - The navigation guard asks "Tinggalkan halaman tanpa menyimpan?" with `[Tinggalkan] [Batal]`,
   as in the `frontend-forms` recipe.
 - The page "Batal" action on a changed form asks "Buang perubahan?" with `[Buang] [Batal]`.
-- A dialog form has no guard. It closes without a warning.
-- **Ticketing:** no screen has a guard yet. Build it with the `useBlocker` recipe in
+- A dialog with a dirty free-text field (textarea or long text: solution, question, reject reason,
+  edit) ignores an outside click. On Escape, X, or "Batal" it asks "Buang isian?" through
+  `ConfirmDialog`. Skip the question when nothing changed (DS-O05).
+- **Ticketing:** no screen has a guard yet. Build the page guard with the `useBlocker` recipe in
   `frontend-forms` → `references/server-errors-and-dialogs.md` §7. Ask the user before you add
-  the first one.
+  the first page guard.
 
 ## Delete
 

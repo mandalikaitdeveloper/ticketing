@@ -67,7 +67,7 @@ both resolve to Poppins (DS-T01, gated). `font-mono` means tabular Poppins, not 
 | Dialog heading | `text-base font-bold text-foreground` |
 | Main table cell | `text-sm font-bold text-foreground` |
 | Secondary text | `text-sm text-muted-foreground` |
-| Form label | `text-[10px] font-extrabold uppercase text-muted-foreground` |
+| Form label | `text-xs font-semibold text-muted-foreground`, sentence case, no uppercase (DS-T04) |
 | KPI label | `text-[10px] font-black uppercase tracking-widest` |
 | Status pill | `text-[9px] font-black uppercase tracking-widest` |
 | Table header | `text-[9px] uppercase` |
@@ -77,7 +77,8 @@ Shape and density (DS-S01, DS-E01):
 - Radius from `--radius` (0.375rem): `rounded-sm`, `rounded-md`, `rounded-lg`. Status pills
   `rounded-full`. No `rounded-[…]`, no `rounded-xl` and larger.
 - Cards and panels: `rounded-md border border-border`, `p-4` to `p-6`.
-- Inputs and buttons: shadcn default `rounded-md`; filters use `h-9 text-xs`.
+- Inputs and buttons: shadcn default `rounded-md`. Desktop filters (from `lg`) use `h-9 text-xs`.
+  Below `lg`, follow DS-L08: 44 px touch targets and 16 px input text.
 - Icon buttons: `size-8 rounded-md`. Pills: `rounded-full px-2 py-0.5`.
 - Main content: `flex w-full flex-col gap-5` (or `gap-6`).
 - Flat by default: hierarchy comes from borders and surface steps (`bg-background` → `bg-card`

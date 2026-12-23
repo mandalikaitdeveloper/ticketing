@@ -249,3 +249,5 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L227 | 2026-12-24 | docs | Write an observed server setup as observed, with host and date; ask the user before docs make it standard. | caddy, nginx, proxy, deploy, server, infrastructure, adr | active |
 | L228 | 2026-12-24 | shell | Over SSH, never pkill -f text from your own command; kill the pgrep PIDs of the full binary path. | pkill, pgrep, ssh, exit-255, certbot | active |
 | L229 | 2026-12-24 | tooling | After an install under policy-rc.d, enable each new service and timer, such as certbot.timer, and check it. | policy-rc.d, apt, certbot, certbot.timer, nginx, systemd | active |
+| L230 | 2026-12-23 | tooling | Cite another skill's file with its full .agents/skills path; run check:workflow before you push a skill edit. | check:workflow, workflow-check, missing-reference, skill, references | active |
+| L231 | 2026-12-23 | tooling | With AGY 1.6.3, pick the effort through the model id suffix and omit the --effort flag. | agy, effort, model, gemini, invalid-model-selection | active |

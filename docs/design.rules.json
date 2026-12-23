@@ -98,6 +98,14 @@
       "message": "UI text is Indonesian; dates are formatted with date-fns locale id."
     },
     {
+      "id": "DS-T04",
+      "title": "One form-label style",
+      "severity": "error",
+      "scope": ["apps/web/src/features/**", "apps/web/src/app/**", "apps/web/src/components/**"],
+      "enforcement": "review",
+      "message": "A form label uses sentence case, at least 12px (text-xs minimum), no uppercase, and no letter spacing. The form wrappers render it. Decision of 2026-12-24 (ADR 0028 session)."
+    },
+    {
       "id": "DS-L01",
       "title": "No centered max-width page content",
       "severity": "error",
@@ -281,7 +289,15 @@
       "severity": "warning",
       "scope": ["apps/web/src/features/**", "apps/web/src/app/**", "apps/web/src/components/**"],
       "enforcement": "review",
-      "message": "Tailwind breakpoints: base below 768px, md from 768px, lg from 1024px, xl from 1280px. Form columns 1 at base, up to 2 from md, up to 3 from lg. Form dialogs full screen below sm. Page padding belongs to the app shell. Fiori sizes are a reference only."
+      "message": "Tailwind breakpoints: base below 768px, md from 768px, lg from 1024px, xl from 1280px. Form columns 1 at base, up to 2 from md, up to 3 from lg. Form dialogs full screen below sm (DS-L08). Page padding belongs to the app shell. Fiori sizes are a reference only."
+    },
+    {
+      "id": "DS-L08",
+      "title": "Identity at every width, Fiori Web from lg, Fiori Android patterns below lg",
+      "severity": "error",
+      "scope": ["apps/web/src/features/**", "apps/web/src/app/**", "apps/web/src/components/**"],
+      "enforcement": "review",
+      "message": "Identity (Poppins, blue palette, shadcn/ui, styles.css tokens, light theme) comes from DESIGN.md at every width. From lg (1024px) the Fiori Web floorplans apply. Below lg, follow the Fiori Android patterns in web form. Phone, below md: object-cell cards instead of a table. List and detail open one after the other. The primary action sits in a sticky bottom action bar. Band md to below lg (768px to 1023px): drop low-priority columns first. A table stays only when it then fits its container without sideways scroll. Otherwise use object-cell cards. List and detail open one after the other, with no split view. Page actions stay in the header and finishing actions in the footer (DS-F02, DS-B02). Everywhere below lg: list report filters sit in a Sheet applied with Terapkan, and search stays inline. A worklist has no filter row (DS-F02). Touch targets are 44px or more. Input text is 16px. Form dialogs are full screen below sm. Keep the DS-L07 breakpoints. Do not convert Android dp values or read the user agent. Do not add the Horizon theme, a SAP theme file, or UI5. Browser Back, links, focus, and zoom keep working. The rule is for new and touched screens (ADR 0028)."
     },
     {
       "id": "DS-E04",
@@ -305,7 +321,7 @@
       "severity": "error",
       "scope": ["apps/web/src/features/**", "apps/web/src/app/**"],
       "enforcement": "review",
-      "message": "List report: title, optional tabs, filter row, table. The primary action, when the user has one, sits beside the title, not in the filter row. A worklist has no filter row; it uses tabs with counts."
+      "message": "List report: title, optional tabs, filter row, table. The primary action, when the user has one, sits beside the title, not in the filter row. Below lg, DS-L08 changes this layout: filters sit in a Sheet, a phone shows object-cell cards, and on a phone the primary action sits in the sticky bottom action bar. A worklist has no filter row; it uses tabs with counts."
     },
     {
       "id": "DS-F03",
@@ -345,7 +361,7 @@
       "severity": "error",
       "scope": ["apps/web/src/features/**", "apps/web/src/app/**"],
       "enforcement": "review",
-      "message": "Apply a filter change at once. Keep search, filters, tab, and sort in the URL; the paged mode also keeps page and take there (FD04). Show reset only while a filter is active."
+      "message": "Apply a filter change at once; the filter Sheet below lg applies with Terapkan (DS-L08). Keep search, filters, tab, and sort in the URL; the paged mode also keeps page and take there (FD04). Show reset only while a filter is active."
     },
     {
       "id": "DS-G02",
@@ -425,7 +441,7 @@
       "severity": "error",
       "scope": ["apps/web/src/features/**", "apps/web/src/app/**"],
       "enforcement": "review",
-      "message": "A long page form in edit or create mode warns before Batal or in-app navigation drops unsaved changes. Skip the warning when nothing changed. A dialog form has no guard. Use the useBlocker recipe of frontend-forms; ask the user before the first guard is added."
+      "message": "A long page form in edit or create mode warns before Batal or in-app navigation drops unsaved changes. Skip the warning when nothing changed. A dialog with a dirty free-text field (textarea or long text, such as solution, question, reject reason, or edit) ignores an outside click. On Escape, X, or Batal it asks \"Buang isian?\" through ConfirmDialog. Skip the question when nothing changed. Use the useBlocker recipe of frontend-forms for the page guard. Ask the user before the first page guard is added."
     },
     {
       "id": "DS-O06",
@@ -441,7 +457,7 @@
       "severity": "error",
       "scope": ["apps/web/src/features/**", "apps/web/src/app/**"],
       "enforcement": "review",
-      "message": "At most one primary action per page, counted across header and footer, and at most one per dialog. The success-variant save action counts as that primary."
+      "message": "At most one primary action per page, counted across header and footer, and at most one per dialog. Among save, create, and send actions, only Simpan (changes to an existing object or settings) uses the success variant and counts as that primary. Create and send actions (Buat Tiket, Tambah, Kirim Tanggapan, Tugaskan) use the default primary variant. A DS-B03 decision pair is not a save, create, or send action."
     },
     {
       "id": "DS-B02",
@@ -449,7 +465,7 @@
       "severity": "error",
       "scope": ["apps/web/src/features/**", "apps/web/src/app/**"],
       "enforcement": "review",
-      "message": "Place finishing actions in the footer and other page actions at the right of the header. Use one toolbar above the column headings for table actions. Put the title and counts on the left. Keep result and selection counts distinct. Put actions for selected rows next to the selection count. Group reload, column settings, export, and overflow on the right of the active list, in that order. Follow DS-B06 in Trash. Separate permanent cleanup with a divider when it shares the toolbar with other actions. Label both export scopes when available. Place row actions in the row."
+      "message": "Place finishing actions in the footer and other page actions at the right of the header. Use one toolbar above the column headings for table actions. Put the title and counts on the left. Keep result and selection counts distinct. Put actions for selected rows next to the selection count. Group reload, column settings, export, and overflow on the right of the active list, in that order. Follow DS-B06 in Trash. Separate permanent cleanup with a divider when it shares the toolbar with other actions. Label both export scopes when available. Place row actions in the row. Exception: on a phone (below md) the primary action sits in the sticky bottom action bar (DS-L08)."
     },
     {
       "id": "DS-B03",
@@ -457,7 +473,7 @@
       "severity": "error",
       "scope": ["apps/web/src/features/**", "apps/web/src/app/**"],
       "enforcement": "review",
-      "message": "Use success, destructive, and warning variants for their meaning only. A decision pair has no other primary action beside it."
+      "message": "Use success, destructive, and warning variants for their meaning only. A decision pair such as Setujui and Tolak keeps success and destructive. It has no other primary action beside it."
     },
     {
       "id": "DS-B04",
@@ -545,7 +561,7 @@
       "severity": "warning",
       "scope": ["apps/web/src/features/**", "apps/web/src/app/**"],
       "enforcement": "review",
-      "message": "Title case for titles, tabs, menu items, buttons, field labels, and column headers. Sentence case for messages, descriptions, placeholders, empty states, and confirmation questions. Ellipsis for wait text only."
+      "message": "Title case for titles, tabs, menu items, buttons, and column headers. A field label uses sentence case (DS-T04). Sentence case for messages, descriptions, placeholders, empty states, and confirmation questions. Ellipsis for wait text only."
     },
     {
       "id": "DS-W03",

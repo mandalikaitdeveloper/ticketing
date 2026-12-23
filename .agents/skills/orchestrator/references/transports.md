@@ -169,8 +169,8 @@ apply to any repo:
 | AGY | `cd "$WT" && agy --mode accept-edits --dangerously-skip-permissions --model <model> --print "$(cat "$SPEC")" > "$OUT" 2>&1` | **pass** 2026-10-19 (AGY 1.4.2) with `--dangerously-skip-permissions`. Without it, shell commands are auto-denied headless (fail 2026-10-15, 2026-10-17, 2026-10-19). `--mode auto` is not available for this account (2026-10-15). Use this row only when the plan's `Execution Context` records the user's approval of the flag for this run (§5). The flag skips every permission check, the repo deny rules included: run it only in a track worktree. `--print` must be the last flag: it takes the next argument as the prompt |
 | OpenCode | `cd "$WT" && opencode run --auto -m <provider/model> "$(cat "$SPEC")" > "$OUT" 2>&1` | **pass** 2026-10-17 with `9router/cx/gpt-6-luna`; needs the local 9router (`127.0.0.1:20128`) for `9router/*` models. Without `-m`, the default model `sumopod/deepseek-v4-pro` gave no output for 8.5 min (2026-10-15) |
 
-Add `-c model_reasoning_effort=<level>` (Codex) or `--effort <level>` (AGY) when the roster names
-an effort. The Claude `<usd>` cap comes from roster line 7b; record it in the ledger. A session
+Add `-c model_reasoning_effort=<level>` (Codex) when the roster names an effort. AGY 1.6.3 carries
+the effort in the model id (`gemini-4-neon-high`); pick that id and omit `--effort` (L231). The Claude `<usd>` cap comes from roster line 7b; record it in the ledger. A session
 start alone costs more than USD 0.05. The CLI has no turn limit flag; the timeout bounds the run.
 The Claude and Codex rows read the spec on stdin. The AGY and OpenCode rows pass it as an
 argument, which has a size limit; keep their specs short until a stdin form is verified.

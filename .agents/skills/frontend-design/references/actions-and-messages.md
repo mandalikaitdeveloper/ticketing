@@ -27,7 +27,7 @@ Put each action next to the content it changes.
 
 | Role | `Button` variant |
 |---|---|
-| The primary action of the page or dialog (at most one) | `default`; **Ticketing:** `success` for the save action |
+| The primary action of the page or dialog (at most one) | `default` for create and send actions ("Buat Tiket", "Kirim Tanggapan"). **Ticketing:** only "Simpan" uses `success` among save, create, and send actions |
 | Secondary action at page level | `outline` |
 | Secondary action in a table toolbar or a row | `ghost` or `outline` |
 | Negative path: "Batal", "Tutup" | `outline` or `ghost`, never primary |
@@ -37,6 +37,8 @@ Put each action next to the content it changes.
 - Show at most one primary action per page, counted across header and footer. A user without
   the permission sees none (`<Can>`).
 - A dialog has at most one primary action.
+- On a phone (below `md`), the primary action of a page sits in a sticky bottom action bar. From
+  `md`, page actions stay in the header and finishing actions in the footer (DS-B02, DS-L08).
 - Use a semantic variant (`success`, `destructive`, `warning`) for its meaning only. Never use
   one for decoration.
 - A table's main action is not primary when the page already has a primary action.
@@ -107,6 +109,8 @@ First check whether a better design removes the need for the message.
 
 - Confirm before an action that destroys saved data or cannot be undone.
 - Confirm before a long page form loses unsaved changes (`object-and-form.md`).
+- Confirm "Buang isian?" when a dialog with a dirty free-text field closes on Escape, X, or "Batal"
+  (DS-O05, `object-and-form.md`).
 - Do not confirm a routine, reversible action. A needless dialog trains users to click through.
 - Do not confirm the removal of an unsaved line that is easy to add again.
 - The dialog asks the action as a question. The action button repeats the verb
