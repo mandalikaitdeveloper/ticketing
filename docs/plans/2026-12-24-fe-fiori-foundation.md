@@ -209,3 +209,139 @@ SA hand-off note: self-review done against `feature-discovery/references/coverag
 §4. No open question for `ARC`. Screens change, but no module `ui.md` holds these shared
 primitives; the design goes into `## Design` of this plan, and the label rows of each touched
 `docs/modules/*/ui.md` change with the label task (answer Q2).
+
+## Design
+
+Owner: `ARC` (Mikael Aditya N). Input: `## Discovery`, [ADR 0028](../architecture/0028-responsive-fiori-merge.md),
+`docs/DESIGN.md` → Accessibility targets, DS-T04, DS-O05, DS-B01, DS-L08. No new ADR: the change
+applies decisions that ADR 0028 and DESIGN.md already record. Design choices: none left open
+after Q1–Q4, so no design question batch (`feature-design` step 2).
+
+Approach: change each shared primitive once, and convert its callers in the same task. One
+primitive group per commit keeps every screen consistent between commits.
+
+### D1 — Tokens (BR1–BR4)
+
+- `styles.css` light theme takes the target values of DESIGN → Accessibility targets:
+  `--input #6892AE`, `--ring #5E93B4`, `--sidebar-accent #82ACC5`, and the new
+  `--destructive-text #B23528` with its `@theme` color entry (`text-destructive-text`).
+- Field triggers use `border-input`, not `border-border`: the `*Form` wrappers, the
+  `Input`, `Textarea`, `Select`, `input-group`, date-picker, multi-select, month pickers, and
+  the filter controls that render a field boundary.
+- The light `Switch` off track keeps `bg-input`. It darkens with the token (weak point 1); the
+  result is a gain for SC 1.4.11 and needs no extra class.
+- Text on a destructive tint uses `text-destructive-text`: `status-pill.tsx` ("Ditolak"),
+  `target-mark-pill.tsx` ("Lewat target"), and every other `bg-destructive/10` text pair.
+- Shell: active item text `text-sidebar-foreground` with the accent bar and icon; counter badge
+  `bg-sidebar-accent text-sidebar`; group label, version, and role line
+  `text-sidebar-foreground/55`; popover role line `text-muted-foreground`; avatar initials
+  `text-secondary-foreground` (A-03). The canonical sidebar pattern in DESIGN.md changes with
+  it (records task).
+
+### D2 — Focus ring (BR2)
+
+- `Button` focus: `focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2`
+  with the background offset color. No ring on a mouse click (`focus-visible` only).
+- Field primitives drop the local `focus:ring-1 focus:ring-primary/40` and use the same
+  `focus-visible` ring, so every focus looks the same.
+
+### D3 — Document language (BR5)
+
+- `__root.tsx`: `<html lang="id">`.
+
+### D4 — Form label (BR6)
+
+- One shared label part in `components/ui/form/` renders `text-xs font-semibold
+  text-muted-foreground`, sentence case, no `uppercase`, no `tracking-*` (DESIGN Typography →
+  "Label form"). Every `*Form` wrapper, the `RadioGroupForm` legend, and `FileDropzone` use it.
+  The required mark and the error color stay as today.
+- `ticket-create-page.tsx:96` drops its `[&_label.block]` override.
+- Caller label strings change to sentence case (answer Q2). A proper name keeps its case
+  ("WIB", "PIC", "IT"). The tests that query a label and the label rows of each touched
+  `docs/modules/*/ui.md` change in the same task.
+- Out of scope: the 10px uppercase headers inside the month-range picker panel. They are panel
+  headings, not form labels (DS-T04 covers form labels only).
+
+### D5 — Field surface and height (BR7)
+
+- The date-picker and multi-select triggers use `bg-card` and the height of `SelectForm`.
+  Hover keeps the `bg-muted` cue of the other fields. A disabled trigger keeps the disabled
+  look, so "enabled looks disabled" cannot return.
+
+### D6 — Form dialog full screen below `sm` (BR8)
+
+- `DialogContent` gets a boolean opt-in prop, `fullScreenBelowSm`. Below 640px it fills the
+  viewport (`h-dvh`, no radius, no side margin) and keeps the sticky footer. From `sm` the
+  caller's `sm:max-w-*` applies as today.
+- Every form dialog sets it: `bulk-others-dialog`, `clean-dialog`, `category-add-dialog`,
+  `category-edit-dialog`, `department/rename-dialog`, `holiday-add-dialog`,
+  `holiday-rename-dialog`, `assignment-dialog`, `change-type-dialog`, `reject-dialog`,
+  `ticket-edit-dialog`, `close-no-response-dialog`, `work-text-dialog`.
+- The hand-copied class strings go: `assignment-dialog`, `calendar-day-dialog`,
+  `calendar-summary-dialog`, `queue-filters`. The last three are not form dialogs, but already
+  full screen by an earlier design; they keep that look through the prop.
+- `ConfirmDialog`, `AlertDialog`, `menu-search`, `command`, `photo-viewer-dialog`, and
+  `ticket-cancel-dialog` stay centered cards (AC10).
+
+### D7 — Discard guard for free-text dialogs (BR9)
+
+- One shared hook in `components/ui/dialog/` takes `dirty`, `busy`, and `onClose`. It
+  returns the handlers for `Dialog` `onOpenChange`, `DialogContent` `onInteractOutside`, and
+  the "Batal" button, plus the `ConfirmDialog` element. The four dialogs (`reject-dialog`,
+  `work-text-dialog`, `close-no-response-dialog`, `ticket-edit-dialog`) pass
+  `form.formState.isDirty`.
+- The `ConfirmDialog` says "Buang isian?", a one-line description that the typed text is
+  lost, the verb "Buang" (destructive variant), and "Batal" (DS-W04; Clarifications).
+- While `busy`, nothing closes, as today.
+
+```mermaid
+stateDiagram-v2
+    [*] --> Open
+    Open --> Closed: Escape, X, or Batal, and not dirty
+    Open --> Open: outside click while dirty (ignored)
+    Open --> Closed: outside click, not dirty
+    Open --> Asking: Escape, X, or Batal, and dirty
+    Asking --> Open: Batal (text kept)
+    Asking --> Closed: Buang (text dropped)
+    Closed --> [*]
+```
+
+### D8 — Button emphasis (BR10)
+
+- "Buat Tiket", "Tambah" (category, holiday) use the default variant. "Simpan" in Ubah
+  Penugasan uses `success`; "Tugaskan" and "Alihkan" stay default (C-05).
+- `workHeaderEntries` (`ticket/work/work-actions.ts`) marks at most one entry primary: the
+  first primary entry wins, the others become `primary: false` (B-06).
+
+### D9 — Touch input and shell controls (BR12, BR13)
+
+- `Input`, `Textarea`, the `input-group` input, and the `Command` search input use
+  `max-lg:text-base` (16px below `lg`). From `lg` the current size stays.
+- Shell controls in `topbar.tsx`, `sidebar.tsx`, and `sidebar-nav.tsx` become
+  `Button variant="ghost" size="icon"` with a `Tooltip`; no `title` attribute. Below `lg` the
+  topbar icon buttons are `size-11`, the drawer links `py-3` (44px). The collapsed-rail account
+  chip has `aria-label="Akun"`.
+
+### D10 — Shell text (BR14)
+
+- `menu-search.tsx`: hint "misalnya tiket atau kalender" (ASSUMPTION in Clarifications).
+- `router.tsx` 404: action "Ke Halaman Utama", a `Button asChild` link to `/`.
+
+### D11 — Deferred low docs findings (BR11)
+
+1. DS-F02: split the 30-word sentence in `docs/DESIGN.md` and its `docs/design.rules.json`
+   twin.
+2. ADR 0028 Mermaid label: "header action" → "page actions in the header, finishing actions in
+   the footer", as in DS-L08.
+3. `.agents/skills/orchestrator/references/review-loop.md:7-9`: split the 30-word sentence.
+4. `.agents/skills/branch-finish/SKILL.md` §2 lead-in: "three repo checks" → "four".
+
+### D12 — Records
+
+- DESIGN.md: remove the DS-A01 Known Deviation rows for these tokens and the DS-T04 row; mark
+  the Accessibility targets as implemented; update the canonical sidebar pattern and the
+  `form-label` front-matter token; remove the "No dialog has this guard yet" Known Deviation of
+  DS-O05 (dialog part only; the page guard stays open).
+- `frontend-forms` → `server-errors-and-dialogs.md`: point to the shared guard hook.
+- `frontend-design` → `visual-alignment.md`: drop the "wrappers still render the old label"
+  lines.
