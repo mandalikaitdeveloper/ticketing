@@ -61,8 +61,11 @@ Exists:
   `SelectFilter`, and the date-range filter. `Input` renders `bg-card` and `h-10`
   (`components/ui/input.tsx:11`). `DialogContent` is `bg-background` too, so the outline
   triggers look flat next to the white `Input` (audit C-03).
-- Heights: `SelectForm` and `DatePickerForm` are `h-9`; `TimeFieldForm` uses `Input`, `h-10`
-  (`assignment-dialog.tsx:339-343`). DESIGN front matter sets `control-default: 40px` and
+- Heights: `InputForm` (`form/input.tsx:75`), `SelectForm`, and `DatePickerForm` are `h-9`;
+  `TimeFieldForm` uses `Input`, `h-10` (`assignment-dialog.tsx:339-343`). `MultiSelectForm`
+  is `min-h-[36px]` with `hover:bg-transparent` (`form/multi.select.tsx:125`).
+  `clean-dialog.tsx:179,200` set `h-9`. `SelectFilter` (`form/select.tsx:271`) and the
+  date-range filter (`form/date-picker.tsx:207`) switch to `variant="default"` when active. DESIGN front matter sets `control-default: 40px` and
   `control-filter: 36px` (`docs/DESIGN.md:93-94`).
 - Focus: `components/ui/button.tsx:17` uses `ring-1 ring-primary/30` with `outline-none`
   (audit B-03). The field primitives use low-opacity rings: `input.tsx:12`
@@ -268,6 +271,9 @@ primitive group per commit keeps every screen consistent between commits.
   (`text-destructive-text`).
 - `palette.arch.test.ts` locks the new `--sidebar-accent` value. Add locks for `--input`,
   `--ring`, and `--destructive-text` (DESIGN Change Process item 1).
+- Every field boundary uses `border-input`, not `border-border` or `border-border/40`. This
+  covers `Input`, `Textarea`, `SelectTrigger`, `InputGroup`, every `*Form` wrapper, the month
+  pickers, `SelectFilter`, and the date-range filter.
 - The light `Switch` off track keeps `bg-input`. It darkens with the token (weak point 1). That
   is a gain for SC 1.4.11 and needs no extra class.
 - Text on a destructive tint uses `text-destructive-text`. This covers `bg-destructive/5` and
@@ -317,21 +323,34 @@ primitive group per commit keeps every screen consistent between commits.
 - Every outline field trigger uses `bg-card`, like `Input`. This covers `SelectForm`,
   `DatePickerForm`, `MultiSelectForm`, `EnhancedCreatableCombobox`, the month pickers,
   `SelectFilter`, and the date-range filter.
-- A trigger in a form is 40px (`h-10`, DESIGN `control-default`), like `Input` and
-  `TimeFieldForm`. A trigger in a filter row stays 36px (`h-9`, `control-filter`).
-- Hover keeps the `bg-muted` cue. A disabled trigger keeps the disabled look.
+- A field in a form is 40px (`h-10`, DESIGN `control-default`), like `Input` and
+  `TimeFieldForm`. Remove `h-9` from `InputForm` and `clean-dialog.tsx:179,200`.
+  `MultiSelectForm` uses `min-h-10`.
+- A trigger in a filter row stays 36px (`h-9`, `control-filter`).
+- Hover shows `bg-muted` on every trigger. `MultiSelectForm` drops `hover:bg-transparent`.
+  A disabled trigger keeps the disabled look.
+- `SelectFilter` and the date-range filter add `bg-card` only in the inactive `outline`
+  state. The active `default` state keeps `bg-primary`.
 - Out of scope: the solid primary fill of `SelectFilter` with a value (audit D-10).
 
 ### D6 — Form dialog full screen below `sm` (BR8)
 
 - `DialogContent` gets a boolean opt-in prop, `fullScreenBelowSm`. Below 640px it applies one
   layout contract:
-  - The content fills the viewport: `h-dvh`, `max-h-dvh`, no radius, no side margin.
-  - The grid rows are `auto minmax(0,1fr) auto`: header, scrolling body, footer.
-  - The body scrolls. The `DialogFooter` stays at the bottom edge.
-  - From `sm`, the caller's `sm:max-w-*` applies as today.
-- A dialog with no footer (calendar day, calendar summary) uses the same rows. The empty last
-  row takes no height.
+  - The content fills the viewport: `h-dvh`, `max-h-dvh`, full width, no radius.
+  - The content is a flex column (`flex flex-col`), not a grid. It stays the one scroll
+    container (`overflow-y-auto`, as today).
+  - `DialogFooter` stays `sticky` at the bottom (as today) and adds `max-sm:mt-auto`. So it
+    sits at the bottom edge also when the body is short.
+  - From `sm`, the caller's `sm:max-w-*` and the grid apply as today.
+- In most form dialogs the footer sits inside `<Form>` or `<form>`. That element gets
+  `max-sm:flex max-sm:flex-1 max-sm:flex-col`, so `mt-auto` works inside it. Examples:
+  `reject-dialog.tsx:38-54`, `category-add-dialog.tsx:48-65`, `clean-dialog.tsx:100-220`.
+- The header scrolls with the body. The footer actions stay visible at every scroll position.
+- `assignment-dialog` keeps its own scroll body (`assignment-dialog.tsx:287-293`). It adds
+  `max-sm:min-h-0` where the flex column needs it.
+- A dialog with no footer (calendar day, calendar summary) gets the same contract. Its content
+  scrolls from the top.
 - These form dialogs set the prop: `bulk-others-dialog`, `clean-dialog`, `category-add-dialog`,
   `category-edit-dialog`, `department/rename-dialog`, `holiday-add-dialog`,
   `holiday-rename-dialog`, `assignment-dialog`, `change-type-dialog`, `reject-dialog`,
@@ -339,7 +358,8 @@ primitive group per commit keeps every screen consistent between commits.
 - These non-form dialogs keep their earlier full-screen look through the prop:
   `calendar-day-dialog`, `calendar-summary-dialog`, `queue-filters`.
 - The four hand-copied class strings go. A caller keeps only a class that the contract does not
-  give, for example `max-sm:p-4` in `assignment-dialog`.
+  give, for example `max-sm:p-4` in `assignment-dialog`. The `max-sm:grid-rows-*` classes go:
+  the flex column replaces them.
 - `clean-dialog.tsx:101` changes `max-w-md` to `sm:max-w-md`.
 - These stay centered cards (AC10): `ConfirmDialog`, `DialogAlert`, `WorkConfirmDialog`,
   `ticket-cancel-dialog`, `menu-search`, `command`, `photo-viewer-dialog`.
@@ -425,16 +445,20 @@ Deferred low findings of PR #218:
 - Update the `Token semantik` table rows for border, input, focus, sidebar, and danger.
 - Change the canonical `Status badge` snippet to `text-destructive-text` on the tint.
 - Mark the Accessibility targets section as implemented.
-- Remove these Known Deviation rows: DS-A01 input contrast, DS-A01 ring and sidebar contrast,
-  DS-T04 form label, DS-B01 create buttons, DS-N02 shell `<button>` and `title`, and the
-  dialog part of "DS-O05 no dialog guard".
+- Remove the Known Deviation rows "DS-A01 kontras input" and "DS-A01 contrast of `--ring`".
+- Remove the Known Deviation rows "DS-T04 form label" and "DS-B01 create buttons".
+- Remove the two DS-N02 Known Deviation rows for the shell: "`<button>` mentah" and "`title`
+  sebagai tooltip". Both list only `components/layout/` files.
+- Remove the Known Deviation row "DS-O05 no dialog guard".
+- Correct the row "DS-O05 no unsaved-change guard": only the create-ticket page has a guard
+  (`useBlocker`); other long page forms still drop changes.
 
 Skill updates:
 
 - `frontend-forms/references/server-errors-and-dialogs.md`: point to the shared guard hook;
   drop "No dialog has this guard yet".
 - `frontend-design/references/visual-alignment.md`: drop the "wrappers still render the old
-  label" lines.
+  label" lines. Mark `### Accessibility targets` as implemented.
 - `frontend-ui/references/design-tokens.md`: update the token values.
 
 Module docs: the label rows of each touched `docs/modules/*/ui.md` change to sentence case.
