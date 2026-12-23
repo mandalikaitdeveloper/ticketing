@@ -94,7 +94,7 @@ export function QueueFilters({ query, search, setSearch, update, reset, total }:
                         <SlidersHorizontal aria-hidden="true" />Filter{count > 0 && ` (${count})`}
                     </Button>
                 </DialogTrigger>
-                <DialogContent fullScreenBelowSm className="sm:max-w-lg "
+                <DialogContent fullScreenBelowSm className="sm:max-w-lg"
                     onCloseAutoFocus={(event) => {
                         if (!trigger.current?.getClientRects().length) {
                             event.preventDefault();

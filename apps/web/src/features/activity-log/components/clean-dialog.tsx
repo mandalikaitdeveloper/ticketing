@@ -98,9 +98,9 @@ export function CleanActivityLogDialog({ open, onClose }: Props) {
 
     return (
         <Dialog open={open} onOpenChange={(v) => !v && close()}>
-            <DialogContent fullScreenBelowSm 
-                className="sm:max-w-md" 
-                onInteractOutside={(e) => isProcessing && e.preventDefault()} 
+            <DialogContent fullScreenBelowSm
+                className="sm:max-w-md"
+                onInteractOutside={(e) => isProcessing && e.preventDefault()}
                 onEscapeKeyDown={(e) => isProcessing && e.preventDefault()}
             >
                 <Form {...form}>
@@ -144,7 +144,7 @@ export function CleanActivityLogDialog({ open, onClose }: Props) {
                                         onClick={() => form.setValue("mode", "all")}
                                         className={cn("h-auto p-3 flex flex-col items-start gap-1", mode === "all" ? "bg-destructive/5 border-destructive text-destructive-text hover:bg-destructive/10" : "")}
                                     >
-                                        <span className="block font-bold text-destructive">Semua log</span>
+                                        <span className="block font-bold text-destructive-text">Semua log</span>
                                         <span className="text-muted-foreground text-xs font-normal">Purge total</span>
                                     </Button>
                                 </div>
@@ -166,7 +166,7 @@ export function CleanActivityLogDialog({ open, onClose }: Props) {
                                             ))}
                                         </div>
                                         <Label
-                                            htmlFor="clean-days"
+                                            htmlFor="days"
                                             className="text-xs font-semibold text-muted-foreground mt-2"
                                         >
                                             Atau jumlah hari kustom
