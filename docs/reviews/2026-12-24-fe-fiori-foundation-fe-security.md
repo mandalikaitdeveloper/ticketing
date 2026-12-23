@@ -1,7 +1,7 @@
 # Frontend security evidence — fe-fiori-foundation, track fe
 
 Skill: frontend-security-review
-Scope: `git diff 4caa6872..84b14acd -- apps/web` (73 files), with the affected route, permission, hook, service, and backend route chains.
+Scope: `git diff 4caa6872..6b83a50b -- apps/web` (74 files), with the affected route, permission, hook, service, and backend route chains. CODE r1 re-review: `git diff b377488a..6b83a50b -- apps/web` (13 files).
 Reviewer: Codex gpt-6.2-sol (FE self-review).
 
 Findings: none.
@@ -56,5 +56,18 @@ Remediation: not needed.
 - API9 Inventory: n/a. No route added.
 - API10 Third-party APIs: n/a. No third-party API consumption change.
 
-Re-review: Source commit `84b14acd` passed the FE track checks. `gate` exited 0 (conventions 0 error, 0 warn; architecture 10/10; typecheck pass; logic 856/856). `test:ui` exited 0 (775/775). `verify-greps.ts --include-ui` exited 0 (no hit, 533 added lines). `check-parity.ts --strict` exited 0 (0 error, 0 warn). The orchestrator runs the security-quality scan and cross-model CODE review at the checkpoint.
+Re-review: Source commit `6b83a50b` passed the FE track checks after the accepted CODE r1 fixes.
+
+- `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/web gate` exited 0. Conventions reported 0 error and 0 warn. Architecture passed 10/10, typecheck passed, and logic passed 856/856.
+- `bun run --cwd apps/web test:ui` exited 0 (777/777).
+- `bun .agents/skills/frontend-verify/scripts/verify-greps.ts --include-ui` exited 0 (no hit, 565 added lines).
+- `git diff --check 4caa6872..6b83a50b -- apps/web` exited 0 with empty output.
+- RED → GREEN tests passed for V1, S1 F1, V2, and S7 F1 (AC18).
+- The fix diff changes visual tokens, focus indicators, touch targets, accessible names, button variants, and regression tests. FS01–FS11 and OWASP coverage remain valid.
+- Activity log clean and status routes retain `activityLogClean`. Assign, reassign, and change-priority routes retain `ticketAssign` and their shared request validation.
+- The cleanup confirmation and assignment submit handlers retain their request payloads and error handling. The button variant change affects presentation only.
+- No new authorization, session, transport, injection, redirect, persistence, resource consumption, or integrity finding was found in the fix diff.
+- Browser verification is reserved for the orchestrator. The orchestrator runs the security-quality scan and cross-model CODE review.
+
+The previous `check-parity.ts --strict` run at `84b14acd` exited 0 (0 error, 0 warn).
 Status: PASS
