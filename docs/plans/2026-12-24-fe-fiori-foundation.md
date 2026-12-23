@@ -530,14 +530,15 @@ Notes:
 
 ## Execution Context
 
-- Execution mode: `PENDING`
+- Plan approved: user, 2026-12-24 (start bundle: design and plan, DESIGN r3 and PLAN r2 APPROVED)
+- Execution mode: 1 (Full execution; user, 2026-12-24)
 - Transport: `cli` (this session is not an Orca terminal)
 - Orchestrator: claude:opus-5-5 (this session)
 - Doc author: claude:opus-5-5 (this session), for SA and ARC = Mikael Aditya N
 - Doc reviewer: agy:gemini-4-neon-high (effort high in the model id, L231), `--mode plan --sandbox`
-- Main executor (the only track, `fe`): Codex CLI on the Pro/Max account (user, 2026-12-24); model and effort `PENDING` (start bundle)
+- Main executor (the only track, `fe`): codex:gpt-6.2-sol, effort medium (`-c model_reasoning_effort=medium`), user 2026-12-24. Account: the Pro/Max login in `/Users/mandalika/.codex`, launched with `env CODEX_HOME=/Users/mandalika/.codex`. Never the Orca account that this session's `CODEX_HOME` names (user, 2026-12-24)
 - Parallel executors: `be = none` (no backend track); `fe` = the Main executor
-- Worker permission flag: `PENDING`. The Codex worker needs `--dangerously-bypass-approvals-and-sandbox` to commit in a linked worktree (L092, N3); it runs only with the user's approval recorded here
+- Worker permission flag: `--dangerously-bypass-approvals-and-sandbox`, approved by the user 2026-12-24 for the track worktree `../ticketing-fe-fiori-foundation-fe` only (L092, N3). The worker spec limits writes to the `fe` ownership row
 - Code reviewer: agy:gemini-4-neon-high, `--mode plan --sandbox`
 - Review cap: 3
 - Finish: push + draft PR + CI check
