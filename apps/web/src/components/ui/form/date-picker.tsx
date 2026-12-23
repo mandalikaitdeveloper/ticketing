@@ -94,7 +94,7 @@ export function DatePickerForm<
                             {field.value && clearable && (
                                 <button
                                     type="button"
-                                    className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded p-1 text-muted-foreground opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40 disabled:focus-visible:ring-0"
+                                    className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded p-1 text-muted-foreground opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40 disabled:focus-visible:ring-0"
                                     aria-label="Hapus tanggal"
                                     disabled={disabled}
                                     onClick={(event) => {
@@ -231,7 +231,7 @@ export function DateRangePickerFilter({
                 {isActive && (
                     <button
                         type="button"
-                        className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded p-1 text-primary-foreground opacity-70 transition-opacity hover:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40 disabled:focus-visible:ring-0"
+                        className="absolute right-2 top-1/2 z-10 -translate-y-1/2 rounded p-1 text-primary-foreground opacity-70 transition-opacity hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-foreground disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-40 disabled:focus-visible:ring-0"
                         aria-label="Hapus rentang tanggal"
                         disabled={disabled}
                         onClick={(event) => {

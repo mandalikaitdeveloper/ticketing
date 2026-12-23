@@ -76,7 +76,7 @@ export function InputForm({
                                 "border-input shadow-none h-10 lg:text-sm",
                                 suffix && !showVisibilityToggle && "pr-10",
                                 className,
-                                displayError && "border-destructive/25"
+                                displayError && "border-destructive"
                             )}
                         />
 
