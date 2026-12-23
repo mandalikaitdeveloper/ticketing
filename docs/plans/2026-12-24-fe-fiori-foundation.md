@@ -547,8 +547,8 @@ Notes:
 - Positions: SA=Mikael Aditya N; ARC=Mikael Aditya N; BE=n/a; FE=Mikael Aditya N; QA=Mikael Aditya N
 - QA report: `docs/qa/2026-12-24-fe-fiori-foundation.md`
 - Contract SHA: n/a (no schema, contract, or permission change)
-- Fork SHA (track worktree starts here): `PENDING`
-- Base commit: `PENDING`
+- Fork SHA (track worktree starts here): 4caa6872 (worktree `../ticketing-fe-fiori-foundation-fe`, branch `feature/fe-fiori-foundation-fe`)
+- Base commit: 240432a2 (`origin/dev`)
 - Environment per track: `fe` runs Vitest and `tsc` only: no database, no `REDIS_DB`, no server. QA browser check: scratch database `ticketing_uiaudit` and Redis port 6390 DB 13, as in `.design-board/ui-audit-2026-12-24/env.sh`
 
 ## Ledger
@@ -566,3 +566,5 @@ Notes:
 | self-review ARC | – | claude:opus-5-5 (Mikael Aditya N) | d9b95f65 | `bun .agents/skills/design-board/scripts/render-board.ts --plan docs/plans/2026-12-24-fe-fiori-foundation.md` | 0 | `feature-plan` checklist: owner, skill, rules, and Verification on every task; AC1–AC23 and BR1–BR14 each map to a task; cited test files exist; token value grep done (L055); board renders without a plan-graph warning |
 | review-PLAN | r2 | agy:gemini-4-neon-high | d9b95f65 | `agy --mode plan --sandbox` | APPROVED, d9b95f65, 0 open | [plan r2](../reviews/2026-12-24-fe-fiori-foundation-plan-r2.md); 1 low (ledger columns) fixed in the next commit |
 | launch | O3 smoke test | codex:gpt-6.2-sol (medium, Pro/Max home) | f2b029dc → throwaway `chore/codex-probe-tmp` (removed) | `env -u DATABASE_URL -u REDIS_HOST -u REDIS_PORT -u REDIS_DB CODEX_HOME=/Users/mandalika/.codex codex exec --dangerously-bypass-approvals-and-sandbox -C <wt> -m gpt-6.2-sol -c model_reasoning_effort=medium -o <out> - < <spec>` | 0 | `transports.md` §4 worker probe pass: both commits, Bun 1.4.5, Postgres and Redis reachable, no file left |
+| verify | baseline | orchestrator (claude:opus-5-5) | 4caa6872 | `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/web gate`; `bun run --cwd apps/web test:ui` | 0; 0 | Fe worktree before T6: conventions 0 error; arch 10/10; logic 855/855 (116 files); typecheck pass; UI 758/758 (81 files) |
+| launch | T6–T13 | codex:gpt-6.2-sol (medium, Pro/Max home) | 4caa6872 → pending | `codex exec --dangerously-bypass-approvals-and-sandbox -C <fe wt> -m gpt-6.2-sol -c model_reasoning_effort=medium -o /tmp/fe-fiori/fe-1-out.txt - < /tmp/fe-fiori/spec-fe-1.txt` | running | Unit: T6–T12, then security row T13; stops at checkpoint |
