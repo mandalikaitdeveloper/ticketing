@@ -95,7 +95,8 @@ those changes and makes the items binding. The same PR adds their DS ids and upd
 
 The contrast token values for `--input`, `--ring`, destructive text on a tint, and the sidebar
 text are a target. They live in `docs/DESIGN.md` → Accessibility targets (target). Do not apply
-them in a feature file.
+them in a feature file. Measure a boundary or ring token on every surface a field sits on,
+`muted` included, not only `card` and `background` (L236).
 
 ### Content density
 

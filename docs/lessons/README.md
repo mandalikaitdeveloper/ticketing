@@ -255,3 +255,4 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L233 | 2026-12-23 | docs | After you rewrite a doc section for a fix, check each old bullet: kept, moved, or removed on purpose. | rewrite, bullet, dropped, regression, review, fix, design | active |
 | L234 | 2026-12-23 | docs | Never put a pipe character inside a plan table cell; write alternation as rg -e a -e b. | pipe, table, cell, plan, design-board, rg, alternation | active |
 | L235 | 2026-12-23 | process | When a task applies a rule to every control of an area, list its folder, not remembered files. | plan, files, folder, scope, worker, stopped, shell | active |
+| L236 | 2026-12-23 | frontend | Measure a boundary or ring token against every surface a field sits on, muted included. | contrast, token, input, ring, muted, surface, wcag | active |
