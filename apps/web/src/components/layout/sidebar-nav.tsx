@@ -3,6 +3,9 @@ import { Link, useRouterState } from "@tanstack/react-router";
 import { ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useTooltipFocusReturn } from "@/components/ui/use-tooltip-focus-return";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { usePermissions } from "@/features/auth/use.permissions";
@@ -72,15 +75,14 @@ function LeafItem({
     const count = item.counter ? (counters[item.counter] ?? null) : null;
     const badge = counterLabel(count);
 
-    return (
+    const link = (
         <Link
             {...target}
             aria-current={active ? "page" : undefined}
-            aria-label={badge !== null && count !== null && item.title ? counterAccessibleName(item.title, count) : undefined}
+            aria-label={badge !== null && count !== null && item.title ? counterAccessibleName(item.title, count) : collapsed ? item.title : undefined}
             onClick={onNavigate}
-            title={collapsed ? item.title : undefined}
             className={cn(
-                "group relative flex items-center gap-3 rounded-md px-3 py-2 text-[13px] transition-all duration-200",
+                "group relative flex items-center gap-3 rounded-md px-3 py-3 lg:py-2 text-[13px] transition-all duration-200 focus-visible:ring-2 focus-visible:ring-ring",
                 depth > 0 && "text-[12px]",
                 collapsed && "justify-center px-0",
                 active ? activeItemClass : idleItemClass,
@@ -88,6 +90,7 @@ function LeafItem({
         >
             {Icon && (
                 <Icon
+                    aria-hidden="true"
                     className={cn(
                         "size-4 shrink-0 transition-transform",
                         active ? "text-sidebar-accent" : "group-hover:scale-110",
@@ -98,6 +101,12 @@ function LeafItem({
             {badge !== null && <CounterBadge label={badge} collapsed={collapsed} />}
         </Link>
     );
+    return collapsed ? (
+        <Tooltip>
+            <TooltipTrigger asChild>{link}</TooltipTrigger>
+            <TooltipContent side="right">{item.title}</TooltipContent>
+        </Tooltip>
+    ) : link;
 }
 
 function BranchItem({
@@ -117,6 +126,7 @@ function BranchItem({
     const active = branchIsActive(item, pathname, currentSearch);
     const [open, setOpen] = useState(active);
     const [flyoutOpen, setFlyoutOpen] = useState(false);
+    const tip = useTooltipFocusReturn();
     const Icon = item.icon;
 
     useEffect(() => {
@@ -126,20 +136,25 @@ function BranchItem({
     if (collapsed) {
         return (
             <Popover open={flyoutOpen} onOpenChange={setFlyoutOpen}>
+                <Tooltip {...tip.tooltipProps}>
+                <TooltipTrigger asChild {...tip.triggerProps}>
                 <PopoverTrigger asChild>
-                    <button
+                    <Button variant="ghost" size="icon"
                         type="button"
                         aria-label={item.title}
-                        title={item.title}
                         className={cn(
                             "group relative flex w-full items-center justify-center rounded-md py-2 text-[13px] transition-all duration-200",
                             active ? activeItemClass : idleItemClass,
                         )}
                     >
-                        {Icon && <Icon className={cn("size-4 shrink-0", active && "text-sidebar-accent")} />}
-                    </button>
+                        {Icon && <Icon aria-hidden="true" className={cn("size-4 shrink-0", active && "text-sidebar-accent")} />}
+                    </Button>
                 </PopoverTrigger>
+                </TooltipTrigger>
+                <TooltipContent side="right">{item.title}</TooltipContent>
+                </Tooltip>
                 <PopoverContent
+                    onCloseAutoFocus={tip.markFocusReturn}
                     side="right"
                     align="start"
                     sideOffset={12}
@@ -163,9 +178,10 @@ function BranchItem({
 
     return (
         <Collapsible open={open} onOpenChange={setOpen}>
-            <CollapsibleTrigger
+            <CollapsibleTrigger asChild>
+            <Button variant="ghost"
                 className={cn(
-                    "group flex w-full items-center gap-3 rounded-md px-3 py-2 text-[13px] transition-all duration-200",
+                    "group flex h-auto w-full items-center gap-3 rounded-md px-3 py-3 lg:py-2 text-[13px] transition-all duration-200",
                     depth > 0 && "text-[12px]",
                     active ? "text-sidebar-accent" : idleItemClass,
                 )}
@@ -178,6 +194,7 @@ function BranchItem({
                         open ? "rotate-180 text-sidebar-accent" : "text-sidebar-foreground/40",
                     )}
                 />
+            </Button>
             </CollapsibleTrigger>
             <CollapsibleContent>
                 <div className="ml-3 mt-1 space-y-0.5 border-l border-white/10 pl-2">

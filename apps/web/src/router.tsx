@@ -9,6 +9,7 @@ import { registerAuthBridge } from './features/auth/auth.bridge'
 import { RouteError } from './components/route-error'
 import { RoutePending } from './components/route-pending'
 import { NONCE_HEADER } from './lib/security-headers'
+import { Button } from './components/ui/button'
 
 function NotFound() {
   return (
@@ -18,12 +19,9 @@ function NotFound() {
       <p className="max-w-sm text-sm text-muted-foreground">
         Halaman yang Anda cari tidak tersedia atau telah dipindahkan.
       </p>
-      <Link
-        to="/"
-        className="mt-2 rounded-md bg-primary px-4 py-2 text-sm font-bold text-primary-foreground transition-opacity hover:opacity-90"
-      >
-        Kembali ke Dashboard
-      </Link>
+      <Button asChild className="mt-2">
+        <Link to="/">Ke Halaman Utama</Link>
+      </Button>
     </div>
   )
 }

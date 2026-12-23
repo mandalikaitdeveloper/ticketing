@@ -15,6 +15,9 @@ import {
 import { cn } from "@/lib/utils";
 import { UserAvatar } from "./user-avatar";
 import { MenuSearchTrigger } from "./menu-search-trigger";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useTooltipFocusReturn } from "@/components/ui/use-tooltip-focus-return";
 
 interface SidebarProps {
   onNavigate?: () => void;
@@ -32,6 +35,32 @@ export function Sidebar({ onNavigate, collapsed = false, onSearch }: SidebarProp
   const { user } = useAuthQuery();
 
   const initials = initialsOf(user?.name);
+  const tip = useTooltipFocusReturn();
+  const accountTrigger = (
+    <DropdownMenuTrigger asChild>
+      <Button variant="ghost" size={collapsed ? "icon" : "default"}
+        aria-label={collapsed ? "Akun" : undefined}
+        {...tip.triggerProps}
+        className={cn(
+          "flex h-auto w-full items-center gap-3 rounded-md px-2 py-2 text-left text-sidebar-foreground hover:bg-card/[0.04] hover:text-sidebar-foreground",
+          collapsed && "justify-center px-0",
+        )}
+      >
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sidebar-accent/15 text-xs font-bold text-sidebar-accent ring-1 ring-sidebar-accent/30">
+          <UserAvatar initials={initials} className="size-9" fallbackClassName="bg-transparent" />
+        </span>
+        {!collapsed && (
+          <>
+            <span className="flex min-w-0 flex-1 flex-col leading-tight">
+              <span className="truncate text-[13px] font-semibold">{user?.name}</span>
+              <span className="truncate text-[11px] text-sidebar-foreground/55">{roleDisplayName(user)}</span>
+            </span>
+            <ChevronsUpDown className="size-3.5 text-sidebar-foreground/30" />
+          </>
+        )}
+      </Button>
+    </DropdownMenuTrigger>
+  );
 
   return (
     <div className="relative flex h-full w-full flex-col bg-sidebar text-sidebar-foreground">
@@ -70,33 +99,14 @@ export function Sidebar({ onNavigate, collapsed = false, onSearch }: SidebarProp
       {/* User chip */}
       <div className="shrink-0 border-t border-white/[0.06] p-3">
         <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className={cn(
-                "flex w-full items-center gap-3 rounded-md px-2 py-2 text-left transition-colors hover:bg-card/[0.04]",
-                collapsed && "justify-center px-0",
-              )}
-            >
-              <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sidebar-accent/15 text-xs font-bold text-sidebar-accent ring-1 ring-sidebar-accent/30">
-                <UserAvatar initials={initials} className="size-9" fallbackClassName="bg-transparent" />
-              </span>
-              {!collapsed && (
-                <>
-                  <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                    <span className="truncate text-[13px] font-semibold">
-                      {user?.name}
-                    </span>
-                    <span className="truncate text-[11px] text-sidebar-foreground/55">
-                      {roleDisplayName(user)}
-                    </span>
-                  </span>
-                  <ChevronsUpDown className="size-3.5 text-sidebar-foreground/30" />
-                </>
-              )}
-            </button>
-          </DropdownMenuTrigger>
+          {collapsed ? (
+            <Tooltip {...tip.tooltipProps}>
+              <TooltipTrigger asChild>{accountTrigger}</TooltipTrigger>
+              <TooltipContent side="right">Akun</TooltipContent>
+            </Tooltip>
+          ) : accountTrigger}
           <DropdownMenuContent
+            onCloseAutoFocus={tip.markFocusReturn}
             side="right"
             align="end"
             className="w-64"
