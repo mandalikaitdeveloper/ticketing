@@ -52,10 +52,15 @@ its hand-off.
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| build | T1 | claude:claude-opus-5-5 | 0d262bc7 → 2e55fba2 | `grep -ni caddy docs/deploy.md apps/api/.env.example` | 1 | No match |
+| build | T2 | claude:claude-opus-5-5 | 2e55fba2 → c9c450fd | `grep -n "Amendment 2026-12-24" docs/architecture/0026-*.md docs/architecture/0027-*.md` | 0 | One amendment in each ADR |
+| build | T3 | claude:claude-opus-5-5 | c9c450fd → 7e864245 | `bun .agents/skills/lessons-learned/scripts/lessons.ts check` | 0 | `lessons: ok`; 6 warnings for L051, L058, L114, L124, L171, L172 existed before |
+| verify | – | claude:claude-opus-5-5 | 7e864245 | `bun run check:workflow` | 0 | `workflow-check: 0 error` |
+| self-review ARC | T1–T3 | claude:claude-opus-5-5 | 7e864245 | read the diff against the plan | – | nginx rules match ADR 0026 item 3 (overwrite); body limit covers `MAX_UPLOAD_BYTES`; history records untouched |
 
 ## Record
 
-Fast: the verify output goes here.
+Fast: docs only, no build or tests (flow §2.0). `check:workflow` 0 error; `lessons.ts check` ok.
 
 QA report: n/a — documentation only, no app behavior changes.
 
