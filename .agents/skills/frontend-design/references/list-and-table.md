@@ -114,9 +114,12 @@ Follow [Trash views](#trash-views) for deleted records (DS-B06).
 - Emphasize only the key number of the row.
 - Show status as a `StatusPill` with text. Never use color alone (DS-A05).
 - Show one row state below the identifier at a time: for example "Draf" or "Terkunci".
-- Plan about 8 columns at full width, 3 to 5 in a narrow panel, and 1 or 2 on a phone.
-- On a phone (below `md`), show object-cell cards instead of a wide table (`responsive.md`, DS-L08).
-  Keep the identifier and the key attribute. Drop low-priority columns first.
+- Plan about 8 columns at full width and 3 to 5 in a narrow panel or in the band `md` to below
+  `lg`. Drop the low-priority columns first. Keep the identifier and the key attribute.
+- On a phone (below `md`), show object-cell cards, not a table (`responsive.md`, DS-L08). Each card
+  shows the identifier, one key attribute, and the status.
+- From `md` to below `lg`, keep the table only when it fits its container without sideways scroll.
+  Otherwise show cards.
 - **Ticketing:** an empty cell shows "—" (`ux-writing.md`).
 
 ## Sort and column settings

@@ -52,7 +52,7 @@ Enter to save from this field is a Ticketing adaptation for fast draft entry.
 
 ## Labels and required fields
 
-- Every control has a label. Two paired fields may share one label: "Jumlah / Satuan".
+- Every control has a label. Two paired fields may share one label: "Jumlah / satuan".
 - A label is short and names the value. It is never help text.
 - Mark a required field through the `required` prop of the `*Form` wrapper. Never type the asterisk.
 - Show the required mark in edit and create mode only.
@@ -137,8 +137,9 @@ See `ux-writing.md` → Placeholders and helper text. A placeholder is never the
 - Use "Terapkan" for a line or sub-item when the parent form saves everything.
 - Confirm success with a toast, not with a dialog. The one exception is a value the user must
   copy once (DS-M02).
-- **Ticketing:** only the "Simpan" button uses the `success` variant (`docs/DESIGN.md` → Form,
-  DS-B01). It counts as the one primary action of its region. A create or send button uses `default`.
+- **Ticketing:** among save, create, and send actions, only "Simpan" uses the `success` variant
+  (`docs/DESIGN.md` → Form, DS-B01). It counts as the one primary action of its region.
+  A create or send button uses `default`. A "Setujui" / "Tolak" pair keeps `success` / `destructive` (DS-B03).
 
 ## Unsaved changes
 

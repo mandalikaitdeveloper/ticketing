@@ -112,11 +112,15 @@ export function DistributionCenterList() {
 }
 ```
 
-Filter row: `flex flex-col gap-4 rounded-md border border-border bg-muted/50 p-4
+Filter row (from `lg`): `flex flex-col gap-4 rounded-md border border-border bg-muted/50 p-4
 md:flex-row md:items-center md:justify-between`. Search and select surfaces use `bg-card`,
 `h-9 text-xs`. Search and filters on the left; bulk actions on the right. The create action sits
 beside the page title, as in the skeleton above (DS-F02). Show the
 reset button only when a filter is active.
+
+Below `lg`, follow DS-L08 (`frontend-design` → `references/responsive.md`). Filters go in a
+`Sheet` with "Terapkan". Touch targets are 44 px. Input text is 16 px. On a phone (below `md`),
+the primary action sits in a sticky bottom action bar.
 
 ## Dialog header
 

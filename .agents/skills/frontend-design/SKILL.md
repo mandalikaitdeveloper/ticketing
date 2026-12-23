@@ -109,12 +109,16 @@ Short form of the binding rules. The reference files hold the detail.
 - At most one primary action per page, and one per dialog.
 - Finishing actions go in the footer. Other page actions go in the header, at the right.
 - A semantic button variant carries its meaning only. "Hapus" is `destructive` and always confirms.
-- Only "Simpan" uses `success`. Create and send actions use `default` (DS-B01).
+- Among save, create, and send actions, only "Simpan" uses `success`. Create and send actions
+  use `default`. A "Setujui" / "Tolak" pair keeps `success` / `destructive` (DS-B01, DS-B03).
 - Icon-only buttons are for actions every user knows, with `aria-label` and `Tooltip`.
 
 **Below `lg` (DS-L08)**
-- A phone shows object-cell cards, not a wide table. Filters go in a `Sheet` with "Terapkan".
-- A phone opens list and detail in sequence. The primary action sits in a sticky bottom bar.
+- Phone (below `md`): object-cell cards, not a table. The primary action sits in a sticky bottom
+  bar.
+- Band `md` to below `lg`: a table only when it fits its container, else cards. The primary
+  action stays in the header.
+- Below `lg`: filters go in a `Sheet` with "Terapkan". List and detail open in sequence.
 - A form dialog is full screen below `sm`. Targets are 44 px or more; input text is 16 px.
 - Details and the verify steps: `references/responsive.md`.
 
@@ -139,7 +143,7 @@ Short form of the binding rules. The reference files hold the detail.
 - **Binding now:** the semantic state map (DS-C08), elevation by container (DS-E04), the
   breakpoint map (DS-L07), the layout below `lg` (DS-L08), and the form label (DS-T04).
 - **Target, not binding:** compact density, the 12 px minimum for other text, a `neutral` token,
-  and the contrast token values of `docs/DESIGN.md` → Accessibility targets.
+  and the contrast token values of `docs/DESIGN.md` → Accessibility targets (target).
   A `feature/` branch makes these binding together with the code change. Until then, follow the
   current `docs/DESIGN.md` values. Do not apply a target in a feature file.
 

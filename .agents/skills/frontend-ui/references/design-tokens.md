@@ -77,7 +77,8 @@ Shape and density (DS-S01, DS-E01):
 - Radius from `--radius` (0.375rem): `rounded-sm`, `rounded-md`, `rounded-lg`. Status pills
   `rounded-full`. No `rounded-[…]`, no `rounded-xl` and larger.
 - Cards and panels: `rounded-md border border-border`, `p-4` to `p-6`.
-- Inputs and buttons: shadcn default `rounded-md`; filters use `h-9 text-xs`.
+- Inputs and buttons: shadcn default `rounded-md`. Desktop filters (from `lg`) use `h-9 text-xs`.
+  Below `lg`, follow DS-L08: 44 px touch targets and 16 px input text.
 - Icon buttons: `size-8 rounded-md`. Pills: `rounded-full px-2 py-0.5`.
 - Main content: `flex w-full flex-col gap-5` (or `gap-6`).
 - Flat by default: hierarchy comes from borders and surface steps (`bg-background` → `bg-card`

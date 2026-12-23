@@ -1,25 +1,23 @@
 # 0028 Responsive Fiori merge
 
-Status: Accepted (2026-12-24, user decision, plan `docs/plans/2026-12-24-fiori-responsive-rules.md`). Source: UI audit 2026-12-24 (about 90 findings, four audit files kept as scratch notes and not committed).
+Status: Accepted (2026-12-24, user decision, plan `docs/plans/2026-12-24-fiori-responsive-rules.md`). Source: UI audit 2026-12-24. It has about 90 findings. Its four audit files are scratch notes and are not committed.
 
 ## Context
 
 - `docs/DESIGN.md` adapts the SAP Fiori for Web floorplans to the Ticketing stack. It has no rule for what a floorplan does on a phone. DS-L07 only fixes the breakpoints and the form columns.
 - The UI audit of 2026-12-24 found the gap in every group. Wide tables scroll sideways at 768px. Touch targets are 32 to 36px. On a phone, the list filters fill the first screen.
 - The external `sap-fiori` benchmark skill (v4.2.0) treats a page as three layouts. Desktop follows Fiori Web. Tablet and phone follow the Fiori Android interaction patterns, translated to the browser.
-- The same skill tells a new screen to adopt the Horizon theme (`horizon-theme.css`, `fiori-shadcn.css`, kit components). Ticketing already decided against this: Poppins, the operational blue palette, and shadcn/ui stay (DESIGN.md → Overview, DS-T01, DS-C01 to DS-C07, DS-N01 to DS-N05).
+- The same skill tells a new screen to adopt the Horizon theme. The theme uses `horizon-theme.css`, `fiori-shadcn.css`, and kit components. Ticketing already decided against this: Poppins, the operational blue palette, and shadcn/ui stay (DESIGN.md → Overview, DS-T01, DS-C01 to DS-C07, DS-N01 to DS-N05).
 
 ## Decision
 
 1. **Identity at every width.** Poppins, the operational blue palette, shadcn/ui, the tokens of `apps/web/src/styles.css`, and the light theme come from `docs/DESIGN.md`. No width changes them.
 2. **From `lg` (1024px).** The Fiori Web floorplans apply, as `frontend-design` describes them today.
-3. **Below `lg`.** The Fiori Android interaction patterns apply, translated to the web and built with Ticketing components:
-   - A list report or worklist shows object-cell cards, not a wide table, on a phone.
-   - The filters sit in a `Sheet`. The user applies the pending choices with "Terapkan". The search field stays inline.
-   - A list and its detail open one after the other on a phone. A phone never shows both.
-   - The primary action stays reachable in a sticky bottom action bar on a phone.
-   - A form dialog is full screen below `sm` (640px).
-   - A touch target is 44px or more. Input text is 16px below `lg`, so iOS does not zoom the page.
+3. **Below `lg`.** The Fiori Android interaction patterns apply, translated to the web and built with Ticketing components. Two bands sit below `lg`:
+   - **Phone, below `md` (768px).** A list report or worklist shows object-cell cards, not a table. A list and its detail open one after the other. The primary action sits in a sticky bottom action bar.
+   - **Band `md` to below `lg` (768px to 1023px).** A table stays only when it fits its container without sideways scroll after the low-priority columns are dropped. Otherwise the list shows object-cell cards. A list and its detail open one after the other, with no split view. The primary action stays in the header.
+   - **Everywhere below `lg`.** The filters of a list report sit in a `Sheet`. The user applies the pending choices with "Terapkan". The search field stays inline. A touch target is 44px or more. Input text is 16px, so iOS does not zoom the page.
+   - **Form dialog.** A form dialog is full screen below `sm` (640px).
 4. **Breakpoints.** The Tailwind breakpoints of DS-L07 stay. The design does not convert Android dp values. It does not read the user agent.
 5. **Browser behavior.** Browser Back, real links, visible focus, and zoom keep working at every width.
 6. **No SAP theme.** Ticketing adds no Horizon theme, no `horizon-theme.css`, no `fiori-shadcn.css`, no SAP theme file, and no UI5.
@@ -31,14 +29,14 @@ Status: Accepted (2026-12-24, user decision, plan `docs/plans/2026-12-24-fiori-r
 |---|---|---|
 | Identity: font, palette, components, tokens, theme | `docs/DESIGN.md` (DS-T, DS-C, DS-N, DS-S) | Every width |
 | Floorplans, action placement, messages, wording | `docs/DESIGN.md` Screen Patterns (DS-F, DS-G, DS-O, DS-B, DS-M, DS-W) | From `lg`, and the content rules below `lg` |
-| Layout and interaction below `lg` | DS-L08 and `frontend-design` → `references/responsive.md` | Below `lg` (1024px) |
+| Layout and interaction below `lg` | DS-L08 and `frontend-design` → `references/responsive.md` | Phone (below `md`) and band `md` to below `lg` |
 | Breakpoints and form columns | DS-L07 | Every width |
 
 ```mermaid
 flowchart TB
     I["Identity (every width)<br/>Poppins, blue palette, shadcn/ui, styles.css tokens, light theme<br/>Owner: DESIGN.md"]
     D["From lg (1024px)<br/>Fiori Web floorplans<br/>table, filter row, object page, dialog"]
-    M["Below lg<br/>Fiori Android patterns in web form<br/>object-cell cards, filter Sheet, bottom action bar,<br/>sequential list to detail, full-screen form dialog below sm,<br/>44px targets, 16px input text"]
+    M["Below lg<br/>Fiori Android patterns in web form<br/>object-cell cards, filter Sheet, bottom action bar,<br/>sequential list to detail, full-screen form dialog below sm,<br/>44px targets, 16px input text<br/>Phone (below md): cards, bottom bar. Band md to lg: fitting table or cards, header action"]
     X["Rejected: Horizon theme, SAP theme files, UI5,<br/>Android dp breakpoints, user-agent sniffing"]
     I --> D
     I --> M
@@ -50,7 +48,7 @@ flowchart TB
 | Option | Why rejected |
 |---|---|
 | Adopt the Horizon theme of the `sap-fiori` skill (`horizon-theme.css`, `fiori-shadcn.css`, kit components) | It replaces the Poppins font, the blue palette, and the shadcn tokens. That breaks DS-T01 and DS-C01 to DS-C07 and the identity of Ticketing. The user rejected it |
-| Desktop only: leave the phone to shrink the desktop layout | The audit shows what shrinking does: sideways table scroll, 32px targets, full-height filters. Requesters use phones |
+| Desktop only: leave the phone to shrink the desktop layout | The audit shows what shrinking does: sideways table scroll, 32px targets, full-height filters |
 | Status quo: DS-L07 breakpoints and "mobile-first" only | It names the breakpoints but no layout per floorplan. Each screen then chooses its own phone layout |
 
 ## Consequences

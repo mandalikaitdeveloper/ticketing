@@ -297,11 +297,13 @@ Skala spacing mengikuti Tailwind (kelipatan 4px).
 - **Filter row:** `flex flex-col gap-4 rounded-md border border-border
   bg-muted/50 p-4 md:flex-row md:items-center md:justify-between`; kiri =
   search + filter, kanan = bulk action. Tombol reset hanya
-  muncul saat filter aktif. Kontrol filter `h-9 text-xs bg-card`.
+  muncul saat filter aktif. Kontrol filter `h-9 text-xs bg-card`. This row
+  applies from `lg`. Below `lg`, the filters sit in a `Sheet` (DS-L08).
   Place the create action in the page header, beside the title, with or
   without the
   [category and status tab pattern](#list-header-with-category-and-status-tabs)
-  (DS-F02).
+  (DS-F02). On a phone, the create action moves to the sticky bottom action
+  bar (DS-L08).
 
 Aturan:
 
@@ -336,18 +338,26 @@ Aturan:
   patterns, translated to the web and built with Ticketing components
   ([ADR 0028](architecture/0028-responsive-fiori-merge.md)). The rule applies
   to new screens and to screens a change touches. The skill reference is
-  `frontend-design` → `references/responsive.md`.
-  - A list report or worklist shows object-cell cards, not a wide table, on a
-    phone (below `md`).
-  - List filters sit in a `Sheet`. The user applies the pending choices with
-    "Terapkan". Search stays inline. This replaces "apply at once" of DS-G01
-    inside that `Sheet`.
-  - A list and its detail open one after the other on a phone. A phone never
-    shows both.
-  - The primary action is reachable in a sticky bottom action bar on a phone.
-    It replaces the header placement of DS-F02 and DS-B02 at that width.
+  `frontend-design` → `references/responsive.md`. Two bands sit below `lg`.
+  - **Phone, below `md` (768px):**
+    - A list report or worklist shows object-cell cards, not a table.
+    - A list and its detail open one after the other.
+    - The primary action sits in a sticky bottom action bar. This replaces the
+      header placement of DS-F02 and DS-B02 at that width.
+  - **Band `md` to below `lg` (768px to 1023px):**
+    - A table stays only when it fits its container without sideways scroll
+      after the low-priority columns are dropped. Otherwise the list shows
+      object-cell cards.
+    - A list and its detail open one after the other. There is no split view
+      below `lg`.
+    - The primary action stays in the header, beside the title.
+  - **Everywhere below `lg`:**
+    - The filters of a list report sit in a `Sheet`. The user applies the
+      pending choices with "Terapkan". Search stays inline. This replaces
+      "apply at once" of DS-G01 inside that `Sheet`. A worklist has no filters
+      (DS-F02).
+    - A touch target is 44px or more. Input text is 16px.
   - A form dialog is full screen below `sm` (640px).
-  - A touch target is 44px or more, and input text is 16px, below `lg`.
   - The breakpoints of DS-L07 stay. MUST NOT convert Android dp values.
     MUST NOT read the user agent. Browser Back, real links, visible focus, and
     zoom keep working.
@@ -501,7 +511,7 @@ List content
 | Part | Treatment |
 | --- | --- |
 | Title and description | Use natural casing and `text-2xl font-bold tracking-tight text-primary` on the `h1`. Use `text-sm text-muted-foreground` for a short task description. Keep the inherited Poppins font. |
-| Primary action | Place one primary action beside the title on desktop. Move it below the description on narrow screens. Keep the feature's existing permission checks. |
+| Primary action | Place one primary action beside the title from `md`. On a phone (below `md`), move it to the sticky bottom action bar (DS-L08). Keep the feature's existing permission checks. |
 | Category | Add a visible label. Use a compact group with `bg-card` and `border-border`. Pair the active `bg-primary` with `text-primary-foreground`. |
 | Lifecycle status | Use a separate flat tab row. Mark the active status with `text-primary` and a primary underline. Use semantic status colors for badges in the list. |
 
@@ -587,8 +597,9 @@ screen that differs is a Known Deviation.
   floorplan in its change report.
 - **DS-F02** A list report MUST show, top to bottom: the title, optional tabs,
   the filter row, the table. Its primary action, when the user has one, sits
-  beside the title, not in the filter row. A worklist MUST NOT have a filter
-  row; it uses tabs with counts.
+  beside the title, not in the filter row. Exception: on a phone (below `md`)
+  it sits in the sticky bottom action bar (DS-L08). A worklist MUST NOT have a
+  filter row; it uses tabs with counts.
 - **DS-F03** An object page MUST keep one layout for display, edit, and create.
   Its header shows the object name or code and the status. A key-fact group
   shows at most 5 label and value pairs.
@@ -643,11 +654,11 @@ screen that differs is a Known Deviation.
   mutation is pending.
 - **DS-O05** A long page form in edit or create mode MUST warn before "Batal"
   or in-app navigation drops unsaved changes. Skip the warning when nothing
-  changed. A dialog with a dirty free-text field (a textarea or long text, for
-  example solution, question, reject reason, or edit) MUST ignore an outside
-  click. On Escape, the X button, or "Batal", it asks "Buang isian?" through
+  changed. A dialog with a dirty free-text field (a textarea or long text) MUST
+  ignore an outside click. Examples: solution, question, reject reason, and
+  edit. On Escape, the X button, or "Batal", it asks "Buang isian?" through
   `ConfirmDialog`. Skip the question when nothing changed. Build the page
-  guard with the `useBlocker` recipe of `frontend-forms`; ask the user before
+  guard with the `useBlocker` recipe of `frontend-forms`. Ask the user before
   the first page guard is added. Decision of 2026-12-24.
 - **DS-O06** Deleting a saved object MUST go through `ConfirmDialog` and name
   the object type and its code, or the count for several. MUST NOT promise an
@@ -656,11 +667,12 @@ screen that differs is a Known Deviation.
 ### Actions
 
 - **DS-B01** A page MUST have at most one primary action, counted across header
-  and footer. A dialog has at most one. **Ticketing:** only the save action
-  "Simpan" (saving changes to an existing object or settings) uses the
-  `success` variant, and it counts as that primary action. Create and send
-  actions ("Buat Tiket", "Tambah …", "Kirim Tanggapan", "Tugaskan") use the
-  default primary variant. Decision of 2026-12-24.
+  and footer. A dialog has at most one. **Ticketing:** among save, create, and
+  send actions, only "Simpan" uses the `success` variant. It saves changes to
+  an existing object or settings, and it counts as that primary action.
+  Create and send actions ("Buat Tiket", "Tambah …", "Kirim Tanggapan",
+  "Tugaskan") use the default primary variant. A decision pair of DS-B03 is
+  not a save, create, or send action. Decision of 2026-12-24.
 - **DS-B02** Finishing actions (save, create, cancel) MUST sit in the footer of
   the page or dialog. Other page actions sit in the header at the right. Table
   actions sit in one toolbar above the column headings. Put the title and counts
@@ -670,10 +682,11 @@ screen that differs is a Known Deviation.
   Follow DS-B06 in Trash. Separate permanent cleanup with a divider when it shares
   the toolbar with other actions.
   Label the selected and filtered scopes when both export scopes are available.
-  Row actions sit in the row.
+  Row actions sit in the row. Exception: on a phone (below `md`) the primary
+  action sits in the sticky bottom action bar (DS-L08).
 - **DS-B03** A semantic button variant (`success`, `destructive`, `warning`)
-  MUST carry its meaning only. A decision pair such as "Setujui" / "Tolak" has
-  no other primary action beside it.
+  MUST carry its meaning only. A decision pair such as "Setujui" / "Tolak"
+  keeps `success` / `destructive`. It has no other primary action beside it.
 - **DS-B04** When space runs out, secondary actions SHOULD move into a menu
   named "Lainnya" from the right. Keep available create, add, delete, and main
   actions visible in page and table toolbars. Follow DS-B06 in Trash.
@@ -855,7 +868,7 @@ ke gelap. Karena itu DS-C04 dan DS-C06 penting: kode yang memakai
 | Item | Target | Today |
 | --- | --- | --- |
 | Content density | One density per page. Compact controls (32px rows and toolbar controls) on desktop. Touch targets of 44px or more on touch devices; below `lg` this is binding through DS-L08. The font size does not change with density. | `Button` `sm` 32px and `default` 40px; `Input` 40px; filter controls 36px; no density rule |
-| Minimum text size | No UI text below 12px. 12px only for secondary text: metadata, units, timestamps. The form label is already 12px by DS-T04. | `text-[9px]`, `text-[10px]`, `text-[11px]` in table headers, badges, metadata, and form labels (the label changes to DS-T04 with the foundation branch) |
+| Minimum text size | No UI text below 12px. 12px only for secondary text: metadata, units, timestamps. The form label is already 12px by DS-T04. | `text-[9px]`, `text-[10px]`, `text-[11px]` in table headers, badges, metadata, and form labels (the label changes to DS-T04 with a later approved `feature/` branch) |
 | Neutral token | A dedicated `neutral` semantic token pair. | The `muted` pair serves the neutral state (DS-C08) |
 | Overlay shadows | Overlay primitives use the shadow tokens (DS-E02). | `Dialog`, `Sheet`, `Popover`, `DropdownMenu` use Tailwind `shadow-md` / `shadow-lg` |
 
@@ -871,8 +884,8 @@ primitives.
 > Deviation. Do not apply a target in a feature file. The ratios are
 > **observed** with the WCAG 2.x relative luminance formula, using the script
 > in [ADR 0028](architecture/0028-responsive-fiori-merge.md) → Appendix. Run
-> `bun contrast.ts` to reproduce them. The target value is the lightest value
-> in the same hue family that reaches the ratio.
+> `bun contrast.ts` to reproduce them. Each target value is the value closest to
+> the current token, in the same hue family, that reaches the target ratio.
 
 | Token or pair | Today (observed) | Target value | Observed ratio at target |
 | --- | --- | --- | --- |
@@ -884,8 +897,8 @@ primitives.
 | Sidebar group label, version, role line (`text-sidebar-foreground/35`, `/40`, `/45`) | 2.92:1, 3.38:1, 3.89:1 | `text-sidebar-foreground/55` or stronger | 5.07:1 |
 | Role line in a white popover (`text-sidebar-accent`) | 2.85:1 | `text-muted-foreground` | 5.60:1 |
 
-- The `--input` and `--ring` values are about 3.0:1 on `background`. They pass,
-  with almost no margin. Re-run the script if a neighbor token changes.
+- The `--input` and `--ring` values measure 3.12:1 on `background`. This is
+  0.12 above the 3:1 minimum. If a neighbor token changes, re-run the script.
 - Raising `--sidebar-accent` also lightens the sidebar active bar and icon. The
   active item text could instead use `text-sidebar-foreground` (10.43:1 on the
   tint) and keep the current accent for the bar and icon. The user chooses at
@@ -959,8 +972,8 @@ jangan ditiru, perbaiki saat file tersebut disentuh, dan jangan menambah yang ba
 | DS-O05 no unsaved-change guard | No screen has a guard yet; long page forms drop changes silently |
 | DS-O05 no dialog guard | Dialogs with a free-text field (solution, question, reject reason, edit) close on an outside click and lose the text; no `ConfirmDialog` "Buang isian?" exists yet |
 | DS-L08 responsive rule (added 2026-12-24) | Existing screens were built before DS-L08: wide tables on a phone, inline filters, header primary actions, 32px to 40px targets, 14px input text below `lg`. No object-cell card, filter `Sheet`, or bottom action bar primitive exists. Check a screen against DS-L08 when a change touches it |
-| DS-T04 form label | The shared form wrappers (`components/ui/form/*`) still render `text-[10px] font-extrabold uppercase` until the foundation branch changes them |
-| DS-B01 create buttons still green | Create and send buttons ("Buat Tiket", "Tambah …", "Kirim Tanggapan", "Tugaskan") use `variant="success"` in `features/**` until the foundation branch changes them |
+| DS-T04 form label | The shared form wrappers (`components/ui/form/*`) still render `text-[10px] font-extrabold uppercase` until a later approved `feature/` branch changes them |
+| DS-B01 create buttons still green | Create and send buttons ("Buat Tiket", "Tambah …", "Kirim Tanggapan", "Tugaskan") use `variant="success"` in `features/**` until a later approved `feature/` branch changes them |
 
 ## Change Process
 
