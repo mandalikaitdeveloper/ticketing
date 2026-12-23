@@ -1,3 +1,4 @@
+import { useDiscardGuard } from "@/components/ui/dialog/use-discard-guard";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -32,6 +33,7 @@ export function TicketEditDialog({ ticket, onClose, onCloseAutoFocus }: {
         defaultValues: { title: ticket.title, description: ticket.description, type: ticket.type, category_id: ticket.category.id },
     });
     const busy = edit.isPending || form.formState.isSubmitting;
+    const discard = useDiscardGuard({ dirty: form.formState.isDirty, busy, onClose });
 
     if (isAuthError(categories.error)) throw categories.error;
 
@@ -74,8 +76,8 @@ export function TicketEditDialog({ ticket, onClose, onCloseAutoFocus }: {
     }
 
     return (
-        <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-            <DialogContent fullScreenBelowSm className="sm:max-w-2xl" showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}>
+        <Dialog open onOpenChange={discard.onOpenChange}>
+            <DialogContent fullScreenBelowSm onInteractOutside={discard.onInteractOutside} className="sm:max-w-2xl" showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}>
                 <DialogHeader>
                     <DialogTitle>Ubah Tiket</DialogTitle>
                     <DialogDescription>{ticketNumber(ticket.number)}</DialogDescription>
@@ -85,13 +87,14 @@ export function TicketEditDialog({ ticket, onClose, onCloseAutoFocus }: {
                     {lockRefused && <Alert variant="destructive"><AlertDescription>{TYPE_CATEGORY_LOCKED_TEXT}</AlertDescription></Alert>}
                     {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
                     <DialogFooter>
-                        <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Batal</Button>
+                        <Button type="button" variant="outline" disabled={busy} onClick={discard.onCancel}>Batal</Button>
                         <Button type="submit" variant="success" disabled={busy || categories.isPending || categories.isError}>
                             {busy ? "Menyimpan..." : "Simpan"}
                         </Button>
                     </DialogFooter>
                 </Form>
             </DialogContent>
+            {discard.confirm}
         </Dialog>
     );
 }

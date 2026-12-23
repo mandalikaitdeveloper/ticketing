@@ -38,6 +38,23 @@ const cases = [
 ] as const;
 
 describe.each(cases)("$name dialog", ({ label, word, submit, busy, fn, render: element }) => {
+    it("asks before discarding dirty text on Escape", async () => {
+        const { onClose } = setup(element);
+        typeText(label, "Teks belum selesai");
+        fireEvent.keyDown(screen.getByRole("textbox", { name: label }), { key: "Escape" });
+        expect(await screen.findByRole("dialog", { name: "Buang isian?" })).toBeTruthy();
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("asks before discarding an attachment without text", async () => {
+        const { onClose } = setup(element);
+        const input = document.querySelector<HTMLInputElement>('input[type="file"]');
+        if (!input) throw new Error("dropzone input missing");
+        fireEvent.change(input, { target: { files: [new File(["data"], "log.txt", { type: "text/plain" })] } });
+        fireEvent.keyDown(screen.getByRole("textbox", { name: label }), { key: "Escape" });
+        expect(await screen.findByRole("dialog", { name: "Buang isian?" })).toBeTruthy();
+        expect(onClose).not.toHaveBeenCalled();
+    });
     it("sends the body, the version, one key, and no file, then closes (AC16, AC19, AC21)", async () => {
         vi.mocked(fn).mockResolvedValueOnce(okResult);
         const { onClose } = setup(element);
