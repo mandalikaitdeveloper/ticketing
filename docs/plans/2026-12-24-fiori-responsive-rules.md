@@ -55,9 +55,12 @@ its hand-off.
 | DESIGN r1 | T3 | agy:gemini-4-neon-high | 281a61b2 | `agy --mode plan --sandbox --model gemini-4-neon-high --print` × 3 slices | 0 | REVISE s1/s2/s3, 22 findings (13 medium, 9 low), all accepted; docs/reviews/2026-12-24-fiori-responsive-rules-design-r1.md |
 | DESIGN r2 | T3 | agy:gemini-4-neon-high | be7fc9ed | same, delta 281a61b2..be7fc9ed × 3 slices | 0 | s1 APPROVED, s2 REVISE (1 medium), s3 APPROVED; fixed in aa87b787 (coordinator); docs/reviews/2026-12-24-fiori-responsive-rules-design-r2.md |
 | DESIGN r3 | T3 | agy:gemini-4-neon-high | 14259a60 | same, delta be7fc9ed..aa87b787, one slice | 0 | APPROVED; 2 low deferred to the next DESIGN.md branch; docs/reviews/2026-12-24-fiori-responsive-rules-design-r3.md |
+| CI #218 | T3 | – | 0f4b15c0 | GitHub `ci-ok` | 1 | job `workflow` failed: `Missing reference: frontend-ui/references/responsive.md`; lesson L230 |
+| fix | T3 | claude:opus-5.5 | 0f4b15c0 → edf7ba93 | `bun run check:workflow`; `bun run test:scripts`; `bun run typecheck:scripts`; `lessons.ts check` | 0; 0; 0; 0 | full path for the cross-skill reference; L230 and L231 with guards |
+| DESIGN r4 | T3 | agy:gemini-4-neon-high | edf7ba93 | scope-limited round, delta 0f4b15c0..edf7ba93 | 0 | APPROVED; 2 low deferred; docs/reviews/2026-12-24-fiori-responsive-rules-design-r4.md |
 
 ## Record
 
 QA report: n/a — docs-only change, no endpoint, screen, or form change
 
-Lessons: candidates for the next docs commit, not written here because a new file after the approval voids it: (1) AGY 1.6.3 model ids carry the effort (`gemini-4-neon-high`); `--effort` with a suffixed id fails, so `transports.md` §2 needs the note; (2) a new responsive rule must cite its exception in each sibling rule and twin (DS-F02, DS-B02, layout patterns, skills); r1 and r2 both found misses. Deferred: r3 F1, F2 (low)
+Lessons: L230, L231. Deferred low findings: r3 F1, F2; r4 F1, F2 (fix on the next branch that edits those files)
