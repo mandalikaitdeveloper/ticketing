@@ -158,8 +158,8 @@ task, so no screen sits half converted between commits.
 
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
-| BR1 | Every field boundary uses `--input` `#6892AE`, at least 3:1 on `card` and `background` | DESIGN Accessibility targets; WCAG 1.4.11 | `styles.css`, `*Form` wrappers, filter controls | planned |
-| BR2 | A focused control shows a ring of `--ring` `#5E93B4`, 2px, visible on `card` and `background` | DESIGN Accessibility targets; WCAG 2.4.7, 1.4.11; audit B-03 | `styles.css`, `button.tsx`, field primitives | planned |
+| BR1 | Every field boundary uses `--input` `#5F8BA9`, at least 3:1 on `card`, `background`, and `muted` (see N5) | DESIGN Accessibility targets; WCAG 1.4.11 | `styles.css`, `*Form` wrappers, filter controls | planned |
+| BR2 | A focused control shows a ring of `--ring` `#558DB0`, 2px, at least 3:1 on `card`, `background`, and `muted` (see N5) | DESIGN Accessibility targets; WCAG 2.4.7, 1.4.11; audit B-03 | `styles.css`, `button.tsx`, field primitives | planned |
 | BR3 | Text on a destructive tint uses the new `--destructive-text` `#B23528` | DESIGN Accessibility targets | `styles.css`, pills | planned |
 | BR4 | Sidebar and account-menu text meet 4.5:1 with the target values: `--sidebar-accent` `#82ACC5` with the accent text kept, badge text `--sidebar`, muted `/55`, popover role line `text-muted-foreground`, topbar initials `text-secondary-foreground` | DESIGN Accessibility targets; audit A-02, A-03; answer Q5 | `styles.css`, `components/layout/**` | planned |
 | BR5 | The document language is Indonesian (`lang="id"`) | WCAG 3.1.1; audit A-01 | `__root.tsx` | planned |
@@ -266,7 +266,7 @@ primitive group per commit keeps every screen consistent between commits.
 
 ### D1 — Tokens (BR1, BR3, BR4)
 
-- `styles.css` light theme takes the target values: `--input #6892AE`, `--ring #5E93B4`,
+- `styles.css` light theme takes the target values: `--input #5F8BA9`, `--ring #558DB0` (N5),
   `--sidebar-accent #82ACC5`. Add `--destructive-text #B23528` with its `@theme` color entry
   (`text-destructive-text`).
 - `palette.arch.test.ts` locks the new `--sidebar-accent` value. Add locks for `--input`,
@@ -519,6 +519,11 @@ Notes:
 - N4: The `Files` cell of T6–T12 is the minimum list. A task may also edit another file under
   `apps/web/src/` when its Design item clearly covers it (for example the `Sheet` close button
   for D10). The worker report names each added file; the CODE review checks it.
+- N5: The first targets `#6892AE` and `#5E93B4` were measured only on `card` and `background`.
+  The visual check found 2.99:1 on the lg filter row `bg-muted/50` (`queue-filters.tsx:84`, the
+  DESIGN filter row recipe). The new values give `--input #5F8BA9` 3.65:1 on card, 3.17:1 on
+  `muted`; `--ring #558DB0` 3.61:1 on card, 3.13:1 on `muted`. T15 records them in
+  `docs/DESIGN.md` → Accessibility targets and adds an amendment line to ADR 0028 (L236).
 - N3: The Codex worker needs `--dangerously-bypass-approvals-and-sandbox` to commit in a linked
   worktree (L092, `orchestrator/references/transports.md`). It runs only after the user approves
   the flag in the start bundle.
@@ -575,3 +580,15 @@ Notes:
 | task | T7 scope fix | claude:opus-5-5 (ARC) | this commit | – | – | T7 Files widened to `apps/web/src/components/layout/` (D10 covers every shell control). No rule or AC change |
 | launch | T7–T13 | codex:gpt-6.2-sol (medium, Pro/Max home) | 0bf2461b → 0bf2461b | `codex exec ... - < /tmp/fe-fiori/spec-fe-2.txt` | 0; Outcome: failed (T7 scope gap) | No commit. The drawer close button sits in `components/ui/sheet.tsx`, outside the T7 list |
 | task | N4 scope rule | claude:opus-5-5 (ARC) | this commit | – | – | Task file lists are the minimum; a file a Design item covers may be added and is named in the report. Ownership unchanged (`apps/web/src/`) |
+| launch | T7–T13 | codex:gpt-6.2-sol (medium, Pro/Max home) | 95b0fde2 → b377488a | `codex exec ... - < /tmp/fe-fiori/spec-fe-3.txt` | 0; Outcome: checkpoint (T13) | 7 commits; N4 files added: `components/ui/sheet.tsx` (T7), `checkbox.tsx`, `switch.tsx`, `slider.tsx` (T8) |
+| task | T7 | codex:gpt-6.2-sol | 95b0fde2 → e9b99f19 | `test:ui src/test/layout`; `typecheck` | 1 → 0; 0 | RED: collapsed link `aria-label` null; GREEN layout 61/61 (AC22) |
+| task | T8 | codex:gpt-6.2-sol | e9b99f19 → 31d7f12f | `typecheck`; `test:ui src/test/components`; `verify-greps.ts --include-ui` | 0; 0; 0 | Presentation task; components 118/118. Visual pending (orchestrator) |
+| task | T9 | codex:gpt-6.2-sol | 31d7f12f → cb0ef1bb | `test:ui`; `typecheck` | 1 → 0; 0 | RED: 4 uppercase-label failures and `Nama kategori`; GREEN 761/761 (AC7, AC17) |
+| task | T10 | codex:gpt-6.2-sol | cb0ef1bb → 364bc10a | `test:ui`; `typecheck` | 1 → 0; 0 | RED: full-screen class missing; GREEN 764/764 (AC9, AC10) |
+| task | T11 | codex:gpt-6.2-sol | 364bc10a → bdd5f5d4 | `test:ui src/test/ticket`; `typecheck` | 1 → 0; 0 | RED: 9 failures find no "Buang isian?"; GREEN 386/386 (AC11–AC13). Orchestrator checked the hook against D7 |
+| task | T12 | codex:gpt-6.2-sol | bdd5f5d4 → 84b14acd | `test:logic src/test/ticket/work`; `test:ui src/test/ticket`; `typecheck` | 1 → 0; 0; 0 | RED: primary actions `["reopen", "close"]`; GREEN logic 38/38, UI 386/386 (AC15) |
+| self-review FE | T13 | codex:gpt-6.2-sol | 84b14acd → b377488a | `gate`; `test:ui`; `verify-greps.ts --include-ui`; `check-parity.ts --strict` | 0; 0; 0; 0 | [fe security](../reviews/2026-12-24-fe-fiori-foundation-fe-security.md): Findings none, Status PASS. Worker notes 2 trailing spaces in `clean-dialog.tsx` (`git diff --check`) for CODE review |
+| verify | T13 checkpoint | orchestrator (claude:opus-5-5) | b377488a | `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/web gate`; `bun run --cwd apps/web test:ui`; `bun run check:security -- --base 240432a2 --head HEAD` | 0; 0; 0 | Rerun in the fe worktree: arch 10/10; logic 856/856 (116 files); UI 775/775 (83 files); security-quality PASS (89 files, 1 scope). Security disposition: no finding, no continuation needed |
+| visual | T6–T12 | orchestrator (claude:opus-5-5) | b377488a | `inspect.mjs <url> --browser <dir> --widths 390,768,1280 --no-tab --no-modes [--setup <open dialog>]` on Vite from the fe worktree, API on `ticketing_uiaudit`, minted sessions (admin, pemohon, staf) | 0 FAIL on 15 of 19 runs | Evidence in `.design-board/fe-fiori-foundation-visual-2026-12-24/` (gitignored). OK: full-screen form dialogs at 390 (reject, resolve, category add, clean), "Buang isian?" over the resolve dialog, 404 "Ke Halaman Utama", 44px drawer and topbar targets, one primary in the ticket header (Tugaskan + Tolak Tiket). Accepted: V1 medium, `--input #6892AE` is 2.99:1 against the lg filter row `bg-muted/50` (WCAG 1.4.11; `queue-filters.tsx:84`, DESIGN.md filter row recipe); V2 low, clean-dialog label `htmlFor="clean-days"` does not match input `#days`. Not a defect: disabled "Muat Ulang", "Buat Tiket", and "Pilih kategori" contrast (WCAG 1.4.3 exempts disabled controls); "Log Aktivitas" gradient-text heading (contrast not measurable) |
+| review-CODE-fe | r1 | agy:gemini-4-neon-high | b377488a | `agy --mode plan --sandbox` per slice S1–S8 | REVISE, b377488a, 7 medium open | [code fe r1](../reviews/2026-12-24-fe-fiori-foundation-code-fe-r1.md); with V1–V3: 8 medium and 8 low accepted, 1 low rejected (S8 F1) |
+| task | N5 token amendment | claude:opus-5-5 (ARC) | this commit | `bun .agents/skills/lessons-learned/scripts/lessons.ts check` | 0 | BR1, BR2, D1 take `--input #5F8BA9`, `--ring #558DB0` (measured on `muted`); L236 with its guard in `frontend-design/references/visual-alignment.md` |
