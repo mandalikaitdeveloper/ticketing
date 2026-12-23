@@ -252,3 +252,4 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L230 | 2026-12-23 | tooling | Cite another skill's file with its full .agents/skills path; run check:workflow before you push a skill edit. | check:workflow, workflow-check, missing-reference, skill, references | active |
 | L231 | 2026-12-23 | tooling | With AGY 1.6.3, pick the effort through the model id suffix and omit the --effort flag. | agy, effort, model, gemini, invalid-model-selection | active |
 | L232 | 2026-12-23 | tooling | Launch an AGY reviewer in the background with a timeout of 1800000 ms or more. | agy, timeout, background, review, gemini, killed | active |
+| L233 | 2026-12-23 | docs | After you rewrite a doc section for a fix, check each old bullet: kept, moved, or removed on purpose. | rewrite, bullet, dropped, regression, review, fix, design | active |

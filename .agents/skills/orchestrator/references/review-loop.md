@@ -52,6 +52,7 @@ A track worktree that merged another track for module parity (an `fe` branch tha
    a fix that changes an approved rule (README `BR*`, `AB*`) goes to the user first (L022).
 5. **Fix.**
    - DESIGN or PLAN: the doc author fixes. If the doc author is the orchestrator, it edits.
+   - After a rewrite of a doc section, check each old bullet: kept, moved, or removed on purpose (L233).
    - CODE: send a fix dispatch (`worker-spec.md`) to the track owner. The orchestrator never
      edits worker code. The owner reruns its track checks and commits.
 6. **Next round** starts at step 1 with the new SHA and the previous review file. Start it only
