@@ -107,7 +107,7 @@ const blocker = useBlocker({
 - A dialog with a free-text field (textarea or long text) guards unsaved input (DS-O05).
   - When `form.formState.isDirty` is true, call `e.preventDefault()` in the `onInteractOutside`
     prop of `DialogContent`.
-  - When it is true and the user presses Escape, X, or "Batal", open a `ConfirmDialog`
+  - When dirty and the user presses Escape, X, or "Batal", open a `ConfirmDialog`
     "Buang isian?" with the verb "Buang".
   - When it is false, close the dialog without a question.
   - No dialog has this guard yet (Known Deviation in `docs/DESIGN.md`).

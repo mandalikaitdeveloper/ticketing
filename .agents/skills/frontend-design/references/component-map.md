@@ -16,7 +16,7 @@ a UI5 control (DS-N04). Paths are under `apps/web/src/`. `frontend-ui` →
 | Footer toolbar | `DialogFooter`; a sticky footer bar on an object page | No shared page footer yet: compose one in `components/ui/` on second use |
 | Object cell (list below `md`, or below `lg` when the table does not fit) | `Card` with one named link | DS-L08. No shared primitive yet: compose it, then move it to `components/ui/` on second use |
 | Filter dialog (below `lg`) | `Sheet` with "Terapkan" | List report only (DS-L08). Search stays inline |
-| Bottom action bar (phone, below `md`) | A sticky bar of `Button` | DS-L08. From `md`, the action stays in the header. No shared primitive yet |
+| Bottom action bar (phone, below `md`) | A sticky bar of `Button` | DS-L08. From `md`, page actions stay in the header and finishing actions in the footer (DS-B02). No shared primitive yet |
 | Flexible column layout | Navigate to the object page, or `Sheet` for a side look | No multi-column layout |
 | Anchor bar, icon tab bar | `Tabs` | Keep the active tab in the URL |
 | Section, subsection | `Card` with a title | One form or one table per subsection |

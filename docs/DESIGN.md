@@ -350,7 +350,8 @@ Aturan:
       object-cell cards.
     - A list and its detail open one after the other. There is no split view
       below `lg`.
-    - The primary action stays in the header, beside the title.
+    - Page actions stay in the header and finishing actions in the footer
+      (DS-F02, DS-B02).
   - **Everywhere below `lg`:**
     - The filters of a list report sit in a `Sheet`. The user applies the
       pending choices with "Terapkan". Search stays inline. This replaces
@@ -597,8 +598,9 @@ screen that differs is a Known Deviation.
   floorplan in its change report.
 - **DS-F02** A list report MUST show, top to bottom: the title, optional tabs,
   the filter row, the table. Its primary action, when the user has one, sits
-  beside the title, not in the filter row. Exception: on a phone (below `md`)
-  it sits in the sticky bottom action bar (DS-L08). A worklist MUST NOT have a
+  beside the title, not in the filter row. Below `lg`, DS-L08 changes this
+  layout: filters sit in a `Sheet`, a phone shows object-cell cards, and on
+  a phone the primary action sits in the sticky bottom action bar. A worklist MUST NOT have a
   filter row; it uses tabs with counts.
 - **DS-F03** An object page MUST keep one layout for display, edit, and create.
   Its header shows the object name or code and the status. A key-fact group

@@ -15,7 +15,7 @@ Status: Accepted (2026-12-24, user decision, plan `docs/plans/2026-12-24-fiori-r
 2. **From `lg` (1024px).** The Fiori Web floorplans apply, as `frontend-design` describes them today.
 3. **Below `lg`.** The Fiori Android interaction patterns apply, translated to the web and built with Ticketing components. Two bands sit below `lg`:
    - **Phone, below `md` (768px).** A list report or worklist shows object-cell cards, not a table. A list and its detail open one after the other. The primary action sits in a sticky bottom action bar.
-   - **Band `md` to below `lg` (768px to 1023px).** A table stays only when it fits its container without sideways scroll after the low-priority columns are dropped. Otherwise the list shows object-cell cards. A list and its detail open one after the other, with no split view. The primary action stays in the header.
+   - **Band `md` to below `lg` (768px to 1023px).** A table stays only when it fits its container without sideways scroll after the low-priority columns are dropped. Otherwise the list shows object-cell cards. A list and its detail open one after the other, with no split view. Page actions stay in the header and finishing actions in the footer (DS-F02, DS-B02).
    - **Everywhere below `lg`.** The filters of a list report sit in a `Sheet`. The user applies the pending choices with "Terapkan". The search field stays inline. A touch target is 44px or more. Input text is 16px, so iOS does not zoom the page.
    - **Form dialog.** A form dialog is full screen below `sm` (640px).
 4. **Breakpoints.** The Tailwind breakpoints of DS-L07 stay. The design does not convert Android dp values. It does not read the user agent.

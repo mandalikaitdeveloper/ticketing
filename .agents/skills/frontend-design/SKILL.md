@@ -116,8 +116,8 @@ Short form of the binding rules. The reference files hold the detail.
 **Below `lg` (DS-L08)**
 - Phone (below `md`): object-cell cards, not a table. The primary action sits in a sticky bottom
   bar.
-- Band `md` to below `lg`: a table only when it fits its container, else cards. The primary
-  action stays in the header.
+- Band `md` to below `lg`: a table only when it fits its container, else cards. Page actions stay
+  in the header and finishing actions in the footer (DS-B02).
 - Below `lg`: filters go in a `Sheet` with "Terapkan". List and detail open in sequence.
 - A form dialog is full screen below `sm`. Targets are 44 px or more; input text is 16 px.
 - Details and the verify steps: `references/responsive.md`.

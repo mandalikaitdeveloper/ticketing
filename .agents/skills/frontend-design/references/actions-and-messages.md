@@ -38,7 +38,7 @@ Put each action next to the content it changes.
   the permission sees none (`<Can>`).
 - A dialog has at most one primary action.
 - On a phone (below `md`), the primary action of a page sits in a sticky bottom action bar. From
-  `md`, it stays in the header (`references/responsive.md`, DS-L08).
+  `md`, page actions stay in the header and finishing actions in the footer (DS-B02, DS-L08).
 - Use a semantic variant (`success`, `destructive`, `warning`) for its meaning only. Never use
   one for decoration.
 - A table's main action is not primary when the page already has a primary action.

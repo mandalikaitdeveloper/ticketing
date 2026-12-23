@@ -297,7 +297,7 @@
       "severity": "error",
       "scope": ["apps/web/src/features/**", "apps/web/src/app/**", "apps/web/src/components/**"],
       "enforcement": "review",
-      "message": "Identity (Poppins, blue palette, shadcn/ui, styles.css tokens, light theme) comes from DESIGN.md at every width. From lg (1024px) the Fiori Web floorplans apply. Below lg, follow the Fiori Android patterns in web form. Phone, below md: object-cell cards instead of a table. List and detail open one after the other. The primary action sits in a sticky bottom action bar. Band md to below lg (768px to 1023px): drop low-priority columns first. A table stays only when it then fits its container without sideways scroll. Otherwise use object-cell cards. List and detail open one after the other, with no split view. The primary action stays in the header. Everywhere below lg: list report filters sit in a Sheet applied with Terapkan, and search stays inline. A worklist has no filters. Touch targets are 44px or more. Input text is 16px. Form dialogs are full screen below sm. Keep the DS-L07 breakpoints. Do not convert Android dp values or read the user agent. Do not add the Horizon theme, a SAP theme file, or UI5. Browser Back, links, focus, and zoom keep working. The rule is for new and touched screens (ADR 0028)."
+      "message": "Identity (Poppins, blue palette, shadcn/ui, styles.css tokens, light theme) comes from DESIGN.md at every width. From lg (1024px) the Fiori Web floorplans apply. Below lg, follow the Fiori Android patterns in web form. Phone, below md: object-cell cards instead of a table. List and detail open one after the other. The primary action sits in a sticky bottom action bar. Band md to below lg (768px to 1023px): drop low-priority columns first. A table stays only when it then fits its container without sideways scroll. Otherwise use object-cell cards. List and detail open one after the other, with no split view. Page actions stay in the header and finishing actions in the footer (DS-F02, DS-B02). Everywhere below lg: list report filters sit in a Sheet applied with Terapkan, and search stays inline. A worklist has no filter row (DS-F02). Touch targets are 44px or more. Input text is 16px. Form dialogs are full screen below sm. Keep the DS-L07 breakpoints. Do not convert Android dp values or read the user agent. Do not add the Horizon theme, a SAP theme file, or UI5. Browser Back, links, focus, and zoom keep working. The rule is for new and touched screens (ADR 0028)."
     },
     {
       "id": "DS-E04",
@@ -321,7 +321,7 @@
       "severity": "error",
       "scope": ["apps/web/src/features/**", "apps/web/src/app/**"],
       "enforcement": "review",
-      "message": "List report: title, optional tabs, filter row, table. The primary action, when the user has one, sits beside the title, not in the filter row. Exception: on a phone (below md) it sits in the sticky bottom action bar (DS-L08). A worklist has no filter row; it uses tabs with counts."
+      "message": "List report: title, optional tabs, filter row, table. The primary action, when the user has one, sits beside the title, not in the filter row. Below lg, DS-L08 changes this layout: filters sit in a Sheet, a phone shows object-cell cards, and on a phone the primary action sits in the sticky bottom action bar. A worklist has no filter row; it uses tabs with counts."
     },
     {
       "id": "DS-F03",

@@ -59,7 +59,7 @@ Rules for the filter `Sheet`:
   placement change.
 - Keep the object header compact: identifier, name, and status. Show at most 5 key facts.
 - On a phone (below `md`), put the primary action in a sticky bottom action bar. Keep it clear of
-  the virtual keyboard and of the browser chrome. From `md`, keep it in the header.
+  the virtual keyboard and of the browser chrome. From `md`, keep page actions in the header and finishing actions in the footer (DS-B02).
 - Below `lg`, navigate in sequence: list, then detail, then back. Use real links. Do not add a
   history entry for a layout change alone.
 
@@ -87,13 +87,13 @@ Use the same role and the same data at each width. Resize the same session acros
 back.
 
 1. Open the screen at 390, 768, and 1280 px. Open it again at 767, 1023, and 1024 px.
-2. List: filter the list. Pick a result that is not the first. Open its detail and go back.
+2. List: filter the list. Pick a result that is not the first. Open its detail. Go back.
    Check that the query, order, selection, and focus stay.
 3. Filter `Sheet`: change choices without "Terapkan", close, and check that the list did not
    change. Then apply and check the URL.
-4. Form dialog: type into a free-text field, resize, and check that the text and errors stay.
-   Press Escape and check "Buang isian?". On a page form, press "Batal" and check "Buang
-   perubahan?".
+4. Form dialog: type into a free-text field. Resize the window. Check that the text and errors
+   stay. Press Escape. Check that "Buang isian?" opens. On a page form, press "Batal". Check that
+   "Buang perubahan?" opens.
 5. Check keyboard order, visible focus, browser Back and Forward, and zoom to 200 percent.
 6. Record the widths and what you observed in the module `ui.md`, the plan, or the PR. Mark a
    transition you did not observe as pending.
