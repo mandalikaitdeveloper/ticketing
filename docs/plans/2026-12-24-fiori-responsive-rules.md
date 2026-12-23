@@ -52,9 +52,12 @@ its hand-off.
 | T2 | T2 | claude:sonnet (subagent) | 6da4385e → b819906b | `rg -n "Horizon" .agents/skills/frontend-design/SKILL.md`; `rg -n "dialog form has no guard" docs .agents`; `bun .agents/skills/lessons-learned/scripts/lessons.ts check` | 0; 0 (one hit: this plan's own T2 row); 0 | Guard printed at SKILL.md:32; the only no-guard hit is the plan's Verification text; lessons check ok (6 old index warnings, none new); no lesson |
 | self-review QA | T3 | claude:opus-5.5 | b819906b → 505fe0e0 | sentence-length awk on the added lines; twin grep `full screen` in docs + skills; `bun /tmp/fiori-rules/contrast.ts`; AGY 1.6.3 write probe in /tmp/agy-probe | 0; 0; 0; 0 | 2 ADR sentences over 25 words split; DS-L07/DS-L08 twins agree; targets at exactly 3.00 and 4.50 got a margin (now input 3.33/3.12, ring 3.33/3.12, destructive text 5.28/4.96/4.60, accent 4.63); AGY 1.6.3 `--mode plan --sandbox` denied write_file and a shell write (observed); model ids carry the effort, `--effort` with a suffixed model fails |
 | DESIGN r1 fix | T1, T2 | claude:sonnet (subagent) | 281a61b2 → be951b9e | JSON parse of `docs/design.rules.json`; sentence-length scan of the diff; twin grep per changed rule; `bun .agents/skills/lessons-learned/scripts/lessons.ts check` | 0; 0; 0; 0 | 22 findings fixed (s1 F1–F8, s2 F1–F9, s3 F1–F5); md-to-lg band and DS-B01/DS-B03 decisions applied in every twin; no lesson |
+| DESIGN r1 | T3 | agy:gemini-4-neon-high | 281a61b2 | `agy --mode plan --sandbox --model gemini-4-neon-high --print` × 3 slices | 0 | REVISE s1/s2/s3, 22 findings (13 medium, 9 low), all accepted; docs/reviews/2026-12-24-fiori-responsive-rules-design-r1.md |
+| DESIGN r2 | T3 | agy:gemini-4-neon-high | be7fc9ed | same, delta 281a61b2..be7fc9ed × 3 slices | 0 | s1 APPROVED, s2 REVISE (1 medium), s3 APPROVED; fixed in aa87b787 (coordinator); docs/reviews/2026-12-24-fiori-responsive-rules-design-r2.md |
+| DESIGN r3 | T3 | agy:gemini-4-neon-high | 14259a60 | same, delta be7fc9ed..aa87b787, one slice | 0 | APPROVED; 2 low deferred to the next DESIGN.md branch; docs/reviews/2026-12-24-fiori-responsive-rules-design-r3.md |
 
 ## Record
 
 QA report: n/a — docs-only change, no endpoint, screen, or form change
 
-Lessons: PENDING
+Lessons: candidates for the next docs commit, not written here because a new file after the approval voids it: (1) AGY 1.6.3 model ids carry the effort (`gemini-4-neon-high`); `--effort` with a suffixed id fails, so `transports.md` §2 needs the note; (2) a new responsive rule must cite its exception in each sibling rule and twin (DS-F02, DS-B02, layout patterns, skills); r1 and r2 both found misses. Deferred: r3 F1, F2 (low)
