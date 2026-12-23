@@ -5,7 +5,7 @@ Status: Accepted (2026-12-24, user decision, plan `docs/plans/2026-12-24-fiori-r
 ## Context
 
 - `docs/DESIGN.md` adapts the SAP Fiori for Web floorplans to the Ticketing stack. It has no rule for what a floorplan does on a phone. DS-L07 only fixes the breakpoints and the form columns.
-- The UI audit of 2026-12-24 found the gap in every group: wide tables scroll sideways at 768px, touch targets are 32 to 36px, and the list filters take the whole screen height on a phone.
+- The UI audit of 2026-12-24 found the gap in every group. Wide tables scroll sideways at 768px. Touch targets are 32 to 36px. On a phone, the list filters fill the first screen.
 - The external `sap-fiori` benchmark skill (v4.2.0) treats a page as three layouts. Desktop follows Fiori Web. Tablet and phone follow the Fiori Android interaction patterns, translated to the browser.
 - The same skill tells a new screen to adopt the Horizon theme (`horizon-theme.css`, `fiori-shadcn.css`, kit components). Ticketing already decided against this: Poppins, the operational blue palette, and shadcn/ui stay (DESIGN.md → Overview, DS-T01, DS-C01 to DS-C07, DS-N01 to DS-N05).
 
@@ -56,7 +56,7 @@ flowchart TB
 ## Consequences
 
 - A new or touched list, object page, and form dialog follows DS-L08. A screen needs a card layout, a filter `Sheet`, and a sticky bar. That is more work per screen than a shrinking table.
-- The shared primitives need work that no branch has done yet: an object-cell card component, a filter `Sheet` pattern, a bottom action bar, 44px sizes on touch, and 16px input text below `lg`. A later approved `feature/` branch builds them. Until then DS-L08 is a rule for new and touched screens, and existing screens are a Known Deviation.
+- No branch has built the shared primitives yet. Missing are an object-cell card, a filter `Sheet` pattern, and a bottom action bar. Also missing are 44px touch sizes and 16px input text below `lg`. A later approved `feature/` branch builds them. Until then DS-L08 is a rule for new and touched screens, and existing screens are a Known Deviation.
 - The browser check of a screen uses three widths: 390, 768, and 1280. It also checks both sides of `lg`: 1023 and 1024.
 - The `sap-fiori` skill stays a benchmark. A conflict between it and DESIGN.md goes to the user. `frontend-design` carries that guard.
 
@@ -89,11 +89,11 @@ sidebar-foreground/45 on sidebar: 3.89:1
 role line in a white popover (accent on card): 2.85:1
 
 == Target ==
---input #6b95b0: card 3.21:1, background 3.01:1
---ring #6296b6: card 3.20:1, background 3.00:1
---destructive-text #b43628 (tint stays --destructive/10): card 5.18:1, background 4.87:1, muted 4.52:1
+--input #6892ae: card 3.33:1, background 3.12:1
+--ring #5e93b4: card 3.33:1, background 3.12:1
+--destructive-text #b23528 (tint stays --destructive/10): card 5.28:1, background 4.96:1, muted 4.60:1
 sidebar-foreground alpha: minimum 0.51, use /55: 5.07:1
---sidebar-accent #7ea9c3: active item 4.50:1; badge text --sidebar on accent 5.87:1
+--sidebar-accent #82acc5: active item 4.63:1; badge text --sidebar on accent 6.09:1
 role line in a popover with text-muted-foreground: 5.60:1
 ```
 
@@ -145,17 +145,17 @@ for (const a of [0.35, 0.4, 0.45])
 console.log(`role line in a white popover (accent on card): ${fmt(ratio(sidebarAccent, card))}`);
 
 console.log("\n== Target ==");
-const newInput = walk(input, -1, (c) => ratio(c, card) >= 3 && ratio(c, background) >= 3);
+const newInput = walk(input, -1, (c) => ratio(c, card) >= 3.1 && ratio(c, background) >= 3.1);
 console.log(`--input ${toHex(newInput)}: ${both(newInput)}`);
-const newRing = walk(ring, -1, (c) => ratio(c, card) >= 3 && ratio(c, background) >= 3);
+const newRing = walk(ring, -1, (c) => ratio(c, card) >= 3.1 && ratio(c, background) >= 3.1);
 console.log(`--ring ${toHex(newRing)}: ${both(newRing)}`);
-const destText = walk(destructive, -1, (c) => [card, background, muted].every((s) => ratio(c, tint(s)) >= 4.5));
+const destText = walk(destructive, -1, (c) => [card, background, muted].every((s) => ratio(c, tint(s)) >= 4.6));
 console.log(`--destructive-text ${toHex(destText)} (tint stays --destructive/10): card ${fmt(ratio(destText, tint(card)))}, background ${fmt(ratio(destText, tint(background)))}, muted ${fmt(ratio(destText, tint(muted)))}`);
 let alpha = 0.01;
 while (ratio(blend(sidebarFg, sidebar, alpha), sidebar) < 4.5) alpha += 0.01;
 const a5 = Math.ceil(alpha * 20 - 1e-9) / 20;
 console.log(`sidebar-foreground alpha: minimum ${alpha.toFixed(2)}, use /${Math.round(a5 * 100)}: ${fmt(ratio(blend(sidebarFg, sidebar, a5), sidebar))}`);
-const newAccent = walk(sidebarAccent, 1, (c) => ratio(c, blend(c, sidebar, 0.15)) >= 4.5);
+const newAccent = walk(sidebarAccent, 1, (c) => ratio(c, blend(c, sidebar, 0.15)) >= 4.6);
 console.log(`--sidebar-accent ${toHex(newAccent)}: active item ${fmt(ratio(newAccent, blend(newAccent, sidebar, 0.15)))}; badge text --sidebar on accent ${fmt(ratio(sidebar, newAccent))}`);
 console.log(`role line in a popover with text-muted-foreground: ${fmt(ratio(mutedFg, card))}`);
 ```

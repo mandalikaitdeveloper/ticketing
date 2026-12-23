@@ -876,11 +876,11 @@ primitives.
 
 | Token or pair | Today (observed) | Target value | Observed ratio at target |
 | --- | --- | --- | --- |
-| `--input` (field boundary) on `--card` and `--background` | `#B8CCD9`: 1.66:1 and 1.55:1 | `#6B95B0` | 3.21:1 on card, 3.01:1 on background (needs ≥ 3:1) |
-| `--ring` (focus ring) on `--card` and `--background` | `#6F9FBC`: 2.85:1 and 2.67:1 | `#6296B6` | 3.20:1 on card, 3.00:1 on background (needs ≥ 3:1) |
-| Destructive text on `bg-destructive/10` | `#C0392B`: 4.69:1 on card, 4.41:1 on background, 4.09:1 on muted | New token `--destructive-text` `#B43628` for text on a tint. `--destructive` stays for solid surfaces and tints | 5.18:1 on card, 4.87:1 on background, 4.52:1 on muted (needs ≥ 4.5:1) |
-| Sidebar active item text on `bg-sidebar-accent/15` | `--sidebar-accent` `#6F9FBC`: 4.06:1 | `--sidebar-accent` `#7EA9C3` | 4.50:1 |
-| Sidebar counter badge (`bg-sidebar-accent`) | White text: 2.85:1 | Text `--sidebar` `#19293B` on `--sidebar-accent` `#7EA9C3` | 5.87:1 |
+| `--input` (field boundary) on `--card` and `--background` | `#B8CCD9`: 1.66:1 and 1.55:1 | `#6892AE` | 3.33:1 on card, 3.12:1 on background (needs ≥ 3:1; target ≥ 3.1:1 for margin) |
+| `--ring` (focus ring) on `--card` and `--background` | `#6F9FBC`: 2.85:1 and 2.67:1 | `#5E93B4` | 3.33:1 on card, 3.12:1 on background (needs ≥ 3:1; target ≥ 3.1:1 for margin) |
+| Destructive text on `bg-destructive/10` | `#C0392B`: 4.69:1 on card, 4.41:1 on background, 4.09:1 on muted | New token `--destructive-text` `#B23528` for text on a tint. `--destructive` stays for solid surfaces and tints | 5.28:1 on card, 4.96:1 on background, 4.60:1 on muted (target ≥ 4.6:1 for margin) |
+| Sidebar active item text on `bg-sidebar-accent/15` | `--sidebar-accent` `#6F9FBC`: 4.06:1 | `--sidebar-accent` `#82ACC5` | 4.63:1 (target ≥ 4.6:1 for margin) |
+| Sidebar counter badge (`bg-sidebar-accent`) | White text: 2.85:1 | Text `--sidebar` `#19293B` on `--sidebar-accent` `#82ACC5` | 6.09:1 |
 | Sidebar group label, version, role line (`text-sidebar-foreground/35`, `/40`, `/45`) | 2.92:1, 3.38:1, 3.89:1 | `text-sidebar-foreground/55` or stronger | 5.07:1 |
 | Role line in a white popover (`text-sidebar-accent`) | 2.85:1 | `text-muted-foreground` | 5.60:1 |
 
