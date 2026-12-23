@@ -328,28 +328,28 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
                         </div>
                         {startEditable ? (
                             <div className="space-y-2 min-[375px]:[&_[role=radiogroup]]:grid-cols-2">
-                                <RadioGroupForm name="start_mode" control={form.control} label="Target Mulai (WIB)" options={startModeOptions}
+                                <RadioGroupForm name="start_mode" control={form.control} label="Target mulai (WIB)" options={startModeOptions}
                                     disabled={busy} onValueChange={() => void propose()} />
                                 <p className="text-xs text-muted-foreground">Pekerjaan dimulai saat staf memilih Mulai Proses.</p>
                                 {values.start_mode === "scheduled" && <div className="grid gap-2 min-[375px]:grid-cols-[minmax(0,1fr)_7rem] sm:grid-cols-2">
-                                    <DatePickerForm control={form.control} name="start_date" label="Tanggal Mulai" required
+                                    <DatePickerForm control={form.control} name="start_date" label="Tanggal mulai" required
                                         disabled={busy} onChange={() => void propose()} error={form.formState.errors.start_date} />
-                                    <TimeFieldForm control={form.control} name="start_time" label="Jam Mulai" required
+                                    <TimeFieldForm control={form.control} name="start_time" label="Jam mulai" required
                                         disabled={busy} onValueChange={() => void propose()} />
                                 </div>}
                             </div>
                         ) : (
                             <fieldset className="space-y-1">
-                                <legend className="text-sm font-semibold">Target Mulai (WIB)</legend>
+                                <legend className="text-xs font-semibold text-muted-foreground">Target mulai (WIB)</legend>
                                 <p className="text-sm">{ticket.planned_start_at ? formatWaitMoment(ticket.planned_start_at) : "Belum ditetapkan"}</p>
                             </fieldset>
                         )}
                         <fieldset className="space-y-2">
-                            <legend className="text-sm font-semibold">Target Selesai (WIB)</legend>
+                            <legend className="text-xs font-semibold text-muted-foreground">Target selesai (WIB)</legend>
                             <div className="grid gap-2 min-[375px]:grid-cols-[minmax(0,1fr)_7rem] sm:grid-cols-2">
-                                <DatePickerForm control={form.control} name="target_date" label="Tanggal Selesai" required={action === "assign"}
+                                <DatePickerForm control={form.control} name="target_date" label="Tanggal selesai" required={action === "assign"}
                                     disabled={busy || targetLocked} onChange={keepManualTarget} error={form.formState.errors.target_date} />
-                                <TimeFieldForm control={form.control} name="target_time" label="Jam Selesai" required={action === "assign"}
+                                <TimeFieldForm control={form.control} name="target_time" label="Jam selesai" required={action === "assign"}
                                     disabled={busy || targetLocked} onValueChange={keepManualTarget} />
                             </div>
                             {targetLocked && <p className="text-xs text-muted-foreground">Target tidak dapat diubah saat tiket menunggu pemohon.</p>}

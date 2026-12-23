@@ -1,3 +1,4 @@
+import { FormLabel } from "./form-label";
 import { useId } from "react";
 import { Controller, type Control, type FieldPath, type FieldValues } from "react-hook-form";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -16,7 +17,7 @@ export function RadioGroupForm<Values extends FieldValues>({ control, name, labe
     return (
         <Controller control={control} name={name} render={({ field, fieldState: { error } }) => (
             <fieldset className="space-y-2">
-                <legend id={`${id}-label`} className="text-sm font-semibold">{label} <span aria-hidden="true" className="text-destructive">*</span></legend>
+                <FormLabel as="legend" id={`${id}-label`}>{label} <span aria-hidden="true" className="text-destructive">*</span></FormLabel>
                 <RadioGroup name={field.name} value={field.value ?? ""} onValueChange={(value) => {
                     field.onChange(value);
                     onValueChange?.(value);

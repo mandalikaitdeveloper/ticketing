@@ -63,7 +63,7 @@ export function CategoryEditDialog({ category, onOpenChange }: Props) {
                     </div>
                 </DialogHeader>
                 <Form methods={form} onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
-                    <InputForm name="name" control={form.control} label="Nama Kategori" error={form.formState.errors.name} />
+                    <InputForm name="name" control={form.control} label="Nama kategori" error={form.formState.errors.name} />
                     <InputForm name="sort_order" control={form.control} label="Urutan" error={form.formState.errors.sort_order} />
                     {form.formState.errors.root?.message && <p role="alert" className="text-[11px] text-destructive">{form.formState.errors.root.message}</p>}
                     <DialogFooter>

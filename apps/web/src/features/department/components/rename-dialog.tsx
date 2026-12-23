@@ -54,7 +54,7 @@ export function DepartmentRenameDialog({ department, onClose, onCloseAutoFocus }
                     <DialogDescription className="break-all">Kode: {department.slug}</DialogDescription>
                 </DialogHeader>
                 <Form methods={form} noValidate onSubmit={form.handleSubmit(save)} className="flex flex-col gap-4">
-                    <InputForm name="display_name" control={form.control} label="Nama Departemen" required
+                    <InputForm name="display_name" control={form.control} label="Nama departemen" required
                         readOnly={busy} aria-invalid={Boolean(fieldError)}
                         error={fieldError?.type === "too_small" ? { message: "Nama Departemen wajib diisi." } : fieldError} />
                     {form.formState.errors.root?.message && (

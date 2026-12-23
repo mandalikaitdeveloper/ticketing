@@ -1,3 +1,4 @@
+import { FormLabel } from "./form-label";
 import * as React from "react";
 import { format, parseISO } from "date-fns";
 import { id } from "date-fns/locale";
@@ -61,10 +62,10 @@ export function DatePickerForm<
             render={({ field }) => (
                 <div className={cn("flex flex-col gap-1.5 w-full", className)}>
                     {label && (
-                        <label className="block uppercase text-[10px] font-extrabold text-muted-foreground">
+                        <FormLabel className="block">
                             {label}
                             {required && <span className="text-destructive ml-1">*</span>}
-                        </label>
+                        </FormLabel>
                     )}
                     <div className="relative">
                         <Popover open={open} onOpenChange={setOpen}>
@@ -73,7 +74,7 @@ export function DatePickerForm<
                                     variant={"outline"}
                                     aria-label={label}
                                     className={cn(
-                                        "w-full justify-start pr-10 text-left font-medium border-input h-9 px-3 text-sm shadow-none",
+                                        "w-full justify-start pr-10 text-left font-medium border-input bg-card hover:bg-muted h-10 px-3 text-sm shadow-none",
                                         !field.value && "text-muted-foreground",
                                         error && "border-destructive",
                                         disabled && "opacity-50 cursor-not-allowed",
@@ -211,6 +212,7 @@ export function DateRangePickerFilter({
                         disabled={disabled}
                         className={cn(
                             "w-full justify-between border-input shadow-none h-9 text-xs font-medium",
+                            !isActive && "bg-card hover:bg-muted",
                         )}
                     >
                         <span className="flex min-w-0 items-center truncate">

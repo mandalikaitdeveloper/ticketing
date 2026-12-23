@@ -30,7 +30,7 @@ const unassignedStatuses = ["new", "rejected", "cancelled"] as const;
 function compactField(label: string, control: ReactNode) {
     return (
         <fieldset className="min-w-0 space-y-2">
-            <legend className="text-sm font-semibold">{label}</legend>
+            <legend className="text-xs font-semibold text-muted-foreground">{label}</legend>
             {control}
         </fieldset>
     );

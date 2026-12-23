@@ -50,7 +50,7 @@ export function ChangeTypeDialog({ ticket, onClose, onCloseAutoFocus, onMissing 
                     <DialogDescription>{ticketNumber(ticket.number)} · {ticket.title}</DialogDescription>
                 </DialogHeader>
                 <Form methods={form} noValidate onSubmit={form.handleSubmit(submit)} className="grid gap-4">
-                    <RadioGroupForm name="type" control={form.control} label="Jenis Permintaan" options={ticketTypeOptions} disabled={busy} />
+                    <RadioGroupForm name="type" control={form.control} label="Jenis permintaan" options={ticketTypeOptions} disabled={busy} />
                     <TicketCategoryField control={form.control} error={form.formState.errors.category_id}
                         categories={categories} current={ticket.category} busy={busy} />
                     {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}

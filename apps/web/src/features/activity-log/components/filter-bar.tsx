@@ -66,7 +66,7 @@ export function ActivityLogFilterBar({
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                     <div className="flex flex-col gap-1">
                         <Label
-                            className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground"
+                            className="text-xs font-semibold text-muted-foreground"
                         >
                             Rentang tanggal
                         </Label>

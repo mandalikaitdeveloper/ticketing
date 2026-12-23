@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // components/ui/form/input.tsx
+import { FormLabel } from "./form-label";
 import { Input } from "../input";
 import { cn } from "@/lib/utils";
 import { Eye, EyeOff } from "lucide-react";
@@ -41,10 +42,10 @@ export function InputForm({
                 return (
                     <div className="w-full space-y-1.5">
                     {label && (
-                        <label htmlFor={name} className="block uppercase text-[10px] font-extrabold text-muted-foreground">
+                        <FormLabel htmlFor={name} className="block">
                             {label}
                             {props.required && <span className="text-destructive ml-1">*</span>}
-                        </label>
+                        </FormLabel>
                     )}
 
                     <div className="relative">
@@ -72,7 +73,7 @@ export function InputForm({
                             }}
                             onWheel={(e) => props.type === "number" && e.currentTarget.blur()}
                             className={cn(
-                                "border-input shadow-none h-9 lg:text-sm",
+                                "border-input shadow-none h-10 lg:text-sm",
                                 suffix && !showVisibilityToggle && "pr-10",
                                 className,
                                 displayError && "border-destructive/25"

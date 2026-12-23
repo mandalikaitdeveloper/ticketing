@@ -58,7 +58,7 @@ export function HolidayPage() {
             <Card className="rounded-md border-border shadow-none">
                 <CardHeader className="p-4 md:p-6">
                     <div className="flex items-center gap-3">
-                        <span className="text-[10px] font-extrabold uppercase text-muted-foreground">Tahun</span>
+                        <span className="text-xs font-semibold text-muted-foreground">Tahun</span>
                         <SelectFilter
                             className="w-32"
                             aria-label="Tahun"

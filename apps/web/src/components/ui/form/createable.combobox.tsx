@@ -1,4 +1,5 @@
 // src/components/ui/form/creatable-combobox.tsx
+import { FormLabel } from "./form-label";
 import React, { useState, useEffect } from "react";
 import { useController, type FieldError } from "react-hook-form";
 import { cn } from "@/lib/utils";
@@ -98,9 +99,9 @@ export function EnhancedCreatableCombobox({
     return (
         <div className={cn("w-full space-y-1.5", className)}>
             {label && (
-                <label className="block uppercase text-[10px] font-extrabold text-muted-foreground">
+                <FormLabel className="block">
                     {label} {required && <span className="text-destructive ml-1">*</span>}
-                </label>
+                </FormLabel>
             )}
             <Popover open={open} onOpenChange={setOpen}>
                 <PopoverTrigger asChild>
@@ -110,7 +111,7 @@ export function EnhancedCreatableCombobox({
                         aria-label={label}
                         aria-expanded={open}
                         disabled={disabled || isLoading} // Menambahkan properti disabled saat isLoading
-                        className="w-full justify-between border-input shadow-none h-9 text-sm font-medium"
+                        className="w-full justify-between border-input bg-card hover:bg-muted shadow-none h-10 text-sm font-medium"
                     >
                         <span className="truncate">
                             {displayValue || (

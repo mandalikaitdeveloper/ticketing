@@ -1,4 +1,5 @@
 
+import { FormLabel } from "./form-label";
 import * as React from "react";
 import { Controller, type Control, type FieldPath, type FieldValues } from "react-hook-form";
 import { cn } from "@/lib/utils";
@@ -107,10 +108,10 @@ function MultiSelectField({
     return (
         <div className={cn("w-full space-y-1.5", className)}>
             {label && (
-                <label htmlFor={id} className="block uppercase text-[10px] font-extrabold text-muted-foreground">
+                <FormLabel htmlFor={id} className="block">
                     {label}
                     {required && <span className="text-destructive ml-1">*</span>}
-                </label>
+                </FormLabel>
             )}
 
             <Popover open={open} onOpenChange={handleOpenChange} modal={true}>
@@ -122,7 +123,7 @@ function MultiSelectField({
                         aria-expanded={open}
                         disabled={isDisabled}
                         className={cn(
-                            "relative w-full justify-between items-center min-h-[36px] h-auto px-3 border-input shadow-none font-medium hover:bg-transparent text-sm",
+                            "relative w-full justify-between items-center min-h-10 h-auto px-3 border-input shadow-none font-medium bg-card hover:bg-muted text-sm",
                             error && "border-destructive",
                         )}
                     >

@@ -51,7 +51,7 @@ export function HolidayRenameDialog({ holiday, onOpenChange }: Props) {
                     </div>
                 </DialogHeader>
                 <Form methods={form} onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
-                    <InputForm name="name" control={form.control} label="Nama Hari Libur" error={form.formState.errors.name} />
+                    <InputForm name="name" control={form.control} label="Nama hari libur" error={form.formState.errors.name} />
                     {form.formState.errors.root?.message && <p role="alert" className="text-[11px] text-destructive">{form.formState.errors.root.message}</p>}
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Batal</Button>
