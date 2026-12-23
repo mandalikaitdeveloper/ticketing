@@ -327,10 +327,12 @@ primitive group per commit keeps every screen consistent between commits.
   `TimeFieldForm`. Remove `h-9` from `InputForm` and `clean-dialog.tsx:179,200`.
   `MultiSelectForm` uses `min-h-10`.
 - A trigger in a filter row stays 36px (`h-9`, `control-filter`).
-- Hover shows `bg-muted` on every trigger. `MultiSelectForm` drops `hover:bg-transparent`.
+- Hover shows `bg-muted` on every outline trigger. `MultiSelectForm` drops
+  `hover:bg-transparent`.
   A disabled trigger keeps the disabled look.
-- `SelectFilter` and the date-range filter add `bg-card` only in the inactive `outline`
-  state. The active `default` state keeps `bg-primary`.
+- `SelectFilter` and the date-range filter add `bg-card` and `hover:bg-muted` only in the
+  inactive `outline` state. The active `default` state keeps `bg-primary` and
+  `hover:bg-primary/90`.
 - Out of scope: the solid primary fill of `SelectFilter` with a value (audit D-10).
 
 ### D6 — Form dialog full screen below `sm` (BR8)
@@ -450,7 +452,7 @@ Deferred low findings of PR #218:
 - Remove the two DS-N02 Known Deviation rows for the shell: "`<button>` mentah" and "`title`
   sebagai tooltip". Both list only `components/layout/` files.
 - Remove the Known Deviation row "DS-O05 no dialog guard".
-- Correct the row "DS-O05 no unsaved-change guard": only the create-ticket page has a guard
+- Correct the row "DS-O05 no unsaved-change guard". Only the create-ticket page has a guard
   (`useBlocker`); other long page forms still drop changes.
 
 Skill updates:
@@ -462,3 +464,100 @@ Skill updates:
 - `frontend-ui/references/design-tokens.md`: update the token values.
 
 Module docs: the label rows of each touched `docs/modules/*/ui.md` change to sentence case.
+
+## Change brief
+
+The shared web layer (tokens, root document, form wrappers, dialog primitive, shell) moves to
+the approved targets of `docs/DESIGN.md` and ADR 0028. Input: `## Discovery` (BR1–BR14,
+AC1–AC23) and `## Design` (D1–D12) of this file. One `fe` track builds it; no backend, no
+`@ticketing/shared`, no permission key, so no contract lock (flow §6.2 step 1: no schema change).
+Non-goals: see `## Discovery` → Problem and impact.
+
+## Per position
+
+Hand-off order: SA → ARC → FE → ARC (records) → QA. `BE` is `n/a`: the change has no backend.
+
+| Position | Holder | Tasks | Done when | Hand-off to |
+|---|---|---|---|---|
+| SA | Mikael Aditya N | T1–T3 | Ready stop passed (2026-12-24); SA hand-off note in `## Discovery` → Ready | ARC (Mikael Aditya N) |
+| ARC | Mikael Aditya N | T4–T5, T15–T16 | Start bundle approved, `self-review ARC` row, approved plan commit as hand-off SHA. Records: DESIGN.md, skills, `ui.md` label rows, deferred lows | FE (Mikael Aditya N); after T16: QA (Mikael Aditya N) |
+| FE | Mikael Aditya N | T6–T14 | `fe` tasks in the ledger, affected tests and web type check green, security evidence file, track merged into `feature/fe-fiori-foundation` | ARC (Mikael Aditya N) for records |
+| QA | Mikael Aditya N | T17–T20 | CODE branch review `APPROVED`, QA report PASS, no open high or medium finding, sign-off | User (end stop) |
+
+The full gate (`frontend-verify`) runs once on the final commit in `branch-finish` §2, in the QA
+holder's session (flow §1 principle 8). It is not a task.
+
+## Tasks
+
+| # | Track | Owner | Layer | Files | REQUIRED SKILL | Rules | Verification | Depends |
+|---|---|---|---|---|---|---|---|---|
+| T1 | docs | SA | discovery | this plan → `## Discovery` | `feature-discovery` | – | Ready stop recorded 2026-12-24 (commit dc98fc27) | – |
+| T2 | docs | SA | self-review | – | `feature-discovery` | – | Ledger row `self-review SA`, copied from the SA hand-off note: every BR has an AC, rejecting rules have a negative AC | T1 |
+| T3 | docs | SA | hand-off | – | none (hand-off) | – | Hand-off note in `## Discovery` → Ready; next ARC (Mikael Aditya N). SA stops | T2 |
+| T4 | docs | ARC | self-review | – | `feature-plan` | – | Ledger row `self-review ARC` before the start bundle: `feature-plan` checklist; every BR and AC maps to a task Verification | T3 |
+| T5 | docs | ARC | hand-off | – | none (hand-off) | – | Approved plan commit = hand-off SHA = fork SHA; next FE (Mikael Aditya N). ARC stops until T14 | T4 |
+| T6 | fe | FE | ui | `apps/web/src/styles.css`, `apps/web/src/app/__root.tsx`, `apps/web/src/features/ticket/components/status-pill.tsx`, `apps/web/src/features/ticket/components/target-mark-pill.tsx`, other files with text on `bg-destructive/10`, `apps/web/src/features/activity-log/components/clean-dialog.tsx` (tint text only), `apps/web/src/components/layout/{sidebar-nav,sidebar,topbar}.tsx` (colors only), `apps/web/src/test/arch/palette.arch.test.ts`, `apps/web/src/test/layout/` | `frontend-ui` | DS-A01, DS-C08, BR3–BR5 (D1, D3) | `palette.arch.test.ts` locks the new `--sidebar-accent`, `--input`, `--ring`, `--destructive-text` values (fails first): `bun run --cwd apps/web check:arch`; `bun run --cwd apps/web typecheck`; `bun run --cwd apps/web test:ui src/test/layout`; visual: shell and pills (AC3–AC5, AC19) | T5 |
+| T7 | fe | FE | ui | `apps/web/src/components/layout/{topbar,sidebar,sidebar-nav,menu-search}.tsx`, `apps/web/src/features/ticket/notification/components/notification-bell.tsx`, `apps/web/src/router.tsx`, `apps/web/src/test/layout/` | `frontend-ui` | DS-N02, DS-B05, DS-A03, DS-L08, BR13–BR14 (D10, D11) | New cases in `src/test/layout/sidebar-nav.test.tsx`: the collapsed-rail account chip is named "Akun", a collapsed item without a counter is named by its title (AC22, fail first); `bun run --cwd apps/web test:ui src/test/layout`; `bun run --cwd apps/web typecheck`; visual: topbar at 390 px, Cari menu, 404 (AC21, AC23) | T6 |
+| T8 | fe | FE | ui | `apps/web/src/components/ui/{button,input,textarea,select,input-group,command}.tsx`, `apps/web/src/components/ui/form/*.tsx` (border, focus, text size only), `apps/web/src/components/filter-select.tsx`, filter inputs of `features/ticket/components/queue/queue-filters.tsx`, `features/ticket/work/components/worklist/worklist-filters.tsx`, `features/it-calendar/components/calendar-filters.tsx`, `features/activity-log/components/{filter-bar,clean-dialog}.tsx` (text size only), `apps/web/src/test/components/` | `frontend-ui` | DS-A01, DS-A02, DS-L08, BR1, BR2, BR12 (D1 border, D2, D9) | `bun run --cwd apps/web typecheck`; `bun run --cwd apps/web test:ui src/test/components`; `bun .agents/skills/frontend-verify/scripts/verify-greps.ts --include-ui`; visual: focus ring by keyboard, field boundary, 16px input at 390 px (AC1, AC2, AC20) | T7 |
+| T9 | fe | FE | form | shared label part in `apps/web/src/components/ui/form/`, every `*Form` wrapper in `apps/web/src/components/ui/form/`, `apps/web/src/components/ui/file-dropzone.tsx`, `apps/web/src/components/filter-select.tsx` (surface only), `apps/web/src/features/ticket/components/ticket-create-page.tsx`, the direct labels of D4 (`clean-dialog.tsx`, `filter-bar.tsx`, `holiday/components/index.tsx`, `queue-filters.tsx`, `assignment-dialog.tsx`), the caller files with title-case labels (grep `label="[A-Z][a-z]+ [A-Z]` under `apps/web/src/features/`), their tests under `apps/web/src/test/` | `frontend-forms`, `frontend-ui` | DS-T04, DS-O03, BR6, BR7 (D4, D5) | `src/test/components/form/form-wrapper.test.tsx` asserts no `uppercase` or `tracking-` on a wrapper label (AC7, fails first); `src/test/category/category-page.test.tsx` finds "Nama kategori" (AC17, fails first); `bun run --cwd apps/web test:ui`; `bun run --cwd apps/web typecheck`; visual: create page vs edit dialog, assign dialog fields at one 40px height (AC6, AC8) | T8 |
+| T10 | fe | FE | ui | `apps/web/src/components/ui/dialog.tsx`, the 13 form dialogs of D6, `features/it-calendar/components/{calendar-day-dialog,calendar-summary-dialog}.tsx`, `features/ticket/components/queue/queue-filters.tsx`, `apps/web/src/test/components/ui/` | `frontend-ui` | DS-L08, DS-L07, BR8 (D6) | New `src/test/components/ui/dialog-full-screen.test.tsx`: `fullScreenBelowSm` adds the full-screen layout classes, no prop adds none, `ConfirmDialog` has none (AC9, AC10, fail first); `bun run --cwd apps/web test:ui`; `bun run --cwd apps/web typecheck`; visual: reject dialog and cancel dialog at 390 px | T9 |
+| T11 | fe | FE | form | the guard hook in `apps/web/src/components/ui/dialog/`, `features/ticket/components/assignment/reject-dialog.tsx`, `features/ticket/work/components/{work-text-dialog,close-no-response-dialog}.tsx`, `features/ticket/components/ticket-edit-dialog.tsx`, their tests under `apps/web/src/test/ticket/` | `frontend-forms`, `frontend-testing` | DS-O05, DS-W04, BR9 (D7) | `src/test/ticket/reject-dialog.test.tsx` adds outside click kept, Escape asks "Buang isian?", "Batal" keeps text, "Buang" closes, clean Escape closes (AC11–AC13, fail first); `src/test/ticket/work/confirm-dialogs.test.tsx` (close without response) and `src/test/ticket/ticket-edit-cancel-dialogs.test.tsx` add one dirty-Escape case each; `src/test/ticket/work/text-dialogs.test.tsx` adds a dirty-Escape case and an attachment-only case; `bun run --cwd apps/web test:ui src/test/ticket`; `bun run --cwd apps/web typecheck` | T10 |
+| T12 | fe | FE | ui | `features/ticket/components/ticket-create-page.tsx`, `features/category/components/category-add-dialog.tsx`, `features/holiday/components/holiday-add-dialog.tsx`, `features/ticket/components/assignment/assignment-dialog.tsx`, `features/ticket/work/work-actions.ts`, `apps/web/src/test/ticket/work/work-actions.test.ts` | `frontend-ui`, `frontend-testing` | DS-B01, DS-B03, BR10 (D8) | `src/test/ticket/work/work-actions.test.ts`: own resolved ticket with reopen and close keys has exactly one primary (AC15, fails first): `bun run --cwd apps/web test:logic src/test/ticket/work`; `bun run --cwd apps/web test:ui src/test/ticket`; `bun run --cwd apps/web typecheck`; visual (AC14, AC18) | T11 |
+| T13 | fe | FE | self-review | `docs/reviews/2026-12-24-fe-fiori-foundation-fe-security.md` | `frontend-security-review` | – | Affected tests and `bun run --cwd apps/web typecheck` green; `bun scripts/check-parity.ts --strict` (no new feature folder); security evidence file; ledger row `self-review FE`. No full gate here | T12 |
+| T14 | fe | FE | hand-off | – | none (hand-off) | – | CODE track review (`agy:gemini-4-neon-high`) `APPROVED`; track branch merged into `feature/fe-fiori-foundation` with `git merge --no-ff` (O7); next ARC (Mikael Aditya N). FE stops | T13 |
+| T15 | docs | ARC | docs | `docs/DESIGN.md`, `docs/design.rules.json`, `docs/architecture/0028-responsive-fiori-merge.md`, `docs/modules/*/ui.md` (label rows only), `.agents/skills/frontend-forms/references/server-errors-and-dialogs.md`, `.agents/skills/frontend-design/references/visual-alignment.md`, `.agents/skills/frontend-ui/references/design-tokens.md`, `.agents/skills/orchestrator/references/review-loop.md`, `.agents/skills/branch-finish/SKILL.md` | `module-documentation` | BR11 (D12) | `bun run check:workflow`; `bun .agents/skills/lessons-learned/scripts/lessons.ts check`; `node -e "JSON.parse(require('fs').readFileSync('docs/design.rules.json','utf8'))"`; `rg -n -i "6f9fbc\|b8ccd9" docs/DESIGN.md .agents/skills/frontend-ui` shows only the dark-theme and history rows; committed before the CODE branch review (AC16) | T14 |
+| T16 | docs | ARC | hand-off | – | none (hand-off) | – | Records commit; next QA (Mikael Aditya N). ARC stops | T15 |
+| T17 | qa | QA | black box | `docs/qa/2026-12-24-fe-fiori-foundation.md` → Black box; evidence in `.design-board/fe-fiori-foundation-qa/` | `frontend-testing` | – | One BB case per AC1–AC23. The `sap-fiori` inspector with minted sessions on `ticketing_uiaudit` at 390, 768, 1280 px (answer Q4); every row PASS | T16 |
+| T18 | qa | QA | white box | `docs/qa/2026-12-24-fe-fiori-foundation.md` → White box, Security review | `frontend-security-review`, `frontend-code-review` | – | One WB row per BR1–BR14 with `path:line` and its test; security evidence file PASS; CODE branch review `APPROVED` | T16 |
+| T19 | qa | QA | self-review | – | none (QA checklist: docs/qa/README.md) | – | Ledger row `self-review QA`; QA final review round `APPROVED` (`.agents/prompt-review.md` → Team mode) | T17, T18 |
+| T20 | qa | QA | hand-off | `docs/qa/2026-12-24-fe-fiori-foundation.md` → Sign-off | none (hand-off) | – | QA sign-off, then `branch-finish`, end stop to the user. QA stops | T19 |
+
+Notes:
+- N1: T6–T12 run in order in one worktree. They share files (layout, form wrappers, dialogs),
+  so they never run in parallel.
+- N2: A label string keeps a proper name or an abbreviation in its case ("WIB", "PIC", "IT").
+- N3: The Codex worker needs `--dangerously-bypass-approvals-and-sandbox` to commit in a linked
+  worktree (L092, `orchestrator/references/transports.md`). It runs only after the user approves
+  the flag in the start bundle.
+
+## Ownership
+
+| Track | Owner | Worktree / branch | May write | Must not write |
+|---|---|---|---|---|
+| fe | FE holder, executor `PENDING` | `../ticketing-fe-fiori-foundation-fe` / `feature/fe-fiori-foundation-fe` | `apps/web/src/` (styles, `app/`, `components/`, `features/`, `router.tsx`, `test/`), the security evidence file `docs/reviews/2026-12-24-fe-fiori-foundation-fe-security.md` | `apps/api/`, `packages/`, `docs/` except that file, `.agents/` |
+| docs | ARC (this session) | `feature/fe-fiori-foundation`, after the track merges | the files of T15, this plan's ledger | `apps/*/src/`, `packages/` |
+| qa | QA (a new session of the holder) | `feature/fe-fiori-foundation`, after the records commit | `docs/qa/2026-12-24-fe-fiori-foundation.md`, its review records, this plan's ledger | `apps/`, `packages/`, `docs/modules/` |
+
+## Execution Context
+
+- Execution mode: `PENDING`
+- Transport: `cli` (this session is not an Orca terminal)
+- Orchestrator: claude:opus-5-5 (this session)
+- Doc author: claude:opus-5-5 (this session), for SA and ARC = Mikael Aditya N
+- Doc reviewer: agy:gemini-4-neon-high (effort high in the model id, L231), `--mode plan --sandbox`
+- Main executor (the only track, `fe`): Codex CLI on the Pro/Max account (user, 2026-12-24); model and effort `PENDING` (start bundle)
+- Parallel executors: `be = none` (no backend track); `fe` = the Main executor
+- Worker permission flag: `PENDING`. The Codex worker needs `--dangerously-bypass-approvals-and-sandbox` to commit in a linked worktree (L092, N3); it runs only with the user's approval recorded here
+- Code reviewer: agy:gemini-4-neon-high, `--mode plan --sandbox`
+- Review cap: 3
+- Finish: push + draft PR + CI check
+- GitHub tracking: no
+- Team mode: team
+- Positions: SA=Mikael Aditya N; ARC=Mikael Aditya N; BE=n/a; FE=Mikael Aditya N; QA=Mikael Aditya N
+- QA report: `docs/qa/2026-12-24-fe-fiori-foundation.md`
+- Contract SHA: n/a (no schema, contract, or permission change)
+- Fork SHA (track worktree starts here): `PENDING`
+- Base commit: `PENDING`
+- Environment per track: `fe` runs Vitest and `tsc` only: no database, no `REDIS_DB`, no server. QA browser check: scratch database `ticketing_uiaudit` and Redis port 6390 DB 13, as in `.design-board/ui-audit-2026-12-24/env.sh`
+
+## Ledger
+
+| Step | Who | Commit / output | Result |
+|---|---|---|---|
+| self-review SA | Mikael Aditya N (claude:opus-5-5) | dc98fc27, `## Discovery` → Ready | Coverage §2 and §4 checked; every BR has an AC; rejecting rules have a negative AC (AC10, AC13) |
+| DESIGN r1 | agy:gemini-4-neon-high | 1d1007ae → [r1](../reviews/2026-12-24-fe-fiori-foundation-design-r1.md) | REVISE: 3 high, 6 medium, 4 low; all accepted. Run cut at the 10-minute timeout after all findings (L232) |
+| DESIGN r1 fix | claude:opus-5-5 (ARC) | 049c96a1, b7148d00 | Q5 asked (sidebar accent); D1–D12 revised; L232; L010 and L055 owner lines improved |
+| DESIGN r2 | agy:gemini-4-neon-high | 049c96a1 → [r2](../reviews/2026-12-24-fe-fiori-foundation-design-r2.md) | REVISE: 1 high (dropped `border-input` bullet), 2 medium, 1 low; all accepted |
+| DESIGN r2 fix | claude:opus-5-5 (ARC) | 5aa799ae, af113ee7 | D1, D5, D6, D12 fixed; L233 |
+| DESIGN r3 | agy:gemini-4-neon-high | 5aa799ae → [r3](../reviews/2026-12-24-fe-fiori-foundation-design-r3.md) | APPROVED; 2 low accepted, fixed in the tasks commit |
+| self-review ARC | Mikael Aditya N (claude:opus-5-5) | this commit | `feature-plan` checklist passed: owner, skill, rules, and Verification on every task; AC1–AC23 and BR1–BR14 each map to a task; cited test files exist; token value grep done (L055); no contract track, so no fork before a contract SHA |
