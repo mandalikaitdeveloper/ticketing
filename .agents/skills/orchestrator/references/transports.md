@@ -189,6 +189,8 @@ ownership rules are the same. The ledger records `claude:subagent` as the agent.
 
 Run reviewers from the worktree that holds the reviewed commit.
 
+Run an AGY reviewer in the background with a timeout of 1800000 ms or more. A high-effort DESIGN round took more than 10 minutes (L232).
+
 Several slices in parallel: put the reviewer command in a runner script that takes the slice id
 as `$1`, then call `printf 'w1\nw2\n' | xargs -P <n> -n 1 /tmp/<topic>/run-review.sh`. Do not
 inline the command with `xargs -I`: macOS `xargs` rejects a long replacement command (L088).

@@ -251,3 +251,4 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L229 | 2026-12-24 | tooling | After an install under policy-rc.d, enable each new service and timer, such as certbot.timer, and check it. | policy-rc.d, apt, certbot, certbot.timer, nginx, systemd | active |
 | L230 | 2026-12-23 | tooling | Cite another skill's file with its full .agents/skills path; run check:workflow before you push a skill edit. | check:workflow, workflow-check, missing-reference, skill, references | active |
 | L231 | 2026-12-23 | tooling | With AGY 1.6.3, pick the effort through the model id suffix and omit the --effort flag. | agy, effort, model, gemini, invalid-model-selection | active |
+| L232 | 2026-12-23 | tooling | Launch an AGY reviewer in the background with a timeout of 1800000 ms or more. | agy, timeout, background, review, gemini, killed | active |
