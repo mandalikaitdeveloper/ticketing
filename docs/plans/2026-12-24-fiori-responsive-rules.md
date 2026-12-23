@@ -50,6 +50,7 @@ its hand-off.
 |---|---|---|---|---|---|---|
 | T1 | T1 | claude:sonnet (subagent) | e31ea8d3 → 6da4385e | `bun -e 'JSON.parse(await Bun.file("docs/design.rules.json").text())'`; `rg -n -e DS-L08 -e 0028 docs/DESIGN.md docs/architecture/README.md`; `bun /tmp/fiori-rules/contrast.ts` | 0; 0; 0 | JSON valid, 72 rule ids unique; DS-L08 and 0028 rows found; ratios observed: input 3.21/3.01, ring 3.20/3.00, destructive text 5.18/4.87/4.52, sidebar alpha 5.07, accent 4.50; no lesson |
 | T2 | T2 | claude:sonnet (subagent) | 6da4385e → b819906b | `rg -n "Horizon" .agents/skills/frontend-design/SKILL.md`; `rg -n "dialog form has no guard" docs .agents`; `bun .agents/skills/lessons-learned/scripts/lessons.ts check` | 0; 0 (one hit: this plan's own T2 row); 0 | Guard printed at SKILL.md:32; the only no-guard hit is the plan's Verification text; lessons check ok (6 old index warnings, none new); no lesson |
+| self-review QA | T3 | claude:opus-5.5 | b819906b → 505fe0e0 | sentence-length awk on the added lines; twin grep `full screen` in docs + skills; `bun /tmp/fiori-rules/contrast.ts`; AGY 1.6.3 write probe in /tmp/agy-probe | 0; 0; 0; 0 | 2 ADR sentences over 25 words split; DS-L07/DS-L08 twins agree; targets at exactly 3.00 and 4.50 got a margin (now input 3.33/3.12, ring 3.33/3.12, destructive text 5.28/4.96/4.60, accent 4.63); AGY 1.6.3 `--mode plan --sandbox` denied write_file and a shell write (observed); model ids carry the effort, `--effort` with a suffixed model fails |
 
 ## Record
 
