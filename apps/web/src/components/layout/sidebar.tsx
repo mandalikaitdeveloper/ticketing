@@ -55,7 +55,7 @@ export function Sidebar({ onNavigate, collapsed = false, onSearch }: SidebarProp
               <span className="truncate text-[13px] font-semibold">{user?.name}</span>
               <span className="truncate text-[11px] text-sidebar-foreground/55">{roleDisplayName(user)}</span>
             </span>
-            <ChevronsUpDown className="size-3.5 text-sidebar-foreground/30" />
+            <ChevronsUpDown aria-hidden="true" className="size-3.5 text-sidebar-foreground/30" />
           </>
         )}
       </Button>
@@ -121,7 +121,7 @@ export function Sidebar({ onNavigate, collapsed = false, onSearch }: SidebarProp
                   {user?.email}
                 </p>
                 <div className="mt-1 flex items-center gap-1">
-                  <Shield className="size-3 text-muted-foreground" />
+                  <Shield aria-hidden="true" className="size-3 text-muted-foreground" />
                   <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                     {roleDisplayName(user)}
                   </span>

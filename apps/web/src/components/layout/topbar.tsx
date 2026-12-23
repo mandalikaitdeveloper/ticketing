@@ -44,7 +44,7 @@ export function Topbar({ onMenuClick, onToggleSidebar, sidebarCollapsed = false 
                     className="size-11 shrink-0 text-muted-foreground hover:text-foreground lg:hidden"
                     aria-label="Buka menu navigasi"
                 >
-                    <Menu className="size-4.5" />
+                    <Menu aria-hidden="true" className="size-4.5" />
                 </Button>
                 </TooltipTrigger>
                 <TooltipContent>Buka menu navigasi</TooltipContent>
@@ -59,9 +59,9 @@ export function Topbar({ onMenuClick, onToggleSidebar, sidebarCollapsed = false 
                         aria-label={sidebarCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
                     >
                         {sidebarCollapsed ? (
-                            <PanelLeftOpen className="size-4.5" />
+                            <PanelLeftOpen aria-hidden="true" className="size-4.5" />
                         ) : (
-                            <PanelLeftClose className="size-4.5" />
+                            <PanelLeftClose aria-hidden="true" className="size-4.5" />
                         )}
                     </Button>
                     </TooltipTrigger>
@@ -104,7 +104,7 @@ export function Topbar({ onMenuClick, onToggleSidebar, sidebarCollapsed = false 
                                     {user?.email}
                                 </p>
                                 <div className="mt-1 flex items-center gap-1">
-                                    <Shield className="size-3 text-muted-foreground" />
+                                    <Shield aria-hidden="true" className="size-3 text-muted-foreground" />
                                     <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                                         {roleDisplayName(user)}
                                     </span>

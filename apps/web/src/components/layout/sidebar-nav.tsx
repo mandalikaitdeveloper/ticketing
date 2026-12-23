@@ -82,7 +82,7 @@ function LeafItem({
             aria-label={badge !== null && count !== null && item.title ? counterAccessibleName(item.title, count) : collapsed ? item.title : undefined}
             onClick={onNavigate}
             className={cn(
-                "group relative flex items-center gap-3 rounded-md px-3 py-3 lg:py-2 text-[13px] transition-all duration-200 focus-visible:ring-2 focus-visible:ring-ring",
+                "group relative flex min-h-11 items-center gap-3 rounded-md px-3 py-3 lg:min-h-0 lg:py-2 text-[13px] transition-all duration-200 outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 depth > 0 && "text-[12px]",
                 collapsed && "justify-center px-0",
                 active ? activeItemClass : idleItemClass,
@@ -144,7 +144,7 @@ function BranchItem({
                         aria-label={item.title}
                         className={cn(
                             "group relative flex w-full items-center justify-center rounded-md py-2 text-[13px] transition-all duration-200",
-                            active ? activeItemClass : idleItemClass,
+                            active ? cn(activeItemClass, "hover:bg-sidebar-accent/10 hover:text-sidebar-accent") : idleItemClass,
                         )}
                     >
                         {Icon && <Icon aria-hidden="true" className={cn("size-4 shrink-0", active && "text-sidebar-accent")} />}
@@ -181,14 +181,15 @@ function BranchItem({
             <CollapsibleTrigger asChild>
             <Button variant="ghost"
                 className={cn(
-                    "group flex h-auto w-full items-center gap-3 rounded-md px-3 py-3 lg:py-2 text-[13px] transition-all duration-200",
+                    "group flex h-auto min-h-11 w-full items-center gap-3 rounded-md px-3 py-3 lg:min-h-0 lg:py-2 text-[13px] transition-all duration-200",
                     depth > 0 && "text-[12px]",
-                    active ? "text-sidebar-accent" : idleItemClass,
+                    active ? "text-sidebar-accent hover:bg-card/[0.04] hover:text-sidebar-accent" : idleItemClass,
                 )}
             >
-                {Icon && <Icon className={cn("size-4 shrink-0", active && "text-sidebar-accent")} />}
+                {Icon && <Icon aria-hidden="true" className={cn("size-4 shrink-0", active && "text-sidebar-accent")} />}
                 <span className="flex-1 truncate text-left">{item.title}</span>
                 <ChevronDown
+                    aria-hidden="true"
                     className={cn(
                         "size-3.5 shrink-0 transition-transform duration-200",
                         open ? "rotate-180 text-sidebar-accent" : "text-sidebar-foreground/40",
