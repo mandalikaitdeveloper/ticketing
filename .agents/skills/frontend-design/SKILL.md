@@ -28,6 +28,9 @@ Fiori gives the patterns. Ticketing keeps its identity. Never change these to ma
 - No SAPUI5, UI5 Web Components, SAP icons, or SAP theme files.
 - Light theme only. Full-width, mobile-first pages (DS-L01, DS-L02).
 - UI text is Indonesian (FU08).
+- The external `sap-fiori` skill is a benchmark only. `docs/DESIGN.md` wins. Never copy its
+  Horizon theme, `horizon-theme.css`, `fiori-shadcn.css`, or kit components. A conflict between
+  the two goes to the user (ADR 0028).
 
 A reference row marked **Ticketing** is a project decision that replaces the Fiori rule. Follow it.
 
@@ -40,7 +43,8 @@ Do these in order. State each decision in one line in the module `ui.md` or the 
 3. **Create or edit: dialog or page?** Use the dialog test in `references/object-and-form.md`
    (DS-F04).
 4. **Lay out the regions** in the order of the floorplan. For a list, ask the loading mode
-   (`AGENTS.md` → Open decisions).
+   (`AGENTS.md` → Open decisions). Then plan the layout below `lg` (`references/responsive.md`,
+   DS-L08).
 5. **Place the actions** and choose at most one primary action (DS-B01–B05).
    For list filters, toolbars, and row actions, read `references/list-and-table.md`.
    For page actions and emphasis, read `references/actions-and-messages.md`.
@@ -97,13 +101,22 @@ Short form of the binding rules. The reference files hold the detail.
 - Hide what the user can never use. Disable only when the way to enable is obvious.
 - Use a dialog with an explicit value and affected count for mass edit (`references/object-and-form.md`).
 - Validate the whole form on save. Do not disable save because the form is invalid.
-- Warn before a long page form loses unsaved changes. A dialog form has no guard.
+- Warn before a long page form loses unsaved changes. A dialog with a dirty free-text field
+  ignores an outside click and asks "Buang isian?" on Escape, X, or "Batal" (DS-O05).
+- A form label is sentence case, 12 px or more, no uppercase (DS-T04).
 
 **Actions (DS-B)**
 - At most one primary action per page, and one per dialog.
 - Finishing actions go in the footer. Other page actions go in the header, at the right.
 - A semantic button variant carries its meaning only. "Hapus" is `destructive` and always confirms.
+- Only "Simpan" uses `success`. Create and send actions use `default` (DS-B01).
 - Icon-only buttons are for actions every user knows, with `aria-label` and `Tooltip`.
+
+**Below `lg` (DS-L08)**
+- A phone shows object-cell cards, not a wide table. Filters go in a `Sheet` with "Terapkan".
+- A phone opens list and detail in sequence. The primary action sits in a sticky bottom bar.
+- A form dialog is full screen below `sm`. Targets are 44 px or more; input text is 16 px.
+- Details and the verify steps: `references/responsive.md`.
 
 **Messages (DS-M)**
 - Success: toast. Field problem: at the field. Page status: `Alert`. Decision: dialog.
@@ -123,9 +136,10 @@ Short form of the binding rules. The reference files hold the detail.
 `references/visual-alignment.md` separates three groups:
 
 - **Kept:** font, palette, components, radius, theme.
-- **Binding now:** the semantic state map (DS-C08), elevation by container (DS-E04), and the
-  breakpoint map (DS-L07).
-- **Target, not binding:** compact density, the 12 px minimum text size, and a `neutral` token.
+- **Binding now:** the semantic state map (DS-C08), elevation by container (DS-E04), the
+  breakpoint map (DS-L07), the layout below `lg` (DS-L08), and the form label (DS-T04).
+- **Target, not binding:** compact density, the 12 px minimum for other text, a `neutral` token,
+  and the contrast token values of `docs/DESIGN.md` → Accessibility targets.
   A `feature/` branch makes these binding together with the code change. Until then, follow the
   current `docs/DESIGN.md` values. Do not apply a target in a feature file.
 
@@ -154,6 +168,9 @@ Short form of the binding rules. The reference files hold the detail.
 - [ ] Required marks from the wrapper; controls chosen by option count (DS-O01, DS-O02).
 - [ ] UI text uses the standard action labels and message patterns (DS-W01–W05).
 - [ ] Every part maps to a Ticketing block; no UI5 control and no new UI kit (DS-N04).
+- [ ] Below `lg`: cards, filter `Sheet`, sequential detail, bottom action bar, full-screen form
+      dialog, 44 px targets, 16 px input text (DS-L08). Checked at 390, 768, 1280, and both sides
+      of `lg`.
 - [ ] No visual target applied in a feature file.
 - [ ] The decisions are recorded in `ui.md` or the plan; a Fast-tier change states them in its
       change report.
@@ -166,6 +183,7 @@ Short form of the binding rules. The reference files hold the detail.
 | `references/list-and-table.md` | Designing or changing filters, tabs, table toolbars, row actions, selection, export, columns, or empty states |
 | `references/object-and-form.md` | Deciding dialog or page; form structure; control choice; validation; save, cancel, delete |
 | `references/actions-and-messages.md` | Placing actions; button emphasis; choosing a message channel; busy states; confirmations |
+| `references/responsive.md` | Planning or auditing a screen below `lg`; cards, filter `Sheet`, bottom bar, full-screen dialog; the audit method and the verify widths |
 | `references/ux-writing.md` | Writing any Indonesian UI text: labels, buttons, titles, messages, empty states |
 | `references/visual-alignment.md` | Mapping a Fiori visual concept to Ticketing tokens; checking what is binding and what is a target |
 | `references/component-map.md` | A design names a Fiori concept and you need the Ticketing building block |

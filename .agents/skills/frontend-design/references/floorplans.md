@@ -37,7 +37,7 @@ Table: column headings, rows, paging
 - Let the header scroll with the list when the screen design calls for it (DS-F06).
 - A list report has at most one primary action: the create action, when the user may create
   (`<Can>`). Place it beside the title, not in the filter row.
-- Apply a filter change at once. Keep search, filters, tab, and sort in the URL. The `paged`
+- Apply a filter change at once (the filter `Sheet` below `lg` applies with "Terapkan", DS-L08). Keep search, filters, tab, and sort in the URL. The `paged`
   mode also keeps `page` and `take` there (FD04, FU06).
 - Use tabs for predefined views such as lifecycle status. Show a count per tab when the API gives it.
 - Remove a filter from the filter row when a tab already applies it.

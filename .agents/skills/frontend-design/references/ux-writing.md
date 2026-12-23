@@ -22,7 +22,8 @@ Fiori rule does not transfer. Binding rules: `docs/DESIGN.md` → DS-W01–W05.
 |---|---|---|
 | Page title, dialog title, section title, card title, tab | Title case: "Pesanan Pembelian" | No period, no colon |
 | Button, menu item (navigation and action) | Title case: "Simpan Perubahan" | No period, hyphen, colon, or parentheses |
-| Field label, column header | Title case in the source; the component applies the visual style | No colon, no asterisk typed by hand |
+| Column header | Title case in the source; the component applies the visual style | No colon |
+| Field label | Sentence case: "Judul tiket" (DS-T04). The component adds no uppercase | No colon, no asterisk typed by hand |
 | Message, description, helper text, placeholder, empty state | Sentence case | Period on a full sentence only |
 | Confirmation question | Sentence case: "Hapus Rencana Replenishment RP-0012?" | Question mark |
 

@@ -67,7 +67,7 @@ both resolve to Poppins (DS-T01, gated). `font-mono` means tabular Poppins, not 
 | Dialog heading | `text-base font-bold text-foreground` |
 | Main table cell | `text-sm font-bold text-foreground` |
 | Secondary text | `text-sm text-muted-foreground` |
-| Form label | `text-[10px] font-extrabold uppercase text-muted-foreground` |
+| Form label | `text-xs font-semibold text-muted-foreground`, sentence case, no uppercase (DS-T04) |
 | KPI label | `text-[10px] font-black uppercase tracking-widest` |
 | Status pill | `text-[9px] font-black uppercase tracking-widest` |
 | Table header | `text-[9px] uppercase` |

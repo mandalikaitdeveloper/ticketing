@@ -57,7 +57,7 @@ const form = useForm<DistributionCenterFormValues>({
 
 | Rule | Detail |
 |---|---|
-| Label | Every wrapper renders `label` with `text-[10px] font-extrabold uppercase text-muted-foreground`. Always pass a label or an `aria-label` (FU05) |
+| Label | Target (DS-T04): every wrapper renders `label` in sentence case with `text-xs font-semibold text-muted-foreground`, no uppercase. Today the wrappers still render `text-[10px] font-extrabold uppercase` (Known Deviation). Always pass a label or an `aria-label` (FU05) |
 | Error | The wrapper renders the message as `<p role="alert" className="text-destructive text-xs">` |
 | Required mark | `required` adds a red `*` |
 | Read-only | `readOnly` on `InputForm`, `disabled` on `SelectForm` / `CheckboxForm` (for example a system record) |

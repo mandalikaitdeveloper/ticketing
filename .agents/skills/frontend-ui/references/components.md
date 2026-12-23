@@ -136,8 +136,8 @@ Action classes:
 
 | Action | `Button` |
 |---|---|
-| Primary CTA | `variant="default"` |
-| Save | `variant="success"` |
+| Primary CTA, create, send, assign | `variant="default"` |
+| Save ("Simpan": changes to an existing object or settings) | `variant="success"` (DS-B01) |
 | Edit / info | `variant="outline"` + `border-info/25 text-info hover:bg-info/10` |
 | Delete | `variant="destructive"`, always through `ConfirmDialog` (FF08) |
 

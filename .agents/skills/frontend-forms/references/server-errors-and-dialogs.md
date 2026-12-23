@@ -103,4 +103,8 @@ const blocker = useBlocker({
   `disabled`, `withResolver`, and the resolver `status` / `proceed` / `reset`.
 - The browser shows its own dialog only for a tab close (`enableBeforeUnload`); it cannot be
   styled.
-- Add the guard only to long page forms, not to dialogs. Ask before you add the first one.
+- Use the `useBlocker` guard for long page forms. Ask before you add the first one.
+- A dialog with a dirty free-text field (textarea or long text) has its own guard (DS-O05): set
+  `onInteractOutside` to `preventDefault()`. On Escape, X, or "Batal", open a `ConfirmDialog`
+  "Buang isian?" with the verb "Buang". Skip it when `form.formState.isDirty` is false. No dialog
+  has this guard yet. Ask before you add the first one.

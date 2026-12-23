@@ -60,7 +60,8 @@ not match them exactly.
 - Write mobile-first: base, then `md`, `lg`, `xl` (DS-L02). The sidebar breakpoint stays `lg`.
 - Page padding grows with the size: `p-4 md:p-6` on `main`. Do not add page padding in a feature.
 - Form columns: 1 at base, up to 2 from `md`, up to 3 from `lg`.
-- A form dialog should be full screen below `sm` (640 px).
+- A form dialog is full screen below `sm` (640 px). The layout below `lg` follows DS-L08
+  (`responsive.md`).
 
 ### Motion and icons
 
@@ -88,7 +89,8 @@ Target rules:
 
 - One density per page. Never mix compact and roomy controls in one region.
 - Desktop data screens use compact controls: 32 px rows and toolbar controls.
-- On a touch device, an interactive target is 44 px or more.
+- On a touch device, an interactive target is 44 px or more. Below `lg` this is binding through
+  DS-L08.
 - The font size does not change with density.
 
 ### Minimum text size
@@ -96,7 +98,7 @@ Target rules:
 | | Fiori | Ticketing today |
 |---|---|---|
 | Control text | Medium (14 px in the Quartz scale) | `text-sm` (14 px) |
-| Small text | 12 px, for timestamps and units only | `text-[9px]`, `text-[10px]`, `text-[11px]` in table headers, badges, metadata, form labels |
+| Small text | 12 px, for timestamps and units only | `text-[9px]`, `text-[10px]`, `text-[11px]` in table headers, badges, metadata, form labels. The form label is decided: `text-xs`, sentence case (DS-T04); the wrappers change with the foundation branch |
 
 The Horizon scale gives no pixel values in the source. The 12 px and 14 px values come from the
 Quartz scale of the same guidelines.

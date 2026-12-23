@@ -14,6 +14,9 @@ a UI5 control (DS-N04). Paths are under `apps/web/src/`. `frontend-ui` →
 | Collapsible header content | Key facts block below the title | No collapse behavior is built |
 | Breadcrumbs | Back link in the header | `breadcrumb` is not installed: DS-N04 |
 | Footer toolbar | `DialogFooter`; a sticky footer bar on an object page | No shared page footer yet: compose one in `components/` on second use |
+| Object cell (phone list) | `Card` with one named link | Below `md` (DS-L08). No shared primitive yet: compose on second use |
+| Filter dialog (phone) | `Sheet` with "Terapkan" | Below `lg` (DS-L08). Search stays inline |
+| Bottom action bar (phone) | A sticky bar of `Button` | Below `lg` (DS-L08). No shared primitive yet |
 | Flexible column layout | Navigate to the object page, or `Sheet` for a side look | No multi-column layout |
 | Anchor bar, icon tab bar | `Tabs` | Keep the active tab in the URL |
 | Section, subsection | `Card` with a title | One form or one table per subsection |
@@ -43,7 +46,7 @@ a UI5 control (DS-N04). Paths are under `apps/web/src/`. `frontend-ui` →
 | Fiori concept | Ticketing building block | Note |
 |---|---|---|
 | Form, form group | `Form` (`components/ui/form/main.tsx`) + titled groups | `frontend-forms` |
-| Label | Rendered by the `*Form` wrappers; `Label` for a raw input | |
+| Label | Rendered by the `*Form` wrappers; `Label` for a raw input | Sentence case, 12 px or more, no uppercase (DS-T04) |
 | Input field | `InputForm`, `InputGroup` | |
 | Text area | `TextareaForm` | |
 | Select | `SelectForm`; filter: `SelectFilter` | |

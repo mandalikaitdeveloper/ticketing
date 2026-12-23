@@ -27,7 +27,7 @@ Put each action next to the content it changes.
 
 | Role | `Button` variant |
 |---|---|
-| The primary action of the page or dialog (at most one) | `default`; **Ticketing:** `success` for the save action |
+| The primary action of the page or dialog (at most one) | `default`: create and send actions ("Buat Tiket", "Tambah …", "Kirim Tanggapan", "Tugaskan"). **Ticketing:** `success` only for "Simpan" (changes to an existing object or settings) |
 | Secondary action at page level | `outline` |
 | Secondary action in a table toolbar or a row | `ghost` or `outline` |
 | Negative path: "Batal", "Tutup" | `outline` or `ghost`, never primary |
@@ -37,6 +37,8 @@ Put each action next to the content it changes.
 - Show at most one primary action per page, counted across header and footer. A user without
   the permission sees none (`<Can>`).
 - A dialog has at most one primary action.
+- Below `lg`, the primary action of a page sits in a sticky bottom action bar on a phone
+  (`references/responsive.md`, DS-L08).
 - Use a semantic variant (`success`, `destructive`, `warning`) for its meaning only. Never use
   one for decoration.
 - A table's main action is not primary when the page already has a primary action.

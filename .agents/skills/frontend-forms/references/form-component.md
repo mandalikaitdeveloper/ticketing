@@ -59,7 +59,7 @@ export function DistributionCenterFormDialog({ id, open, onOpenChange }: Props) 
                     {/* *Form fields (form-hook.md) */}
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Batal</Button>
-                        <Button type="submit" variant="success" disabled={pending || detailLoading}>
+                        <Button type="submit" variant={isEdit ? "success" : "default"} disabled={pending || detailLoading}>
                             {detailLoading ? "Memuat..." : pending ? "Menyimpan..." : isEdit ? "Simpan" : "Tambah"}
                         </Button>
                     </DialogFooter>
@@ -72,7 +72,8 @@ export function DistributionCenterFormDialog({ id, open, onOpenChange }: Props) 
 
 - The dialog header follows `docs/DESIGN.md` → Header dialog: icon tile, `DialogTitle`,
   `DialogDescription`. A dialog always has a title (FU05).
-- Submit uses `variant="success"`; cancel uses `variant="outline"` (DESIGN.md → Form).
+- "Simpan" (edit) uses `variant="success"`; "Tambah" or "Buat" (create) uses `variant="default"`.
+  Cancel uses `variant="outline"` (DESIGN.md → Form, DS-B01).
 - The hook shows the success toast (`notificationAtom`) and invalidates the root key. The form
   does not toast success itself.
 - `handleSubmit` runs the resolver first; an invalid form never calls `onSubmit`.
