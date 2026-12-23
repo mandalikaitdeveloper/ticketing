@@ -95,11 +95,15 @@ Warning: without the client address setting, the API sees `127.0.0.1` for every 
 
 Set it up once per server:
 
+Warning: when another proxy holds port 80 or 443, nginx cannot start. Stop and remove that proxy before step 4. HTTPS is down until step 5 ends (about 15 seconds on the production server, 2026-12-24).
+
 1. Install nginx and certbot: `sudo apt install nginx certbot python3-certbot-nginx`.
 2. Write the site file `/etc/nginx/sites-available/ticketing-<env>` from the example below. Replace `<host>` and the ports.
 3. Enable the site: `sudo ln -s /etc/nginx/sites-available/ticketing-<env> /etc/nginx/sites-enabled/`.
 4. Test and load the config: `sudo nginx -t && sudo systemctl reload nginx`.
 5. Get the certificate: `sudo certbot --nginx --redirect -d <host>`. Certbot adds `listen 443 ssl`, the certificate lines, and the redirect from port 80. It also renews the certificate.
+   Then change both `listen ... 443 ssl` lines to `443 ssl http2`, and run step 4 again.
+   Check that `systemctl is-active certbot.timer` prints `active`, and that `sudo certbot renew --dry-run` succeeds.
 6. In `apps/api/.env`, set `HOSTNAME=127.0.0.1` and `TRUSTED_PROXIES=loopback`.
 7. In `apps/web/.env`, set `HOST=127.0.0.1`.
 8. Restart the apps: `pm2 restart ticketing-api-<env> ticketing-worker-<env> ticketing-web-<env> --update-env`.
