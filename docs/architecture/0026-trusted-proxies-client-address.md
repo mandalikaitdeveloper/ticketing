@@ -59,6 +59,14 @@ The subnet keeps the property of item 2: a recreated Caddy container gets an add
 The test server uses `172.18.0.0/16` (network `proxy`); ufw allows ports 4000 and 4001 only from that subnet.
 Check: a request with a forged `X-Forwarded-For` through Caddy opens a rate-limit bucket for the real client address.
 
+## Amendment 2026-12-24 (plan `docs/plans/2026-12-24-nginx-reverse-proxy.md`)
+
+The user decided: every Ticketing server uses nginx on the host as the reverse proxy, not Caddy.
+The Caddy setup above came from a proxy that another app installed on the test server; the repo never chose it.
+Servers set `HOSTNAME=127.0.0.1` and `TRUSTED_PROXIES=loopback`.
+nginx sets `X-Forwarded-For` to `$remote_addr`, so it overwrites the client value, as item 3 requires.
+`docs/deploy.md` → Reverse proxy (nginx) holds the setup. The earlier text of this record stays as history.
+
 ## Revisit when
 
 - A CDN or a second proxy layer sits in front of Caddy: add its range to `TRUSTED_PROXIES` and set Caddy `trusted_proxies`.

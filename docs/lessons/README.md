@@ -245,3 +245,7 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L223 | 2026-12-21 | tooling | For a browser check, pass VITE_API_URL on the vite dev command; never write apps/web/.env in a worktree that runs tests. | VITE_API_URL, .env, vitest, browser, worktree, auth.sso, baseline | active |
 | L224 | 2026-12-21 | security | When you add the shadcn Chart, drop ChartStyle and set the --color-<key> variables through the style prop. | shadcn, chart, recharts, ChartStyle, dangerouslySetInnerHTML, FSEC002, check:security | active |
 | L225 | 2026-12-21 | frontend | In the frontend final verify, run verify-greps.ts with the merge base before the push. | verify-greps, frontend-verify, final-verify, DS-S01, radius, CI | active |
+| L226 | 2026-12-24 | docs | Before you call a proxy body limit enough, grep bodyLimit and MAX_UPLOAD_BYTES in apps/api/src. | proxy, nginx, client_max_body_size, bodyLimit, upload, 413 | active |
+| L227 | 2026-12-24 | docs | Write an observed server setup as observed, with host and date; ask the user before docs make it standard. | caddy, nginx, proxy, deploy, server, infrastructure, adr | active |
+| L228 | 2026-12-24 | shell | Over SSH, never pkill -f text from your own command; kill the pgrep PIDs of the full binary path. | pkill, pgrep, ssh, exit-255, certbot | active |
+| L229 | 2026-12-24 | tooling | After an install under policy-rc.d, enable each new service and timer, such as certbot.timer, and check it. | policy-rc.d, apt, certbot, certbot.timer, nginx, systemd | active |

@@ -25,12 +25,13 @@ Warning: use one folder and one branch per server. The test server tracks `stagi
    - Test server: `git clone --branch staging --single-branch <repository-url> ticketing`
    - Production server: `git clone --branch main --single-branch <repository-url> ticketing`
 4. Create `apps/api/.env` from `apps/api/.env.example`. Fill every variable. Set a different `REDIS_DB` and database per environment.
-5. Create `apps/web/.env` from `apps/web/.env.example`. Set `PORT` for the web server. Set the `VITE_` variables.
+5. Create `apps/web/.env` from `apps/web/.env.example`. Set `PORT` for the web server and `HOST=127.0.0.1`. Set the `VITE_` variables.
    Set `ERP_ORIGIN` to the origin of `ERP_OIDC_ISSUER` in `apps/api/.env`. Without it the CSP blocks the logout.
    `vite build` reads the `VITE_` variables, so change them before you deploy.
 6. Keep the `.env` files out of git. The files are in `.gitignore`.
 7. Run `./deploy.sh` from any folder. Use `./deploy.sh --dry-run` first to read the steps.
 8. Run `pm2 startup` once. Run the command that it prints. PM2 then restarts the apps after a reboot.
+9. Set up nginx as the reverse proxy (section [Reverse proxy (nginx)](#reverse-proxy-nginx)).
 
 Two environments can share one host. Clone twice, into two folders. Give each clone its own ports in the `.env` files.
 `TICKETING_ENV` goes into the PM2 names (`ticketing-api-staging`, `ticketing-api-production`), so the names do not clash.
@@ -66,7 +67,7 @@ The web server sets its own security headers on every page (ADR 0027): `Content-
 curl -sI https://<web host>/auth/signed-out | grep -iE 'content-security-policy|x-frame-options|x-content-type-options|strict-transport-security'
 ```
 
-The reverse proxy (Caddy) must pass these headers through. Do not strip or replace them, and do not cache HTML pages: each page has its own nonce. Open the app after a deploy with the browser console open. A message that starts with `Refused to ...` is a CSP violation. Static files under `/assets` carry no security headers. A `header` rule in Caddy can add `X-Content-Type-Options: nosniff` for them.
+nginx must pass these headers through. Do not add `add_header` lines for them, and do not cache HTML pages: each page has its own nonce. Open the app after a deploy with the browser console open. A message that starts with `Refused to ...` is a CSP violation. Static files under `/assets` carry no security headers. A `location /assets/` block with `add_header X-Content-Type-Options nosniff;` and the `proxy_pass` of the web server can add one for them.
 
 ## Release to production
 
@@ -86,22 +87,71 @@ Warning: a rollback does not undo a database migration. Write each migration so 
 
 To fix the test server, fix `dev`. The `staging` job then adds a new commit. Do not rewrite `staging` or `main`.
 
-## Reverse proxy and the client address
+## Reverse proxy (nginx)
 
-Caddy sits in front of the API. Without a setting, the API sees the address of Caddy for every request. All users then share one rate-limit bucket, and one burst of logins locks everybody out (QA finding #1). Fix it once per server:
+nginx runs on the host. It is the only process on ports 80 and 443, and it forwards to the API and the web server on `127.0.0.1`. Ticketing uses no other proxy.
 
-1. Find the subnet of the Docker network that Caddy uses: `sudo docker network inspect <network> --format '{{range .IPAM.Config}}{{.Subnet}}{{end}}'`.
-   On the test server, the network is `proxy` and the subnet is `172.18.0.0/16`.
-2. Add one line to `apps/api/.env` with that subnet only, for example `TRUSTED_PROXIES=172.18.0.0/16`.
-   Use `loopback` instead when Caddy runs on the host itself.
-3. Restart the API and the worker: `pm2 restart ticketing-api-<env> ticketing-worker-<env> --update-env`.
-4. Leave the Caddyfile as it is. Caddy discards the `X-Forwarded-For` of the client and writes the client address itself. Do not set `trusted_proxies` in Caddy unless a CDN or another proxy sits in front of it.
+Warning: without the client address setting, the API sees `127.0.0.1` for every request. All users then share one rate-limit bucket, and one burst of logins locks everybody out (QA finding #1).
 
-What the line does: the API reads `X-Forwarded-For` only when the connection comes from an address in the list. `loopback` is 127.0.0.0/8 and ::1. `uniquelocal` is 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, and fc00::/7. Do not use `uniquelocal` on a server: it trusts every private host, also other hosts of the cloud network and other Docker networks. The subnet of the Caddy network keeps working when the container is recreated, because the address stays inside the subnet. `linklocal` (169.254.0.0/16, fe80::/10) is also a preset. A CIDR range such as `172.18.0.0/16` works too. The default is empty: the API then trusts no header. A wrong entry or a `/0` range stops the API and the worker at start, and the message names the entry.
+Set it up once per server:
 
-Warning: any address in the list can set the client address. Make the API port reachable from Caddy only. Keep `HOSTNAME=127.0.0.1`, or close the port with a firewall. The test server allows ports 4000 and 4001 only from the Caddy subnet (`sudo ufw status`). A proxy in the list must overwrite the `X-Forwarded-For` of the client. Do not list a proxy that passes the client header on.
+Warning: when another proxy holds port 80 or 443, nginx cannot start. Stop and remove that proxy before step 4. HTTPS is down until step 5 ends (about 15 seconds on the production server, 2026-12-24).
 
-Check the result: send `curl -H 'X-Forwarded-For: 6.6.6.6' https://<host>/api/auth/sso/login`. Then `redis-cli -n <REDIS_DB> --scan --pattern 'ratelimit:req:sso-login:*'` shows your own address, not `6.6.6.6` and not the address of Caddy. (`GET /health` still prints the address of the peer until it uses the same function.)
+1. Install nginx and certbot: `sudo apt install nginx certbot python3-certbot-nginx`.
+2. Write the site file `/etc/nginx/sites-available/ticketing-<env>` from the example below. Replace `<host>` and the ports.
+3. Enable the site: `sudo ln -s /etc/nginx/sites-available/ticketing-<env> /etc/nginx/sites-enabled/`.
+4. Test and load the config: `sudo nginx -t && sudo systemctl reload nginx`.
+5. Get the certificate: `sudo certbot --nginx --redirect -d <host>`. Certbot adds `listen 443 ssl`, the certificate lines, and the redirect from port 80. It also renews the certificate.
+   Then change both `listen ... 443 ssl` lines to `443 ssl http2`, and run step 4 again.
+   Check that `systemctl is-active certbot.timer` prints `active`, and that `sudo certbot renew --dry-run` succeeds.
+6. In `apps/api/.env`, set `HOSTNAME=127.0.0.1` and `TRUSTED_PROXIES=loopback`.
+7. In `apps/web/.env`, set `HOST=127.0.0.1`.
+8. Restart the apps: `pm2 restart ticketing-api-<env> ticketing-worker-<env> ticketing-web-<env> --update-env`.
+9. Open only SSH, 80, and 443 in the firewall: `sudo ufw allow 'Nginx Full'`. Do not open the app ports (4000, 4001).
+
+```nginx
+# certbot (step 5) adds the HTTPS listen lines, the certificate, and the redirect from port 80.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name <host>;
+
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $remote_addr;   # overwrite the client value, never append
+    proxy_set_header X-Forwarded-Proto $scheme;
+
+    # API: /api/* and /health. A ticket post with 3 files of 5 MiB is up to 16 MiB.
+    location /api/ {
+        client_max_body_size 17m;
+        proxy_pass http://127.0.0.1:4000;
+    }
+    location = /health {
+        proxy_pass http://127.0.0.1:4000;
+    }
+
+    # Web server: every other path.
+    location / {
+        proxy_pass http://127.0.0.1:4001;
+    }
+}
+```
+
+Rules for the config:
+
+- `X-Forwarded-For` must be `$remote_addr`. Do not use `$proxy_add_x_forwarded_for`: it passes a value that the client wrote, and the API then trusts a forged address (ADR 0026).
+- `client_max_body_size` must stay above 16 MiB on `/api/`. The default of nginx is 1 MiB, and a larger attachment upload then fails with an HTML 413 from nginx. The extra 1 MiB lets the API send its own JSON 413.
+- Keep `proxy_set_header` lines at the `server` level. A `location` with its own `proxy_set_header` line drops all lines of the `server` level.
+- When attachments go to MinIO on the same host with a path-style bucket on this host name, add `location /<bucket>/ { proxy_pass http://127.0.0.1:9000; }`. Keep `Host $host`: the presigned link is signed for this host name.
+
+What `TRUSTED_PROXIES` does: the API reads `X-Forwarded-For` only when the connection comes from an address in the list. `loopback` is 127.0.0.0/8 and ::1, which is nginx on the same host. `uniquelocal` is 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, and fc00::/7. Do not use `uniquelocal` on a server: it trusts every private host, also other hosts of the cloud network and Docker networks. `linklocal` (169.254.0.0/16, fe80::/10) is also a preset. A CIDR range such as `10.0.0.5/32` works too, for a proxy on another host. The default is empty: the API then trusts no header. A wrong entry or a `/0` range stops the API and the worker at start, and the message names the entry.
+
+Warning: any address in the list can set the client address. Keep `HOSTNAME=127.0.0.1` so that only processes on the host reach the API port. A proxy in the list must overwrite the `X-Forwarded-For` of the client. Do not list a proxy that passes the client header on.
+
+Check the result:
+
+1. `curl -sI http://<host>/` answers `301` with `Server: nginx` and a `Location` on `https://`.
+2. `curl -H 'X-Forwarded-For: 6.6.6.6' https://<host>/api/auth/sso/login` sends a forged address.
+3. `redis-cli -n <REDIS_DB> --scan --pattern 'ratelimit:req:sso-login:*'` shows your own address, not `6.6.6.6` and not `127.0.0.1`.
 
 The IP limit of login and callback has three variables in `apps/api/.env`, all optional: `SSO_RATE_LIMIT_MAX` (default 120), `SSO_RATE_LIMIT_WINDOW_SEC` (60), and `SSO_RATE_LIMIT_BLOCK_SEC` (60). Users behind one office NAT share one bucket, so raise `SSO_RATE_LIMIT_MAX` when many users of one office log in at the same time. The block applies in production only.
 
