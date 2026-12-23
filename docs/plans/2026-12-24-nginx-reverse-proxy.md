@@ -1,0 +1,62 @@
+# Plan: nginx reverse proxy
+
+Date: 2026-12-24 · Branch: `docs/nginx-reverse-proxy` (flow §2.0) · Tier: Fast · Job: docs
+Modules: `-`
+
+## Brief
+
+- Goal: the deploy docs tell the operator to run Caddy in Docker. The user runs nginx on every VPS and does not want a Caddy setup.
+- Expected result: `docs/deploy.md` and `apps/api/.env.example` describe nginx on the host as the only reverse proxy, with a working example config. No live setup step names Caddy.
+- Non-goals: the server migration itself (the user's step). The records of 2026-12-21 (plans, reviews, QA) and the body of ADR 0026 and ADR 0027 stay as history. No code change.
+
+## Design
+
+Server check of 2026-12-24 (SSH, read-only): staging (`staging-ticket.mandalika.web.id`, 43.173.51.240) runs Caddy 2.10 in Docker
+(`/opt/proxy`, network `proxy`). The `pengiriman-gudang` repo installed it (T130, commit `d7018f1`) as a proxy shared with DRP
+and HRIS staging. Production `ticket.mandalika.web.id` (149.41.203.131) also answers `Server: Caddy`. ERP servers run nginx.
+
+- `docs/deploy.md`: replace the section "Reverse proxy and the client address" with an nginx setup: host install, certbot, the site
+  config, `HOSTNAME=127.0.0.1`, web `HOST=127.0.0.1`, `TRUSTED_PROXIES=loopback`, firewall, and the forged-header check.
+  The config overwrites `X-Forwarded-For` with `$remote_addr` (ADR 0026 → Consequences: every proxy must overwrite the header).
+  `client_max_body_size 17m` on `/api`: a ticket post holds up to 16 MiB (`body-limit.shared.ts` `MAX_UPLOAD_BYTES`); the
+  margin lets the API answer its own JSON 413. An optional storage location covers MinIO on the same host (path-style bucket).
+  The security-header note names nginx and warns against `add_header` for those headers.
+- `apps/api/.env.example`: the `TRUSTED_PROXIES` comment names nginx on the host and `loopback`.
+- ADR 0026 and ADR 0027: one amendment each that points to the nginx setup. The earlier text stays.
+
+## Tasks
+
+| # | Track | Owner | Layer | Files | REQUIRED SKILL | Verification | Depends |
+|---|---|---|---|---|---|---|---|
+| T1 | docs | ARC | docs | `docs/deploy.md`, `apps/api/.env.example` | – | `grep -ni caddy docs/deploy.md apps/api/.env.example` prints nothing (exit 1) | – |
+| T2 | docs | ARC | docs | `docs/architecture/0026-trusted-proxies-client-address.md`, `docs/architecture/0027-web-security-headers-and-public-health.md` | – | Each ADR has an amendment dated 2026-12-24; links resolve | T1 |
+| T3 | docs | ARC | docs | `docs/lessons/` | `lessons-learned` | `bun .agents/skills/lessons-learned/scripts/lessons.ts check` exits 0 (L226, L227) | T1 |
+
+## Execution Context
+
+- Plan approved: user, 2026-12-24 ("hapus caddy dari repo saya … saya akan menggunakan nginx"; Plan stop, flow §5)
+- Execution mode: 1 (after the Plan stop; flow §5)
+- Transport: inline. When the Main executor is not this session, hand the plan mini to that
+  executor's session; it runs inline there. A plan mini never goes to the `orchestrator`
+- Main executor: claude:claude-opus-5-5 (this session)
+- Code reviewer: none (flow §2.0: docs outside the agent-steering paths)
+- Review cap: –
+- Finish: stop before push (default)
+- Team mode: team, from `docs/team.md`
+- Positions: SA=mikaeladityan.99@gmail.com; ARC=mikaeladityan.99@gmail.com; BE=n/a; FE=n/a; QA=n/a
+
+## Ledger
+
+Format: `docs/ai-development-flow.md` §7. Each position adds a `self-review <code>` row before
+its hand-off.
+
+| Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
+|---|---|---|---|---|---|---|
+
+## Record
+
+Fast: the verify output goes here.
+
+QA report: n/a — documentation only, no app behavior changes.
+
+Lessons: L226, L227
