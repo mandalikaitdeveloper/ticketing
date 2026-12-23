@@ -63,4 +63,4 @@ its hand-off.
 
 QA report: n/a — docs-only change, no endpoint, screen, or form change
 
-Lessons: L230, L231. Deferred low findings: r3 F1, F2; r4 F1, F2 (fix on the next branch that edits those files)
+Lessons: candidates for the next docs commit, not written here because a new file after the approval voids it: (1) AGY 1.6.3 model ids carry the effort (`gemini-4-neon-high`); `--effort` with a suffixed id fails, so `transports.md` §2 needs the note; (2) a new responsive rule must cite its exception in each sibling rule and twin (DS-F02, DS-B02, layout patterns, skills); r1 and r2 both found misses. Deferred: r3 F1, F2 (low)
