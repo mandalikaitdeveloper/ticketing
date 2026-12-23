@@ -354,8 +354,8 @@ Aturan:
   - **Everywhere below `lg`:**
     - The filters of a list report sit in a `Sheet`. The user applies the
       pending choices with "Terapkan". Search stays inline. This replaces
-      "apply at once" of DS-G01 inside that `Sheet`. A worklist has no filters
-      (DS-F02).
+      "apply at once" of DS-G01 inside that `Sheet`. A worklist has no filter
+      row (DS-F02).
     - A touch target is 44px or more. Input text is 16px.
   - A form dialog is full screen below `sm` (640px).
   - The breakpoints of DS-L07 stay. MUST NOT convert Android dp values.
