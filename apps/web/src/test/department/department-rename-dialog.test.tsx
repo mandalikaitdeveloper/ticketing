@@ -36,7 +36,7 @@ describe("Ubah Nama Departemen", () => {
 
     it("closes after sending just the trimmed name", async () => {
         const { close } = setup();
-        const field = screen.getByRole("textbox", { name: /Nama Departemen/ });
+        const field = screen.getByRole("textbox", { name: /Nama departemen/ });
         expect(field).toHaveProperty("value", "Gudang");
         fireEvent.change(field, { target: { value: " Gudang Barat " } });
         fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
@@ -46,7 +46,7 @@ describe("Ubah Nama Departemen", () => {
 
     it("shows the required hint locally and keeps the dialog open", async () => {
         const { close } = setup();
-        fireEvent.change(screen.getByRole("textbox", { name: /Nama Departemen/ }), { target: { value: " " } });
+        fireEvent.change(screen.getByRole("textbox", { name: /Nama departemen/ }), { target: { value: " " } });
         fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
         expect(await screen.findByText("Nama Departemen wajib diisi.")).toBeTruthy();
         expect(mutation.mutateAsync).not.toHaveBeenCalled();

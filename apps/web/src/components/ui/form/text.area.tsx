@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // src/components/ui/form/textarea.tsx
+import { FormLabel } from "./form-label";
 import { Textarea } from "@/components/ui/textarea";
 import { Controller } from "react-hook-form";
 import { cn } from "@/lib/utils";
@@ -29,10 +30,10 @@ export function TextareaForm({
             render={({ field: { onChange, ...field } }) => (
                 <div className="w-full space-y-1.5">
                     {label && (
-                        <label htmlFor={props.id ?? name} className="block uppercase text-[10px] font-extrabold text-muted-foreground">
+                        <FormLabel htmlFor={props.id ?? name} className="block">
                             {label}
                             {props.required && <span className="text-destructive ml-1">*</span>}
-                        </label>
+                        </FormLabel>
                     )}
                     <div className="relative">
                         <Textarea
@@ -49,7 +50,7 @@ export function TextareaForm({
                                 props.onChange?.(e);
                             }}
                             className={cn(
-                                "min-h-25 border-border shadow-none text-sm pr-12 focus-visible:ring-1 focus-visible:ring-primary/40",
+                                "min-h-25 border-input shadow-none lg:text-sm pr-12",
                                 className,
                                 error && "border-destructive/25",
                             )}

@@ -1,4 +1,5 @@
 
+import { FormLabel } from "./form-label";
 import * as React from "react";
 import { Controller } from "react-hook-form";
 import { cn } from "@/lib/utils";
@@ -93,10 +94,10 @@ export function SelectForm({
                 return (
                     <div className={cn("w-full space-y-1.5", className)}>
                         {label && (
-                            <label htmlFor={name} className="block uppercase text-[10px] font-extrabold text-muted-foreground">
+                            <FormLabel htmlFor={name} className="block">
                                 {label}
                                 {required && <span className="text-destructive ml-1">*</span>}
-                            </label>
+                            </FormLabel>
                         )}
 
                         <Popover open={open} onOpenChange={handleOpenChange} modal={true}>
@@ -108,7 +109,7 @@ export function SelectForm({
                                     aria-expanded={open}
                                     disabled={isLoading || disabled}
                                     className={cn(
-                                        "w-full justify-between border-border shadow-none h-9 text-sm focus:ring-1 focus:ring-primary/40 font-medium",
+                                        "w-full justify-between border-input bg-card hover:bg-muted shadow-none h-10 text-sm font-medium",
                                         error && "border-destructive",
                                     )}
                                 >
@@ -274,7 +275,7 @@ export function SelectFilter({
                         aria-invalid={ariaInvalid}
                         id={id}
                         disabled={isLoading || disabled}
-                        className={cn("w-full justify-between border-border shadow-none h-9 text-xs font-medium")}
+                        className={cn("w-full justify-between border-input shadow-none h-9 text-xs font-medium", (variant ?? (isActive ? "default" : "outline")) === "outline" && "bg-card hover:bg-muted")}
                     >
                         <span className="truncate">{selectedLabel || placeholder}</span>
                         <div className="flex items-center shrink-0 ml-2">

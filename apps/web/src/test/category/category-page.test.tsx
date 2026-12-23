@@ -204,7 +204,7 @@ describe("CategoryPage dialogs", () => {
         renderPage();
         fireEvent.click(screen.getByRole("button", { name: /Tambah Kategori/ }));
         const dialog = await screen.findByRole("dialog");
-        fireEvent.change(within(dialog).getByRole("textbox", { name: /Nama Kategori/ }), { target: { value: "Jaringan Baru" } });
+        fireEvent.change(within(dialog).getByRole("textbox", { name: /Nama kategori/ }), { target: { value: "Jaringan Baru" } });
         fireEvent.click(within(dialog).getByRole("button", { name: "Tambah" }));
         await waitFor(() => expect(mocks.create).toHaveBeenCalled());
         const body = mocks.create.mock.calls[0]?.[0] as Record<string, unknown>;
@@ -217,7 +217,7 @@ describe("CategoryPage dialogs", () => {
         renderPage();
         fireEvent.click(screen.getByRole("button", { name: /Tambah Kategori/ }));
         const dialog = await screen.findByRole("dialog");
-        fireEvent.change(within(dialog).getByRole("textbox", { name: /Nama Kategori/ }), { target: { value: "Jaringan" } });
+        fireEvent.change(within(dialog).getByRole("textbox", { name: /Nama kategori/ }), { target: { value: "Jaringan" } });
         fireEvent.click(within(dialog).getByRole("button", { name: "Tambah" }));
         expect(await within(dialog).findByText("Nama kategori sudah dipakai.")).toBeTruthy();
     });
@@ -228,7 +228,7 @@ describe("CategoryPage dialogs", () => {
         fireEvent.click(await screen.findByRole("button", { name: "Ubah Jaringan" }));
         const dialog = await screen.findByRole("dialog");
         const order = within(dialog).getByRole("textbox", { name: /Urutan/ }) as HTMLInputElement;
-        expect((within(dialog).getByRole("textbox", { name: /Nama Kategori/ }) as HTMLInputElement).value).toBe("Jaringan");
+        expect((within(dialog).getByRole("textbox", { name: /Nama kategori/ }) as HTMLInputElement).value).toBe("Jaringan");
         expect(order.value).toBe("1");
         fireEvent.change(order, { target: { value: "7" } });
         fireEvent.click(within(dialog).getByRole("button", { name: "Simpan" }));

@@ -8,7 +8,7 @@ const color: Record<TicketStatusDTO, string> = {
     waiting_requester: "border-warning/25 bg-warning/10 text-warning",
     resolved: "border-success/25 bg-success/10 text-success",
     closed: "border-border bg-muted text-muted-foreground",
-    rejected: "border-destructive/25 bg-destructive/10 text-destructive",
+    rejected: "border-destructive/25 bg-destructive/10 text-destructive-text",
     cancelled: "border-border bg-muted text-muted-foreground",
 };
 

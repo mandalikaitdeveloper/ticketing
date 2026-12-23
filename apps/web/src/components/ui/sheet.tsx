@@ -4,6 +4,8 @@ import * as SheetPrimitive from "@radix-ui/react-dialog";
 import { XIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
     return <SheetPrimitive.Root data-slot="sheet" {...props} />;
@@ -79,10 +81,16 @@ function SheetContent({
                 {...props}
             >
                 {children}
-                <SheetPrimitive.Close className="ring-offset-background focus:ring-ring data-[state=open]:bg-secondary absolute top-4 right-4 rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none">
-                    <XIcon className="size-4" />
-                    <span className="sr-only">Tutup</span>
+                <Tooltip>
+                <TooltipTrigger asChild>
+                <SheetPrimitive.Close asChild>
+                    <Button variant="ghost" size="icon" aria-label="Tutup" className="absolute top-1.5 right-1.5 size-11 lg:size-8">
+                        <XIcon className="size-4" aria-hidden="true" />
+                    </Button>
                 </SheetPrimitive.Close>
+                </TooltipTrigger>
+                <TooltipContent>Tutup</TooltipContent>
+                </Tooltip>
             </SheetPrimitive.Content>
         </SheetPortal>
     );

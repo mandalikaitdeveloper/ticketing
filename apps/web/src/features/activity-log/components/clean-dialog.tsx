@@ -98,13 +98,13 @@ export function CleanActivityLogDialog({ open, onClose }: Props) {
 
     return (
         <Dialog open={open} onOpenChange={(v) => !v && close()}>
-            <DialogContent 
-                className="max-w-md" 
-                onInteractOutside={(e) => isProcessing && e.preventDefault()} 
+            <DialogContent fullScreenBelowSm
+                className="sm:max-w-md"
+                onInteractOutside={(e) => isProcessing && e.preventDefault()}
                 onEscapeKeyDown={(e) => isProcessing && e.preventDefault()}
             >
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="max-sm:flex max-sm:flex-1 max-sm:flex-col flex flex-col gap-4">
                         <DialogHeader>
                             <DialogTitle className="flex items-center gap-2">
                                 <Trash2 className="size-5 text-destructive" /> Bersihkan Log Aktivitas
@@ -142,9 +142,9 @@ export function CleanActivityLogDialog({ open, onClose }: Props) {
                                         type="button"
                                         variant={mode === "all" ? "destructive" : "outline"}
                                         onClick={() => form.setValue("mode", "all")}
-                                        className={cn("h-auto p-3 flex flex-col items-start gap-1", mode === "all" ? "bg-destructive/5 border-destructive text-destructive hover:bg-destructive/10" : "")}
+                                        className={cn("h-auto p-3 flex flex-col items-start gap-1", mode === "all" ? "bg-destructive/5 border-destructive text-destructive-text hover:bg-destructive/10" : "")}
                                     >
-                                        <span className="block font-bold text-destructive">Semua log</span>
+                                        <span className="block font-bold text-destructive-text">Semua log</span>
                                         <span className="text-muted-foreground text-xs font-normal">Purge total</span>
                                     </Button>
                                 </div>
@@ -166,8 +166,8 @@ export function CleanActivityLogDialog({ open, onClose }: Props) {
                                             ))}
                                         </div>
                                         <Label
-                                            htmlFor="clean-days"
-                                            className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mt-2"
+                                            htmlFor="days"
+                                            className="text-xs font-semibold text-muted-foreground mt-2"
                                         >
                                             Atau jumlah hari kustom
                                         </Label>
@@ -176,7 +176,7 @@ export function CleanActivityLogDialog({ open, onClose }: Props) {
                                             name="days"
                                             type="number"
                                             min={1}
-                                            className="h-9 w-32 text-xs"
+                                            className="w-32 lg:text-xs"
                                             error={form.formState.errors.days}
                                         />
                                         <p className="text-xs text-muted-foreground mt-1">
@@ -198,7 +198,7 @@ export function CleanActivityLogDialog({ open, onClose }: Props) {
                                             name="confirm"
                                             placeholder={PURGE_CONFIRM}
                                             autoComplete="off"
-                                            className="h-9 text-xs"
+                                            className="lg:text-xs"
                                             error={form.formState.errors.confirm}
                                         />
                                     </div>

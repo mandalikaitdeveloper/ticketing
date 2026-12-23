@@ -25,6 +25,13 @@ afterEach(() => {
 });
 
 describe("CleanActivityLogDialog", () => {
+    test("the custom days label names the number input", () => {
+        mocks.useCleanStatus.mockReturnValue({ data: undefined });
+        renderDialog();
+
+        expect(screen.getByLabelText("Atau jumlah hari kustom")).toBe(screen.getByRole("spinbutton"));
+    });
+
     test("the default mode sends olderThan with 30 days", async () => {
         mocks.useCleanStatus.mockReturnValue({ data: undefined });
         renderDialog();

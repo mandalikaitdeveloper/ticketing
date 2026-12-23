@@ -123,7 +123,7 @@ describe("HolidayPage dialog focus (holiday ui.md: focus starts in the first fie
             const focused = document.activeElement as HTMLElement | null;
             expect(dialog.contains(focused)).toBe(true);
             expect(focused?.tagName).toBe("BUTTON");
-            expect(focused?.textContent).toMatch(/Tanggal Mulai|Pilih tanggal/);
+            expect(focused?.textContent).toMatch(/Tanggal mulai|Pilih tanggal/);
         });
     });
 
@@ -203,7 +203,7 @@ describe("HolidayPage add dialog picker month (holiday ui.md: the picker opens a
         renderPage();
         fireEvent.click(screen.getByRole("button", { name: /Tambah Hari Libur/ }));
         const dialog = await screen.findByRole("dialog");
-        fireEvent.click(within(dialog).getByRole("button", { name: "Tanggal Mulai" }));
+        fireEvent.click(within(dialog).getByRole("button", { name: "Tanggal mulai" }));
     }
 
     test("a year that is not the current year opens at its first month", async () => {
@@ -228,7 +228,7 @@ describe("HolidayPage add dialog picker month (holiday ui.md: the picker opens a
         const day = screen.getAllByRole("gridcell").find((cell) => cell.textContent === "20");
         fireEvent.click(within(day as HTMLElement).getByRole("button"));
         const dialog = screen.getByRole("dialog");
-        fireEvent.click(within(dialog).getByRole("button", { name: "Tanggal Selesai (opsional)" }));
+        fireEvent.click(within(dialog).getByRole("button", { name: "Tanggal selesai (opsional)" }));
         // The month grid is named by its month, so the text of the start button (a date in January) cannot match it.
         expect(await screen.findByRole("grid", { name: /Januari 2027/ })).toBeTruthy();
         expect(screen.queryByRole("grid", { name: /Desember 2026/ })).toBeNull();
@@ -240,7 +240,7 @@ describe("HolidayPage add dialog", () => {
         renderPage();
         fireEvent.click(screen.getByRole("button", { name: /Tambah Hari Libur/ }));
         const dialog = await screen.findByRole("dialog");
-        fireEvent.click(within(dialog).getByRole("button", { name: "Tanggal Mulai" }));
+        fireEvent.click(within(dialog).getByRole("button", { name: "Tanggal mulai" }));
         const day = (await screen.findAllByRole("gridcell")).find((cell) => cell.textContent === "15");
         fireEvent.click(within(day as HTMLElement).getByRole("button"));
         fireEvent.change(within(dialog).getByRole("textbox"), { target: { value: "Cuti Bersama" } });

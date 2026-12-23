@@ -1,3 +1,4 @@
+import { FormLabel } from "./form-label";
 import { Checkbox } from "../checkbox";
 import { cn } from "@/lib/utils";
 import { Controller, type Control, type FieldPath, type FieldValues } from "react-hook-form";
@@ -39,15 +40,15 @@ export function CheckboxForm<TFieldValues extends FieldValues>({
                             className={cn(hasError && "border-destructive/25")}
                         />
                         {label && (
-                            <label
+                            <FormLabel
                                 htmlFor={name}
                                 className={cn(
-                                    "uppercase text-[10px] font-extrabold text-muted-foreground cursor-pointer peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
+                                    "cursor-pointer peer-disabled:cursor-not-allowed peer-disabled:opacity-70",
                                     className
                                 )}
                             >
                                 {label}
-                            </label>
+                            </FormLabel>
                         )}
                     </div>
                     {errorMessage && (

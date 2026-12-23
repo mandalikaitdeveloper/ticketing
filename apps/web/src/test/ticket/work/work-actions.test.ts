@@ -79,6 +79,13 @@ describe("workHeaderEntries (ui.md → Ticket detail header)", () => {
         expect(workHeaderEntries({ ...row, allowed_actions: ["reopen"] }, holds(K.ticketWork))).toEqual([]);
     });
 
+    it("keeps only the first primary for a resolved ticket with reopen and close permissions", () => {
+        const entries = workHeaderEntries({ ...row, allowed_actions: ["reopen", "close"], close_open: true },
+            holds(K.ticketReopenOwn, K.ticketCloseAssigned));
+        expect(entries.filter((entry) => entry.primary).map((entry) => entry.kind)).toEqual(["reopen"]);
+        expect(entries.map((entry) => entry.kind)).toEqual(["reopen", "close"]);
+    });
+
     it("lists nothing for a key the person does not hold or an action the answer does not list", () => {
         expect(workHeaderEntries({ ...row, allowed_actions: ["start", "close"] }, holds())).toEqual([]);
         expect(header({ allowed_actions: ["edit", "cancel", "reply"] })).toEqual([]);

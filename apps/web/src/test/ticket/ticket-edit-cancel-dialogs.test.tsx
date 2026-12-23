@@ -51,6 +51,15 @@ async function openEditDialog() {
 }
 
 describe("ticket edit dialog", () => {
+    it("asks before discarding a dirty edit on Escape", async () => {
+        vi.mocked(service.detail).mockResolvedValue(makeTicket());
+        setup();
+        const { modal } = await openEditDialog();
+        const title = modal.getByRole("textbox", { name: /Judul/ });
+        fireEvent.change(title, { target: { value: "Judul baru" } });
+        fireEvent.keyDown(title, { key: "Escape" });
+        expect(await screen.findByRole("dialog", { name: "Buang isian?" })).toBeTruthy();
+    });
     it("shows a 422 detail on its field and keeps the dialog open (AC48)", async () => {
         vi.mocked(service.detail).mockResolvedValue(makeTicket());
         vi.mocked(service.edit).mockRejectedValueOnce(new ApiClientError(422, "Invalid", {

@@ -99,7 +99,7 @@ describe("ticket assignment gaps: assign dialog", () => {
         // The web asks no proposal for a type that has none (planned start N10); the finish stays open.
         expect(service.targetSuggestion).not.toHaveBeenCalled();
         expect(screen.queryByText("Memuat usulan target...")).toBeNull();
-        expect(screen.getByRole("textbox", { name: /Jam Selesai/ })).toHaveProperty("value", "");
+        expect(screen.getByRole("textbox", { name: /Jam selesai/ })).toHaveProperty("value", "");
         fireEvent.click(screen.getByRole("button", { name: "Tugaskan" }));
         expect(await screen.findByText("Tanggal selesai wajib diisi")).toBeTruthy();
         expect(screen.getByText("Jam selesai wajib diisi")).toBeTruthy();
@@ -143,7 +143,7 @@ describe("ticket assignment gaps: edit priority dialog on the detail", () => {
         fireEvent.click(dialog.getByRole("radio", { name: "Rendah" }));
         // An edit opens with a manual finish (BR31): the proposal is only offered, and the person takes it.
         fireEvent.click(await dialog.findByRole("button", { name: "Gunakan usulan" }));
-        expect(dialog.getByRole("textbox", { name: /Jam Selesai/ })).toHaveProperty("value", "10:00");
+        expect(dialog.getByRole("textbox", { name: /Jam selesai/ })).toHaveProperty("value", "10:00");
         fireEvent.click(dialog.getByRole("button", { name: "Simpan" }));
         await waitFor(() => expect(service.changePriority).toHaveBeenCalledOnce());
         expect(service.changePriority).toHaveBeenCalledWith(1087, { priority: "low", target_at: "2027-01-13T10:00:00+07:00", version: 5 });
@@ -208,7 +208,7 @@ describe("ticket assignment gaps: history of an assignment", () => {
         const dialog = within(await screen.findByRole("dialog", { name: /Tugaskan Tiket/ }));
         await chooseNina();
         fireEvent.click(dialog.getByRole("radio", { name: "Tinggi" }));
-        await waitFor(() => expect(dialog.getByRole("textbox", { name: /Jam Selesai/ })).toHaveProperty("value", "18:00"));
+        await waitFor(() => expect(dialog.getByRole("textbox", { name: /Jam selesai/ })).toHaveProperty("value", "18:00"));
         fireEvent.click(dialog.getByRole("button", { name: "Tugaskan" }));
         await waitFor(() => expect(service.assign).toHaveBeenCalledOnce());
         await openTicketTab("Riwayat");
