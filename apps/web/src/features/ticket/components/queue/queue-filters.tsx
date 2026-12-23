@@ -94,7 +94,7 @@ export function QueueFilters({ query, search, setSearch, update, reset, total }:
                         <SlidersHorizontal aria-hidden="true" />Filter{count > 0 && ` (${count})`}
                     </Button>
                 </DialogTrigger>
-                <DialogContent className="sm:max-w-lg max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:grid-rows-[auto_minmax(0,1fr)_auto] max-sm:rounded-none"
+                <DialogContent fullScreenBelowSm className="sm:max-w-lg "
                     onCloseAutoFocus={(event) => {
                         if (!trigger.current?.getClientRects().length) {
                             event.preventDefault();
@@ -105,13 +105,13 @@ export function QueueFilters({ query, search, setSearch, update, reset, total }:
                         <DialogTitle>Filter tiket</DialogTitle>
                         <DialogDescription>{assigned ? "Sudah Ditugaskan" : "Belum Ditugaskan"}</DialogDescription>
                     </DialogHeader>
-                    <div className="space-y-4 max-sm:-mx-6 max-sm:overflow-y-auto max-sm:px-6 max-sm:py-1 [&_[data-slot=select-trigger]]:min-h-11 [&_[data-slot=select-trigger]]:w-full [&_[data-slot=select-trigger]]:max-w-full">
+                    <div className="space-y-4 [&_[data-slot=select-trigger]]:min-h-11 [&_[data-slot=select-trigger]]:w-full [&_[data-slot=select-trigger]]:max-w-full">
                         {compactField("Status", statusField)}
                         {staffField && compactField("Staf IT", staffField)}
                         {compactField("Jenis permintaan", typeField)}
                         {assigned && compactField("Prioritas", priorityField)}
                     </div>
-                    <DialogFooter className="flex-row justify-end max-sm:static max-sm:px-3 max-sm:[&_button]:min-h-11 max-sm:[&_button]:px-3">
+                    <DialogFooter className="flex-row justify-end max-sm:px-3 max-sm:[&_button]:min-h-11 max-sm:[&_button]:px-3">
                         {resetButton}
                         <DialogClose asChild>
                             <Button type="button">{total === undefined ? "Lihat tiket" : `Lihat ${formatNumber(total)} tiket`}</Button>

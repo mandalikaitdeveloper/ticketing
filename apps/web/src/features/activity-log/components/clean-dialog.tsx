@@ -98,13 +98,13 @@ export function CleanActivityLogDialog({ open, onClose }: Props) {
 
     return (
         <Dialog open={open} onOpenChange={(v) => !v && close()}>
-            <DialogContent 
-                className="max-w-md" 
+            <DialogContent fullScreenBelowSm 
+                className="sm:max-w-md" 
                 onInteractOutside={(e) => isProcessing && e.preventDefault()} 
                 onEscapeKeyDown={(e) => isProcessing && e.preventDefault()}
             >
                 <Form {...form}>
-                    <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+                    <form onSubmit={form.handleSubmit(onSubmit)} className="max-sm:flex max-sm:flex-1 max-sm:flex-col flex flex-col gap-4">
                         <DialogHeader>
                             <DialogTitle className="flex items-center gap-2">
                                 <Trash2 className="size-5 text-destructive" /> Bersihkan Log Aktivitas

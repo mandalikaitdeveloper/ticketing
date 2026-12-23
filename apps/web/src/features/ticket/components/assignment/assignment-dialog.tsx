@@ -289,14 +289,14 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
 
     return (
         <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-            <DialogContent className="sm:max-w-xl max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:grid-rows-[auto_minmax(0,1fr)] max-sm:rounded-none max-sm:p-4"
+            <DialogContent fullScreenBelowSm className="sm:max-w-xl max-sm:p-4"
                 showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}>
                 <DialogHeader className="pr-6 text-left wrap-anywhere">
                     <DialogTitle>{title} {ticketNumber(ticket.number)}</DialogTitle>
                     <DialogDescription>{action === "reassign" ? ticket.assignee?.name ?? ticket.title : ticket.title}</DialogDescription>
                 </DialogHeader>
-                <Form methods={form} noValidate onSubmit={form.handleSubmit(submit)} className="grid min-w-0 gap-4 max-sm:min-h-0 max-sm:grid-rows-[minmax(0,1fr)_auto] max-sm:[&_fieldset]:min-w-0">
-                    <div ref={keepInputVisible} className="sm:contents max-sm:-mx-4 max-sm:grid max-sm:content-start max-sm:gap-4 max-sm:overflow-y-auto max-sm:scroll-py-8 max-sm:px-4 max-sm:py-1">
+                <Form methods={form} noValidate onSubmit={form.handleSubmit(submit)} className="max-sm:flex max-sm:flex-1 max-sm:flex-col grid min-w-0 gap-4 max-sm:min-h-0 max-sm:[&_fieldset]:min-w-0">
+                    <div ref={keepInputVisible} className="sm:contents max-sm:-mx-4 max-sm:min-h-0 max-sm:flex-1 max-sm:grid max-sm:content-start max-sm:gap-4 max-sm:overflow-y-auto max-sm:scroll-py-8 max-sm:px-4 max-sm:py-1">
                         {showPic && <div className="space-y-2">
                             <SelectForm name="assignee_id" control={form.control} label="PIC" options={picOptions}
                                 placeholder="Pilih staf IT" searchPlaceholder="Cari staf IT" emptyMessage="Staf IT tidak ditemukan"
@@ -366,7 +366,7 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
                         {!showPic && helperField}
                         {form.formState.errors.root?.message &&<p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
                     </div>
-                    <DialogFooter className="max-sm:static max-sm:-mx-4 max-sm:-mb-4 max-sm:flex-row max-sm:justify-end max-sm:px-4 max-sm:pb-4 max-sm:[&_button]:h-11">
+                    <DialogFooter className="max-sm:-bottom-4 max-sm:-mx-4 max-sm:-mb-4 max-sm:flex-row max-sm:justify-end max-sm:px-4 max-sm:pb-4 max-sm:[&_button]:h-11">
                         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Batal</Button>
                         <Button type="submit" disabled={busy || proposing || ((needsStaff || transferring) && (!staffOptions.length || staff.isError))}>
                             {busy ? busyLabel : confirm}

@@ -71,12 +71,12 @@ export function WorkTextDialog({ ticket, title, label, fieldsSchema, description
 
     return (
         <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-            <DialogContent className="sm:max-w-lg" showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}>
+            <DialogContent fullScreenBelowSm className="sm:max-w-lg" showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}>
                 <DialogHeader>
                     <DialogTitle>{title} {ticketNumber(ticket.number)}</DialogTitle>
                     <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
-                <Form methods={form} noValidate className="grid gap-4" onSubmit={form.handleSubmit(submit)}>
+                <Form methods={form} noValidate className="max-sm:flex max-sm:flex-1 max-sm:flex-col grid gap-4" onSubmit={form.handleSubmit(submit)}>
                     {form.formState.errors.root?.message && <Alert variant="destructive"><AlertDescription>{form.formState.errors.root.message}</AlertDescription></Alert>}
                     <div className="space-y-1">
                         {/* The DOM id differs from the reply composer's `body` on the same page, so each label finds its own field. */}

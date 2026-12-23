@@ -75,12 +75,12 @@ export function TicketEditDialog({ ticket, onClose, onCloseAutoFocus }: {
 
     return (
         <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-            <DialogContent className="sm:max-w-2xl" showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}>
+            <DialogContent fullScreenBelowSm className="sm:max-w-2xl" showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}>
                 <DialogHeader>
                     <DialogTitle>Ubah Tiket</DialogTitle>
                     <DialogDescription>{ticketNumber(ticket.number)}</DialogDescription>
                 </DialogHeader>
-                <Form methods={form} noValidate onSubmit={form.handleSubmit(submit)} className="grid gap-4">
+                <Form methods={form} noValidate onSubmit={form.handleSubmit(submit)} className="max-sm:flex max-sm:flex-1 max-sm:flex-col grid gap-4">
                     <TicketFields form={form} categories={categories} current={ticket.category} busy={busy} typeCategoryLocked={locked} />
                     {lockRefused && <Alert variant="destructive"><AlertDescription>{TYPE_CATEGORY_LOCKED_TEXT}</AlertDescription></Alert>}
                     {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}

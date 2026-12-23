@@ -22,7 +22,7 @@ export function CalendarDayDialog({ date, entries, holidays, onOpenEntry, onClos
     const returnFocus = useReturnFocus();
     return (
         <Dialog open={date !== null} onOpenChange={(open) => (open ? undefined : onClose())}>
-            <DialogContent {...returnFocus} showCloseButton={false} className="max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-none max-sm:grid-rows-[auto_1fr_auto] max-sm:rounded-none sm:max-w-md">
+            <DialogContent fullScreenBelowSm {...returnFocus} showCloseButton={false} className="sm:max-w-md">
                 {date ? (
                     <>
                         <DialogHeader>

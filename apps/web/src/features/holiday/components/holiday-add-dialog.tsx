@@ -50,7 +50,7 @@ export function HolidayAddDialog({ year, onOpenChange }: Props) {
 
     return (
         <Dialog open onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-lg">
+            <DialogContent fullScreenBelowSm className="sm:max-w-lg">
                 <DialogHeader className="flex flex-row items-center gap-3">
                     <div className="rounded-md bg-primary/10 p-2.5"><CalendarPlus aria-hidden="true" className="size-5 text-primary" /></div>
                     <div className="text-left">
@@ -58,7 +58,7 @@ export function HolidayAddDialog({ year, onOpenChange }: Props) {
                         <DialogDescription className="text-[11px] text-muted-foreground">Satu tanggal atau rentang sampai 14 hari.</DialogDescription>
                     </div>
                 </DialogHeader>
-                <Form methods={form} onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
+                <Form methods={form} onSubmit={form.handleSubmit(onSubmit)} className="max-sm:flex max-sm:flex-1 max-sm:flex-col flex flex-col gap-4">
                     <DatePickerForm name="start_date" control={form.control} label="Tanggal mulai" required defaultMonth={defaultMonth}
                         error={form.formState.errors.start_date} />
                     <DatePickerForm name="end_date" control={form.control} label="Tanggal selesai (opsional)" clearable defaultMonth={endMonth}

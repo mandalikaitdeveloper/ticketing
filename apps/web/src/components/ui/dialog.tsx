@@ -41,12 +41,14 @@ function DialogContent({
     className,
     children,
     showCloseButton = true,
+    fullScreenBelowSm = false,
     onPointerDownOutside,
     onInteractOutside,
     onCloseAutoFocus,
     ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
     showCloseButton?: boolean;
+    fullScreenBelowSm?: boolean;
 }) {
     // The element that had focus when the dialog opened (the button that opened it). A dialog that its parent mounts
     // without a `DialogTrigger` has no trigger for Radix to refocus, so focus would fall to <body> on close.
@@ -91,6 +93,7 @@ function DialogContent({
                 data-slot="dialog-content"
                 className={cn(
                     "group/dialog bg-background data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border p-6 shadow-lg duration-200 outline-none overflow-y-auto max-h-[90vh] scrollbar-thin scrollbar-thumb-muted-foreground/20 scrollbar-track-transparent",
+                    fullScreenBelowSm && "max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:rounded-none max-sm:flex max-sm:flex-col",
                     className
                 )}
                 onPointerDownOutside={(e) => {
@@ -154,7 +157,7 @@ function DialogFooter({ className, ...props }: React.ComponentProps<"div">) {
         <div
             data-slot="dialog-footer"
             // Sticky at the bottom of the scrolling DialogContent. Sticky stops at the p-6 edge, so `-bottom-6` moves it to the visible edge. `-mx-6 -mb-6` reach the p-6 edges; `px-6 pb-6` give back the p-6 look.
-            className={cn("sticky -bottom-6 z-10 -mx-6 -mb-6 flex flex-col-reverse gap-2 border-t bg-background px-6 pt-4 pb-6 sm:flex-row sm:justify-end", className)}
+            className={cn("sticky -bottom-6 z-10 -mx-6 -mb-6 flex flex-col-reverse gap-2 border-t bg-background px-6 pt-4 pb-6 max-sm:mt-auto sm:flex-row sm:justify-end", className)}
             {...props}
         />
     );

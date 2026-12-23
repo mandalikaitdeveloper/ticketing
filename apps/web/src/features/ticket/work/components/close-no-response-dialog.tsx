@@ -42,12 +42,12 @@ export function CloseNoResponseDialog({ ticket, onClose, onCloseAutoFocus, onMis
 
     return (
         <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-            <DialogContent className="sm:max-w-md" showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}>
+            <DialogContent fullScreenBelowSm className="sm:max-w-md" showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}>
                 <DialogHeader>
                     <DialogTitle>Tutup {ticketNumber(ticket.number)} tanpa tanggapan?</DialogTitle>
                     <DialogDescription className="break-words">{ticket.title}</DialogDescription>
                 </DialogHeader>
-                <Form methods={form} noValidate className="grid gap-4" onSubmit={form.handleSubmit(submit)}>
+                <Form methods={form} noValidate className="max-sm:flex max-sm:flex-1 max-sm:flex-col grid gap-4" onSubmit={form.handleSubmit(submit)}>
                     <div className="space-y-1">
                         <TextareaForm control={form.control} name="reason" label="Alasan" required maxLength={1000}
                             readOnly={busy} error={form.formState.errors.reason} aria-describedby="close-no-response-hint" />
