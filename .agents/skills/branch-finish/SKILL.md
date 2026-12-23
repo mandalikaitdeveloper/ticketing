@@ -81,6 +81,8 @@ Then run the three repo checks below on the final commit; CI also runs the first
    `*.route.ts`.
 3. `bun run check:bun` — the local Bun matches the `packageManager` pin. A frontend-only branch
    runs no `backend-verify`, so this is its only Bun pin check.
+4. `bun run check:workflow` — when the branch changes `.agents/skills/`. Cite another skill's file
+   by its full `.agents/skills/<skill>/...` path (L230).
 
 While CI cannot run, also run the arch gate without env files and `test:migration` before the PR (L065).
 

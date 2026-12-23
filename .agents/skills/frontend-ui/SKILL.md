@@ -33,7 +33,7 @@ React patterns (component skeleton, effects, keys, context, hydration):
   surfaces (DS-E01).
 - Mobile-first, full width. Page root: `flex w-full flex-col gap-5`. Never `max-w-* mx-auto` on
   pages; dialogs, sheets, and popovers may limit width (FU03, DS-L01). Below `lg` the layout
-  follows DS-L08 (`frontend-design` → `references/responsive.md`).
+  follows DS-L08 (`.agents/skills/frontend-design/references/responsive.md`).
 - Light theme only. No `.dark` class, no theme toggle, no `next-themes` until the dark-mode task
   in `docs/DESIGN.md` → Theming is approved.
 - Display only. Business rules stay in the backend. Data shaping stays in services, query

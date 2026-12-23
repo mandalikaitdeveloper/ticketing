@@ -118,7 +118,7 @@ md:flex-row md:items-center md:justify-between`. Search and select surfaces use 
 beside the page title, as in the skeleton above (DS-F02). Show the
 reset button only when a filter is active.
 
-Below `lg`, follow DS-L08 (`frontend-design` → `references/responsive.md`). Filters go in a
+Below `lg`, follow DS-L08 (`.agents/skills/frontend-design/references/responsive.md`). Filters go in a
 `Sheet` with "Terapkan". Touch targets are 44 px. Input text is 16 px. On a phone (below `md`),
 the primary action sits in a sticky bottom action bar.
 

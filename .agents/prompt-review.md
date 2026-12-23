@@ -36,8 +36,8 @@ not pick the reviewer silently, and do not reuse the choice of an earlier review
 2. Model: it must be of another family than the author (rule 0,
    `orchestrator/references/roster.md` §4).
 3. Effort: for example `low`, `medium`, or `high`. Codex takes
-   `-c model_reasoning_effort=<level>`, AGY takes `--effort <level>`
-   (`orchestrator/references/transports.md` §2).
+   `-c model_reasoning_effort=<level>`. AGY 1.6.3 takes the effort in the model id, such as
+   `gemini-4-neon-high` (L231, `orchestrator/references/transports.md` §2).
 
 Give a recommended option with its reason (rule 7 for effort); the user decides. A roster
 answer of the same run (`start-feature` step 4, `orchestrator` O0) is the answer when it names
