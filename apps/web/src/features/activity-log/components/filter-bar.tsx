@@ -43,7 +43,7 @@ export function ActivityLogFilterBar({
                             placeholder="Cari deskripsi..."
                             value={filters.search ?? ""}
                             onChange={(e) => onSearchChange(e.target.value)}
-                            className="h-9 pl-9 text-xs"
+                            className="h-9 pl-9 lg:text-xs"
                         />
                     </div>
                     <div className="relative">
@@ -52,7 +52,7 @@ export function ActivityLogFilterBar({
                             placeholder="Email"
                             value={filters.email ?? ""}
                             onChange={(e) => onEmailChange(e.target.value)}
-                            className="h-9 pl-9 text-xs"
+                            className="h-9 pl-9 lg:text-xs"
                         />
                     </div>
                     <SelectFilter

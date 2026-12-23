@@ -110,7 +110,7 @@ export function EnhancedCreatableCombobox({
                         aria-label={label}
                         aria-expanded={open}
                         disabled={disabled || isLoading} // Menambahkan properti disabled saat isLoading
-                        className="w-full justify-between border-border shadow-none h-9 text-sm focus:ring-1 focus:ring-primary/40 font-medium"
+                        className="w-full justify-between border-input shadow-none h-9 text-sm font-medium"
                     >
                         <span className="truncate">
                             {displayValue || (

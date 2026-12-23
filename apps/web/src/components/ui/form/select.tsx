@@ -108,7 +108,7 @@ export function SelectForm({
                                     aria-expanded={open}
                                     disabled={isLoading || disabled}
                                     className={cn(
-                                        "w-full justify-between border-border shadow-none h-9 text-sm focus:ring-1 focus:ring-primary/40 font-medium",
+                                        "w-full justify-between border-input shadow-none h-9 text-sm font-medium",
                                         error && "border-destructive",
                                     )}
                                 >
@@ -274,7 +274,7 @@ export function SelectFilter({
                         aria-invalid={ariaInvalid}
                         id={id}
                         disabled={isLoading || disabled}
-                        className={cn("w-full justify-between border-border shadow-none h-9 text-xs font-medium")}
+                        className={cn("w-full justify-between border-input shadow-none h-9 text-xs font-medium")}
                     >
                         <span className="truncate">{selectedLabel || placeholder}</span>
                         <div className="flex items-center shrink-0 ml-2">

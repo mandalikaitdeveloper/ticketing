@@ -49,7 +49,7 @@ export function TextareaForm({
                                 props.onChange?.(e);
                             }}
                             className={cn(
-                                "min-h-25 border-border shadow-none text-sm pr-12 focus-visible:ring-1 focus-visible:ring-primary/40",
+                                "min-h-25 border-input shadow-none lg:text-sm pr-12",
                                 className,
                                 error && "border-destructive/25",
                             )}

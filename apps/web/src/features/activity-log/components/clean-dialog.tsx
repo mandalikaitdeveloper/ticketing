@@ -176,7 +176,7 @@ export function CleanActivityLogDialog({ open, onClose }: Props) {
                                             name="days"
                                             type="number"
                                             min={1}
-                                            className="h-9 w-32 text-xs"
+                                            className="h-9 w-32 lg:text-xs"
                                             error={form.formState.errors.days}
                                         />
                                         <p className="text-xs text-muted-foreground mt-1">
@@ -198,7 +198,7 @@ export function CleanActivityLogDialog({ open, onClose }: Props) {
                                             name="confirm"
                                             placeholder={PURGE_CONFIRM}
                                             autoComplete="off"
-                                            className="h-9 text-xs"
+                                            className="h-9 lg:text-xs"
                                             error={form.formState.errors.confirm}
                                         />
                                     </div>
