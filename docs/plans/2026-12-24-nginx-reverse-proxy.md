@@ -7,7 +7,7 @@ Modules: `-`
 
 - Goal: the deploy docs tell the operator to run Caddy in Docker. The user runs nginx on every VPS and does not want a Caddy setup.
 - Expected result: `docs/deploy.md` and `apps/api/.env.example` describe nginx on the host as the only reverse proxy, with a working example config. No live setup step names Caddy.
-- Non-goals: the server migration itself (the user's step). The records of 2026-12-21 (plans, reviews, QA) and the body of ADR 0026 and ADR 0027 stay as history. No code change.
+- Non-goals: none beyond the history records below. The production migration ran on 2026-12-24 with the user's go-ahead (Record). The records of 2026-12-21 (plans, reviews, QA) and the body of ADR 0026 and ADR 0027 stay as history. No code change.
 
 ## Design
 
@@ -62,6 +62,17 @@ its hand-off.
 
 Fast: docs only, no build or tests (flow §2.0). `check:workflow` 0 error; `lessons.ts check` ok.
 
+Production migration, 2026-12-24, with the user's go-ahead ("ya ganti semuanya nginx … pastikan menggunakan pm2 dan backup"):
+
+- Before: Caddy 2.6.2 from apt on the host, installed 2026-12-21. Its `header` block overrode the app headers (`X-Frame-Options: SAMEORIGIN` instead of `DENY`; `Permissions-Policy camera=(self)`), against ADR 0027.
+- Done: nginx 1.24 and certbot 2.9 from apt, site `ticketing-production` as in `docs/deploy.md`, `server_tokens off`, HTTP/2. Caddy stopped, purged, its config, data, and system user removed. HTTPS was down 14 seconds.
+- ufw: 27378 (SSH), 80, 443/tcp only; the 443/udp rule of Caddy removed. `.env` already had `HOSTNAME=127.0.0.1`, web `HOST=127.0.0.1`, and `TRUSTED_PROXIES=loopback`.
+- PM2: `pm2-ubuntu` was missing, so the apps would not start after a reboot. `pm2 startup systemd` and `pm2 save` fixed it (unit enabled).
+- Checks: `Server: nginx`; HTTP 301 to HTTPS; app headers intact (`X-Frame-Options: DENY`); `/health` 200; SSO login 302 to ERP; a 2 MB body reaches the API (JSON 415); Let's Encrypt certificate until 2027-03-23; `certbot renew --dry-run` success; TLS 1.1 refused, 1.2 and 1.3 accepted; from outside only 80, 443, and 27378 are open.
+- Client address: a forged `X-Forwarded-For: 6.6.6.6` gave the bucket `ratelimit:req:sso-login:<real client IP>`.
+- Backup: cron 02:00 runs `~/db-backup/backup.py` (pg_dump, sha256 check, upload to R2, 7-day rotation). Last run 2026-12-24 02:00 OK. A restore of the newest dump into a scratch database gave the same 18 tables and 21 migrations as live; only rows written after 02:00 differed. The scratch database was dropped.
+- Open: the server shows `System restart required` (kernel 6.8.0-155, libc6). SSH `PasswordAuthentication yes`. Backups share the R2 bucket and key of the attachments.
+
 QA report: n/a — documentation only, no app behavior changes.
 
-Lessons: L226, L227
+Lessons: L226, L227, L228, L229
