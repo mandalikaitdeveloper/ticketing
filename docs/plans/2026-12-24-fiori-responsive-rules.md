@@ -48,6 +48,8 @@ its hand-off.
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| T1 | T1 | claude:sonnet (subagent) | e31ea8d3 → 6da4385e | `bun -e 'JSON.parse(await Bun.file("docs/design.rules.json").text())'`; `rg -n -e DS-L08 -e 0028 docs/DESIGN.md docs/architecture/README.md`; `bun /tmp/fiori-rules/contrast.ts` | 0; 0; 0 | JSON valid, 72 rule ids unique; DS-L08 and 0028 rows found; ratios observed: input 3.21/3.01, ring 3.20/3.00, destructive text 5.18/4.87/4.52, sidebar alpha 5.07, accent 4.50; no lesson |
+| T2 | T2 | claude:sonnet (subagent) | 6da4385e → b819906b | `rg -n "Horizon" .agents/skills/frontend-design/SKILL.md`; `rg -n "dialog form has no guard" docs .agents`; `bun .agents/skills/lessons-learned/scripts/lessons.ts check` | 0; 0 (one hit: this plan's own T2 row); 0 | Guard printed at SKILL.md:32; the only no-guard hit is the plan's Verification text; lessons check ok (6 old index warnings, none new); no lesson |
 
 ## Record
 
