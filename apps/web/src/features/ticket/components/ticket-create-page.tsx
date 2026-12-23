@@ -103,7 +103,7 @@ export function TicketCreatePage() {
                     {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
                     <div className="flex flex-wrap justify-end gap-2 max-lg:[&>button]:min-h-11">
                         <Button type="button" variant="outline" disabled={busy} onClick={() => void navigate({ to: "/ticket" })}>Batal</Button>
-                        <Button type="submit" variant="success" disabled={busy || categories.isPending || categories.isError || !categories.data?.items.length}>
+                        <Button type="submit" disabled={busy || categories.isPending || categories.isError || !categories.data?.items.length}>
                             {busy ? "Menyimpan..." : "Buat Tiket"}
                         </Button>
                     </div>

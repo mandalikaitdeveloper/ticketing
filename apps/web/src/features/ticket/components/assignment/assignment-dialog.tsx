@@ -368,7 +368,7 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
                     </div>
                     <DialogFooter className="max-sm:-bottom-4 max-sm:-mx-4 max-sm:-mb-4 max-sm:flex-row max-sm:justify-end max-sm:px-4 max-sm:pb-4 max-sm:[&_button]:h-11">
                         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Batal</Button>
-                        <Button type="submit" disabled={busy || proposing || ((needsStaff || transferring) && (!staffOptions.length || staff.isError))}>
+                        <Button type="submit" variant={action === "change_priority" ? "success" : "default"} disabled={busy || proposing || ((needsStaff || transferring) && (!staffOptions.length || staff.isError))}>
                             {busy ? busyLabel : confirm}
                         </Button>
                     </DialogFooter>

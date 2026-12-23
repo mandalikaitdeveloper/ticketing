@@ -67,7 +67,7 @@ export function HolidayAddDialog({ year, onOpenChange }: Props) {
                     {form.formState.errors.root?.message && <p role="alert" className="text-[11px] text-destructive">{form.formState.errors.root.message}</p>}
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Batal</Button>
-                        <Button type="submit" variant="success" disabled={create.isPending}>{create.isPending ? "Menambahkan..." : "Tambah"}</Button>
+                        <Button type="submit" disabled={create.isPending}>{create.isPending ? "Menambahkan..." : "Tambah"}</Button>
                     </DialogFooter>
                 </Form>
             </DialogContent>
