@@ -1,0 +1,56 @@
+# Plan: Fiori responsive rules and design decisions from the UI audit
+
+Date: 2026-12-24 · Branch: `docs/fiori-responsive-rules` (flow §2.0) · Tier: Fast · Job: docs
+Modules: `-`
+
+## Brief
+
+- Goal: the UI audit of 2026-12-24 (`.design-board/ui-audit-2026-12-24/`, about 90 findings) needs four user decisions in the design rules before any code fix starts.
+- Expected result: ADR 0028, `docs/DESIGN.md`, `docs/design.rules.json`, and `frontend-design` state the responsive rule (R-merge), one form-label style, the green action scope, the dirty guard for text dialogs, and the WCAG token targets.
+- Non-goals: any change under `apps/` or `packages/`; the per-screen questions of the audit files; dark mode.
+
+## Design
+
+User decisions (2026-12-24, AskUserQuestion):
+1. R-merge: identity from `DESIGN.md` at every width; Fiori Web floorplans from `lg`; below `lg`, Fiori Android interaction patterns in web form (object-cell card lists, filters in a `Sheet` with "Terapkan", sticky bottom action bar, full-screen form dialogs, 44px touch targets). Tailwind breakpoints of DS-L07 stay. No Horizon theme, no SAP theme file.
+2. One form-label style: sentence case, at least 12px. It replaces the 10px uppercase label.
+3. DS-B01: only "Simpan" uses `success`. Create and send actions ("Buat Tiket", "Tambah", "Kirim Tanggapan") use the default primary.
+4. DS-O05: a dialog with a dirty free-text field ignores an outside click and asks "Buang isian?" on Escape, X, or "Batal".
+5. WCAG targets for the tokens: `--input` and `--ring` ≥ 3:1 on `card` and `background`; destructive text on a tint ≥ 4.5:1; sidebar text ≥ 4.5:1. `DESIGN.md` records the values as targets. A later `feature/` branch changes `styles.css` and the shared primitives.
+
+Files: ADR in `docs/architecture/` with its index row; `docs/DESIGN.md` (new DS-L08, Typography, DS-B01, DS-O05, Known Deviations, Fiori Visual Alignment); `docs/design.rules.json` (same IDs); `.agents/skills/frontend-design/` (guard against the Horizon theme, a responsive reference, label and action rows).
+
+## Tasks
+
+| # | Track | Owner | Layer | Files | REQUIRED SKILL | Verification | Depends |
+|---|---|---|---|---|---|---|---|
+| T1 | docs | ARC | docs | `docs/architecture/0028-responsive-fiori-merge.md`, `docs/architecture/README.md`, `docs/DESIGN.md`, `docs/design.rules.json` | `frontend-design`, `module-documentation` | `bun -e 'JSON.parse(await Bun.file("docs/design.rules.json").text())'` exits 0; `rg -n -e DS-L08 -e 0028 docs/DESIGN.md docs/architecture/README.md` prints the new rows; token ratios recomputed with the script in the ADR (observed values) | – |
+| T2 | docs | ARC | docs | `.agents/skills/frontend-design/SKILL.md`, `.agents/skills/frontend-design/references/` (new `responsive.md`; `actions-and-messages.md`, `object-and-form.md`, `component-map.md` rows that cite DS-B01, DS-O05, or the label style), every other skill hit of `rg -n -e uppercase -e DS-B01 -e DS-O05 -e success .agents/skills/frontend-ui .agents/skills/frontend-forms` | `frontend-design`, `lessons-learned` | `rg -n "Horizon" .agents/skills/frontend-design/SKILL.md` prints the guard; `rg -n "dialog form has no guard" docs .agents` prints nothing; `bun .agents/skills/lessons-learned/scripts/lessons.ts check` ok | T1 |
+| T3 | qa | QA | self-review | – (DESIGN review record `docs/reviews/2026-12-24-fiori-responsive-rules-design-r<N>.md`), then PR into `dev` | none (QA checklist: docs/qa/README.md) | DESIGN review by agy (Gemini) on the final commit: APPROVED; `ci-ok` green on the PR | T2 |
+
+## Execution Context
+
+- Plan approved: PENDING
+- Execution mode: 1 (after the Plan stop; flow §5)
+- Transport: inline. When the Main executor is not this session, hand the plan mini to that
+  executor's session; it runs inline there. A plan mini never goes to the `orchestrator`
+- Main executor: PENDING
+- Code reviewer: agy (Gemini) — model and effort PENDING (DESIGN review, `.agents/prompt-review.md`)
+- Review cap: 3
+- Finish: stop before push
+- Team mode: team
+- Positions: SA=n/a; ARC=Mikael Aditya N; BE=n/a; FE=n/a; QA=Mikael Aditya N
+
+## Ledger
+
+Format: `docs/ai-development-flow.md` §7. Each position adds a `self-review <code>` row before
+its hand-off.
+
+| Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
+|---|---|---|---|---|---|---|
+
+## Record
+
+QA report: n/a — docs-only change, no endpoint, screen, or form change
+
+Lessons: PENDING
