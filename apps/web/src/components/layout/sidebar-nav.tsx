@@ -41,7 +41,7 @@ function CounterBadge({ label, collapsed }: { label: string; collapsed?: boolean
             data-testid="counter-badge"
             aria-hidden="true"
             className={cn(
-                "border-transparent bg-sidebar-accent text-primary-foreground tabular-nums",
+                "border-transparent bg-sidebar-accent text-sidebar tabular-nums",
                 collapsed ? "absolute right-1 top-0.5 h-4 min-w-4 px-1 text-[10px] leading-none" : "ml-auto",
             )}
         >
@@ -208,7 +208,7 @@ function NavItems({
                     return (
                         <span
                             key={`label-${idx}`}
-                            className="block px-3 pb-1 pt-3 text-[10px] font-extrabold uppercase tracking-[0.15em] text-sidebar-foreground/35"
+                            className="block px-3 pb-1 pt-3 text-[10px] font-extrabold uppercase tracking-[0.15em] text-sidebar-foreground/55"
                         >
                             {item.label}
                         </span>
@@ -260,7 +260,7 @@ export function SidebarNav({
             {groups.map((group, idx) => (
                 <div key={group.label ?? idx} className="flex flex-col gap-0.5">
                     {!collapsed && group.label && (
-                        <span className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.2em] text-sidebar-foreground/35">
+                        <span className="px-3 pb-1 text-[10px] font-bold uppercase tracking-[0.2em] text-sidebar-foreground/55">
                             {group.label}
                         </span>
                     )}

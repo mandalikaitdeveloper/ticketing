@@ -142,7 +142,7 @@ export function CleanActivityLogDialog({ open, onClose }: Props) {
                                         type="button"
                                         variant={mode === "all" ? "destructive" : "outline"}
                                         onClick={() => form.setValue("mode", "all")}
-                                        className={cn("h-auto p-3 flex flex-col items-start gap-1", mode === "all" ? "bg-destructive/5 border-destructive text-destructive hover:bg-destructive/10" : "")}
+                                        className={cn("h-auto p-3 flex flex-col items-start gap-1", mode === "all" ? "bg-destructive/5 border-destructive text-destructive-text hover:bg-destructive/10" : "")}
                                     >
                                         <span className="block font-bold text-destructive">Semua log</span>
                                         <span className="text-muted-foreground text-xs font-normal">Purge total</span>

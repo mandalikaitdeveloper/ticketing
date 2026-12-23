@@ -52,7 +52,7 @@ export function Sidebar({ onNavigate, collapsed = false, onSearch }: SidebarProp
             <span className="text-sm font-bold tracking-tight">
               {brand.name}
             </span>
-            <span className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.2em] text-sidebar-foreground/40">
+            <span className="mt-0.5 text-[10px] font-medium uppercase tracking-[0.2em] text-sidebar-foreground/55">
               v1.0.0
             </span>
           </div>
@@ -87,7 +87,7 @@ export function Sidebar({ onNavigate, collapsed = false, onSearch }: SidebarProp
                     <span className="truncate text-[13px] font-semibold">
                       {user?.name}
                     </span>
-                    <span className="truncate text-[11px] text-sidebar-foreground/45">
+                    <span className="truncate text-[11px] text-sidebar-foreground/55">
                       {roleDisplayName(user)}
                     </span>
                   </span>
@@ -111,8 +111,8 @@ export function Sidebar({ onNavigate, collapsed = false, onSearch }: SidebarProp
                   {user?.email}
                 </p>
                 <div className="mt-1 flex items-center gap-1">
-                  <Shield className="size-3 text-sidebar-accent" />
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-sidebar-accent">
+                  <Shield className="size-3 text-muted-foreground" />
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                     {roleDisplayName(user)}
                   </span>
                 </div>

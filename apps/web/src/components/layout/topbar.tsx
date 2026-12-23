@@ -73,7 +73,7 @@ export function Topbar({ onMenuClick, onToggleSidebar, sidebarCollapsed = false 
                     <DropdownMenuTrigger asChild>
                         <button
                             type="button"
-                            className="grid size-8 cursor-pointer place-items-center rounded-full bg-secondary text-xs font-bold text-primary ring-1 ring-primary/30 transition-shadow hover:ring-primary/60"
+                            className="grid size-8 cursor-pointer place-items-center rounded-full bg-secondary text-xs font-bold text-secondary-foreground ring-1 ring-primary/30 transition-shadow hover:ring-primary/60"
                             aria-label="Akun"
                         >
                             <UserAvatar initials={initials} className="size-8" fallbackClassName="bg-transparent" />
@@ -89,8 +89,8 @@ export function Topbar({ onMenuClick, onToggleSidebar, sidebarCollapsed = false 
                                     {user?.email}
                                 </p>
                                 <div className="mt-1 flex items-center gap-1">
-                                    <Shield className="size-3 text-primary/80" />
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-primary/80">
+                                    <Shield className="size-3 text-muted-foreground" />
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                                         {roleDisplayName(user)}
                                     </span>
                                 </div>

@@ -55,7 +55,11 @@ describe("frontend palette contract", () => {
         expect(styles.toLowerCase()).toMatch(/--sidebar:\s*#19293b/);
         expect(styles.toLowerCase()).toMatch(/--accent-foreground:\s*#253e51/);
         expect(styles.toLowerCase()).toMatch(/--primary:\s*#416e8b/);
-        expect(styles.toLowerCase()).toMatch(/--sidebar-accent:\s*#6f9fbc/);
+        expect(styles.toLowerCase()).toMatch(/--sidebar-accent:\s*#82acc5/);
+        expect(styles.toLowerCase()).toMatch(/--input:\s*#6892ae/);
+        expect(styles.toLowerCase()).toMatch(/--ring:\s*#5e93b4/);
+        expect(styles.toLowerCase()).toMatch(/--destructive-text:\s*#b23528/);
+        expect(root).toContain('<html lang="id"');
         expect(styles.toLowerCase()).toMatch(/--border:\s*#cbdae6/);
         expect(styles).toMatch(/--font-mono:\s*"Poppins"/);
         expect(root).not.toContain("geist-mono");
