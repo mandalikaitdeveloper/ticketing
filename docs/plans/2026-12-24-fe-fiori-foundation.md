@@ -516,6 +516,9 @@ Notes:
 - N1: T6–T12 run in order in one worktree. They share files (layout, form wrappers, dialogs),
   so they never run in parallel.
 - N2: A label string keeps a proper name or an abbreviation in its case ("WIB", "PIC", "IT").
+- N4: The `Files` cell of T6–T12 is the minimum list. A task may also edit another file under
+  `apps/web/src/` when its Design item clearly covers it (for example the `Sheet` close button
+  for D10). The worker report names each added file; the CODE review checks it.
 - N3: The Codex worker needs `--dangerously-bypass-approvals-and-sandbox` to commit in a linked
   worktree (L092, `orchestrator/references/transports.md`). It runs only after the user approves
   the flag in the start bundle.
@@ -570,3 +573,5 @@ Notes:
 | launch | T6–T13 | codex:gpt-6.2-sol (medium, Pro/Max home) | 4caa6872 → ac9d85f0 | `codex exec --dangerously-bypass-approvals-and-sandbox -C <fe wt> -m gpt-6.2-sol -c model_reasoning_effort=medium -o /tmp/fe-fiori/fe-1-out.txt - < /tmp/fe-fiori/spec-fe-1.txt` | 0; Outcome: failed (T7 scope gap) | T6 done; T7 stopped: `menu-search-trigger.tsx` (36px in the drawer) was not in the T7 file list |
 | task | T6 | codex:gpt-6.2-sol | 4caa6872 → ac9d85f0 | `bun run --cwd apps/web check:arch`; `typecheck`; `test:ui src/test/layout` | 1 → 0; 0; 0 | RED: `--sidebar-accent:\s*#82acc5` not matched; GREEN 10/10; layout 59/59. Orchestrator reran `check:arch`: 10/10. Visual pending (orchestrator) |
 | task | T7 scope fix | claude:opus-5-5 (ARC) | this commit | – | – | T7 Files widened to `apps/web/src/components/layout/` (D10 covers every shell control). No rule or AC change |
+| launch | T7–T13 | codex:gpt-6.2-sol (medium, Pro/Max home) | 0bf2461b → 0bf2461b | `codex exec ... - < /tmp/fe-fiori/spec-fe-2.txt` | 0; Outcome: failed (T7 scope gap) | No commit. The drawer close button sits in `components/ui/sheet.tsx`, outside the T7 list |
+| task | N4 scope rule | claude:opus-5-5 (ARC) | this commit | – | – | Task file lists are the minimum; a file a Design item covers may be added and is named in the report. Ownership unchanged (`apps/web/src/`) |
