@@ -65,3 +65,8 @@ Status: Accepted (2026-12-21, branch `bugfix/web-security-headers`, plan `docs/p
 `form-action 'self'` blocked the logout: `goToEndSession` posts a hidden form to the ERP end-session endpoint (Ragel #4).
 The CSP is now `form-action 'self' <erpOrigin>`. The web server reads `ERP_ORIGIN` from `apps/web/.env` at runtime.
 When it is empty in production, the server logs an error and keeps serving; the logout then shows the incomplete-logout page.
+
+## Amendment 2026-12-24 (plan `docs/plans/2026-12-24-nginx-reverse-proxy.md`)
+
+The reverse proxy is nginx on the host, not Caddy (ADR 0026 → Amendment 2026-12-24).
+The consequence about Caddy now applies to nginx: it must not add, strip, or override these headers.
