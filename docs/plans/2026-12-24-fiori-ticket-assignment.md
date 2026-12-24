@@ -342,3 +342,4 @@ Notes:
 | task | design r1 fix | claude:opus-5-5 (SA, ARC) | 56e54880 → next commit | – | – | F1–F8 fixed, F9 in part; BR10, AC4, AC14, AC15 reworded; N2, N3, N7, N9 updated |
 | review-DESIGN | r2 | agy:gemini-4-neon-high | fd0e7211 | `agy --mode plan --sandbox` (delta) | REVISE, fd0e7211, 1 medium + 1 low open | [design r2](../reviews/2026-12-24-fiori-ticket-assignment-design-r2.md) |
 | task | design r2 fix | claude:opus-5-5 (ARC) | fd0e7211 → next commit | – | – | N5 aligned with N3 and `ui.md`; filter citation fixed |
+| review-DESIGN | r3 | agy:gemini-4-neon-high | 1a0cd7a0 | `agy --mode plan --sandbox` (fix diff) | APPROVED, 1a0cd7a0, 0 open | [design r3](../reviews/2026-12-24-fiori-ticket-assignment-design-r3.md) |
