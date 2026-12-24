@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 import { Component, type ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -56,6 +56,24 @@ function renderRowsWith(permissions: string[], ticket: ReturnType<typeof makeTic
             onAction={onAction} onPageChange={vi.fn()} onPageSizeChange={vi.fn()} />
     </Provider>);
     return onAction;
+}
+
+function stubTableWidth() {
+    const callbacks = new Map<ResizeObserver, ResizeObserverCallback>();
+    vi.stubGlobal("ResizeObserver", class implements ResizeObserver {
+        constructor(callback: ResizeObserverCallback) { callbacks.set(this, callback); }
+        observe() {}
+        unobserve() {}
+        disconnect() { callbacks.delete(this); }
+    });
+    return (width: number) => {
+        const target = screen.getByRole("table").parentElement!;
+        const entry: ResizeObserverEntry = {
+            target, contentRect: new DOMRect(0, 0, width),
+            borderBoxSize: [], contentBoxSize: [], devicePixelContentBoxSize: [],
+        };
+        act(() => [...callbacks].forEach(([observer, callback]) => callback([entry], observer)));
+    };
 }
 
 const openMenu = () => fireEvent.keyDown(screen.getAllByRole("button", { name: "Pilih aksi TKT-1087" })[0]!, { key: "Enter" });
@@ -295,8 +313,8 @@ it("AC106: the Staf IT column shows the PIC with +N for N helpers, and the name 
             page: 1, take: 20, total: 2, query,
         }}
         view="assigned" onAction={vi.fn()} onPageChange={vi.fn()} onPageSizeChange={vi.fn()} />);
-    const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
-    const staffCell = (row: HTMLElement) => within(row).getAllByRole("cell")[5]?.textContent;
+    const rows = [...screen.getByRole("table").querySelectorAll("tbody tr:not([data-pop-in-row])")];
+    const staffCell = (row: Element) => row.querySelector('[data-column-id="assignee"]')?.textContent;
     expect(rows.map((row) => staffCell(row))).toEqual(["Budi +2", "Budi"]);
     // The mobile list (below lg) shows the same +N, not only the table.
     const cards = screen.getAllByRole("listitem");
@@ -308,8 +326,8 @@ it("AC106: the Staf IT column shows the PIC with +N for N helpers, and the name 
     }
 });
 
-it("keeps Aksi after all data columns when switching queue tabs", () => {
-    stubFormObservers();
+it("keeps Aksi last and moves the low-priority columns into pop-ins at narrow table widths", () => {
+    const resize = stubTableWidth();
     const common = { onAction: vi.fn(), onPageChange: vi.fn(), onPageSizeChange: vi.fn() };
     const renderRows = (view: QueryTicketAssignmentDTO["view"]) => {
         const query = { view, page: 1, take: 20 };
@@ -318,15 +336,54 @@ it("keeps Aksi after all data columns when switching queue tabs", () => {
         } : { allowed_actions: ["assign"] });
         return <QueueRows data={{ items: [ticket], page: 1, take: 20, total: 1, query }} view={view} {...common} />;
     };
-    const headers = () => within(screen.getByRole("table")).getAllByRole("columnheader").map((header) => header.textContent);
+    const table = () => screen.getByRole("table");
+    const headers = () => within(table()).getAllByRole("columnheader").map((header) => header.textContent);
+    const popIn = () => [...table().querySelectorAll("tbody dl dt")].map((label) => label.textContent);
+    const assertDate = (label: string, id: string) => {
+        expect(within(table()).getByRole("columnheader", { name: label }).querySelector(".justify-end")).toBeTruthy();
+        expect(table().querySelector(`td[data-column-id="${id}"].text-right.tabular-nums`)).toBeTruthy();
+    };
     const { rerender } = render(renderRows("unassigned"));
+    expect(screen.queryAllByRole("button", { name: /^Atur pin/ })).toHaveLength(0);
+    resize(700);
+    expect(headers()).toEqual(["Tiket", "Status", "Dibuat", "Aksi"]);
+    expect(popIn()).toEqual(["Pemohon", "Jenis"]);
+    assertDate("Dibuat", "created");
+    resize(950);
     expect(headers()).toEqual(["Tiket", "Pemohon", "Status", "Jenis", "Dibuat", "Aksi"]);
+    expect(popIn()).toEqual([]);
 
     rerender(renderRows("assigned"));
+    resize(950);
+    expect(headers()).toEqual(["Tiket", "Status", "Staf IT", "Target", "Aksi"]);
+    expect(popIn()).toEqual(["Pemohon", "Jenis", "Prioritas", "Diperbarui"]);
+    expect(table().querySelector("dl dd .tabular-nums")).toBeTruthy();
+    assertDate("Target", "target");
+    resize(1250);
     expect(headers()).toEqual(["Tiket", "Pemohon", "Status", "Jenis", "Prioritas", "Staf IT", "Target", "Diperbarui", "Aksi"]);
+    expect(popIn()).toEqual([]);
+    assertDate("Diperbarui", "updated");
 
     rerender(renderRows("unassigned"));
+    resize(950);
     expect(headers()).toEqual(["Tiket", "Pemohon", "Status", "Jenis", "Dibuat", "Aksi"]);
+});
+
+it("gives the queue card one detail link and a separate raised action group", () => {
+    const row = makeTicket({ allowed_actions: ["assign", "reject"] });
+    renderRowsWith([K.ticketAssign, K.ticketReject], row);
+    const card = within(screen.getByRole("listitem"));
+    const links = card.getAllByRole("link");
+    expect(links).toEqual([card.getByRole("link", { name: `TKT-1087 ${row.title}` })]);
+    const assign = card.getByRole("button", { name: "Tugaskan TKT-1087" });
+    expect(links[0]?.contains(assign)).toBe(false);
+    expect(assign.parentElement?.matches(".relative.z-10")).toBe(true);
+    expect(assign.parentElement?.classList.contains("max-lg:gap-2")).toBe(true);
+});
+
+it("gives Muat Ulang a 44px target below lg", async () => {
+    renderPage({ view: "unassigned", page: 1, take: 20 });
+    expect((await screen.findByRole("button", { name: "Muat Ulang" })).classList.contains("max-lg:h-11")).toBe(true);
 });
 
 it("keeps common filters and drops assigned-only filters and page when switching tabs", async () => {

@@ -87,7 +87,7 @@ export function TicketAssignmentPage() {
                                 <h2 className="text-sm font-semibold" aria-live="polite">Tiket{data ? ` (${formatNumber(data.total)})` : ""}</h2>
                                 <span className="text-xs text-muted-foreground">{assigned ? "Terakhir diperbarui" : "Terlama dahulu"}</span>
                             </div>
-                            <Button type="button" size="sm" variant="ghost" disabled={list.isFetching} onClick={() => void list.refetch()}>
+                            <Button type="button" size="sm" variant="ghost" className="max-lg:h-11" disabled={list.isFetching} onClick={() => void list.refetch()}>
                                 <RefreshCw aria-hidden="true" />{list.isFetching ? "Memuat ulang..." : "Muat Ulang"}
                             </Button>
                         </div>

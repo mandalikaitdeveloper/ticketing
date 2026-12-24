@@ -2,16 +2,17 @@ import { Link } from "@tanstack/react-router";
 import type { ResponseTicketItemDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { Badge } from "@/components/ui/badge";
 import type { DataTableColumnDef } from "@/components/ui/table/table-features";
-import { ParseDate } from "@/lib/utils";
+import { cn, ParseDate } from "@/lib/utils";
 import { formatWaitMoment, TICKET_PRIORITY_LABELS, TICKET_TYPE_LABELS, ticketNumber } from "../../ticket.labels";
 import { TicketStatusPill } from "../status-pill";
 import { TargetMarkPill } from "../target-mark-pill";
 
-export function TicketRowLink({ row }: { row: Pick<ResponseTicketItemDTO, "number" | "title"> }) {
+export function TicketRowLink({ row, stretch }: { row: Pick<ResponseTicketItemDTO, "number" | "title">; stretch?: boolean }) {
     return (
         <Link to="/ticket/$number" params={{ number: String(row.number) }}
-            className="block min-w-0 whitespace-normal break-words text-sm font-semibold text-primary hover:underline">
-            {ticketNumber(row.number)}
+            className={cn("block min-w-0 whitespace-normal break-words text-sm font-semibold text-primary hover:underline",
+                stretch && "focus-visible:outline-none after:absolute after:inset-0 after:content-[''] focus-visible:after:ring-2 focus-visible:after:ring-inset focus-visible:after:ring-ring")}>
+            {ticketNumber(row.number)}{stretch && " "}
             <span className="block font-normal text-foreground">{row.title}</span>
         </Link>
     );
