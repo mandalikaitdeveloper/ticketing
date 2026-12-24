@@ -459,11 +459,12 @@ it("gives the queue card one detail link and a separate raised action group", ()
 it.each([
     { label: "Dibuat", column: "created", view: "unassigned", width: 950 },
     { label: "Target", column: "target", view: "assigned", width: 1134 },
+    { label: "Diperbarui", column: "updated", view: "assigned", width: 1134 },
 ] as const)("keeps the date together in the $label column", ({ column, view, width }) => {
     const resize = stubTableWidth();
     const query = { view, page: 1, take: 20 };
     const date = new Date("2026-12-24T00:00:00Z");
-    const ticket = makeTicket({ created_at: date, target_at: date, allowed_actions: [] });
+    const ticket = makeTicket({ created_at: date, target_at: date, updated_at: date, allowed_actions: [] });
     render(<QueueRows data={{ items: [ticket], page: 1, take: 20, total: 1, query }} view={view}
         onAction={vi.fn()} onPageChange={vi.fn()} onPageSizeChange={vi.fn()} />);
     resize(width);
