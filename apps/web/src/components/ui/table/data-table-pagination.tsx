@@ -7,6 +7,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn, formatNumber } from "@/lib/utils";
 
 export interface DataTablePaginationProps {
@@ -63,7 +64,7 @@ export function DataTablePagination({
                         <SelectTrigger
                             aria-label="Jumlah baris per halaman"
                             size="sm"
-                            className="h-7 w-auto gap-1 px-2 text-xs font-bold"
+                            className="h-7 w-auto gap-1 px-2 text-xs font-bold max-lg:min-h-11 max-lg:min-w-11"
                         >
                             <SelectValue />
                         </SelectTrigger>
@@ -83,47 +84,29 @@ export function DataTablePagination({
                         {totalPages}
                     </div>
 
-                    <div className="flex items-center gap-1">
-                        <Button
-                            variant="outline"
-                            size="icon"
-                            className="h-7 w-7 rounded-md shadow-none transition-all hover:bg-muted hover:text-primary"
-                            aria-label="Halaman pertama"
-                            onClick={() => onPageChange(1)}
-                            disabled={page <= 1 || total === 0}
-                        >
-                            <ChevronsLeft size={14} />
-                        </Button>
-                        <Button
-                            variant="outline"
-                            size="icon"
-                            className="h-7 w-7 rounded-md shadow-none transition-all hover:bg-muted hover:text-primary"
-                            aria-label="Halaman sebelumnya"
-                            onClick={() => onPageChange(page - 1)}
-                            disabled={page <= 1 || total === 0}
-                        >
-                            <ChevronLeft size={14} />
-                        </Button>
-                        <Button
-                            variant="outline"
-                            size="icon"
-                            className="h-7 w-7 rounded-md shadow-none transition-all hover:bg-muted hover:text-primary"
-                            aria-label="Halaman berikutnya"
-                            onClick={() => onPageChange(page + 1)}
-                            disabled={page >= totalPages || total === 0}
-                        >
-                            <ChevronRight size={14} />
-                        </Button>
-                        <Button
-                            variant="outline"
-                            size="icon"
-                            className="h-7 w-7 rounded-md shadow-none transition-all hover:bg-muted hover:text-primary"
-                            aria-label="Halaman terakhir"
-                            onClick={() => onPageChange(totalPages)}
-                            disabled={page >= totalPages || total === 0}
-                        >
-                            <ChevronsRight size={14} />
-                        </Button>
+                    <div className="flex items-center gap-1 max-lg:gap-2">
+                        {[
+                            { label: "Halaman pertama", icon: ChevronsLeft, target: 1, disabled: page <= 1 },
+                            { label: "Halaman sebelumnya", icon: ChevronLeft, target: page - 1, disabled: page <= 1 },
+                            { label: "Halaman berikutnya", icon: ChevronRight, target: page + 1, disabled: page >= totalPages },
+                            { label: "Halaman terakhir", icon: ChevronsRight, target: totalPages, disabled: page >= totalPages },
+                        ].map(({ label, icon: Icon, target, disabled }) => (
+                            <Tooltip key={label}>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        variant="outline"
+                                        size="icon"
+                                        className="h-7 w-7 rounded-md shadow-none transition-all hover:bg-muted hover:text-primary max-lg:size-11"
+                                        aria-label={label}
+                                        onClick={() => onPageChange(target)}
+                                        disabled={disabled || total === 0}
+                                    >
+                                        <Icon size={14} aria-hidden="true" />
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>{label}</TooltipContent>
+                            </Tooltip>
+                        ))}
                     </div>
                 </div>
             </div>

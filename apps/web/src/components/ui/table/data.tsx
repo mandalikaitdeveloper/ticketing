@@ -53,6 +53,9 @@ interface DataTableProps<TData extends RowData> {
     persistState?: boolean;
     /** Pins of a browser without saved pins, and of "Reset ke Default". Pass a module constant. */
     defaultPinning?: PinPreference;
+    /** Show the column pin controls in the headers. Defaults to true. */
+    showPinControls?: boolean;
+    popInThreshold?: number;
     selectedCount?: number;
     renderSelectedActions?: (selectedRows: TData[]) => React.ReactNode;
     /** When provided, table enables row expansion. Function returns React node to render
@@ -116,6 +119,8 @@ function DataTableView<TData extends RowData>({
     enableReorder = true,
     persistState = true,
     defaultPinning,
+    showPinControls = true,
+    popInThreshold,
     renderSelectedActions,
     selectedCount,
     renderSubComponent,
@@ -128,6 +133,17 @@ function DataTableView<TData extends RowData>({
 }: DataTableProps<TData>) {
     const { pinning, isReady: pinningReady, setPinning, reset: resetPinning } = useColumnPinning(tableId, persistState, defaultPinning);
     const containerRef = useRef<HTMLDivElement>(null);
+    const [containerWidth, setContainerWidth] = useState(0);
+    const popIn = popInThreshold !== undefined && (containerWidth <= 0 || containerWidth < popInThreshold);
+    useEffect(() => {
+        const container = containerRef.current;
+        if (popInThreshold === undefined || !container || typeof ResizeObserver === "undefined") return;
+        const observer = new ResizeObserver(([entry]) => {
+            if (entry) setContainerWidth(entry.contentRect.width);
+        });
+        observer.observe(container);
+        return () => observer.disconnect();
+    }, [popInThreshold]);
     const [isOverflowing, setIsOverflowing] = useState(false);
     const [internalRowSelection, setInternalRowSelection] = useState<RowSelectionState>({});
     const [expanded, setExpanded] = useState<ExpandedState>({});
@@ -231,6 +247,18 @@ function DataTableView<TData extends RowData>({
     const normalizedPinning = normalizePinning(pinning, leafIds, enableMultiSelect);
     const pagination = { pageIndex: page - 1, pageSize };
 
+    const popInColumnIds = useMemo(() => {
+        const collect = (definitions: readonly DataTableColumnDef<TData>[]): DataTableColumnDef<TData>[] =>
+            definitions.flatMap((column) => {
+                if ("columns" in column && column.columns?.length) return collect(column.columns);
+                return column.meta?.popIn ? [column] : [];
+            });
+        return popIn ? leafColumnIds(collect(columns), columnOrder).filter((id) => columnVisibility[id] !== false) : [];
+    }, [popIn, columns, columnOrder, columnVisibility]);
+    const gridVisibility = useMemo(() => popInColumnIds.length
+        ? { ...columnVisibility, ...Object.fromEntries(popInColumnIds.map((id) => [id, false])) }
+        : columnVisibility, [columnVisibility, popInColumnIds]);
+
     const table = useTable({
         features: dataTableFeatures,
         data,
@@ -240,7 +268,7 @@ function DataTableView<TData extends RowData>({
         pageCount: totalPages,
         state: {
             pagination,
-            columnVisibility,
+            columnVisibility: gridVisibility,
             columnOrder,
             columnPinning: normalizedPinning,
             rowSelection,
@@ -293,7 +321,7 @@ function DataTableView<TData extends RowData>({
     const rows = table.getRowModel().rows;
     const measuredRowHeight = useRef<number | undefined>(undefined);
     const rowVirtualizer = useVirtualizer({
-        count: virtualize && !renderSubComponent ? rows.length : 0,
+        count: virtualize && !popIn && !renderSubComponent ? rows.length : 0,
         getScrollElement: () => containerRef.current,
         estimateSize: () => measuredRowHeight.current ?? VIRTUAL_ROW_ESTIMATE,
         measureElement: (element, entry, instance) => {
@@ -315,7 +343,7 @@ function DataTableView<TData extends RowData>({
     } : undefined;
     // Pin offsets are written per cell, so newly rendered virtual rows need a re-measure.
     const virtualRange = isVirtual ? `${virtualItems[0]?.index ?? 0}-${virtualItems.at(-1)?.index ?? 0}` : "";
-    const layoutRevision = JSON.stringify([columnOrder, columnVisibility, page, virtualRange]);
+    const layoutRevision = JSON.stringify([columnOrder, gridVisibility, page, virtualRange, stickyFirstColumn]);
     const visibleColumnIds = table.getHeaderGroups().at(-1)?.headers.map((header) => header.column.id) ?? [];
     const visibleColumnSignature = visibleColumnIds.join("|");
     useEffect(() => {
@@ -327,7 +355,7 @@ function DataTableView<TData extends RowData>({
         if (!containerRef.current) return;
         const { scrollWidth, clientWidth } = containerRef.current;
         setIsOverflowing(scrollWidth > clientWidth);
-    }, [data, columns, columnVisibility]);
+    }, [data, columns, gridVisibility, containerWidth]);
 
     // Project the saved order onto the actual columns (handling added/removed columns like 'select');
     // columns without a saved position are appended. Never writes back, so late columns keep their place.
@@ -399,7 +427,7 @@ function DataTableView<TData extends RowData>({
                     <DataTableGrid table={table} columnOrder={columnOrder} enableReorder={enableReorder}
                         setColumnOrder={updateColumnOrder} renderSubComponent={renderSubComponent}
                         showFooter={showFooter} stickyFirstColumn={stickyFirstColumn} virtualRows={virtualRows}
-                        renderFullWidthRow={renderFullWidthRow} />
+                        renderFullWidthRow={renderFullWidthRow} showPinControls={showPinControls} popInColumnIds={popInColumnIds} />
                 </div>
             </div>
 

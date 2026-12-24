@@ -79,7 +79,7 @@ export function TicketAssignmentPage() {
                     <TabsTrigger className="max-lg:min-h-11 max-sm:px-1 max-sm:text-xs max-sm:whitespace-normal" value="assigned">Sudah Ditugaskan</TabsTrigger>
                 </TabsList>
                 <TabsContent value={query.view} className="space-y-4">
-                    <QueueFilters total={list.isError ? undefined : data?.total} query={query} search={search} setSearch={setSearch}
+                    <QueueFilters query={query} search={search} setSearch={setSearch}
                         update={(next) => patch({ ...next, page: 1 })} reset={resetFilters} />
                     <section ref={queue} className="min-w-0 space-y-3" aria-label="Daftar tiket penugasan">
                         <div className="flex items-center justify-between gap-2">
@@ -87,7 +87,7 @@ export function TicketAssignmentPage() {
                                 <h2 className="text-sm font-semibold" aria-live="polite">Tiket{data ? ` (${formatNumber(data.total)})` : ""}</h2>
                                 <span className="text-xs text-muted-foreground">{assigned ? "Terakhir diperbarui" : "Terlama dahulu"}</span>
                             </div>
-                            <Button type="button" size="sm" variant="ghost" disabled={list.isFetching} onClick={() => void list.refetch()}>
+                            <Button type="button" size="sm" variant="ghost" className="max-lg:h-11" disabled={list.isFetching} onClick={() => void list.refetch()}>
                                 <RefreshCw aria-hidden="true" />{list.isFetching ? "Memuat ulang..." : "Muat Ulang"}
                             </Button>
                         </div>
