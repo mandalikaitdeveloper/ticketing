@@ -114,9 +114,10 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
     const picDisabled = busy || staff.isPending || staff.isError || !staffOptions.length;
 
     useEffect(() => {
-        if (showPic && !picDisabled && document.activeElement === dialogContent.current) {
-            picField.current?.querySelector<HTMLButtonElement>('button[role="combobox"]')?.focus();
-        }
+        if (!showPic || picDisabled || !dialogContent.current) return;
+        const keepInitialFocus = document.activeElement === dialogContent.current;
+        dialogContent.current = null;
+        if (keepInitialFocus) picField.current?.querySelector<HTMLButtonElement>('button[role="combobox"]')?.focus();
     }, [showPic, picDisabled]);
 
     const values = form.watch();
@@ -301,11 +302,14 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
         <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
             <DialogContent fullScreenBelowSm className="sm:max-w-xl max-sm:p-4"
                 showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}
+                onBlur={(event) => {
+                    if (event.target === dialogContent.current) dialogContent.current = null;
+                }}
                 onOpenAutoFocus={(event) => {
                     if (!showPic || !(event.target instanceof HTMLDivElement)) return;
                     event.preventDefault();
-                    dialogContent.current = event.target;
                     const pic = picField.current?.querySelector<HTMLButtonElement>('button[role="combobox"]:enabled');
+                    dialogContent.current = pic ? null : event.target;
                     (pic ?? event.target).focus();
                 }}>
                 <DialogHeader className="pr-6 text-left wrap-anywhere">
