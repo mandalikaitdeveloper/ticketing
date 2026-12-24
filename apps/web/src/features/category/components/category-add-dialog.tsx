@@ -46,7 +46,7 @@ export function CategoryAddDialog({ onOpenChange }: Props) {
 
     return (
         <Dialog open onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-lg">
+            <DialogContent fullScreenBelowSm className="sm:max-w-lg">
                 <DialogHeader className="flex flex-row items-center gap-3">
                     <div className="rounded-md bg-primary/10 p-2.5"><Tags aria-hidden="true" className="size-5 text-primary" /></div>
                     <div className="text-left">
@@ -54,13 +54,13 @@ export function CategoryAddDialog({ onOpenChange }: Props) {
                         <DialogDescription className="text-[11px] text-muted-foreground">Kosongkan Urutan untuk menaruh kategori di akhir.</DialogDescription>
                     </div>
                 </DialogHeader>
-                <Form methods={form} onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
-                    <InputForm name="name" control={form.control} label="Nama Kategori" error={form.formState.errors.name} />
+                <Form methods={form} onSubmit={form.handleSubmit(onSubmit)} className="max-sm:flex max-sm:flex-1 max-sm:flex-col flex flex-col gap-4">
+                    <InputForm name="name" control={form.control} label="Nama kategori" error={form.formState.errors.name} />
                     <InputForm name="sort_order" control={form.control} label="Urutan (opsional)" error={form.formState.errors.sort_order} />
                     {form.formState.errors.root?.message && <p role="alert" className="text-[11px] text-destructive">{form.formState.errors.root.message}</p>}
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Batal</Button>
-                        <Button type="submit" variant="success" disabled={create.isPending}>{create.isPending ? "Menambahkan..." : "Tambah"}</Button>
+                        <Button type="submit" disabled={create.isPending}>{create.isPending ? "Menambahkan..." : "Tambah"}</Button>
                     </DialogFooter>
                 </Form>
             </DialogContent>

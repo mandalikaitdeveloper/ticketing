@@ -3,6 +3,7 @@ import { Paperclip, Plus, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn, formatNumber } from "@/lib/utils";
+import { FormLabel } from "@/components/ui/form/form-label";
 
 export function FileDropzone({ label, accept, files, disabled, help, error, compact, maxFiles, onAdd, onRemove }: {
     label: string; accept: string; files: readonly File[]; disabled?: boolean; help: string; error?: string;
@@ -20,7 +21,7 @@ export function FileDropzone({ label, accept, files, disabled, help, error, comp
 
     return (
         <fieldset ref={group} disabled={disabled} aria-describedby={`${id}-help${error ? ` ${id}-error` : ""}`} className="min-w-0 space-y-2">
-            <legend className={compact ? "sr-only" : "text-sm font-semibold"}>{label}</legend>
+            <FormLabel as="legend" className={compact ? "sr-only" : undefined}>{label}</FormLabel>
             <div className={cn("space-y-2 rounded-md border border-dashed border-border bg-card p-3", compact && "max-sm:px-2")}
                 onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
                     event.preventDefault();
@@ -32,13 +33,13 @@ export function FileDropzone({ label, accept, files, disabled, help, error, comp
                         event.target.value = "";
                     }} />
                 <div className="flex flex-wrap items-center justify-between gap-1">
-                    {compact && <div className="flex items-center gap-1 text-sm font-semibold">
+                    {compact && <FormLabel as="div" className="flex items-center gap-1">
                         <Paperclip aria-hidden="true" className="size-4 text-muted-foreground" />
                         {label}
                         <span role="status" className="text-xs font-medium tabular-nums text-muted-foreground">
                             <span className="sr-only">{label} </span>({files.length}/{maxFiles})
                         </span>
-                    </div>}
+                    </FormLabel>}
                     <Button type="button" variant="outline" size="sm" disabled={disabled || full}
                         className={compact ? "gap-1 px-2 text-primary max-lg:min-h-11 max-[350px]:px-1" : undefined}
                         aria-describedby={`${id}-help`} onClick={() => input.current?.click()}>

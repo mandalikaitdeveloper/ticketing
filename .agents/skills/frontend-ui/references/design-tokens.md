@@ -22,10 +22,13 @@ Never hardcode these values in components. They exist only in `styles.css`.
 | `#19293B` | Foreground and sidebar |
 | `#253E51` | Strong emphasis (`accent-foreground`) |
 | `#416E8B` | Primary action and information |
-| `#6F9FBC` | Focus ring and active sidebar accent |
+| `#5F8BA9` | Field boundary (`--input`) |
+| `#558DB0` | Focus ring (`--ring`) |
+| `#82ACC5` | Active sidebar accent (`--sidebar-accent`) |
 | `#CBDAE6` | Border, secondary, and subtle surface |
 
 Status colors: success `#167249`, warning `#8A5900`, destructive `#C0392B`, info = primary.
+Text on a destructive tint uses `--destructive-text` `#B23528`.
 
 ## Utility map
 
@@ -39,7 +42,7 @@ Status colors: success `#167249`, warning `#8A5900`, destructive `#C0392B`, info
 | Success | `bg-success`, `text-success`, `border-success/25`, `text-success-foreground` |
 | Warning | `bg-warning`, `text-warning`, `border-warning/25`, `text-warning-foreground` |
 | Information | `bg-info`, `text-info`, `border-info/25`, `text-info-foreground` |
-| Danger | `bg-destructive`, `text-destructive`, `border-destructive/25`, `text-destructive-foreground` |
+| Danger | `bg-destructive`, `text-destructive`, `border-destructive/25`, `text-destructive-foreground`; `text-destructive-text` on `bg-destructive/10` |
 | Sidebar | `bg-sidebar`, `text-sidebar-foreground`, `text-sidebar-accent` |
 | Shadow | `shadow-card`, `shadow-elevated` only (DS-E02) |
 

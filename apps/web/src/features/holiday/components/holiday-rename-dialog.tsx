@@ -42,7 +42,7 @@ export function HolidayRenameDialog({ holiday, onOpenChange }: Props) {
 
     return (
         <Dialog open onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-lg">
+            <DialogContent fullScreenBelowSm className="sm:max-w-lg">
                 <DialogHeader className="flex flex-row items-center gap-3">
                     <div className="rounded-md bg-primary/10 p-2.5"><Pencil aria-hidden="true" className="size-5 text-primary" /></div>
                     <div className="text-left">
@@ -50,8 +50,8 @@ export function HolidayRenameDialog({ holiday, onOpenChange }: Props) {
                         <DialogDescription className="text-[11px] text-muted-foreground">Tanggal: {holidayDateLabel(holiday.date)}</DialogDescription>
                     </div>
                 </DialogHeader>
-                <Form methods={form} onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
-                    <InputForm name="name" control={form.control} label="Nama Hari Libur" error={form.formState.errors.name} />
+                <Form methods={form} onSubmit={form.handleSubmit(onSubmit)} className="max-sm:flex max-sm:flex-1 max-sm:flex-col flex flex-col gap-4">
+                    <InputForm name="name" control={form.control} label="Nama hari libur" error={form.formState.errors.name} />
                     {form.formState.errors.root?.message && <p role="alert" className="text-[11px] text-destructive">{form.formState.errors.root.message}</p>}
                     <DialogFooter>
                         <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Batal</Button>

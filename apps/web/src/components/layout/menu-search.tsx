@@ -87,7 +87,7 @@ export function MenuSearch({ children, onNavigate }: MenuSearchProps) {
                         <DialogClose asChild><Button variant="ghost" size="sm">Tutup</Button></DialogClose>
                     </div>
                     <DialogDescription className="px-4 pb-3 text-xs">
-                        Ketik nama menu, misalnya stok atau pembelian.
+                        Ketik nama menu, misalnya tiket atau kalender.
                     </DialogDescription>
                     <Command label="Cari menu" shouldFilter={false} value={selectedValue} onValueChange={setSelected}>
                         <CommandInput ref={inputRef} aria-label="Cari menu" placeholder="Cari nama menu…" value={query}
@@ -100,11 +100,11 @@ export function MenuSearch({ children, onNavigate }: MenuSearchProps) {
                                         const Icon = entry.item.icon;
                                         return (
                                             <CommandItem key={entry.id} value={entry.id} aria-label={`${entry.title} ${entry.context}`}
-                                                onSelect={selectDestination} className="items-start gap-3 px-3 py-2">
+                                                onSelect={selectDestination} className="group items-start gap-3 px-3 py-2">
                                                 {Icon && <Icon className="mt-0.5 size-4" aria-hidden="true" />}
                                                 <span className="min-w-0 flex-1">
                                                     <span className="block break-words font-medium">{entry.title}</span>
-                                                    <span className="block break-words text-xs text-muted-foreground">{entry.context}</span>
+                                                    <span className="block break-words text-xs text-muted-foreground group-data-[selected=true]:text-accent-foreground">{entry.context}</span>
                                                 </span>
                                             </CommandItem>
                                         );

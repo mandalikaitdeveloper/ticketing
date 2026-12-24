@@ -43,7 +43,7 @@ export function ActivityLogFilterBar({
                             placeholder="Cari deskripsi..."
                             value={filters.search ?? ""}
                             onChange={(e) => onSearchChange(e.target.value)}
-                            className="h-9 pl-9 text-xs"
+                            className="h-9 pl-9 lg:text-xs"
                         />
                     </div>
                     <div className="relative">
@@ -52,7 +52,7 @@ export function ActivityLogFilterBar({
                             placeholder="Email"
                             value={filters.email ?? ""}
                             onChange={(e) => onEmailChange(e.target.value)}
-                            className="h-9 pl-9 text-xs"
+                            className="h-9 pl-9 lg:text-xs"
                         />
                     </div>
                     <SelectFilter
@@ -66,7 +66,7 @@ export function ActivityLogFilterBar({
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
                     <div className="flex flex-col gap-1">
                         <Label
-                            className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground"
+                            className="text-xs font-semibold text-muted-foreground"
                         >
                             Rentang tanggal
                         </Label>

@@ -251,3 +251,9 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L229 | 2026-12-24 | tooling | After an install under policy-rc.d, enable each new service and timer, such as certbot.timer, and check it. | policy-rc.d, apt, certbot, certbot.timer, nginx, systemd | active |
 | L230 | 2026-12-23 | tooling | Cite another skill's file with its full .agents/skills path; run check:workflow before you push a skill edit. | check:workflow, workflow-check, missing-reference, skill, references | active |
 | L231 | 2026-12-23 | tooling | With AGY 1.6.3, pick the effort through the model id suffix and omit the --effort flag. | agy, effort, model, gemini, invalid-model-selection | active |
+| L232 | 2026-12-23 | tooling | Launch an AGY reviewer in the background with a timeout of 1800000 ms or more. | agy, timeout, background, review, gemini, killed | active |
+| L233 | 2026-12-23 | docs | After you rewrite a doc section for a fix, check each old bullet: kept, moved, or removed on purpose. | rewrite, bullet, dropped, regression, review, fix, design | active |
+| L234 | 2026-12-23 | docs | Never put a pipe character inside a plan table cell; write alternation as rg -e a -e b. | pipe, table, cell, plan, design-board, rg, alternation | active |
+| L235 | 2026-12-23 | process | When a task applies a rule to every control of an area, list its folder, not remembered files. | plan, files, folder, scope, worker, stopped, shell | active |
+| L236 | 2026-12-23 | frontend | Measure a boundary or ring token against every surface a field sits on, muted included. | contrast, token, input, ring, muted, surface, wcag | active |
+| L237 | 2026-12-24 | review | When AGY returns 429 quota, ask the user: wait for the reset, or name another-family reviewer. | agy, quota, 429, resource_exhausted, reviewer, fallback | active |

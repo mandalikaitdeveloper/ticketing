@@ -108,13 +108,13 @@ export function BulkOthersDialog({ schema, itemLabel, selection, slugs, selected
             </DialogTrigger>
             {slugs.length === 0 && <span className="text-xs text-muted-foreground">Pilih {itemLabel} di halaman ini.</span>}
 
-            <DialogContent className="sm:max-w-md" showCloseButton={false}>
+            <DialogContent fullScreenBelowSm className="sm:max-w-md" showCloseButton={false}>
                 <DialogHeader>
                     <DialogTitle>Ubah Others</DialogTitle>
                     <DialogDescription>Perubahan berlaku untuk {scopeCount} {itemLabel} terpilih di halaman ini.</DialogDescription>
                 </DialogHeader>
 
-                <Form methods={form} onSubmit={form.handleSubmit(submit)} className="space-y-4">
+                <Form methods={form} onSubmit={form.handleSubmit(submit)} className="max-sm:flex max-sm:flex-1 max-sm:flex-col space-y-4">
                     <SelectForm
                         name="is_others"
                         label="Nilai Others"

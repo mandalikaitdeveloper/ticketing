@@ -26,8 +26,8 @@ What Ticketing takes from the Fiori visual foundations, and what it keeps. `docs
 | Information | Non-blocking guidance | `info` |
 | Neutral | No semantic meaning | `border-border bg-muted text-muted-foreground` |
 
-- Status surface: `border-<token>/25 bg-<token>/10 text-<token>`. Solid surface:
-  `bg-<token> text-<token>-foreground` (DS-C04).
+- Status surface: `border-<token>/25 bg-<token>/10 text-<token>`. For `destructive`, the text is
+  `text-destructive-text`. Solid surface: `bg-<token> text-<token>-foreground` (DS-C04).
 - One state per element. A state color is never decoration.
 
 ### Elevation by container (DS-E04)
@@ -48,7 +48,7 @@ What Ticketing takes from the Fiori visual foundations, and what it keeps. `docs
 ### Form label (DS-T04)
 
 - A form label is sentence case, `text-xs font-semibold text-muted-foreground`, no uppercase and
-  no letter spacing. The existing `*Form` wrappers still render the old label (Known Deviation).
+  no letter spacing. The shared `FormLabel` part of the `*Form` wrappers renders it.
 
 ### Layout below `lg` (DS-L08)
 
@@ -84,18 +84,19 @@ not match them exactly.
 - The default icon size is 16 px (`size-4`). Use 12 px at least and 48 px at most.
 - An icon never replaces an essential label. Hide a decorative icon from assistive technology.
 
+## Accessibility targets (implemented)
+
+The contrast token values for `--input`, `--ring`, destructive text on a tint, and the sidebar
+text are implemented. They live in `docs/DESIGN.md` → Accessibility targets and `styles.css`.
+Do not hardcode them in a feature file. Measure a boundary or ring token on every surface a
+field sits on, `muted` included, not only `card` and `background` (L236).
+
 ## Target (not binding yet)
 
 These items need changes to `styles.css` and to shared primitives. A `feature/` branch makes
 those changes and makes the items binding. The same PR adds their DS ids and updates the
 `DESIGN.md` tables (`docs/DESIGN.md` → Change Process). Until then, follow the current
 `DESIGN.md` values. Do not apply a target in a feature file on your own.
-
-### Accessibility targets
-
-The contrast token values for `--input`, `--ring`, destructive text on a tint, and the sidebar
-text are a target. They live in `docs/DESIGN.md` → Accessibility targets (target). Do not apply
-them in a feature file.
 
 ### Content density
 
@@ -117,7 +118,7 @@ Target rules:
 | | Fiori | Ticketing today |
 |---|---|---|
 | Control text | Medium (14 px in the Quartz scale) | `text-sm` (14 px) |
-| Small text | 12 px, for timestamps and units only | `text-[9px]`, `text-[10px]`, `text-[11px]` in table headers, badges, metadata, form labels. The form label is decided: `text-xs`, sentence case (DS-T04); the wrappers change with a later approved `feature/` branch |
+| Small text | 12 px, for timestamps and units only | `text-[9px]`, `text-[10px]`, `text-[11px]` in table headers, badges, and metadata. Form labels are `text-xs`, sentence case, through `FormLabel` (DS-T04) |
 
 The Horizon scale gives no pixel values in the source. The 12 px and 14 px values come from the
 Quartz scale of the same guidelines.

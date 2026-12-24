@@ -118,7 +118,7 @@ describe("assignment form: every required field shows its message on submit (N5)
             screen.getByText(message).closest("div.w-full, div.flex-col")?.contains(field) ?? false;
         expect(await screen.findByText("Staf IT wajib dipilih")).toBeTruthy();
         expect(own("Staf IT wajib dipilih", staff)).toBe(true);
-        expect(own("Jam selesai wajib diisi", screen.getByRole("textbox", { name: /Jam Selesai/ }))).toBe(true);
+        expect(own("Jam selesai wajib diisi", screen.getByRole("textbox", { name: /Jam selesai/ }))).toBe(true);
     });
 
     it("reassign: a missing staff shows its message, and no target message because the target is optional there", async () => {
@@ -138,7 +138,7 @@ describe("assignment form", () => {
         const onClose = setup("assign", makeTicket({ version: 7, allowed_actions: ["assign"] }));
         await chooseNina();
         fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
-        const time = screen.getByRole("textbox", { name: /Jam Selesai/ });
+        const time = screen.getByRole("textbox", { name: /Jam selesai/ });
         await waitFor(() => expect(time).toHaveProperty("value", "19:30"));
         fireEvent.change(time, { target: { value: "2005" } });
         expect(time).toHaveProperty("value", "20:05");
@@ -160,8 +160,8 @@ describe("assignment form", () => {
         });
         vi.mocked(service.reassign).mockResolvedValueOnce({ ...ticket, version: 8 });
         const onClose = setup("reassign", ticket);
-        expect(screen.getByRole("textbox", { name: /Jam Selesai/ })).toHaveProperty("disabled", true);
-        expect(screen.getByText("Tanggal Selesai")).toBeTruthy(); // DS-W02: a field label uses title case
+        expect(screen.getByRole("textbox", { name: /Jam selesai/ })).toHaveProperty("disabled", true);
+        expect(screen.getByText("Tanggal selesai")).toBeTruthy(); // DS-W02: a field label uses sentence case
         const staff = await screen.findByRole("combobox", { name: /PIC/ });
         await waitFor(() => expect(staff).toHaveProperty("disabled", false));
         fireEvent.click(staff);
@@ -219,16 +219,16 @@ describe("assignment form: planned start and finish", () => {
 
     it("AC77, AC79: Mulai sekarang hides the start inputs, Jadwalkan shows them, and neither starts work", () => {
         setup("assign", makeTicket({ allowed_actions: ["assign"] }));
-        expect(screen.getByText("Target Mulai (WIB)")).toBeTruthy();
+        expect(screen.getByText("Target mulai (WIB)")).toBeTruthy();
         expect(screen.getByRole("radio", { name: "Mulai sekarang" }).getAttribute("aria-checked")).toBe("true");
         expect(screen.getByText("Pekerjaan dimulai saat staf memilih Mulai Proses.")).toBeTruthy();
-        expect(screen.queryByRole("button", { name: "Tanggal Mulai" })).toBeNull();
-        expect(screen.queryByRole("textbox", { name: /Jam Mulai/ })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Tanggal mulai" })).toBeNull();
+        expect(screen.queryByRole("textbox", { name: /Jam mulai/ })).toBeNull();
         fireEvent.click(screen.getByRole("radio", { name: "Jadwalkan" }));
-        expect(screen.getByRole("button", { name: "Tanggal Mulai" })).toBeTruthy();
-        expect(time(/Jam Mulai/)).toBeTruthy();
+        expect(screen.getByRole("button", { name: "Tanggal mulai" })).toBeTruthy();
+        expect(time(/Jam mulai/)).toBeTruthy();
         fireEvent.click(screen.getByRole("radio", { name: "Mulai sekarang" }));
-        expect(screen.queryByRole("textbox", { name: /Jam Mulai/ })).toBeNull();
+        expect(screen.queryByRole("textbox", { name: /Jam mulai/ })).toBeNull();
     });
 
     it.each([
@@ -245,10 +245,10 @@ describe("assignment form: planned start and finish", () => {
         const ticket = editTicket({ status: "in_progress", allowed_actions: ["reassign", "change_priority", "change_target"] });
         vi.mocked(service.reassign).mockResolvedValueOnce({ ...ticket, version: 6 });
         const onClose = setupEdit("reassign", ticket);
-        expect(screen.getByText("Target Mulai (WIB)")).toBeTruthy();
+        expect(screen.getByText("Target mulai (WIB)")).toBeTruthy();
         expect(screen.getByText("Senin, 28 Des 2026, 13.00")).toBeTruthy();
         expect(screen.queryByRole("radio", { name: "Jadwalkan" })).toBeNull();
-        expect(screen.queryByRole("button", { name: "Tanggal Mulai" })).toBeNull();
+        expect(screen.queryByRole("button", { name: "Tanggal mulai" })).toBeNull();
         await chooseNina();
         await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Alihkan" })); });
         expect(onClose).toHaveBeenCalledOnce();
@@ -263,15 +263,15 @@ describe("assignment form: planned start and finish", () => {
     it("an edit dialog with change_start opens on Jadwalkan with the stored start", () => {
         setupEdit("change_priority", editTicket());
         expect(screen.getByRole("radio", { name: "Jadwalkan" }).getAttribute("aria-checked")).toBe("true");
-        expect(time(/Jam Mulai/)).toHaveProperty("value", "13:00");
-        expect(time(/Jam Selesai/)).toHaveProperty("value", "16:00");
+        expect(time(/Jam mulai/)).toHaveProperty("value", "13:00");
+        expect(time(/Jam selesai/)).toHaveProperty("value", "16:00");
     });
 
     it("a legacy reassign without a start sends the staff only, and an unrelated edit never asks for a start", async () => {
         const ticket = editTicket({ planned_start_at: null });
         vi.mocked(service.reassign).mockResolvedValueOnce({ ...ticket, version: 6 });
         const onClose = setupEdit("reassign", ticket);
-        expect(time(/Jam Mulai/)).toHaveProperty("value", "");
+        expect(time(/Jam mulai/)).toHaveProperty("value", "");
         await chooseNina();
         await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Alihkan" })); });
         expect(onClose).toHaveBeenCalledOnce();
@@ -282,12 +282,12 @@ describe("assignment form: planned start and finish", () => {
         const late = deferred<ReturnType<typeof answer>>();
         vi.mocked(service.targetSuggestion).mockReturnValueOnce(late.promise);
         setupEdit("change_priority", editTicket());
-        typeTime(/Jam Mulai/, "1700");
+        typeTime(/Jam mulai/, "1700");
         expect(await screen.findByText(orderMessage)).toBeTruthy();
-        expect(time(/Jam Selesai/)).toHaveProperty("value", "16:00");
+        expect(time(/Jam selesai/)).toHaveProperty("value", "16:00");
         expect(service.targetSuggestion).toHaveBeenCalledExactlyOnceWith(1087, { priority: "high", start_at: "2026-12-28T17:00:00+07:00" });
         await act(async () => { late.resolve(answer(new Date("2026-12-29T03:00:00Z"), new Date("2026-12-28T10:00:00Z"))); });
-        expect(time(/Jam Selesai/)).toHaveProperty("value", "16:00");
+        expect(time(/Jam selesai/)).toHaveProperty("value", "16:00");
         expect(await screen.findByText(/Usulan: .*29 Des 2026, 10[.:]00/)).toBeTruthy();
         fireEvent.click(screen.getByRole("button", { name: "Simpan" }));
         await act(async () => { await Promise.resolve(); });
@@ -301,13 +301,13 @@ describe("assignment form: planned start and finish", () => {
         setupEdit("change_priority", editTicket());
         fireEvent.click(screen.getByRole("radio", { name: "Rendah" }));
         expect(await screen.findByText(/Usulan: .*29 Des 2026, 10[.:]00/)).toBeTruthy();
-        expect(time(/Jam Selesai/)).toHaveProperty("value", "16:00");
+        expect(time(/Jam selesai/)).toHaveProperty("value", "16:00");
         fireEvent.click(screen.getByRole("button", { name: "Gunakan usulan" }));
-        expect(time(/Jam Selesai/)).toHaveProperty("value", "10:00");
+        expect(time(/Jam selesai/)).toHaveProperty("value", "10:00");
         expect(screen.queryByText(/Usulan: /)).toBeNull();
         // The source is automatic now: the next proposal replaces the finish without a click.
         fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
-        await waitFor(() => expect(time(/Jam Selesai/)).toHaveProperty("value", "14:00"));
+        await waitFor(() => expect(time(/Jam selesai/)).toHaveProperty("value", "14:00"));
     });
 
     it("a late proposal does not replace a finish that the person typed", async () => {
@@ -316,9 +316,9 @@ describe("assignment form: planned start and finish", () => {
         setup("assign", makeTicket({ allowed_actions: ["assign"] }));
         fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
         expect(await screen.findByText("Memuat usulan target...")).toBeTruthy();
-        typeTime(/Jam Selesai/, "2005");
+        typeTime(/Jam selesai/, "2005");
         await act(async () => { pending.resolve(answer(new Date("2026-12-29T03:00:00Z"))); });
-        expect(time(/Jam Selesai/)).toHaveProperty("value", "20:05");
+        expect(time(/Jam selesai/)).toHaveProperty("value", "20:05");
         expect(screen.queryByText("Memuat usulan target...")).toBeNull();
     });
 
@@ -329,8 +329,8 @@ describe("assignment form: planned start and finish", () => {
         await chooseNina();
         fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
         expect((await screen.findByRole("alert")).textContent).toBe("Usulan tidak dapat dimuat. Isi target sendiri.");
-        await pickDate("Tanggal Selesai", "29");
-        typeTime(/Jam Selesai/, "1000");
+        await pickDate("Tanggal selesai", "29");
+        typeTime(/Jam selesai/, "1000");
         await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Tugaskan" })); });
         await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
         expect(service.assign).toHaveBeenCalledExactlyOnceWith(1087, {
@@ -347,15 +347,15 @@ describe("assignment form: planned start and finish", () => {
         setup("assign", makeTicket({ allowed_actions: ["assign"] }));
         fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
         fireEvent.click(screen.getByRole("radio", { name: "Jadwalkan" }));
-        await pickDate("Tanggal Mulai", "28");
-        typeTime(/Jam Mulai/, "1300");
+        await pickDate("Tanggal mulai", "28");
+        typeTime(/Jam mulai/, "1300");
         fireEvent.click(screen.getByRole("radio", { name: "Mulai sekarang" }));
         await waitFor(() => expect(service.targetSuggestion).toHaveBeenCalledTimes(3));
         await act(async () => { third.resolve(answer(new Date("2026-12-30T07:00:00Z"), new Date("2026-12-20T03:05:00Z"))); });
-        await waitFor(() => expect(time(/Jam Selesai/)).toHaveProperty("value", "14:00"));
+        await waitFor(() => expect(time(/Jam selesai/)).toHaveProperty("value", "14:00"));
         await act(async () => { second.resolve(answer(new Date("2026-12-31T03:00:00Z"), start28)); });
         await act(async () => { first.resolve(answer(new Date("2026-12-29T03:00:00Z"), new Date("2026-12-20T03:00:00Z"))); });
-        expect(time(/Jam Selesai/)).toHaveProperty("value", "14:00");
+        expect(time(/Jam selesai/)).toHaveProperty("value", "14:00");
         expect(vi.mocked(service.targetSuggestion).mock.calls).toEqual([
             [1087, { priority: "high" }],
             [1087, { priority: "high", start_at: "2026-12-28T13:00:00+07:00" }],
@@ -404,12 +404,12 @@ describe("assignment form: planned start and finish", () => {
         setup("assign", makeTicket({ allowed_actions: ["assign"] }));
         fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
         expect(await screen.findByText("Memuat usulan target...")).toBeTruthy();
-        typeTime(/Jam Selesai/, "2005");
+        typeTime(/Jam selesai/, "2005");
         await act(async () => { pending.resolve(answer(new Date("2026-12-29T03:00:00Z"))); });
-        expect(time(/Jam Selesai/)).toHaveProperty("value", "20:05");
+        expect(time(/Jam selesai/)).toHaveProperty("value", "20:05");
         expect(await screen.findByText(/Usulan: .*29 Des 2026, 10[.:]00/)).toBeTruthy();
         fireEvent.click(screen.getByRole("button", { name: "Gunakan usulan" }));
-        expect(time(/Jam Selesai/)).toHaveProperty("value", "10:00");
+        expect(time(/Jam selesai/)).toHaveProperty("value", "10:00");
     });
 
     it("F5: an automatic finish is cleared when the latest proposal fails, with the manual hint", async () => {
@@ -418,10 +418,10 @@ describe("assignment form: planned start and finish", () => {
             .mockRejectedValueOnce(new ApiClientError(500, "Boom"));
         setup("assign", makeTicket({ allowed_actions: ["assign"] }));
         fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
-        await waitFor(() => expect(time(/Jam Selesai/)).toHaveProperty("value", "10:00"));
+        await waitFor(() => expect(time(/Jam selesai/)).toHaveProperty("value", "10:00"));
         fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
         expect((await screen.findByRole("alert")).textContent).toBe("Usulan tidak dapat dimuat. Isi target sendiri.");
-        expect(time(/Jam Selesai/)).toHaveProperty("value", "");
+        expect(time(/Jam selesai/)).toHaveProperty("value", "");
     });
 
     it("F5: an automatic finish is cleared when the latest proposal answers null, with the manual hint", async () => {
@@ -430,10 +430,10 @@ describe("assignment form: planned start and finish", () => {
             .mockResolvedValueOnce(answer(null));
         setup("assign", makeTicket({ allowed_actions: ["assign"] }));
         fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
-        await waitFor(() => expect(time(/Jam Selesai/)).toHaveProperty("value", "10:00"));
+        await waitFor(() => expect(time(/Jam selesai/)).toHaveProperty("value", "10:00"));
         fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
         expect(await screen.findByText("Tidak ada usulan target. Isi target sendiri.")).toBeTruthy();
-        expect(time(/Jam Selesai/)).toHaveProperty("value", "");
+        expect(time(/Jam selesai/)).toHaveProperty("value", "");
     });
 
     // Target-start QA Q3 (CODE fe r3 F1): each case starts from an active proposal that differs from the stored finish (16:00),
@@ -449,10 +449,10 @@ describe("assignment form: planned start and finish", () => {
         const onClose = setupEdit("change_priority", editTicket());
         fireEvent.click(screen.getByRole("radio", { name: "Rendah" }));
         fireEvent.click(await screen.findByRole("button", { name: "Gunakan usulan" }));
-        expect(time(/Jam Selesai/)).toHaveProperty("value", "10:00");
+        expect(time(/Jam selesai/)).toHaveProperty("value", "10:00");
         fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
         expect(await screen.findByText(hint)).toBeTruthy();
-        expect(time(/Jam Selesai/)).toHaveProperty("value", "16:00");
+        expect(time(/Jam selesai/)).toHaveProperty("value", "16:00");
         await waitFor(() => expect(screen.queryByText("Memuat usulan target...")).toBeNull());
         await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Simpan" })); });
         await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
@@ -466,7 +466,7 @@ describe("assignment form: planned start and finish", () => {
         setupEdit("change_priority", editTicket());
         fireEvent.click(screen.getByRole("radio", { name: "Rendah" }));
         expect(await screen.findByText("Tidak ada usulan target. Isi target sendiri.")).toBeTruthy();
-        expect(time(/Jam Selesai/)).toHaveProperty("value", "16:00");
+        expect(time(/Jam selesai/)).toHaveProperty("value", "16:00");
     });
 
     it("F5: a manual finish stays when the latest proposal fails", async () => {
@@ -475,11 +475,11 @@ describe("assignment form: planned start and finish", () => {
             .mockRejectedValueOnce(new ApiClientError(500, "Boom"));
         setup("assign", makeTicket({ allowed_actions: ["assign"] }));
         fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
-        await waitFor(() => expect(time(/Jam Selesai/)).toHaveProperty("value", "10:00"));
-        typeTime(/Jam Selesai/, "2005");
+        await waitFor(() => expect(time(/Jam selesai/)).toHaveProperty("value", "10:00"));
+        typeTime(/Jam selesai/, "2005");
         fireEvent.click(screen.getByRole("radio", { name: "Sedang" }));
         expect(await screen.findByRole("alert")).toBeTruthy();
-        expect(time(/Jam Selesai/)).toHaveProperty("value", "20:05");
+        expect(time(/Jam selesai/)).toHaveProperty("value", "20:05");
     });
 
     it("AC77, AC82: a scheduled assign asks the proposal from the start and sends both targets", async () => {
@@ -490,12 +490,12 @@ describe("assignment form: planned start and finish", () => {
         const onClose = setup("assign", makeTicket({ version: 7, allowed_actions: ["assign"] }));
         await chooseNina();
         fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
-        await waitFor(() => expect(time(/Jam Selesai/)).toHaveProperty("value", "10:00"));
+        await waitFor(() => expect(time(/Jam selesai/)).toHaveProperty("value", "10:00"));
         fireEvent.click(screen.getByRole("radio", { name: "Jadwalkan" }));
-        await pickDate("Tanggal Mulai", "28");
-        typeTime(/Jam Mulai/, "1300");
+        await pickDate("Tanggal mulai", "28");
+        typeTime(/Jam mulai/, "1300");
         await waitFor(() => expect(service.targetSuggestion).toHaveBeenCalledTimes(2));
-        await waitFor(() => expect(screen.getByRole("button", { name: "Tanggal Selesai" }).textContent).toContain("29 Desember 2026"));
+        await waitFor(() => expect(screen.getByRole("button", { name: "Tanggal selesai" }).textContent).toContain("29 Desember 2026"));
         await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Tugaskan" })); });
         await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
         expect(service.assign).toHaveBeenCalledExactlyOnceWith(1087, {
@@ -518,10 +518,10 @@ describe("assignment form: planned start and finish", () => {
         setup("assign", makeTicket({ version: 7, allowed_actions: ["assign"] }));
         await chooseNina();
         fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
-        await waitFor(() => expect(time(/Jam Selesai/)).toHaveProperty("value", "10:00"));
+        await waitFor(() => expect(time(/Jam selesai/)).toHaveProperty("value", "10:00"));
         fireEvent.click(screen.getByRole("radio", { name: "Jadwalkan" }));
-        await pickDate("Tanggal Mulai", "20");
-        typeTime(/Jam Mulai/, "0900");
+        await pickDate("Tanggal mulai", "20");
+        typeTime(/Jam mulai/, "0900");
         await waitFor(() => expect(screen.queryByText("Memuat usulan target...")).toBeNull());
         await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Tugaskan" })); });
         expect(await screen.findByText("Pilih waktu mulai setelah waktu sekarang.")).toBeTruthy();
@@ -532,7 +532,7 @@ describe("assignment form: planned start and finish", () => {
         vi.mocked(service.targetSuggestion).mockResolvedValue(answer(null, new Date("2026-12-28T04:00:00Z")));
         vi.mocked(service.changePriority).mockResolvedValueOnce(editTicket({ version: 6 }));
         const onClose = setupEdit("change_priority", editTicket({ target_at: new Date("2026-12-29T09:00:00Z") }));
-        typeTime(/Jam Mulai/, "1100");
+        typeTime(/Jam mulai/, "1100");
         await waitFor(() => expect(screen.queryByText("Memuat usulan target...")).toBeNull());
         await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Simpan" })); });
         await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
@@ -644,7 +644,7 @@ describe("assignment form: PIC and Pendamping", () => {
         await chooseNina();
         await chooseHelper(/Citra \(1 tiket terbuka\)/);
         fireEvent.click(screen.getByRole("radio", { name: "Tinggi" }));
-        await waitFor(() => expect(screen.getByRole("textbox", { name: /Jam Selesai/ })).toHaveProperty("value", "19:30"));
+        await waitFor(() => expect(screen.getByRole("textbox", { name: /Jam selesai/ })).toHaveProperty("value", "19:30"));
         fireEvent.click(screen.getByRole("button", { name: "Tugaskan" }));
         await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
         expect(service.assign).toHaveBeenCalledExactlyOnceWith(1087, {
@@ -702,6 +702,18 @@ describe("assignment form: PIC and Pendamping", () => {
 
         const editable = () => makeTicket({
             ...ticket(), helpers: [nina, citra], allowed_actions: ["change_priority", "reassign", "change_helpers"],
+        });
+
+        it("AC18: uses the success variant to save and the primary variant to transfer", async () => {
+            setup("change_priority", editable());
+            expect(screen.getByRole("button", { name: "Simpan" }).classList.contains("bg-success")).toBe(true);
+
+            await chooseNina();
+            expect(screen.getByRole("button", { name: "Alihkan" }).classList.contains("bg-primary")).toBe(true);
+
+            fireEvent.click(screen.getByRole("combobox", { name: /PIC/ }));
+            fireEvent.click(await screen.findByRole("option", { name: /Adi/ }));
+            expect(screen.getByRole("button", { name: "Simpan" }).classList.contains("bg-success")).toBe(true);
         });
 
         it("preselects the PIC and transfers the ticket and helper changes in one request", async () => {

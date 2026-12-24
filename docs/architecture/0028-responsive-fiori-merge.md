@@ -36,7 +36,7 @@ Status: Accepted (2026-12-24, user decision, plan `docs/plans/2026-12-24-fiori-r
 flowchart TB
     I["Identity (every width)<br/>Poppins, blue palette, shadcn/ui, styles.css tokens, light theme<br/>Owner: DESIGN.md"]
     D["From lg (1024px)<br/>Fiori Web floorplans<br/>table, filter row, object page, dialog"]
-    M["Below lg<br/>Fiori Android patterns in web form<br/>object-cell cards, filter Sheet, bottom action bar,<br/>sequential list to detail, full-screen form dialog below sm,<br/>44px targets, 16px input text<br/>Phone (below md): cards, bottom bar. Band md to lg: fitting table or cards, header action"]
+    M["Below lg<br/>Fiori Android patterns in web form<br/>object-cell cards, filter Sheet, bottom action bar,<br/>sequential list to detail, full-screen form dialog below sm,<br/>44px targets, 16px input text<br/>Phone (below md): cards, bottom bar. Band md to lg: fitting table or cards,<br/>page actions in the header, finishing actions in the footer"]
     X["Rejected: Horizon theme, SAP theme files, UI5,<br/>Android dp breakpoints, user-agent sniffing"]
     I --> D
     I --> M
@@ -67,6 +67,13 @@ flowchart TB
 ## Accessibility targets from the same session
 
 The user decided on 2026-12-24 to record WCAG targets for four tokens. They are targets, not implemented. DESIGN.md → Accessibility targets lists the values. The measurements below come from the script in the appendix.
+
+Amendment (2026-12-24, `docs/plans/2026-12-24-fe-fiori-foundation.md` note N5, L236): the targets are implemented. The first `--input #6892AE` and `--ring #5E93B4` reach only 2.99:1 on the filter row `bg-muted/50`, so the branch uses `--input #5F8BA9` and `--ring #558DB0`. The same formula gives these observed ratios:
+
+```text
+--input #5f8ba9: card 3.65:1, background 3.42:1, muted 3.17:1
+--ring #558db0: card 3.61:1, background 3.38:1, muted 3.13:1
+```
 
 ## Appendix: measuring script
 

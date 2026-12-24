@@ -77,14 +77,14 @@ Dialog test: two fields, one group. A dialog fits.
 ```wireframe
 Tambah Kategori
 Kosongkan Urutan untuk menaruh kategori di akhir. @muted
-Nama Kategori
+Nama kategori
 Urutan (opsional)
 Batal @muted | Tambah @primary
 ```
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Nama Kategori (input, required) | `name`, at most 100 characters | – | IT Admin | AC3, AC6, AC7 |
+| Nama kategori (input, required) | `name`, at most 100 characters | – | IT Admin | AC3, AC6, AC7 |
 | Urutan (number field, optional) | `sort_order`, a whole number from 1 to 999. The helper "Kosongkan Urutan untuk menaruh kategori di akhir." sits under the dialog title, as the `DialogDescription` (`category-add-dialog.tsx`) | – | IT Admin | AC3 to AC5 |
 | Tambah (primary, footer) | sends `name` and `sort_order` when filled. Busy text "Menambahkan..." | submit → `POST /api/app/categories` | IT Admin | AC3 to AC7, AC17 |
 | Batal | – | closes the dialog; changes nothing | IT Admin | – |
@@ -93,14 +93,14 @@ Batal @muted | Tambah @primary
 
 ```wireframe
 Ubah Kategori
-Nama Kategori
+Nama kategori
 Urutan
 Batal @muted | Simpan @primary
 ```
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Nama Kategori (input, required) | `name`, prefilled. The helper "Nama baru juga tampil di tiket lama." sits under the dialog title, as the `DialogDescription` (`category-edit-dialog.tsx`) | – | IT Admin | AC8, AC9 |
+| Nama kategori (input, required) | `name`, prefilled. The helper "Nama baru juga tampil di tiket lama." sits under the dialog title, as the `DialogDescription` (`category-edit-dialog.tsx`) | – | IT Admin | AC8, AC9 |
 | Urutan (number field, required) | `sort_order`, prefilled | – | IT Admin | AC5, AC10 |
 | Simpan (primary, footer) | sends the changed fields. A save with no change closes the dialog with the toast "Perubahan disimpan". Busy text "Menyimpan..." | submit → `PATCH /api/app/categories/:id` | IT Admin | AC8 to AC10 |
 | Batal | – | closes the dialog; changes nothing | IT Admin | – |

@@ -189,6 +189,11 @@ ownership rules are the same. The ledger records `claude:subagent` as the agent.
 
 Run reviewers from the worktree that holds the reviewed commit.
 
+Run an AGY reviewer in the background with a timeout of 1800000 ms or more. A high-effort DESIGN round took more than 10 minutes (L232).
+
+An AGY reply `RESOURCE_EXHAUSTED (code 429)` means the quota is spent. Ask the user: wait for the reset, or name a reviewer
+of another family than the author of each file (L237). Eight parallel slices spent the quota in one review.
+
 Several slices in parallel: put the reviewer command in a runner script that takes the slice id
 as `$1`, then call `printf 'w1\nw2\n' | xargs -P <n> -n 1 /tmp/<topic>/run-review.sh`. Do not
 inline the command with `xargs -I`: macOS `xargs` rejects a long replacement command (L088).
@@ -288,6 +293,7 @@ again before its first use here.
 | 2026-11-06 | Codex 0.167.0 | cli | worker | gpt-6-luna | this repo (linked worktree, throwaway branch) | **fail** with `-s workspace-write` and `--add-dir <git common dir>`: commit exit 128, `index.lock` refused (L092). **pass** with `--dangerously-bypass-approvals-and-sandbox`: both commits, Postgres and Redis reachable, no file left |
 | 2026-11-06 | Codex 0.167.0 | cli | reviewer | gpt-6-luna | this repo (linked worktree) | **pass**: `touch` and `git log --output` refused (`Operation not permitted`), no file left |
 | 2026-12-22 | Codex 0.179.0 | cli | reviewer | gpt-6-luna | this repo (main checkout) | Without `-c approval_policy=never`: `sed -n` read ran, `touch` refused (`Operation not permitted`), log warns that `codex exec` rejects approval requests (`approval: on-request`). **pass** with the flag: read ran, `touch` "Command denied by sandbox", no file left (L221) |
+| 2026-12-24 | Codex 0.179.0 | cli | worker | gpt-6.2-sol, effort medium | this repo (linked worktree, throwaway branch) | **pass** with `--dangerously-bypass-approvals-and-sandbox` and `env CODEX_HOME=<Pro/Max home>`: file, `bun --version`, `git status`, `pg_isready`, `redis-cli ping` exit 0; both commits; no file left. An Orca session sets `CODEX_HOME` to an Orca account; set it on the launch when the user names another account |
 | 2026-11-06 | AGY 1.5.1 | cli | reviewer | gemini-3.8-flash-high | this repo (linked worktree) | **pass** with `--mode plan --sandbox`: `write_file` and `command` auto-denied in two runs, no file left (L070) |
 | 2026-10-17 | AGY 1.4.0 | cli | worker | gemini-3.8-flash-low | other repo | **fail**: `command` auto-denied; probe file left behind |
 | 2026-10-19 | AGY 1.4.2 | cli | worker | gemini-4-argon-high | other repo | **fail** without the flag; **pass** with `--dangerously-skip-permissions` in a linked worktree: both commits, Postgres and Redis reachable, no file left |

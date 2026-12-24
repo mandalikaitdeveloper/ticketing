@@ -74,7 +74,8 @@ Use the return value for the rest:
 
 ## 7. Unsaved changes
 
-No Ticketing screen uses an unsaved-changes guard yet. For a long page form (replenishment plan editor
+Only the create-ticket page uses a page guard (`useBlocker` in
+`features/ticket/components/ticket-create-page.tsx`). For a long page form (replenishment plan editor
 size), use `useBlocker` from `@tanstack/react-router` with a shadcn `Dialog`, never
 `window.confirm`:
 
@@ -103,11 +104,13 @@ const blocker = useBlocker({
   `disabled`, `withResolver`, and the resolver `status` / `proceed` / `reset`.
 - The browser shows its own dialog only for a tab close (`enableBeforeUnload`); it cannot be
   styled.
-- Use the `useBlocker` guard for long page forms. Ask before you add the first one.
-- A dialog with a free-text field (textarea or long text) guards unsaved input (DS-O05).
-  - When `form.formState.isDirty` is true, call `e.preventDefault()` in the `onInteractOutside`
-    prop of `DialogContent`.
-  - When dirty and the user presses Escape, X, or "Batal", open a `ConfirmDialog`
-    "Buang isian?" with the verb "Buang".
-  - When it is false, close the dialog without a question.
-  - No dialog has this guard yet (Known Deviation in `docs/DESIGN.md`).
+- Use the `useBlocker` guard for long page forms, as the create-ticket page does.
+- A dialog with a free-text field (textarea or long text) guards unsaved input (DS-O05). Use the
+  shared hook `useDiscardGuard({ dirty, busy, onClose })` (`components/ui/dialog/use-discard-guard.tsx`):
+  - Pass `form.formState.isDirty` as `dirty`. A dialog with attachments also counts one or more
+    files as dirty.
+  - Wire `onOpenChange` to `Dialog`, `onInteractOutside` to `DialogContent`, and `onCancel` to
+    "Batal". Render `confirm` inside the dialog.
+  - While `busy`, nothing closes the dialog. An outside click also does nothing while it is dirty.
+  - When not busy, Escape, X, or "Batal" on a dirty dialog opens the `ConfirmDialog` "Buang isian?"
+    with the verb "Buang". On a clean dialog they close it without a question.

@@ -171,4 +171,12 @@ describe("sidebar navigation", () => {
         fireEvent.click(screen.getByRole("link", { name: "Log Aktivitas" }));
         expect(onNavigate).toHaveBeenCalledOnce();
     });
+
+    it("names a collapsed link without a counter without a title attribute", () => {
+        state.permissions = [PERMISSIONS.ticketing.activityLogRead];
+        render(<SidebarNav collapsed />);
+        const link = screen.getByRole("link", { name: "Log Aktivitas" });
+        expect(link.getAttribute("aria-label")).toBe("Log Aktivitas");
+        expect(link.hasAttribute("title")).toBe(false);
+    });
 });

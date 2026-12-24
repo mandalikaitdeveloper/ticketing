@@ -25,7 +25,7 @@ function foregroundOnTint(classes: string): boolean {
     }
     const base = byVariant.get("") ?? [];
     // Color utilities only: `text-sm` or `bg-clip-text` set no color, so they do not replace an inherited one.
-    const SEMANTIC = "(?:primary|secondary|muted|accent|success|warning|info|destructive|background|foreground|card|popover|border|transparent|white|black|current|inherit)";
+    const SEMANTIC = "(?:primary|secondary|muted|accent|success|warning|info|destructive-text|destructive|background|foreground|card|popover|border|transparent|white|black|current|inherit)";
     const isBackground = (utility: string) => new RegExp(`^bg-${SEMANTIC}(?:-foreground)?(?:\\/\\d+)?$`).test(utility);
     const isText = (utility: string) => new RegExp(`^text-${SEMANTIC}(?:-foreground)?(?:\\/\\d+)?$`).test(utility);
     // A variant keeps the base background and text color unless it sets its own (`hover:text-x` on a base tint).
@@ -55,7 +55,11 @@ describe("frontend palette contract", () => {
         expect(styles.toLowerCase()).toMatch(/--sidebar:\s*#19293b/);
         expect(styles.toLowerCase()).toMatch(/--accent-foreground:\s*#253e51/);
         expect(styles.toLowerCase()).toMatch(/--primary:\s*#416e8b/);
-        expect(styles.toLowerCase()).toMatch(/--sidebar-accent:\s*#6f9fbc/);
+        expect(styles.toLowerCase()).toMatch(/--sidebar-accent:\s*#82acc5/);
+        expect.soft(styles.toLowerCase()).toMatch(/--input:\s*#5f8ba9/);
+        expect.soft(styles.toLowerCase()).toMatch(/--ring:\s*#558db0/);
+        expect(styles.toLowerCase()).toMatch(/--destructive-text:\s*#b23528/);
+        expect(root).toContain('<html lang="id"');
         expect(styles.toLowerCase()).toMatch(/--border:\s*#cbdae6/);
         expect(styles).toMatch(/--font-mono:\s*"Poppins"/);
         expect(root).not.toContain("geist-mono");
@@ -90,6 +94,7 @@ describe("frontend palette contract", () => {
         // A variant inherits the base background: a white hover text over the base tint is unreadable.
         expect(foregroundOnTint("bg-warning/10 text-warning hover:text-warning-foreground")).toBe(true);
         expect(foregroundOnTint("bg-warning hover:bg-warning/10 hover:text-warning")).toBe(false);
+        expect(foregroundOnTint("bg-destructive text-destructive-foreground hover:bg-destructive/10 hover:text-destructive-text")).toBe(false);
         expect(foregroundOnTint("bg-warning text-warning-foreground hover:bg-warning/10")).toBe(true);
         // A size or clip utility is not a color: the white base text stays over the hover tint.
         expect(foregroundOnTint("bg-warning text-warning-foreground hover:bg-warning/10 hover:text-sm")).toBe(true);

@@ -321,7 +321,7 @@
       "severity": "error",
       "scope": ["apps/web/src/features/**", "apps/web/src/app/**"],
       "enforcement": "review",
-      "message": "List report: title, optional tabs, filter row, table. The primary action, when the user has one, sits beside the title, not in the filter row. Below lg, DS-L08 changes this layout: filters sit in a Sheet, a phone shows object-cell cards, and on a phone the primary action sits in the sticky bottom action bar. A worklist has no filter row; it uses tabs with counts."
+      "message": "List report: title, optional tabs, filter row, table. The primary action, when the user has one, sits beside the title, not in the filter row. Below lg, DS-L08 changes this layout, and the filters sit in a Sheet. On a phone, rows show as object-cell cards, and the primary action sits in the sticky bottom action bar. A worklist has no filter row; it uses tabs with counts."
     },
     {
       "id": "DS-F03",

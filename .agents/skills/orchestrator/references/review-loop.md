@@ -4,10 +4,10 @@ One procedure for every stage: DESIGN (O1), PLAN (O2), CODE per track (O6), CODE
 (O7). Inline runs use it too. The reviewer runs read-only with a `cli` reviewer row from
 `transports.md`.
 
-Effort: propose effort `high` for the DESIGN and PLAN reviewers; the roster records the user's choice (Codex
-`-c model_reasoning_effort=high`, AGY a `-high` model id such as `gemini-4-neon-high`, L231;
-`roster.md` §2). In the 2026-10-20 flow
-trial, a PLAN reviewer at effort `medium` found one new medium finding per round for 6 rounds.
+Effort: propose effort `high` for the DESIGN and PLAN reviewers. The roster records the user's
+choice (`roster.md` §2). Codex takes `-c model_reasoning_effort=high`; AGY takes a `-high` model
+id such as `gemini-4-neon-high` (L231). In the 2026-10-20 flow trial, a PLAN reviewer at effort
+`medium` found one new medium finding per round for 6 rounds.
 The prompt also asks for all findings in one reply (`.agents/prompt-review.md`, rule 7).
 
 | Stage | Reviewer | Target | Saved as |
@@ -52,6 +52,7 @@ A track worktree that merged another track for module parity (an `fe` branch tha
    a fix that changes an approved rule (README `BR*`, `AB*`) goes to the user first (L022).
 5. **Fix.**
    - DESIGN or PLAN: the doc author fixes. If the doc author is the orchestrator, it edits.
+   - After a rewrite of a doc section, check each old bullet: kept, moved, or removed on purpose (L233).
    - CODE: send a fix dispatch (`worker-spec.md`) to the track owner. The orchestrator never
      edits worker code. The owner reruns its track checks and commits.
 6. **Next round** starts at step 1 with the new SHA and the previous review file. Start it only

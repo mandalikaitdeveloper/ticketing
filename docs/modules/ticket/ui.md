@@ -102,7 +102,7 @@ Floorplan: object page, create mode (DS-F03). Dialog test (`frontend-design`): t
 ```wireframe
 Sidebar @sidebar | Buat Tiket @primary
 Judul
-Jenis Permintaan
+Jenis permintaan
 Kategori
 Deskripsi
 Jangan menulis kata sandi di deskripsi. @muted
@@ -114,7 +114,7 @@ Batal @muted | Buat Tiket @primary
 | Back link | fixed text "Tiket Saya" above the title, as on the detail (`ticket-create-page.tsx`) | → ticket list | Requester | – |
 | Title block | fixed text "Buat Tiket" | – | Requester | – |
 | Judul (input, required) | sends `title` (1 to 120 characters after trim). Helper text under the field: "Judul dapat dilihat semua karyawan di kalender IT. Jangan menulis data rahasia." (BR34) | – | Requester | AC5 to AC8, AC19, AC66 |
-| Jenis Permintaan (radio group, required) | sends `type`. Four options, each with one example: Gangguan ("Printer mati, VPN gagal, lupa kata sandi"), Permintaan Layanan ("Pasang aplikasi, pindah perangkat"), Permintaan Akses ("Akses baru ke menu ERP atau folder bersama"), Permintaan Proyek ("Aplikasi baru, fitur baru, laporan baru"). No type shows an approval text (BR3) | – | Requester | AC9, AC10 |
+| Jenis permintaan (radio group, required) | sends `type`. Four options, each with one example: Gangguan ("Printer mati, VPN gagal, lupa kata sandi"), Permintaan Layanan ("Pasang aplikasi, pindah perangkat"), Permintaan Akses ("Akses baru ke menu ERP atau folder bersama"), Permintaan Proyek ("Aplikasi baru, fitur baru, laporan baru"). No type shows an approval text (BR3) | – | Requester | AC9, AC10 |
 | Kategori (select, required) | reads the active categories (`id`, `name`); sends `category_id` | options → `GET /api/app/tickets/categories` | Requester | AC11 |
 | Deskripsi (textarea, required) | sends `description` (1 to 4000 characters after trim). Helper text under the field warns against a password (BR30) | – | Requester | AC5 to AC7, AC55 |
 | Buat Tiket (primary, footer) | sends `title`, `type`, `category_id`, `description`, `files` (S3), `idempotency_key` as multipart. The key is a UUID made once when the page opens (BR26). The button is busy while the request runs | submit → `POST /api/app/tickets` | Requester | AC1, AC17, AC40 to AC43 |
@@ -162,7 +162,7 @@ Dialog test: 4 fields, one group, no line items, and the user stays on the detai
 ```wireframe
 Ubah Tiket
 Judul
-Jenis Permintaan
+Jenis permintaan
 Kategori
 Deskripsi
 Batal @muted | Simpan @primary
@@ -174,9 +174,9 @@ Batal @muted | Simpan @primary
 | Simpan (primary) | sends `title`, `type`, `category_id`, `description`, and `version` (the `version` of the detail that the page read) | submit → `PATCH /api/app/tickets/:number` | Requester | AC46, AC47, AC51, AC54 |
 | Batal | – | closes the dialog; changes nothing | Requester | – |
 
-The field is `type_category_locked` (boolean, required) in the ticket detail answer (`GET /api/app/tickets/:number` and the answer of `PATCH /api/app/tickets/:number`; the type is `ResponseTicketDTO` of `@ticketing/shared`). When it is `true` (BR33, AC64), the Jenis Permintaan field (`type`) and the Kategori field (`category_id`) are disabled and show their stored values. Helper text under them: "Jenis dan kategori sudah ditetapkan oleh Admin IT dan tidak dapat diubah." The dialog still sends all four fields, with the stored `type` and `category_id`; the title and the description change as before. The server answers 409 with `code` `TYPE_CATEGORY_LOCKED` when a request names another type or category (a stale page). The dialog then shows the same helper text in an Alert, reloads the detail, and keeps the typed title and description. The field is `false` until an IT Admin changes the type or the category.
+The field is `type_category_locked` (boolean, required) in the ticket detail answer (`GET /api/app/tickets/:number` and the answer of `PATCH /api/app/tickets/:number`; the type is `ResponseTicketDTO` of `@ticketing/shared`). When it is `true` (BR33, AC64), the Jenis permintaan field (`type`) and the Kategori field (`category_id`) are disabled and show their stored values. Helper text under them: "Jenis dan kategori sudah ditetapkan oleh Admin IT dan tidak dapat diubah." The dialog still sends all four fields, with the stored `type` and `category_id`; the title and the description change as before. The server answers 409 with `code` `TYPE_CATEGORY_LOCKED` when a request names another type or category (a stale page). The dialog then shows the same helper text in an Alert, reloads the detail, and keeps the typed title and description. The field is `false` until an IT Admin changes the type or the category.
 
-Focus starts in the Judul field. A save with no change closes the dialog and shows the toast "Perubahan disimpan" (AC54, A1). The dialog has no unsaved-change guard (DS-O05).
+Focus starts in the Judul field. A save with no change closes the dialog and shows the toast "Perubahan disimpan" (AC54, A1). While a save runs, nothing closes the dialog. Otherwise a dirty dialog asks "Buang isian?" on Escape, X, or "Batal", and ignores an outside click (`useDiscardGuard`, DS-O05).
 
 ### Cancel ticket (dialog)
 
@@ -302,8 +302,8 @@ Status: implemented on `feature/ticket-software-types`, 2026-12-18 ([README](REA
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Jenis Permintaan (radio group, required) on "Buat Tiket" | sends `type`. Five options, each with one example: Error Sistem ("Transaksi POS gagal disimpan, laporan ERP tidak muncul"), Permintaan Perubahan ("Tambah kolom di laporan, ubah alur persetujuan cuti di HRIS"), Permintaan Akses ("Akun baru atau tambah hak menu di ERP, POS, HRIS"), Pengembangan Baru ("Modul baru, integrasi POS ke ERP, aplikasi baru"), Pengadaan ("Lisensi software, langganan aplikasi, laptop atau server baru"). No type shows an approval text | – | Requester | AC67, AC70 |
-| Jenis Permintaan (edit dialog) | the five options and examples of the create form | – | Requester | AC67 |
+| Jenis permintaan (radio group, required) on "Buat Tiket" | sends `type`. Five options, each with one example: Error Sistem ("Transaksi POS gagal disimpan, laporan ERP tidak muncul"), Permintaan Perubahan ("Tambah kolom di laporan, ubah alur persetujuan cuti di HRIS"), Permintaan Akses ("Akun baru atau tambah hak menu di ERP, POS, HRIS"), Pengembangan Baru ("Modul baru, integrasi POS ke ERP, aplikasi baru"), Pengadaan ("Lisensi software, langganan aplikasi, laptop atau server baru"). No type shows an approval text | – | Requester | AC67, AC70 |
+| Jenis permintaan (edit dialog) | the five options and examples of the create form | – | Requester | AC67 |
 | Jenis Permintaan select (ticket list) | `type` (five types; empty means all, shown as "Semua jenis permintaan") | filter → `GET /api/app/tickets` (same request) | Requester | AC73 |
 | Row: Jenis, detail and history | `type` as a label of BR35 | – | Requester | AC69, AC72 |
 | Kategori (select) | the active categories; after the move: ERP, POS, HRIS, DRP, Lainnya | options → `GET /api/app/tickets/categories` | Requester | AC74, AC75 |

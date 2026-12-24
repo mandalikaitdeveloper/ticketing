@@ -22,12 +22,13 @@ colors:
   accent-foreground: "#253E51"
   destructive: "#C0392B"
   destructive-foreground: "#FFFFFF"
+  destructive-text: "#B23528"
   border: "#CBDAE6"
-  input: "#B8CCD9"
-  ring: "#6F9FBC"
+  input: "#5F8BA9"
+  ring: "#558DB0"
   sidebar: "#19293B"
   sidebar-foreground: "#EDF4F8"
-  sidebar-accent: "#6F9FBC"
+  sidebar-accent: "#82ACC5"
   success: "#167249"
   success-foreground: "#FFFFFF"
   warning: "#8A5900"
@@ -191,6 +192,8 @@ page. Karakter visualnya:
 
 - **Biru operasional** — palet lima warna biru (`#19293B` `#253E51` `#416E8B`
   `#6F9FBC` `#CBDAE6`), status tetap memakai hijau/amber/merah semantik.
+  Token `--input`, `--ring`, dan `--sidebar-accent` memakai turunan `#6F9FBC`
+  yang lolos kontras ([Accessibility targets](#accessibility-targets)).
 - **Padat informasi** — tabel dan form compact; tipografi kecil-tebal untuk
   label, angka tabular untuk nilai.
 - **Flat dengan border jelas** — hierarki dibentuk border dan surface, bukan
@@ -222,12 +225,13 @@ Komponen hanya boleh memakai utility semantik di bawah, yang dipetakan lewat
 | Aksi utama | `bg-primary`, `text-primary`, `text-primary-foreground` | `#416E8B` / `#FFFFFF` |
 | Surface halus | `bg-muted`, `bg-secondary`, `bg-accent` | `#E8F0F5`, `#CBDAE6`, `#CBDAE6` |
 | Teks sekunder | `text-muted-foreground` | `#526B7C` |
-| Border / input / focus | `border-border`, `border-input`, `ring-ring` | `#CBDAE6`, `#B8CCD9`, `#6F9FBC` |
-| Sidebar | `bg-sidebar`, `text-sidebar-foreground`, `text-sidebar-accent` | `#19293B`, `#EDF4F8`, `#6F9FBC` |
+| Border / input / focus | `border-border`, `border-input`, `ring-ring` | `#CBDAE6`, `#5F8BA9`, `#558DB0` |
+| Sidebar | `bg-sidebar`, `text-sidebar-foreground`, `text-sidebar-accent` | `#19293B`, `#EDF4F8`, `#82ACC5` |
 | Sukses | `bg-success`, `text-success`, `border-success/25` | `#167249` |
 | Peringatan | `bg-warning`, `text-warning`, `border-warning/25` | `#8A5900` |
 | Informasi | `bg-info`, `text-info`, `border-info/25` | `#416E8B` |
 | Bahaya | `bg-destructive`, `text-destructive`, `border-destructive/25` | `#C0392B` |
+| Teks bahaya di atas tint | `text-destructive-text` (di `bg-destructive/10`) | `#B23528` |
 
 Kontras (WCAG 2.x, dihitung 2026-10-14): semua pasangan teks/surface di atas
 ≥ 4.5:1 (terendah `muted-foreground` di atas `muted` = 4.85:1).
@@ -538,7 +542,7 @@ screen has both a category group and a status tab row yet. Build the first one f
 <span className={cn(
     "rounded-full border px-2 py-0.5 text-[9px] font-black uppercase tracking-widest",
     status === "PAID" && "border-success/25 bg-success/10 text-success",
-    status === "OVERDUE" && "border-destructive/25 bg-destructive/10 text-destructive",
+    status === "OVERDUE" && "border-destructive/25 bg-destructive/10 text-destructive-text",
     status === "PENDING" && "border-warning/25 bg-warning/10 text-warning",
     status === "DRAFT" && "border-border bg-muted text-muted-foreground",
 )}>
@@ -599,9 +603,9 @@ screen that differs is a Known Deviation.
 - **DS-F02** A list report MUST show, top to bottom: the title, optional tabs,
   the filter row, the table. Its primary action, when the user has one, sits
   beside the title, not in the filter row. Below `lg`, DS-L08 changes this
-  layout: filters sit in a `Sheet`, a phone shows object-cell cards, and on
-  a phone the primary action sits in the sticky bottom action bar. A worklist MUST NOT have a
-  filter row; it uses tabs with counts.
+  layout, and the filters sit in a `Sheet`. On a phone, rows show as
+  object-cell cards, and the primary action sits in the sticky bottom action
+  bar. A worklist MUST NOT have a filter row; it uses tabs with counts.
 - **DS-F03** An object page MUST keep one layout for display, edit, and create.
   Its header shows the object name or code and the status. A key-fact group
   shows at most 5 label and value pairs.
@@ -831,12 +835,13 @@ implementasi.
 | `--accent-foreground` | `#253E51` | `#CBDAE6` | 7.80:1 |
 | `--destructive` | `#C0392B` | `#F07167` | teks di card 5.57:1 |
 | `--destructive-foreground` | `#FFFFFF` | `#0F1A26` | 6.07:1 |
+| `--destructive-text` | `#B23528` | – | dark belum dihitung |
 | `--border` | `#CBDAE6` | `#2A4255` | dekoratif |
-| `--input` | `#B8CCD9` | `#56788F` | di card 3.44:1 (≥ 3:1 WCAG 1.4.11) |
-| `--ring` | `#6F9FBC` | `#6F9FBC` | |
+| `--input` | `#5F8BA9` | `#56788F` | di card 3.44:1 (≥ 3:1 WCAG 1.4.11) |
+| `--ring` | `#558DB0` | `#6F9FBC` | |
 | `--sidebar` | `#19293B` | `#0B141E` | |
 | `--sidebar-foreground` | `#EDF4F8` | `#EDF4F8` | 16.68:1 |
-| `--sidebar-accent` | `#6F9FBC` | `#6F9FBC` | 6.50:1 |
+| `--sidebar-accent` | `#82ACC5` | `#6F9FBC` | 6.50:1 |
 | `--success` | `#167249` | `#4CC38A` | teks di card 7.27:1 |
 | `--success-foreground` | `#FFFFFF` | `#0F1A26` | 7.93:1 |
 | `--warning` | `#8A5900` | `#E0A83A` | teks di card 7.54:1 |
@@ -870,7 +875,7 @@ ke gelap. Karena itu DS-C04 dan DS-C06 penting: kode yang memakai
 | Item | Target | Today |
 | --- | --- | --- |
 | Content density | One density per page. Compact controls (32px rows and toolbar controls) on desktop. Touch targets of 44px or more on touch devices; below `lg` this is binding through DS-L08. The font size does not change with density. | `Button` `sm` 32px and `default` 40px; `Input` 40px; filter controls 36px; no density rule |
-| Minimum text size | No UI text below 12px. 12px only for secondary text: metadata, units, timestamps. The form label is already 12px by DS-T04. | `text-[9px]`, `text-[10px]`, `text-[11px]` in table headers, badges, metadata, and form labels (the label changes to DS-T04 with a later approved `feature/` branch) |
+| Minimum text size | No UI text below 12px. 12px only for secondary text: metadata, units, timestamps. The form label is already 12px by DS-T04. | `text-[9px]`, `text-[10px]`, `text-[11px]` in table headers, badges, and metadata |
 | Neutral token | A dedicated `neutral` semantic token pair. | The `muted` pair serves the neutral state (DS-C08) |
 | Overlay shadows | Overlay primitives use the shadow tokens (DS-E02). | `Dialog`, `Sheet`, `Popover`, `DropdownMenu` use Tailwind `shadow-md` / `shadow-lg` |
 
@@ -878,35 +883,33 @@ Size of the text change, measured on `main` @ `94d93237`: about 1,200 lines in
 more than 250 files under `apps/web/src`. Most are feature files, not shared
 primitives.
 
-## Accessibility targets (target)
+## Accessibility targets
 
-> **Status: TARGET — not implemented.** The values below come from the user
-> decision of 2026-12-24. A later approved `feature/` branch changes
-> `styles.css` and the shared primitives, and updates the DS-A01 Known
-> Deviation. Do not apply a target in a feature file. The ratios are
-> **observed** with the WCAG 2.x relative luminance formula, using the script
-> in [ADR 0028](architecture/0028-responsive-fiori-merge.md) → Appendix. Run
-> `bun contrast.ts` to reproduce them. Each target value is the value closest to
-> the current token, in the same hue family, that reaches the target ratio.
+> **Status: implemented** in `apps/web/src/styles.css` by
+> `docs/plans/2026-12-24-fe-fiori-foundation.md`. `palette.arch.test.ts` locks the
+> values. The ratios are **observed** with the WCAG 2.x relative luminance
+> formula of the script in [ADR 0028](architecture/0028-responsive-fiori-merge.md)
+> → Appendix. For `--input` and `--ring`, that script checks `card` and
+> `background` only. Their `muted` ratios and their values come from the ADR
+> amendment. Each value is the value closest to the old token, in the same hue
+> family, that reaches the target ratio.
 
-| Token or pair | Today (observed) | Target value | Observed ratio at target |
+| Token or pair | Before (observed) | Value | Observed ratio |
 | --- | --- | --- | --- |
-| `--input` (field boundary) on `--card` and `--background` | `#B8CCD9`: 1.66:1 and 1.55:1 | `#6892AE` | 3.33:1 on card, 3.12:1 on background (needs ≥ 3:1; target ≥ 3.1:1 for margin) |
-| `--ring` (focus ring) on `--card` and `--background` | `#6F9FBC`: 2.85:1 and 2.67:1 | `#5E93B4` | 3.33:1 on card, 3.12:1 on background (needs ≥ 3:1; target ≥ 3.1:1 for margin) |
-| Destructive text on `bg-destructive/10` | `#C0392B`: 4.69:1 on card, 4.41:1 on background, 4.09:1 on muted | New token `--destructive-text` `#B23528` for text on a tint. `--destructive` stays for solid surfaces and tints | 5.28:1 on card, 4.96:1 on background, 4.60:1 on muted (target ≥ 4.6:1 for margin) |
+| `--input` (field boundary) on `--card`, `--background`, and `--muted` | `#B8CCD9`: 1.66:1 and 1.55:1 | `#5F8BA9` | 3.65:1 on card, 3.17:1 on muted (needs ≥ 3:1; target ≥ 3.1:1 for margin) |
+| `--ring` (focus ring) on `--card`, `--background`, and `--muted` | `#6F9FBC`: 2.85:1 and 2.67:1 | `#558DB0` | 3.61:1 on card, 3.13:1 on muted (needs ≥ 3:1; target ≥ 3.1:1 for margin) |
+| Destructive text on `bg-destructive/10` | `#C0392B`: 4.69:1 on card, 4.41:1 on background, 4.09:1 on muted | Token `--destructive-text` `#B23528` for text on a tint. `--destructive` stays for solid surfaces and tints | 5.28:1 on card, 4.96:1 on background, 4.60:1 on muted (target ≥ 4.6:1 for margin) |
 | Sidebar active item text on `bg-sidebar-accent/15` | `--sidebar-accent` `#6F9FBC`: 4.06:1 | `--sidebar-accent` `#82ACC5` | 4.63:1 (target ≥ 4.6:1 for margin) |
 | Sidebar counter badge (`bg-sidebar-accent`) | White text: 2.85:1 | Text `--sidebar` `#19293B` on `--sidebar-accent` `#82ACC5` | 6.09:1 |
 | Sidebar group label, version, role line (`text-sidebar-foreground/35`, `/40`, `/45`) | 2.92:1, 3.38:1, 3.89:1 | `text-sidebar-foreground/55` or stronger | 5.07:1 |
 | Role line in a white popover (`text-sidebar-accent`) | 2.85:1 | `text-muted-foreground` | 5.60:1 |
 
-- The `--input` and `--ring` values measure 3.12:1 on `background`. This is
-  0.12 above the 3:1 minimum. If a neighbor token changes, re-run the script.
-- Raising `--sidebar-accent` also lightens the sidebar active bar and icon. The
-  active item text could instead use `text-sidebar-foreground` (10.43:1 on the
-  tint) and keep the current accent for the bar and icon. The user chooses at
-  implementation time.
-- The form wrappers and filter controls use `border-input`, not `border-border`,
-  when this target lands.
+- Measure a boundary or ring token on every surface a field sits on, `muted`
+  included (L236). The first values `#6892AE` and `#5E93B4` reached only 2.99:1
+  on the filter row `bg-muted/50`.
+- The active item text keeps the accent; `--sidebar-accent` went up to `#82ACC5`
+  (user answer of 2026-12-24).
+- Every field boundary uses `border-input`, not `border-border`.
 
 ## Accessibility
 
@@ -957,12 +960,8 @@ jangan ditiru, perbaiki saat file tersebut disentuh, dan jangan menambah yang ba
 
 | Aturan | Lokasi |
 | --- | --- |
-| DS-N02 `<button>` mentah | `components/layout/sidebar.tsx`, `components/layout/sidebar-nav.tsx`, `components/layout/topbar.tsx` |
-| DS-N02 `title` sebagai tooltip (butuh `Tooltip`) | `components/layout/sidebar-nav.tsx`, `components/layout/topbar.tsx` |
 | DS-N02 validasi browser | `Form` (`form/main.tsx`) belum men-set `noValidate`, sementara `InputForm` meneruskan prop `required` ke `<input>` |
 | DS-C06 `white/black` | `sidebar.tsx`, `sidebar-nav.tsx` |
-| DS-A01 kontras input | `--input` light `#B8CCD9` di card = 1.66:1 (< 3:1). Target values: [Accessibility targets](#accessibility-targets-target) |
-| DS-A01 contrast of `--ring`, destructive text on a tint, and sidebar text | `--ring` 2.85:1 on card; destructive pills 4.41:1 on background; sidebar active item 4.06:1, counter badge 2.85:1, labels 2.92:1 to 3.89:1 (observed 2026-12-24). Targets: [Accessibility targets](#accessibility-targets-target) |
 | DS-N04 `RadioGroup` belum ada | `components/ui/` |
 | DS-F, DS-G, DS-O, DS-B, DS-M (screen patterns, added 2026-11-11) | Screens built before these rules were not audited. Check a screen against them when a change touches it |
 | DS-W03 "berhasil" in success toasts | About 70 strings under `features/**` |
@@ -971,11 +970,8 @@ jangan ditiru, perbaiki saat file tersebut disentuh, dan jangan menambah yang ba
 | DS-F02 worklist has a filter row and its tabs show no counts | "Antrean Saya" (`features/ticket/work/components/worklist/`). The user approved search, status, and priority filters (README BR2, answers Q3 and D3 of `docs/modules/ticket/work/README.md`; `docs/modules/ticket/work/ui.md` → Antrean Saya). Decided 2026-12-17 (SOP audit r1); no code change |
 | DS-E02 Tailwind `shadow-md` / `shadow-lg` in overlay primitives | `components/ui/dialog.tsx`, `sheet.tsx`, `popover.tsx`, `dropdown-menu.tsx`, `select.tsx`, `tooltip.tsx` (target: Fiori Visual Alignment) |
 | DS-G06 generic "Tidak ada data" | About 9 strings under `features/**` and `components/**` |
-| DS-O05 no unsaved-change guard | No screen has a guard yet; long page forms drop changes silently |
-| DS-O05 no dialog guard | Dialogs with a free-text field (solution, question, reject reason, edit) close on an outside click and lose the text; no `ConfirmDialog` "Buang isian?" exists yet |
+| DS-O05 no unsaved-change guard | Only the create-ticket page has a guard (`useBlocker` in `features/ticket/components/ticket-create-page.tsx`). Other long page forms drop changes silently. Free-text dialogs use the shared `useDiscardGuard` ("Buang isian?") |
 | DS-L08 responsive rule (added 2026-12-24) | Existing screens were built before DS-L08: wide tables on a phone, inline filters, header primary actions, 32px to 40px targets, 14px input text below `lg`. No object-cell card, filter `Sheet`, or bottom action bar primitive exists. Check a screen against DS-L08 when a change touches it |
-| DS-T04 form label | The shared form wrappers (`components/ui/form/*`) still render `text-[10px] font-extrabold uppercase` until a later approved `feature/` branch changes them |
-| DS-B01 create buttons still green | Create and send buttons ("Buat Tiket", "Tambah …", "Kirim Tanggapan", "Tugaskan") use `variant="success"` in `features/**` until a later approved `feature/` branch changes them |
 
 ## Change Process
 

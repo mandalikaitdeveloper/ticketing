@@ -125,6 +125,14 @@ describe("close without response dialog (S10 AC19 to AC23)", () => {
     const reasonBox = () => screen.getByRole("textbox", { name: /Alasan/ });
     const submit = () => fireEvent.click(screen.getByRole("button", { name: "Tutup Tiket" }));
 
+    it("asks before discarding a dirty reason on Escape", async () => {
+        const { onClose } = setup(element);
+        fireEvent.change(reasonBox(), { target: { value: "Alasan" } });
+        fireEvent.keyDown(reasonBox(), { key: "Escape" });
+        expect(await screen.findByRole("dialog", { name: "Buang isian?" })).toBeTruthy();
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
     it("asks the question, shows the counter, sends the reason and the version (AC20)", async () => {
         vi.mocked(service.closeWithoutResponse).mockResolvedValueOnce({ ...waiting, status: "closed", version: 7 });
         const { onClose } = setup(element);
@@ -181,11 +189,14 @@ describe("close without response dialog (S10 AC19 to AC23)", () => {
         expect(service.closeWithoutResponse).toHaveBeenCalledTimes(2);
     });
 
-    it("drops the text on Batal", () => {
+    it("drops the text only after confirming Batal", async () => {
         const { onClose } = setup(element);
         fireEvent.change(reasonBox(), { target: { value: "Alasan" } });
         fireEvent.click(screen.getByRole("button", { name: "Batal" }));
-        expect(onClose).toHaveBeenCalledOnce();
+        expect(onClose).not.toHaveBeenCalled();
+        expect(await screen.findByRole("dialog", { name: "Buang isian?" })).toBeTruthy();
+        fireEvent.click(screen.getByRole("button", { name: "Buang" }));
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
         expect(service.closeWithoutResponse).not.toHaveBeenCalled();
     });
 });

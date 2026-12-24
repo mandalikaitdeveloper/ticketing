@@ -112,10 +112,10 @@ developer holds `ARC`.
 | `Track` | `contract`, `be`, `fe`, `be-<module>` (a second backend module), `docs`, or `qa` |
 | `Owner` | Exact header `Owner` (`design-board` reads it). One position code: `SA`, `ARC`, `BE`, `FE`, or `QA` (`docs/team.md` → Positions). `ARC` for `contract`, `BE` for `be` and `be-<module>`, `FE` for `fe`, `SA` for discovery docs and `ARC` for the records task in `docs`, `QA` for `qa`. An executor session runs only the tasks whose owner position its holder holds (`docs/team.md` → Position boundary) |
 | `Layer` | The layer name from the dev-flow map: migration, shared contract, module scaffold, endpoint, auth, jobs, api-client, route, form, ui, tests, docs |
-| `Files` | Exact paths or folders. Tests the task writes are listed too |
+| `Files` | Exact paths or folders. Tests the task writes are listed too. A rule over every control of an area lists the folder (L235) |
 | `REQUIRED SKILL` | One or more skill names from the dev-flow maps. Never empty. A `self-review` row names the skill whose checklist it runs; the `QA` self-review row writes `none (QA checklist: docs/qa/README.md)`, because no skill owns that checklist. A `hand-off` row writes `none (hand-off)`: it loads no skill, and `docs/team.md` → Hand-offs governs it. The holder's session runs `self-review` and `hand-off` rows; a worker never gets them. Add the cross-track feature skill (`import-pipeline`, `export-csv`, `print-report`, `sheet-sync`, `file-upload`) to every task of that feature, on both tracks. That skill lists example task rows (`import-pipeline/references/plan-rows.md`, `export-csv/references/plan-rows.md`, or its Plan task rows section) |
 | `Rules` | Rule IDs that the reviewer checks for this task |
-| `Verification` | A command, or `visual: <screen>` for presentation-only UI. A web `.test.ts` file and a hook `use.*.test.tsx` file run with `test:logic`; any other `.test.tsx` file runs with `test:ui` (L102, `apps/web/vitest.logic.config.ts`) |
+| `Verification` | A command, or `visual: <screen>` for presentation-only UI. No pipe character inside a cell: write alternation as `rg -e a -e b` (L234). A web `.test.ts` file and a hook `use.*.test.tsx` file run with `test:logic`; any other `.test.tsx` file runs with `test:ui` (L102, `apps/web/vitest.logic.config.ts`) |
 | `Depends` | Task IDs separated by commas (`T1, T2`), or `–`. The board also expands a range (`T1–T7`) and warns on any other token (L037) |
 
 0. **Group by position.** Write one table. Order the rows by position in hand-off order:
@@ -204,8 +204,8 @@ One row per track. A worker writes only its `May write` paths.
 - `docs` belongs to the plan owner on `<branch>`. Its tasks run after the tracks merge and
   before the last CODE review (flow §7), so the approved commit holds the status edits.
 - Two tracks never share a file. If they must, merge the two tasks into one track.
-- Before you write the table, grep tests and screens outside the module for each renamed label or
-  removed symbol. Give each hit an owner row (L055). Also grep `.agents/skills/` for each removed
+- Before you write the table, grep tests and screens outside the module for each renamed label,
+  removed symbol, or changed token. Give each hit an owner row (L055). Also grep `.agents/skills/` for each removed
   symbol and give each hit a docs task (L192).
 - Name `apps/web/src/app/` and `apps/web/src/features/` in the `fe` ownership row. A route guard
   lives in `src/app/(application)/route.tsx`, outside the feature folder (L193).
