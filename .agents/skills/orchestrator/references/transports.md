@@ -193,7 +193,7 @@ Run an AGY reviewer in the background with a timeout of 1800000 ms or more. A hi
 
 When `codex` reports a used refresh token, launch it with `env CODEX_HOME=<home of the fresh login>` (L218). An Orca terminal exports its own `CODEX_HOME`.
 
-An AGY reply with `Individual quota reached` means the quota is spent. Ask the user: wait for the reset, or name a reviewer whose family differs from the author model of each file (L237).
+An AGY reply with `Individual quota reached` means the quota is spent. Ask the user: wait for the reset, or name a reviewer outside the family of each file's author model (L237).
 
 Several slices in parallel: put the reviewer command in a runner script that takes the slice id
 as `$1`, then call `printf 'w1\nw2\n' | xargs -P <n> -n 1 /tmp/<topic>/run-review.sh`. Do not
