@@ -835,13 +835,13 @@ implementasi.
 | `--accent-foreground` | `#253E51` | `#CBDAE6` | 7.80:1 |
 | `--destructive` | `#C0392B` | `#F07167` | teks di card 5.57:1 |
 | `--destructive-foreground` | `#FFFFFF` | `#0F1A26` | 6.07:1 |
-| `--destructive-text` | `#B23528` | – | teks di `bg-destructive/10`: ≥ 4.5:1 on card, background, and muted |
+| `--destructive-text` | `#B23528` | – | dark belum dihitung |
 | `--border` | `#CBDAE6` | `#2A4255` | dekoratif |
-| `--input` | `#5F8BA9` | `#56788F` | 3.65:1 on card, 3.17:1 on muted (≥ 3:1 WCAG 1.4.11) |
-| `--ring` | `#558DB0` | `#6F9FBC` | 3.61:1 on card, 3.13:1 on muted |
+| `--input` | `#5F8BA9` | `#56788F` | di card 3.44:1 (≥ 3:1 WCAG 1.4.11) |
+| `--ring` | `#558DB0` | `#6F9FBC` | |
 | `--sidebar` | `#19293B` | `#0B141E` | |
 | `--sidebar-foreground` | `#EDF4F8` | `#EDF4F8` | 16.68:1 |
-| `--sidebar-accent` | `#82ACC5` | `#6F9FBC` | 4.63:1 on `bg-sidebar-accent/15` |
+| `--sidebar-accent` | `#82ACC5` | `#6F9FBC` | 6.50:1 |
 | `--success` | `#167249` | `#4CC38A` | teks di card 7.27:1 |
 | `--success-foreground` | `#FFFFFF` | `#0F1A26` | 7.93:1 |
 | `--warning` | `#8A5900` | `#E0A83A` | teks di card 7.54:1 |
@@ -875,7 +875,7 @@ ke gelap. Karena itu DS-C04 dan DS-C06 penting: kode yang memakai
 | Item | Target | Today |
 | --- | --- | --- |
 | Content density | One density per page. Compact controls (32px rows and toolbar controls) on desktop. Touch targets of 44px or more on touch devices; below `lg` this is binding through DS-L08. The font size does not change with density. | `Button` `sm` 32px and `default` 40px; `Input` 40px; filter controls 36px; no density rule |
-| Minimum text size | No UI text below 12px. 12px only for secondary text: metadata, units, timestamps. The form label is already 12px by DS-T04. | `text-[9px]`, `text-[10px]`, `text-[11px]` in table headers, badges, metadata, and form labels (the label changes to DS-T04 with a later approved `feature/` branch) |
+| Minimum text size | No UI text below 12px. 12px only for secondary text: metadata, units, timestamps. The form label is already 12px by DS-T04. | `text-[9px]`, `text-[10px]`, `text-[11px]` in table headers, badges, and metadata |
 | Neutral token | A dedicated `neutral` semantic token pair. | The `muted` pair serves the neutral state (DS-C08) |
 | Overlay shadows | Overlay primitives use the shadow tokens (DS-E02). | `Dialog`, `Sheet`, `Popover`, `DropdownMenu` use Tailwind `shadow-md` / `shadow-lg` |
 
@@ -888,9 +888,11 @@ primitives.
 > **Status: implemented** in `apps/web/src/styles.css` by
 > `docs/plans/2026-12-24-fe-fiori-foundation.md`. `palette.arch.test.ts` locks the
 > values. The ratios are **observed** with the WCAG 2.x relative luminance
-> formula, using the script in [ADR 0028](architecture/0028-responsive-fiori-merge.md)
-> → Appendix. Run `bun contrast.ts` to reproduce them. Each value is the value
-> closest to the old token, in the same hue family, that reaches the target ratio.
+> formula of the script in [ADR 0028](architecture/0028-responsive-fiori-merge.md)
+> → Appendix. For `--input` and `--ring`, that script checks `card` and
+> `background` only. Their `muted` ratios and their values come from the ADR
+> amendment. Each value is the value closest to the old token, in the same hue
+> family, that reaches the target ratio.
 
 | Token or pair | Before (observed) | Value | Observed ratio |
 | --- | --- | --- | --- |

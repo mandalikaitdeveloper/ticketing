@@ -153,7 +153,7 @@ Dialog test (`frontend-design`): 3 fields, one group, no line items, and the use
 Tugaskan Tiket TKT-n
 Staf IT
 Prioritas
-Target Selesai (WIB)
+Target selesai (WIB)
 Tanggal Target | Jam Target
 Batal @muted | Tugaskan @primary
 ```
@@ -163,7 +163,7 @@ Batal @muted | Tugaskan @primary
 | Title block | `number` as `TKT-<number>`; the `title` of the ticket below it as muted text | – | IT Admin | – |
 | Staf IT (combobox, required) | each option shows `name` and `open_tickets`, as "Rina (2 tiket terbuka)" (the count follows the default of D4). When two or more options share a name, each of them adds the `email`: "Rina · rina1@example.test (2 tiket terbuka)". A unique name keeps its label. Compare ignores case and spaces (`lib/person-label.ts`; History: 2026-12-18, E2E report E2). Sends `assignee_id`. The options are the IT Staff list | options → `GET /api/app/persons?it_staff=true&take=100` | IT Admin | AC10, AC15, AC16, AC70 |
 | Prioritas (radio group, required) | Tinggi, Sedang, Rendah. Sends `priority`. A new choice asks for a proposal and replaces the target field with it | proposal → `GET /api/app/tickets/:number/target-suggestion?priority` | IT Admin | AC17, AC20, AC21, AC23, AC24, AC25, AC26, AC28 |
-| Target Selesai (WIB) (group with the date picker "Tanggal Target" and the time field "Jam Target", required; the legend says the time zone, so the dialog has no other helper for it) | the proposed `suggested_at`, shown in Asia/Jakarta. The IT Admin changes the date and the time freely. Sends `target_at` as a full timestamp with an offset. A project ticket gets no proposal: the helper text says "Tiket proyek tidak punya usulan. Isi target sendiri." | – | IT Admin | AC11, AC18, AC20, AC21, AC22, AC23, AC24, AC25, AC26 |
+| Target selesai (WIB) (group with the date picker "Tanggal Target" and the time field "Jam Target", required; the legend says the time zone, so the dialog has no other helper for it) | the proposed `suggested_at`, shown in Asia/Jakarta. The IT Admin changes the date and the time freely. Sends `target_at` as a full timestamp with an offset. A project ticket gets no proposal: the helper text says "Tiket proyek tidak punya usulan. Isi target sendiri." | – | IT Admin | AC11, AC18, AC20, AC21, AC22, AC23, AC24, AC25, AC26 |
 | Tugaskan (primary, footer) | sends `assignee_id`, `priority`, `target_at`, and `version` (the `version` of the ticket that the page read). Busy text "Menugaskan..." | submit → `POST /api/app/tickets/:number/assign` | IT Admin | AC10, AC11, AC50, AC51 |
 | Batal | – | closes the dialog; changes nothing | IT Admin | – |
 
@@ -179,7 +179,7 @@ Same dialog test as the assign dialog. The dialog fits.
 Alihkan Tiket TKT-n
 Staf IT
 Prioritas
-Target Selesai (WIB)
+Target selesai (WIB)
 Tanggal Target | Jam Target
 Batal @muted | Alihkan @primary
 ```
@@ -189,7 +189,7 @@ Batal @muted | Alihkan @primary
 | Title block | `number` as `TKT-<number>`; the current `assignee` (`name`) as muted text | – | IT Admin | AC35 |
 | Staf IT (combobox, required) | as in the assign dialog. The current staff is not an option (DS-O03). Sends `assignee_id` | options → `GET /api/app/persons?it_staff=true&take=100` | IT Admin | AC35, AC36, AC39 |
 | Prioritas (radio group, optional) | prefilled with the current `priority`. Sends `priority` only when it changed. A new choice asks for a proposal for the target | proposal → `GET /api/app/tickets/:number/target-suggestion?priority` | IT Admin | AC35 |
-| Target Selesai (optional) | prefilled with the current `target_at`. Sends `target_at` only when it changed. It is read only while the status is `waiting_requester` (`allowed_actions` has no `change_target`), with the text "Target tidak dapat diubah saat tiket menunggu pemohon." | – | IT Admin | AC35, AC41 |
+| Target selesai (optional) | prefilled with the current `target_at`. Sends `target_at` only when it changed. It is read only while the status is `waiting_requester` (`allowed_actions` has no `change_target`), with the text "Target tidak dapat diubah saat tiket menunggu pemohon." | – | IT Admin | AC35, AC41 |
 | Alihkan (primary, footer) | sends `assignee_id`, the changed `priority` and `target_at`, and `version`. Busy text "Mengalihkan..." | submit → `POST /api/app/tickets/:number/reassign` | IT Admin | AC35, AC36, AC39 |
 | Batal | – | closes the dialog; changes nothing | IT Admin | – |
 
@@ -222,7 +222,7 @@ PIC
 Pendamping
 Prioritas
 Target mulai (WIB)
-Target Selesai (WIB)
+Target selesai (WIB)
 Tanggal Target | Jam Target
 Batal @muted | Simpan or Alihkan @primary
 ```
@@ -230,7 +230,7 @@ Batal @muted | Simpan or Alihkan @primary
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Prioritas (radio group) | prefilled with the current `priority`. Sends `priority` only when it changed. A new choice asks for a proposal for the target | proposal → `GET /api/app/tickets/:number/target-suggestion?priority` | IT Admin | AC40, AC43 |
-| Target Selesai | prefilled with the current `target_at`. Sends `target_at` only when it changed. It is read only while the status is `waiting_requester`, with the text of the reassign dialog | – | IT Admin | AC40, AC41, AC42 |
+| Target selesai | prefilled with the current `target_at`. Sends `target_at` only when it changed. It is read only while the status is `waiting_requester`, with the text of the reassign dialog | – | IT Admin | AC40, AC41, AC42 |
 | Alihkan (new PIC) | Sends the new `assignee_id`, changed fields and `version` in one request | submit → `POST /api/app/tickets/:number/reassign` | IT Admin | AC35, AC99 |
 | Simpan (same PIC) | sends the changed fields and `version`. A save with no change closes the dialog and shows the toast "Perubahan disimpan" | submit → `POST /api/app/tickets/:number/change-priority` | IT Admin | AC40, AC41, AC42, AC43 |
 | Batal | – | closes the dialog; changes nothing | IT Admin | – |
@@ -398,7 +398,7 @@ Prioritas
 Target mulai (WIB)
 Mulai sekarang | Jadwalkan
 Tanggal mulai | Jam mulai
-Target Selesai (WIB)
+Target selesai (WIB)
 Tanggal selesai | Jam selesai
 Tiket proyek tidak punya usulan. Isi target sendiri.
 Batal @muted | Tugaskan @primary
@@ -413,7 +413,7 @@ For the table, the base is `/api/app/tickets/:number`. All writes use the versio
 | Element | Source and behavior | Action and endpoint | Permission | AC |
 |---|---|---|---|---|
 | Target mulai (WIB) | Admin choice and WIB input. Require both parts for “Jadwalkan”. | Submit with the active dialog below | Assign | AC77–AC80 |
-| Target Selesai (WIB) | Use priority and planned start for suggestions. Accept a manual finish for every type. Projects stay manual. | Suggest via `GET /target-suggestion` | Assign | AC81–AC83, AC88–AC89 |
+| Target selesai (WIB) | Use priority and planned start for suggestions. Accept a manual finish for every type. Projects stay manual. | Suggest via `GET /target-suggestion` | Assign | AC81–AC83, AC88–AC89 |
 | Tugaskan | Send staff, priority and both targets. Keep the ticket in “Baru”. | `POST /assign` | Assign | AC77–AC82, AC92 |
 | Alihkan | Read saved dates from the queue or detail. Send the replacement staff and changed values only. | `POST /reassign` | Assign | AC86–AC87, AC91–AC92 |
 | Ubah Penugasan | Read saved dates from the queue or detail. Accept a start change alone before work begins. | `POST /change-priority` | Assign | AC86–AC89, AC92 |

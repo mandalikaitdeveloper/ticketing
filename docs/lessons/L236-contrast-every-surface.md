@@ -1,4 +1,4 @@
-# L236 — Contrast target measured on two surfaces only
+# L236 — Measure contrast on every surface
 
 Date: 2026-12-23 · Area: frontend · Source: browser · Status: active
 Keywords: contrast, token, input, ring, muted, surface, wcag

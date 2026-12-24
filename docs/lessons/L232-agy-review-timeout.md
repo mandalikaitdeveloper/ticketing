@@ -1,4 +1,4 @@
-# L232 — AGY review needs a long background timeout
+# L232 — Give AGY reviews long timeouts
 
 Date: 2026-12-23 · Area: tooling · Source: review · Status: active
 Keywords: agy, timeout, background, review, gemini, killed

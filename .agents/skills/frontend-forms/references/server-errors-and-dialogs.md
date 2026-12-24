@@ -106,11 +106,11 @@ const blocker = useBlocker({
   styled.
 - Use the `useBlocker` guard for long page forms, as the create-ticket page does.
 - A dialog with a free-text field (textarea or long text) guards unsaved input (DS-O05). Use the
-  shared hook `useDiscardGuard` (`components/ui/dialog/use-discard-guard.tsx`). It takes `dirty`,
-  `busy`, and `onClose`, and returns the handlers and the confirm element:
-  - When `form.formState.isDirty` is true, call `e.preventDefault()` in the `onInteractOutside`
-    prop of `DialogContent`.
-  - When dirty and the user presses Escape, X, or "Batal", open a `ConfirmDialog`
-    "Buang isian?" with the verb "Buang".
-  - When it is false, close the dialog without a question.
-  - Pass `isDirty`. A dialog with attachments also counts one or more files as dirty.
+  shared hook `useDiscardGuard({ dirty, busy, onClose })` (`components/ui/dialog/use-discard-guard.tsx`):
+  - Pass `form.formState.isDirty` as `dirty`. A dialog with attachments also counts one or more
+    files as dirty.
+  - Wire `onOpenChange` to `Dialog`, `onInteractOutside` to `DialogContent`, and `onCancel` to
+    "Batal". Render `confirm` inside the dialog.
+  - While `busy`, nothing closes the dialog. An outside click also does nothing while it is dirty.
+  - When not busy, Escape, X, or "Batal" on a dirty dialog opens the `ConfirmDialog` "Buang isian?"
+    with the verb "Buang". On a clean dialog they close it without a question.
