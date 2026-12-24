@@ -47,7 +47,7 @@ Exists:
   (`size="sm"`, 32px at every width, `:90`), skeleton, error, and the empty texts of DS-G06.
 - Filters `queue-filters.tsx:84-131`: filter row from `lg` (`lg:bg-muted/50`); below `lg` a
   `Dialog` with `fullScreenBelowSm`. Each `FilterSelect` calls `update` at once, so a choice
-  writes the URL at once (`:64`, `:75-81`). "Lihat n tiket" only closes (`:116-118`). Badges of the
+  writes the URL at once (`:70`, `:75-81`); "Hapus filter staf IT" does too (`:64`). "Lihat n tiket" only closes (`:116-118`). Badges of the
   active filters below `lg` (`:122-130`).
 - `features/ticket/components/filter-select.tsx:15-16`: the trigger shows only the value; the
   field name is in `aria-label` and in the "all" item. Callers: `queue-filters.tsx`,
@@ -274,9 +274,12 @@ Notes:
 - N4 (filter label, BR8): the trigger shows "<field>: <value>"; for the "all" item it shows the
   "all" label as today. The `aria-label` stays the field name, so the visible text contains it
   (WCAG 2.5.3). "Antrean Saya" passes its field names too (ASSUMPTION A1).
-- N5 (dates, BR9): the queue uses `meta.headerClassName` and `meta.getCellClassName` with
-  `text-right tabular-nums`. T16 adds to DS-G03: "Dates and times align right with tabular
-  figures in a table that a change touches; other tables are a Known Deviation" (A2).
+- N5 (dates, BR9): the queue date columns use the end-alignment column meta of T7
+  (`justify-end` on the header content, `text-right` on the cells) plus `tabular-nums`. The
+  "Target" cell wrapper (`queue-rows.tsx:101-104`, a flex row with the date and the mark)
+  adds `justify-end`. A date in the pop-in line keeps `tabular-nums` and reads left to right.
+  T16 adds to DS-G03: "Dates and times align right with tabular figures in a table that a
+  change touches; other tables are a Known Deviation" (A2).
 - N6 (Sheet, BR4): `Sheet side="bottom"`, at most 90dvh, the field area scrolls between header
   and footer. Pending choices live in local state, seeded from the applied query on each open.
   "Terapkan" calls the existing `update` with every pending filter and `page: 1`. Every other
@@ -337,3 +340,5 @@ Notes:
 | self-review SA | T2 | claude:opus-5-5 (Mikael Aditya N) | b09f11d8 → b735ed96 | – | – | `feature-discovery/references/coverage.md` §2 and §4: every BR has an AC; rejecting rules have a negative AC (AC3, AC6, AC7); `ui.md` Elements rows name data and AC |
 | review-DESIGN | r1 | agy:gemini-4-neon-high | b735ed96 | `agy --mode plan --sandbox` | REVISE, b735ed96, 4 high + 4 medium + 1 low open | [design r1](../reviews/2026-12-24-fiori-ticket-assignment-design-r1.md) |
 | task | design r1 fix | claude:opus-5-5 (SA, ARC) | 56e54880 → next commit | – | – | F1–F8 fixed, F9 in part; BR10, AC4, AC14, AC15 reworded; N2, N3, N7, N9 updated |
+| review-DESIGN | r2 | agy:gemini-4-neon-high | fd0e7211 | `agy --mode plan --sandbox` (delta) | REVISE, fd0e7211, 1 medium + 1 low open | [design r2](../reviews/2026-12-24-fiori-ticket-assignment-design-r2.md) |
+| task | design r2 fix | claude:opus-5-5 (ARC) | fd0e7211 → next commit | – | – | N5 aligned with N3 and `ui.md`; filter citation fixed |
