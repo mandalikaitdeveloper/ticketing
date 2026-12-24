@@ -75,7 +75,7 @@ Row height is the mean of the data rows (pop-in rows excluded) with the long-tex
 
 `bun run check:security` at `ff9731a1`: `security-quality: PASS (53 changed files, 1 security scope(s))`.
 
-CODE review (another model family): `agy:gemini-4-neon-high`. Track: round 2 APPROVED (`docs/reviews/2026-12-24-fiori-data-table-code-track-r2.md`). Branch: round 1 APPROVED with 7 low fixed (`docs/reviews/2026-12-24-fiori-data-table-code-branch-r1.md`). The delta after it (QA D4 fix and the branch r1 fixes) goes to CODE branch round 2 with the QA final review round.
+CODE review (another model family): `agy:gemini-4-neon-high`. Track: round 2 APPROVED (`docs/reviews/2026-12-24-fiori-data-table-code-track-r2.md`). Branch: round 1 APPROVED with 7 low fixed (`docs/reviews/2026-12-24-fiori-data-table-code-branch-r1.md`). Round 2 on the delta (QA D4 fix `b2b0d956`, the branch r1 fixes, lesson L243) APPROVED at `88efdf0e` with 3 low: R2-F1 and R2-F2 fixed, R2-F3 deferred (`docs/reviews/2026-12-24-fiori-data-table-code-branch-r2.md`). QA final review: round 1 APPROVED at `88efdf0e`, round 2 APPROVED at `29ffa079` (`docs/reviews/2026-12-24-fiori-data-table-qa-final-r1.md`, `-r2.md`).
 
 ## Findings
 
