@@ -51,16 +51,16 @@ Cases from AC1–AC23 of the plan (`## Discovery` → Acceptance criteria). "Ins
 | WB2 | BR2 | `apps/web/src/styles.css:71`; `button.tsx:17`; `tabs.tsx` | `--ring` `#558db0`; ring on `focus-visible` only | same palette test; QA Q1 recheck | PASS | |
 | WB3 | BR3 | `apps/web/src/styles.css:67` | `--destructive-text` `#b23528` | same palette test | PASS | |
 | WB4 | BR4 | `apps/web/src/styles.css:75`; `components/layout/**`; `menu-search.tsx` | `--sidebar-accent` `#82acc5`; selected context `text-accent-foreground` | same palette test; `sidebar.test.tsx` | PASS | Q2 fixed |
-| WB5 | BR5 | `apps/web/src/app/__root.tsx:50` | `lang="id"` | BB6 (`curl`) | PASS | No unit test; one static attribute |
+| WB5 | BR5 | `apps/web/src/app/__root.tsx:50` | `lang="id"` | `palette.arch.test.ts:62` → "defines the approved blue palette and uses Poppins for every font role"; BB6 (`curl`) | PASS | |
 | WB6 | BR6 | `apps/web/src/components/ui/form/form-label.tsx:7` | One label class, no `uppercase` or `tracking-` | `form-wrapper.test.tsx` → "renders a sentence-case label without tracking overrides"; `category-page.test.tsx`; `holiday-page.test.tsx` | PASS | |
-| WB7 | BR7 | `form/date-picker.tsx:77`, `:214–215`; `form/multi.select.tsx:126` | Form `h-10 bg-card`; filter `h-9`, `bg-card` when not active | visual BB9 | PASS | Presentation only |
+| WB7 | BR7 | `form/date-picker.tsx:77`, `:214–215`; `form/multi.select.tsx:126` | Form `h-10 bg-card`; filter `h-9`, `bg-card` when not active | BB9 (visual) | PASS | Presentation only. The plan (T8) sets visual evidence; testing policy: presentation-only UI needs no new test |
 | WB8 | BR8 | `apps/web/src/components/ui/dialog.tsx:44–96` | `fullScreenBelowSm` on and off; `ConfirmDialog` never sets it | `dialog-full-screen.test.tsx` (3 tests) | PASS | 16 form dialogs opt in |
 | WB9 | BR9 | `components/ui/dialog/use-discard-guard.tsx:8`; four free-text dialogs | dirty and clean; Escape, X, "Batal", outside; `busy` | `reject-dialog.test.tsx` (3 tests); `text-dialogs.test.tsx` (2); `confirm-dialogs.test.tsx` (2); `ticket-edit-cancel-dialogs.test.tsx` (1) | PASS | |
 | WB10 | BR10 | `features/ticket/work/work-actions.ts:55–68`; `assignment-dialog.tsx` | At most one primary; "Simpan" alone is `success` | `work-actions.test.ts` → "keeps only the first primary…"; `assignment-dialog.test.tsx` AC18 | PASS | `rg 'variant="success"'` hits only save buttons |
 | WB11 | BR11 | `docs/DESIGN.md`, `docs/design.rules.json`, ADR 0028, `review-loop.md`, `branch-finish/SKILL.md:67` | Four doc fixes | `bun run check:workflow` exit 0 | PASS | Docs only |
-| WB12 | BR12 | `components/ui/input.tsx:11`; `textarea.tsx:10` | `text-base`, `lg:text-sm` | BB21 (no `input-font` WARN) | PASS | |
+| WB12 | BR12 | `components/ui/input.tsx:11`; `textarea.tsx:10` | `text-base`, `lg:text-sm` | BB21 (inspector, no `input-font` WARN) | PASS | Presentation only. The plan (T8) sets visual evidence; testing policy: presentation-only UI needs no new test |
 | WB13 | BR13 | `components/layout/topbar.tsx:40–95`; `sidebar.tsx:42` | `Tooltip`, `aria-label`, 44px below `lg` | `sidebar.test.tsx`; `sidebar-nav.test.tsx`; BB22 | PASS | |
-| WB14 | BR14 | `components/layout/menu-search.tsx:90`; `router.tsx:23` | Ticketing hint; 404 `Button` link | BB24 (visual) | PASS | No unit test; static text |
+| WB14 | BR14 | `components/layout/menu-search.tsx:90`; `router.tsx:23` | Ticketing hint; 404 `Button` link | BB24 (visual) | PASS | Wording only. The plan (T7) sets visual evidence; testing policy: presentation-only UI needs no new test |
 
 ## Security review
 
