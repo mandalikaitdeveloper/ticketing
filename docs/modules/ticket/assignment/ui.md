@@ -100,14 +100,14 @@ Table @table
 | Pager | `page`, `take`, `total` | → `GET /api/app/tickets/assignments?view&search&status&type&priority&assignee_id&page&take` (same request as the list) | IT Admin | AC9 |
 
 The desktop table pins actions to the right by default. Below `lg`, each list item shows the ticket, status, requester, department, type and timestamp.
-Assigned items also show staff, priority and target. Search stays visible beside "Filter". The filter dialog updates the URL immediately (superseded by [Fiori benchmark](#fiori-benchmark-2026-12-24): a bottom `Sheet` with "Terapkan", planned).
+Assigned items also show staff, priority and target. Search stays visible beside "Filter". The filter dialog updates the URL immediately (superseded by [Fiori benchmark](#fiori-benchmark-2026-12-24): a bottom `Sheet` with "Terapkan").
 Users without either permission can clear a shared staff filter without loading staff names.
 In the compact "Sudah Ditugaskan" dialog, "Staf IT" follows "Status", before "Jenis permintaan" and "Prioritas".
 Both compact views use labeled selects. "Belum Ditugaskan" shows only "Status" and "Jenis permintaan".
 The priority choices in the assignment forms remain radio buttons.
 Below the search row, badges show the active filter values in dialog order. They omit the search text and the default unassigned status.
 If the selected staff member is missing from the options, the badge reads "Staf IT tidak tersedia".
-"Lihat n tiket" closes the dialog (superseded: "Terapkan", planned). On phones, the filter and assignment dialogs use the full screen (the filter dialog is superseded by the bottom `Sheet` of [Fiori benchmark](#fiori-benchmark-2026-12-24), planned).
+"Lihat n tiket" closes the dialog (superseded: "Terapkan"). On phones, the filter and assignment dialogs use the full screen (the filter dialog is superseded by the bottom `Sheet` of [Fiori benchmark](#fiori-benchmark-2026-12-24)).
 The fields scroll between the heading and the footer. If the form shrinks, it scrolls the focused time input into view.
 
 The list never sorts by column (no `sortBy`). The text of a title and a requester name shows as typed, never as HTML (BR20). The "Staf IT" filter lists the persons of the IT Staff list. A person who lost the key is not in it, and a row still shows that person as the assignee.
@@ -534,7 +534,7 @@ flowchart LR
 
 ## Fiori benchmark (2026-12-24)
 
-Status: planned ([`docs/plans/2026-12-24-fiori-ticket-assignment.md`](../../../plans/2026-12-24-fiori-ticket-assignment.md)). Rules and examples: that plan → `## Discovery` (BR1–BR11, AC1–AC16). Design rules: DS-L08 and [ADR 0028](../../../architecture/0028-responsive-fiori-merge.md). This section changes the queue `/ticket/assignment` and the first focus of the assign dialog. Data, endpoints, permissions, list mode (paged, 20 rows), order, and URL state do not change.
+Status: implemented ([`docs/plans/2026-12-24-fiori-ticket-assignment.md`](../../../plans/2026-12-24-fiori-ticket-assignment.md)). Rules and examples: that plan → `## Discovery` (BR1–BR11, AC1–AC16). Design rules: DS-L08 and [ADR 0028](../../../architecture/0028-responsive-fiori-merge.md). This section changes the queue `/ticket/assignment` and the first focus of the assign dialog. Data, endpoints, permissions, list mode (paged, 20 rows), order, and URL state do not change.
 
 Floorplan: list report with two view tabs (DS-F02), as before. Below `lg` the filters move into a bottom `Sheet`, and rows show as object-cell cards (DS-L08).
 
@@ -557,7 +557,7 @@ flowchart LR
 
 | Width | Rows | Filters | Notes |
 |---|---|---|---|
-| From `lg`, container at least the full width of the view | `DataTable`, every column | Filter row (`lg:bg-muted/50`), a select with a choice shows "Label: value" | Expected from 1440 px for "Sudah Ditugaskan" (today 1142 px in a 1134 px container: it fits only after the pin controls go and the cells wrap; T13 measures) and from 1280 px for "Belum Ditugaskan" |
+| From `lg`, container at least the full width of the view | `DataTable`, every column | Filter row (`lg:bg-muted/50`), a select with a choice shows "Label: value" | From 1440 px for "Sudah Ditugaskan" (container threshold 1100 px; measured full-mode minimum 897 px with a 100-character title) and from 1280 px for "Belum Ditugaskan" (threshold 835 px; minimum 647 px) |
 | From `lg`, narrower container | `DataTable` with pop-in: low-priority columns leave the header and show in one pop-in line under each row | Same filter row | 1024 and 1280 px for "Sudah Ditugaskan"; 1024 px for "Belum Ditugaskan". No sideways scroll (BR1) |
 | Below `lg` | Object-cell cards; each card is one link (BR7) | Search inline, "Filter (n)" opens the bottom `Sheet` | 44px targets, 16px input text (BR5) |
 
@@ -568,7 +568,7 @@ Pop-in columns, in this order in the pop-in line (format "Label: value", separat
 | Belum Ditugaskan | Tiket, Status, Dibuat, Aksi | Pemohon (name and department), Jenis |
 | Sudah Ditugaskan | Tiket, Status, Staf IT, Target, Aksi | Pemohon (name and department), Jenis, Prioritas, Diperbarui |
 
-The pop-in switch depends on the width of the table container, not on the viewport, so a collapsed sidebar shows more columns. The threshold per view is the measured full width of that view; the plan holds the values. The table starts in pop-in mode until the first measure gives a positive width, so the step from 1023 to 1024 px never shows a sideways scroll.
+The pop-in switch depends on the width of the table container, not on the viewport, so a collapsed sidebar shows more columns. The threshold per view comes from the measured full width of that view (`queue-rows.tsx`: 1100 px and 835 px; the plan ledger holds the measure). The table starts in pop-in mode until the first measure gives a positive width, so the step from 1023 to 1024 px never shows a sideways scroll.
 
 Width rules in pop-in mode (the five columns must fit 718 px at 1024 px, long text included):
 
