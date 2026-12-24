@@ -221,7 +221,7 @@ Ubah Penugasan TKT-n
 PIC
 Pendamping
 Prioritas
-Target Mulai (WIB)
+Target mulai (WIB)
 Target Selesai (WIB)
 Tanggal Target | Jam Target
 Batal @muted | Simpan or Alihkan @primary
@@ -241,14 +241,14 @@ Name on the screen: "Ubah Jenis dan Kategori". It opens only on a `new` ticket w
 
 ```wireframe
 Ubah Jenis dan Kategori
-Jenis Permintaan
+Jenis permintaan
 Kategori
 Batal @muted | Simpan @primary
 ```
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Jenis Permintaan (radio group, required) | the four types with the examples of the create page (S2). Prefilled with the current `type`. Sends `type`. No type shows an approval text | – | IT Admin | AC44, AC45 |
+| Jenis permintaan (radio group, required) | the four types with the examples of the create page (S2). Prefilled with the current `type`. Sends `type`. No type shows an approval text | – | IT Admin | AC44, AC45 |
 | Kategori (select, required) | the active categories (`id`, `name`). Prefilled with the current `category`. A current inactive category shows as the selected option, marked "(nonaktif)" (S2 A7). Sends `category_id` | options → `GET /api/app/tickets/categories` | IT Admin | AC44, AC46 |
 | Simpan (primary, footer) | sends `type`, `category_id`, and `version`. Busy text "Menyimpan..." | submit → `POST /api/app/tickets/:number/change-type` | IT Admin | AC44, AC45, AC46 |
 | Batal | – | closes the dialog; changes nothing | IT Admin | – |
@@ -395,7 +395,7 @@ Tugaskan Tiket TKT-2
 HRIS
 Staf IT
 Prioritas
-Target Mulai (WIB)
+Target mulai (WIB)
 Mulai sekarang | Jadwalkan
 Tanggal mulai | Jam mulai
 Target Selesai (WIB)
@@ -412,7 +412,7 @@ For the table, the base is `/api/app/tickets/:number`. All writes use the versio
 
 | Element | Source and behavior | Action and endpoint | Permission | AC |
 |---|---|---|---|---|
-| Target Mulai (WIB) | Admin choice and WIB input. Require both parts for “Jadwalkan”. | Submit with the active dialog below | Assign | AC77–AC80 |
+| Target mulai (WIB) | Admin choice and WIB input. Require both parts for “Jadwalkan”. | Submit with the active dialog below | Assign | AC77–AC80 |
 | Target Selesai (WIB) | Use priority and planned start for suggestions. Accept a manual finish for every type. Projects stay manual. | Suggest via `GET /target-suggestion` | Assign | AC81–AC83, AC88–AC89 |
 | Tugaskan | Send staff, priority and both targets. Keep the ticket in “Baru”. | `POST /assign` | Assign | AC77–AC82, AC92 |
 | Alihkan | Read saved dates from the queue or detail. Send the replacement staff and changed values only. | `POST /reassign` | Assign | AC86–AC87, AC91–AC92 |
@@ -465,7 +465,7 @@ See [calendar requirements](../../it-calendar/ui.md#planned-start-and-finish) fo
 
 The build follows the requirements above, with these choices from the CODE review loop:
 
-- Input labels: "Tanggal Mulai", "Jam Mulai", "Tanggal Selesai", "Jam Selesai" (title case, as the other dialog labels).
+- Input labels: "Tanggal mulai", "Jam mulai", "Tanggal selesai", "Jam selesai" (sentence case, DS-T04).
 - On a manual finish, the proposal shows as helper text "Usulan: <tanggal>, <jam>" with the ghost button "Gunakan usulan" (flow.md → Web flow).
 - A proposal answer without a time shows "Tidak ada usulan target. Isi target sendiri.". A failed proposal keeps "Usulan tidak dapat dimuat. Isi target sendiri.".
 - `project` and `procurement` ask no proposal and show the existing manual-target help (ticket BR40).

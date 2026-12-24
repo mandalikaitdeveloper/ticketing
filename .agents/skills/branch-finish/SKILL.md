@@ -64,7 +64,7 @@ twice on one commit:
 - Both when the contract changed (`apps/api/prisma/`, `packages/shared/src/`, route types in
   `apps/api/src/rpc.ts`).
 
-Then run the three repo checks below on the final commit; CI also runs the first two:
+Then run the four repo checks below on the final commit. CI runs checks 1, 2, and 4:
 
 1. Scan the merge base of the PR base and `HEAD`. Do this when the branch changes production
    source under `apps/api/src/` or `apps/web/src/` (test files and `/test/` folders do not

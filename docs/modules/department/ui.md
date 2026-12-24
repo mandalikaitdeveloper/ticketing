@@ -123,18 +123,18 @@ Dialog test (`frontend-design`): one field, one group, no line items, the user s
 ```wireframe
 Ubah Nama Departemen
 Kode: <slug> @muted
-Nama Departemen
+Nama departemen
 Batal @muted | Simpan @primary
 ```
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Kode (read only) | `slug` | – | `ticketing:department:manage` | AC13 |
-| Nama Departemen (input, required) | `display_name` (the current name; empty when none; maximum 200 characters) | – | `ticketing:department:manage` | AC13, AC14 |
+| Nama departemen (input, required) | `display_name` (the current name; empty when none; maximum 200 characters) | – | `ticketing:department:manage` | AC13, AC14 |
 | Simpan (primary) | `display_name` | `PATCH /api/app/departments/:slug` | `ticketing:department:manage` | AC13, AC14, AC25, AC30 |
 | Batal | – | closes the dialog; changes nothing | `ticketing:department:manage` | – |
 
-Focus starts in the Nama Departemen field. Closing the dialog changes nothing. The dialog has one primary action (DS-B01).
+Focus starts in the Nama departemen field. Closing the dialog changes nothing. The dialog has one primary action (DS-B01).
 
 ## Permission matrix
 
