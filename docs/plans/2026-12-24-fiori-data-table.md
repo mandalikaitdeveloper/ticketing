@@ -133,15 +133,15 @@ Practice:
 
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
-| BR1 | From 768 px up, wherever a screen shows a `DataTable`, the table fits its container: no sideways scroll. Low-priority columns move into the pop-in line; other text wraps | DS-L08; user answers Q1, Q4, Q9–Q12 | `components/ui/table/`, each caller | planned |
-| BR2 | Low-priority (pop-in) columns per table: Tiket Saya: Jenis, Prioritas, Diperbarui. Antrean Saya: Pemohon, Prioritas, Diperbarui. Log Aktivitas: Aktivitas, Email. Kategori: Urutan. Hari Libur and Departemen: none (text wraps). Penugasan Tiket: unchanged | user answers Q9–Q12 | column files | planned |
-| BR3 | Table text is 12 px or more: header, cell, pop-in line, full-width row, scroll hint, selection toolbar, column settings, pagination, and sortable header. Header stays bold uppercase. Badges and pills keep their size | user answers Q2, Q3, Q7 | `components/ui/table/`, column files, `DESIGN.md` Typography | planned |
-| BR4 | Date and time columns align right with tabular figures, header included, through one column option of `DataTable`. Exception: a date that is the row identifier (Hari Libur "Tanggal") stays left (DS-G02) | DS-G03; user answer Q6 | `components/ui/table/`, column files, `DESIGN.md` DS-G03 | planned |
-| BR5 | Number columns align right, header included (DS-G03 as written) | DS-G03, DS-T02; audit D-14 | Kategori "Urutan" | planned |
-| BR6 | The column pin control shows its name in a `Tooltip` on hover and on keyboard focus; it has no `title` attribute | DS-B05, DS-A03, DS-N02 | `column-pin-control.tsx` | planned |
-| BR7 | "Kolom" shows a column as visible while it sits in the pop-in line. Unchecking it removes the column from the pop-in line; checking it again brings it back | CODE r1 F3 of #221 | `column-settings.tsx`, `data.tsx` | planned |
-| BR8 | Data, endpoints, permissions, order, URL state, and the list loading mode of every screen do not change | AGENTS.md → Open decisions; user brief | every caller | planned |
-| BR9 | A pop-in column has no pin control, and a saved pin on it is ignored. The other columns keep their pin control | user design answer D1 (2026-12-24) | `components/ui/table/` | planned |
+| BR1 | From 768 px up, wherever a screen shows a `DataTable`, the table fits its container: no sideways scroll. Low-priority columns move into the pop-in line; other text wraps | DS-L08; user answers Q1, Q4, Q9–Q12 | `components/ui/table/`, each caller | implemented |
+| BR2 | Low-priority (pop-in) columns per table: Tiket Saya: Jenis, Prioritas, Diperbarui. Antrean Saya: Pemohon, Prioritas, Diperbarui. Log Aktivitas: Aktivitas, Email. Kategori: Urutan. Hari Libur and Departemen: none (text wraps). Penugasan Tiket: unchanged | user answers Q9–Q12 | column files | implemented |
+| BR3 | Table text is 12 px or more: header, cell, pop-in line, full-width row, scroll hint, selection toolbar, column settings, pagination, and sortable header. Header stays bold uppercase. Badges and pills keep their size | user answers Q2, Q3, Q7 | `components/ui/table/`, column files, `DESIGN.md` Typography | implemented |
+| BR4 | Date and time columns align right with tabular figures, header included, through one column option of `DataTable`. Exception: a date that is the row identifier (Hari Libur "Tanggal") stays left (DS-G02) | DS-G03; user answer Q6 | `components/ui/table/`, column files, `DESIGN.md` DS-G03 | implemented |
+| BR5 | Number columns align right, header included (DS-G03 as written) | DS-G03, DS-T02; audit D-14 | Kategori "Urutan" | implemented |
+| BR6 | The column pin control shows its name in a `Tooltip` on hover and on keyboard focus; it has no `title` attribute | DS-B05, DS-A03, DS-N02 | `column-pin-control.tsx` | implemented |
+| BR7 | "Kolom" shows a column as visible while it sits in the pop-in line. Unchecking it removes the column from the pop-in line; checking it again brings it back | CODE r1 F3 of #221 | `column-settings.tsx`, `data.tsx` | implemented |
+| BR8 | Data, endpoints, permissions, order, URL state, and the list loading mode of every screen do not change | AGENTS.md → Open decisions; user brief | every caller | implemented |
+| BR9 | A pop-in column has no pin control, and a saved pin on it is ignored. The other columns keep their pin control | user design answer D1 (2026-12-24) | `components/ui/table/` | implemented |
 
 ### Acceptance criteria
 
@@ -477,3 +477,5 @@ Notes:
 | task | CODE r1 fix S3-F1 | codex:gpt-6.2-sol | b79d56fc → 211f534a | `test:ui` table, category, ticket; consumers; `typecheck` | 0; 0; 0 | Shared `features/ticket/components/requester-cell.tsx`; queue and worklist tests unchanged. no lesson |
 | verify | CODE r1 fix | orchestrator (claude:opus-5-5) | 211f534a | `test:ui` table, category, holiday, department, activity-log, ticket; `typecheck` (8192) | 0; 0 | UI 544 |
 | review-CODE | track fe r2 | agy:gemini-4-neon-high | 211f534a | `agy --mode plan --sandbox` (delta 0b207495..211f534a) | APPROVED, 211f534a, 0 open | [code track r2](../reviews/2026-12-24-fiori-data-table-code-track-r2.md) |
+| hand-off | T17 | orchestrator (claude:opus-5-5, FE → ARC, Mikael Aditya N) | 211f534a → 9197e31f | `git merge --no-ff feature/fiori-data-table-fe` (default subject) | 0 | Track fe merged after CODE track r2 APPROVED; next ARC (Mikael Aditya N) for T18 |
+| task | T18 | claude:opus-5-5 (ARC) | 9197e31f → next commit | `bun run check:workflow`; `bun -e` JSON parse of `docs/design.rules.json`; `rg` 9 px table lines in `docs/DESIGN.md` and `frontend-ui`; `rg "planned ("` in the five `ui.md` | 0; 0; only badge and pill lines (not table lines, Q7); none | DESIGN.md Typography, front matter `table-header` 12 px, Data table paragraph, DS-G03, Minimum text size, Known Deviations (DS-G03 and pin `title` rows removed, DS-L08 row updated); rules JSON DS-G03; skill lines of T18; five `ui.md` sections and BR1–BR9 status `implemented`. no lesson |

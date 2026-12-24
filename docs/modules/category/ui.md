@@ -160,7 +160,7 @@ Success toasts: "Kategori <name> ditambahkan", "Perubahan disimpan", "Kategori <
 
 ## Fiori DataTable (2026-12-24)
 
-Status: planned ([`docs/plans/2026-12-24-fiori-data-table.md`](../../plans/2026-12-24-fiori-data-table.md)). Rules and examples: that plan → `## Discovery` (BR1–BR9, AC4, AC6, AC8, AC9, AC12). This section changes the table of the category list only. Data, endpoints, permissions, list mode (one unpaged read), order, and tabs do not change.
+Status: implemented ([`docs/plans/2026-12-24-fiori-data-table.md`](../../plans/2026-12-24-fiori-data-table.md)). Rules and examples: that plan → `## Discovery` (BR1–BR9, AC4, AC6, AC8, AC9, AC12). This section changes the table of the category list only. Data, endpoints, permissions, list mode (one unpaged read), order, and tabs do not change.
 
 | Width | Table |
 |---|---|

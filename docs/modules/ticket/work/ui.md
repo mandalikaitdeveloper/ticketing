@@ -312,7 +312,7 @@ A missing ticket and a ticket of another assignee give the same state (BR3).
 
 ## Fiori DataTable (2026-12-24)
 
-Status: planned ([`docs/plans/2026-12-24-fiori-data-table.md`](../../plans/2026-12-24-fiori-data-table.md)). Rules and examples: that plan → `## Discovery` (BR1–BR4, BR9, AC2, AC6, AC8, AC10). This section changes the table of "Antrean Saya" `/ticket/worklist` only. Data, endpoints, permissions, list mode (paged), order, tabs, filters, and URL state do not change.
+Status: implemented ([`docs/plans/2026-12-24-fiori-data-table.md`](../../plans/2026-12-24-fiori-data-table.md)). Rules and examples: that plan → `## Discovery` (BR1–BR4, BR9, AC2, AC6, AC8, AC10). This section changes the table of "Antrean Saya" `/ticket/worklist` only. Data, endpoints, permissions, list mode (paged), order, tabs, filters, and URL state do not change.
 
 | Width | Rows |
 |---|---|

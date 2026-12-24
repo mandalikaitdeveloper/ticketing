@@ -181,7 +181,7 @@ The list has one filter with a value always set, so the "search finds nothing" a
 
 ## Fiori DataTable (2026-12-24)
 
-Status: planned ([`docs/plans/2026-12-24-fiori-data-table.md`](../../plans/2026-12-24-fiori-data-table.md)). Rules and examples: that plan → `## Discovery` (BR1, BR3, BR4, AC5, AC6, AC8, AC9, AC11). This section changes the table of the holiday list only. Data, endpoints, permissions, list mode, and order do not change.
+Status: implemented ([`docs/plans/2026-12-24-fiori-data-table.md`](../../plans/2026-12-24-fiori-data-table.md)). Rules and examples: that plan → `## Discovery` (BR1, BR3, BR4, AC5, AC6, AC8, AC9, AC11). This section changes the table of the holiday list only. Data, endpoints, permissions, list mode, and order do not change.
 
 The table has no low-priority column, so it has no pop-in. From 768 px it fits its container because the text wraps: "Tanggal", "Nama", and the two row buttons may take a second line. Below 768 px the table stays (DS-L08 Known Deviation).
 

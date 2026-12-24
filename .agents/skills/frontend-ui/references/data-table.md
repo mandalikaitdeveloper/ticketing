@@ -137,13 +137,13 @@ export const DistributionCenterColumns = ({ sortBy, sortOrder, onSort, onEdit, o
     {
         id: "status",
         meta: { label: "Status" },
-        header: () => <span className="text-[9px] uppercase">Status</span>,
+        header: "Status",
         cell: ({ row }) => <span className="text-sm text-foreground">{DISTRIBUTION_CENTER_STATUS_LABELS[row.original.status].label}</span>,
     },
     {
         id: "actions",
         meta: { label: "Aksi" },
-        header: () => <span className="text-[9px] font-black uppercase">Aksi</span>,
+        header: "Aksi",
         cell: ({ row }) => (
             <Can perm={PERMISSIONS.ticketing.distributionCenterWrite}>
                 <Button variant="outline" size="sm" onClick={() => onEdit(row.original.id)}>Edit</Button>
@@ -153,8 +153,10 @@ export const DistributionCenterColumns = ({ sortBy, sortOrder, onSort, onEdit, o
 ];
 ```
 
-- Header text: `text-[9px] uppercase`. Main cell: `text-sm font-bold text-foreground`.
-  Metadata: `text-[9px] text-muted-foreground`. Numbers: `tabular-nums`, right-aligned (DS-T02).
+- Header text: plain text; `DataTable` renders it `text-xs font-bold uppercase tracking-wider`. Cells are
+  `text-xs`. Main cell: `text-sm font-bold text-foreground`. Metadata: `text-xs text-muted-foreground`.
+  Numbers: `tabular-nums`, right-aligned with `meta.align: "end"` (DS-T02). Dates: `meta.date: true` aligns
+  the header and cells right with `tabular-nums` (DS-G03); not on a date that is the row identifier.
 - Column settings label (FU09, F008): a column whose `header` is a function, or a helper call
   such as `plainHeader("Grup")`, sets `meta.label`. A spread that replaces `header` sets it too:
   `{ ...column, meta: { ...column.meta, label }, header: () => ... }`.

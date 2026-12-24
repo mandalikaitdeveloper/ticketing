@@ -377,7 +377,7 @@
       "severity": "error",
       "scope": ["apps/web/src/features/**", "apps/web/src/app/**"],
       "enforcement": "review",
-      "message": "Left-align text, codes, and status. Right-align numbers and amounts (DS-T02). Align the header like its cells. Dates and times align right with tabular figures in a table that a change touches; other tables are a Known Deviation."
+      "message": "Left-align text, codes, and status. Right-align numbers and amounts (DS-T02). Align the header like its cells. Dates and times align right with tabular figures in every table, through the column option meta.date. A date that is the row identifier stays left (DS-G02)."
     },
     {
       "id": "DS-G04",

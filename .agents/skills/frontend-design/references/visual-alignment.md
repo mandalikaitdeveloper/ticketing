@@ -118,7 +118,7 @@ Target rules:
 | | Fiori | Ticketing today |
 |---|---|---|
 | Control text | Medium (14 px in the Quartz scale) | `text-sm` (14 px) |
-| Small text | 12 px, for timestamps and units only | `text-[9px]`, `text-[10px]`, `text-[11px]` in table headers, badges, and metadata. Form labels are `text-xs`, sentence case, through `FormLabel` (DS-T04) |
+| Small text | 12 px, for timestamps and units only | Table text is `text-xs` (12 px). `text-[9px]` and `text-[10px]` remain in badges, status pills, and KPI labels. Form labels are `text-xs`, sentence case, through `FormLabel` (DS-T04) |
 
 The Horizon scale gives no pixel values in the source. The 12 px and 14 px values come from the
 Quartz scale of the same guidelines.

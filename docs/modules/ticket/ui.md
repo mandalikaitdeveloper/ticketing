@@ -314,7 +314,7 @@ The assign dialog shows the helper "Tiket proyek tidak punya usulan. Isi target 
 
 ## Fiori DataTable (2026-12-24)
 
-Status: planned ([`docs/plans/2026-12-24-fiori-data-table.md`](../../plans/2026-12-24-fiori-data-table.md)). Rules and examples: that plan → `## Discovery` (BR1–BR4, BR9, AC1, AC6, AC7, AC8, AC10, AC15). This section changes the table of "Tiket Saya" `/ticket` only. Data, endpoints, permissions, list mode (paged), order, and URL state do not change.
+Status: implemented ([`docs/plans/2026-12-24-fiori-data-table.md`](../../plans/2026-12-24-fiori-data-table.md)). Rules and examples: that plan → `## Discovery` (BR1–BR4, BR9, AC1, AC6, AC7, AC8, AC10, AC15). This section changes the table of "Tiket Saya" `/ticket` only. Data, endpoints, permissions, list mode (paged), order, and URL state do not change.
 
 | Width | Rows |
 |---|---|

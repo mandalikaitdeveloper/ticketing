@@ -190,7 +190,7 @@ The loading and error states use the standard of `docs/DESIGN.md`. This module h
 
 ## Fiori DataTable (2026-12-24)
 
-Status: planned ([`docs/plans/2026-12-24-fiori-data-table.md`](../../plans/2026-12-24-fiori-data-table.md)). Rules and examples: that plan → `## Discovery` (BR1, BR3, AC6, AC8). This section changes the table text only. Data, endpoints, permissions, list mode, and order do not change.
+Status: implemented ([`docs/plans/2026-12-24-fiori-data-table.md`](../../plans/2026-12-24-fiori-data-table.md)). Rules and examples: that plan → `## Discovery` (BR1, BR3, AC6, AC8). This section changes the table text only. Data, endpoints, permissions, list mode, and order do not change.
 
 The table has no low-priority column, so it has no pop-in. Its minimum width is 446 px with 12 px text (CDP estimate, 2026-12-24), below the 718 px container at 1024 px. The "Departemen" text wraps already. Below 768 px the table stays (DS-L08 Known Deviation).
 

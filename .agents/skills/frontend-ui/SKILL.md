@@ -112,7 +112,7 @@ belongs to `frontend-route` and `frontend-auth`.
 - Sorting, filtering, and paging go through the URL to the API (FU06). Sortable headers use
   `SortableHeader` with the `sortBy` / `sortOrder` from the TableState hook.
 - Every header and body cell has row and column borders. Header sticky `bg-muted`,
-  `text-[9px] uppercase`. The table scrolls inside its container (FU03, DS-L05).
+  `text-xs font-bold uppercase tracking-wider`; cells `text-xs` (`DataTable` sets both). The table scrolls inside its container (FU03, DS-L05).
 - Status cells use a pill with labels from `<feature>.labels.ts` (FU07).
 - Columns live in `features/<module>/components/table/columns.tsx`.
 
