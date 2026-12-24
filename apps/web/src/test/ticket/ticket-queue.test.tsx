@@ -145,6 +145,12 @@ it("shows Tanpa departemen for a row without department", () => {
     expect(screen.getAllByText("Tanpa departemen").length).toBeGreaterThan(0);
 });
 
+it("prefixes desktop choices and keeps field names for assistive technology", () => {
+    renderPage({ view: "unassigned", page: 1, take: 20 });
+    expect(screen.getByRole("combobox", { name: "Status" }).textContent).toBe("Status: Baru");
+    expect(screen.getByRole("combobox", { name: "Jenis permintaan" }).textContent).toBe("Semua jenis permintaan");
+});
+
 it("applies a compact filter immediately and retains the search", async () => {
     stubFormObservers();
     const query = { view: "unassigned", page: 3, take: 20, search: "VPN" } as const;
@@ -152,10 +158,10 @@ it("applies a compact filter immediately and retains the search", async () => {
     expect(screen.queryByRole("list", { name: "Filter aktif" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Filter" }));
     const dialog = await screen.findByRole("dialog", { name: "Filter tiket" });
-    expect(within(dialog).queryByRole("combobox", { name: "Semua staf IT" })).toBeNull();
+    expect(within(dialog).queryByRole("combobox", { name: "Staf IT" })).toBeNull();
     expect(within(dialog).getAllByRole("combobox")).toHaveLength(2);
     expect(within(dialog).getByRole("combobox", { name: "Status" }).textContent).toBe("Baru");
-    await choose("Semua jenis permintaan", "Error Sistem");
+    await choose("Jenis permintaan", "Error Sistem");
     expect(lastSearch(query)).toEqual({ ...query, type: "incident", page: 1 });
     fireEvent.click(within(dialog).getByRole("button", { name: /Lihat .*tiket/ }));
     expect(router.navigate).toHaveBeenCalledTimes(1);
@@ -167,17 +173,17 @@ it("places the staff picker between status and request type in compact filters",
     renderPage(query);
     fireEvent.click(screen.getByRole("button", { name: "Filter (2)" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Filter tiket" }));
-    const staff = await dialog.findByRole("combobox", { name: "Semua staf IT" });
-    const status = dialog.getByRole("combobox", { name: "Semua status" });
-    const type = dialog.getByRole("combobox", { name: "Semua jenis permintaan" });
-    const priority = dialog.getByRole("combobox", { name: "Semua prioritas" });
+    const staff = await dialog.findByRole("combobox", { name: "Staf IT" });
+    const status = dialog.getByRole("combobox", { name: "Status" });
+    const type = dialog.getByRole("combobox", { name: "Jenis permintaan" });
+    const priority = dialog.getByRole("combobox", { name: "Prioritas" });
     expect(status.compareDocumentPosition(staff) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(staff.compareDocumentPosition(type) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(type.compareDocumentPosition(priority) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(status.textContent).toBe("Menunggu Pemohon");
-    await choose("Semua prioritas", "Tinggi");
+    await choose("Prioritas", "Tinggi");
     expect(lastSearch(query)).toEqual({ ...query, priority: "high", page: 1 });
-    await choose("Semua status", "Diproses");
+    await choose("Status", "Diproses");
     expect(lastSearch(query)).toEqual({ ...query, status: "in_progress", page: 1 });
     fireEvent.keyDown(type, { key: "Enter" });
     fireEvent.click(await screen.findByRole("option", { name: "Error Sistem" }));
@@ -200,7 +206,7 @@ it("shows the selected labels above compact results without repeating the search
 it("writes the type filter to the URL search and resets the page to 1", async () => {
     stubFormObservers();
     renderPage({ view: "unassigned", page: 3, take: 20 });
-    await choose("Semua jenis permintaan", "Error Sistem");
+    await choose("Jenis permintaan", "Error Sistem");
     expect(router.navigate).toHaveBeenCalledTimes(1);
     expect(lastSearch({ view: "unassigned", page: 3, take: 20 })).toEqual({ view: "unassigned", type: "incident", page: 1, take: 20 });
 });
@@ -224,11 +230,11 @@ it("writes the assigned-only filters with page reset to 1", async () => {
     stubFormObservers();
     const base = { view: "assigned", page: 4, take: 20 } as const;
     renderPage(base);
-    await choose("Semua prioritas", "Tinggi");
+    await choose("Prioritas", "Tinggi");
     expect(lastSearch(base)).toEqual({ ...base, priority: "high", page: 1 });
-    await choose("Semua status", "Diproses");
+    await choose("Status", "Diproses");
     expect(lastSearch(base)).toEqual({ ...base, status: "in_progress", page: 1 });
-    await choose("Semua staf IT", "Nina");
+    await choose("Staf IT", "Nina");
     expect(lastSearch(base)).toEqual({ ...base, assignee_id: staffId, page: 1 });
 });
 

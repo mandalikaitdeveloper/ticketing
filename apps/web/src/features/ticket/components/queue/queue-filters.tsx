@@ -59,25 +59,25 @@ export function QueueFilters({ query, search, setSearch, update, reset, total }:
         <p role="alert">Staf IT tidak dapat dimuat.</p>
         <Button type="button" variant="link" size="sm" disabled={staff.isFetching} onClick={() => void staff.refetch()}>Coba Lagi</Button>
     </div>;
-    const staffField = assigned && (canListStaff || unlistedAssignee) && <>
+    const staffField = (prefix: boolean) => assigned && (canListStaff || unlistedAssignee) && <>
         {unlistedAssignee ? (
             <Button type="button" variant="outline" className="max-lg:h-11" onClick={() => update({ assignee_id: undefined })}>
                 Hapus filter staf IT <X aria-hidden="true" />
             </Button>
         ) : (
-            <FilterSelect label={staff.isPending ? "Memuat staf IT..." : "Semua staf IT"} value={query.assignee_id}
+            <FilterSelect label="Staf IT" allLabel={staff.isPending ? "Memuat staf IT..." : "Semua staf IT"} prefix={prefix} value={query.assignee_id}
                 options={people.map((person) => person.id)} labels={Object.fromEntries(staffLabels)}
                 disabled={staff.isPending || staff.isError} onChange={(assignee_id) => update({ assignee_id })} />
         )}
         {staffError}
     </>;
 
-    const statusField = <FilterSelect label={assigned ? "Semua status" : "Status"} value={query.status ?? (assigned ? undefined : "new")}
+    const statusField = (prefix: boolean) => <FilterSelect label="Status" allLabel="Semua status" prefix={prefix} value={query.status ?? (assigned ? undefined : "new")}
         options={assigned ? TICKET_STATUS : unassignedStatuses} labels={TICKET_STATUS_LABELS} all={assigned}
         onChange={(status) => update({ status: !assigned && status === "new" ? undefined : status })} />;
-    const typeField = <FilterSelect label="Semua jenis permintaan" value={query.type} options={TICKET_TYPE}
+    const typeField = (prefix: boolean) => <FilterSelect label="Jenis permintaan" allLabel="Semua jenis permintaan" prefix={prefix} value={query.type} options={TICKET_TYPE}
         labels={TICKET_TYPE_LABELS} onChange={(type) => update({ type })} />;
-    const priorityField = assigned && <FilterSelect label="Semua prioritas" value={query.priority} options={TICKET_PRIORITY}
+    const priorityField = (prefix: boolean) => assigned && <FilterSelect label="Prioritas" allLabel="Semua prioritas" prefix={prefix} value={query.priority} options={TICKET_PRIORITY}
         labels={TICKET_PRIORITY_LABELS} onChange={(priority) => update({ priority })} />;
 
     return (
@@ -87,7 +87,7 @@ export function QueueFilters({ query, search, setSearch, update, reset, total }:
                 <InputGroupInput ref={searchInput} aria-label="Cari tiket" placeholder="Cari tiket" value={search}
                     maxLength={100} onChange={(event) => setSearch(event.target.value)} />
             </InputGroup>
-            <div className="hidden lg:contents">{statusField}{typeField}{priorityField}{staffField}{resetButton}</div>
+            <div className="hidden lg:contents">{statusField(true)}{typeField(true)}{priorityField(true)}{staffField(true)}{resetButton}</div>
             <Dialog>
                 <DialogTrigger asChild>
                     <Button ref={trigger} type="button" variant="outline" className="h-11 bg-card px-3 lg:hidden">
@@ -106,10 +106,10 @@ export function QueueFilters({ query, search, setSearch, update, reset, total }:
                         <DialogDescription>{assigned ? "Sudah Ditugaskan" : "Belum Ditugaskan"}</DialogDescription>
                     </DialogHeader>
                     <div className="space-y-4 [&_[data-slot=select-trigger]]:min-h-11 [&_[data-slot=select-trigger]]:w-full [&_[data-slot=select-trigger]]:max-w-full">
-                        {compactField("Status", statusField)}
-                        {staffField && compactField("Staf IT", staffField)}
-                        {compactField("Jenis permintaan", typeField)}
-                        {assigned && compactField("Prioritas", priorityField)}
+                        {compactField("Status", statusField(false))}
+                        {assigned && (canListStaff || unlistedAssignee) && compactField("Staf IT", staffField(false))}
+                        {compactField("Jenis permintaan", typeField(false))}
+                        {assigned && compactField("Prioritas", priorityField(false))}
                     </div>
                     <DialogFooter className="flex-row justify-end max-sm:px-3 max-sm:[&_button]:min-h-11 max-sm:[&_button]:px-3">
                         {resetButton}
