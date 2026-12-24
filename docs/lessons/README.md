@@ -257,3 +257,6 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L235 | 2026-12-23 | process | When a task applies a rule to every control of an area, list its folder, not remembered files. | plan, files, folder, scope, worker, stopped, shell | active |
 | L236 | 2026-12-23 | frontend | Measure a boundary or ring token against every surface a field sits on, muted included. | contrast, token, input, ring, muted, surface, wcag | active |
 | L237 | 2026-12-24 | review | When AGY returns 429 quota, ask the user: wait for the reset, or name another-family reviewer. | agy, quota, 429, resource_exhausted, reviewer, fallback | active |
+| L238 | 2026-12-24 | frontend | When a select trigger renders custom text, fall back to the placeholder text for a value without a label. | SelectValue, placeholder, FilterSelect, undefined, label, fallback, select | active |
+| L239 | 2026-12-24 | frontend | Put only dt and dd in a dl group div; place a visual separator inside the dd. | dl, dt, dd, description-list, separator, pop-in, WCAG-1.3.1, html | active |
+| L240 | 2026-12-24 | frontend | Make a delayed initial-focus move one-shot: clear its target ref after the move or a user blur. | focus, autofocus, onOpenAutoFocus, dialog, useEffect, ref, one-shot, 422 | active |
