@@ -179,6 +179,9 @@ presentation only. Permission gating (`requirePermission`, `allowed_actions`) st
 - Q6 (tier) → Full.
 - Q7 (tab count vs summary BR1) → Withdraw C-12. Summary BR1 stays.
 - Q8 (dialogs) → C-07 only. C-11 stays out.
+- Design Q9 (table pattern) → Fiori pop-in: core columns stay, low-priority values move into a pop-in line when the container is narrow.
+- Design Q10 (row action) → Keep the direct button "Ubah Penugasan" (decision of 2026-12-21).
+- Design Q11 (Sheet side) → Bottom `Sheet`, at most 90dvh, header and footer always visible.
 - ASSUMPTION A1 → The `FilterSelect` label change reaches "Antrean Saya". This branch changes
   nothing else on that screen; its DS-L08 layout stays a Known Deviation for its own branch.
 - ASSUMPTION A2 → The new DS-G03 date rule applies to tables that a change touches. Other
