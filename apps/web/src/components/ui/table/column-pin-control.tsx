@@ -19,6 +19,7 @@ export function ColumnPinControl<TData extends RowData>({ column }: { column: Co
     const tip = useTooltipFocusReturn();
     const triggerRef = useRef<HTMLButtonElement>(null);
     const gridRef = useRef<HTMLTableElement | null>(null);
+    const dismissedOutside = useRef(false);
     // Same order as the column settings: the label of the column, then a plain header, then the id (an English code) as the last resort.
     const label = column.columnDef.meta?.label ?? (typeof column.columnDef.header === "string" ? column.columnDef.header : column.id);
     const pinned = column.getIsPinned();
@@ -57,7 +58,17 @@ export function ColumnPinControl<TData extends RowData>({ column }: { column: Co
                 <TooltipContent>{tooltipLabel}</TooltipContent>
             </Tooltip>
             <PopoverContent align="end" className="w-40 p-1" aria-label={`Pin kolom ${label}`}
+                onInteractOutside={(event) => {
+                    const target = event.target;
+                    if (target instanceof Node && !triggerRef.current?.contains(target)) {
+                        dismissedOutside.current = true;
+                    }
+                }}
                 onCloseAutoFocus={(event) => {
+                    if (dismissedOutside.current) {
+                        dismissedOutside.current = false;
+                        return;
+                    }
                     tip.markFocusReturn();
                     if (triggerRef.current?.isConnected) return;
                     // Pin/unpin replaces the draggable header and its original trigger.
