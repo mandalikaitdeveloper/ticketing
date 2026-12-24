@@ -9,6 +9,7 @@ import { currentUserAtom } from "@/features/auth/auth.store";
 import { TicketWorklistPage } from "@/features/ticket/work/components/worklist";
 import * as service from "@/features/ticket/work/work.service";
 import { PERMISSIONS } from "@/shared/permissions";
+import { stubTableContainerWidth } from "@/test/components/table/table-container.fixture";
 import { makeSession } from "@/test/auth/session.fixture";
 import { stubFormObservers } from "../ticket.fixture";
 import { makeWorklistItem } from "./work.fixture";
@@ -44,6 +45,7 @@ const openMenu = (number: number) => {
 
 describe("Antrean Saya", () => {
     it("shows the three tabs without counts, the title, and the table columns of the Aktif tab (AC1)", async () => {
+        stubTableContainerWidth(1200);
         setup({}, [makeWorklistItem()]);
         expect(await screen.findByRole("heading", { name: "Antrean Saya" })).toBeTruthy();
         await screen.findAllByText("VPN gudang");
@@ -55,9 +57,10 @@ describe("Antrean Saya", () => {
     });
 
     it("keeps the order of the server and shows number, title, requester, department, status, and priority (AC1, AC4)", async () => {
+        stubTableContainerWidth(1200);
         setup({}, [makeWorklistItem({ number: 30, title: "Nomor tiga puluh" }), makeWorklistItem({ number: 12, title: "Nomor dua belas", priority: "low", status: "in_progress" })]);
         await screen.findAllByText("Nomor tiga puluh");
-        const rows = within(desktop()).getAllByRole("row").slice(1);
+        const rows = within(desktop()).getAllByRole("row").slice(1).filter((row) => !row.hasAttribute("data-pop-in-row"));
         expect(rows.map((row) => within(row).getByRole("link").textContent)).toEqual(["TKT-30Nomor tiga puluh", "TKT-12Nomor dua belas"]);
         expect(within(rows[1]!).getByText("Rendah")).toBeTruthy();
         expect(within(rows[1]!).getByText("Diproses")).toBeTruthy();
@@ -70,7 +73,7 @@ describe("Antrean Saya", () => {
             makeWorklistItem({ number: 8, title: "Dipegang Andi", role: "pic", allowed_actions: ["start"] }),
         ]);
         await screen.findAllByText("Dibantu Andi");
-        const tableRows = within(desktop()).getAllByRole("row").slice(1);
+        const tableRows = within(desktop()).getAllByRole("row").slice(1).filter((row) => !row.hasAttribute("data-pop-in-row"));
         expect(within(tableRows[0]!).getByText("Pendamping")).toBeTruthy();
         expect(within(tableRows[0]!).queryByRole("button", { name: "Pilih aksi TKT-7" })).toBeNull();
         expect(within(tableRows[1]!).queryByText("Pendamping")).toBeNull();
@@ -88,7 +91,7 @@ describe("Antrean Saya", () => {
             makeWorklistItem({ number: 3, target_mark: null }),
         ]);
         await screen.findAllByText("TKT-1");
-        const rows = within(desktop()).getAllByRole("row").slice(1);
+        const rows = within(desktop()).getAllByRole("row").slice(1).filter((row) => !row.hasAttribute("data-pop-in-row"));
         expect(within(rows[0]!).getByText("Lewat target")).toBeTruthy();
         expect(within(rows[1]!).getByText("Tepat waktu")).toBeTruthy();
         expect(within(rows[2]!).queryByText(/Lewat target|Tepat waktu/)).toBeNull();
@@ -107,6 +110,7 @@ describe("Antrean Saya", () => {
     });
 
     it("shows the 'Diperbarui' column in Perlu Ditutup and Riwayat only (AC6)", async () => {
+        stubTableContainerWidth(1200);
         setup({ tab: "to_close" }, [makeWorklistItem({ status: "resolved", allowed_actions: ["close"] })]);
         await screen.findByText("TKT-12", { selector: "a" }).catch(() => undefined);
         await screen.findAllByText("VPN gudang");
@@ -251,5 +255,39 @@ describe("Antrean Saya states", () => {
         render(<Provider store={createStore()}><QueryClientProvider client={client}><TicketWorklistPage /></QueryClientProvider></Provider>);
         expect(await screen.findByText("Antrean tidak dapat dimuat")).toBeTruthy();
         expect(screen.getByRole("button", { name: "Coba Lagi" })).toBeTruthy();
+    });
+});
+
+
+describe("Antrean Saya responsive columns", () => {
+    it("keeps the core columns and renders valid pop-in pairs on Perlu Ditutup", async () => {
+        stubTableContainerWidth(700);
+        setup({ tab: "to_close" }, [makeWorklistItem({ status: "resolved" })]);
+        await screen.findAllByText("VPN gudang");
+        const table = desktop();
+        expect([...table.querySelectorAll("thead th")].map((cell) => cell.textContent))
+            .toEqual(["Tiket", "Status", "Target", "Aksi"]);
+        expect([...table.querySelectorAll("dl dt")].map((label) => label.textContent))
+            .toEqual(["Pemohon", "Prioritas", "Diperbarui"]);
+        const groups = [...table.querySelectorAll<HTMLDivElement>("dl > div")];
+        expect(groups.map((group) => [...group.children].map((child) => child.tagName)))
+            .toEqual([["DT", "DD"], ["DT", "DD"], ["DT", "DD"]]);
+        const department = within(groups[0]!).getByText("Gudang");
+        expect([...department.classList]).toEqual(expect.arrayContaining([
+            "[dl_&]:inline", "[dl_&]:before:content-['(']", "[dl_&]:after:content-[')']",
+        ]));
+        expect(groups[2]?.querySelector("dd.tabular-nums")).toBeTruthy();
+    });
+
+    it("aligns Target and Diperbarui to the right with tabular figures", async () => {
+        stubTableContainerWidth(1200);
+        setup({ tab: "to_close" }, [makeWorklistItem({ status: "resolved" })]);
+        await screen.findAllByText("VPN gudang");
+        const table = desktop();
+        for (const id of ["target", "updated"]) {
+            expect(table.querySelector(`th[data-column-id="${id}"] .justify-end`)).toBeTruthy();
+            expect(table.querySelector(`td[data-column-id="${id}"].text-right.tabular-nums`)).toBeTruthy();
+        }
+        expect(table.querySelector('td[data-column-id="target"] .flex.justify-end')).toBeTruthy();
     });
 });
