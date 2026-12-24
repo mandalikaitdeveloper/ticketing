@@ -100,14 +100,14 @@ Table @table
 | Pager | `page`, `take`, `total` | → `GET /api/app/tickets/assignments?view&search&status&type&priority&assignee_id&page&take` (same request as the list) | IT Admin | AC9 |
 
 The desktop table pins actions to the right by default. Below `lg`, each list item shows the ticket, status, requester, department, type and timestamp.
-Assigned items also show staff, priority and target. Search stays visible beside "Filter". The filter dialog updates the URL immediately.
+Assigned items also show staff, priority and target. Search stays visible beside "Filter". The filter dialog updates the URL immediately (superseded by [Fiori benchmark](#fiori-benchmark-2026-12-24): a bottom `Sheet` with "Terapkan").
 Users without either permission can clear a shared staff filter without loading staff names.
 In the compact "Sudah Ditugaskan" dialog, "Staf IT" follows "Status", before "Jenis permintaan" and "Prioritas".
 Both compact views use labeled selects. "Belum Ditugaskan" shows only "Status" and "Jenis permintaan".
 The priority choices in the assignment forms remain radio buttons.
 Below the search row, badges show the active filter values in dialog order. They omit the search text and the default unassigned status.
 If the selected staff member is missing from the options, the badge reads "Staf IT tidak tersedia".
-"Lihat n tiket" closes the dialog. On phones, the filter and assignment dialogs use the full screen.
+"Lihat n tiket" closes the dialog (superseded: "Terapkan"). On phones, the filter and assignment dialogs use the full screen (the filter dialog is superseded by the bottom `Sheet` of [Fiori benchmark](#fiori-benchmark-2026-12-24)).
 The fields scroll between the heading and the footer. If the form shrinks, it scrolls the focused time input into view.
 
 The list never sorts by column (no `sortBy`). The text of a title and a requester name shows as typed, never as HTML (BR20). The "Staf IT" filter lists the persons of the IT Staff list. A person who lost the key is not in it, and a row still shows that person as the assignee.
@@ -531,3 +531,113 @@ flowchart LR
 - Ubah Penugasan keeps working when the staff list answers 403: the Pendamping field turns read-only with "Staf IT tidak dapat dimuat." and "Coba Lagi"; priority and schedule still save. A 401 still goes to the error boundary.
 - The badge remove control of `MultiSelectForm` is a `span role="button"` with keyboard handlers ("Hapus <nama>"), because it sits inside the trigger button. Follow-up: move the chips out of the trigger.
 - The queue shows "Budi +2" on desktop rows and mobile cards.
+
+## Fiori benchmark (2026-12-24)
+
+Status: implemented ([`docs/plans/2026-12-24-fiori-ticket-assignment.md`](../../../plans/2026-12-24-fiori-ticket-assignment.md)). Rules and examples: that plan → `## Discovery` (BR1–BR11, AC1–AC16). Design rules: DS-L08 and [ADR 0028](../../../architecture/0028-responsive-fiori-merge.md). This section changes the queue `/ticket/assignment` and the first focus of the assign dialog. Data, endpoints, permissions, list mode (paged, 20 rows), order, and URL state do not change.
+
+Floorplan: list report with two view tabs (DS-F02), as before. Below `lg` the filters move into a bottom `Sheet`, and rows show as object-cell cards (DS-L08).
+
+### Screen flow
+
+```mermaid
+flowchart LR
+  queue["/ticket/assignment Penugasan Tiket"] -->|"Filter (below lg)"| sheet{{"Sheet: Filter tiket"}}
+  sheet -->|"Terapkan"| queue
+  sheet -->|"X, Escape, outside"| queue
+  queue -->|"card or ticket link"| detail["/ticket/$number Detail Tiket"]
+  queue -->|"Tugaskan"| assign{{"Tugaskan Tiket TKT-n"}}
+  queue -->|"Ubah Penugasan"| edit{{"Ubah Penugasan TKT-n"}}
+  queue -->|"Pilih aksi"| menu{{"Tolak Tiket, Tutup Tiket"}}
+```
+
+"Terapkan" writes the pending choices to the URL and closes the `Sheet`. Every other close drops the pending choices and leaves the list as it was (BR4).
+
+### Layout per width
+
+| Width | Rows | Filters | Notes |
+|---|---|---|---|
+| From `lg`, container at least the full width of the view | `DataTable`, every column | Filter row (`lg:bg-muted/50`), a select with a choice shows "Label: value" | From 1440 px for "Sudah Ditugaskan" (container threshold 1100 px; measured full-mode minimum 897 px with a 100-character title) and from 1280 px for "Belum Ditugaskan" (threshold 835 px; minimum 647 px) |
+| From `lg`, narrower container | `DataTable` with pop-in: low-priority columns leave the header and show in one pop-in line under each row | Same filter row | 1024 and 1280 px for "Sudah Ditugaskan"; 1024 px for "Belum Ditugaskan". No sideways scroll (BR1) |
+| Below `lg` | Object-cell cards; each card is one link (BR7) | Search inline, "Filter (n)" opens the bottom `Sheet` | 44px targets, 16px input text (BR5) |
+
+Pop-in columns, in this order in the pop-in line (format "Label: value", separated by " · ", wraps):
+
+| View | Columns that stay | Pop-in columns |
+|---|---|---|
+| Belum Ditugaskan | Tiket, Status, Dibuat, Aksi | Pemohon (name and department), Jenis |
+| Sudah Ditugaskan | Tiket, Status, Staf IT, Target, Aksi | Pemohon (name and department), Jenis, Prioritas, Diperbarui |
+
+The pop-in switch depends on the width of the table container, not on the viewport, so a collapsed sidebar shows more columns. The threshold per view comes from the measured full width of that view (`queue-rows.tsx`: 1100 px and 835 px; the plan ledger holds the measure). The table starts in pop-in mode until the first measure gives a positive width, so the step from 1023 to 1024 px never shows a sideways scroll.
+
+Width rules in pop-in mode (the five columns must fit 718 px at 1024 px, long text included):
+
+- "Tiket" has a minimum width of `min-w-24` (`min-w-44` before this change); title text wraps.
+- The "Status" pill may wrap (it overrides the `whitespace-nowrap` of `Badge`).
+- "Target" and "Dibuat" wrap the date, the time, and the target mark; they align right.
+- "Aksi" keeps its buttons. The CDP measure of 2026-12-24 confirmed the fit with a 100-character title and a 60-character department (plan ledger, T13).
+
+The pop-in row follows its data row directly. It has no divider between the two, and both rows share the hover color. Its content is a description list: each pair names its column ("Pemohon", "Jenis", "Prioritas", "Diperbarui"), so a screen reader reads the label with the value. A screen reader counts the pop-in row as a table row; the labels make it self-describing (same trade-off as the UI5 responsive table). The "Aksi" column keeps the direct button and the "Pilih aksi" menu (decision of 2026-12-21; user answer 2026-12-24).
+
+```wireframe
+Penugasan Tiket @primary
+Belum Ditugaskan | Sudah Ditugaskan
+Cari tiket | Semua status | Semua jenis permintaan | Prioritas: Tinggi | Semua staf IT
+Tiket (n) | Muat Ulang @muted
+Tiket | Status | Staf IT | Target | Aksi
+TKT-2 Minta akses modul | Menunggu Pemohon | Andi Staf IT | 27 Des 2026, 03.28 | Ubah Penugasan @primary
+Pemohon: Rina Pemohon (keuangan) · Jenis: Permintaan Akses · Prioritas: Sedang · Diperbarui: 24 Des 2026, 03.28 @muted
+< 1 2 3 > @muted
+```
+
+```wireframe
+Penugasan Tiket @primary
+Belum Ditugaskan | Sudah Ditugaskan
+Cari tiket | Filter (1)
+Ditolak @muted
+Tiket (n) | Muat Ulang @muted
+Card: TKT-6 Printer macet | Ditolak
+Rina Pemohon · keuangan | Error Sistem @muted
+Dibuat 24 Des 2026, 03.28 | Pilih aksi @muted
+< 1 2 3 > @muted
+```
+
+```wireframe
+Filter tiket
+Belum Ditugaskan @muted
+Status
+Jenis permintaan
+Atur Ulang @muted | Terapkan @primary
+```
+
+### Elements (changed or new)
+
+| Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Filter select (from `lg`) | with a choice: the field name and the value, "Status: Baru". With no choice: the "all" label of today, "Semua jenis permintaan". The accessible name stays the field name. Inside the `Sheet` the field keeps its visible legend, so the trigger shows the value only. Same change on "Antrean Saya" (`worklist-filters.tsx`; ASSUMPTION A1) | filter → `GET /api/app/tickets/assignments?view&search&status&type&priority&assignee_id&page&take` (unchanged) | IT Admin | AC13 |
+| Table column pin controls | none: the queue opts out; "Aksi" stays pinned to the right | – | IT Admin | AC5 |
+| Date columns "Dibuat", "Target", "Diperbarui" | `created_at`, `target_at`, `updated_at`; cell and header align right (the header content and the "Target" date with its mark use `justify-end`), `tabular-nums`. A date in the pop-in line keeps `tabular-nums` and reads left to right | – | IT Admin | AC14 |
+| Pop-in line (from `lg`, narrow container) | the values of the pop-in columns, "Label: value" | – | IT Admin | AC1, AC2, AC3 |
+| "Filter (n)" button (below `lg`) | `n` = count of applied filters, as today | opens the bottom `Sheet` | IT Admin | AC7 |
+| Bottom `Sheet` "Filter tiket" (below `lg`) | title "Filter tiket", the view name as description; the labeled selects of today in the same order; max height 90dvh. Header, close button, and footer stay in place; only the field area scrolls. The header leaves room for the 44px close button. Every control in the `Sheet` is 44px high: selects, "Hapus filter staf IT", "Coba Lagi", "Atur Ulang", "Terapkan" | – | IT Admin | AC7, AC8, AC9, AC10 |
+| "Atur Ulang" (Sheet footer) | shows while a pending choice differs from the view default; sets the pending choices to the defaults | – (no request) | IT Admin | AC9 |
+| "Terapkan" (Sheet footer, primary) | writes the pending `status`, `type`, `priority`, `assignee_id` and `page=1` | → `GET /api/app/tickets/assignments?…` (unchanged request) | IT Admin | AC8 |
+| Active-filter badges (below `lg`) | applied values only, after "Terapkan" | – | IT Admin | AC8 |
+| Card (below `lg`) | one link to `/ticket/$number` whose name is the number and the title; the whole card surface opens it. The keyboard focus ring outlines the whole card. The row-action group sits above the link layer as one block, so a tap in the gap between two buttons does not open the detail. The stretched link is local to the queue card; "Antrean Saya" and "Tiket Saya" keep their link | row → ticket detail | IT Admin | AC12 |
+| "Muat Ulang", search, pager buttons, page-size select (below `lg`) | as today; 44px targets with 8px between two targets (row actions and pager use `gap-2` below `lg`). The search input fills the 44px group. Each icon-only pager button has a `Tooltip` with its name at every width | as today | IT Admin | AC10, AC11 |
+
+### States and behavior
+
+- Pending filter choices start from the applied query each time the `Sheet` opens.
+- When the window grows to `lg` while the `Sheet` is open, the `Sheet` closes and drops the pending choices; focus moves to the search field.
+- The staff options of the `Sheet` keep their loading and error ("Staf IT tidak dapat dimuat." with "Coba Lagi") states. "Hapus filter staf IT" clears only the pending staff choice; the URL changes on "Terapkan". In the `lg` filter row it applies at once, as today (DS-G01).
+- A focused control in any `DataTable` scrolls clear of the sticky parts: the start pins and the sticky first column (start), the end pins (end), and the sticky header (top) (BR2). The padding never exceeds half of the container. A control inside a pinned column must not make the table jump sideways; the browser check proves it. In the queue this applies only when the table scrolls at all.
+- Empty, error, and loading states keep their texts (see States above).
+
+### Assign dialog: first focus
+
+Focus starts in the PIC field (as the Assign dialog section says) (BR10). While the staff list loads, the PIC field stays disabled as today, and the focus sits on the dialog itself, not on "Tinggi". When the list arrives, the focus moves to PIC, unless the user has already moved it.
+
+### Verification widths
+
+390, 768, 1023, 1024, 1280, and 1440 px, one admin session (DS-L08, ADR 0028 → Consequences).

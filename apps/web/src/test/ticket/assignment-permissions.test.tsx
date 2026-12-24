@@ -123,7 +123,7 @@ it("skips the staff filter for a read-only queue viewer without directory access
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
     expect(request).not.toHaveBeenCalled();
     expect(screen.queryByLabelText(/staf IT/)).toBeNull();
-    expect(screen.getByLabelText("Semua prioritas")).toBeTruthy();
+    expect(screen.getByLabelText("Prioritas")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Filter" }));
     expect(await screen.findByRole("dialog")).toBeTruthy();
     expect(screen.queryByText("Staf IT")).toBeNull();
@@ -142,8 +142,15 @@ it("shows a shared staff filter and clears just that filter without fetching the
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
     expect(update.mock.calls[0][0]).toStrictEqual({ assignee_id: undefined });
     fireEvent.click(screen.getByRole("button", { name: "Filter (2)" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Hapus filter staf IT" }));
-    expect(update).toHaveBeenNthCalledWith(2, { assignee_id: undefined });
+    const sheetRemove = await screen.findByRole("button", { name: "Hapus filter staf IT" });
+    expect(sheetRemove.classList.contains("min-h-11")).toBe(true);
+    fireEvent.click(sheetRemove);
+    expect(screen.queryByRole("button", { name: "Hapus filter staf IT" })).toBeNull();
+    expect(update).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Terapkan" }));
+    expect(update).toHaveBeenNthCalledWith(2, {
+        status: undefined, type: undefined, assignee_id: undefined, priority: "high",
+    });
     expect(request).not.toHaveBeenCalled();
 });
 
@@ -153,7 +160,7 @@ it("shows an active staff filter even after the selected worker leaves the eligi
         <QueueFilters query={query} search="" setSearch={vi.fn()} update={vi.fn()} reset={vi.fn()} />, [ticketReadAll, ticketAssign],
     );
     await screen.findByRole("button", { name: "Hapus filter staf IT" });
-    expect(screen.queryByLabelText("Semua staf IT")).toBeNull();
+    expect(screen.queryByLabelText("Staf IT")).toBeNull();
 });
 
 it.each([
@@ -161,7 +168,7 @@ it.each([
     [personRead, /\/persons\?it_staff=true&take=100$/],
 ] as const)("loads the assigned queue filter with %s", async (permission, path) => {
     const request = renderWithPermissions(filters, [ticketReadAll, permission]);
-    await screen.findByLabelText("Semua staf IT");
+    await screen.findByLabelText("Staf IT");
     expect(request).toHaveBeenCalledTimes(1);
     expect(request).toHaveBeenCalledWith(expect.stringMatching(path), expect.anything());
 });
