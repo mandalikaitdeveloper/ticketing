@@ -50,9 +50,12 @@ its hand-off.
 | T1 | T1 | claude:sonnet (subagent); git rm and commit by claude:opus-5.5 | 69ecfeaf → 1bbeb207 | `bun .agents/skills/lessons-learned/scripts/lessons.ts check`; `bun run check:workflow`; `git show --stat HEAD` | 0; 0; 0 | 21 folded (10 new owner lines, 11 lines already cited their id), 0 active; 21 entry files removed with one `git rm` each; 9 owner files and the index in the commit; old warnings L051, L058, L114, L124, L171, L172 unchanged (the index header records why) |
 | T2 | T2 | claude:sonnet (subagent) | 1bbeb207 → 8e670006 | `rg -n -e "nothing closes the dialog" -e "Eight parallel" .agents docs/modules/ticket`; word count of the L055 line; `lessons.ts check`; `bun run check:workflow` | 1 (no hit); 0; 0; 0 | C F1: 20 words; C F2 in both files; C F3 and C F4 landed in T1 through the L237 owner line |
 | self-review ARC | T3 | claude:opus-5.5 | 8e670006 → 4ac45021 | sentence-length awk of `.agents/prompt-review.md` → Workflow docs self-check; twin grep of `429`, `quota`, `nothing closes`, `refresh token`, `policy-rc`, `pkill` | 0; 0 | one added sentence of 21 words (L237 line) cut to 19, index rule cut to 19; the other hits are old CSP row text; no twin |
+| DESIGN r1 | T3 | agy:gemini-4-neon-high | 604fb772 | `agy --mode plan --sandbox --model gemini-4-neon-high --print` × 2 slices | 0 | s1 APPROVED (1 low), s2 REVISE (1 medium, 1 low), all accepted; docs/reviews/2026-12-24-lessons-fold-design-r1.md; AGY 1.6.4 write probe: no file (observed) |
+| DESIGN r1 fix | T3 | claude:opus-5.5 | 604fb772 → 7f9cd24f | `lessons.ts check`; `bun run check:workflow` | 0; 0 | L224 reason names `dangerouslySetInnerHTML`; L226 keeps "call the limit enough"; L227 keeps "docs"; no lesson (Fold step 4 already holds the rule) |
+| DESIGN r2 | T3 | agy:gemini-4-neon-high | 8699f1ea | same, delta 604fb772..8699f1ea, one slice | 0 | APPROVED, 0 findings; docs/reviews/2026-12-24-lessons-fold-design-r2.md |
 
 ## Record
 
 QA report: n/a — docs-only change, no endpoint, screen, or form change
 
-Lessons: PENDING
+Lessons: none — the DESIGN r1 findings break the existing rule of `lessons-learned` → Fold step 4 or are one-step slips. Fold done: 0 active lessons
