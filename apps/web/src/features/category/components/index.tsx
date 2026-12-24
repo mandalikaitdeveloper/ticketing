@@ -17,6 +17,8 @@ import { CategoryColumns } from "./table/columns";
 import { CategoryAddDialog } from "./category-add-dialog";
 import { CategoryEditDialog } from "./category-edit-dialog";
 
+const CATEGORY_POP_IN_THRESHOLD = 632;
+
 const NO_ITEMS: ResponseCategoryItemDTO[] = [];
 
 export function CategoryPage() {
@@ -104,6 +106,7 @@ export function CategoryPage() {
                         </div>
                     ) : (
                         <DataTable
+                            popInThreshold={CATEGORY_POP_IN_THRESHOLD}
                             tableId="category-table"
                             persistState={false}
                             showPagination={false}

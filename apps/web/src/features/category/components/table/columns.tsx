@@ -18,21 +18,21 @@ interface Props {
 export const CategoryColumns = ({ busyId, onEdit, onDeactivate, onActivate }: Props): DataTableColumnDef<ResponseCategoryItemDTO>[] => [
     {
         id: "name",
-        meta: { label: "KATEGORI" },
-        header: () => <span className="text-[9px] uppercase">KATEGORI</span>,
+        meta: { label: "Kategori", getCellClassName: () => "whitespace-normal wrap-anywhere" },
+        header: "Kategori",
         // The name is user input: React renders it as text (AB5).
         cell: ({ row }) => <span className="text-sm font-bold text-foreground">{row.original.name}</span>,
     },
     {
-        id: "sort_order",
-        meta: { label: "URUTAN" },
-        header: () => <span className="block text-right text-[9px] uppercase">URUTAN</span>,
-        cell: ({ row }) => <span className="block text-right text-sm tabular-nums">{row.original.sort_order}</span>,
+        accessorKey: "sort_order",
+        meta: { label: "Urutan", align: "end", popIn: true },
+        header: "Urutan",
+        cell: ({ row }) => <span className="inline-block whitespace-nowrap tabular-nums">{row.original.sort_order}</span>,
     },
     {
         id: "status",
-        meta: { label: "STATUS" },
-        header: () => <span className="text-[9px] uppercase">STATUS</span>,
+        meta: { label: "Status" },
+        header: "Status",
         cell: ({ row }) => (
             <StatusPill className={cn(row.original.is_active ? "border-success/25 bg-success/10 text-success" : "border-warning/25 bg-warning/10 text-warning")}>
                 {row.original.is_active ? "Aktif" : "Nonaktif"}
@@ -41,14 +41,14 @@ export const CategoryColumns = ({ busyId, onEdit, onDeactivate, onActivate }: Pr
     },
     {
         id: "actions",
-        meta: { label: "AKSI" },
-        header: () => <span className="text-[9px] font-black uppercase">AKSI</span>,
+        meta: { label: "Aksi" },
+        header: "Aksi",
         cell: ({ row }) => {
             const category = row.original;
             const busy = busyId === category.id;
             return (
                 <Can perm={PERMISSIONS.ticketing.categoryManage}>
-                    <div className="flex justify-end gap-2">
+                    <div className="flex flex-wrap justify-end gap-2">
                         <Button variant="outline" size="xs" onClick={() => onEdit(category)} aria-label={`Ubah ${category.name}`}>
                             <Pencil aria-hidden="true" className="size-3.5" /> Ubah
                         </Button>
