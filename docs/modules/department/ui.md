@@ -196,4 +196,4 @@ The table has no low-priority column, so it has no pop-in. Its minimum width is 
 
 | Element (changed) | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Table headers and cells | 12 px headers (bold uppercase) and 12 px cells; the name keeps its own size | – | `ticketing:department:read` | AC8 |
+| Table headers and cells | 12 px headers (bold uppercase) and 12 px cells; the name inherits the 12 px cell size (no column file change) | – | `ticketing:department:read` | AC8 |

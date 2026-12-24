@@ -177,6 +177,7 @@ Urutan: 3 @muted
 
 | Element (changed) | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Table headers | "Kategori", "Urutan", "Status", "Aksi" in 12 px bold uppercase; no 9 px header text | – | IT Admin | AC8, AC9 |
+| Table headers | "Kategori", "Urutan", "Status", "Aksi" in 12 px bold uppercase; no 9 px header text. Column labels in title case feed "Kolom" and the pop-in line | – | IT Admin | AC8, AC9 |
 | Row: Urutan | `sort_order`, right aligned with `tabular-nums`, header right aligned too (DS-G03). A pop-in column: it has no pin control | – | IT Admin | AC4, AC12 |
+| Row: Kategori, row buttons | `name` wraps (long names up to 100 characters); "Ubah" and "Nonaktifkan" or "Aktifkan" may wrap to two lines | as today | IT Admin | AC6 |
 | Pop-in line (narrow container) | "Urutan: <sort_order>" | – | IT Admin | AC4 |
