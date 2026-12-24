@@ -48,7 +48,7 @@ What Ticketing takes from the Fiori visual foundations, and what it keeps. `docs
 ### Form label (DS-T04)
 
 - A form label is sentence case, `text-xs font-semibold text-muted-foreground`, no uppercase and
-  no letter spacing. The existing `*Form` wrappers still render the old label (Known Deviation).
+  no letter spacing. The shared `FormLabel` part of the `*Form` wrappers renders it.
 
 ### Layout below `lg` (DS-L08)
 
@@ -94,8 +94,8 @@ those changes and makes the items binding. The same PR adds their DS ids and upd
 ### Accessibility targets
 
 The contrast token values for `--input`, `--ring`, destructive text on a tint, and the sidebar
-text are a target. They live in `docs/DESIGN.md` → Accessibility targets (target). Do not apply
-them in a feature file. Measure a boundary or ring token on every surface a field sits on,
+text are implemented. They live in `docs/DESIGN.md` → Accessibility targets and `styles.css`.
+Do not hardcode them in a feature file. Measure a boundary or ring token on every surface a field sits on,
 `muted` included, not only `card` and `background` (L236).
 
 ### Content density

@@ -78,22 +78,22 @@ Dialog test (`frontend-design`): three fields, one group, no line items, the use
 
 ```wireframe
 Tambah Hari Libur
-Tanggal Mulai
-Tanggal Selesai (opsional)
-Nama Hari Libur
+Tanggal mulai
+Tanggal selesai (opsional)
+Nama hari libur
 Satu tanggal atau rentang sampai 14 hari. @muted
 Batal @muted | Tambah @primary
 ```
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Tanggal Mulai (date picker, required) | `start_date`, a calendar date. The picker opens at the first month of the selected year of the list, or at the current month when that year is the current year (`defaultMonth` of `DatePickerForm`, `holidayPickerMonth`). A date that is already picked wins: the picker then opens at its month | – | IT Admin | AC3, AC4, AC10 |
-| Tanggal Selesai (date picker, optional) | `end_date`, a calendar date. Empty means one date. Helper text "Satu tanggal atau rentang sampai 14 hari." While it is empty, the picker opens at the month of the picked Tanggal Mulai, or at the month of Tanggal Mulai when none is picked | – | IT Admin | AC3, AC5, AC6 |
-| Nama Hari Libur (input, required) | `name`, at most 100 characters | – | IT Admin | AC9 |
+| Tanggal mulai (date picker, required) | `start_date`, a calendar date. The picker opens at the first month of the selected year of the list, or at the current month when that year is the current year (`defaultMonth` of `DatePickerForm`, `holidayPickerMonth`). A date that is already picked wins: the picker then opens at its month | – | IT Admin | AC3, AC4, AC10 |
+| Tanggal selesai (date picker, optional) | `end_date`, a calendar date. Empty means one date. Helper text "Satu tanggal atau rentang sampai 14 hari." While it is empty, the picker opens at the month of the picked Tanggal Mulai, or at the month of Tanggal Mulai when none is picked | – | IT Admin | AC3, AC5, AC6 |
+| Nama hari libur (input, required) | `name`, at most 100 characters | – | IT Admin | AC9 |
 | Tambah (primary, footer) | sends `start_date`, `end_date` (when filled), and `name`. Busy text "Menambahkan..." | submit → `POST /api/app/holidays` | IT Admin | AC3 to AC10 |
 | Batal | – | closes the dialog; changes nothing | IT Admin | – |
 
-Focus starts in Tanggal Mulai. A 409 names the dates that exist already, at the Tanggal Mulai field: "Tanggal berikut sudah tercatat sebagai hari libur: 25 Des 2026." (AC7).
+Focus starts in Tanggal mulai. A 409 names the dates that exist already, at the Tanggal mulai field: "Tanggal berikut sudah tercatat sebagai hari libur: 25 Des 2026." (AC7).
 
 ### Ubah Nama Hari Libur (dialog)
 
@@ -102,14 +102,14 @@ Dialog test: one field. A dialog fits.
 ```wireframe
 Ubah Nama Hari Libur
 Tanggal: Jumat, 25 Des 2026 @muted
-Nama Hari Libur
+Nama hari libur
 Batal @muted | Simpan @primary
 ```
 
 | Element | Data shown or sent (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
 | Tanggal (read only) | `date` | – | IT Admin | AC12 |
-| Nama Hari Libur (input, required) | `name`, prefilled with the current name, at most 100 characters | – | IT Admin | AC9, AC12 |
+| Nama hari libur (input, required) | `name`, prefilled with the current name, at most 100 characters | – | IT Admin | AC9, AC12 |
 | Simpan (primary, footer) | sends `name`. Busy text "Menyimpan..." | submit → `PATCH /api/app/holidays/:date` | IT Admin | AC12 |
 | Batal | – | closes the dialog; changes nothing | IT Admin | – |
 

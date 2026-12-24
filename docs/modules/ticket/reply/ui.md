@@ -53,7 +53,7 @@ Floorplan: object page, create mode (DS-F03). The S2 dialog test still gives a p
 ```wireframe
 Sidebar @sidebar | Buat Tiket @primary
 Judul
-Jenis Permintaan
+Jenis permintaan
 Kategori
 Deskripsi
 Lampiran | Pilih File @muted
