@@ -244,17 +244,20 @@ function DataTableView<TData extends RowData>({
 
     // Normalized before the table hook, so no table state is written during render (ADR 0010).
     const leafIds = leafColumnIds(columns, columnOrder);
-    const normalizedPinning = normalizePinning(pinning, leafIds, enableMultiSelect);
-    const pagination = { pageIndex: page - 1, pageSize };
-
-    const popInColumnIds = useMemo(() => {
+    const lowPriorityIds = useMemo(() => {
         const collect = (definitions: readonly DataTableColumnDef<TData>[]): DataTableColumnDef<TData>[] =>
             definitions.flatMap((column) => {
                 if ("columns" in column && column.columns?.length) return collect(column.columns);
                 return column.meta?.popIn ? [column] : [];
             });
-        return popIn ? leafColumnIds(collect(columns), columnOrder).filter((id) => columnVisibility[id] !== false) : [];
-    }, [popIn, columns, columnOrder, columnVisibility]);
+        return leafColumnIds(collect(columns), columnOrder);
+    }, [columns, columnOrder]);
+    const pinnableIds = leafIds.filter((id) => !lowPriorityIds.includes(id));
+    const normalizedPinning = normalizePinning(pinning, pinnableIds, enableMultiSelect);
+    const pagination = { pageIndex: page - 1, pageSize };
+    const popInColumnIds = useMemo(() => popIn
+        ? lowPriorityIds.filter((id) => columnVisibility[id] !== false)
+        : [], [popIn, lowPriorityIds, columnVisibility]);
     const gridVisibility = useMemo(() => popInColumnIds.length
         ? { ...columnVisibility, ...Object.fromEntries(popInColumnIds.map((id) => [id, false])) }
         : columnVisibility, [columnVisibility, popInColumnIds]);
@@ -308,7 +311,7 @@ function DataTableView<TData extends RowData>({
         },
     });
 
-    const pinSignature = JSON.stringify(normalizedPinning);
+    const pinSignature = JSON.stringify([normalizedPinning, lowPriorityIds]);
     // Persist the normalized pins, keeping saved pins of columns not rendered yet.
     useEffect(() => {
         if (!pinningReady) return;
@@ -367,7 +370,7 @@ function DataTableView<TData extends RowData>({
     }, [columns, enableMultiSelect, enableReorder, savedOrder]);
 
     const columnSettings = (
-        <ColumnSettings table={table} columnOrder={columnOrder} enableReorder={enableReorder}
+        <ColumnSettings table={table} columnOrder={columnOrder} columnVisibility={columnVisibility} enableReorder={enableReorder}
             compactTrigger={Boolean(renderToolbar)}
             onOrderChange={updateColumnOrder} onResetPinning={resetPinning} />
     );
@@ -376,7 +379,7 @@ function DataTableView<TData extends RowData>({
             <div className="flex items-center justify-center bg-primary/10 text-primary rounded p-1 animate-pulse">
                 <SwipeIcon size={12} />
             </div>
-            <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                 Geser horizontal
             </span>
         </div>
@@ -403,10 +406,10 @@ function DataTableView<TData extends RowData>({
                     <div className="absolute left-14 top-16 z-50 animate-in fade-in slide-in-from-left-4 duration-300 pointer-events-none">
                         <div className="flex items-center gap-2 bg-card/95 backdrop-blur-sm border shadow-2xl rounded-2xl p-2 px-4 pointer-events-auto ring-1 ring-foreground/5">
                             <div className="flex items-center gap-3 pr-3 border-r">
-                                <div className="size-6 bg-primary/10 text-primary rounded-lg flex items-center justify-center font-black text-[10px]">
+                                <div className="size-6 bg-primary/10 text-primary rounded-lg flex items-center justify-center font-black text-xs">
                                     {effectiveSelectedCount}
                                 </div>
-                                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest whitespace-nowrap">
+                                <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest whitespace-nowrap">
                                     Terpilih
                                 </span>
                             </div>

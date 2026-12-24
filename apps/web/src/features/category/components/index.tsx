@@ -17,6 +17,10 @@ import { CategoryColumns } from "./table/columns";
 import { CategoryAddDialog } from "./category-add-dialog";
 import { CategoryEditDialog } from "./category-edit-dialog";
 
+// CDP on 2026-12-25 measured a 557 px full-mode minimum with 12 px text and long rows;
+// 700 keeps Urutan in the pop-in line at a 668 px container (AC4, D4).
+const CATEGORY_POP_IN_THRESHOLD = 700;
+
 const NO_ITEMS: ResponseCategoryItemDTO[] = [];
 
 export function CategoryPage() {
@@ -104,6 +108,7 @@ export function CategoryPage() {
                         </div>
                     ) : (
                         <DataTable
+                            popInThreshold={CATEGORY_POP_IN_THRESHOLD}
                             tableId="category-table"
                             persistState={false}
                             showPagination={false}

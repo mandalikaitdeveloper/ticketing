@@ -17,6 +17,7 @@ import { assigneeWithHelpers, TICKET_PRIORITY_LABELS, TICKET_TYPE_LABELS, ticket
 import { WorkMenuItems } from "../../work/components/work-menu-items";
 import { workMenuEntries, type WorkAction } from "../../work/work-actions";
 import { assignmentAction } from "../assignment/assignment-action";
+import { departmentLabel, RequesterCell } from "../requester-cell";
 import { TicketStatusPill } from "../status-pill";
 import { TicketRowLink } from "../table/columns";
 import { TargetMarkPill } from "../target-mark-pill";
@@ -25,8 +26,9 @@ export type QueueAction = "assign" | "reassign" | "change_priority" | "reject" |
 type Row = ResponseTicketAssignmentItemDTO;
 type OpenAction = (action: QueueAction, row: Row, trigger: HTMLButtonElement | null) => void;
 const queuePins = { start: [], end: ["actions"] };
-// CDP on 2026-12-24 measured full-mode minimums with long text: 897 px assigned and 647 px unassigned.
+// CDP on 2026-12-25 measured a 702 px unassigned full-mode minimum with 12 px text and long rows.
 const UNASSIGNED_POP_IN_THRESHOLD = 835;
+// CDP on 2026-12-25 measured a 946 px assigned full-mode minimum with 12 px text and long rows.
 const ASSIGNED_POP_IN_THRESHOLD = 1100;
 const pageLengths = [10, 20, 50, 100];
 
@@ -82,19 +84,10 @@ function RowActions({ row, onAction }: { row: Row; onAction: OpenAction }) {
     );
 }
 
-function departmentLabel(row: Row) {
-    return row.department?.display_name ?? row.department?.slug ?? "Tanpa departemen";
-}
-
 const baseColumns: DataTableColumnDef<Row>[] = [
     { id: "ticket", header: "Tiket", enableHiding: false, cell: ({ row }) => <div className="min-w-24 wrap-anywhere"><TicketRowLink row={row.original} /></div> },
     { id: "requester", accessorFn: (row) => row.requester.name, header: "Pemohon", meta: { popIn: true },
-        cell: ({ row }) => <span className="wrap-anywhere whitespace-normal">
-            {row.original.requester.name}{" "}
-            <span className="block text-xs text-muted-foreground [dl_&]:inline [dl_&]:[font-size:inherit] [dl_&]:before:content-['('] [dl_&]:after:content-[')']">
-                {departmentLabel(row.original)}
-            </span>
-        </span> },
+        cell: ({ row }) => <RequesterCell requester={row.original.requester} department={row.original.department} /> },
     { id: "status", header: "Status", meta: {
         getCellClassName: () => "[&_[data-slot=badge]]:whitespace-normal",
     }, cell: ({ row }) => <TicketStatusPill status={row.original.status} /> },
@@ -102,8 +95,8 @@ const baseColumns: DataTableColumnDef<Row>[] = [
         cell: ({ row }) => <span className="whitespace-normal">{TICKET_TYPE_LABELS[row.original.type]}</span> },
 ];
 const dateColumnMeta = {
-    align: "end",
-    getCellClassName: () => "whitespace-normal tabular-nums",
+    date: true,
+    getCellClassName: () => "whitespace-normal",
 } as const;
 
 function QueueDate({ value }: { value: Date | string }) {
