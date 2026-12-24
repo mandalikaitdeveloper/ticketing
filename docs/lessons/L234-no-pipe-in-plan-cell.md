@@ -1,4 +1,4 @@
-# L234 — A pipe in a plan table cell broke the task graph
+# L234 — No pipe in plan cells
 
 Date: 2026-12-23 · Area: docs · Source: review · Status: active
 Keywords: pipe, table, cell, plan, design-board, rg, alternation

@@ -204,8 +204,8 @@ One row per track. A worker writes only its `May write` paths.
 - `docs` belongs to the plan owner on `<branch>`. Its tasks run after the tracks merge and
   before the last CODE review (flow §7), so the approved commit holds the status edits.
 - Two tracks never share a file. If they must, merge the two tasks into one track.
-- Before you write the table, grep tests and screens outside the module for each renamed label,
-  removed symbol, or changed token value. Give each hit an owner row (L055). Also grep `.agents/skills/` for each removed
+- Before you write the table, grep external tests and screens for each renamed label, removed
+  symbol, or changed token. Give each hit an owner row (L055). Also grep `.agents/skills/` for each removed
   symbol and give each hit a docs task (L192).
 - Name `apps/web/src/app/` and `apps/web/src/features/` in the `fe` ownership row. A route guard
   lives in `src/app/(application)/route.tsx`, outside the feature folder (L193).

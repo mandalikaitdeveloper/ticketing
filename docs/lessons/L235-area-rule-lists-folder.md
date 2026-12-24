@@ -1,4 +1,4 @@
-# L235 — A file list missed a control the rule covered
+# L235 — Area rules list the folder
 
 Date: 2026-12-23 · Area: process · Source: execution · Status: active
 Keywords: plan, files, folder, scope, worker, stopped, shell

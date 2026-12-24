@@ -1,4 +1,4 @@
-# L233 — A section rewrite dropped an approved bullet
+# L233 — Recheck old bullets after rewrites
 
 Date: 2026-12-23 · Area: docs · Source: review · Status: active
 Keywords: rewrite, bullet, dropped, regression, review, fix, design
