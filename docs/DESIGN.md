@@ -356,6 +356,10 @@ Aturan:
       below `lg`.
     - Page actions stay in the header and finishing actions in the footer
       (DS-F02, DS-B02).
+  - **From `lg`, a table wider than its container:** the low-priority columns
+    leave the header and show in one pop-in line under each row ("Label:
+    value", the Fiori responsive table pop-in). The switch reads the container
+    width, not the viewport. No sideways scroll.
   - **Everywhere below `lg`:**
     - The filters of a list report sit in a `Sheet`. The user applies the
       pending choices with "Terapkan". Search stays inline. This replaces
@@ -627,7 +631,9 @@ screen that differs is a Known Deviation.
 - **DS-G02** The identifier MUST be the first data column, in bold, after the
   selection column when the table has one. The user cannot hide it.
 - **DS-G03** Text, codes, and status MUST align left. Numbers and amounts align
-  right (DS-T02). A header aligns like its cells.
+  right (DS-T02). A header aligns like its cells. Dates and times align right
+  with tabular figures in a table that a change touches; other tables are a
+  Known Deviation.
 - **DS-G04** Keep the action column last. Default to one `DropdownMenu` for
   multiple actions on a list report row. Put the main action first in the menu.
   Use a direct button when the view offers one row action or the task needs
@@ -965,6 +971,8 @@ jangan ditiru, perbaiki saat file tersebut disentuh, dan jangan menambah yang ba
 | DS-N04 `RadioGroup` belum ada | `components/ui/` |
 | DS-F, DS-G, DS-O, DS-B, DS-M (screen patterns, added 2026-11-11) | Screens built before these rules were not audited. Check a screen against them when a change touches it |
 | DS-W03 "berhasil" in success toasts | About 70 strings under `features/**` |
+| DS-G03 dates align right (added 2026-12-24) | Tables not touched since: only the Penugasan Tiket queue follows it. Fix a table when a change touches it |
+| DS-N02, DS-B05 `title` tooltip | `column-pin-control.tsx` (pin control on tables that keep it); follow-up for the DataTable Fiori branch |
 | DS-W04 confirm label "Ya, <aksi>" | About 29 `confirmLabel` values under `features/**` |
 | DS-F02 create action in the filter row | List screens that place it there; not audited |
 | DS-F02 worklist has a filter row and its tabs show no counts | "Antrean Saya" (`features/ticket/work/components/worklist/`). The user approved search, status, and priority filters (README BR2, answers Q3 and D3 of `docs/modules/ticket/work/README.md`; `docs/modules/ticket/work/ui.md` → Antrean Saya). Decided 2026-12-17 (SOP audit r1); no code change |
