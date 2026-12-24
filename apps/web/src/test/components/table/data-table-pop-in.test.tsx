@@ -17,7 +17,7 @@ test("moves low-priority columns into ordered description pairs until the table 
     const columns: DataTableColumnDef<{ code: string; name?: string; date: string }>[] = [
         { accessorKey: "code", header: "Kode" },
         { accessorKey: "name", header: "Nama", meta: { popIn: true } },
-        { accessorKey: "date", header: "Tanggal", meta: { popIn: true, align: "end" } },
+        { accessorKey: "date", header: "Tanggal", meta: { popIn: true, date: true } },
     ];
     render(<DataTable columns={columns} data={[{ code: "A", name: "Rina", date: "24 Des" }, { code: "B", date: "25 Des" }]}
         page={1} pageSize={20} total={2} onPageChange={vi.fn()} onPageSizeChange={vi.fn()}
@@ -44,6 +44,7 @@ test("moves low-priority columns into ordered description pairs until the table 
         expect(label.classList.contains("font-semibold")).toBe(false);
         expect(label.classList.contains("text-muted-foreground")).toBe(true);
     }
+    expect(table.querySelector("dd.tabular-nums")?.textContent).toContain("24 Des");
     const lists = [...table.querySelectorAll("tbody tr dl")];
     expect(lists.map((list) => list.textContent)).toEqual(["Nama: Rina · Tanggal: 24 Des", "Tanggal: 25 Des"]);
     const groups = [...table.querySelectorAll("tbody dl > div")];
@@ -55,5 +56,5 @@ test("moves low-priority columns into ordered description pairs until the table 
     expect(headers()).toEqual(["Kode", "Nama", "Tanggal"]);
     expect(pairs()).toEqual([]);
     expect(screen.getByRole("columnheader", { name: "Tanggal" }).querySelector(".justify-end")).toBeTruthy();
-    expect(screen.getByRole("cell", { name: "24 Des" }).classList.contains("text-right")).toBe(true);
+    expect([...screen.getByRole("cell", { name: "24 Des" }).classList]).toEqual(expect.arrayContaining(["text-right", "tabular-nums"]));
 });

@@ -102,8 +102,8 @@ const baseColumns: DataTableColumnDef<Row>[] = [
         cell: ({ row }) => <span className="whitespace-normal">{TICKET_TYPE_LABELS[row.original.type]}</span> },
 ];
 const dateColumnMeta = {
-    align: "end",
-    getCellClassName: () => "whitespace-normal tabular-nums",
+    date: true,
+    getCellClassName: () => "whitespace-normal",
 } as const;
 
 function QueueDate({ value }: { value: Date | string }) {

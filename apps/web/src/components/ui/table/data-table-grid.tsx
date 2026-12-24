@@ -17,6 +17,7 @@ declare module "@tanstack/react-table" {
         label?: string;
         popIn?: boolean;
         align?: "end";
+        date?: true;
     }
 }
 
@@ -106,7 +107,8 @@ const BodyRow = memo(function BodyRow<TData extends RowData>({ row, measureEleme
                                 "w-10 px-2 text-center bg-card group-hover:bg-muted transition-colors shadow-card" :
                                 "",
                             popInCells.length > 0 && "border-b-0",
-                            cell.column.columnDef.meta?.align === "end" && "text-right",
+                            (cell.column.columnDef.meta?.date || cell.column.columnDef.meta?.align === "end") && "text-right",
+                            cell.column.columnDef.meta?.date && "tabular-nums",
                             cell.column.columnDef.meta?.getCellClassName?.(row.original, cell),
                             pinClass(cell.column.getIsPinned(), false),
                             stickyFirstColumn && index === 0 && "sticky left-0 z-10 bg-card",
@@ -126,7 +128,7 @@ const BodyRow = memo(function BodyRow<TData extends RowData>({ row, measureEleme
                             {popInCells.map(({ cell, label }, index) => (
                                 <div key={cell.id} className="min-w-0">
                                     <dt className="inline text-muted-foreground">{label}</dt>
-                                    <dd className="inline">
+                                    <dd className={cn("inline", cell.column.columnDef.meta?.date && "tabular-nums")}>
                                         <span aria-hidden="true">: </span>
                                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                                         {index < popInCells.length - 1 && <span aria-hidden="true"> · </span>}
@@ -289,7 +291,7 @@ export function DataTableGrid<TData extends RowData>({ table, columnOrder, enabl
                                             className={cn(
                                                 "flex flex-1 items-center gap-1",
                                                 header.colSpan > 1 && "justify-center",
-                                                header.column.columnDef.meta?.align === "end" && "justify-end",
+                                                (header.column.columnDef.meta?.date || header.column.columnDef.meta?.align === "end") && "justify-end",
                                                 header.column.getCanSort() &&
                                                     "cursor-pointer select-none",
                                             )}
