@@ -8,7 +8,7 @@ Result: PASS · Sign-off: Mikael Aditya N, 2026-12-24
 ## Environment
 
 - API: `localhost:4000` (main checkout, `bun src/server.ts`) · Web: `localhost:4001` (`vite dev` in the fe worktree at `0f8a776d`; `git diff 0f8a776d..b6594227 -- apps/ packages/` is empty) · Database: `ticketing_uiaudit` (scratch, 11 seeded tickets; never the development or production database) · Redis 6390 db 13
-- Accounts per role: IT Admin "Dewi Admin IT" (admin preset); requester "Rina Pemohon" (requester preset); IT Staff "Sari Staf IT" for the earlier visual check. Sessions minted with a scratch script; the browser got only the `TICKETING-REFRESH-TOKEN` cookie. The real ERP login is not exercised.
+- Accounts per role: IT Admin "Dewi Admin IT" (admin preset); requester "Rina Pemohon" (requester preset); IT Staff "Andi Staf IT" for the earlier visual check. Sessions minted with a scratch script; the browser got only the `TICKETING-REFRESH-TOKEN` cookie. The real ERP login is not exercised.
 - Tools: the `sap-fiori` inspector (`inspect.mjs`, Chromium) at 390, 768, and 1280 px with the keyboard tab walk on (`/tmp/fe-fiori/vis/qa.sh`). Evidence: `.design-board/fe-fiori-foundation-qa/` (inspector reports and screenshots, gitignored), and the visual check in `.design-board/fe-fiori-foundation-visual-2026-12-24/`.
 - Run: the final pass ran on 2026-12-24 at the head above (report labels `f-*`).
 
@@ -20,7 +20,7 @@ Cases from AC1–AC23 of the plan (`## Discovery` → Acceptance criteria). "Ins
 |---|---|---|---|---|---|---|---|
 | BB1 | AC1 | main | Requester opens `/ticket/new`; run the inspector | No `field-boundary` FAIL | No `field-boundary` finding. 2 `contrast` FAIL are on the disabled "Pilih kategori" and "Buat Tiket" (no type chosen, so no category); exempt | PASS | `pemohon/report-f-new.md`, `page-f-new-1280.png` |
 | BB2 | AC2 | main | Tab through `/ticket`, `/ticket/assignment`, the menu search, and five dialogs | Each focused control shows a 2px ring of at least 3:1 | No `focus-visible` FAIL on the 11 changed screens. `--ring` `#558DB0`: 3.61:1 on card, 3.38:1 on background, 3.13:1 on muted (N5) | PASS | `admin/report-f-assignment.md`, `report-f-menu-search.md`, `report-f-t5-reject.md` |
-| BB3 | AC2 | negative | Click a button with the mouse | No ring | `button.tsx:17` sets the ring only on `focus-visible`, which a pointer click does not match. Code reading | PASS | `apps/web/src/components/ui/button.tsx:17` |
+| BB3 | AC2 | negative (code reading) | No pointer click was run. Read the button focus classes instead | No ring on a pointer click | `button.tsx:17` sets the ring only on `focus-visible`. Browsers do not match `focus-visible` after a pointer click on a button | PASS | `apps/web/src/components/ui/button.tsx:17` |
 | BB4 | AC3 | main | Admin opens `/ticket/assignment?view=unassigned&status=rejected` and `?view=assigned`; run the inspector | The "Ditolak" pill (TKT-6) and the "Lewat target" pill (TKT-10) reach at least 4.5:1 | No `contrast` FAIL on either view | PASS | `admin/report-f-pill-rejected.md`, `report-f-pill-late.md`, `page-f-pill-*-1280.png` |
 | BB5 | AC4 | main | Run the inspector on the shell at 390, 768, and 1280 px | No sidebar or account-menu contrast FAIL | No `contrast` FAIL in the shell on any `f-*` report | PASS | `admin/report-f-list.md`, `report-f-notfound.md` |
 | BB6 | AC5 | main | `curl -s localhost:4001/ticket/new` | `<html lang="id">` | `<html lang="id" class="overflow-hidden" …>` | PASS | `apps/web/src/app/__root.tsx:50` |
@@ -50,13 +50,13 @@ Cases from AC1–AC23 of the plan (`## Discovery` → Acceptance criteria). "Ins
 | WB1 | BR1 | `apps/web/src/styles.css:70` | `--input` `#5f8ba9` | `palette.arch.test.ts` → "defines the approved blue palette and uses Poppins for every font role" | PASS | Value per N5 |
 | WB2 | BR2 | `apps/web/src/styles.css:71`; `button.tsx:17`; `tabs.tsx` | `--ring` `#558db0`; ring on `focus-visible` only | same palette test; QA Q1 recheck | PASS | |
 | WB3 | BR3 | `apps/web/src/styles.css:67` | `--destructive-text` `#b23528` | same palette test | PASS | |
-| WB4 | BR4 | `apps/web/src/styles.css:75`; `components/layout/**`; `menu-search.tsx` | `--sidebar-accent` `#82acc5`; selected context `text-accent-foreground` | same palette test; `sidebar.test.tsx` | PASS | Q2 fixed |
+| WB4 | BR4 | `apps/web/src/styles.css:75`; `components/layout/**`; `menu-search.tsx` | `--sidebar-accent` `#82acc5`; selected context `text-accent-foreground` | same palette test; BB5, BB20; Q2 recheck `admin/report-f-menu-search.md` | PASS | Q2 fixed at `menu-search.tsx:107` |
 | WB5 | BR5 | `apps/web/src/app/__root.tsx:50` | `lang="id"` | `palette.arch.test.ts:62` → "defines the approved blue palette and uses Poppins for every font role"; BB6 (`curl`) | PASS | |
 | WB6 | BR6 | `apps/web/src/components/ui/form/form-label.tsx:7` | One label class, no `uppercase` or `tracking-` | `form-wrapper.test.tsx` → "renders a sentence-case label without tracking overrides"; `category-page.test.tsx`; `holiday-page.test.tsx` | PASS | |
-| WB7 | BR7 | `form/date-picker.tsx:77`, `:214–215`; `form/multi.select.tsx:126` | Form `h-10 bg-card`; filter `h-9`, `bg-card` when not active | BB9 (visual) | PASS | Presentation only. The plan (T8) sets visual evidence; testing policy: presentation-only UI needs no new test |
+| WB7 | BR7 | `form/date-picker.tsx:77`, `:214–215`; `form/multi.select.tsx:126` | Form `h-10 bg-card`; filter `h-9`, `bg-card` when not active | BB9 (visual) | PASS | Presentation only. The plan (T9, AC8) sets visual evidence; testing policy: presentation-only UI needs no new test |
 | WB8 | BR8 | `apps/web/src/components/ui/dialog.tsx:44–96` | `fullScreenBelowSm` on and off; `ConfirmDialog` never sets it | `dialog-full-screen.test.tsx` (3 tests) | PASS | 16 form dialogs opt in |
 | WB9 | BR9 | `components/ui/dialog/use-discard-guard.tsx:8`; four free-text dialogs | dirty and clean; Escape, X, "Batal", outside; `busy` | `reject-dialog.test.tsx` (3 tests); `text-dialogs.test.tsx` (2); `confirm-dialogs.test.tsx` (2); `ticket-edit-cancel-dialogs.test.tsx` (1) | PASS | |
-| WB10 | BR10 | `features/ticket/work/work-actions.ts:55–68`; `assignment-dialog.tsx` | At most one primary; "Simpan" alone is `success` | `work-actions.test.ts` → "keeps only the first primary…"; `assignment-dialog.test.tsx` AC18 | PASS | `rg 'variant="success"'` hits only save buttons |
+| WB10 | BR10 | `features/ticket/work/work-actions.ts:64–77`; `assignment-dialog.tsx:371` | At most one primary; "Simpan" alone is `success` | `work-actions.test.ts` → "keeps only the first primary…"; `assignment-dialog.test.tsx` AC18 | PASS | `rg 'variant="success"'` hits only save buttons |
 | WB11 | BR11 | `docs/DESIGN.md`, `docs/design.rules.json`, ADR 0028, `review-loop.md`, `branch-finish/SKILL.md:67` | Four doc fixes | `bun run check:workflow` exit 0 | PASS | Docs only |
 | WB12 | BR12 | `components/ui/input.tsx:11`; `textarea.tsx:10` | `text-base`, `lg:text-sm` | BB21 (inspector, no `input-font` WARN) | PASS | Presentation only. The plan (T8) sets visual evidence; testing policy: presentation-only UI needs no new test |
 | WB13 | BR13 | `components/layout/topbar.tsx:40–95`; `sidebar.tsx:42` | `Tooltip`, `aria-label`, 44px below `lg` | `sidebar.test.tsx`; `sidebar-nav.test.tsx`; BB22 | PASS | |
@@ -81,7 +81,7 @@ CODE review (another model family): track `agy:gemini-4-neon-high`, round 2, APP
 
 Observations outside this change (no commit of this branch touches these files):
 
-- O1: `/ticket/dashboard`. The tab walk finds 5 focusable chart `svg` elements with no visible focus (WCAG 2.4.7). `features/ticket/dashboard/` has no commit on this branch. Follow-up: the Dasbor IT Fiori branch.
+- O1: `/ticket/dashboard`. The tab walk finds 5 focusable chart `svg` elements with no visible focus (WCAG 2.4.7). The inspector also measures "Muat Ulang" at 3.04:1; the cause is not checked. `features/ticket/dashboard/` has no commit on this branch. Evidence: `admin/report-f-dashboard.md`. Follow-up: the Dasbor IT Fiori branch.
 - O2: `/ticket/assignment?view=assigned` at 1280 px. The pinned "Aksi" column covers the "Target" column, so its pin buttons take focus out of view (WCAG 2.4.11). `components/ui/table/` has no commit on this branch. Follow-up: the DataTable Fiori branch.
 - O3: touch targets below 44px on content controls (filters, "Buat Tiket", dialog "Batal") below `lg`. BR13 covers shell controls only. The inspector rates it a design target, not a WCAG failure.
 
