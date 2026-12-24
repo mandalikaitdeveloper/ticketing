@@ -176,7 +176,7 @@ Batal @muted | Simpan @primary
 
 The field is `type_category_locked` (boolean, required) in the ticket detail answer (`GET /api/app/tickets/:number` and the answer of `PATCH /api/app/tickets/:number`; the type is `ResponseTicketDTO` of `@ticketing/shared`). When it is `true` (BR33, AC64), the Jenis permintaan field (`type`) and the Kategori field (`category_id`) are disabled and show their stored values. Helper text under them: "Jenis dan kategori sudah ditetapkan oleh Admin IT dan tidak dapat diubah." The dialog still sends all four fields, with the stored `type` and `category_id`; the title and the description change as before. The server answers 409 with `code` `TYPE_CATEGORY_LOCKED` when a request names another type or category (a stale page). The dialog then shows the same helper text in an Alert, reloads the detail, and keeps the typed title and description. The field is `false` until an IT Admin changes the type or the category.
 
-Focus starts in the Judul field. A save with no change closes the dialog and shows the toast "Perubahan disimpan" (AC54, A1). While a save runs, nothing closes the dialog. Otherwise a dirty dialog asks "Buang isian?" on Escape, X, or "Batal", and ignores an outside click (`useDiscardGuard`, DS-O05).
+Focus starts in the Judul field. A save with no change closes the dialog and shows the toast "Perubahan disimpan" (AC54, A1). While a save runs, no user action (Escape, X, Batal, outside click) closes the dialog. Otherwise a dirty dialog asks "Buang isian?" on Escape, X, or "Batal", and ignores an outside click (`useDiscardGuard`, DS-O05).
 
 ### Cancel ticket (dialog)
 

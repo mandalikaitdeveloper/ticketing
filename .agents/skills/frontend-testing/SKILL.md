@@ -146,6 +146,7 @@ After a yes:
 4. Run API on `:4000` and web on `:4001` (`bun run dev` at the root, or in `apps/api` and
    `apps/web`). Set `VITE_API_URL` to the API origin and serve the web on a `CORS_ORIGINS` port.
    The Vite `/api` proxy does not serve browser calls (L053).
+   Pass `VITE_API_URL` on the `vite dev` command; never write `apps/web/.env` in a worktree that runs tests (L223). Vitest loads `.env` too.
 5. Open the saved session with `scripts/browser_session.py` (`login()` and `shot()`). Before you judge a
    page, wait for one of its elements (`page.wait_for_selector(...)`). Do not wait for
    `networkidle`: it never settles on the Vite dev server.
