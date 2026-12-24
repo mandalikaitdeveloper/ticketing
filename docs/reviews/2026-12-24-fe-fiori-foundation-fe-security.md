@@ -56,7 +56,19 @@ Remediation: not needed.
 - API9 Inventory: n/a. No route added.
 - API10 Third-party APIs: n/a. No third-party API consumption change.
 
-Re-review: Source commit `6b83a50b` passed the FE track checks after the accepted CODE r1 fixes.
+Re-review: Source commit `78f6115b` passed the FE track checks after QA Q1 and Q2.
+
+- `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/web gate` exited 0. Conventions reported 0 error and 0 warn. Architecture passed 10/10, typecheck passed, and logic passed 856/856.
+- `bun run --cwd apps/web test:ui` exited 0 (777/777).
+- `bun .agents/skills/frontend-verify/scripts/verify-greps.ts --include-ui` exited 0 (no hit, 569 added lines).
+- `git diff --check 4caa6872..78f6115b -- apps/web` exited 0 with empty output.
+- The QA fix diff `fef74d09..78f6115b` changes only class names in `tabs.tsx` and `menu-search.tsx`.
+- FS01–FS11 and OWASP coverage remain valid. Menu visibility uses the existing permission filter. The assignment route and endpoint both require `ticketReadAll`.
+- The menu target still comes from permitted navigation metadata. No authorization, session, transport, rendering, redirect, integrity, or dependency finding is open.
+- Q1 (D2, DS-A02): Both Tabs primitives use the 2px full-opacity ring. Q2 (DS-A01): Selected context text reaches 7.80:1 and unselected text reaches 5.60:1 from token values.
+- Visual recheck: The orchestrator must confirm the tab focus ring and menu context contrast at 390, 768, and 1280px. Browser verification was skipped per dispatch.
+
+Previous CODE r1 re-review: Source commit `6b83a50b` passed the FE track checks after the accepted CODE r1 fixes.
 
 - `NODE_OPTIONS=--max-old-space-size=8192 bun run --cwd apps/web gate` exited 0. Conventions reported 0 error and 0 warn. Architecture passed 10/10, typecheck passed, and logic passed 856/856.
 - `bun run --cwd apps/web test:ui` exited 0 (777/777).
