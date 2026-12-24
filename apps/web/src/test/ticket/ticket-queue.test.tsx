@@ -416,9 +416,10 @@ it("keeps Aksi last and moves the low-priority columns into pop-ins at narrow ta
     expect(popIn()).toEqual(["Pemohon", "Jenis", "Prioritas", "Diperbarui"]);
     expect(table().querySelector("dl dd .tabular-nums")).toBeTruthy();
     assertDate("Target", "target");
-    resize(1250);
+    resize(1134);
     expect(headers()).toEqual(["Tiket", "Pemohon", "Status", "Jenis", "Prioritas", "Staf IT", "Target", "Diperbarui", "Aksi"]);
     expect(popIn()).toEqual([]);
+    expect(table().querySelector("[data-pop-in-row]")).toBeNull();
     assertDate("Diperbarui", "updated");
 
     rerender(renderRows("unassigned"));
