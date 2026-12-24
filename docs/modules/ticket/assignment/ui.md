@@ -572,10 +572,10 @@ The pop-in switch depends on the width of the table container, not on the viewpo
 
 Width rules in pop-in mode (the five columns must fit 718 px at 1024 px, long text included):
 
-- "Tiket" has a lower minimum width than today (`min-w-44` at `queue-rows.tsx:87`); title text wraps.
+- "Tiket" has a minimum width of `min-w-24` (`min-w-44` before this change); title text wraps.
 - The "Status" pill may wrap (it overrides the `whitespace-nowrap` of `Badge`).
 - "Target" and "Dibuat" wrap the date, the time, and the target mark; they align right.
-- "Aksi" keeps its buttons. If the measure of T13 still exceeds the container, the build stops and the user decides which column moves next.
+- "Aksi" keeps its buttons. The CDP measure of 2026-12-24 confirmed the fit with a 100-character title and a 60-character department (plan ledger, T13).
 
 The pop-in row follows its data row directly. It has no divider between the two, and both rows share the hover color. Its content is a description list: each pair names its column ("Pemohon", "Jenis", "Prioritas", "Diperbarui"), so a screen reader reads the label with the value. A screen reader counts the pop-in row as a table row; the labels make it self-describing (same trade-off as the UI5 responsive table). The "Aksi" column keeps the direct button and the "Pilih aksi" menu (decision of 2026-12-21; user answer 2026-12-24).
 

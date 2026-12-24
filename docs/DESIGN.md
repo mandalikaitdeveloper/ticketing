@@ -972,7 +972,7 @@ jangan ditiru, perbaiki saat file tersebut disentuh, dan jangan menambah yang ba
 | DS-F, DS-G, DS-O, DS-B, DS-M (screen patterns, added 2026-11-11) | Screens built before these rules were not audited. Check a screen against them when a change touches it |
 | DS-W03 "berhasil" in success toasts | About 70 strings under `features/**` |
 | DS-G03 dates align right (added 2026-12-24) | Tables not touched since: only the Penugasan Tiket queue follows it. Fix a table when a change touches it |
-| DS-N04 `title` tooltip | `column-pin-control.tsx` (pin control on tables that keep it); follow-up for the DataTable Fiori branch |
+| DS-N02, DS-B05 `title` tooltip | `column-pin-control.tsx` (pin control on tables that keep it); follow-up for the DataTable Fiori branch |
 | DS-W04 confirm label "Ya, <aksi>" | About 29 `confirmLabel` values under `features/**` |
 | DS-F02 create action in the filter row | List screens that place it there; not audited |
 | DS-F02 worklist has a filter row and its tabs show no counts | "Antrean Saya" (`features/ticket/work/components/worklist/`). The user approved search, status, and priority filters (README BR2, answers Q3 and D3 of `docs/modules/ticket/work/README.md`; `docs/modules/ticket/work/ui.md` → Antrean Saya). Decided 2026-12-17 (SOP audit r1); no code change |
