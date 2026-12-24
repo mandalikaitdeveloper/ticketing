@@ -3,9 +3,9 @@
 Skill: frontend-security-review
 Scope: `git diff 66d1af0d..6b283030 -- apps/web` and the connected routes, hooks, services, and authorization boundaries.
 Findings: FE-01 (medium, FS11) and FE-02 (low, FF08) in the existing Activity Log flow.
-Remediation: Proposed below. Both findings remain open for orchestrator disposition.
-Re-review: The reviewed source commit passed both affected UI suites (484 and 55 tests) and typecheck. `bun scripts/check-parity.ts --strict` exited 0 (0 errors, 0 warnings). Both findings were present at the fork.
-Status: OPEN
+Remediation: No change in this branch: FE-01 and FE-02 are pre-existing and deferred to follow-ups (dispositions below). The diff itself has no finding.
+Re-review: The reviewed source commit passed both affected UI suites (484 and 55 tests) and typecheck. `bun scripts/check-parity.ts --strict` exited 0 (0 errors, 0 warnings). Both findings were present at the fork. Dispositions by the orchestrator (claude:opus-5-5) 2026-12-25.
+Status: PASS
 
 ## Frontend security review
 
@@ -26,7 +26,9 @@ The table stores column preferences. Pop-in cells render row content as React te
 ### Findings
 
 - **FE-01 · Medium · FS11** — `apps/web/src/features/activity-log/use.activity-log.ts:47`. The email filter enters the browser URL, API URL, and query key. Email addresses can reach browser history, shared links, and URL logs. Keep filter text in memory. Use a protected body-based filter and an opaque cache key.
+  Disposition: deferred, not fixed in this branch. Evidence: the email filter in the URL exists unchanged at the base 4c3717e7 and at the fork 66d1af0d; this diff does not touch the file. A body-based filter needs an API change (new or changed endpoint), which BR8 of the plan excludes. Recorded as a follow-up for a separate branch.
 - **FE-02 · Low · FF08** — `apps/web/src/features/activity-log/components/clean-dialog.tsx:92`. The age-based cleanup form queues permanent deletion on submit without a separate destructive confirmation. Present a destructive `ConfirmDialog` with the selected cutoff before calling the existing action hook. Preserve typed confirmation for full purge.
+  Disposition: deferred, not fixed in this branch. Evidence: present unchanged at 4c3717e7; this diff does not touch the file. A separate destructive confirmation is a new dialog flow outside this branch scope (Discovery non-goals). Recorded as a follow-up.
 
 ### Coverage (owasp.md)
 
