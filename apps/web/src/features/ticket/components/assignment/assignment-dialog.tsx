@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useSetAtom } from "jotai";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { TICKET_PRIORITY, TicketPriorityEnumSchema, type TicketTypeDTO } from "@ticketing/shared/enums";
 import type { ResponseTicketAssignmentItemDTO } from "@ticketing/shared/ticket/ticket.schema";
@@ -109,6 +109,16 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
     const [proposalIssue, setProposalIssue] = useState<"failed" | "empty" | null>(null);
     const [authError, setAuthError] = useState<unknown>();
     const busy = form.formState.isSubmitting || assign.isPending || reassign.isPending || changePriority.isPending;
+    const dialogContent = useRef<HTMLDivElement>(null);
+    const picField = useRef<HTMLDivElement>(null);
+    const picDisabled = busy || staff.isPending || staff.isError || !staffOptions.length;
+
+    useEffect(() => {
+        if (showPic && !picDisabled && document.activeElement === dialogContent.current) {
+            picField.current?.querySelector<HTMLButtonElement>('button[role="combobox"]')?.focus();
+        }
+    }, [showPic, picDisabled]);
+
     const values = form.watch();
     const replacingPic = (id?: string) => !!currentPic && !!id && id !== currentPic.id;
     const transferring = replacingPic(values.assignee_id);
@@ -290,18 +300,25 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
     return (
         <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
             <DialogContent fullScreenBelowSm className="sm:max-w-xl max-sm:p-4"
-                showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}>
+                showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}
+                onOpenAutoFocus={(event) => {
+                    if (!showPic || !(event.target instanceof HTMLDivElement)) return;
+                    event.preventDefault();
+                    dialogContent.current = event.target;
+                    const pic = picField.current?.querySelector<HTMLButtonElement>('button[role="combobox"]:enabled');
+                    (pic ?? event.target).focus();
+                }}>
                 <DialogHeader className="pr-6 text-left wrap-anywhere">
                     <DialogTitle>{title} {ticketNumber(ticket.number)}</DialogTitle>
                     <DialogDescription>{action === "reassign" ? ticket.assignee?.name ?? ticket.title : ticket.title}</DialogDescription>
                 </DialogHeader>
                 <Form methods={form} noValidate onSubmit={form.handleSubmit(submit)} className="max-sm:flex max-sm:flex-1 max-sm:flex-col grid min-w-0 gap-4 max-sm:min-h-0 max-sm:[&_fieldset]:min-w-0">
                     <div ref={keepInputVisible} className="sm:contents max-sm:-mx-4 max-sm:min-h-0 max-sm:flex-1 max-sm:grid max-sm:content-start max-sm:gap-4 max-sm:overflow-y-auto max-sm:scroll-py-8 max-sm:px-4 max-sm:py-1">
-                        {showPic && <div className="space-y-2">
+                        {showPic && <div ref={picField} className="space-y-2">
                             <SelectForm name="assignee_id" control={form.control} label="PIC" options={picOptions}
                                 placeholder="Pilih staf IT" searchPlaceholder="Cari staf IT" emptyMessage="Staf IT tidak ditemukan"
                                 canSearching required isLoading={staff.isPending}
-                                disabled={busy || staff.isError || !staffOptions.length} error={form.formState.errors.assignee_id}
+                                disabled={picDisabled} error={form.formState.errors.assignee_id}
                                 onValueChange={(personId) => form.setValue("helper_ids", withoutPerson(form.getValues("helper_ids"), personId))} />
                             {transferring && <p role="status" className="text-sm text-muted-foreground">
                                 Pilih Alihkan untuk mengganti {currentPic?.name} sebagai PIC.

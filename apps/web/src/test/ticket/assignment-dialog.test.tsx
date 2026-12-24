@@ -53,6 +53,40 @@ function setup(action: "assign" | "reassign" | "change_priority", ticket: Return
     return onClose;
 }
 
+describe("assignment dialog initial focus (AC15)", () => {
+    it.each([false, true])("handles the pending PIC field with user focus moved: %s", async (moveFocus) => {
+        const original = vi.mocked(directory.list).getMockImplementation()!;
+        const pending = Promise.withResolvers<Awaited<ReturnType<typeof directory.list>>>();
+        vi.mocked(directory.list).mockReturnValueOnce(pending.promise);
+
+        setup("assign", makeTicket());
+        const dialog = screen.getByRole("dialog");
+        const pic = within(dialog).getByRole("combobox", { name: /PIC/ });
+        await waitFor(() => expect(document.activeElement).toBe(dialog));
+        expect(pic).toHaveProperty("disabled", true);
+        const medium = within(dialog).getByRole("radio", { name: "Sedang" });
+        if (moveFocus) act(() => medium.focus());
+
+        pending.resolve(await original({ it_staff: true, take: 100 }));
+        await waitFor(() => expect(pic).toHaveProperty("disabled", false));
+        await waitFor(() => expect(document.activeElement).toBe(moveFocus ? medium : pic));
+    });
+
+    it("keeps the default first focus when the form has no PIC", async () => {
+        setup("change_priority", makeTicket({ priority: "high", allowed_actions: ["change_priority"] }));
+        expect(screen.queryByRole("combobox", { name: /PIC/ })).toBeNull();
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Tinggi" })));
+    });
+
+    it("keeps PIC disabled when the directory fails", async () => {
+        vi.mocked(directory.list).mockRejectedValueOnce(new ApiClientError(500, "Staff unavailable"));
+        setup("assign", makeTicket());
+        expect(await screen.findByText("Staf IT tidak dapat dimuat.")).toBeTruthy();
+        expect(screen.getByRole("combobox", { name: /PIC/ })).toHaveProperty("disabled", true);
+        expect(document.activeElement).toBe(screen.getByRole("dialog"));
+    });
+});
+
 async function chooseNina() {
     const staff = await screen.findByRole("combobox", { name: /PIC/ });
     await waitFor(() => expect(staff).toHaveProperty("disabled", false));
