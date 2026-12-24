@@ -14,10 +14,11 @@ export function FilterSelect<Value extends string>({ label, allLabel, value, opt
     all?: boolean;
     disabled?: boolean;
 }) {
+    const selected = value ? labels[value] : undefined;
     return (
         <Select value={value ?? "all"} onValueChange={(next) => onChange(options.find((option) => option === next))} disabled={disabled}>
             <SelectTrigger className={cn("w-full bg-card sm:w-auto sm:min-w-32", className)} aria-label={label}>
-                <SelectValue>{value ? `${prefix ? `${label}: ` : ""}${labels[value]}` : allLabel}</SelectValue>
+                <SelectValue>{selected ? `${prefix ? `${label}: ` : ""}${selected}` : allLabel}</SelectValue>
             </SelectTrigger>
             <SelectContent>
                 {all && <SelectItem value="all">{allLabel}</SelectItem>}

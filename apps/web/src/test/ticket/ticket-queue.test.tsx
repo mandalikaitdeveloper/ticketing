@@ -239,6 +239,20 @@ it("sizes the compact controls and returns focus to search when the viewport rea
     expect(router.navigate).not.toHaveBeenCalled();
 });
 
+it.each(["desktop", "compact Sheet"])("shows the staff loading label for an active assignee filter in %s", async (layout) => {
+    stubFormObservers();
+    vi.mocked(directory.list).mockImplementationOnce(() => new Promise(() => {}));
+    renderPage({ view: "assigned", page: 1, take: 20, assignee_id: staffId });
+
+    let filters: ReturnType<typeof within> = screen;
+    if (layout === "compact Sheet") {
+        fireEvent.click(screen.getByRole("button", { name: "Filter (1)" }));
+        filters = within(await screen.findByRole("dialog", { name: "Filter tiket" }));
+    }
+
+    expect(filters.getByRole("combobox", { name: "Staf IT" }).textContent).toBe("Memuat staf IT...");
+});
+
 it("places the staff picker between status and request type in compact filters", async () => {
     stubFormObservers();
     const query = { view: "assigned", page: 2, take: 20, status: "waiting_requester", assignee_id: staffId } as const;
