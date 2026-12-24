@@ -419,6 +419,9 @@ it("keeps Aksi last and moves the low-priority columns into pop-ins at narrow ta
     resize(700);
     expect(headers()).toEqual(["Tiket", "Status", "Dibuat", "Aksi"]);
     expect(popIn()).toEqual(["Pemohon", "Jenis"]);
+    const department = within(table()).getByText("gudang");
+    expect(department.closest("dl")).toBeTruthy();
+    expect(department.classList.contains("[dl_&]:[font-size:inherit]")).toBe(true);
     assertDate("Dibuat", "created");
     resize(950);
     expect(headers()).toEqual(["Tiket", "Pemohon", "Status", "Jenis", "Dibuat", "Aksi"]);

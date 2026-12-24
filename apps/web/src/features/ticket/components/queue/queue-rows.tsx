@@ -91,7 +91,7 @@ const baseColumns: DataTableColumnDef<Row>[] = [
     { id: "requester", accessorFn: (row) => row.requester.name, header: "Pemohon", meta: { popIn: true },
         cell: ({ row }) => <span className="wrap-anywhere whitespace-normal">
             {row.original.requester.name}{" "}
-            <span className="block text-xs text-muted-foreground [dl_&]:inline [dl_&]:before:content-['('] [dl_&]:after:content-[')']">
+            <span className="block text-xs text-muted-foreground [dl_&]:inline [dl_&]:[font-size:inherit] [dl_&]:before:content-['('] [dl_&]:after:content-[')']">
                 {departmentLabel(row.original)}
             </span>
         </span> },
