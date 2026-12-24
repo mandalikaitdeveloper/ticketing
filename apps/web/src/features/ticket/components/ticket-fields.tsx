@@ -68,7 +68,7 @@ export function TicketFields({ form, categories, current, busy, typeCategoryLock
                     error={errors.title} aria-invalid={Boolean(errors.title)} aria-describedby="ticket-title-hint" />
                 <p id="ticket-title-hint" className="text-xs text-muted-foreground">{TITLE_PUBLIC_TEXT}</p>
             </div>
-            <RadioGroupForm name="type" control={control} label="Jenis Permintaan" options={ticketTypeOptions} disabled={fixed} />
+            <RadioGroupForm name="type" control={control} label="Jenis permintaan" options={ticketTypeOptions} disabled={fixed} />
             <TicketCategoryField control={control} error={errors.category_id} categories={categories} current={current} busy={fixed} />
             {typeCategoryLocked && <p className="text-xs text-muted-foreground">{TYPE_CATEGORY_LOCKED_TEXT}</p>}
             <div className="space-y-1">

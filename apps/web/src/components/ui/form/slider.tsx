@@ -1,3 +1,4 @@
+import { FormLabel } from "./form-label";
 import { cn } from "@/lib/utils";
 import { Slider } from "../slider";
 import { Controller } from "react-hook-form";
@@ -59,9 +60,9 @@ export function SliderForm({
                     <div className="w-full space-y-3">
                         <div className="flex items-baseline justify-between mb-1.5">
                             {label && (
-                                <label htmlFor={name} className="block uppercase text-[10px] font-extrabold text-muted-foreground">
+                                <FormLabel htmlFor={name} className="block">
                                     {label} {required && <span className="text-destructive ml-1">*</span>}
-                                </label>
+                                </FormLabel>
                             )}
 
                             {showValue && (
@@ -157,9 +158,9 @@ export function RangeSliderForm({
                     <div className="w-full space-y-3">
                         <div className="flex items-baseline justify-between mb-1.5">
                             {label && (
-                                <label htmlFor={name} className="block uppercase text-[10px] font-extrabold text-muted-foreground">
+                                <FormLabel htmlFor={name} className="block">
                                     {label} {required && <span className="text-destructive ml-1">*</span>}
-                                </label>
+                                </FormLabel>
                             )}
 
                             {showValue && (

@@ -5,6 +5,7 @@ import type { ResponseNotificationDTO } from "@ticketing/shared/ticket/notificat
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useTooltipFocusReturn } from "@/components/ui/use-tooltip-focus-return";
 import { notificationHref } from "../notification.labels";
 import { useActionNotificationRead, useActionNotificationSeen, useNotifications } from "../use.notification";
 import { NotificationPanel } from "./notification-panel";
@@ -14,6 +15,7 @@ const COUNT_CAP = 99;
 /** Bell of the top bar with the notification popover. Render it only for a person who holds `notificationRead`. */
 export function NotificationBell() {
     const [open, setOpen] = useState(false);
+    const tip = useTooltipFocusReturn();
     const navigate = useNavigate();
     const { items, unseenCount, isLoading, isError, hasData, refetch } = useNotifications();
     const seen = useActionNotificationSeen();
@@ -47,10 +49,10 @@ export function NotificationBell() {
 
     return (
         <Popover open={open} onOpenChange={handleOpenChange}>
-            <Tooltip>
-                <TooltipTrigger asChild>
+            <Tooltip {...tip.tooltipProps}>
+                <TooltipTrigger asChild {...tip.triggerProps}>
                     <PopoverTrigger asChild>
-                        <Button variant="ghost" size="icon" aria-label={label} className="relative size-9 text-muted-foreground hover:text-foreground">
+                        <Button variant="ghost" size="icon" aria-label={label} className="relative size-11 text-muted-foreground hover:text-foreground lg:size-9">
                             <Bell className="size-4.5" aria-hidden="true" />
                             {unseenCount > 0 && (
                                 <span
@@ -65,7 +67,7 @@ export function NotificationBell() {
                 </TooltipTrigger>
                 <TooltipContent>Notifikasi</TooltipContent>
             </Tooltip>
-            <PopoverContent align="end" className="w-[min(22.5rem,calc(100vw-2rem))] p-0">
+            <PopoverContent align="end" className="w-[min(22.5rem,calc(100vw-2rem))] p-0" onCloseAutoFocus={tip.markFocusReturn}>
                 <NotificationPanel
                     items={items}
                     isLoading={isLoading}

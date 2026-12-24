@@ -1,3 +1,4 @@
+import { useDiscardGuard } from "@/components/ui/dialog/use-discard-guard";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRef } from "react";
 import { useForm } from "react-hook-form";
@@ -21,6 +22,7 @@ export function CloseNoResponseDialog({ ticket, onClose, onCloseAutoFocus, onMis
     const form = useForm<{ reason: string }>({ resolver: zodResolver(CloseNoResponseFieldsSchema), defaultValues: { reason: "" } });
     const submitting = useRef(false);
     const busy = form.formState.isSubmitting || close.isPending;
+    const discard = useDiscardGuard({ dirty: form.formState.isDirty, busy, onClose });
 
     async function submit({ reason }: { reason: string }) {
         if (submitting.current) return;
@@ -41,13 +43,13 @@ export function CloseNoResponseDialog({ ticket, onClose, onCloseAutoFocus, onMis
     }
 
     return (
-        <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-            <DialogContent className="sm:max-w-md" showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}>
+        <Dialog open onOpenChange={discard.onOpenChange}>
+            <DialogContent fullScreenBelowSm onInteractOutside={discard.onInteractOutside} className="sm:max-w-md" showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}>
                 <DialogHeader>
                     <DialogTitle>Tutup {ticketNumber(ticket.number)} tanpa tanggapan?</DialogTitle>
                     <DialogDescription className="break-words">{ticket.title}</DialogDescription>
                 </DialogHeader>
-                <Form methods={form} noValidate className="grid gap-4" onSubmit={form.handleSubmit(submit)}>
+                <Form methods={form} noValidate className="max-sm:flex max-sm:flex-1 max-sm:flex-col grid gap-4" onSubmit={form.handleSubmit(submit)}>
                     <div className="space-y-1">
                         <TextareaForm control={form.control} name="reason" label="Alasan" required maxLength={1000}
                             readOnly={busy} error={form.formState.errors.reason} aria-describedby="close-no-response-hint" />
@@ -57,11 +59,12 @@ export function CloseNoResponseDialog({ ticket, onClose, onCloseAutoFocus, onMis
                     </div>
                     {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
                     <DialogFooter>
-                        <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Batal</Button>
+                        <Button type="button" variant="outline" disabled={busy} onClick={discard.onCancel}>Batal</Button>
                         <Button type="submit" disabled={busy}>{busy ? "Menutup..." : "Tutup Tiket"}</Button>
                     </DialogFooter>
                 </Form>
             </DialogContent>
+            {discard.confirm}
         </Dialog>
     );
 }

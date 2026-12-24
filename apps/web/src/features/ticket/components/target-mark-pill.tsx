@@ -3,7 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { TICKET_TARGET_MARK_LABELS } from "../ticket.labels";
 
 const color: Record<(typeof TICKET_TARGET_MARK)[number], string> = {
-    overdue: "border-destructive/25 bg-destructive/10 text-destructive",
+    overdue: "border-destructive/25 bg-destructive/10 text-destructive-text",
     on_time: "border-success/25 bg-success/10 text-success",
 };
 

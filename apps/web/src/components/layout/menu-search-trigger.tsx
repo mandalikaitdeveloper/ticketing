@@ -10,10 +10,10 @@ interface MenuSearchTriggerProps {
 
 export function MenuSearchTrigger({ collapsed = false, onOpen }: MenuSearchTriggerProps) {
     const trigger = (
-        <Button variant="outline" size="sm" aria-label="Cari menu" aria-haspopup="dialog"
+        <Button variant={collapsed ? "ghost" : "outline"} size={collapsed ? "icon" : "sm"} aria-label="Cari menu" aria-haspopup="dialog"
             onClick={event => onOpen(event.currentTarget)}
             className={cn(
-                "h-9 w-full justify-start gap-2 border-sidebar-foreground/10 bg-sidebar-foreground/[0.04] px-3 font-normal text-sidebar-foreground/65 hover:bg-sidebar-foreground/[0.08] hover:text-sidebar-foreground",
+                "h-11 w-full justify-start gap-2 border-sidebar-foreground/10 bg-sidebar-foreground/[0.04] px-3 font-normal text-sidebar-foreground/65 hover:bg-sidebar-foreground/[0.08] hover:text-sidebar-foreground lg:h-9",
                 collapsed && "justify-center px-0",
             )}>
             <Search className="size-4" aria-hidden="true" />
