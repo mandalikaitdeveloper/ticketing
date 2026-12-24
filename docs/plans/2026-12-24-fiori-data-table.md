@@ -416,15 +416,15 @@ Notes:
 
 ## Execution Context
 
-- Plan approved: PENDING (start bundle)
-- Execution mode: PENDING
+- Plan approved: user, 2026-12-25 (start bundle: design and plan, DESIGN r2 and PLAN r2 APPROVED)
+- Execution mode: 1 (Full execution; user, 2026-12-25)
 - Transport: `cli` (this session is not an Orca terminal)
 - Orchestrator: claude:opus-5-5 (this session)
 - Doc author: claude:opus-5-5 (this session), for SA and ARC = Mikael Aditya N
 - Doc reviewer: agy:gemini-4-neon-high (effort high in the model id, L231), `--mode plan --sandbox`, background, timeout 2400000 ms (L232)
 - Main executor (the only track, `fe`): codex:gpt-6.2-sol, effort medium (`-c model_reasoning_effort=medium`), user brief 2026-12-24. Launched only with `env CODEX_HOME=/Users/mandalika/.codex` (the Pro/Max login), never the Orca `CODEX_HOME` (L218)
 - Parallel executors: `be = none` (no backend track); `fe` = the Main executor
-- Worker permission flag: `--dangerously-bypass-approvals-and-sandbox` for the track worktree only: PENDING (start bundle)
+- Worker permission flag: `--dangerously-bypass-approvals-and-sandbox`, approved by the user 2026-12-25 for the track worktree `/Users/mandalika/orca/workspaces/ticketing/fiori-data-table-fe` only (L092). The worker spec limits writes to the `fe` ownership row
 - Code reviewer: agy:gemini-4-neon-high, `--mode plan --sandbox`. Slices split by author family: Codex-written files go to AGY; files this session writes (records, skill lines) go to AGY too (not Claude)
 - Review cap: 3
 - Finish: push + draft PR into `dev` + CI check; mark ready at `Ready for PR`, then read `ci-ok` (L170). The user merges
@@ -433,7 +433,7 @@ Notes:
 - Positions: SA=Mikael Aditya N; ARC=Mikael Aditya N; BE=n/a; FE=Mikael Aditya N; QA=Mikael Aditya N
 - QA report: `docs/qa/2026-12-24-fiori-data-table.md` (AC1–AC16 of `## Discovery`)
 - Contract SHA: n/a (no schema, contract, or permission change)
-- Fork SHA: PENDING
+- Fork SHA: the approval commit `docs(plan): fiori-data-table approved` (worktree `/Users/mandalika/orca/workspaces/ticketing/fiori-data-table-fe`, branch `feature/fiori-data-table-fe`)
 - Base commit: 4c3717e7 (`origin/dev`)
 - Environment per track: `fe` runs Vitest and `tsc` only: no database, no `REDIS_DB`, no server. Orchestrator measure (N3) and QA browser check: scratch database `ticketing_uiaudit`, Redis port 6390 DB 13 (`/tmp/ui-audit/env.sh`), API from this worktree (its `apps/api/.env` points at `ticketing_uiaudit`), web from the branch under test
 
