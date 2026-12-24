@@ -244,17 +244,20 @@ function DataTableView<TData extends RowData>({
 
     // Normalized before the table hook, so no table state is written during render (ADR 0010).
     const leafIds = leafColumnIds(columns, columnOrder);
-    const normalizedPinning = normalizePinning(pinning, leafIds, enableMultiSelect);
-    const pagination = { pageIndex: page - 1, pageSize };
-
-    const popInColumnIds = useMemo(() => {
+    const lowPriorityIds = useMemo(() => {
         const collect = (definitions: readonly DataTableColumnDef<TData>[]): DataTableColumnDef<TData>[] =>
             definitions.flatMap((column) => {
                 if ("columns" in column && column.columns?.length) return collect(column.columns);
                 return column.meta?.popIn ? [column] : [];
             });
-        return popIn ? leafColumnIds(collect(columns), columnOrder).filter((id) => columnVisibility[id] !== false) : [];
-    }, [popIn, columns, columnOrder, columnVisibility]);
+        return leafColumnIds(collect(columns), columnOrder);
+    }, [columns, columnOrder]);
+    const pinnableIds = leafIds.filter((id) => !lowPriorityIds.includes(id));
+    const normalizedPinning = normalizePinning(pinning, pinnableIds, enableMultiSelect);
+    const pagination = { pageIndex: page - 1, pageSize };
+    const popInColumnIds = useMemo(() => popIn
+        ? lowPriorityIds.filter((id) => columnVisibility[id] !== false)
+        : [], [popIn, lowPriorityIds, columnVisibility]);
     const gridVisibility = useMemo(() => popInColumnIds.length
         ? { ...columnVisibility, ...Object.fromEntries(popInColumnIds.map((id) => [id, false])) }
         : columnVisibility, [columnVisibility, popInColumnIds]);
@@ -308,7 +311,7 @@ function DataTableView<TData extends RowData>({
         },
     });
 
-    const pinSignature = JSON.stringify(normalizedPinning);
+    const pinSignature = JSON.stringify([normalizedPinning, lowPriorityIds]);
     // Persist the normalized pins, keeping saved pins of columns not rendered yet.
     useEffect(() => {
         if (!pinningReady) return;

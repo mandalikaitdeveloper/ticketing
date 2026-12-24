@@ -307,7 +307,7 @@ export function DataTableGrid<TData extends RowData>({ table, columnOrder, enabl
                                             }[header.column.getIsSorted() as string] ??
                                                 null}
                                         </div>
-                                        {showPinControls && header.column.id !== "select" && header.column.columns.length === 0 && header.column.getCanPin() && <ColumnPinControl column={header.column} />}
+                                        {showPinControls && header.column.id !== "select" && header.column.columns.length === 0 && !header.column.columnDef.meta?.popIn && header.column.getCanPin() && <ColumnPinControl column={header.column} />}
                                     </div>
                                 )}
                             </ColumnHeader>
