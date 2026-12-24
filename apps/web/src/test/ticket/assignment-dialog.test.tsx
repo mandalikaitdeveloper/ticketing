@@ -5,6 +5,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { Provider } from "jotai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AssignmentDialog } from "@/features/ticket/components/assignment/assignment-dialog";
+import { personQueries } from "@/features/department/person/person.queries";
 import * as service from "@/features/ticket/ticket.service";
 import * as directory from "@/features/department/person/person.service";
 import { ApiClientError } from "@/lib/api";
@@ -43,8 +44,11 @@ beforeEach(() => {
 });
 afterEach(() => { vi.resetAllMocks(); vi.unstubAllGlobals(); });
 
-function setup(action: "assign" | "reassign" | "change_priority", ticket: ReturnType<typeof makeTicket>) {
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function setup(
+    action: "assign" | "reassign" | "change_priority",
+    ticket: ReturnType<typeof makeTicket>,
+    client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
     const store = assignmentStore();
     const onClose = vi.fn();
     render(<Provider store={store}><QueryClientProvider client={client}>
@@ -52,6 +56,71 @@ function setup(action: "assign" | "reassign" | "change_priority", ticket: Return
     </QueryClientProvider></Provider>);
     return onClose;
 }
+
+describe("assignment dialog initial focus (AC15)", () => {
+    it.each([false, true])("handles the pending PIC field with user focus moved: %s", async (moveFocus) => {
+        const original = vi.mocked(directory.list).getMockImplementation()!;
+        const pending = Promise.withResolvers<Awaited<ReturnType<typeof directory.list>>>();
+        vi.mocked(directory.list).mockReturnValueOnce(pending.promise);
+
+        setup("assign", makeTicket());
+        const dialog = screen.getByRole("dialog");
+        const pic = within(dialog).getByRole("combobox", { name: /PIC/ });
+        await waitFor(() => expect(document.activeElement).toBe(dialog));
+        expect(pic).toHaveProperty("disabled", true);
+        const medium = within(dialog).getByRole("radio", { name: "Sedang" });
+        if (moveFocus) act(() => medium.focus());
+
+        pending.resolve(await original({ it_staff: true, take: 100 }));
+        await waitFor(() => expect(pic).toHaveProperty("disabled", false));
+        await waitFor(() => expect(document.activeElement).toBe(moveFocus ? medium : pic));
+    });
+
+    it("keeps focus on the dialog background after a failed submit with cached staff", async () => {
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        await client.query(personQueries.staff(true));
+        const response = Promise.withResolvers<never>();
+        vi.mocked(service.reassign).mockReturnValueOnce(response.promise);
+        const onClose = setup("reassign", makeTicket({
+            status: "waiting_requester", priority: "high", target_at: target,
+            assignee: { id: previousStaffId, name: "Adi" }, allowed_actions: ["reassign", "change_priority"],
+        }), client);
+        const dialog = screen.getByRole("dialog");
+        const pic = within(dialog).getByRole("combobox", { name: /PIC/ });
+        expect(pic).toHaveProperty("disabled", false);
+        await waitFor(() => expect(document.activeElement).toBe(pic));
+        await chooseNina();
+
+        fireEvent.click(within(dialog).getByRole("button", { name: "Alihkan" }));
+        await waitFor(() => expect(service.reassign).toHaveBeenCalledOnce());
+        expect(pic).toHaveProperty("disabled", true);
+        fireEvent.click(dialog);
+        act(() => dialog.focus());
+        expect(document.activeElement).toBe(dialog);
+        response.reject(new ApiClientError(422, "Invalid", {
+            details: [{ path: ["target_at"], message: "Target ditolak server" }],
+        }));
+
+        expect(await within(dialog).findByText("Target ditolak server")).toBeTruthy();
+        await waitFor(() => expect(pic).toHaveProperty("disabled", false));
+        expect(document.activeElement).toBe(dialog);
+        expect(onClose).not.toHaveBeenCalled();
+    });
+
+    it("keeps the default first focus when the form has no PIC", async () => {
+        setup("change_priority", makeTicket({ priority: "high", allowed_actions: ["change_priority"] }));
+        expect(screen.queryByRole("combobox", { name: /PIC/ })).toBeNull();
+        await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Tinggi" })));
+    });
+
+    it("keeps PIC disabled when the directory fails", async () => {
+        vi.mocked(directory.list).mockRejectedValueOnce(new ApiClientError(500, "Staff unavailable"));
+        setup("assign", makeTicket());
+        expect(await screen.findByText("Staf IT tidak dapat dimuat.")).toBeTruthy();
+        expect(screen.getByRole("combobox", { name: /PIC/ })).toHaveProperty("disabled", true);
+        expect(document.activeElement).toBe(screen.getByRole("dialog"));
+    });
+});
 
 async function chooseNina() {
     const staff = await screen.findByRole("combobox", { name: /PIC/ });

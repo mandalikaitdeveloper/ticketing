@@ -1,13 +1,29 @@
 /** @vitest-environment jsdom */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { DataTablePagination } from "@/components/ui/table/data-table-pagination";
 
 afterEach(() => {
     cleanup();
+    vi.unstubAllGlobals();
 });
 
 describe("DataTablePagination", () => {
+    it("shows a keyboard tooltip and sizes compact pager targets to 44px", async () => {
+        vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+        render(<DataTablePagination page={2} take={25} total={120} onPageChange={vi.fn()} onPageSizeChange={vi.fn()} />);
+        const next = screen.getByRole("button", { name: "Halaman berikutnya" });
+        act(() => next.focus());
+        expect(await screen.findByRole("tooltip", { name: "Halaman berikutnya" })).toBeTruthy();
+        for (const button of screen.getAllByRole("button", { name: /^Halaman/ })) {
+            expect(button.classList.contains("max-lg:size-11")).toBe(true);
+        }
+        expect(next.parentElement?.classList.contains("max-lg:gap-2")).toBe(true);
+        const size = screen.getByRole("combobox", { name: "Jumlah baris per halaman" });
+        expect(size.classList.contains("max-lg:min-h-11")).toBe(true);
+        expect(size.classList.contains("max-lg:min-w-11")).toBe(true);
+    });
+
     it("renders page info correctly when total > 0", () => {
         render(
             <DataTablePagination

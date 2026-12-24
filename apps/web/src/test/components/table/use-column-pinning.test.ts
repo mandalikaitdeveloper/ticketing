@@ -130,6 +130,33 @@ describe("table default pins", () => {
 });
 
 describe("pin layout measurement", () => {
+    test("reserves space for sticky columns and the header, capped at half the scroll container", () => {
+        const container = document.createElement("div");
+        container.innerHTML = `<table><thead><tr>
+            <th data-column-id="start" data-pin-side="start"></th>
+            <th data-column-id="code" data-sticky-first-column></th>
+            <th data-column-id="actions" data-pin-side="end"></th>
+        </tr></thead></table>`;
+        const width = vi.spyOn(container, "clientWidth", "get").mockReturnValue(500);
+        const height = vi.spyOn(container, "clientHeight", "get").mockReturnValue(200);
+        const header = container.querySelector("thead")!;
+        vi.spyOn(header, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, 0, 60));
+        const columnWidths = [80, 40, 180];
+        container.querySelectorAll("th").forEach((cell, index) => {
+            vi.spyOn(cell, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 0, columnWidths[index], 30));
+        });
+        const ref = { current: container };
+        renderHook(() => usePinnedColumnLayout(ref, { start: ["start"], end: ["actions"] }, "padding"));
+        const padding = () => ["scroll-padding-inline-start", "scroll-padding-inline-end", "scroll-padding-top"]
+            .map((property) => container.style.getPropertyValue(property));
+        expect(padding()).toEqual(["120px", "180px", "60px"]);
+
+        width.mockReturnValue(200);
+        height.mockReturnValue(80);
+        act(() => window.dispatchEvent(new Event("resize")));
+        expect(padding()).toEqual(["100px", "100px", "40px"]);
+    });
+
     test("uses rendered widths, refreshes offsets on resize and disconnects", () => {
         let resize: () => void = () => {};
         const disconnect = vi.fn();

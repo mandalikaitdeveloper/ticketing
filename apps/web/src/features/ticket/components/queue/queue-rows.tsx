@@ -25,6 +25,9 @@ export type QueueAction = "assign" | "reassign" | "change_priority" | "reject" |
 type Row = ResponseTicketAssignmentItemDTO;
 type OpenAction = (action: QueueAction, row: Row, trigger: HTMLButtonElement | null) => void;
 const queuePins = { start: [], end: ["actions"] };
+// CDP on 2026-12-24 measured full-mode minimums with long text: 897 px assigned and 647 px unassigned.
+const UNASSIGNED_POP_IN_THRESHOLD = 835;
+const ASSIGNED_POP_IN_THRESHOLD = 1100;
 const pageLengths = [10, 20, 50, 100];
 
 function RowActions({ row, onAction }: { row: Row; onAction: OpenAction }) {
@@ -40,7 +43,7 @@ function RowActions({ row, onAction }: { row: Row; onAction: OpenAction }) {
     if (!direct && !showMenu) return null;
 
     return (
-        <div className="flex items-center gap-1 max-lg:ml-auto">
+        <div className="flex items-center gap-1 relative z-10 max-lg:ml-auto max-lg:gap-2">
             {direct && <Button type="button" size="sm" variant="outline" className="text-primary max-lg:h-11"
                 data-queue-trigger={`${direct.kind}-${row.number}`} aria-label={`${direct.label} ${ticketNumber(row.number)}`}
                 onClick={(event) => onAction(direct.kind, row, event.currentTarget)}>
@@ -84,25 +87,37 @@ function departmentLabel(row: Row) {
 }
 
 const baseColumns: DataTableColumnDef<Row>[] = [
-    { id: "ticket", header: "Tiket", enableHiding: false, cell: ({ row }) => <div className="min-w-44 wrap-anywhere"><TicketRowLink row={row.original} /></div> },
-    { id: "requester", header: "Pemohon", cell: ({ row }) => <div className="wrap-anywhere whitespace-normal">
-        {row.original.requester.name}
-        <p className="text-xs text-muted-foreground">{departmentLabel(row.original)}</p>
-    </div> },
-    { id: "status", header: "Status", cell: ({ row }) => <TicketStatusPill status={row.original.status} /> },
-    { id: "type", header: "Jenis", cell: ({ row }) => <span className="whitespace-normal">{TICKET_TYPE_LABELS[row.original.type]}</span> },
+    { id: "ticket", header: "Tiket", enableHiding: false, cell: ({ row }) => <div className="min-w-24 wrap-anywhere"><TicketRowLink row={row.original} /></div> },
+    { id: "requester", accessorFn: (row) => row.requester.name, header: "Pemohon", meta: { popIn: true },
+        cell: ({ row }) => <span className="wrap-anywhere whitespace-normal">
+            {row.original.requester.name}{" "}
+            <span className="block text-xs text-muted-foreground [dl_&]:inline [dl_&]:before:content-['('] [dl_&]:after:content-[')']">
+                {departmentLabel(row.original)}
+            </span>
+        </span> },
+    { id: "status", header: "Status", meta: {
+        getCellClassName: () => "[&_[data-slot=badge]]:whitespace-normal",
+    }, cell: ({ row }) => <TicketStatusPill status={row.original.status} /> },
+    { id: "type", accessorKey: "type", header: "Jenis", meta: { popIn: true },
+        cell: ({ row }) => <span className="whitespace-normal">{TICKET_TYPE_LABELS[row.original.type]}</span> },
 ];
+const dateColumnMeta = {
+    align: "end",
+    getCellClassName: () => "whitespace-normal tabular-nums",
+} as const;
 const unassignedColumns: DataTableColumnDef<Row>[] = [
-    { id: "created", header: "Dibuat", cell: ({ row }) => ParseDate(row.original.created_at) },
+    { id: "created", header: "Dibuat", meta: dateColumnMeta, cell: ({ row }) => ParseDate(row.original.created_at) },
 ];
 const assignedColumns: DataTableColumnDef<Row>[] = [
-    { id: "priority", header: "Prioritas", cell: ({ row }) => row.original.priority ? TICKET_PRIORITY_LABELS[row.original.priority] : "–" },
+    { id: "priority", accessorKey: "priority", header: "Prioritas", meta: { popIn: true },
+        cell: ({ row }) => row.original.priority ? TICKET_PRIORITY_LABELS[row.original.priority] : "–" },
     { id: "assignee", header: "Staf IT", cell: ({ row }) => <span className="wrap-anywhere whitespace-normal">{assigneeWithHelpers(row.original.assignee, row.original.helpers)}</span> },
-    { id: "target", header: "Target", cell: ({ row }) => <span className="flex flex-wrap items-center gap-2 whitespace-normal">
-        {row.original.target_at ? ParseDate(row.original.target_at) : "–"}
+    { id: "target", header: "Target", meta: dateColumnMeta, cell: ({ row }) => <span className="flex flex-wrap items-center justify-end gap-2 whitespace-normal">
+        <span>{row.original.target_at ? ParseDate(row.original.target_at) : "–"}</span>
         <TargetMarkPill mark={row.original.target_mark} />
     </span> },
-    { id: "updated", header: "Diperbarui", cell: ({ row }) => <span className="whitespace-normal">{ParseDate(row.original.updated_at)}</span> },
+    { id: "updated", accessorKey: "updated_at", header: "Diperbarui", meta: { ...dateColumnMeta, popIn: true },
+        cell: ({ row }) => <span className="whitespace-normal tabular-nums">{ParseDate(row.original.updated_at)}</span> },
 ];
 
 export function QueueRows({ data, view, onAction, onPageChange, onPageSizeChange }: {
@@ -124,14 +139,15 @@ export function QueueRows({ data, view, onAction, onPageChange, onPageSizeChange
                 <DataTable key={view} data={data.items} columns={columns} getRowId={(row) => String(row.number)}
                     page={data.page} pageSize={data.take} total={data.total} pageLength={pageLengths}
                     onPageChange={onPageChange} onPageSizeChange={onPageSizeChange} virtualize={false}
+                    showPinControls={false} popInThreshold={assigned ? ASSIGNED_POP_IN_THRESHOLD : UNASSIGNED_POP_IN_THRESHOLD}
                     defaultPinning={queuePins} enableReorder={false} persistState={false} renderToolbar={() => null} />
             </div>
             <div className="space-y-2 lg:hidden">
                 <ul className="divide-y rounded-md border bg-card">
                     {data.items.map((row) => (
-                        <li key={row.number} className="space-y-3 p-4 wrap-anywhere">
+                        <li key={row.number} className="relative space-y-3 p-4 wrap-anywhere">
                             <div className="flex items-start justify-between gap-3">
-                                <TicketRowLink row={row} />
+                                <TicketRowLink row={row} stretch />
                                 <TicketStatusPill status={row.status} />
                             </div>
                             <div className="space-y-1">

@@ -15,6 +15,8 @@ declare module "@tanstack/react-table" {
         headerClassName?: string;
         /** Header text for the column settings panel. Required when `header` is a renderer (FU09). */
         label?: string;
+        popIn?: boolean;
+        align?: "end";
     }
 }
 
@@ -62,10 +64,11 @@ interface BodyRowProps<TData extends RowData> {
     columns: readonly DataTableColumnDef<TData, unknown>[];
     /** Visible column ids and pin sides. */
     layoutKey: string;
+    popInColumnIds?: readonly string[];
 }
 
 /** Memoized so scrolling a virtualized table renders only the rows entering the viewport. */
-const BodyRow = memo(function BodyRow<TData extends RowData>({ row, measureElement, renderSubComponent, stickyFirstColumn, renderFullWidthRow, colSpan }: BodyRowProps<TData>) {
+const BodyRow = memo(function BodyRow<TData extends RowData>({ row, measureElement, renderSubComponent, stickyFirstColumn, renderFullWidthRow, colSpan, popInColumnIds }: BodyRowProps<TData>) {
     const fullWidth = renderFullWidthRow?.(row.original);
     if (fullWidth !== undefined && fullWidth !== null) {
         // One cell over every visible column. The wrapper sticks to the left edge, so the content
@@ -78,12 +81,19 @@ const BodyRow = memo(function BodyRow<TData extends RowData>({ row, measureEleme
             </tr>
         );
     }
+    const popInCells = popInColumnIds?.length ? row.getAllCells().flatMap((cell) => {
+        if (!popInColumnIds.includes(cell.column.id)) return [];
+        const { header, meta } = cell.column.columnDef;
+        const label = meta?.label ?? (typeof header === "string" ? header : undefined);
+        const value = cell.getValue();
+        return label && value != null && value !== "" ? [{ cell, label }] : [];
+    }) : [];
     return (
         <Fragment>
             <tr
                 ref={measureElement}
                 data-index={measureElement ? row.index : undefined}
-                className="group transition-colors hover:bg-muted/50"
+                className={cn("group transition-colors hover:bg-muted/50", popInCells.length > 0 && "has-[+tr:hover]:bg-muted/50 hover:[&+tr]:bg-muted/50")}
             >
                 {row.getVisibleCells().map((cell, index) => (
                     <td
@@ -95,6 +105,8 @@ const BodyRow = memo(function BodyRow<TData extends RowData>({ row, measureEleme
                             cell.column.id === "select" ?
                                 "w-10 px-2 text-center bg-card group-hover:bg-muted transition-colors shadow-card" :
                                 "",
+                            popInCells.length > 0 && "border-b-0",
+                            cell.column.columnDef.meta?.align === "end" && "text-right",
                             cell.column.columnDef.meta?.getCellClassName?.(row.original, cell),
                             pinClass(cell.column.getIsPinned(), false),
                             stickyFirstColumn && index === 0 && "sticky left-0 z-10 bg-card",
@@ -107,6 +119,24 @@ const BodyRow = memo(function BodyRow<TData extends RowData>({ row, measureEleme
                     </td>
                 ))}
             </tr>
+            {popInCells.length > 0 && (
+                <tr className="hover:bg-muted/50" data-pop-in-row="">
+                    <td colSpan={colSpan} className="border-b border-r border-border px-4 pb-3 text-[11px] text-muted-foreground">
+                        <dl className="flex flex-wrap items-baseline gap-x-1 gap-y-1">
+                            {popInCells.map(({ cell, label }, index) => (
+                                <div key={cell.id} className="min-w-0">
+                                    <dt className="inline font-semibold">{label}</dt>
+                                    <dd className="inline">
+                                        <span aria-hidden="true">: </span>
+                                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                                        {index < popInCells.length - 1 && <span aria-hidden="true"> · </span>}
+                                    </dd>
+                                </div>
+                            ))}
+                        </dl>
+                    </td>
+                </tr>
+            )}
             {renderSubComponent && row.getIsExpanded() && (
                 <tr>
                     <td
@@ -137,13 +167,15 @@ function ColumnHeader({ pinned, value, drag, children, ...props }: {
     return pinned ? <th {...props}>{children}</th> : <Reorder.Item as="th" value={value} drag={drag} {...props}>{children}</Reorder.Item>;
 }
 
-export function DataTableGrid<TData extends RowData>({ table, columnOrder, enableReorder, setColumnOrder, renderSubComponent, showFooter = false, stickyFirstColumn = false, virtualRows, renderFullWidthRow }: {
+export function DataTableGrid<TData extends RowData>({ table, columnOrder, enableReorder, setColumnOrder, renderSubComponent, showFooter = false, stickyFirstColumn = false, virtualRows, renderFullWidthRow, showPinControls = true, popInColumnIds }: {
     table: Table<DataTableFeatures, TData>;
     columnOrder: ColumnOrderState;
     enableReorder: boolean;
     setColumnOrder: (updater: Updater<ColumnOrderState>) => void;
     renderSubComponent?: (row: TData) => ReactNode;
     showFooter?: boolean;
+    showPinControls?: boolean;
+    popInColumnIds?: readonly string[];
     stickyFirstColumn?: boolean;
     virtualRows?: VirtualRows;
     /** Optional full-width rows. Pass a stable function: the rows are memoized on it. */
@@ -229,6 +261,7 @@ export function DataTableGrid<TData extends RowData>({ table, columnOrder, enabl
                                 data-column-id={header.column.id}
                                 data-pin-side={pin.side || undefined}
                                 data-pin-anchor={pin.anchor}
+                                data-sticky-first-column={stickyFirstColumn && header.column.id === firstLeafId && !pin.side ? "" : undefined}
                                 colSpan={header.colSpan}
                                 rowSpan={rowSpan}
                                 className={cn(
@@ -256,6 +289,7 @@ export function DataTableGrid<TData extends RowData>({ table, columnOrder, enabl
                                             className={cn(
                                                 "flex flex-1 items-center gap-1",
                                                 header.colSpan > 1 && "justify-center",
+                                                header.column.columnDef.meta?.align === "end" && "justify-end",
                                                 header.column.getCanSort() &&
                                                     "cursor-pointer select-none",
                                             )}
@@ -271,7 +305,7 @@ export function DataTableGrid<TData extends RowData>({ table, columnOrder, enabl
                                             }[header.column.getIsSorted() as string] ??
                                                 null}
                                         </div>
-                                        {header.column.id !== "select" && header.column.columns.length === 0 && header.column.getCanPin() && <ColumnPinControl column={header.column} />}
+                                        {showPinControls && header.column.id !== "select" && header.column.columns.length === 0 && header.column.getCanPin() && <ColumnPinControl column={header.column} />}
                                     </div>
                                 )}
                             </ColumnHeader>
@@ -290,14 +324,14 @@ export function DataTableGrid<TData extends RowData>({ table, columnOrder, enabl
                             renderSubComponent={renderSubComponent} stickyFirstColumn={stickyFirstColumn}
                             renderFullWidthRow={renderFullWidthRow} colSpan={colSpan}
                             selected={row.getIsSelected()} expanded={row.getIsExpanded()}
-                            columns={table.options.columns} layoutKey={layoutKey} />
+                            columns={table.options.columns} layoutKey={layoutKey} popInColumnIds={popInColumnIds} />
                     ))}
                     {virtualRows && <SpacerRow height={virtualRows.paddingBottom} colSpan={colSpan} />}
                     </>
                 ) : (
                     <tr>
                         <td
-                            colSpan={table.getAllLeafColumns().length}
+                            colSpan={colSpan}
                             className="h-40 border-b border-r border-border text-center"
                         >
                             <div className="flex flex-col items-center justify-center gap-2 text-muted-foreground">

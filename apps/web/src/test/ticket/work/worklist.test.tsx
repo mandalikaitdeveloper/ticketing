@@ -128,12 +128,13 @@ describe("Antrean Saya filters and tabs", () => {
     it("hides the status select in Perlu Ditutup and shows it in the other tabs (D3)", async () => {
         setup({ tab: "to_close" }, [makeWorklistItem({ status: "resolved", allowed_actions: ["close"] })]);
         await screen.findByRole("heading", { name: "Antrean Saya" });
-        expect(screen.queryByRole("combobox", { name: "Semua status" })).toBeNull();
-        expect(screen.getByRole("combobox", { name: "Semua prioritas" })).toBeTruthy();
+        expect(screen.queryByRole("combobox", { name: "Status" })).toBeNull();
+        expect(screen.getByRole("combobox", { name: "Prioritas" })).toBeTruthy();
         cleanup();
-        setup({ tab: "history" }, [makeWorklistItem({ status: "closed", allowed_actions: [] })]);
+        setup({ tab: "history", priority: "high" }, [makeWorklistItem({ status: "closed", allowed_actions: [] })]);
         await screen.findByRole("heading", { name: "Antrean Saya" });
-        expect(screen.getByRole("combobox", { name: "Semua status" })).toBeTruthy();
+        expect(screen.getByRole("combobox", { name: "Status" })).toBeTruthy();
+        expect(screen.getByRole("combobox", { name: "Prioritas" }).textContent).toBe("Prioritas: Tinggi");
     });
 
     it("shows Atur Ulang only while a filter is set, and it clears search, status, and priority but keeps the tab", async () => {

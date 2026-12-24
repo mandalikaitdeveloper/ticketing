@@ -123,14 +123,28 @@ export function usePinnedColumnLayout<TData>(containerRef: RefObject<HTMLDivElem
         if (!container) return;
         const grid = container.querySelector("table");
         if (!grid) return;
+        const header = grid.tHead;
         const measure = () => {
             const widths = new Map<string, number>();
+            let stickyFirstWidth = 0;
             const headers = grid.querySelectorAll<HTMLElement>(":scope > thead [data-column-id]");
             headers.forEach((cell) => {
                 const id = cell.dataset.columnId;
-                if (id) widths.set(id, cell.getBoundingClientRect().width);
+                if (!id) return;
+                const width = cell.getBoundingClientRect().width;
+                widths.set(id, width);
+                if (cell.hasAttribute("data-sticky-first-column")) stickyFirstWidth = width;
             });
             const offsets = getPinOffsets({ start: start ? start.split("\u0000") : [], end: end ? end.split("\u0000") : [] }, [...widths.keys()], widths);
+            const stickyWidths = { start: stickyFirstWidth, end: 0 };
+            offsets.forEach(({ side }, id) => {
+                stickyWidths[side] += widths.get(id) ?? 0;
+            });
+            const halfWidth = container.clientWidth / 2;
+            const headerHeight = header?.getBoundingClientRect().height ?? 0;
+            container.style.setProperty("scroll-padding-inline-start", `${Math.min(stickyWidths.start, halfWidth)}px`);
+            container.style.setProperty("scroll-padding-inline-end", `${Math.min(stickyWidths.end, halfWidth)}px`);
+            container.style.setProperty("scroll-padding-top", `${Math.min(headerHeight, container.clientHeight / 2)}px`);
             grid.querySelectorAll<HTMLElement>(":scope > thead [data-column-id], :scope > tbody > tr > [data-column-id]").forEach((cell) => {
                 // A pinned group header cell takes the offset of the leaf it starts from (data-pin-anchor).
                 const offset = offsets.get(cell.dataset.pinAnchor ?? cell.dataset.columnId ?? "");
@@ -147,6 +161,7 @@ export function usePinnedColumnLayout<TData>(containerRef: RefObject<HTMLDivElem
         measure();
         const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(measure) : undefined;
         grid.querySelectorAll(":scope > thead [data-column-id]").forEach((cell) => observer?.observe(cell));
+        if (header) observer?.observe(header);
         observer?.observe(container);
         window.addEventListener("resize", measure);
         return () => {
