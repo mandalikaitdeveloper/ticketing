@@ -456,6 +456,23 @@ it("gives the queue card one detail link and a separate raised action group", ()
     expect(assign.parentElement?.classList.contains("max-lg:gap-2")).toBe(true);
 });
 
+it.each([
+    { label: "Dibuat", column: "created", view: "unassigned", width: 950 },
+    { label: "Target", column: "target", view: "assigned", width: 1134 },
+] as const)("keeps the date together in the $label column", ({ column, view, width }) => {
+    const resize = stubTableWidth();
+    const query = { view, page: 1, take: 20 };
+    const date = new Date("2026-12-24T00:00:00Z");
+    const ticket = makeTicket({ created_at: date, target_at: date, allowed_actions: [] });
+    render(<QueueRows data={{ items: [ticket], page: 1, take: 20, total: 1, query }} view={view}
+        onAction={vi.fn()} onPageChange={vi.fn()} onPageSizeChange={vi.fn()} />);
+    resize(width);
+
+    const cell = screen.getByRole("table").querySelector(`td[data-column-id="${column}"]`);
+    expect(cell?.textContent).toBe("24 Des 2026, 07.00");
+    expect(cell?.querySelector(".whitespace-nowrap")?.textContent).toBe("24 Des 2026,");
+});
+
 it("gives Muat Ulang a 44px target below lg", async () => {
     renderPage({ view: "unassigned", page: 1, take: 20 });
     expect((await screen.findByRole("button", { name: "Muat Ulang" })).classList.contains("max-lg:h-11")).toBe(true);
