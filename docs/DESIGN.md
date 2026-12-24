@@ -74,7 +74,7 @@ typography:
     letterSpacing: 0.1em
   table-header:
     fontFamily: Poppins
-    fontSize: 9px
+    fontSize: 12px
     fontWeight: 700
   numeric:
     fontFamily: Poppins
@@ -271,12 +271,13 @@ Poppins; `font-mono` berarti *angka tabular* (`tnum`), bukan monospace.
 | Judul dialog | `text-base font-bold text-foreground` |
 | Body / teks sekunder | `text-sm` / `text-sm text-muted-foreground` |
 | Sel utama tabel | `text-sm font-bold text-foreground` |
-| Metadata tabel | `text-[9px] text-muted-foreground` |
+| Sel tabel | `text-xs` (body cell, pop-in line, full-width row; `DataTable` sets it) |
+| Metadata tabel | `text-xs text-muted-foreground` |
 | Label form | `text-xs font-semibold text-muted-foreground` (sentence case, DS-T04) |
 | Label KPI | `text-[10px] font-black uppercase tracking-widest` |
 | Nilai KPI | `text-2xl font-bold tabular-nums text-foreground` |
 | Badge status | `text-[9px] font-black uppercase tracking-widest` |
-| Header tabel | `text-[9px] uppercase` |
+| Header tabel | `text-xs font-bold uppercase tracking-wider` (`DataTable` sets it; columns pass plain text, or a renderer with `meta.label`) |
 | Angka / kode / uang | `font-mono tabular-nums` |
 
 - **DS-T01 [GATED]** DILARANG font lain (Geist Mono, Inter, monospace
@@ -497,8 +498,8 @@ Ikon KPI di surface `bg-primary/10 text-primary ring-primary/20` (atau
 padanan status). Hint KPI `text-[10px] text-muted-foreground`.
 
 **Data table** — `DataTable`; setiap sel header dan body WAJIB punya border
-baris dan kolom. Header sticky `bg-muted`, `text-[9px] uppercase
-text-muted-foreground`. Kolom sortable memakai `SortableHeader`.
+baris dan kolom. Header sticky `bg-muted`, `text-xs font-bold uppercase tracking-wider
+text-muted-foreground`; sel `text-xs`. Kolom sortable memakai `SortableHeader`.
 
 #### List header with category and status tabs
 
@@ -632,8 +633,8 @@ screen that differs is a Known Deviation.
   selection column when the table has one. The user cannot hide it.
 - **DS-G03** Text, codes, and status MUST align left. Numbers and amounts align
   right (DS-T02). A header aligns like its cells. Dates and times align right
-  with tabular figures in a table that a change touches; other tables are a
-  Known Deviation.
+  with tabular figures in every table, through the column option `meta.date`.
+  A date that is the row identifier stays left (DS-G02).
 - **DS-G04** Keep the action column last. Default to one `DropdownMenu` for
   multiple actions on a list report row. Put the main action first in the menu.
   Use a direct button when the view offers one row action or the task needs
@@ -881,7 +882,7 @@ ke gelap. Karena itu DS-C04 dan DS-C06 penting: kode yang memakai
 | Item | Target | Today |
 | --- | --- | --- |
 | Content density | One density per page. Compact controls (32px rows and toolbar controls) on desktop. Touch targets of 44px or more on touch devices; below `lg` this is binding through DS-L08. The font size does not change with density. | `Button` `sm` 32px and `default` 40px; `Input` 40px; filter controls 36px; no density rule |
-| Minimum text size | No UI text below 12px. 12px only for secondary text: metadata, units, timestamps. The form label is already 12px by DS-T04. | `text-[9px]`, `text-[10px]`, `text-[11px]` in table headers, badges, and metadata |
+| Minimum text size | No UI text below 12px. 12px only for secondary text: metadata, units, timestamps. The form label is already 12px by DS-T04. | Table text is 12px (`DataTable` header, cells, pop-in line, toolbar, pagination). `text-[9px]`, `text-[10px]`, and `text-[11px]` remain in badges, status pills, KPI labels, dialog subtitles, and other metadata |
 | Neutral token | A dedicated `neutral` semantic token pair. | The `muted` pair serves the neutral state (DS-C08) |
 | Overlay shadows | Overlay primitives use the shadow tokens (DS-E02). | `Dialog`, `Sheet`, `Popover`, `DropdownMenu` use Tailwind `shadow-md` / `shadow-lg` |
 
@@ -971,15 +972,13 @@ jangan ditiru, perbaiki saat file tersebut disentuh, dan jangan menambah yang ba
 | DS-N04 `RadioGroup` belum ada | `components/ui/` |
 | DS-F, DS-G, DS-O, DS-B, DS-M (screen patterns, added 2026-11-11) | Screens built before these rules were not audited. Check a screen against them when a change touches it |
 | DS-W03 "berhasil" in success toasts | About 70 strings under `features/**` |
-| DS-G03 dates align right (added 2026-12-24) | Tables not touched since: only the Penugasan Tiket queue follows it. Fix a table when a change touches it |
-| DS-N02, DS-B05 `title` tooltip | `column-pin-control.tsx` (pin control on tables that keep it); follow-up for the DataTable Fiori branch |
 | DS-W04 confirm label "Ya, <aksi>" | About 29 `confirmLabel` values under `features/**` |
 | DS-F02 create action in the filter row | List screens that place it there; not audited |
 | DS-F02 worklist has a filter row and its tabs show no counts | "Antrean Saya" (`features/ticket/work/components/worklist/`). The user approved search, status, and priority filters (README BR2, answers Q3 and D3 of `docs/modules/ticket/work/README.md`; `docs/modules/ticket/work/ui.md` → Antrean Saya). Decided 2026-12-17 (SOP audit r1); no code change |
 | DS-E02 Tailwind `shadow-md` / `shadow-lg` in overlay primitives | `components/ui/dialog.tsx`, `sheet.tsx`, `popover.tsx`, `dropdown-menu.tsx`, `select.tsx`, `tooltip.tsx` (target: Fiori Visual Alignment) |
 | DS-G06 generic "Tidak ada data" | About 9 strings under `features/**` and `components/**` |
 | DS-O05 no unsaved-change guard | Only the create-ticket page has a guard (`useBlocker` in `features/ticket/components/ticket-create-page.tsx`). Other long page forms drop changes silently. Free-text dialogs use the shared `useDiscardGuard` ("Buang isian?") |
-| DS-L08 responsive rule (added 2026-12-24) | Existing screens were built before DS-L08: wide tables on a phone, inline filters, header primary actions, 32px to 40px targets, 14px input text below `lg`. No object-cell card, filter `Sheet`, or bottom action bar primitive exists. Check a screen against DS-L08 when a change touches it |
+| DS-L08 responsive rule (added 2026-12-24) | Existing screens were built before DS-L08. From 768px, the `DataTable` callers pop in or wrap their columns, so no table scrolls sideways. Below 768px, the settings lists have no object-cell card. Other gaps: wide tables on a phone, inline filters, header primary actions, 32px to 40px targets, 14px input text below `lg`. No object-cell card, filter `Sheet`, or bottom action bar primitive exists. Check a screen against DS-L08 when a change touches it |
 
 ## Change Process
 

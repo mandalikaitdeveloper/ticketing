@@ -89,7 +89,8 @@ Short form of the binding rules. The reference files hold the detail.
 - Use one table toolbar for the counts, row-selection actions, column settings, and export.
 - The identifier is the first data column, in bold, after the selection column. It cannot be
   hidden.
-- Text and status align left. Numbers and amounts align right (DS-T02).
+- Text and status align left. Numbers and amounts align right (DS-T02). Dates align right with
+  tabular figures through `meta.date`, except a date that is the row identifier (DS-G03).
 - Default to one row action menu when a list report has multiple actions per row (DS-G04).
 - Never disable a row checkbox. Disable the bulk action when no selected row qualifies.
 - Each of the four empty cases has its own text. Never a generic "Tidak ada data".

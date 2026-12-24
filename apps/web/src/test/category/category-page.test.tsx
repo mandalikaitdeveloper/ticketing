@@ -5,6 +5,7 @@ import { Provider, createStore } from "jotai";
 import type { ResponseCategoryItemDTO } from "@ticketing/shared/category/category.schema";
 import { currentUserAtom } from "@/features/auth/auth.store";
 import { ApiClientError } from "@/lib/api";
+import { stubTableContainerWidth } from "@/test/components/table/table-container.fixture";
 import { makeSession } from "@/test/auth/session.fixture";
 
 // FQ03: a page test mocks the feature hook module, the boundary below the component.
@@ -56,16 +57,53 @@ function renderPage(permissions: string[] = [MANAGE]) {
 }
 
 beforeEach(() => { mocks.useCategories.mockReturnValue(listOf()); mocks.status.current = "all"; });
-afterEach(() => { vi.clearAllMocks(); });
+afterEach(() => { vi.clearAllMocks(); vi.unstubAllGlobals(); });
 
 describe("CategoryPage list", () => {
+    test("uses the standard header size and title-case pin labels", () => {
+        stubTableContainerWidth(1200);
+        const { container } = renderPage();
+        expect(container.querySelector('thead [class~="text-[9px]"]')).toBeNull();
+        expect(screen.getByRole("button", { name: "Atur pin Kategori" })).toBeTruthy();
+    });
+
+    test("aligns the Urutan header and cells to the right in full mode", () => {
+        stubTableContainerWidth(1200);
+        renderPage();
+        expect(screen.getByRole("columnheader", { name: /Urutan/i }).querySelector(".justify-end")).toBeTruthy();
+        expect(screen.getByRole("cell", { name: "1" }).classList.contains("text-right")).toBe(true);
+    });
+
+    test("shows Urutan on one pop-in line without a pin control", () => {
+        stubTableContainerWidth(500);
+        const { container } = renderPage();
+        expect(screen.queryByRole("columnheader", { name: /Urutan/i })).toBeNull();
+        const group = container.querySelector("dl > div");
+        expect(group?.textContent).toBe("Urutan: 1");
+        expect(group?.querySelector(".whitespace-nowrap")).toBeTruthy();
+        expect(screen.queryByRole("button", { name: /Atur pin Urutan/i })).toBeNull();
+    });
+
+    test("shows Urutan in the pop-in line at a 668 px container (AC4, D4)", () => {
+        stubTableContainerWidth(668);
+        const { container } = renderPage();
+
+        expect(screen.queryByRole("columnheader", { name: /Urutan/i })).toBeNull();
+        expect(container.querySelector("tr[data-pop-in-row] dl > div")?.textContent).toBe("Urutan: 1");
+    });
+
+    test("lets long category names wrap", () => {
+        renderPage();
+        expect(screen.getByRole("cell", { name: "Jaringan" }).classList.contains("whitespace-normal")).toBe(true);
+    });
+
     test("AC18: the tabs show the counts and the rows keep the order of the answer", async () => {
         renderPage();
         expect(screen.getByRole("tab", { name: "Semua (3)" })).toBeTruthy();
         expect(screen.getByRole("tab", { name: "Aktif (2)" })).toBeTruthy();
         expect(screen.getByRole("tab", { name: "Nonaktif (1)" })).toBeTruthy();
         await screen.findByText("Jaringan");
-        const names = screen.getAllByRole("row").slice(1).map((row) => row.textContent ?? "");
+        const names = screen.getAllByRole("row").slice(1).filter((row) => !row.hasAttribute("data-pop-in-row")).map((row) => row.textContent ?? "");
         expect(names[0]).toContain("Jaringan");
         expect(names[1]).toContain("Printer");
         expect(names[2]).toContain("Akun");
@@ -155,6 +193,17 @@ describe("CategoryPage limit", () => {
 });
 
 describe("CategoryPage row actions", () => {
+    test("keeps the row action buttons on one line", () => {
+        stubTableContainerWidth(1200);
+        renderPage();
+        const edit = screen.getByRole("button", { name: "Ubah Jaringan" });
+        const deactivate = screen.getByRole("button", { name: "Nonaktifkan Jaringan" });
+        const actions = edit.parentElement;
+        expect(actions).toBe(deactivate.parentElement);
+        expect(actions?.classList.contains("flex-wrap")).toBe(false);
+        expect(actions?.classList.contains("whitespace-nowrap")).toBe(true);
+    });
+
     test("AC15: Aktifkan shows on an inactive row and activates it", async () => {
         mocks.activate.mockResolvedValue({});
         renderPage();

@@ -309,3 +309,32 @@ A missing ticket and a ticket of another assignee give the same state (BR3).
 - The text dialogs reuse the dropzone and the local file check of S3.
 - The labels of the new kinds, history types, marks, and messages go in `ticket.labels.ts` (S2 build note).
 - The mark comes from the server at the time of the read. The web does not compute it. A page left open does not update the mark until the next read.
+
+## Fiori DataTable (2026-12-24)
+
+Status: implemented ([`docs/plans/2026-12-24-fiori-data-table.md`](../../../plans/2026-12-24-fiori-data-table.md)). Rules and examples: that plan → `## Discovery` (BR1–BR4, BR9, AC2, AC6, AC8, AC10). This section changes the table of "Antrean Saya" `/ticket/worklist` only. Data, endpoints, permissions, list mode (paged), order, tabs, filters, and URL state do not change.
+
+| Width | Rows |
+|---|---|
+| From `lg`, container at least the full width of the table | `DataTable`, every column in the header |
+| From `lg`, narrower container | Pop-in: Pemohon, Prioritas, Diperbarui leave the header. No sideways scroll (CDP estimate with 12 px text: "Perlu Ditutup" 824/718 px at 1024 px without pop-in) |
+| Below `lg` | Cards, unchanged |
+
+| Columns that stay | Pop-in columns, in this order |
+|---|---|
+| Tiket, Status, Target, Aksi | Pemohon (name and department, the department in brackets), Prioritas, Diperbarui (not on "Aktif") |
+
+```wireframe
+Tiket (n) | Muat Ulang @muted
+Tiket | Status | Target | Aksi
+TKT-10 Kabel LAN ruang rapat | Diproses | 23 Des 2026, 15.00 Lewat target | Pilih aksi @muted
+Pemohon: Rina Pemohon (keuangan) · Prioritas: Tinggi · Diperbarui: 24 Des 2026, 08.00 @muted
+< 1 2 3 > @muted
+```
+
+| Element (changed) | Data shown or sent (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Row: Target | `target_at` and the mark; cell and header right aligned, `tabular-nums` (DS-G03) | – | worker | AC10 |
+| Row: Diperbarui | `updated_at`; right aligned, `tabular-nums` | – | worker | AC10 |
+| Row: Pemohon, Prioritas, Diperbarui | pop-in columns: no pin control; in the pop-in line as "Label: value" | – | worker | AC2 |
+| Table text | 12 px headers (bold uppercase) and cells | – | worker | AC8 |

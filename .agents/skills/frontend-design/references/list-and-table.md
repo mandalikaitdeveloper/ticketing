@@ -108,7 +108,8 @@ Follow [Trash views](#trash-views) for deleted records (DS-B06).
 - Make the identifier the first data column, in bold, after the selection column when the
   table has one. Never hide it and never let the user hide it.
 - Show a secondary code below the name or in parentheses after it.
-- Left-align text, codes, and status. Right-align numbers and amounts (DS-T02).
+- Left-align text, codes, and status. Right-align numbers and amounts (DS-T02). Right-align dates
+  and times with tabular figures through `meta.date`; a date that is the row identifier stays left (DS-G03).
 - Center icons and avatars. Align the header like its cells.
 - Keep the unit beside its number. Move it to the header only when every row has the same unit.
 - Emphasize only the key number of the row.

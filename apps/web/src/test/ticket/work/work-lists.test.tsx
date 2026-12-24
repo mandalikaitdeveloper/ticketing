@@ -47,7 +47,7 @@ describe("Tiket Saya (AC59, AC68)", () => {
         ], total: 3, page: 1, take: 20, query });
         render_(<TicketList />, [K.ticketReadOwn]);
         await screen.findAllByText("Menunggu");
-        const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1);
+        const rows = within(screen.getByRole("table")).getAllByRole("row").slice(1).filter((row) => !row.hasAttribute("data-pop-in-row"));
         expect(within(rows[0]!).getByText("Perlu tanggapan Anda")).toBeTruthy();
         expect(within(rows[1]!).queryByText("Perlu tanggapan Anda")).toBeNull();
         expect(within(rows[1]!).getByText("Lewat target")).toBeTruthy();

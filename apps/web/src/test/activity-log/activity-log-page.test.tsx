@@ -4,6 +4,7 @@ import { render, screen } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 import type { ResponseActivityLogDTO } from "@ticketing/shared/activity-log/activity-log.schema";
 import { currentUserAtom } from "@/features/auth/auth.store";
+import { stubTableContainerWidth } from "@/test/components/table/table-container.fixture";
 import { makeSession } from "@/test/auth/session.fixture";
 
 const row: ResponseActivityLogDTO = {
@@ -44,6 +45,7 @@ function renderPage(permissions: string[]) {
 
 afterEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
 });
 
 describe("ActivityLogPage", () => {
@@ -73,5 +75,47 @@ describe("ActivityLogPage", () => {
 
         expect(screen.getByRole("heading", { level: 1, name: "Log Aktivitas" })).toBeTruthy();
         expect(screen.queryByText("Masuk lewat SSO")).toBeNull();
+    });
+});
+
+
+describe("ActivityLogPage responsive columns", () => {
+    function renderAtWidth(width: number) {
+        stubTableContainerWidth(width);
+        mocks.useActivityLogs.mockReturnValue({ data: { items: [row], total: 1 }, isLoading: false });
+        renderPage(["ticketing:activity-log:read"]);
+        return screen.getByRole("table");
+    }
+
+    test("shows only Waktu and Deskripsi above the pop-in line in a narrow table", () => {
+        const table = renderAtWidth(600);
+        expect([...table.querySelectorAll("thead th")].map((cell) => cell.textContent)).toEqual(["Waktu", "Deskripsi"]);
+        expect([...table.querySelectorAll("dl dt")].map((label) => label.textContent)).toEqual(["Aktivitas", "Email"]);
+    });
+
+    test("shows Aktivitas and Email in the pop-in line at a 668 px container (AC3, D4)", () => {
+        const table = renderAtWidth(668);
+
+        expect([...table.querySelectorAll("thead th")].map((cell) => cell.textContent)).toEqual(["Waktu", "Deskripsi"]);
+        expect([...table.querySelectorAll("tr[data-pop-in-row] dl dt")].map((label) => label.textContent))
+            .toEqual(["Aktivitas", "Email"]);
+    });
+
+    test("aligns Waktu to the right with tabular figures", () => {
+        const table = renderAtWidth(600);
+        expect(table.querySelector('th[data-column-id="created_at"] .justify-end')).toBeTruthy();
+        expect(table.querySelector('td[data-column-id="created_at"].text-right.tabular-nums')).toBeTruthy();
+    });
+
+    test("lets Deskripsi wrap", () => {
+        const table = renderAtWidth(600);
+        expect(table.querySelector('td[data-column-id="description"].whitespace-normal')).toBeTruthy();
+    });
+
+    test("shows every column in the header in a wide table", () => {
+        const table = renderAtWidth(1200);
+        expect([...table.querySelectorAll("thead th")].map((cell) => cell.textContent))
+            .toEqual(["Waktu", "Aktivitas", "Email", "Deskripsi"]);
+        expect(table.querySelector("tr[data-pop-in-row]")).toBeNull();
     });
 });

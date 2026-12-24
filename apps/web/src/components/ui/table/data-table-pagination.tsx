@@ -54,7 +54,7 @@ export function DataTablePagination({
 
             <div className="flex flex-wrap items-center gap-3">
                 <div className="flex items-center gap-1.5">
-                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                         Baris
                     </span>
                     <Select

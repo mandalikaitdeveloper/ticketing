@@ -11,6 +11,7 @@ import { DataTablePagination } from "@/components/ui/table/data-table-pagination
 import type { DataTableColumnDef } from "@/components/ui/table/table-features";
 import { usePermissions } from "@/features/auth/use.permissions";
 import { ParseDate } from "@/lib/utils";
+import { departmentLabel, RequesterCell } from "../../../components/requester-cell";
 import { TargetMarkPill } from "../../../components/target-mark-pill";
 import { TicketStatusPill } from "../../../components/status-pill";
 import { TicketRowLink } from "../../../components/table/columns";
@@ -20,6 +21,10 @@ import { WorkMenuItems } from "../work-menu-items";
 
 type Row = ResponseTicketWorklistItemDTO;
 export type WorklistOpenAction = (action: WorkAction, row: Row, trigger: HTMLButtonElement | null) => void;
+// CDP on 2026-12-25 measured a 656 px full-mode minimum with 12 px text and long rows.
+const ACTIVE_WORKLIST_POP_IN_THRESHOLD = 708;
+// CDP on 2026-12-25 measured a 772 px full-mode minimum for Perlu Ditutup with 12 px text and long rows.
+const UPDATED_WORKLIST_POP_IN_THRESHOLD = 824;
 const pageLengths = [10, 20, 50, 100];
 
 function RowActions({ row, onAction }: { row: Row; onAction: WorklistOpenAction }) {
@@ -57,8 +62,6 @@ function RowActions({ row, onAction }: { row: Row; onAction: WorklistOpenAction 
     );
 }
 
-const departmentLabel = (row: Row) => row.department?.display_name ?? row.department?.slug ?? "Tanpa departemen";
-
 /** The ticket link, and the badge "Pendamping" when the person helps and is not the PIC (AC100). */
 function TicketCell({ row }: { row: Row }) {
     return (
@@ -71,7 +74,7 @@ function TicketCell({ row }: { row: Row }) {
 
 function TargetCell({ row }: { row: Row }) {
     return (
-        <div className="flex flex-wrap items-center gap-2 whitespace-normal">
+        <div className="flex flex-wrap items-center justify-end gap-2 whitespace-normal">
             <span>{ParseDate(row.target_at)}</span>
             <TargetMarkPill mark={row.target_mark} />
         </div>
@@ -79,7 +82,10 @@ function TargetCell({ row }: { row: Row }) {
 }
 
 // Only "Perlu Ditutup" and "Riwayat" sort by the latest change, so only they show the column (ui.md → Row: Diperbarui).
-const updatedColumn: DataTableColumnDef<Row> = { id: "updated", header: "Diperbarui", cell: ({ row }) => ParseDate(row.original.updated_at) };
+const updatedColumn: DataTableColumnDef<Row> = {
+    id: "updated", header: "Diperbarui", meta: { label: "Diperbarui", popIn: true, date: true },
+    accessorFn: (row) => ParseDate(row.updated_at),
+};
 
 export function WorklistRows({ data, tab, onAction, onPageChange, onPageSizeChange }: {
     data: ResponseTicketWorklistDTO;
@@ -90,13 +96,13 @@ export function WorklistRows({ data, tab, onAction, onPageChange, onPageSizeChan
 }) {
     const columns = useMemo<DataTableColumnDef<Row>[]>(() => [
         { id: "ticket", header: "Tiket", enableHiding: false, cell: ({ row }) => <TicketCell row={row.original} /> },
-        { id: "requester", header: "Pemohon", cell: ({ row }) => <div className="whitespace-normal">
-            {row.original.requester.name}
-            <p className="text-xs text-muted-foreground">{departmentLabel(row.original)}</p>
-        </div> },
+        { id: "requester", header: "Pemohon", meta: { label: "Pemohon", popIn: true },
+            accessorFn: (row) => row.requester.name,
+            cell: ({ row }) => <RequesterCell requester={row.original.requester} department={row.original.department} /> },
         { id: "status", header: "Status", cell: ({ row }) => <TicketStatusPill status={row.original.status} /> },
-        { id: "priority", header: "Prioritas", cell: ({ row }) => TICKET_PRIORITY_LABELS[row.original.priority] },
-        { id: "target", header: "Target", cell: ({ row }) => <TargetCell row={row.original} /> },
+        { id: "priority", header: "Prioritas", meta: { label: "Prioritas", popIn: true },
+            accessorFn: (row) => TICKET_PRIORITY_LABELS[row.priority] },
+        { id: "target", header: "Target", meta: { date: true }, cell: ({ row }) => <TargetCell row={row.original} /> },
         ...(tab === "active" ? [] : [updatedColumn]),
         { id: "actions", header: "Aksi", enableHiding: false, cell: ({ row }) => <RowActions row={row.original} onAction={onAction} /> },
     ], [tab, onAction]);
@@ -104,7 +110,8 @@ export function WorklistRows({ data, tab, onAction, onPageChange, onPageSizeChan
     return (
         <>
             <div className="hidden lg:block">
-                <DataTable key={tab} data={data.items} columns={columns} getRowId={(row) => String(row.number)}
+                <DataTable key={tab} popInThreshold={tab === "active" ? ACTIVE_WORKLIST_POP_IN_THRESHOLD : UPDATED_WORKLIST_POP_IN_THRESHOLD}
+                    data={data.items} columns={columns} getRowId={(row) => String(row.number)}
                     page={data.page} pageSize={data.take} total={data.total} pageLength={pageLengths}
                     onPageChange={onPageChange} onPageSizeChange={onPageSizeChange} virtualize={false}
                     enableReorder={false} persistState={false} renderToolbar={() => null} />

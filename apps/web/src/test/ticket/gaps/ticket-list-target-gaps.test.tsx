@@ -38,7 +38,7 @@ describe("ticket assignment gaps: Rina's list", () => {
         const store = createStore();
         store.set(currentUserAtom, makeSession({ permissions: [PERMISSIONS.ticketing.ticketReadOwn] }));
         render(<Provider store={store}><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><TicketList /></QueryClientProvider></Provider>);
-        expect((await screen.findAllByText("Tinggi")).length).toBeGreaterThan(0);
+        expect((await screen.findAllByText(/Tinggi/, { selector: "dd" })).length).toBeGreaterThan(0);
         expect(screen.getAllByText("Senin, 11 Jan 2027, 18.00").length).toBeGreaterThan(0);
         expect(screen.queryByRole("button", { name: /Ubah|Tugaskan|Alihkan/ })).toBeNull();
     });

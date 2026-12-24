@@ -311,3 +311,32 @@ Status: implemented on `feature/ticket-software-types`, 2026-12-18 ([README](REA
 The same labels show in the assignment queue, its rows and the change type dialog ([assignment ui.md](assignment/ui.md)). They also show in the Jenis Permintaan select of the calendar ([it-calendar ui.md](../it-calendar/ui.md)). Keep one label source for every screen, so the labels stay equal.
 
 The assign dialog shows the helper "Tiket proyek tidak punya usulan. Isi target sendiri." for `project`. For `procurement` it shows "Tiket pengadaan tidak punya usulan. Isi target sendiri." (BR40, AC71).
+
+## Fiori DataTable (2026-12-24)
+
+Status: implemented ([`docs/plans/2026-12-24-fiori-data-table.md`](../../plans/2026-12-24-fiori-data-table.md)). Rules and examples: that plan → `## Discovery` (BR1–BR4, BR9, AC1, AC6, AC7, AC8, AC10, AC15). This section changes the table of "Tiket Saya" `/ticket` only. Data, endpoints, permissions, list mode (paged), order, and URL state do not change.
+
+| Width | Rows |
+|---|---|
+| Container at least the full width of the table | `DataTable`, every column in the header |
+| Narrower container, from `md` (768 px) | `DataTable` with pop-in: Jenis, Prioritas, Diperbarui leave the header and show in one pop-in line under each row. No sideways scroll (842/718 px at 1024 px before this change) |
+| Below `md` | Cards, unchanged |
+
+| Columns that stay | Pop-in columns, in this order |
+|---|---|
+| Tiket, Status, Target | Jenis, Prioritas ("Belum ditetapkan" when empty), Diperbarui |
+
+```wireframe
+Tiket (n) | Muat ulang @muted
+Tiket | Status | Target
+TKT-12 Printer lantai 2 macet | Diproses | 27 Des 2026, 10.00
+Jenis: Error Sistem · Prioritas: Sedang · Diperbarui: 24 Des 2026, 09.15 @muted
+< 1 2 3 > @muted
+```
+
+| Element (changed) | Data shown or sent (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Row: Target | `target_at` and the mark; cell and header right aligned, `tabular-nums` (DS-G03) | – | Requester | AC10 |
+| Row: Diperbarui | `updated_at`; right aligned, `tabular-nums`; in the pop-in line it keeps `tabular-nums` | – | Requester | AC10 |
+| Row: Jenis, Prioritas, Diperbarui | pop-in columns: no pin control; in the pop-in line as "Label: value" | – | Requester | AC1 |
+| Table text | 12 px headers (bold uppercase) and cells | – | Requester | AC8 |

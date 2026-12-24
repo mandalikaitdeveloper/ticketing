@@ -17,6 +17,8 @@ import { TICKET_STATUS_LABELS, TICKET_TYPE_LABELS } from "../ticket.labels";
 import { useTickets, useTicketTableState } from "../use.ticket";
 import { RequesterStatusCell, ticketColumns, TicketRowLink } from "./table/columns";
 
+// CDP on 2026-12-25 measured an 871 px full-mode minimum with 12 px text and long rows.
+const TICKET_LIST_POP_IN_THRESHOLD = 900;
 const PAGE_LENGTH = [10, 20, 50, 100];
 
 function TicketFilter<Value extends string>({ label, value, options, labels, onChange }: {
@@ -89,7 +91,7 @@ export function TicketList() {
                 {data?.items.length ? (
                     <>
                         <div className="hidden md:block">
-                            <DataTable columns={ticketColumns} data={data.items} total={data.total} page={data.page} pageSize={data.take}
+                            <DataTable popInThreshold={TICKET_LIST_POP_IN_THRESHOLD} columns={ticketColumns} data={data.items} total={data.total} page={data.page} pageSize={data.take}
                                 onPageChange={table.setPage} onPageSizeChange={table.setPageSize} pageLength={PAGE_LENGTH}
                                 getRowId={(row) => String(row.number)} renderToolbar={() => null} virtualize={false} />
                         </div>

@@ -73,7 +73,7 @@ both resolve to Poppins (DS-T01, gated). `font-mono` means tabular Poppins, not 
 | Form label | `text-xs font-semibold text-muted-foreground`, sentence case, no uppercase (DS-T04) |
 | KPI label | `text-[10px] font-black uppercase tracking-widest` |
 | Status pill | `text-[9px] font-black uppercase tracking-widest` |
-| Table header | `text-[9px] uppercase` |
+| Table header | `text-xs font-bold uppercase tracking-wider` (set by `DataTable`) |
 | Code / number | `font-mono tabular-nums` |
 
 Shape and density (DS-S01, DS-E01):
