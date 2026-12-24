@@ -84,6 +84,14 @@ describe("CategoryPage list", () => {
         expect(screen.queryByRole("button", { name: /Atur pin Urutan/i })).toBeNull();
     });
 
+    test("shows Urutan in the pop-in line at a 668 px container (AC4, D4)", () => {
+        stubTableContainerWidth(668);
+        const { container } = renderPage();
+
+        expect(screen.queryByRole("columnheader", { name: /Urutan/i })).toBeNull();
+        expect(container.querySelector("tr[data-pop-in-row] dl > div")?.textContent).toBe("Urutan: 1");
+    });
+
     test("lets long category names wrap", () => {
         renderPage();
         expect(screen.getByRole("cell", { name: "Jaringan" }).classList.contains("whitespace-normal")).toBe(true);

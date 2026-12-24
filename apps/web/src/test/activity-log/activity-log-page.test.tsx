@@ -93,6 +93,14 @@ describe("ActivityLogPage responsive columns", () => {
         expect([...table.querySelectorAll("dl dt")].map((label) => label.textContent)).toEqual(["Aktivitas", "Email"]);
     });
 
+    test("shows Aktivitas and Email in the pop-in line at a 668 px container (AC3, D4)", () => {
+        const table = renderAtWidth(668);
+
+        expect([...table.querySelectorAll("thead th")].map((cell) => cell.textContent)).toEqual(["Waktu", "Deskripsi"]);
+        expect([...table.querySelectorAll("tr[data-pop-in-row] dl dt")].map((label) => label.textContent))
+            .toEqual(["Aktivitas", "Email"]);
+    });
+
     test("aligns Waktu to the right with tabular figures", () => {
         const table = renderAtWidth(600);
         expect(table.querySelector('th[data-column-id="created_at"] .justify-end')).toBeTruthy();
