@@ -178,3 +178,16 @@ The list has one filter with a value always set, so the "search finds nothing" a
 - The date pickers send a date-only string `YYYY-MM-DD`. The web never builds a `Date` at midnight in the browser zone for this value (weak point 2, AB6). The weekday label comes from the date string.
 - `DatePickerForm` (`apps/web/src/components/ui/form/date-picker.tsx`) already stores the value as a `yyyy-MM-dd` string. Reuse it.
 - The proposal of the S5 dialogs needs no web change.
+
+## Fiori DataTable (2026-12-24)
+
+Status: planned ([`docs/plans/2026-12-24-fiori-data-table.md`](../../plans/2026-12-24-fiori-data-table.md)). Rules and examples: that plan → `## Discovery` (BR1, BR3, BR4, AC5, AC6, AC8, AC9, AC11). This section changes the table of the holiday list only. Data, endpoints, permissions, list mode, and order do not change.
+
+The table has no low-priority column, so it has no pop-in. From 768 px it fits its container because the text wraps: "Tanggal", "Nama", and the two row buttons may take a second line. Below 768 px the table stays (DS-L08 Known Deviation).
+
+| Element (changed) | Data shown or sent (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Table headers | "Tanggal", "Nama", "Aksi" in 12 px bold uppercase; no 9 px header text | – | IT Admin | AC8, AC9 |
+| Row: Tanggal (identifier) | `date` as today; stays left aligned and bold: the identifier date is the exception of DS-G03 (DS-G02 wins). Wraps when narrow | – | IT Admin | AC5, AC11 |
+| Row: Nama | `name`; wraps when narrow | – | IT Admin | AC5, AC6 |
+| Row buttons "Ubah Nama", "Hapus" | as today; the pair may wrap to two lines when narrow | as today | IT Admin | AC5 |

@@ -140,6 +140,7 @@ Practice:
 | BR6 | The column pin control shows its name in a `Tooltip` on hover and on keyboard focus; it has no `title` attribute | DS-B05, DS-A03, DS-N02 | `column-pin-control.tsx` | planned |
 | BR7 | "Kolom" shows a column as visible while it sits in the pop-in line. Unchecking it removes the column from the pop-in line; checking it again brings it back | CODE r1 F3 of #221 | `column-settings.tsx`, `data.tsx` | planned |
 | BR8 | Data, endpoints, permissions, order, URL state, and the list loading mode of every screen do not change | AGENTS.md → Open decisions; user brief | every caller | planned |
+| BR9 | A pop-in column has no pin control, and a saved pin on it is ignored. The other columns keep their pin control | user design answer D1 (2026-12-24) | `components/ui/table/` | planned |
 
 ### Acceptance criteria
 
@@ -157,9 +158,10 @@ Practice:
 | AC10 | BR4 | Given Tiket Saya, Antrean Saya, and Log Aktivitas, when the table shows, then "Target", "Diperbarui", and "Waktu" align right with `tabular-nums`, header included; a date in the pop-in line keeps `tabular-nums` | `/ticket`, `/ticket/worklist`, `/activity-log` | UI test + visual |
 | AC11 | BR4 | Negative: given Hari Libur, when the table shows, then "Tanggal" stays left and bold as the identifier | `/holiday` | UI test |
 | AC12 | BR5 | Given Kategori at 1280 px, when the table shows, then the "Urutan" header and its cells align right | `/category` | UI test |
-| AC13 | BR6 | Given a table with pin controls (Log Aktivitas), when the pin button of "Email" gets hover or keyboard focus, then a `Tooltip` with "Atur pin Email" shows, and the button has no `title` attribute | `/activity-log` | UI test |
+| AC13 | BR6 | Given a table with pin controls (Log Aktivitas), when the pin button of "Waktu" gets hover or keyboard focus, then a `Tooltip` with "Atur pin Waktu" shows, and the button has no `title` attribute | `/activity-log` | UI test |
 | AC14 | BR7 | Given Log Aktivitas at 1024 px with "Email" in the pop-in line, when the user opens "Kolom", then "Email" is checked; when the user unchecks it, then the pop-in line no longer shows "Email"; when checked again, it returns | `/activity-log` | UI test |
 | AC15 | BR8 | Given page 2 of Tiket Saya, when the width changes from 1440 to 1024 px, then the URL keeps `page` and `take` and the same rows show | `/ticket` | QA black box |
+| AC16 | BR9 | Given Log Aktivitas with a saved pin on "Email" (local storage from before), when the table shows at 1440 px, then "Email" has no pin control and is not pinned; "Waktu" keeps its pin control. Negative: at 1024 px "Email" sits in the pop-in line, not in a pinned header cell | `/activity-log` | UI test |
 
 ### Abuse cases
 
@@ -173,7 +175,7 @@ Permission gating (`requirePermission`, `<Can>`, `allowed_actions`) stays as it 
 | C1 | Problem and outcome | Clear | user brief; baseline measure; audit C-16, C-17, D-14 |
 | C2 | Actors, permissions, scope | Clear | seven screens and their roles; no permission change |
 | C3 | Scope and non-goals | Clear | user answers Q1, Q4, Q5, Q7 |
-| C4 | Rules and examples | Clear | BR1–BR8, AC1–AC15 |
+| C4 | Rules and examples | Clear | BR1–BR9, AC1–AC16 |
 | C5 | Data, lifecycle, delete | N/A | no data change |
 | C6 | States and transitions | N/A | no status change |
 | C7 | UX flow and list mode | Clear | flows unchanged; list modes unchanged (BR8); `ui.md` deltas in `feature-design` |
@@ -202,6 +204,7 @@ Permission gating (`requirePermission`, `<Can>`, `allowed_actions`) stays as it 
 - Q10 (Antrean Saya) → Pop-in: Pemohon, Prioritas, Diperbarui. Header: Tiket, Status, Target, Aksi.
 - Q11 (Log Aktivitas) → Pop-in: Email and Aktivitas. Header: Waktu, Deskripsi.
 - Q12 (small tables) → Kategori: "Urutan" pops in. Hari Libur and Departemen: text wraps, no pop-in.
+- Design D1 (pin vs pop-in) → A pop-in column has no pin control; core columns keep it; a saved pin on a pop-in column is ignored. Adds BR9 and AC16; AC13 now uses "Waktu".
 - ASSUMPTION A1 → BR3 covers every text in `components/ui/table/`, also the pagination label,
   the column settings heading, the sortable header, and the selection toolbar. They are table
   text, not badges.
@@ -212,4 +215,102 @@ Permission gating (`requirePermission`, `<Can>`, `allowed_actions`) stays as it 
 
 ### Ready
 
-Ready: 2026-12-24, Mikael Aditya N (SA). Next: SA (`ui.md` requirements in `feature-design`).
+Ready: 2026-12-24, Mikael Aditya N (SA). BR9 and AC16 added from design answer D1 (user, 2026-12-24). Next: SA (`ui.md` requirements in `feature-design`).
+
+## Design
+
+Platform change: this section designs the shared `DataTable` and Log Aktivitas (no module docs
+exist for it; audit D-20 stays open). The screen deltas of the other modules are in their `ui.md` →
+"Fiori DataTable (2026-12-24)": [category](../modules/category/ui.md),
+[holiday](../modules/holiday/ui.md), [department](../modules/department/ui.md),
+[ticket](../modules/ticket/ui.md) (Tiket Saya), [ticket/work](../modules/ticket/work/ui.md)
+(Antrean Saya). Penugasan Tiket keeps its design ([ticket/assignment ui.md](../modules/ticket/assignment/ui.md)
+→ "Fiori benchmark (2026-12-24)"); only its date columns move to the shared option.
+
+### Approach
+
+One approach: extend the shared primitive and let each caller declare its columns. The pop-in
+of #221 (`meta.popIn`, `popInThreshold`) already exists. This branch adds the 12 px text, one date
+option, the pin `Tooltip`, the pin rule for pop-in columns, and the settings fix. Then each
+caller marks its pop-in columns and passes its measured threshold. No new component, no new
+prop on `DataTable`.
+
+### DataTable primitive (`apps/web/src/components/ui/table/`)
+
+| ID | Part | Design |
+|---|---|---|
+| G1 | Text (BR3) | Header cell `text-xs font-bold uppercase tracking-wider` (today `text-[10px] font-black`). Body cell, pop-in line, and full-width row `text-xs` (today `text-[11px]`). Scroll hint, selection toolbar ("Terpilih" and its count), column settings heading, pagination label, and `SortableHeader` `text-xs`. A cell that sets its own size (`text-sm` identifier) keeps it |
+| G2 | Date option (BR4) | `ColumnMeta.date?: true`. The header content and the cell align right (as `align: "end"`), and the cell gets `tabular-nums`. In the pop-in line the value keeps `tabular-nums`. The identifier date of Hari Libur does not set it |
+| G3 | Pin `Tooltip` (BR6) | `Tooltip` > `TooltipTrigger asChild` > `PopoverTrigger asChild` > `Button`, with `useTooltipFocusReturn` as the queue row menu does (`queue-rows.tsx:52-60`). Tooltip text: "Atur pin <label>"; for a pinned column "Atur pin <label> (pin kiri)" or "(pin kanan)", the state the `title` showed. The `aria-label` stays "Atur pin <label>". No `title` attribute |
+| G4 | Pop-in columns and pins (BR9) | A column with `meta.popIn` is not pinnable: the grid renders no `ColumnPinControl` for it, and the pinning normalizer drops its id from the table state. A saved pin on it stays in storage but has no effect |
+| G5 | "Kolom" during pop-in (BR7) | `ColumnSettings` reads the checked state from the user visibility (`columnVisibility`), not from the grid visibility that hides pop-in columns. A toggle writes the user visibility, as today; a hidden pop-in column leaves the pop-in line |
+| G6 | Pop-in values | The pop-in line shows a column only when its value is not empty (`data-table-grid.tsx:84-90`). A pop-in column therefore needs an accessor that returns the shown text, for example the priority label with "Belum ditetapkan" |
+| G7 | Thresholds (BR1) | Each caller passes `popInThreshold` per table and view. The value is at least the full-mode width of the table (every column in the header) with the long-text rows of AC6 and 12 px text, measured with CDP at the execution checkpoint. The plan ledger records each measure, as `queue-rows.tsx:27-29` does |
+
+### Per screen
+
+| Screen | Header columns | Pop-in columns | Date columns (G2) | Wrap and other |
+|---|---|---|---|---|
+| Tiket Saya `/ticket` | Tiket, Status, Target | Jenis, Prioritas, Diperbarui | Target, Diperbarui | accessors for Jenis and Prioritas labels (G6) |
+| Antrean Saya `/ticket/worklist` | Tiket, Status, Target, Aksi | Pemohon, Prioritas, Diperbarui (not on "Aktif") | Target, Diperbarui | Pemohon shows the department in brackets inside the pop-in line, like the queue (`queue-rows.tsx:91-96`) |
+| Log Aktivitas `/activity-log` | Waktu, Deskripsi | Aktivitas, Email | Waktu | headers in title case with `meta.label` ("Waktu", "Aktivitas", "Email", "Deskripsi"); the header CSS keeps uppercase (A3) |
+| Kategori `/category` | Kategori, Status, Aksi | Urutan | – | "Urutan" uses `align: "end"` on the column (header right, BR5); the 9 px header spans go |
+| Hari Libur `/holiday` | Tanggal, Nama, Aksi | – | – (identifier) | "Tanggal" and "Nama" wrap; the row buttons wrap; the 9 px header spans go |
+| Departemen `/department` | Departemen, Status, Aksi | – | – | text only |
+| Penugasan Tiket `/ticket/assignment` | unchanged | unchanged | Dibuat, Target, Diperbarui | the local `dateColumnMeta` becomes `date: true`; no visual change |
+
+```wireframe
+Log Aktivitas @primary | Bersihkan @muted
+Cari deskripsi | Email | Aktivitas | Rentang tanggal
+Kolom @muted
+Waktu | Deskripsi
+24 Des 2026, 10.00 WIB | Mengubah kategori Jaringan
+Aktivitas: UPDATE · Email: dewi@uiaudit.local @muted
+< 1 2 3 > @muted
+```
+
+### Docs and rules
+
+- `docs/DESIGN.md` Typography: "Header tabel" `text-xs font-bold uppercase`; "Metadata tabel"
+  `text-xs text-muted-foreground`; a new row "Sel tabel" `text-xs`. Front matter token
+  `table-header` 12 px, weight 700. The "Data table" paragraph gets the same header class.
+- `docs/DESIGN.md` DS-G03 and `docs/design.rules.json` DS-G03: dates and times align right with
+  tabular figures in every table, through `meta.date`; a date that is the row identifier stays left
+  (DS-G02). The "table that a change touches" clause goes.
+- `docs/DESIGN.md` Known Deviations: remove the DS-G03 row and the DS-N02/DS-B05 pin `title` row.
+  The DS-L08 row keeps phone cards and the other gaps, and says that tables pop in from 768 px.
+- `docs/DESIGN.md` Fiori Visual Alignment → Minimum text size, column "Today": table text is 12 px;
+  badges, pills, and other text below 12 px remain.
+- Skill lines that this branch makes wrong (user answer Q5): `frontend-ui/SKILL.md:115`,
+  `frontend-ui/references/data-table.md:140,146,156-157`, `frontend-ui/references/design-tokens.md:76`,
+  `frontend-design/references/visual-alignment.md:121`, and the DS-G03 line
+  `frontend-design/SKILL.md:91`. The pop-in, `Sheet`, and L238–L240 skill sync stays N9.
+
+### Density before and after
+
+Before (measured 2026-12-24, sidebar open, scratch data) and the 12 px estimate (CSS injected in the
+browser, same data, no pop-in yet). QA replaces the estimate with the measure of the built branch.
+
+| Table | Row height before | Row height, 12 px estimate | min-content before → estimate |
+|---|---|---|---|
+| Kategori | 53 | 53 | 619 → 632 |
+| Hari Libur | 53 | 53 | 681 → 681 |
+| Departemen | 57 (64 at 768 px estimate) | 58 at 1280 px | 431 → 446 |
+| Log Aktivitas | 46 | 49 | 642 → 654 |
+| Tiket Saya | 99 at 1280 px | 105 at 1280 px | 842 → 871 |
+| Antrean Saya "Aktif" | 90 at 1280 px | 90 at 1280 px | 675 → 708 |
+| Antrean Saya "Perlu Ditutup" | – | 105 at 1280 px | – → 824 |
+
+The header row stays 45 px. The pop-in adds a line under each row while the container is narrow.
+
+### SOP decisions
+
+| Decision | Rule |
+|---|---|
+| Table text 12 px, header bold uppercase | BR3; DESIGN Typography; `visual-alignment.md` Minimum text size |
+| One date option in `ColumnMeta` | DS-G03, BR4; reuse before write (AGENTS.md guideline 3) |
+| Pin `Tooltip`, no `title` | DS-B05, DS-A03, DS-N02; L010 |
+| Pop-in columns not pinnable | BR9 (D1) |
+| Pop-in `dl` holds only `dt` and `dd` | L239; WCAG 1.3.1 |
+| Pop-in from 768 px on screens that show a table there; phone cards stay a deviation | DS-L08; Q4 |
+| List loading modes unchanged | AGENTS.md → Open decisions; BR8 |

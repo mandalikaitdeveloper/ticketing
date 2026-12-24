@@ -157,3 +157,26 @@ Success toasts: "Kategori <name> ditambahkan", "Perubahan disimpan", "Kategori <
 
 - The S2 options read and the form screens need no change. A web test can check that a deactivated category leaves the create form options (AC11) through the S2 query.
 - The tabs split the one bounded read on the client. The web keeps no rule beyond that split: the server decides the order (BR4) and the last active check (BR6).
+
+## Fiori DataTable (2026-12-24)
+
+Status: planned ([`docs/plans/2026-12-24-fiori-data-table.md`](../../plans/2026-12-24-fiori-data-table.md)). Rules and examples: that plan → `## Discovery` (BR1–BR9, AC4, AC6, AC8, AC9, AC12). This section changes the table of the category list only. Data, endpoints, permissions, list mode (one unpaged read), order, and tabs do not change.
+
+| Width | Table |
+|---|---|
+| Container at least the full width of the table | Every column in the header |
+| Narrower container, from 768 px | "Urutan" leaves the header and shows in the pop-in line under each row: "Urutan: 3". No sideways scroll |
+| Below 768 px | Unchanged: the table stays (DS-L08 Known Deviation; object-cell cards are a later branch) |
+
+```wireframe
+Kategori (n) | Muat ulang @muted
+Kategori | Status | Aksi
+Jaringan | Aktif | Ubah | Nonaktifkan
+Urutan: 3 @muted
+```
+
+| Element (changed) | Data shown or sent (names) | Action → endpoint | Permission | AC |
+|---|---|---|---|---|
+| Table headers | "Kategori", "Urutan", "Status", "Aksi" in 12 px bold uppercase; no 9 px header text | – | IT Admin | AC8, AC9 |
+| Row: Urutan | `sort_order`, right aligned with `tabular-nums`, header right aligned too (DS-G03). A pop-in column: it has no pin control | – | IT Admin | AC4, AC12 |
+| Pop-in line (narrow container) | "Urutan: <sort_order>" | – | IT Admin | AC4 |
