@@ -36,7 +36,7 @@ export function ColumnSettings<TData extends RowData>({ table, columnOrder, enab
                 align="end"
                 className="w-64 p-2 z-50 rounded shadow-md border bg-card"
             >
-                <div className="px-3 py-2 text-[10px] font-bold text-muted-foreground uppercase tracking-widest border-b mb-1">
+                <div className="px-3 py-2 text-xs font-bold text-muted-foreground uppercase tracking-widest border-b mb-1">
                     Urutan & Visibilitas
                 </div>
                 <Reorder.Group

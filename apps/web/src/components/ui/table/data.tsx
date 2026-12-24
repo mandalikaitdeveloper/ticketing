@@ -376,7 +376,7 @@ function DataTableView<TData extends RowData>({
             <div className="flex items-center justify-center bg-primary/10 text-primary rounded p-1 animate-pulse">
                 <SwipeIcon size={12} />
             </div>
-            <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                 Geser horizontal
             </span>
         </div>
@@ -403,10 +403,10 @@ function DataTableView<TData extends RowData>({
                     <div className="absolute left-14 top-16 z-50 animate-in fade-in slide-in-from-left-4 duration-300 pointer-events-none">
                         <div className="flex items-center gap-2 bg-card/95 backdrop-blur-sm border shadow-2xl rounded-2xl p-2 px-4 pointer-events-auto ring-1 ring-foreground/5">
                             <div className="flex items-center gap-3 pr-3 border-r">
-                                <div className="size-6 bg-primary/10 text-primary rounded-lg flex items-center justify-center font-black text-[10px]">
+                                <div className="size-6 bg-primary/10 text-primary rounded-lg flex items-center justify-center font-black text-xs">
                                     {effectiveSelectedCount}
                                 </div>
-                                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest whitespace-nowrap">
+                                <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest whitespace-nowrap">
                                     Terpilih
                                 </span>
                             </div>

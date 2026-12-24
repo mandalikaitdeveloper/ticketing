@@ -213,6 +213,18 @@ describe("DataTable grid borders", () => {
     });
 });
 
+test("uses 12 px text for headers, data cells, and pop-in cells", () => {
+    const responsiveColumns: DataTableColumnDef<Row>[] = [columns[0]!, { ...columns[1]!, meta: { popIn: true } }];
+    render(<DataTable columns={responsiveColumns} data={[{ code: "FG001", name: "Parfum A" }]}
+        page={1} pageSize={25} total={1} onPageChange={vi.fn()} onPageSizeChange={vi.fn()}
+        persistState={false} popInThreshold={800} />);
+    const header = screen.getByRole("columnheader");
+    expect([...header.classList]).toEqual(expect.arrayContaining(["text-xs", "font-bold", "uppercase", "tracking-wider"]));
+    expect(header.classList.contains("text-[10px]")).toBe(false);
+    expect(screen.getByRole("cell", { name: "FG001" }).classList.contains("text-xs")).toBe(true);
+    expect(screen.getByText("Parfum A").closest("td")?.classList.contains("text-xs")).toBe(true);
+});
+
 describe("DataTable flexible pins", () => {
     beforeEach(() => window.localStorage.clear());
     test("shows pin controls by default and can hide them while keeping the end pin", () => {

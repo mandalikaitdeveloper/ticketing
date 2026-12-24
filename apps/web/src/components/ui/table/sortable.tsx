@@ -22,7 +22,7 @@ export function SortableHeader({
         <Button
             type="button"
             onClick={() => onSort(sortKey)}
-            className="flex items-center gap-1 font-bold uppercase tracking-wider hover:text-primary text-[10px] cursor-pointer hover:border-primary"
+            className="flex items-center gap-1 font-bold uppercase tracking-wider hover:text-primary text-xs cursor-pointer hover:border-primary"
             variant="ghost"
             size="xs"
         >
