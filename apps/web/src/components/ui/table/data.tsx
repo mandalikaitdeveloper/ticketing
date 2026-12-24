@@ -370,7 +370,7 @@ function DataTableView<TData extends RowData>({
     }, [columns, enableMultiSelect, enableReorder, savedOrder]);
 
     const columnSettings = (
-        <ColumnSettings table={table} columnOrder={columnOrder} enableReorder={enableReorder}
+        <ColumnSettings table={table} columnOrder={columnOrder} columnVisibility={columnVisibility} enableReorder={enableReorder}
             compactTrigger={Boolean(renderToolbar)}
             onOrderChange={updateColumnOrder} onResetPinning={resetPinning} />
     );

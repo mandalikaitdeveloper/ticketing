@@ -1,4 +1,4 @@
-import type { ColumnOrderState, RowData, Table, Updater } from "@tanstack/react-table";
+import type { ColumnOrderState, ColumnVisibilityState, RowData, Table, Updater } from "@tanstack/react-table";
 import { GripVertical, Settings2, ChevronDown } from "lucide-react";
 import { Reorder } from "framer-motion";
 import { Button } from "@/components/ui/button";
@@ -7,9 +7,10 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { cn } from "@/lib/utils";
 import type { DataTableFeatures } from "./table-features";
 
-export function ColumnSettings<TData extends RowData>({ table, columnOrder, enableReorder, compactTrigger = false, onOrderChange, onResetPinning }: {
+export function ColumnSettings<TData extends RowData>({ table, columnOrder, columnVisibility, enableReorder, compactTrigger = false, onOrderChange, onResetPinning }: {
     table: Table<DataTableFeatures, TData>;
     columnOrder: ColumnOrderState;
+    columnVisibility: ColumnVisibilityState;
     enableReorder: boolean;
     compactTrigger?: boolean;
     onOrderChange: (updater: Updater<ColumnOrderState>) => void;
@@ -86,7 +87,7 @@ export function ColumnSettings<TData extends RowData>({ table, columnOrder, enab
                                 <div className="flex items-center gap-2 flex-1">
                                     <Checkbox
                                         id={`col-vis-${columnId}`}
-                                        checked={column.getIsVisible()}
+                                        checked={columnVisibility[columnId] !== false}
                                         onCheckedChange={(val) =>
                                             column.toggleVisibility(!!val)
                                         }
