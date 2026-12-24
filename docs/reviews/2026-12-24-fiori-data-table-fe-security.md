@@ -1,10 +1,10 @@
 # Frontend security evidence — Fiori DataTable
 
 Skill: frontend-security-review
-Scope: `git diff 66d1af0d..211f534a -- apps/web` and the connected routes, hooks, services, and authorization boundaries.
+Scope: `git diff 66d1af0d..b2b0d956 -- apps/web` and the connected routes, hooks, services, and authorization boundaries.
 Findings: FE-01 (medium, FS11) and FE-02 (low, FF08) in the existing Activity Log flow.
 Remediation: No change in this branch: FE-01 and FE-02 are pre-existing and deferred to follow-ups (dispositions below). The diff itself has no finding.
-Re-review: The reviewed source commit passed both affected UI suites (484 and 55 tests) and typecheck. `bun scripts/check-parity.ts --strict` exited 0 (0 errors, 0 warnings). Both findings were present at the fork. Dispositions by the orchestrator (claude:opus-5-5) 2026-12-25. Orchestrator O7 baseline on feature/fiori-data-table b29a44fa (merged 211f534a): `bun run check:security` → `security-quality: PASS (52 changed files, 1 security scope(s))`; check 0 error 0 warn; test:logic 857; test:ui 818; check-parity --strict 0.
+Re-review: The reviewed source commit passed both affected UI suites (484 and 55 tests) and typecheck. `bun scripts/check-parity.ts --strict` exited 0 (0 errors, 0 warnings). Both findings were present at the fork. Dispositions by the orchestrator (claude:opus-5-5) 2026-12-25. Orchestrator verify on feature/fiori-data-table 94f2e51f (merged b2b0d956): `bun run check:security` → `security-quality: PASS (53 changed files, 1 security scope(s))`; check 0 error 0 warn; test:ui 820; test:logic 857 (no logic file changed since); check-parity --strict 0.
 Status: PASS
 
 ## Frontend security review
@@ -33,6 +33,11 @@ The frontend-security-review checklist found no security issues in `git diff 0b2
 - `column-pin-control.tsx` uses a component ref to control tooltip focus return after outside dismissal. It handles local DOM events only.
 - `category/components/index.tsx` updates a measurement comment only.
 - `data-table-grid.test.tsx` adds pin and tooltip focus coverage with fixture data and simulated DOM events.
+
+### Re-review of QA D4 fix (430cf753..b2b0d956)
+
+The production diff changes only the pop-in threshold constants and their comments. Two UI tests cover the pop-in layout at 668 px.
+The fix changes no requests, storage, redirects, or rendering logic. The re-review found no security issue.
 
 ### Findings
 
