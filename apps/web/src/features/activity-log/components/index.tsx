@@ -14,6 +14,8 @@ import { CleanActivityLogDialog } from "./clean-dialog";
 
 export { buildActivityLogQueryParams } from "../activity-log.utils";
 
+const ACTIVITY_LOG_POP_IN_THRESHOLD = 654;
+
 export function ActivityLogPage() {
     usePageTitle("Log Aktivitas");
 
@@ -70,6 +72,7 @@ export function ActivityLogPage() {
                         <Skeleton className="h-64 w-full rounded-md" />
                     ) : (
                         <DataTable
+                            popInThreshold={ACTIVITY_LOG_POP_IN_THRESHOLD}
                             tableId="activity-log-list"
                             columns={columns}
                             data={items}
