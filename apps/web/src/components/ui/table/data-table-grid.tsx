@@ -137,13 +137,14 @@ function ColumnHeader({ pinned, value, drag, children, ...props }: {
     return pinned ? <th {...props}>{children}</th> : <Reorder.Item as="th" value={value} drag={drag} {...props}>{children}</Reorder.Item>;
 }
 
-export function DataTableGrid<TData extends RowData>({ table, columnOrder, enableReorder, setColumnOrder, renderSubComponent, showFooter = false, stickyFirstColumn = false, virtualRows, renderFullWidthRow }: {
+export function DataTableGrid<TData extends RowData>({ table, columnOrder, enableReorder, setColumnOrder, renderSubComponent, showFooter = false, stickyFirstColumn = false, virtualRows, renderFullWidthRow, showPinControls = true }: {
     table: Table<DataTableFeatures, TData>;
     columnOrder: ColumnOrderState;
     enableReorder: boolean;
     setColumnOrder: (updater: Updater<ColumnOrderState>) => void;
     renderSubComponent?: (row: TData) => ReactNode;
     showFooter?: boolean;
+    showPinControls?: boolean;
     stickyFirstColumn?: boolean;
     virtualRows?: VirtualRows;
     /** Optional full-width rows. Pass a stable function: the rows are memoized on it. */
@@ -229,6 +230,7 @@ export function DataTableGrid<TData extends RowData>({ table, columnOrder, enabl
                                 data-column-id={header.column.id}
                                 data-pin-side={pin.side || undefined}
                                 data-pin-anchor={pin.anchor}
+                                data-sticky-first-column={stickyFirstColumn && header.column.id === firstLeafId && !pin.side ? "" : undefined}
                                 colSpan={header.colSpan}
                                 rowSpan={rowSpan}
                                 className={cn(
@@ -271,7 +273,7 @@ export function DataTableGrid<TData extends RowData>({ table, columnOrder, enabl
                                             }[header.column.getIsSorted() as string] ??
                                                 null}
                                         </div>
-                                        {header.column.id !== "select" && header.column.columns.length === 0 && header.column.getCanPin() && <ColumnPinControl column={header.column} />}
+                                        {showPinControls && header.column.id !== "select" && header.column.columns.length === 0 && header.column.getCanPin() && <ColumnPinControl column={header.column} />}
                                     </div>
                                 )}
                             </ColumnHeader>

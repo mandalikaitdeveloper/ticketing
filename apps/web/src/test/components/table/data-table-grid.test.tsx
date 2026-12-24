@@ -215,6 +215,27 @@ describe("DataTable grid borders", () => {
 
 describe("DataTable flexible pins", () => {
     beforeEach(() => window.localStorage.clear());
+    test("shows pin controls by default and can hide them while keeping the end pin", () => {
+        const props = {
+            columns,
+            data: [{ code: "FG001", name: "Parfum A" }],
+            page: 1,
+            pageSize: 25,
+            total: 1,
+            onPageChange: () => {},
+            onPageSizeChange: () => {},
+            persistState: false,
+            defaultPinning: { start: [], end: ["name"] },
+        };
+        const { rerender } = render(<DataTable {...props} />);
+        expect(screen.getAllByRole("button", { name: /^Atur pin / })).toHaveLength(2);
+
+        rerender(<DataTable {...props} showPinControls={false} />);
+        expect(screen.queryAllByRole("button", { name: /^Atur pin / })).toHaveLength(0);
+        expect(screen.getByRole("columnheader", { name: "Nama" }).dataset.pinSide).toBe("end");
+        expect(screen.getByRole("cell", { name: "Parfum A" }).dataset.pinSide).toBe("end");
+    });
+
     function renderTable(tableId = "pin-grid", enableMultiSelect = false) {
         return render(<DataTable tableId={tableId} columns={columns} data={[{ code: "FG001", name: "Parfum A" }]}
             page={1} pageSize={25} total={1} onPageChange={() => {}} onPageSizeChange={() => {}}

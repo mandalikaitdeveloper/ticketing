@@ -33,7 +33,7 @@ export function ColumnPinControl<TData extends RowData>({ column }: { column: Co
                         gridRef.current = event.currentTarget.closest("table");
                         event.stopPropagation();
                     }}>
-                    <Pin className={cn("size-3", pinned === "end" && "-rotate-90")} />
+                    <Pin aria-hidden="true" className={cn("size-3", pinned === "end" && "-rotate-90")} />
                 </Button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-40 p-1" aria-label={`Pin kolom ${label}`}
@@ -50,9 +50,9 @@ export function ColumnPinControl<TData extends RowData>({ column }: { column: Co
                         aria-label={`${action} ${label}`} aria-pressed={pinned === side}
                         className="h-8 w-full justify-start gap-2 px-2 text-xs font-medium"
                         onClick={() => { column.pin(side); setOpen(false); }}>
-                        <Icon className="size-3.5" />
+                        <Icon aria-hidden="true" className="size-3.5" />
                         {action}
-                        {pinned === side && <Check className="ml-auto size-3 text-primary" />}
+                        {pinned === side && <Check aria-hidden="true" className="ml-auto size-3 text-primary" />}
                     </Button>
                 ))}
             </PopoverContent>

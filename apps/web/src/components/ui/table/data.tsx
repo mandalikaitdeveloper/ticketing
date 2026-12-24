@@ -53,6 +53,8 @@ interface DataTableProps<TData extends RowData> {
     persistState?: boolean;
     /** Pins of a browser without saved pins, and of "Reset ke Default". Pass a module constant. */
     defaultPinning?: PinPreference;
+    /** Show the column pin controls in the headers. Defaults to true. */
+    showPinControls?: boolean;
     selectedCount?: number;
     renderSelectedActions?: (selectedRows: TData[]) => React.ReactNode;
     /** When provided, table enables row expansion. Function returns React node to render
@@ -116,6 +118,7 @@ function DataTableView<TData extends RowData>({
     enableReorder = true,
     persistState = true,
     defaultPinning,
+    showPinControls = true,
     renderSelectedActions,
     selectedCount,
     renderSubComponent,
@@ -315,7 +318,7 @@ function DataTableView<TData extends RowData>({
     } : undefined;
     // Pin offsets are written per cell, so newly rendered virtual rows need a re-measure.
     const virtualRange = isVirtual ? `${virtualItems[0]?.index ?? 0}-${virtualItems.at(-1)?.index ?? 0}` : "";
-    const layoutRevision = JSON.stringify([columnOrder, columnVisibility, page, virtualRange]);
+    const layoutRevision = JSON.stringify([columnOrder, columnVisibility, page, virtualRange, stickyFirstColumn]);
     const visibleColumnIds = table.getHeaderGroups().at(-1)?.headers.map((header) => header.column.id) ?? [];
     const visibleColumnSignature = visibleColumnIds.join("|");
     useEffect(() => {
@@ -399,7 +402,7 @@ function DataTableView<TData extends RowData>({
                     <DataTableGrid table={table} columnOrder={columnOrder} enableReorder={enableReorder}
                         setColumnOrder={updateColumnOrder} renderSubComponent={renderSubComponent}
                         showFooter={showFooter} stickyFirstColumn={stickyFirstColumn} virtualRows={virtualRows}
-                        renderFullWidthRow={renderFullWidthRow} />
+                        renderFullWidthRow={renderFullWidthRow} showPinControls={showPinControls} />
                 </div>
             </div>
 
