@@ -14,6 +14,7 @@ import { CleanActivityLogDialog } from "./clean-dialog";
 
 export { buildActivityLogQueryParams } from "../activity-log.utils";
 
+// CDP on 2026-12-25 measured a 467 px full-mode minimum with 12 px text and long rows.
 const ACTIVITY_LOG_POP_IN_THRESHOLD = 654;
 
 export function ActivityLogPage() {

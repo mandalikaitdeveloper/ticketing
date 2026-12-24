@@ -185,6 +185,17 @@ describe("CategoryPage limit", () => {
 });
 
 describe("CategoryPage row actions", () => {
+    test("keeps the row action buttons on one line", () => {
+        stubTableContainerWidth(1200);
+        renderPage();
+        const edit = screen.getByRole("button", { name: "Ubah Jaringan" });
+        const deactivate = screen.getByRole("button", { name: "Nonaktifkan Jaringan" });
+        const actions = edit.parentElement;
+        expect(actions).toBe(deactivate.parentElement);
+        expect(actions?.classList.contains("flex-wrap")).toBe(false);
+        expect(actions?.classList.contains("whitespace-nowrap")).toBe(true);
+    });
+
     test("AC15: Aktifkan shows on an inactive row and activates it", async () => {
         mocks.activate.mockResolvedValue({});
         renderPage();

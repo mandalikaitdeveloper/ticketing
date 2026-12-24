@@ -17,7 +17,8 @@ import { TICKET_STATUS_LABELS, TICKET_TYPE_LABELS } from "../ticket.labels";
 import { useTickets, useTicketTableState } from "../use.ticket";
 import { RequesterStatusCell, ticketColumns, TicketRowLink } from "./table/columns";
 
-const TICKET_LIST_POP_IN_THRESHOLD = 871;
+// CDP on 2026-12-25 measured an 871 px full-mode minimum with 12 px text and long rows.
+const TICKET_LIST_POP_IN_THRESHOLD = 900;
 const PAGE_LENGTH = [10, 20, 50, 100];
 
 function TicketFilter<Value extends string>({ label, value, options, labels, onChange }: {

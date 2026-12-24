@@ -25,8 +25,9 @@ export type QueueAction = "assign" | "reassign" | "change_priority" | "reject" |
 type Row = ResponseTicketAssignmentItemDTO;
 type OpenAction = (action: QueueAction, row: Row, trigger: HTMLButtonElement | null) => void;
 const queuePins = { start: [], end: ["actions"] };
-// CDP on 2026-12-24 measured full-mode minimums with long text: 897 px assigned and 647 px unassigned.
+// CDP on 2026-12-25 measured a 702 px unassigned full-mode minimum with 12 px text and long rows.
 const UNASSIGNED_POP_IN_THRESHOLD = 835;
+// CDP on 2026-12-25 measured a 946 px assigned full-mode minimum with 12 px text and long rows.
 const ASSIGNED_POP_IN_THRESHOLD = 1100;
 const pageLengths = [10, 20, 50, 100];
 

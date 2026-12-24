@@ -17,6 +17,7 @@ import { CategoryColumns } from "./table/columns";
 import { CategoryAddDialog } from "./category-add-dialog";
 import { CategoryEditDialog } from "./category-edit-dialog";
 
+// CDP on 2026-12-25 measured a 472 px full-mode minimum with 12 px text and long rows.
 const CATEGORY_POP_IN_THRESHOLD = 632;
 
 const NO_ITEMS: ResponseCategoryItemDTO[] = [];

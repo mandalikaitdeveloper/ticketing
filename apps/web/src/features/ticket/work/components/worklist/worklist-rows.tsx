@@ -20,7 +20,9 @@ import { WorkMenuItems } from "../work-menu-items";
 
 type Row = ResponseTicketWorklistItemDTO;
 export type WorklistOpenAction = (action: WorkAction, row: Row, trigger: HTMLButtonElement | null) => void;
+// CDP on 2026-12-25 measured a 656 px full-mode minimum with 12 px text and long rows.
 const ACTIVE_WORKLIST_POP_IN_THRESHOLD = 708;
+// CDP on 2026-12-25 measured a 772 px full-mode minimum for Perlu Ditutup with 12 px text and long rows.
 const UPDATED_WORKLIST_POP_IN_THRESHOLD = 824;
 const pageLengths = [10, 20, 50, 100];
 

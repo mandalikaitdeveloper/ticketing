@@ -48,7 +48,7 @@ export const CategoryColumns = ({ busyId, onEdit, onDeactivate, onActivate }: Pr
             const busy = busyId === category.id;
             return (
                 <Can perm={PERMISSIONS.ticketing.categoryManage}>
-                    <div className="flex flex-wrap justify-end gap-2">
+                    <div className="flex justify-end gap-2 whitespace-nowrap">
                         <Button variant="outline" size="xs" onClick={() => onEdit(category)} aria-label={`Ubah ${category.name}`}>
                             <Pencil aria-hidden="true" className="size-3.5" /> Ubah
                         </Button>
