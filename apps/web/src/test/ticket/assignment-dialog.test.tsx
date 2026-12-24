@@ -78,7 +78,7 @@ describe("assignment dialog initial focus (AC15)", () => {
 
     it("keeps focus on the dialog background after a failed submit with cached staff", async () => {
         const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-        await client.prefetchQuery(personQueries.staff(true));
+        await client.query(personQueries.staff(true));
         const response = Promise.withResolvers<never>();
         vi.mocked(service.reassign).mockReturnValueOnce(response.promise);
         const onClose = setup("reassign", makeTicket({
