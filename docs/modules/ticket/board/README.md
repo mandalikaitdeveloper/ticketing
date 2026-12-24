@@ -2,7 +2,7 @@
 
 Status: ready (discovery 2026-12-25, branch `feature/ticket-kanban`)
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
-Base path: set in `feature-design` (`api.md`)
+Base path: `/api/app/tickets/:number/board` (web: tab `papan` of `/ticket/$number`). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md)
 Plans: none yet
 
 Rule IDs in this file (BR, AC, AB, A, Q) belong to this feature folder. A reference to another
@@ -277,6 +277,9 @@ QA scope: report needed: black box AC1–AC43, white box BR1–BR26 (QA report i
 | D12 | No version check on board changes (user Q15) | The user accepted lost updates; board changes are not ticket status transitions |
 | D13, D14 | Constraints and one board lock for BR2, BR8, BR9, BR10, BR13, BR15 | Invariants must hold under parallel requests (BR22) |
 | S05 | Scope = ticket reader gate without `read-own` | Q3 |
+| S11 | No idempotency key on board writes. A repeated create gets 409 `BOARD_EXISTS`; a repeated card create makes a second card that the editor deletes | Board writes are working notes with no money, stock, or external effect; the inline add needs no key per open (design D2) |
+| D13 | "At least one done column" and the caps (10 columns, 200 cards) hold in the service under the board lock; the DB holds "at most one done" (partial unique), the position ranges, and the FKs. No trigger | A cross-row count needs a trigger; the lock serializes every writer of the board (flow.md → Lock order) |
+| D05 | Renumbering uses one `UPDATE ... FROM (VALUES ...)` per list | No await in a loop; lists are bounded (10, 200) |
 
 ## Coverage
 
@@ -323,6 +326,13 @@ QA scope: report needed: black box AC1–AC43, white box BR1–BR26 (QA report i
 - ASSUMPTION A5: progress shows on the board to every board reader; nowhere else → BR18.
 - ASSUMPTION A6: Antrean Saya, the IT work calendar, the Dasbor IT, and the menu counters show no board data.
 - ASSUMPTION A7: a card target date in the past is accepted (it shows "Lewat target" at once).
+
+### Design session 2026-12-25
+
+- D1: Lokasi papan? → A: a fourth tab "Papan" on the ticket detail, IT readers only; columns scroll sideways inside the tab (user). Floorplan stays object page (DS-F03).
+- D2: Tambah kartu? → A: "+ Kartu" at the bottom of a column, title inline, Enter saves; the other fields through the Ubah kartu dialog (user).
+- Design default (no question; `DESIGN.md` rules decide): card edit is a dialog (4 fields, DS-F04); the keyboard and phone path of a move is "Pindahkan ke…" and "Geser ke kiri/kanan" (DESIGN → Accessibility); every board action is secondary (DS-B01); no confirm for a move or a done-mark change (DS-M03).
+- ARC decisions (no user question; technical): two new `ticketScope` families `board` and `boardEdit` on existing keys; lock order tickets `FOR SHARE` → helpers → `ticket_boards` `FOR UPDATE`; every write answers the whole board; positions 0-based and renumbered under the lock (flow.md).
 
 ## Ready
 

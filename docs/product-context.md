@@ -73,6 +73,11 @@ permissions (`docs/architecture/0007-drp-foundation.md`, renamed by `docs/archit
 | Person (Orang) | A local record of an ERP account that holds a Ticketing key. Ticketing keys it on the ERP `sub` and updates it at each login. Tickets and assignments point to it. It is the person directory. |
 | Jabatan | The position of a person in ERP. Ticketing shows it and does not manage it. A Jabatan with `is_system` passes every permission check. |
 | Activity log | Record of the actions in the app. It does not replace a permission check or a business rule. |
+| Board (Papan) | An optional kanban of one ticket for the IT side: free columns and cards. Only IT readers of the ticket see it; the Requester never does (`docs/modules/ticket/board/`). |
+| Column (Kolom) | A named step of a board. A board has 1 to 10 columns. |
+| Done column (Kolom selesai) | The one column of a board whose cards count as done for the progress. |
+| Card (Kartu) | One piece of work on a board: title, notes, optional target date, optional card assignee. |
+| Card assignee (Pelaksana kartu) | The PIC or a helper named on a card. Not the PIC of the ticket; do not call it "penanggung jawab". |
 
 ## Ticket Statuses
 
@@ -135,7 +140,10 @@ The four ERP catalog modules of the DRP foundation are removed.
 - Version 2: priority drop after 5 working days, close without answer, holidays, bell,
   IT work calendar, new dashboard cards, category settings.
 - Out of scope for both versions: email or WhatsApp notifications, report export, live chat,
-  internal IT notes, satisfaction rating, multi-level approval.
+  internal IT notes in the thread, satisfaction rating, multi-level approval.
+- Extension beyond FRM-IT-03 (user, 2026-12-25): the ticket board (`docs/modules/ticket/board/`).
+  It is a working note of the IT team, hidden from the Requester. It is not an internal note in the
+  thread, and it does not change a ticket status, the target time, or the history.
 
 Do not describe a target domain as available behavior before its spec, contract,
 implementation, and tests have landed.
