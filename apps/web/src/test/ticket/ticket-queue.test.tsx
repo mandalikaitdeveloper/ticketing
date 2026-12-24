@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 import { Component, type ReactNode } from "react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -169,20 +169,74 @@ it("prefixes desktop choices and keeps field names for assistive technology", ()
     expect(screen.getByRole("combobox", { name: "Jenis permintaan" }).textContent).toBe("Semua jenis permintaan");
 });
 
-it("applies a compact filter immediately and retains the search", async () => {
+it("drops compact choices on close and applies them with page reset only on Terapkan", async () => {
     stubFormObservers();
     const query = { view: "unassigned", page: 3, take: 20, search: "VPN" } as const;
     renderPage(query);
     expect(screen.queryByRole("list", { name: "Filter aktif" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
-    const dialog = await screen.findByRole("dialog", { name: "Filter tiket" });
-    expect(within(dialog).queryByRole("combobox", { name: "Staf IT" })).toBeNull();
-    expect(within(dialog).getAllByRole("combobox")).toHaveLength(2);
-    expect(within(dialog).getByRole("combobox", { name: "Status" }).textContent).toBe("Baru");
+    const open = async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+        return within(await screen.findByRole("dialog", { name: "Filter tiket" }));
+    };
+    let sheet = await open();
+    expect(sheet.queryByRole("combobox", { name: "Staf IT" })).toBeNull();
+    expect(sheet.getAllByRole("combobox")).toHaveLength(2);
+    expect(sheet.getByRole("combobox", { name: "Status" }).textContent).toBe("Baru");
+    await choose("Status", "Ditolak");
+    expect(router.navigate).not.toHaveBeenCalled();
+    fireEvent.click(sheet.getByRole("button", { name: "Tutup" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(router.navigate).not.toHaveBeenCalled();
+
+    sheet = await open();
+    expect(sheet.getByRole("combobox", { name: "Status" }).textContent).toBe("Baru");
+    await choose("Status", "Ditolak");
     await choose("Jenis permintaan", "Error Sistem");
-    expect(lastSearch(query)).toEqual({ ...query, type: "incident", page: 1 });
-    fireEvent.click(within(dialog).getByRole("button", { name: /Lihat .*tiket/ }));
+    fireEvent.click(sheet.getByRole("button", { name: "Terapkan" }));
     expect(router.navigate).toHaveBeenCalledTimes(1);
+    const applied = lastSearch(query);
+    expect(applied).toEqual({ ...query, status: "rejected", type: "incident", page: 1, priority: undefined, assignee_id: undefined });
+
+    cleanup();
+    renderPage(applied);
+    const summary = within(screen.getByRole("list", { name: "Filter aktif" }));
+    expect(summary.getByText("Ditolak")).toBeTruthy();
+    expect(summary.getByText("Error Sistem")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Filter (2)" }));
+    sheet = within(await screen.findByRole("dialog", { name: "Filter tiket" }));
+    expect(sheet.getByRole("combobox", { name: "Status" }).textContent).toBe("Ditolak");
+    expect(sheet.getByRole("combobox", { name: "Jenis permintaan" }).textContent).toBe("Error Sistem");
+    const reset = sheet.getByRole("button", { name: "Atur Ulang" });
+    expect(reset.classList.contains("min-h-11")).toBe(true);
+    fireEvent.click(reset);
+    expect(sheet.getByRole("combobox", { name: "Status" }).textContent).toBe("Baru");
+    expect(sheet.getByRole("combobox", { name: "Jenis permintaan" }).textContent).toBe("Semua jenis permintaan");
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+});
+
+it("sizes the compact controls and returns focus to search when the viewport reaches lg", async () => {
+    stubFormObservers();
+    const media = Object.assign(new EventTarget(), { matches: false });
+    vi.stubGlobal("matchMedia", () => media);
+    renderPage({ view: "unassigned", page: 1, take: 20 });
+    const search = screen.getByRole("textbox", { name: "Cari tiket" });
+    expect(search.classList.contains("max-lg:h-11")).toBe(true);
+    expect(search.parentElement?.classList.contains("max-lg:h-11")).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Filter" }));
+    const content = await screen.findByRole("dialog", { name: "Filter tiket" });
+    const sheet = within(content);
+    expect(content.dataset.slot).toBe("sheet-content");
+    expect(sheet.getByRole("button", { name: "Tutup" }).classList.contains("size-11")).toBe(true);
+    expect(sheet.getByRole("button", { name: "Terapkan" }).classList.contains("min-h-11")).toBe(true);
+    expect(sheet.getAllByRole("combobox").every((control) => control.classList.contains("min-h-11"))).toBe(true);
+    await choose("Status", "Ditolak");
+    act(() => {
+        media.matches = true;
+        media.dispatchEvent(Object.assign(new Event("change"), { matches: true }));
+    });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(search));
+    expect(router.navigate).not.toHaveBeenCalled();
 });
 
 it("places the staff picker between status and request type in compact filters", async () => {
@@ -200,12 +254,15 @@ it("places the staff picker between status and request type in compact filters",
     expect(type.compareDocumentPosition(priority) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(status.textContent).toBe("Menunggu Pemohon");
     await choose("Prioritas", "Tinggi");
-    expect(lastSearch(query)).toEqual({ ...query, priority: "high", page: 1 });
+    expect(priority.textContent).toBe("Tinggi");
     await choose("Status", "Diproses");
-    expect(lastSearch(query)).toEqual({ ...query, status: "in_progress", page: 1 });
+    expect(status.textContent).toBe("Diproses");
     fireEvent.keyDown(type, { key: "Enter" });
     fireEvent.click(await screen.findByRole("option", { name: "Error Sistem" }));
-    expect(lastSearch(query)).toEqual({ ...query, type: "incident", page: 1 });
+    expect(type.textContent).toBe("Error Sistem");
+    expect(router.navigate).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole("button", { name: "Terapkan" }));
+    expect(lastSearch(query)).toEqual({ ...query, priority: "high", status: "in_progress", type: "incident", page: 1 });
 });
 
 it("shows the selected labels above compact results without repeating the search", async () => {

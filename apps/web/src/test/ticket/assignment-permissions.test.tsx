@@ -142,8 +142,15 @@ it("shows a shared staff filter and clears just that filter without fetching the
     await act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
     expect(update.mock.calls[0][0]).toStrictEqual({ assignee_id: undefined });
     fireEvent.click(screen.getByRole("button", { name: "Filter (2)" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Hapus filter staf IT" }));
-    expect(update).toHaveBeenNthCalledWith(2, { assignee_id: undefined });
+    const sheetRemove = await screen.findByRole("button", { name: "Hapus filter staf IT" });
+    expect(sheetRemove.classList.contains("min-h-11")).toBe(true);
+    fireEvent.click(sheetRemove);
+    expect(screen.queryByRole("button", { name: "Hapus filter staf IT" })).toBeNull();
+    expect(update).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Terapkan" }));
+    expect(update).toHaveBeenNthCalledWith(2, {
+        status: undefined, type: undefined, assignee_id: undefined, priority: "high",
+    });
     expect(request).not.toHaveBeenCalled();
 });
 
