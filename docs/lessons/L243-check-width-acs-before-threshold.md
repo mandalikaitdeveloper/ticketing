@@ -1,6 +1,6 @@
 # L243 — Check the width ACs before a threshold decision
 
-Date: 2026-12-25 · Area: process · Source: QA · Status: active
+Date: 2026-12-25 · Area: process · Source: browser · Status: active
 Keywords: threshold, pop-in, popInThreshold, acceptance criteria, width, measure, decision, AskUserQuestion
 
 ## Symptom
@@ -17,7 +17,7 @@ Before you ask or set a width threshold, check it against every AC that names a 
 
 ## Guard
 
-Plan `2026-12-24-fiori-data-table.md` → Clarifications D4 and the ledger `measure` rows list the container width per viewport. Tests `category-page.test.tsx` and `activity-log-page.test.tsx` stub a 668 px container and expect the pop-in line. Skill line: none yet.
+Plan `2026-12-24-fiori-data-table.md` → `## Discovery` Observed and Clarifications D4 list the container width per viewport. Tests `category-page.test.tsx` and `activity-log-page.test.tsx` stub a 668 px container and expect the pop-in line. Skill line: none yet.
 
 ## Evidence
 
