@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useSetAtom } from "jotai";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { TICKET_PRIORITY, TicketPriorityEnumSchema, type TicketTypeDTO } from "@ticketing/shared/enums";
 import type { ResponseTicketAssignmentItemDTO } from "@ticketing/shared/ticket/ticket.schema";
@@ -23,6 +23,7 @@ import {
 import { formatWaitMoment, TICKET_PRIORITY_LABELS, ticketNumber } from "../../ticket.labels";
 import { useFormTicketAssign, useFormTicketChangePriority, useFormTicketReassign, useTicketStaffOptions, useTicketTargetSuggestion } from "../../use.ticket";
 import { assignmentFormError, type AssignmentDialogProps } from "./dialog-feedback";
+import { useInitialPicFocus } from "./use-initial-pic-focus";
 
 type TargetAction = "assign" | "reassign" | "change_priority";
 type TargetTicket = Pick<ResponseTicketAssignmentItemDTO,
@@ -109,16 +110,8 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
     const [proposalIssue, setProposalIssue] = useState<"failed" | "empty" | null>(null);
     const [authError, setAuthError] = useState<unknown>();
     const busy = form.formState.isSubmitting || assign.isPending || reassign.isPending || changePriority.isPending;
-    const dialogContent = useRef<HTMLDivElement>(null);
-    const picField = useRef<HTMLDivElement>(null);
     const picDisabled = busy || staff.isPending || staff.isError || !staffOptions.length;
-
-    useEffect(() => {
-        if (!showPic || picDisabled || !dialogContent.current) return;
-        const keepInitialFocus = document.activeElement === dialogContent.current;
-        dialogContent.current = null;
-        if (keepInitialFocus) picField.current?.querySelector<HTMLButtonElement>('button[role="combobox"]')?.focus();
-    }, [showPic, picDisabled]);
+    const { picField, onBlur, onOpenAutoFocus } = useInitialPicFocus(showPic, picDisabled);
 
     const values = form.watch();
     const replacingPic = (id?: string) => !!currentPic && !!id && id !== currentPic.id;
@@ -302,16 +295,7 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
         <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
             <DialogContent fullScreenBelowSm className="sm:max-w-xl max-sm:p-4"
                 showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}
-                onBlur={(event) => {
-                    if (event.target === dialogContent.current) dialogContent.current = null;
-                }}
-                onOpenAutoFocus={(event) => {
-                    if (!showPic || !(event.target instanceof HTMLDivElement)) return;
-                    event.preventDefault();
-                    const pic = picField.current?.querySelector<HTMLButtonElement>('button[role="combobox"]:enabled');
-                    dialogContent.current = pic ? null : event.target;
-                    (pic ?? event.target).focus();
-                }}>
+                onBlur={onBlur} onOpenAutoFocus={onOpenAutoFocus}>
                 <DialogHeader className="pr-6 text-left wrap-anywhere">
                     <DialogTitle>{title} {ticketNumber(ticket.number)}</DialogTitle>
                     <DialogDescription>{action === "reassign" ? ticket.assignee?.name ?? ticket.title : ticket.title}</DialogDescription>
