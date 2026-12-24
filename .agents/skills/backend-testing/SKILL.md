@@ -81,6 +81,7 @@ Rules:
 - When a new table restricts its parent, delete its child rows in every parent fixture cleanup, revisions first (L133).
 - Clear shared Redis state that a test counts (limiter bucket, lock, counter) in `beforeEach` (L204).
 - Delete the SSO sessions a test creates in its own hook, and scope each count to them (L207).
+- Give every test file that writes rows in `beforeAll` an `afterAll` that deletes them, sessions included (L217).
 
 ## Run
 
