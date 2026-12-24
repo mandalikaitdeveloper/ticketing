@@ -124,7 +124,7 @@ const assignedColumns: DataTableColumnDef<Row>[] = [
         <TargetMarkPill mark={row.original.target_mark} />
     </span> },
     { id: "updated", accessorKey: "updated_at", header: "Diperbarui", meta: { ...dateColumnMeta, popIn: true },
-        cell: ({ row }) => <span className="whitespace-normal tabular-nums">{ParseDate(row.original.updated_at)}</span> },
+        cell: ({ row }) => <span className="whitespace-normal tabular-nums"><QueueDate value={row.original.updated_at} /></span> },
 ];
 
 export function QueueRows({ data, view, onAction, onPageChange, onPageSizeChange }: {

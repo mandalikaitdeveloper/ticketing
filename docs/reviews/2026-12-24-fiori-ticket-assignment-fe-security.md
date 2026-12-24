@@ -54,7 +54,7 @@ Remediation: not needed.
 - API9 Inventory: n/a. The diff adds no route.
 - API10 Third-party APIs: n/a. The diff changes no third-party API calls.
 
-Re-review: integrated changes with T18 fixes through `c7f3432a`: `security-quality: PASS (36 changed files, 1 security scope(s))`. Track branch before integration at `17e6914c`: `security-quality: PASS (30 changed files, 1 security scope(s))`.
+Re-review: integrated changes with T18 and CODE branch r2 fixes through `61695381`: `security-quality: PASS (37 changed files, 1 security scope(s))`. Track branch before integration at `17e6914c`: `security-quality: PASS (30 changed files, 1 security scope(s))`.
 
 - `bun run --cwd apps/web test:ui src/test/ticket` exited 0 (395/395).
 - `bun run --cwd apps/web test:ui src/test/components/table` exited 0 (50/50).
