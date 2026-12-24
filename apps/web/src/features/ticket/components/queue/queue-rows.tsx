@@ -17,6 +17,7 @@ import { assigneeWithHelpers, TICKET_PRIORITY_LABELS, TICKET_TYPE_LABELS, ticket
 import { WorkMenuItems } from "../../work/components/work-menu-items";
 import { workMenuEntries, type WorkAction } from "../../work/work-actions";
 import { assignmentAction } from "../assignment/assignment-action";
+import { departmentLabel, RequesterCell } from "../requester-cell";
 import { TicketStatusPill } from "../status-pill";
 import { TicketRowLink } from "../table/columns";
 import { TargetMarkPill } from "../target-mark-pill";
@@ -83,19 +84,10 @@ function RowActions({ row, onAction }: { row: Row; onAction: OpenAction }) {
     );
 }
 
-function departmentLabel(row: Row) {
-    return row.department?.display_name ?? row.department?.slug ?? "Tanpa departemen";
-}
-
 const baseColumns: DataTableColumnDef<Row>[] = [
     { id: "ticket", header: "Tiket", enableHiding: false, cell: ({ row }) => <div className="min-w-24 wrap-anywhere"><TicketRowLink row={row.original} /></div> },
     { id: "requester", accessorFn: (row) => row.requester.name, header: "Pemohon", meta: { popIn: true },
-        cell: ({ row }) => <span className="wrap-anywhere whitespace-normal">
-            {row.original.requester.name}{" "}
-            <span className="block text-xs text-muted-foreground [dl_&]:inline [dl_&]:[font-size:inherit] [dl_&]:before:content-['('] [dl_&]:after:content-[')']">
-                {departmentLabel(row.original)}
-            </span>
-        </span> },
+        cell: ({ row }) => <RequesterCell requester={row.original.requester} department={row.original.department} /> },
     { id: "status", header: "Status", meta: {
         getCellClassName: () => "[&_[data-slot=badge]]:whitespace-normal",
     }, cell: ({ row }) => <TicketStatusPill status={row.original.status} /> },

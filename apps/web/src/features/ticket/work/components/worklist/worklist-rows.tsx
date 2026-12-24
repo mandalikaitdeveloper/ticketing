@@ -11,6 +11,7 @@ import { DataTablePagination } from "@/components/ui/table/data-table-pagination
 import type { DataTableColumnDef } from "@/components/ui/table/table-features";
 import { usePermissions } from "@/features/auth/use.permissions";
 import { ParseDate } from "@/lib/utils";
+import { departmentLabel, RequesterCell } from "../../../components/requester-cell";
 import { TargetMarkPill } from "../../../components/target-mark-pill";
 import { TicketStatusPill } from "../../../components/status-pill";
 import { TicketRowLink } from "../../../components/table/columns";
@@ -61,8 +62,6 @@ function RowActions({ row, onAction }: { row: Row; onAction: WorklistOpenAction 
     );
 }
 
-const departmentLabel = (row: Row) => row.department?.display_name ?? row.department?.slug ?? "Tanpa departemen";
-
 /** The ticket link, and the badge "Pendamping" when the person helps and is not the PIC (AC100). */
 function TicketCell({ row }: { row: Row }) {
     return (
@@ -98,12 +97,8 @@ export function WorklistRows({ data, tab, onAction, onPageChange, onPageSizeChan
     const columns = useMemo<DataTableColumnDef<Row>[]>(() => [
         { id: "ticket", header: "Tiket", enableHiding: false, cell: ({ row }) => <TicketCell row={row.original} /> },
         { id: "requester", header: "Pemohon", meta: { label: "Pemohon", popIn: true },
-            accessorFn: (row) => row.requester.name, cell: ({ row }) => <span className="wrap-anywhere whitespace-normal">
-                {row.original.requester.name}{" "}
-                <span className="block text-xs text-muted-foreground [dl_&]:inline [dl_&]:[font-size:inherit] [dl_&]:before:content-['('] [dl_&]:after:content-[')']">
-                    {departmentLabel(row.original)}
-                </span>
-            </span> },
+            accessorFn: (row) => row.requester.name,
+            cell: ({ row }) => <RequesterCell requester={row.original.requester} department={row.original.department} /> },
         { id: "status", header: "Status", cell: ({ row }) => <TicketStatusPill status={row.original.status} /> },
         { id: "priority", header: "Prioritas", meta: { label: "Prioritas", popIn: true },
             accessorFn: (row) => TICKET_PRIORITY_LABELS[row.priority] },
