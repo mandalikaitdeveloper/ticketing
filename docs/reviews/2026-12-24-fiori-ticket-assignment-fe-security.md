@@ -54,7 +54,7 @@ Remediation: not needed.
 - API9 Inventory: n/a. The diff adds no route.
 - API10 Third-party APIs: n/a. The diff changes no third-party API calls.
 
-Re-review: `security-quality: PASS (30 changed files, 1 security scope(s))`
+Re-review: integrated branch `feature/fiori-ticket-assignment` at `99d30c93` (O7): `security-quality: PASS (35 changed files, 1 security scope(s))`. Track branch at `17e6914c`: `security-quality: PASS (30 changed files, 1 security scope(s))`.
 
 - `bun run --cwd apps/web test:ui src/test/ticket` exited 0 (395/395).
 - `bun run --cwd apps/web test:ui src/test/components/table` exited 0 (50/50).
