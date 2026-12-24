@@ -47,6 +47,9 @@ its hand-off.
 
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
+| T1 | T1 | claude:sonnet (subagent); git rm and commit by claude:opus-5.5 | 69ecfeaf → 1bbeb207 | `bun .agents/skills/lessons-learned/scripts/lessons.ts check`; `bun run check:workflow`; `git show --stat HEAD` | 0; 0; 0 | 21 folded (10 new owner lines, 11 lines already cited their id), 0 active; 21 entry files removed with one `git rm` each; 9 owner files and the index in the commit; old warnings L051, L058, L114, L124, L171, L172 unchanged (the index header records why) |
+| T2 | T2 | claude:sonnet (subagent) | 1bbeb207 → 8e670006 | `rg -n -e "nothing closes the dialog" -e "Eight parallel" .agents docs/modules/ticket`; word count of the L055 line; `lessons.ts check`; `bun run check:workflow` | 1 (no hit); 0; 0; 0 | C F1: 20 words; C F2 in both files; C F3 and C F4 landed in T1 through the L237 owner line |
+| self-review ARC | T3 | claude:opus-5.5 | 8e670006 → 4ac45021 | sentence-length awk of `.agents/prompt-review.md` → Workflow docs self-check; twin grep of `429`, `quota`, `nothing closes`, `refresh token`, `policy-rc`, `pkill` | 0; 0 | one added sentence of 21 words (L237 line) cut to 19, index rule cut to 19; the other hits are old CSP row text; no twin |
 
 ## Record
 
