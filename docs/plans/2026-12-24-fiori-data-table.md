@@ -314,3 +314,123 @@ The header row stays 45 px. The pop-in adds a line under each row while the cont
 | Pop-in `dl` holds only `dt` and `dd` | L239; WCAG 1.3.1 |
 | Pop-in from 768 px on screens that show a table there; phone cards stay a deviation | DS-L08; Q4 |
 | List loading modes unchanged | AGENTS.md → Open decisions; BR8 |
+
+## Change brief
+
+The shared `DataTable` and its seven callers move to the Fiori benchmark. Input: `## Discovery`
+(BR1–BR9, AC1–AC16) and `## Design` (G1–G7, per screen). Table text becomes 12 px; dates align
+right through `meta.date`; the pin control gets a `Tooltip`; pop-in columns lose their pin
+control; "Kolom" reads the user visibility; Tiket Saya, Antrean Saya, Log Aktivitas, and Kategori
+gain pop-in columns with measured thresholds; Hari Libur wraps. `DESIGN.md`, `design.rules.json`,
+and the table lines of `frontend-ui` and `frontend-design` follow. One `fe` track; no backend, no
+`@ticketing/shared`, no permission key, so no contract lock (flow §6.2 step 1: no schema change).
+Non-goals: `## Discovery` → Problem and impact.
+
+## Per position
+
+Hand-off order: SA → ARC → FE → ARC (records) → QA. `BE` is `n/a`: the change has no backend.
+
+| Position | Holder | Tasks | Done when | Hand-off to |
+|---|---|---|---|---|
+| SA | Mikael Aditya N | T1–T3 | Ready stop passed (2026-12-24); `ui.md` deltas written | ARC (Mikael Aditya N) |
+| ARC | Mikael Aditya N | T4–T5, T18–T19 | Start bundle approved, `self-review ARC` row, approved plan commit as hand-off SHA. Records: DESIGN.md, rules JSON, skill lines, `ui.md` status | FE (Mikael Aditya N); after T19: QA (Mikael Aditya N) |
+| FE | Mikael Aditya N | T6–T17 | `fe` tasks in the ledger, affected tests and web type check green, security evidence file, track merged into `feature/fiori-data-table` | ARC (Mikael Aditya N) for records |
+| QA | Mikael Aditya N | T20–T23 | CODE branch review `APPROVED`, QA report PASS, no open high or medium finding, sign-off | User (end stop) |
+
+The full gate (`frontend-verify`) runs once on the final commit in `branch-finish` §2, in the QA
+holder's session (flow §1 principle 8). It is not a task.
+
+## Tasks
+
+| # | Track | Owner | Layer | Files | REQUIRED SKILL | Rules | Verification | Depends |
+|---|---|---|---|---|---|---|---|---|
+| T1 | docs | SA | discovery | this plan → `## Discovery` | `feature-discovery` | – | Ready stop recorded 2026-12-24 | – |
+| T2 | docs | SA | self-review | this plan → `## Design` → Per screen; the five `ui.md` sections "Fiori DataTable (2026-12-24)" | `feature-design` | – | Ledger row `self-review SA`: every BR has an AC; rejecting rules have a negative AC (AC5, AC6, AC7, AC11, AC16); every `Elements` row names its data and AC | T1 |
+| T3 | docs | SA | hand-off | – | none (hand-off) | – | Design commit; next ARC (Mikael Aditya N). SA stops | T2 |
+| T4 | docs | ARC | self-review | – | `feature-plan` | – | Ledger row `self-review ARC` before the start bundle: `feature-plan` checklist; every BR and AC maps to a task Verification | T3 |
+| T5 | docs | ARC | hand-off | – | none (hand-off) | – | Approved plan commit = hand-off SHA = fork SHA; next FE (Mikael Aditya N). ARC stops until T17 | T4 |
+| T6 | fe | FE | ui | `apps/web/src/components/ui/table/{data,data-table-grid,column-settings,data-table-pagination,sortable}.tsx`, `apps/web/src/test/components/table/data-table-grid.test.tsx` | `frontend-ui`, `frontend-testing` | BR3, G1, A1 | `data-table-grid.test.tsx`: the header cell carries `text-xs` and `font-bold` and not `text-[10px]`; a body cell and the pop-in cell carry `text-xs` (AC8, fails first). `rg -n -e "text-\[9px\]" -e "text-\[10px\]" -e "text-\[11px\]" apps/web/src/components/ui/table` finds nothing. `bun run --cwd apps/web test:ui src/test/components/table`; `bun run --cwd apps/web typecheck` | T5 |
+| T7 | fe | FE | ui | `apps/web/src/components/ui/table/data-table-grid.tsx` (`ColumnMeta.date`), `apps/web/src/features/ticket/components/queue/queue-rows.tsx` (`dateColumnMeta` → `date: true`), `apps/web/src/test/components/table/data-table-pop-in.test.tsx` | `frontend-ui`, `frontend-testing` | DS-G03, BR4, G2 | `data-table-pop-in.test.tsx`: a `date: true` column puts `justify-end` on its header content and `text-right` plus `tabular-nums` on its cells; in pop-in mode its value keeps `tabular-nums` (AC10, fails first). `bun run --cwd apps/web test:ui src/test/components/table src/test/ticket/ticket-queue.test.tsx` stays green (Penugasan unchanged); `bun run --cwd apps/web typecheck` | T6 |
+| T8 | fe | FE | ui | `apps/web/src/components/ui/table/column-pin-control.tsx`, `apps/web/src/test/components/table/data-table-grid.test.tsx` | `frontend-ui`, `frontend-testing` | DS-B05, DS-A03, DS-N02, L010, BR6, G3 | `data-table-grid.test.tsx`: focusing "Atur pin Kode" shows a `Tooltip` "Atur pin Kode"; after "Pin kiri" it reads "Atur pin Kode (pin kiri)"; the trigger has no `title` attribute (AC13, fails first). The focus-return cases (`:262-269`) stay green. `bun run --cwd apps/web test:ui src/test/components/table`; `bun run --cwd apps/web typecheck` | T7 |
+| T9 | fe | FE | ui | `apps/web/src/components/ui/table/{data,data-table-grid}.tsx`, `apps/web/src/components/ui/table/column-pinning.ts` (only when the normalizer moves there), `apps/web/src/test/components/table/data-table-pop-in.test.tsx`, `apps/web/src/test/components/table/column-pinning.test.ts` (when the normalizer changes) | `frontend-ui`, `frontend-testing` | BR9, G4 (N1) | `data-table-pop-in.test.tsx`: a `popIn` column renders no "Atur pin" button at any width; a saved pin on it (persisted `pinning` in local storage) leaves it unpinned (`data-pin-side` absent) and a core column keeps its pin control (AC16, fails first). `bun run --cwd apps/web test:ui src/test/components/table`; `bun run --cwd apps/web test:logic src/test/components/table`; `bun run --cwd apps/web typecheck` | T8 |
+| T10 | fe | FE | ui | `apps/web/src/components/ui/table/{data,column-settings}.tsx`, `apps/web/src/test/components/table/column-settings.test.tsx` | `frontend-ui`, `frontend-testing` | BR7, G5 | `column-settings.test.tsx`: in pop-in mode the checkbox of a pop-in column is checked; unchecking removes its pair from the pop-in line; checking brings it back (AC14, fails first). `bun run --cwd apps/web test:ui src/test/components/table`; `bun run --cwd apps/web typecheck` | T9 |
+| T11 | fe | FE | ui | `apps/web/src/features/{category,holiday,department}/components/table/columns.tsx`, `apps/web/src/features/category/components/index.tsx` (`popInThreshold`), `apps/web/src/test/category/category-page.test.tsx`, `apps/web/src/test/holiday/holiday-page.test.tsx`, `apps/web/src/test/department/department-columns-gaps.test.tsx` | `frontend-ui`, `frontend-testing` | DS-G02, DS-G03, FU09, BR1, BR2, BR3, BR5 (N2) | `category-page.test.tsx`: no header holds a `text-[9px]` element (AC9); "Urutan" header content and cells align right (AC12); with a stubbed narrow container "Urutan" sits in the pop-in line and has no pin control (AC4). `holiday-page.test.tsx`: no `text-[9px]` header element (AC9); "Tanggal" cells are not right aligned (AC11); "Tanggal" and "Nama" cells carry `whitespace-normal` (AC5). Each fails first. `bun run --cwd apps/web test:ui src/test/category src/test/holiday src/test/department`; `bun run --cwd apps/web typecheck` | T10 |
+| T12 | fe | FE | ui | `apps/web/src/features/activity-log/components/table/columns.tsx`, `apps/web/src/features/activity-log/components/index.tsx` (`popInThreshold`), `apps/web/src/test/activity-log/activity-log-page.test.tsx` | `frontend-ui`, `frontend-testing` | DS-G03, FU09, BR1, BR2, BR4, A3 (N2) | `activity-log-page.test.tsx`: with a stubbed narrow container the header holds "Waktu" and "Deskripsi" and the pop-in line holds "Aktivitas" and "Email" (AC3); "Waktu" aligns right with `tabular-nums` (AC10); with a wide container every column shows (AC7). Each fails first. `bun run --cwd apps/web test:ui src/test/activity-log`; `bun run --cwd apps/web typecheck` | T11 |
+| T13 | fe | FE | ui | `apps/web/src/features/ticket/components/table/columns.tsx`, `apps/web/src/features/ticket/components/index.tsx` (`popInThreshold`), `apps/web/src/test/ticket/ticket-list.test.tsx`, `apps/web/src/test/ticket/gaps/ticket-list-target-gaps.test.tsx` | `frontend-ui`, `frontend-testing` | DS-G03, BR1, BR2, BR4, G6 (N2) | `ticket-list.test.tsx`: with a stubbed narrow container the header holds Tiket, Status, Target and the pop-in line holds "Jenis", "Prioritas" ("Belum ditetapkan" when empty), "Diperbarui" (AC1); "Target" and "Diperbarui" align right with `tabular-nums` (AC10). Each fails first. `ticket-list-target-gaps.test.tsx` adapts. `bun run --cwd apps/web test:ui src/test/ticket/ticket-list.test.tsx src/test/ticket/gaps`; `bun run --cwd apps/web typecheck` | T12 |
+| T14 | fe | FE | ui | `apps/web/src/features/ticket/work/components/worklist/worklist-rows.tsx`, `apps/web/src/test/ticket/work/worklist.test.tsx`, `apps/web/src/test/ticket/work/work-lists.test.tsx` (when it reads the columns) | `frontend-ui`, `frontend-testing` | DS-G03, L239, BR1, BR2, BR4, G6 (N2) | `worklist.test.tsx`: tab "Perlu Ditutup" with a stubbed narrow container: the header holds Tiket, Status, Target, Aksi; the pop-in line holds "Pemohon" (department in brackets), "Prioritas", "Diperbarui" (AC2); "Target" and "Diperbarui" align right with `tabular-nums` (AC10); every `dl > div` has only `DT` and `DD` children. Each fails first. `bun run --cwd apps/web test:ui src/test/ticket/work`; `bun run --cwd apps/web typecheck` | T13 |
+| T15 | fe | FE | ui | the `popInThreshold` constants of `features/category/components/index.tsx`, `features/activity-log/components/index.tsx`, `features/ticket/components/index.tsx`, `features/ticket/work/components/worklist/worklist-rows.tsx`; wrap classes in the T11–T14 column files when the measure needs them | `frontend-ui` | BR1, G7 (N3) | Orchestrator CDP measure after T6–T14 (N3) gives each threshold; the worker sets them. Then `scrollWidth` equals `clientWidth` at 768, 1024, 1280, 1440 px with the long-text rows (AC1–AC7). `bun run --cwd apps/web test:ui src/test/category src/test/activity-log src/test/ticket`; `bun run --cwd apps/web typecheck`. Skip with a ledger row when the measure already passes | T14 |
+| T16 | fe | FE | self-review | `docs/reviews/2026-12-24-fiori-data-table-fe-security.md` | `frontend-security-review` | – | Affected tests and `bun run --cwd apps/web typecheck` green; `bun scripts/check-parity.ts --strict` (no new feature folder); security evidence file; ledger row `self-review FE`. No full gate here | T15 |
+| T17 | fe | FE | hand-off | – | none (hand-off) | – | CODE track review (`agy:gemini-4-neon-high`) `APPROVED`; track branch merged into `feature/fiori-data-table` with `git merge --no-ff` (O7); next ARC (Mikael Aditya N). FE stops | T16 |
+| T18 | docs | ARC | docs | `docs/DESIGN.md` (Typography and front matter `table-header`, Data table paragraph, DS-G03, Fiori Visual Alignment → Minimum text size, Known Deviations), `docs/design.rules.json` (DS-G03), `.agents/skills/frontend-ui/SKILL.md:115`, `.agents/skills/frontend-ui/references/data-table.md:140-157`, `.agents/skills/frontend-ui/references/design-tokens.md:76`, `.agents/skills/frontend-design/references/visual-alignment.md:121`, `.agents/skills/frontend-design/SKILL.md:91`, the five `ui.md` sections (status `implemented`) | `module-documentation`, `frontend-design` | BR3, BR4, Q5, L126 (N4) | `bun run check:workflow`; `bun -e 'JSON.parse(await Bun.file("docs/design.rules.json").text())'`; `rg -n -e "text-\[9px\] uppercase" -e "text-\[9px\] text-muted" docs/DESIGN.md .agents/skills/frontend-ui` finds no table line; `rg -n "planned \(" docs/modules/category/ui.md docs/modules/holiday/ui.md docs/modules/department/ui.md docs/modules/ticket/ui.md docs/modules/ticket/work/ui.md` shows no item of this plan; committed before the CODE branch review | T17 |
+| T19 | docs | ARC | hand-off | – | none (hand-off) | – | Records commit; next QA (Mikael Aditya N). ARC stops | T18 |
+| T20 | qa | QA | black box | `docs/qa/2026-12-24-fiori-data-table.md` → Black box; evidence in `.design-board/fiori-data-table-qa/` | `frontend-testing` | – | One BB case per AC1–AC16. The `sap-fiori` inspector with minted sessions on `ticketing_uiaudit` at 390, 768, 1280 px on the seven screens; CDP width measure at 768, 1024, 1280, 1440 px with the long-text rows (N3); density before and after (N5); every row PASS | T19 |
+| T21 | qa | QA | white box | `docs/qa/2026-12-24-fiori-data-table.md` → White box, Security review | `frontend-security-review`, `frontend-code-review` | – | One WB row per BR1–BR9 with `path:line` and its test; security evidence file PASS; CODE branch review `APPROVED` | T19 |
+| T22 | qa | QA | self-review | – | none (QA checklist: docs/qa/README.md) | – | Ledger row `self-review QA`; QA final review round `APPROVED` (`.agents/prompt-review.md` → Team mode) | T20, T21 |
+| T23 | qa | QA | hand-off | `docs/qa/2026-12-24-fiori-data-table.md` → Sign-off | none (hand-off) | – | QA sign-off, then `branch-finish`, end stop to the user. QA stops | T22 |
+
+Notes:
+- N1 (pins, BR9): a column with `meta.popIn` returns false from its pin capability in the grid,
+  and the normalizer drops its id before the table state, so a saved pin has no effect. The stored
+  pin stays (no write on read). The queue keeps `showPinControls={false}`.
+- N2 (column files): pop-in columns get an accessor that returns the shown text (G6) and a title-case
+  `meta.label`. A string header with literal uppercase ("WAKTU") becomes title case; the header CSS
+  uppercases it. Antrean Saya's Pemohon cell reuses the queue pattern for the department inside a
+  `dl` (`queue-rows.tsx:91-96`). Until T15, each caller passes a provisional threshold from the
+  12 px estimate (`## Design` → Density); tests stub the container width.
+- N3 (measure, BR1): after T6–T14 the worker stops with `Outcome: checkpoint`. The orchestrator
+  saves the original values in `/tmp/fiori-data-table/scratch-orig/`, then writes long-text rows on
+  `ticketing_uiaudit`: a 100-character category name, a 120-character ticket title, a
+  60-character department display name, a 100-character holiday name, and a long activity
+  description and email. It runs the web app from the `fe` worktree and measures each table's
+  full-mode width (every column in the header) with CDP. Each threshold is at least that width. The
+  ledger records each measure. The QA black box reuses these rows, and the original values come back
+  after T20.
+- N4 (records): DESIGN Change Process items 2 and 4. Only the table lines that this branch makes
+  wrong change in the skills (user answer Q5). The pop-in, `Sheet`, and L238–L240 skill sync stays
+  N9 of #221. The skill edits get the CODE branch review by AGY (another model family, flow §2.0).
+- N5 (density): QA measures row height, header height, and min-content per table at 768, 1024,
+  1280 px on the built branch and reports them beside `## Design` → Density before and after, with
+  screenshots.
+- N6 (worker scope): the `Files` cell is the minimum list. A task may also edit another file under
+  `apps/web/src/` when its BR and note clearly cover it; the worker report names it and the CODE
+  review checks it.
+- N7 (dispatches, orchestrator O6): dispatch 1 runs T6–T14 and ends with `Outcome: checkpoint`
+  for the N3 measure. Dispatch 2 runs T15 and T16.
+
+## Ownership
+
+| Track | Owner | Worktree / branch | May write | Must not write |
+|---|---|---|---|---|
+| fe | FE holder, executor codex:gpt-6.2-sol | `/Users/mandalika/orca/workspaces/ticketing/fiori-data-table-fe` / `feature/fiori-data-table-fe` | `apps/web/src/` (`components/`, `features/`, `test/`), the security evidence file `docs/reviews/2026-12-24-fiori-data-table-fe-security.md` | `apps/api/`, `packages/`, `docs/` except that file, `.agents/` |
+| docs | ARC (this session) | `feature/fiori-data-table`, after the track merges | the files of T18, this plan's ledger, review records | `apps/*/src/`, `packages/`, `.agents/skills/` except the T18 lines |
+| qa | QA (the holder's session) | `feature/fiori-data-table`, after the records commit | `docs/qa/2026-12-24-fiori-data-table.md`, its review records, this plan's ledger | `apps/`, `packages/`, `docs/modules/` |
+
+## Execution Context
+
+- Plan approved: PENDING (start bundle)
+- Execution mode: PENDING
+- Transport: `cli` (this session is not an Orca terminal)
+- Orchestrator: claude:opus-5-5 (this session)
+- Doc author: claude:opus-5-5 (this session), for SA and ARC = Mikael Aditya N
+- Doc reviewer: agy:gemini-4-neon-high (effort high in the model id, L231), `--mode plan --sandbox`, background, timeout 2400000 ms (L232)
+- Main executor (the only track, `fe`): codex:gpt-6.2-sol, effort medium (`-c model_reasoning_effort=medium`), user brief 2026-12-24. Launched only with `env CODEX_HOME=/Users/mandalika/.codex` (the Pro/Max login), never the Orca `CODEX_HOME` (L218)
+- Parallel executors: `be = none` (no backend track); `fe` = the Main executor
+- Worker permission flag: `--dangerously-bypass-approvals-and-sandbox` for the track worktree only: PENDING (start bundle)
+- Code reviewer: agy:gemini-4-neon-high, `--mode plan --sandbox`. Slices split by author family: Codex-written files go to AGY; files this session writes (records, skill lines) go to AGY too (not Claude)
+- Review cap: 3
+- Finish: push + draft PR into `dev` + CI check; mark ready at `Ready for PR`, then read `ci-ok` (L170). The user merges
+- GitHub tracking: no
+- Team mode: team
+- Positions: SA=Mikael Aditya N; ARC=Mikael Aditya N; BE=n/a; FE=Mikael Aditya N; QA=Mikael Aditya N
+- QA report: `docs/qa/2026-12-24-fiori-data-table.md` (AC1–AC16 of `## Discovery`)
+- Contract SHA: n/a (no schema, contract, or permission change)
+- Fork SHA: PENDING
+- Base commit: 4c3717e7 (`origin/dev`)
+- Environment per track: `fe` runs Vitest and `tsc` only: no database, no `REDIS_DB`, no server. Orchestrator measure (N3) and QA browser check: scratch database `ticketing_uiaudit`, Redis port 6390 DB 13 (`/tmp/ui-audit/env.sh`), API from this worktree (its `apps/api/.env` points at `ticketing_uiaudit`), web from the branch under test
+
+## Ledger
+
+| # | When | Who | What | Commit | Result |
+|---|---|---|---|---|---|
+| 1 | 2026-12-24 | SA (Mikael Aditya N, this session) | self-review SA: every BR1–BR9 has an AC; negative ACs AC5, AC6, AC7, AC11, AC16; every `Elements` row names its data and AC | 40e29e97 | pass |
+| 2 | 2026-12-24 | ARC (Mikael Aditya N, this session) | self-review ARC: `feature-plan` checklist; groups SA → ARC → FE → ARC → QA end with self-review and hand-off; BR1–BR9 and AC1–AC16 map to T6–T15 and T20–T21; one owner per path; removed symbol `dateColumnMeta` has no hit in `.agents/` or `docs/` outside review records | plan commit | pass |
