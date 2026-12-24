@@ -1,7 +1,7 @@
 # Frontend security evidence — fe-fiori-foundation, track fe
 
 Skill: frontend-security-review
-Scope: `git diff 4caa6872..6b83a50b -- apps/web` (74 files), with the affected route, permission, hook, service, and backend route chains. CODE r1 re-review: `git diff b377488a..6b83a50b -- apps/web` (13 files).
+Scope: `git diff 4caa6872..78f6115b -- apps/web` (75 files), with the affected route, permission, hook, service, and backend route chains. CODE r1 re-review: `git diff b377488a..6b83a50b -- apps/web` (13 files). QA Q1/Q2 re-review: `git diff fef74d09..78f6115b -- apps/web` (2 files).
 Reviewer: Codex gpt-6.2-sol (FE self-review).
 
 Findings: none.
