@@ -249,6 +249,8 @@ Re-review: <what was re-checked after the fixes>
 Status: PASS
 ```
 
+Start each label line with the bare label, such as `Re-review:`; put a qualifier after the colon (L222). The scan matches only `^Re-review\s*:`.
+
 Commit source and evidence before scanning (L158). For inline work, scan the merge base of
 the PR base and `HEAD` (`bun scripts/branch-base.ts --merge-base`). Put the output in `Re-review:` and, in a `bug-fix` job (bugfix or
 hotfix), in the bug report's `Security:` line. Commit the evidence update and rerun the scan.

@@ -60,6 +60,8 @@ feature. Never add another UI kit (MUI, Ant Design, Chakra, Mantine, `react-sele
 `react-datepicker`). A new primitive follows DS-N05: tokens only, keyboard and
 `focus-visible` ring, `className` through `cn()`, no business logic.
 
+For the shadcn Chart, drop `ChartStyle` and set the `--color-<key>` variables through the `style` prop (L224). FS03 bans its `<style>` element.
+
 ## Tokens and type
 
 Token values and the utility map: `references/design-tokens.md`. Short form:

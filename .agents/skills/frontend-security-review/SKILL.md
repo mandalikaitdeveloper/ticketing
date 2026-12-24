@@ -204,6 +204,8 @@ Re-review: <what was checked again after the fixes, with the command output>
 Status: PASS
 ```
 
+Start each label line with the bare label, such as `Re-review:`; put a qualifier after the colon (L222). The scan matches only `^Re-review\s*:`.
+
 Write `Status: PASS` only when no open finding remains. Commit the source and evidence before
 the scan because it reads committed refs only (L158). For inline work, run
 `bun run check:security -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD`. Put the output in `Re-review:` and,

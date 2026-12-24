@@ -3,6 +3,8 @@
 This file tells you how to set up a server and how to deploy and roll back Ticketing.
 The branch model is in `docs/ai-development-flow.md` §2.0.1. This file does not repeat it.
 
+Write an observed server setup as observed, with host and date. Ask the user before this file makes it standard (L227).
+
 ## How the code reaches a server
 
 1. A work branch merges into `dev`.
@@ -17,6 +19,8 @@ Nobody edits them. Nobody opens a pull request into them.
 ## Server setup (once per server)
 
 Warning: use one folder and one branch per server. The test server tracks `staging`. The production server tracks `main`.
+
+Over SSH, never `pkill -f` text from your own command; kill the `pgrep` PIDs of the full binary path (L228).
 
 1. Install `git`, `bun` (the version in `package.json` → `packageManager`), Node.js, and PM2.
    - `npm install -g pm2`
@@ -104,6 +108,7 @@ Warning: when another proxy holds port 80 or 443, nginx cannot start. Stop and r
 5. Get the certificate: `sudo certbot --nginx --redirect -d <host>`. Certbot adds `listen 443 ssl`, the certificate lines, and the redirect from port 80. It also renews the certificate.
    Then change both `listen ... 443 ssl` lines to `443 ssl http2`, and run step 4 again.
    Check that `systemctl is-active certbot.timer` prints `active`, and that `sudo certbot renew --dry-run` succeeds.
+   After an install under `policy-rc.d`, enable each new service and timer, such as `certbot.timer`, and check it (L229).
 6. In `apps/api/.env`, set `HOSTNAME=127.0.0.1` and `TRUSTED_PROXIES=loopback`.
 7. In `apps/web/.env`, set `HOST=127.0.0.1`.
 8. Restart the apps: `pm2 restart ticketing-api-<env> ticketing-worker-<env> ticketing-web-<env> --update-env`.
@@ -139,7 +144,7 @@ server {
 Rules for the config:
 
 - `X-Forwarded-For` must be `$remote_addr`. Do not use `$proxy_add_x_forwarded_for`: it passes a value that the client wrote, and the API then trusts a forged address (ADR 0026).
-- `client_max_body_size` must stay above 16 MiB on `/api/`. The default of nginx is 1 MiB, and a larger attachment upload then fails with an HTML 413 from nginx. The extra 1 MiB lets the API send its own JSON 413.
+- `client_max_body_size` must stay above 16 MiB on `/api/`. The default of nginx is 1 MiB, and a larger attachment upload then fails with an HTML 413 from nginx. The extra 1 MiB lets the API send its own JSON 413. Before you change the limit, grep `bodyLimit` and `MAX_UPLOAD_BYTES` in `apps/api/src` and read every hit (L226).
 - Keep `proxy_set_header` lines at the `server` level. A `location` with its own `proxy_set_header` line drops all lines of the `server` level.
 - When attachments go to MinIO on the same host with a path-style bucket on this host name, add `location /<bucket>/ { proxy_pass http://127.0.0.1:9000; }`. Keep `Host $host`: the presigned link is signed for this host name.
 
