@@ -14,6 +14,10 @@ import { CleanActivityLogDialog } from "./clean-dialog";
 
 export { buildActivityLogQueryParams } from "../activity-log.utils";
 
+// CDP on 2026-12-25 measured a 467 px full-mode minimum with 12 px text and long rows;
+// 700 pops in Aktivitas and Email at a 668 px container (AC3, D4).
+const ACTIVITY_LOG_POP_IN_THRESHOLD = 700;
+
 export function ActivityLogPage() {
     usePageTitle("Log Aktivitas");
 
@@ -70,6 +74,7 @@ export function ActivityLogPage() {
                         <Skeleton className="h-64 w-full rounded-md" />
                     ) : (
                         <DataTable
+                            popInThreshold={ACTIVITY_LOG_POP_IN_THRESHOLD}
                             tableId="activity-log-list"
                             columns={columns}
                             data={items}

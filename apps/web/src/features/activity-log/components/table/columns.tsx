@@ -23,7 +23,8 @@ export const ActivityLogColumns = (): DataTableColumnDef<ResponseActivityLogDTO>
     {
         id: "created_at",
         accessorKey: "created_at",
-        header: "WAKTU",
+        header: "Waktu",
+        meta: { label: "Waktu", date: true },
         cell: ({ row }) => (
             <span className="font-mono text-xs text-muted-foreground whitespace-nowrap">
                 {ParseDate(row.original.created_at)} WIB
@@ -33,7 +34,8 @@ export const ActivityLogColumns = (): DataTableColumnDef<ResponseActivityLogDTO>
     {
         id: "activity",
         accessorKey: "activity",
-        header: "AKTIVITAS",
+        header: "Aktivitas",
+        meta: { label: "Aktivitas", popIn: true },
         cell: ({ row }) => (
             <Badge variant={activityVariant(row.original.activity)} className="font-mono text-[10px]">
                 {row.original.activity}
@@ -43,15 +45,17 @@ export const ActivityLogColumns = (): DataTableColumnDef<ResponseActivityLogDTO>
     {
         id: "email",
         accessorKey: "email",
-        header: "EMAIL",
-        cell: ({ row }) => <span className="text-sm">{row.original.email}</span>,
+        header: "Email",
+        meta: { label: "Email", popIn: true },
+        cell: ({ row }) => <span className="wrap-anywhere whitespace-normal">{row.original.email}</span>,
     },
     {
         id: "description",
         accessorKey: "description",
-        header: "DESKRIPSI",
+        header: "Deskripsi",
+        meta: { label: "Deskripsi", getCellClassName: () => "whitespace-normal" },
         cell: ({ row }) => (
-            <span className="line-clamp-2 max-w-md text-xs text-muted-foreground">
+            <span className="line-clamp-2 max-w-md wrap-anywhere text-xs text-muted-foreground">
                 {row.original.description}
             </span>
         ),

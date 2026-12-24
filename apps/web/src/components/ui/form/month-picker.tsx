@@ -45,7 +45,7 @@ export function MonthPicker({
                 <Button
                     variant={"outline"}
                     className={cn(
-                        "w-full justify-start text-left font-medium h-9 px-3 text-[11px] border-border bg-card hover:bg-muted transition-colors shadow-none",
+                        "w-full justify-start text-left font-medium h-9 px-3 text-[11px] border-input bg-card hover:bg-muted transition-colors shadow-none",
                         !value && "text-muted-foreground",
                         className
                     )}

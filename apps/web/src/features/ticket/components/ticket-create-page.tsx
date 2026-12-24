@@ -92,8 +92,7 @@ export function TicketCreatePage() {
             <Form methods={form} noValidate onSubmit={form.handleSubmit(submit)} className="flex min-h-0 flex-col rounded-md border bg-card">
                 {/* DS-F06: only the fields scroll, so the actions never cover attachments.
                     `relative` makes this box clip its absolute sr-only children; otherwise they scroll the whole page. */}
-                <div className="relative grid grid-cols-1 gap-5 overflow-y-auto scroll-py-4 p-4 sm:p-6
-                    [&_label.block]:text-sm [&_label.block]:font-semibold [&_label.block]:normal-case [&_label.block]:text-foreground">
+                <div className="relative grid grid-cols-1 gap-5 overflow-y-auto scroll-py-4 p-4 sm:p-6">
                     <TicketFields form={form} categories={categories} busy={busy} />
                     <TicketAttachmentsField compact files={files} error={fileError} disabled={busy} onChange={setFiles} onError={setFileError} />
                 </div>
@@ -104,7 +103,7 @@ export function TicketCreatePage() {
                     {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
                     <div className="flex flex-wrap justify-end gap-2 max-lg:[&>button]:min-h-11">
                         <Button type="button" variant="outline" disabled={busy} onClick={() => void navigate({ to: "/ticket" })}>Batal</Button>
-                        <Button type="submit" variant="success" disabled={busy || categories.isPending || categories.isError || !categories.data?.items.length}>
+                        <Button type="submit" disabled={busy || categories.isPending || categories.isError || !categories.data?.items.length}>
                             {busy ? "Menyimpan..." : "Buat Tiket"}
                         </Button>
                     </div>

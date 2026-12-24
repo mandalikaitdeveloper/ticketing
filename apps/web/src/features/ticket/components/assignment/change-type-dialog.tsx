@@ -44,13 +44,13 @@ export function ChangeTypeDialog({ ticket, onClose, onCloseAutoFocus, onMissing 
 
     return (
         <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-            <DialogContent className="sm:max-w-xl" showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}>
+            <DialogContent fullScreenBelowSm className="sm:max-w-xl" showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}>
                 <DialogHeader>
                     <DialogTitle>Ubah Jenis dan Kategori</DialogTitle>
                     <DialogDescription>{ticketNumber(ticket.number)} · {ticket.title}</DialogDescription>
                 </DialogHeader>
-                <Form methods={form} noValidate onSubmit={form.handleSubmit(submit)} className="grid gap-4">
-                    <RadioGroupForm name="type" control={form.control} label="Jenis Permintaan" options={ticketTypeOptions} disabled={busy} />
+                <Form methods={form} noValidate onSubmit={form.handleSubmit(submit)} className="max-sm:flex max-sm:flex-1 max-sm:flex-col grid gap-4">
+                    <RadioGroupForm name="type" control={form.control} label="Jenis permintaan" options={ticketTypeOptions} disabled={busy} />
                     <TicketCategoryField control={form.control} error={form.formState.errors.category_id}
                         categories={categories} current={ticket.category} busy={busy} />
                     {form.formState.errors.root?.message && <p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}

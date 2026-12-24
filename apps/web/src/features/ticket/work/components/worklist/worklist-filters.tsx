@@ -30,9 +30,9 @@ export function WorklistFilters({ query, search, setSearch, update, reset }: {
                 <InputGroupInput aria-label="Cari tiket" placeholder="Cari tiket" value={search}
                     maxLength={100} onChange={(event) => setSearch(event.target.value)} />
             </InputGroup>
-            {statuses.length > 0 && <FilterSelect label="Semua status" value={query.status} options={statuses}
+            {statuses.length > 0 && <FilterSelect label="Status" allLabel="Semua status" prefix value={query.status} options={statuses}
                 labels={TICKET_STATUS_LABELS} onChange={(status) => update({ status })} />}
-            <FilterSelect label="Semua prioritas" value={query.priority} options={TICKET_PRIORITY}
+            <FilterSelect label="Prioritas" allLabel="Semua prioritas" prefix value={query.priority} options={TICKET_PRIORITY}
                 labels={TICKET_PRIORITY_LABELS} onChange={(priority) => update({ priority })} />
             {(worklistHasFilters(query) || search.trim()) && <Button type="button" variant="ghost" onClick={reset}>Atur Ulang</Button>}
         </div>

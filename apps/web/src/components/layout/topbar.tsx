@@ -17,6 +17,9 @@ import { UserAvatar } from "./user-avatar";
 import { AccountMenuItems } from "./account-menu-items";
 import { LogoutMenuItem } from "./logout-menu-item";
 import { NavigationProgress } from "@/components/route-pending";
+import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useTooltipFocusReturn } from "@/components/ui/use-tooltip-focus-return";
 
 interface TopbarProps {
     onMenuClick?: () => void;
@@ -29,33 +32,41 @@ export function Topbar({ onMenuClick, onToggleSidebar, sidebarCollapsed = false 
     const title = useCurrentPageTitle();
 
     const initials = initialsOf(user?.name);
+    const tip = useTooltipFocusReturn();
 
     return (
         <header className="relative flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border bg-background/80 px-4 backdrop-blur-sm md:px-6">
             <div className="flex min-w-0 items-center gap-2">
-                <button
-                    type="button"
+                <Tooltip>
+                <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon"
                     onClick={onMenuClick}
-                    className="grid size-9 shrink-0 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground lg:hidden"
+                    className="size-11 shrink-0 text-muted-foreground hover:text-foreground lg:hidden"
                     aria-label="Buka menu navigasi"
                 >
-                    <Menu className="size-4.5" />
-                </button>
+                    <Menu aria-hidden="true" className="size-4.5" />
+                </Button>
+                </TooltipTrigger>
+                <TooltipContent>Buka menu navigasi</TooltipContent>
+                </Tooltip>
 
                 {onToggleSidebar && (
-                    <button
-                        type="button"
+                    <Tooltip>
+                    <TooltipTrigger asChild>
+                    <Button variant="ghost" size="icon"
                         onClick={onToggleSidebar}
-                        className="hidden size-9 shrink-0 place-items-center rounded-md border border-border text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground lg:grid"
+                        className="hidden size-9 shrink-0 text-muted-foreground hover:text-foreground lg:inline-flex"
                         aria-label={sidebarCollapsed ? "Perluas sidebar" : "Ciutkan sidebar"}
-                        title={sidebarCollapsed ? "Perluas sidebar (⌘B / Ctrl+B)" : "Ciutkan sidebar (⌘B / Ctrl+B)"}
                     >
                         {sidebarCollapsed ? (
-                            <PanelLeftOpen className="size-4.5" />
+                            <PanelLeftOpen aria-hidden="true" className="size-4.5" />
                         ) : (
-                            <PanelLeftClose className="size-4.5" />
+                            <PanelLeftClose aria-hidden="true" className="size-4.5" />
                         )}
-                    </button>
+                    </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{sidebarCollapsed ? "Perluas sidebar (⌘B / Ctrl+B)" : "Ciutkan sidebar (⌘B / Ctrl+B)"}</TooltipContent>
+                    </Tooltip>
                 )}
 
                 <nav className="flex min-w-0 items-center gap-1.5 text-sm" aria-label="Jejak halaman">
@@ -70,16 +81,20 @@ export function Topbar({ onMenuClick, onToggleSidebar, sidebarCollapsed = false 
                     <NotificationBell />
                 </Can>
                 <DropdownMenu>
+                    <Tooltip {...tip.tooltipProps}>
+                    <TooltipTrigger asChild {...tip.triggerProps}>
                     <DropdownMenuTrigger asChild>
-                        <button
-                            type="button"
-                            className="grid size-8 cursor-pointer place-items-center rounded-full bg-secondary text-xs font-bold text-primary ring-1 ring-primary/30 transition-shadow hover:ring-primary/60"
+                        <Button variant="ghost" size="icon"
+                            className="size-11 rounded-full bg-secondary text-xs font-bold text-secondary-foreground lg:size-8"
                             aria-label="Akun"
                         >
                             <UserAvatar initials={initials} className="size-8" fallbackClassName="bg-transparent" />
-                        </button>
+                        </Button>
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="w-52">
+                    </TooltipTrigger>
+                    <TooltipContent>Akun</TooltipContent>
+                    </Tooltip>
+                    <DropdownMenuContent align="end" className="w-52" onCloseAutoFocus={tip.markFocusReturn}>
                         <DropdownMenuLabel className="font-normal">
                             <div className="flex flex-col space-y-1">
                                 <p className="text-sm font-semibold leading-none">
@@ -89,8 +104,8 @@ export function Topbar({ onMenuClick, onToggleSidebar, sidebarCollapsed = false 
                                     {user?.email}
                                 </p>
                                 <div className="mt-1 flex items-center gap-1">
-                                    <Shield className="size-3 text-primary/80" />
-                                    <span className="text-[10px] font-bold uppercase tracking-wider text-primary/80">
+                                    <Shield aria-hidden="true" className="size-3 text-muted-foreground" />
+                                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
                                         {roleDisplayName(user)}
                                     </span>
                                 </div>

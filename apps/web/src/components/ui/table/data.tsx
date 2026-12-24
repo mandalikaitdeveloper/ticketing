@@ -53,6 +53,9 @@ interface DataTableProps<TData extends RowData> {
     persistState?: boolean;
     /** Pins of a browser without saved pins, and of "Reset ke Default". Pass a module constant. */
     defaultPinning?: PinPreference;
+    /** Show the column pin controls in the headers. Defaults to true. */
+    showPinControls?: boolean;
+    popInThreshold?: number;
     selectedCount?: number;
     renderSelectedActions?: (selectedRows: TData[]) => React.ReactNode;
     /** When provided, table enables row expansion. Function returns React node to render
@@ -116,6 +119,8 @@ function DataTableView<TData extends RowData>({
     enableReorder = true,
     persistState = true,
     defaultPinning,
+    showPinControls = true,
+    popInThreshold,
     renderSelectedActions,
     selectedCount,
     renderSubComponent,
@@ -128,6 +133,17 @@ function DataTableView<TData extends RowData>({
 }: DataTableProps<TData>) {
     const { pinning, isReady: pinningReady, setPinning, reset: resetPinning } = useColumnPinning(tableId, persistState, defaultPinning);
     const containerRef = useRef<HTMLDivElement>(null);
+    const [containerWidth, setContainerWidth] = useState(0);
+    const popIn = popInThreshold !== undefined && (containerWidth <= 0 || containerWidth < popInThreshold);
+    useEffect(() => {
+        const container = containerRef.current;
+        if (popInThreshold === undefined || !container || typeof ResizeObserver === "undefined") return;
+        const observer = new ResizeObserver(([entry]) => {
+            if (entry) setContainerWidth(entry.contentRect.width);
+        });
+        observer.observe(container);
+        return () => observer.disconnect();
+    }, [popInThreshold]);
     const [isOverflowing, setIsOverflowing] = useState(false);
     const [internalRowSelection, setInternalRowSelection] = useState<RowSelectionState>({});
     const [expanded, setExpanded] = useState<ExpandedState>({});
@@ -228,8 +244,23 @@ function DataTableView<TData extends RowData>({
 
     // Normalized before the table hook, so no table state is written during render (ADR 0010).
     const leafIds = leafColumnIds(columns, columnOrder);
-    const normalizedPinning = normalizePinning(pinning, leafIds, enableMultiSelect);
+    const lowPriorityIds = useMemo(() => {
+        const collect = (definitions: readonly DataTableColumnDef<TData>[]): DataTableColumnDef<TData>[] =>
+            definitions.flatMap((column) => {
+                if ("columns" in column && column.columns?.length) return collect(column.columns);
+                return column.meta?.popIn ? [column] : [];
+            });
+        return leafColumnIds(collect(columns), columnOrder);
+    }, [columns, columnOrder]);
+    const pinnableIds = leafIds.filter((id) => !lowPriorityIds.includes(id));
+    const normalizedPinning = normalizePinning(pinning, pinnableIds, enableMultiSelect);
     const pagination = { pageIndex: page - 1, pageSize };
+    const popInColumnIds = useMemo(() => popIn
+        ? lowPriorityIds.filter((id) => columnVisibility[id] !== false)
+        : [], [popIn, lowPriorityIds, columnVisibility]);
+    const gridVisibility = useMemo(() => popInColumnIds.length
+        ? { ...columnVisibility, ...Object.fromEntries(popInColumnIds.map((id) => [id, false])) }
+        : columnVisibility, [columnVisibility, popInColumnIds]);
 
     const table = useTable({
         features: dataTableFeatures,
@@ -240,7 +271,7 @@ function DataTableView<TData extends RowData>({
         pageCount: totalPages,
         state: {
             pagination,
-            columnVisibility,
+            columnVisibility: gridVisibility,
             columnOrder,
             columnPinning: normalizedPinning,
             rowSelection,
@@ -280,7 +311,7 @@ function DataTableView<TData extends RowData>({
         },
     });
 
-    const pinSignature = JSON.stringify(normalizedPinning);
+    const pinSignature = JSON.stringify([normalizedPinning, lowPriorityIds]);
     // Persist the normalized pins, keeping saved pins of columns not rendered yet.
     useEffect(() => {
         if (!pinningReady) return;
@@ -293,7 +324,7 @@ function DataTableView<TData extends RowData>({
     const rows = table.getRowModel().rows;
     const measuredRowHeight = useRef<number | undefined>(undefined);
     const rowVirtualizer = useVirtualizer({
-        count: virtualize && !renderSubComponent ? rows.length : 0,
+        count: virtualize && !popIn && !renderSubComponent ? rows.length : 0,
         getScrollElement: () => containerRef.current,
         estimateSize: () => measuredRowHeight.current ?? VIRTUAL_ROW_ESTIMATE,
         measureElement: (element, entry, instance) => {
@@ -315,7 +346,7 @@ function DataTableView<TData extends RowData>({
     } : undefined;
     // Pin offsets are written per cell, so newly rendered virtual rows need a re-measure.
     const virtualRange = isVirtual ? `${virtualItems[0]?.index ?? 0}-${virtualItems.at(-1)?.index ?? 0}` : "";
-    const layoutRevision = JSON.stringify([columnOrder, columnVisibility, page, virtualRange]);
+    const layoutRevision = JSON.stringify([columnOrder, gridVisibility, page, virtualRange, stickyFirstColumn]);
     const visibleColumnIds = table.getHeaderGroups().at(-1)?.headers.map((header) => header.column.id) ?? [];
     const visibleColumnSignature = visibleColumnIds.join("|");
     useEffect(() => {
@@ -327,7 +358,7 @@ function DataTableView<TData extends RowData>({
         if (!containerRef.current) return;
         const { scrollWidth, clientWidth } = containerRef.current;
         setIsOverflowing(scrollWidth > clientWidth);
-    }, [data, columns, columnVisibility]);
+    }, [data, columns, gridVisibility, containerWidth]);
 
     // Project the saved order onto the actual columns (handling added/removed columns like 'select');
     // columns without a saved position are appended. Never writes back, so late columns keep their place.
@@ -339,7 +370,7 @@ function DataTableView<TData extends RowData>({
     }, [columns, enableMultiSelect, enableReorder, savedOrder]);
 
     const columnSettings = (
-        <ColumnSettings table={table} columnOrder={columnOrder} enableReorder={enableReorder}
+        <ColumnSettings table={table} columnOrder={columnOrder} columnVisibility={columnVisibility} enableReorder={enableReorder}
             compactTrigger={Boolean(renderToolbar)}
             onOrderChange={updateColumnOrder} onResetPinning={resetPinning} />
     );
@@ -348,7 +379,7 @@ function DataTableView<TData extends RowData>({
             <div className="flex items-center justify-center bg-primary/10 text-primary rounded p-1 animate-pulse">
                 <SwipeIcon size={12} />
             </div>
-            <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+            <span className="text-xs font-medium text-muted-foreground uppercase tracking-wider">
                 Geser horizontal
             </span>
         </div>
@@ -375,10 +406,10 @@ function DataTableView<TData extends RowData>({
                     <div className="absolute left-14 top-16 z-50 animate-in fade-in slide-in-from-left-4 duration-300 pointer-events-none">
                         <div className="flex items-center gap-2 bg-card/95 backdrop-blur-sm border shadow-2xl rounded-2xl p-2 px-4 pointer-events-auto ring-1 ring-foreground/5">
                             <div className="flex items-center gap-3 pr-3 border-r">
-                                <div className="size-6 bg-primary/10 text-primary rounded-lg flex items-center justify-center font-black text-[10px]">
+                                <div className="size-6 bg-primary/10 text-primary rounded-lg flex items-center justify-center font-black text-xs">
                                     {effectiveSelectedCount}
                                 </div>
-                                <span className="text-[10px] font-bold text-muted-foreground uppercase tracking-widest whitespace-nowrap">
+                                <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest whitespace-nowrap">
                                     Terpilih
                                 </span>
                             </div>
@@ -399,7 +430,7 @@ function DataTableView<TData extends RowData>({
                     <DataTableGrid table={table} columnOrder={columnOrder} enableReorder={enableReorder}
                         setColumnOrder={updateColumnOrder} renderSubComponent={renderSubComponent}
                         showFooter={showFooter} stickyFirstColumn={stickyFirstColumn} virtualRows={virtualRows}
-                        renderFullWidthRow={renderFullWidthRow} />
+                        renderFullWidthRow={renderFullWidthRow} showPinControls={showPinControls} popInColumnIds={popInColumnIds} />
                 </div>
             </div>
 

@@ -23,6 +23,7 @@ import {
 import { formatWaitMoment, TICKET_PRIORITY_LABELS, ticketNumber } from "../../ticket.labels";
 import { useFormTicketAssign, useFormTicketChangePriority, useFormTicketReassign, useTicketStaffOptions, useTicketTargetSuggestion } from "../../use.ticket";
 import { assignmentFormError, type AssignmentDialogProps } from "./dialog-feedback";
+import { useInitialPicFocus } from "./use-initial-pic-focus";
 
 type TargetAction = "assign" | "reassign" | "change_priority";
 type TargetTicket = Pick<ResponseTicketAssignmentItemDTO,
@@ -109,6 +110,9 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
     const [proposalIssue, setProposalIssue] = useState<"failed" | "empty" | null>(null);
     const [authError, setAuthError] = useState<unknown>();
     const busy = form.formState.isSubmitting || assign.isPending || reassign.isPending || changePriority.isPending;
+    const picDisabled = busy || staff.isPending || staff.isError || !staffOptions.length;
+    const { picField, onBlur, onOpenAutoFocus } = useInitialPicFocus(showPic, picDisabled);
+
     const values = form.watch();
     const replacingPic = (id?: string) => !!currentPic && !!id && id !== currentPic.id;
     const transferring = replacingPic(values.assignee_id);
@@ -289,19 +293,20 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
 
     return (
         <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-            <DialogContent className="sm:max-w-xl max-sm:h-dvh max-sm:max-h-dvh max-sm:max-w-full max-sm:grid-rows-[auto_minmax(0,1fr)] max-sm:rounded-none max-sm:p-4"
-                showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}>
+            <DialogContent fullScreenBelowSm className="sm:max-w-xl max-sm:p-4"
+                showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}
+                onBlur={onBlur} onOpenAutoFocus={onOpenAutoFocus}>
                 <DialogHeader className="pr-6 text-left wrap-anywhere">
                     <DialogTitle>{title} {ticketNumber(ticket.number)}</DialogTitle>
                     <DialogDescription>{action === "reassign" ? ticket.assignee?.name ?? ticket.title : ticket.title}</DialogDescription>
                 </DialogHeader>
-                <Form methods={form} noValidate onSubmit={form.handleSubmit(submit)} className="grid min-w-0 gap-4 max-sm:min-h-0 max-sm:grid-rows-[minmax(0,1fr)_auto] max-sm:[&_fieldset]:min-w-0">
-                    <div ref={keepInputVisible} className="sm:contents max-sm:-mx-4 max-sm:grid max-sm:content-start max-sm:gap-4 max-sm:overflow-y-auto max-sm:scroll-py-8 max-sm:px-4 max-sm:py-1">
-                        {showPic && <div className="space-y-2">
+                <Form methods={form} noValidate onSubmit={form.handleSubmit(submit)} className="max-sm:flex max-sm:flex-1 max-sm:flex-col grid min-w-0 gap-4 max-sm:min-h-0 max-sm:[&_fieldset]:min-w-0">
+                    <div ref={keepInputVisible} className="sm:contents max-sm:-mx-4 max-sm:min-h-0 max-sm:flex-1 max-sm:grid max-sm:content-start max-sm:gap-4 max-sm:overflow-y-auto max-sm:scroll-py-8 max-sm:px-4 max-sm:py-1">
+                        {showPic && <div ref={picField} className="space-y-2">
                             <SelectForm name="assignee_id" control={form.control} label="PIC" options={picOptions}
                                 placeholder="Pilih staf IT" searchPlaceholder="Cari staf IT" emptyMessage="Staf IT tidak ditemukan"
                                 canSearching required isLoading={staff.isPending}
-                                disabled={busy || staff.isError || !staffOptions.length} error={form.formState.errors.assignee_id}
+                                disabled={picDisabled} error={form.formState.errors.assignee_id}
                                 onValueChange={(personId) => form.setValue("helper_ids", withoutPerson(form.getValues("helper_ids"), personId))} />
                             {transferring && <p role="status" className="text-sm text-muted-foreground">
                                 Pilih Alihkan untuk mengganti {currentPic?.name} sebagai PIC.
@@ -328,28 +333,28 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
                         </div>
                         {startEditable ? (
                             <div className="space-y-2 min-[375px]:[&_[role=radiogroup]]:grid-cols-2">
-                                <RadioGroupForm name="start_mode" control={form.control} label="Target Mulai (WIB)" options={startModeOptions}
+                                <RadioGroupForm name="start_mode" control={form.control} label="Target mulai (WIB)" options={startModeOptions}
                                     disabled={busy} onValueChange={() => void propose()} />
                                 <p className="text-xs text-muted-foreground">Pekerjaan dimulai saat staf memilih Mulai Proses.</p>
                                 {values.start_mode === "scheduled" && <div className="grid gap-2 min-[375px]:grid-cols-[minmax(0,1fr)_7rem] sm:grid-cols-2">
-                                    <DatePickerForm control={form.control} name="start_date" label="Tanggal Mulai" required
+                                    <DatePickerForm control={form.control} name="start_date" label="Tanggal mulai" required
                                         disabled={busy} onChange={() => void propose()} error={form.formState.errors.start_date} />
-                                    <TimeFieldForm control={form.control} name="start_time" label="Jam Mulai" required
+                                    <TimeFieldForm control={form.control} name="start_time" label="Jam mulai" required
                                         disabled={busy} onValueChange={() => void propose()} />
                                 </div>}
                             </div>
                         ) : (
                             <fieldset className="space-y-1">
-                                <legend className="text-sm font-semibold">Target Mulai (WIB)</legend>
+                                <legend className="text-xs font-semibold text-muted-foreground">Target mulai (WIB)</legend>
                                 <p className="text-sm">{ticket.planned_start_at ? formatWaitMoment(ticket.planned_start_at) : "Belum ditetapkan"}</p>
                             </fieldset>
                         )}
                         <fieldset className="space-y-2">
-                            <legend className="text-sm font-semibold">Target Selesai (WIB)</legend>
+                            <legend className="text-xs font-semibold text-muted-foreground">Target selesai (WIB)</legend>
                             <div className="grid gap-2 min-[375px]:grid-cols-[minmax(0,1fr)_7rem] sm:grid-cols-2">
-                                <DatePickerForm control={form.control} name="target_date" label="Tanggal Selesai" required={action === "assign"}
+                                <DatePickerForm control={form.control} name="target_date" label="Tanggal selesai" required={action === "assign"}
                                     disabled={busy || targetLocked} onChange={keepManualTarget} error={form.formState.errors.target_date} />
-                                <TimeFieldForm control={form.control} name="target_time" label="Jam Selesai" required={action === "assign"}
+                                <TimeFieldForm control={form.control} name="target_time" label="Jam selesai" required={action === "assign"}
                                     disabled={busy || targetLocked} onValueChange={keepManualTarget} />
                             </div>
                             {targetLocked && <p className="text-xs text-muted-foreground">Target tidak dapat diubah saat tiket menunggu pemohon.</p>}
@@ -366,9 +371,9 @@ export function AssignmentDialog({ action, ticket, onClose, onCloseAutoFocus, on
                         {!showPic && helperField}
                         {form.formState.errors.root?.message &&<p role="alert" className="text-sm text-destructive">{form.formState.errors.root.message}</p>}
                     </div>
-                    <DialogFooter className="max-sm:static max-sm:-mx-4 max-sm:-mb-4 max-sm:flex-row max-sm:justify-end max-sm:px-4 max-sm:pb-4 max-sm:[&_button]:h-11">
+                    <DialogFooter className="max-sm:-bottom-4 max-sm:-mx-4 max-sm:-mb-4 max-sm:flex-row max-sm:justify-end max-sm:px-4 max-sm:pb-4 max-sm:[&_button]:h-11">
                         <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Batal</Button>
-                        <Button type="submit" disabled={busy || proposing || ((needsStaff || transferring) && (!staffOptions.length || staff.isError))}>
+                        <Button type="submit" variant={action === "change_priority" && !transferring ? "success" : "default"} disabled={busy || proposing || ((needsStaff || transferring) && (!staffOptions.length || staff.isError))}>
                             {busy ? busyLabel : confirm}
                         </Button>
                     </DialogFooter>

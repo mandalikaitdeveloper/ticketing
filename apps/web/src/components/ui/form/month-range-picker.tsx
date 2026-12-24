@@ -112,7 +112,7 @@ export function MonthRangePicker({
                 <Button
                     variant="outline"
                     className={cn(
-                        "justify-start text-left font-medium h-9 px-3 text-[11px] border-border bg-card hover:bg-muted transition-colors shadow-none w-56",
+                        "justify-start text-left font-medium h-9 px-3 text-[11px] border-input bg-card hover:bg-muted transition-colors shadow-none w-56",
                         !from && "text-muted-foreground",
                         className,
                     )}

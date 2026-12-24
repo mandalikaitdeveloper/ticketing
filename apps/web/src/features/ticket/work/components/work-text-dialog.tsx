@@ -1,3 +1,4 @@
+import { useDiscardGuard } from "@/components/ui/dialog/use-discard-guard";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { UseMutationResult } from "@tanstack/react-query";
 import { useRef, useState } from "react";
@@ -44,6 +45,7 @@ export function WorkTextDialog({ ticket, title, label, fieldsSchema, description
     const [fileIssue, setFileIssue] = useState<string>();
     const form = useForm<{ body: string }>({ resolver: zodResolver(fieldsSchema), defaultValues: { body: "" } });
     const busy = form.formState.isSubmitting || mutation.isPending;
+    const discard = useDiscardGuard({ dirty: form.formState.isDirty || files.length > 0, busy, onClose });
 
     async function submit({ body }: { body: string }) {
         if (submitting.current) return;
@@ -70,13 +72,13 @@ export function WorkTextDialog({ ticket, title, label, fieldsSchema, description
     }
 
     return (
-        <Dialog open onOpenChange={(open) => { if (!open && !busy) onClose(); }}>
-            <DialogContent className="sm:max-w-lg" showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}>
+        <Dialog open onOpenChange={discard.onOpenChange}>
+            <DialogContent fullScreenBelowSm onInteractOutside={discard.onInteractOutside} className="sm:max-w-lg" showCloseButton={!busy} onCloseAutoFocus={onCloseAutoFocus}>
                 <DialogHeader>
                     <DialogTitle>{title} {ticketNumber(ticket.number)}</DialogTitle>
                     <DialogDescription>{description}</DialogDescription>
                 </DialogHeader>
-                <Form methods={form} noValidate className="grid gap-4" onSubmit={form.handleSubmit(submit)}>
+                <Form methods={form} noValidate className="max-sm:flex max-sm:flex-1 max-sm:flex-col grid gap-4" onSubmit={form.handleSubmit(submit)}>
                     {form.formState.errors.root?.message && <Alert variant="destructive"><AlertDescription>{form.formState.errors.root.message}</AlertDescription></Alert>}
                     <div className="space-y-1">
                         {/* The DOM id differs from the reply composer's `body` on the same page, so each label finds its own field. */}
@@ -86,11 +88,12 @@ export function WorkTextDialog({ ticket, title, label, fieldsSchema, description
                     </div>
                     <TicketAttachmentsField files={files} error={fileIssue} disabled={busy} onChange={setFiles} onError={setFileIssue} />
                     <DialogFooter>
-                        <Button type="button" variant="outline" disabled={busy} onClick={onClose}>Batal</Button>
+                        <Button type="button" variant="outline" disabled={busy} onClick={discard.onCancel}>Batal</Button>
                         <Button type="submit" disabled={busy}>{busy ? busyLabel : submitLabel}</Button>
                     </DialogFooter>
                 </Form>
             </DialogContent>
+            {discard.confirm}
         </Dialog>
     );
 }

@@ -72,7 +72,8 @@ export function workHeaderEntries(row: WorkMenuRow, has: (key: PermissionKey) =>
         if (action === "start") continue;
         entries.push({ kind: action, label, primary: action === "close", ...(disabledText ? { disabledText } : {}) });
     }
-    return entries;
+    const firstPrimary = entries.findIndex((entry) => entry.primary);
+    return entries.map((entry, index) => ({ ...entry, primary: index === firstPrimary }));
 }
 
 export type BackTarget = "assignment" | "worklist" | "mine";
