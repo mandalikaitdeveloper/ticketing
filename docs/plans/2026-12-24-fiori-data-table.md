@@ -476,3 +476,4 @@ Notes:
 | task | CODE r1 fix S2-F1 | codex:gpt-6.2-sol | 8b392667 → b79d56fc | `test:ui` table, category, ticket | 0 | Kategori comment cites 557 px. no lesson |
 | task | CODE r1 fix S3-F1 | codex:gpt-6.2-sol | b79d56fc → 211f534a | `test:ui` table, category, ticket; consumers; `typecheck` | 0; 0; 0 | Shared `features/ticket/components/requester-cell.tsx`; queue and worklist tests unchanged. no lesson |
 | verify | CODE r1 fix | orchestrator (claude:opus-5-5) | 211f534a | `test:ui` table, category, holiday, department, activity-log, ticket; `typecheck` (8192) | 0; 0 | UI 544 |
+| review-CODE | track fe r2 | agy:gemini-4-neon-high | 211f534a | `agy --mode plan --sandbox` (delta 0b207495..211f534a) | APPROVED, 211f534a, 0 open | [code track r2](../reviews/2026-12-24-fiori-data-table-code-track-r2.md) |
