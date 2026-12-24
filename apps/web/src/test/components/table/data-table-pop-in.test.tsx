@@ -40,6 +40,10 @@ test("moves low-priority columns into ordered description pairs until the table 
     resize(799);
     expect(headers()).toEqual(["Kode"]);
     expect(pairs()).toEqual([["Nama", "Rina", "Tanggal", "24 Des"], ["Tanggal", "25 Des"]]);
+    for (const label of table.querySelectorAll("tbody dl dt")) {
+        expect(label.classList.contains("font-semibold")).toBe(false);
+        expect(label.classList.contains("text-muted-foreground")).toBe(true);
+    }
     const lists = [...table.querySelectorAll("tbody tr dl")];
     expect(lists.map((list) => list.textContent)).toEqual(["Nama: Rina · Tanggal: 24 Des", "Tanggal: 25 Des"]);
     const groups = [...table.querySelectorAll("tbody dl > div")];

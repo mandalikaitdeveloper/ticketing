@@ -125,7 +125,7 @@ const BodyRow = memo(function BodyRow<TData extends RowData>({ row, measureEleme
                         <dl className="flex flex-wrap items-baseline gap-x-1 gap-y-1">
                             {popInCells.map(({ cell, label }, index) => (
                                 <div key={cell.id} className="min-w-0">
-                                    <dt className="inline font-semibold">{label}</dt>
+                                    <dt className="inline text-muted-foreground">{label}</dt>
                                     <dd className="inline">
                                         <span aria-hidden="true">: </span>
                                         {flexRender(cell.column.columnDef.cell, cell.getContext())}

@@ -419,6 +419,9 @@ it("keeps Aksi last and moves the low-priority columns into pop-ins at narrow ta
     resize(700);
     expect(headers()).toEqual(["Tiket", "Status", "Dibuat", "Aksi"]);
     expect(popIn()).toEqual(["Pemohon", "Jenis"]);
+    const department = within(table()).getByText("gudang");
+    expect(department.closest("dl")).toBeTruthy();
+    expect(department.classList.contains("[dl_&]:[font-size:inherit]")).toBe(true);
     assertDate("Dibuat", "created");
     resize(950);
     expect(headers()).toEqual(["Tiket", "Pemohon", "Status", "Jenis", "Dibuat", "Aksi"]);
@@ -451,6 +454,23 @@ it("gives the queue card one detail link and a separate raised action group", ()
     expect(links[0]?.contains(assign)).toBe(false);
     expect(assign.parentElement?.matches(".relative.z-10")).toBe(true);
     expect(assign.parentElement?.classList.contains("max-lg:gap-2")).toBe(true);
+});
+
+it.each([
+    { label: "Dibuat", column: "created", view: "unassigned", width: 950 },
+    { label: "Target", column: "target", view: "assigned", width: 1134 },
+] as const)("keeps the date together in the $label column", ({ column, view, width }) => {
+    const resize = stubTableWidth();
+    const query = { view, page: 1, take: 20 };
+    const date = new Date("2026-12-24T00:00:00Z");
+    const ticket = makeTicket({ created_at: date, target_at: date, allowed_actions: [] });
+    render(<QueueRows data={{ items: [ticket], page: 1, take: 20, total: 1, query }} view={view}
+        onAction={vi.fn()} onPageChange={vi.fn()} onPageSizeChange={vi.fn()} />);
+    resize(width);
+
+    const cell = screen.getByRole("table").querySelector(`td[data-column-id="${column}"]`);
+    expect(cell?.textContent).toBe("24 Des 2026, 07.00");
+    expect(cell?.querySelector(".whitespace-nowrap")?.textContent).toBe("24 Des 2026,");
 });
 
 it("gives Muat Ulang a 44px target below lg", async () => {

@@ -91,7 +91,7 @@ const baseColumns: DataTableColumnDef<Row>[] = [
     { id: "requester", accessorFn: (row) => row.requester.name, header: "Pemohon", meta: { popIn: true },
         cell: ({ row }) => <span className="wrap-anywhere whitespace-normal">
             {row.original.requester.name}{" "}
-            <span className="block text-xs text-muted-foreground [dl_&]:inline [dl_&]:before:content-['('] [dl_&]:after:content-[')']">
+            <span className="block text-xs text-muted-foreground [dl_&]:inline [dl_&]:[font-size:inherit] [dl_&]:before:content-['('] [dl_&]:after:content-[')']">
                 {departmentLabel(row.original)}
             </span>
         </span> },
@@ -105,15 +105,22 @@ const dateColumnMeta = {
     align: "end",
     getCellClassName: () => "whitespace-normal tabular-nums",
 } as const;
+
+function QueueDate({ value }: { value: Date | string }) {
+    const dateTime = ParseDate(value);
+    const timeSeparator = dateTime.lastIndexOf(" ");
+    return <><span className="whitespace-nowrap">{dateTime.slice(0, timeSeparator)}</span>{dateTime.slice(timeSeparator)}</>;
+}
+
 const unassignedColumns: DataTableColumnDef<Row>[] = [
-    { id: "created", header: "Dibuat", meta: dateColumnMeta, cell: ({ row }) => ParseDate(row.original.created_at) },
+    { id: "created", header: "Dibuat", meta: dateColumnMeta, cell: ({ row }) => <QueueDate value={row.original.created_at} /> },
 ];
 const assignedColumns: DataTableColumnDef<Row>[] = [
     { id: "priority", accessorKey: "priority", header: "Prioritas", meta: { popIn: true },
         cell: ({ row }) => row.original.priority ? TICKET_PRIORITY_LABELS[row.original.priority] : "–" },
     { id: "assignee", header: "Staf IT", cell: ({ row }) => <span className="wrap-anywhere whitespace-normal">{assigneeWithHelpers(row.original.assignee, row.original.helpers)}</span> },
     { id: "target", header: "Target", meta: dateColumnMeta, cell: ({ row }) => <span className="flex flex-wrap items-center justify-end gap-2 whitespace-normal">
-        <span>{row.original.target_at ? ParseDate(row.original.target_at) : "–"}</span>
+        <span>{row.original.target_at ? <QueueDate value={row.original.target_at} /> : "–"}</span>
         <TargetMarkPill mark={row.original.target_mark} />
     </span> },
     { id: "updated", accessorKey: "updated_at", header: "Diperbarui", meta: { ...dateColumnMeta, popIn: true },
