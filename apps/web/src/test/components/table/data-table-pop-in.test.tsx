@@ -33,13 +33,20 @@ test("moves low-priority columns into ordered description pairs until the table 
     });
     const headers = () => screen.getAllByRole("columnheader").map((header) => header.textContent);
     const pairs = () => [...table.querySelectorAll("tbody tr dl")].map((list) =>
-        [...list.querySelectorAll("dt, dd")].map((part) => part.textContent?.replace(/^: /, "")),
+        [...list.querySelectorAll("dt, dd")].map((part) => part.textContent?.replace(/^: | · $/g, "")),
     );
 
     expect(headers()).toEqual(["Kode"]);
     resize(799);
     expect(headers()).toEqual(["Kode"]);
     expect(pairs()).toEqual([["Nama", "Rina", "Tanggal", "24 Des"], ["Tanggal", "25 Des"]]);
+    const lists = [...table.querySelectorAll("tbody tr dl")];
+    expect(lists.map((list) => list.textContent)).toEqual(["Nama: Rina · Tanggal: 24 Des", "Tanggal: 25 Des"]);
+    const groups = [...table.querySelectorAll("tbody dl > div")];
+    expect(groups.map((group) => [...group.children].map((child) => child.tagName)))
+        .toEqual([["DT", "DD"], ["DT", "DD"], ["DT", "DD"]]);
+    const separators = [...table.querySelectorAll("tbody dl span")].filter((span) => span.textContent === " · ");
+    expect(separators.map((separator) => separator.getAttribute("aria-hidden"))).toEqual(["true"]);
     resize(801);
     expect(headers()).toEqual(["Kode", "Nama", "Tanggal"]);
     expect(pairs()).toEqual([]);
