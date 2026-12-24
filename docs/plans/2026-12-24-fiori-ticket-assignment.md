@@ -28,10 +28,14 @@ foundation of PR #219 ([plan](2026-12-24-fe-fiori-foundation.md),
   loading. Any backend, `@ticketing/shared`, or permission change. The DS-L08 layout of
   "Antrean Saya" beyond the shared filter-select label (see ASSUMPTION A1).
 - **Affected.** `apps/web/src/features/ticket/components/queue/**`,
-  `features/ticket/components/filter-select.tsx` (also used by "Antrean Saya"),
+  `features/ticket/components/filter-select.tsx` and its caller
+  `features/ticket/work/components/worklist/worklist-filters.tsx` ("Antrean Saya"),
   `features/ticket/components/assignment/assignment-dialog.tsx`,
   `components/ui/table/{data,data-table-grid,data-table-pagination}.tsx` (every `DataTable`),
-  `docs/DESIGN.md` (DS-G03 dates), `docs/modules/ticket/assignment/ui.md`.
+  `components/ui/table/use-column-pinning.ts`, `docs/DESIGN.md` and `docs/design.rules.json`
+  (DS-G03 dates), the DS-G03 mirrors in `frontend-design/SKILL.md:92` and
+  `frontend-ui/references/data-table.md:157` (DESIGN Change Process item 4; see N9),
+  `docs/modules/ticket/assignment/ui.md`.
 
 ### Codebase findings
 
@@ -43,7 +47,7 @@ Exists:
   (`size="sm"`, 32px at every width, `:90`), skeleton, error, and the empty texts of DS-G06.
 - Filters `queue-filters.tsx:84-131`: filter row from `lg` (`lg:bg-muted/50`); below `lg` a
   `Dialog` with `fullScreenBelowSm`. Each `FilterSelect` calls `update` at once, so a choice
-  writes the URL at once (`:75-81`). "Lihat n tiket" only closes (`:116-118`). Badges of the
+  writes the URL at once (`:64`, `:75-81`). "Lihat n tiket" only closes (`:116-118`). Badges of the
   active filters below `lg` (`:122-130`).
 - `features/ticket/components/filter-select.tsx:15-16`: the trigger shows only the value; the
   field name is in `aria-label` and in the "all" item. Callers: `queue-filters.tsx`,
@@ -60,6 +64,8 @@ Exists:
 - `components/ui/table/data-table-pagination.tsx:65-126`: page-size select `size="sm"` and four
   icon buttons without a `Tooltip`. Used by every `DataTable` (7 callers) and directly by three
   card lists (`ticket/components/index.tsx`, `queue-rows.tsx`, `worklist-rows.tsx`).
+- `components/ui/form/select.tsx:110`: `SelectForm` sets `disabled={isLoading || disabled}` on its
+  trigger. Callers: `assignment-dialog.tsx`, `ticket-fields.tsx`, `bulk-others-dialog.tsx`.
 - `assignment-dialog.tsx:301-306`: the PIC `SelectForm` is disabled while the staff list loads
   (`isLoading`, `!staffOptions.length`), so the first focus goes to the next enabled field.
 - Counter `assignment_queue` exists (`packages/shared/src/ticket/summary/summary.schema.ts:23`),
@@ -118,7 +124,7 @@ Practice:
 | BR7 | Below `lg`, each queue card is one named link to the ticket detail; row actions are sibling controls, not inside the link | `frontend-design` responsive.md; DS-L08 | `queue-rows.tsx` | planned |
 | BR8 | From `lg`, a filter select shows its field name with the chosen value, for example "Status: Baru" | user answer 2026-12-24; audit C-13; Fiori filter bar | `filter-select.tsx` | planned |
 | BR9 | Date and time columns align right with tabular figures; the header aligns like its cells | user answer 2026-12-24; audit C-16; Fiori cheat sheet | `queue-rows.tsx`, DS-G03 in `docs/DESIGN.md` | planned |
-| BR10 | When the assign dialog opens, the first focus is in the PIC field, also while the staff list loads | `ticket/assignment/ui.md` → Assign dialog; audit C-07; user answer 2026-12-24 | `assignment-dialog.tsx` | planned |
+| BR10 | When the assign dialog opens, the first focus never lands on another field: it is in the PIC field, or, while the staff list loads, on the dialog itself and then in the PIC field when the list arrives, unless the user has moved the focus | `ticket/assignment/ui.md` → Assign dialog; audit C-07; user answer 2026-12-24 | `assignment-dialog.tsx` | planned |
 | BR11 | The list stays paged with 20 rows per page in both tabs; the data, order, and URL state do not change | user answer 2026-12-24 (ui.md → List loading mode, 2026-12-16) | queue | planned |
 
 ### Acceptance criteria
@@ -128,7 +134,7 @@ Practice:
 | AC1 | BR1 | Given "Sudah Ditugaskan" with 6 rows at 1024 px, when the table shows, then its `scrollWidth` equals its `clientWidth`, and staff, priority, target, and update time are visible for each row | queue | QA black box (CDP measure) |
 | AC2 | BR1 | Given "Belum Ditugaskan" at 1024 and 1280 px, when the table shows, then no sideways scroll | queue | QA black box |
 | AC3 | BR1 | Negative: given a title of 100 characters and a department name of 60 characters at 1024 px, when the row shows, then the text wraps and the table still does not scroll sideways | queue | QA black box |
-| AC4 | BR2 | Given a `DataTable` with a pinned end column that scrolls sideways, when Tab reaches a cell control under the pinned column, then the control scrolls into the visible part | any table | UI test + inspector (no `focus-obscured` FAIL) |
+| AC4 | BR2 | Given a `DataTable` with a pinned end column that scrolls sideways, when Tab reaches a cell control under the pinned column, then the control scrolls into the visible part | any table | UI test (the scroll container gets the scroll padding) + browser inspector (no `focus-obscured` FAIL) |
 | AC5 | BR3 | Given the queue at 1280 px, when the headers show, then no "Atur pin …" button exists, and "Aksi" stays at the right edge | queue | UI test |
 | AC6 | BR3 | Negative: given a table that does not opt out (Kategori), when it shows, then its pin controls stay | `/category` | UI test |
 | AC7 | BR4 | Given 390 px, when the user opens "Filter", picks "Ditolak", and closes the `Sheet` without "Terapkan", then the URL and the list do not change | queue | UI test |
@@ -138,8 +144,8 @@ Practice:
 | AC11 | BR6 | Given the pager, when a pager button gets focus, then a `Tooltip` with its name shows | any paged list | UI test + inspector (no `icon-tooltip` WARN) |
 | AC12 | BR7 | Given 390 px, when a screen reader lists the links of a card, then one link names the ticket number and title, and "Tugaskan" is a separate button | queue | UI test |
 | AC13 | BR8 | Given 1280 px and status "Baru", when the filter row shows, then the trigger reads "Status: Baru"; with no choice it reads the "all" label | queue, Antrean Saya | UI test |
-| AC14 | BR9 | Given 1280 px, when the table shows, then "Dibuat", "Target", and "Diperbarui" cells and headers align right with `tabular-nums` | queue | UI test + visual |
-| AC15 | BR10 | Given a slow staff list, when "Tugaskan" opens the dialog, then the focus is in the PIC field, not on the radio "Tinggi" | assign dialog | UI test |
+| AC14 | BR9 | Given 1280 px, when the table shows, then the "Dibuat" column (Belum Ditugaskan) and the "Target" column (Sudah Ditugaskan) align right, header included, with `tabular-nums`; given a container wide enough for every column (1440 px with the sidebar collapsed), "Diperbarui" aligns the same way; a date in the pop-in line uses `tabular-nums` | queue | UI test + visual |
+| AC15 | BR10 | Given a slow staff list, when "Tugaskan" opens the dialog, then the focus is not on the radio "Tinggi"; when the list arrives, the focus moves to the PIC field. Negative: if the user tabbed to another field before the list arrived, the focus stays there | assign dialog | UI test |
 | AC16 | BR11 | Given page 2 of "Sudah Ditugaskan", when the layout changes from 1280 to 390 px, then the URL keeps `view`, filters, `page`, and `take`, and the same rows show as cards | queue | QA black box |
 
 ### Abuse cases
@@ -226,14 +232,14 @@ holder's session (flow §1 principle 8). It is not a task.
 | T3 | docs | SA | hand-off | – | none (hand-off) | – | Design commit; next ARC (Mikael Aditya N). SA stops | T2 |
 | T4 | docs | ARC | self-review | – | `feature-plan` | – | Ledger row `self-review ARC` before the start bundle: `feature-plan` checklist; every BR and AC maps to a task Verification | T3 |
 | T5 | docs | ARC | hand-off | – | none (hand-off) | – | Approved plan commit = hand-off SHA = fork SHA; next FE (Mikael Aditya N). ARC stops until T15 | T4 |
-| T6 | fe | FE | ui | `apps/web/src/components/ui/table/{data,data-table-grid,use-column-pinning}.tsx` (or `.ts`), `apps/web/src/test/components/table/data-table-grid.test.tsx`, `apps/web/src/test/components/table/use-column-pinning.test.ts` | `frontend-ui`, `frontend-testing` | DS-A03, WCAG 2.4.11, BR2, BR3 (N1, N2) | `data-table-grid.test.tsx`: with the opt-out prop no "Atur pin …" button renders and the pinned column keeps `data-pin-side="end"` (AC5, fails first); without it the controls stay (AC6). `use-column-pinning.test.ts` or a new case: the scroll container gets start and end scroll padding equal to the pinned widths (AC4, fails first). `bun run --cwd apps/web test:ui src/test/components/table`; `bun run --cwd apps/web test:logic src/test/components/table`; `bun run --cwd apps/web typecheck` | T5 |
-| T7 | fe | FE | ui | `apps/web/src/components/ui/table/{data,data-table-grid}.tsx`, `apps/web/src/components/ui/table/table-features.ts` (column meta type only), new `apps/web/src/test/components/table/data-table-pop-in.test.tsx` | `frontend-ui`, `frontend-testing` | DS-G02, DS-L05, BR1 (N3) | New `data-table-pop-in.test.tsx`: below the threshold the pop-in columns leave the header and one pop-in row per data row shows "Label: value" in column order; above it every column shows and no pop-in row exists; a row without a value omits that pair (fail first). `bun run --cwd apps/web test:ui src/test/components/table`; `bun run --cwd apps/web typecheck` | T6 |
-| T8 | fe | FE | ui | `apps/web/src/components/ui/table/data-table-pagination.tsx`, `apps/web/src/test/components/table/data-table-pagination.test.tsx` | `frontend-ui`, `frontend-testing` | DS-B05, DS-A03, DS-L08, BR5, BR6 | `data-table-pagination.test.tsx`: focusing "Halaman berikutnya" shows a `Tooltip` with that name (AC11, fails first); the four buttons and the page-size trigger carry the `max-lg` 44px classes. `bun run --cwd apps/web test:ui src/test/components/table`; `bun run --cwd apps/web typecheck` | T7 |
+| T6 | fe | FE | ui | `apps/web/src/components/ui/table/{data,data-table-grid,use-column-pinning}.tsx` (or `.ts`), `apps/web/src/test/components/table/data-table-grid.test.tsx`, `apps/web/src/test/components/table/use-column-pinning.test.ts` | `frontend-ui`, `frontend-testing` | DS-A03, WCAG 2.4.11, BR2, BR3 (N1, N2) | `data-table-grid.test.tsx`: with the opt-out prop no "Atur pin …" button renders and the pinned column keeps `data-pin-side="end"` (AC5, fails first); without it the controls stay (AC6). `use-column-pinning.test.ts` or a new case: with mocked widths the scroll container gets `scroll-padding-inline-start` (start pins plus the sticky first column), `-end` (end pins), and `scroll-padding-top` (header), each at most half of the container (AC4, fails first). Browser proof of AC4 is the orchestrator's check after T6 (N2). `bun run --cwd apps/web test:ui src/test/components/table`; `bun run --cwd apps/web test:logic src/test/components/table`; `bun run --cwd apps/web typecheck` | T5 |
+| T7 | fe | FE | ui | `apps/web/src/components/ui/table/{data,data-table-grid}.tsx`, `apps/web/src/components/ui/table/table-features.ts` (column meta type only), new `apps/web/src/test/components/table/data-table-pop-in.test.tsx` | `frontend-ui`, `frontend-testing` | DS-G02, DS-G03, DS-L05, BR1, BR9 (N3, N5) | New `data-table-pop-in.test.tsx`: below the threshold the pop-in columns leave the header and one pop-in row per data row shows a description list of label and value in column order; above it every column shows and no pop-in row exists; before the first measure the table is in pop-in mode; a row without a value omits that pair; a column with end alignment puts `justify-end` on its header content and `text-right` on its cells (fail first). `bun run --cwd apps/web test:ui src/test/components/table`; `bun run --cwd apps/web typecheck` | T6 |
+| T8 | fe | FE | ui | `apps/web/src/components/ui/table/data-table-pagination.tsx`, `apps/web/src/test/components/table/data-table-pagination.test.tsx` | `frontend-ui`, `frontend-testing` | DS-B05, DS-A03, DS-L08, BR5, BR6 | `data-table-pagination.test.tsx`: focusing "Halaman berikutnya" shows a `Tooltip` with that name (AC11, fails first); the four buttons and the page-size trigger carry the `max-lg` 44px classes, and the button group uses `max-lg:gap-2`. `bun run --cwd apps/web test:ui src/test/components/table`; `bun run --cwd apps/web typecheck` | T7 |
 | T9 | fe | FE | ui | `apps/web/src/features/ticket/components/filter-select.tsx`, `apps/web/src/features/ticket/components/queue/queue-filters.tsx` (desktop props only), `apps/web/src/features/ticket/work/components/worklist/worklist-filters.tsx`, `apps/web/src/test/ticket/ticket-queue.test.tsx`, `apps/web/src/test/ticket/work/work-lists.test.tsx` | `frontend-ui`, `frontend-testing` | DS-O01, BR8 (N4) | `ticket-queue.test.tsx`: the status trigger reads "Status: Baru" and its accessible name stays "Status" (AC13, fails first); `work-lists.test.tsx` adapts its trigger text queries. `bun run --cwd apps/web test:ui src/test/ticket`; `bun run --cwd apps/web typecheck` | T8 |
-| T10 | fe | FE | ui | `apps/web/src/features/ticket/components/queue/{index,queue-rows}.tsx`, `apps/web/src/features/ticket/components/table/columns.tsx` (only when the card link needs a prop), `apps/web/src/test/ticket/ticket-queue.test.tsx` | `frontend-ui`, `frontend-design`, `frontend-testing` | DS-G02, DS-G03 (new date line, N5), DS-G04, DS-L08, BR1, BR3, BR5, BR7, BR9, BR11 (N3) | `ticket-queue.test.tsx`: no "Atur pin" button in the queue (AC5); date cells and headers carry `text-right` and `tabular-nums` (AC14); a card has one link named by number and title, and "Tugaskan" is not inside it (AC12); pop-in columns are `requester`, `type` (unassigned) and `requester`, `type`, `priority`, `updated` (assigned) (fail first). `bun run --cwd apps/web test:ui src/test/ticket`; `bun run --cwd apps/web typecheck`; visual: orchestrator CDP measure at 1024, 1280, 1440 (AC1–AC3) | T9 |
-| T11 | fe | FE | ui | `apps/web/src/features/ticket/components/queue/queue-filters.tsx`, `apps/web/src/test/ticket/ticket-queue.test.tsx` | `frontend-ui`, `frontend-forms`, `frontend-testing` | DS-L08, DS-G01, DS-W04, BR4, BR5 (N6) | `ticket-queue.test.tsx` replaces "applies a compact filter immediately…" (`:148`) with: choose "Ditolak" and close without "Terapkan" → URL unchanged (AC7); choose and "Terapkan" → `status=rejected`, `page=1`, badge "Ditolak" (AC8); "Atur Ulang" resets pending only (AC9); the `Sheet` opens with the applied values (fail first). `:164` and `:187` adapt to the `Sheet`. `bun run --cwd apps/web test:ui src/test/ticket`; `bun run --cwd apps/web typecheck` | T10 |
+| T10 | fe | FE | ui | `apps/web/src/features/ticket/components/queue/{index,queue-rows}.tsx`, `apps/web/src/features/ticket/components/table/columns.tsx` (only when the card link needs a prop), `apps/web/src/test/ticket/ticket-queue.test.tsx` | `frontend-ui`, `frontend-design`, `frontend-testing` | DS-G02, DS-G03 (new date line, N5), DS-G04, DS-L08, BR1, BR3, BR5, BR7, BR9, BR11 (N3) | `ticket-queue.test.tsx`: no "Atur pin" button in the queue (AC5); date cells and headers carry the end alignment and `tabular-nums` (AC14); a card has one link named by number and title, "Tugaskan" is not inside it, and the action group sits in a `relative z-10` block with `max-lg:gap-2` (AC12); "Muat Ulang" has the `max-lg` 44px class; pop-in columns are `requester`, `type` (unassigned) and `requester`, `type`, `priority`, `updated` (assigned) (fail first). `bun run --cwd apps/web test:ui src/test/ticket`; `bun run --cwd apps/web typecheck`; visual: orchestrator CDP measure at 1024, 1280, 1440 (AC1–AC3) | T9 |
+| T11 | fe | FE | ui | `apps/web/src/features/ticket/components/queue/queue-filters.tsx`, `apps/web/src/components/ui/input-group.tsx` (only when the input cannot fill the group from the caller), `apps/web/src/test/ticket/ticket-queue.test.tsx` | `frontend-ui`, `frontend-forms`, `frontend-testing` | DS-L08, DS-G01, DS-W04, BR4, BR5 (N6) | `ticket-queue.test.tsx` replaces "applies a compact filter immediately…" (`:148`) with: choose "Ditolak" and close without "Terapkan" → URL unchanged (AC7); choose and "Terapkan" → `status=rejected`, `page=1`, badge "Ditolak" (AC8); "Atur Ulang" resets pending only (AC9); "Hapus filter staf IT" in the `Sheet` clears only the pending staff; the `Sheet` opens with the applied values; the `Sheet` controls carry the 44px class (fail first). `:164` and `:187` adapt to the `Sheet`. `bun run --cwd apps/web test:ui src/test/ticket`; `bun run --cwd apps/web typecheck` | T10 |
 | T12 | fe | FE | form | `apps/web/src/features/ticket/components/assignment/assignment-dialog.tsx`, `apps/web/src/test/ticket/assignment-dialog.test.tsx` | `frontend-forms`, `frontend-testing` | DS-O03, WCAG 2.4.3, BR10 (N7) | `assignment-dialog.test.tsx`: with a pending staff query, the focus after open is in the PIC trigger, not on "Tinggi" (AC15, fails first); after a staff error PIC is disabled with "Staf IT tidak dapat dimuat." `bun run --cwd apps/web test:ui src/test/ticket/assignment-dialog.test.tsx`; `bun run --cwd apps/web typecheck` | T11 |
-| T13 | fe | FE | ui | `apps/web/src/features/ticket/components/queue/` (threshold constants only) | `frontend-ui` | BR1 (N3) | Orchestrator measure after T10–T12: `scrollWidth` equals `clientWidth` at 1024 and 1280 px in both tabs (AC1, AC2), and with a 100-character title (AC3); the worker sets the measured thresholds. `bun run --cwd apps/web typecheck`. Skip with a ledger row when T10 already passes | T12 |
+| T13 | fe | FE | ui | `apps/web/src/features/ticket/components/queue/` (threshold constants and width classes only) | `frontend-ui` | BR1 (N3) | Orchestrator measure after T10–T12: `scrollWidth` equals `clientWidth` at 1024 and 1280 px in both tabs (AC1, AC2), with a 100-character title and a 60-character department (AC3), and at 1440 px with the sidebar collapsed; the worker sets the measured thresholds. If the five core columns cannot fit 718 px, stop and ask the user which column moves next (`ui.md` → width rules). `bun run --cwd apps/web typecheck`. Skip with a ledger row when T10 already passes | T12 |
 | T14 | fe | FE | self-review | `docs/reviews/2026-12-24-fiori-ticket-assignment-fe-security.md` | `frontend-security-review` | – | Affected tests and `bun run --cwd apps/web typecheck` green; `bun scripts/check-parity.ts --strict` (no new feature folder); security evidence file; ledger row `self-review FE`. No full gate here | T13 |
 | T15 | fe | FE | hand-off | – | none (hand-off) | – | CODE track review (`agy:gemini-4-neon-high`) `APPROVED`; track branch merged into `feature/fiori-ticket-assignment` with `git merge --no-ff` (O7); next ARC (Mikael Aditya N). FE stops | T14 |
 | T16 | docs | ARC | docs | `docs/DESIGN.md` (DS-G03 date line, DS-L08 pop-in line, Known Deviations), `docs/design.rules.json` (DS-G03 text), `docs/modules/ticket/assignment/ui.md` (status `implemented`), `docs/prd/README.md` (row `qa`, `Next: QA`) | `module-documentation` | BR9, A2 (N5) | `bun run check:workflow`; `bun -e 'JSON.parse(await Bun.file("docs/design.rules.json").text())'`; `rg -n "planned \(" docs/modules/ticket/assignment/ui.md` shows no row of this plan; committed before the CODE branch review | T15 |
@@ -247,14 +253,22 @@ Notes:
 - N1 (pin controls, BR3): an opt-out prop on `DataTable` hides `ColumnPinControl` in every
   header. Pins from `defaultPinning` still apply. Default stays on, so the 6 other callers keep
   their controls (AC6). The queue passes it.
-- N2 (focus, BR2): `usePinnedColumnLayout` already measures the pinned columns. Write the total
-  start and end pinned widths to the scroll container as `scroll-padding-inline-start` and
-  `-end` (W3C technique C43). Browsers then keep a focused cell clear of the sticky columns.
+- N2 (focus, BR2): `usePinnedColumnLayout` (`use-column-pinning.ts`) already measures the
+  pinned columns. Write `scroll-padding-inline-start` (start pins plus `stickyFirstColumn`),
+  `-inline-end` (end pins), and `scroll-padding-top` (sticky `thead`) on the scroll container,
+  each clamped to half of its client size (W3C technique C43). After T6 the orchestrator checks
+  a real browser: Tab through a scrolling table (Log Aktivitas at 1024 px) and through the
+  buttons of a pinned column. If a focus inside a pinned column makes `scrollLeft` jump, replace
+  the inline padding with a `focusin` handler that scrolls only non-pinned cells clear of the
+  pinned widths.
 - N3 (pop-in, BR1): a column opts in with a meta flag; `DataTable` takes a container-width
   threshold. Below it, those columns are hidden and one extra row per data row (`td`
   `colSpan` over the visible columns) lists "header: cell" pairs, " · " between pairs, wrapping.
   Measure the container with a `ResizeObserver`, not the viewport. A fixed threshold per view
-  avoids a show-hide loop. The queue passes `virtualize={false}` today; pop-in may require it.
+  avoids a show-hide loop. Start in pop-in mode until a positive width arrives (the wrapper is
+  `hidden lg:block`, so its width is 0 below `lg`). The pop-in row has no `border-b` between it
+  and its data row, shares the row hover, and holds a `dl`. The same meta also carries an end
+  alignment for the header content (`justify-end`) and the cells (`text-right`). The queue passes `virtualize={false}` today; pop-in may require it.
   Order and labels come from the column `meta.label` or the string header (L100). T13 sets the
   final thresholds from the orchestrator's measure.
 - N4 (filter label, BR8): the trigger shows "<field>: <value>"; for the "all" item it shows the
@@ -268,15 +282,20 @@ Notes:
   "Terapkan" calls the existing `update` with every pending filter and `page: 1`. Every other
   close drops the pending state. When the window reaches `lg`, close the `Sheet` and move the
   focus to the search field (today's `onCloseAutoFocus` rule, `queue-filters.tsx:98-103`).
-- N7 (focus, BR10): keep the PIC `SelectForm` enabled while the staff list loads (its list
-  shows the loading state); disable it on error or an empty list as today. Focus it on open
-  through `onOpenAutoFocus` on `DialogContent` when the dialog shows PIC.
+- N7 (focus, BR10): `SelectForm` stays as it is (shared, three callers; DESIGN r1 F1). In
+  `onOpenAutoFocus` of `DialogContent`, prevent the default and focus the PIC trigger when it is
+  enabled, else the dialog content itself. When the staff list arrives and the focus is still
+  on the dialog content, focus the PIC trigger. Without PIC (edit without transfer), keep the
+  Radix default.
 - N8 (worker scope): the `Files` cell is the minimum list. A task may also edit another file
   under `apps/web/src/` when its BR and note clearly cover it; the worker report names it and
   the CODE review checks it (as foundation N4).
-- N9 (follow-up, not in this branch): `frontend-ui` → `references/data-table.md` should
-  document the pop-in and pin opt-out props. Another session edits `.agents/skills/` now, so
-  the follow-up goes to the PR text. The pin control still uses a `title` attribute
+- N9 (skills): DESIGN Change Process item 4 asks to sync `frontend-ui` and `frontend-design`
+  when a rule changes. The DS-G03 mirrors are `frontend-design/SKILL.md:92` and
+  `frontend-ui/references/data-table.md:157`; `data-table.md` should also document the pop-in
+  and pin opt-out props. Another session edits `.agents/skills/` now (user: no skill edits
+  except a new lesson). The start bundle asks: edit these lines in T16, or a follow-up branch
+  after `docs/lessons-fold-2026-12-24` merges. The pin control still uses a `title` attribute
   (`column-pin-control.tsx:29`, DS-N04) on tables that keep it: follow-up for the DataTable
   Fiori branch.
 
@@ -316,3 +335,5 @@ Notes:
 | Stage | Task | Agent:model | Commit in → out | Command | Exit | Evidence |
 |---|---|---|---|---|---|---|
 | self-review SA | T2 | claude:opus-5-5 (Mikael Aditya N) | b09f11d8 → b735ed96 | – | – | `feature-discovery/references/coverage.md` §2 and §4: every BR has an AC; rejecting rules have a negative AC (AC3, AC6, AC7); `ui.md` Elements rows name data and AC |
+| review-DESIGN | r1 | agy:gemini-4-neon-high | b735ed96 | `agy --mode plan --sandbox` | REVISE, b735ed96, 4 high + 4 medium + 1 low open | [design r1](../reviews/2026-12-24-fiori-ticket-assignment-design-r1.md) |
+| task | design r1 fix | claude:opus-5-5 (SA, ARC) | 56e54880 → next commit | – | – | F1–F8 fixed, F9 in part; BR10, AC4, AC14, AC15 reworded; N2, N3, N7, N9 updated |
