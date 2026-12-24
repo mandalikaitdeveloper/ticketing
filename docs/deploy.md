@@ -3,7 +3,7 @@
 This file tells you how to set up a server and how to deploy and roll back Ticketing.
 The branch model is in `docs/ai-development-flow.md` §2.0.1. This file does not repeat it.
 
-Write an observed server setup as observed, with host and date. Ask the user before this file makes it standard (L227).
+Write an observed server setup as observed, with host and date. Ask the user before docs make it standard (L227).
 
 ## How the code reaches a server
 
@@ -144,7 +144,7 @@ server {
 Rules for the config:
 
 - `X-Forwarded-For` must be `$remote_addr`. Do not use `$proxy_add_x_forwarded_for`: it passes a value that the client wrote, and the API then trusts a forged address (ADR 0026).
-- `client_max_body_size` must stay above 16 MiB on `/api/`. The default of nginx is 1 MiB, and a larger attachment upload then fails with an HTML 413 from nginx. The extra 1 MiB lets the API send its own JSON 413. Before you change the limit, grep `bodyLimit` and `MAX_UPLOAD_BYTES` in `apps/api/src` and read every hit (L226).
+- `client_max_body_size` must stay above 16 MiB on `/api/`. The default of nginx is 1 MiB, and a larger attachment upload then fails with an HTML 413 from nginx. The extra 1 MiB lets the API send its own JSON 413. Before you call the limit enough or change it, grep `bodyLimit` and `MAX_UPLOAD_BYTES` in `apps/api/src` and read every hit (L226).
 - Keep `proxy_set_header` lines at the `server` level. A `location` with its own `proxy_set_header` line drops all lines of the `server` level.
 - When attachments go to MinIO on the same host with a path-style bucket on this host name, add `location /<bucket>/ { proxy_pass http://127.0.0.1:9000; }`. Keep `Host $host`: the presigned link is signed for this host name.
 
