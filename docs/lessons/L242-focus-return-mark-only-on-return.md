@@ -17,7 +17,7 @@ Call markFocusReturn only when the close moves the focus back to the trigger; sk
 
 ## Guard
 
-Test `data-table-grid.test.tsx` → "shows the pin tooltip when focus returns after an outside dismissal": the tooltip opens when the trigger gets focus after an outside pointer down. `column-pin-control.tsx` tracks the outside dismissal in `onInteractOutside`. Skill line: none yet (skill sync follow-up, plan N9 of #221).
+Test `data-table-grid.test.tsx` → "shows the pin tooltip when focus returns after an outside dismissal". The tooltip opens when the trigger gets focus after an outside pointer down. `column-pin-control.tsx` tracks the outside dismissal in `onInteractOutside`. Skill line: none yet (skill sync follow-up, plan N9 of #221).
 
 ## Evidence
 

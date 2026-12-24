@@ -319,7 +319,7 @@ Status: implemented ([`docs/plans/2026-12-24-fiori-data-table.md`](../../plans/2
 | Width | Rows |
 |---|---|
 | Container at least the full width of the table | `DataTable`, every column in the header |
-| Narrower container, from `md` (768 px) | `DataTable` with pop-in: Jenis, Prioritas, Diperbarui leave the header and show in one pop-in line under each row. No sideways scroll (today 842/718 px at 1024 px) |
+| Narrower container, from `md` (768 px) | `DataTable` with pop-in: Jenis, Prioritas, Diperbarui leave the header and show in one pop-in line under each row. No sideways scroll (842/718 px at 1024 px before this change) |
 | Below `md` | Cards, unchanged |
 
 | Columns that stay | Pop-in columns, in this order |
@@ -330,7 +330,7 @@ Status: implemented ([`docs/plans/2026-12-24-fiori-data-table.md`](../../plans/2
 Tiket (n) | Muat ulang @muted
 Tiket | Status | Target
 TKT-12 Printer lantai 2 macet | Diproses | 27 Des 2026, 10.00
-Jenis: Gangguan · Prioritas: Sedang · Diperbarui: 24 Des 2026, 09.15 @muted
+Jenis: Error Sistem · Prioritas: Sedang · Diperbarui: 24 Des 2026, 09.15 @muted
 < 1 2 3 > @muted
 ```
 

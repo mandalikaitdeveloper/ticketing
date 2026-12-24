@@ -17,7 +17,7 @@ Test a shared component's new behavior with its default props first; add non-def
 
 ## Guard
 
-Tests `data-table-grid.test.tsx` → "restores focus after pin $side and unpin with reordering, then shows the tooltip on $interaction": pin left, pin right, and unpin remount the trigger, keep focus on the new trigger, and keep the tooltip closed. Skill line: none yet (skill sync follow-up, plan N9 of #221).
+Tests `data-table-grid.test.tsx` → "restores focus after pin $side and unpin with reordering, then shows the tooltip on $interaction". Pin left, pin right, and unpin remount the trigger, keep focus on the new trigger, and keep the tooltip closed. Skill line: none yet (skill sync follow-up, plan N9 of #221).
 
 ## Evidence
 

@@ -277,7 +277,7 @@ Poppins; `font-mono` berarti *angka tabular* (`tnum`), bukan monospace.
 | Label KPI | `text-[10px] font-black uppercase tracking-widest` |
 | Nilai KPI | `text-2xl font-bold tabular-nums text-foreground` |
 | Badge status | `text-[9px] font-black uppercase tracking-widest` |
-| Header tabel | `text-xs font-bold uppercase tracking-wider` (`DataTable` sets it; columns pass plain text with `meta.label`) |
+| Header tabel | `text-xs font-bold uppercase tracking-wider` (`DataTable` sets it; columns pass plain text, or a renderer with `meta.label`) |
 | Angka / kode / uang | `font-mono tabular-nums` |
 
 - **DS-T01 [GATED]** DILARANG font lain (Geist Mono, Inter, monospace
@@ -882,7 +882,7 @@ ke gelap. Karena itu DS-C04 dan DS-C06 penting: kode yang memakai
 | Item | Target | Today |
 | --- | --- | --- |
 | Content density | One density per page. Compact controls (32px rows and toolbar controls) on desktop. Touch targets of 44px or more on touch devices; below `lg` this is binding through DS-L08. The font size does not change with density. | `Button` `sm` 32px and `default` 40px; `Input` 40px; filter controls 36px; no density rule |
-| Minimum text size | No UI text below 12px. 12px only for secondary text: metadata, units, timestamps. The form label is already 12px by DS-T04. | Table text is 12px (`DataTable` header, cells, pop-in line, toolbar, pagination). `text-[9px]` and `text-[10px]` remain in badges, status pills, KPI labels, and other metadata |
+| Minimum text size | No UI text below 12px. 12px only for secondary text: metadata, units, timestamps. The form label is already 12px by DS-T04. | Table text is 12px (`DataTable` header, cells, pop-in line, toolbar, pagination). `text-[9px]`, `text-[10px]`, and `text-[11px]` remain in badges, status pills, KPI labels, dialog subtitles, and other metadata |
 | Neutral token | A dedicated `neutral` semantic token pair. | The `muted` pair serves the neutral state (DS-C08) |
 | Overlay shadows | Overlay primitives use the shadow tokens (DS-E02). | `Dialog`, `Sheet`, `Popover`, `DropdownMenu` use Tailwind `shadow-md` / `shadow-lg` |
 
@@ -978,7 +978,7 @@ jangan ditiru, perbaiki saat file tersebut disentuh, dan jangan menambah yang ba
 | DS-E02 Tailwind `shadow-md` / `shadow-lg` in overlay primitives | `components/ui/dialog.tsx`, `sheet.tsx`, `popover.tsx`, `dropdown-menu.tsx`, `select.tsx`, `tooltip.tsx` (target: Fiori Visual Alignment) |
 | DS-G06 generic "Tidak ada data" | About 9 strings under `features/**` and `components/**` |
 | DS-O05 no unsaved-change guard | Only the create-ticket page has a guard (`useBlocker` in `features/ticket/components/ticket-create-page.tsx`). Other long page forms drop changes silently. Free-text dialogs use the shared `useDiscardGuard` ("Buang isian?") |
-| DS-L08 responsive rule (added 2026-12-24) | Existing screens were built before DS-L08: wide tables on a phone (from 768px the `DataTable` callers pop in or wrap their columns, so no table scrolls sideways; below 768px no object-cell card exists), inline filters, header primary actions, 32px to 40px targets, 14px input text below `lg`. No object-cell card, filter `Sheet`, or bottom action bar primitive exists. Check a screen against DS-L08 when a change touches it |
+| DS-L08 responsive rule (added 2026-12-24) | Existing screens were built before DS-L08. From 768px, the `DataTable` callers pop in or wrap their columns, so no table scrolls sideways. Below 768px, the settings lists have no object-cell card. Other gaps: wide tables on a phone, inline filters, header primary actions, 32px to 40px targets, 14px input text below `lg`. No object-cell card, filter `Sheet`, or bottom action bar primitive exists. Check a screen against DS-L08 when a change touches it |
 
 ## Change Process
 
