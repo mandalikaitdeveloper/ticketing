@@ -297,8 +297,9 @@ Notes:
   when a rule changes. The DS-G03 mirrors are `frontend-design/SKILL.md:92` and
   `frontend-ui/references/data-table.md:157`; `data-table.md` should also document the pop-in
   and pin opt-out props. Another session edits `.agents/skills/` now (user: no skill edits
-  except a new lesson). The start bundle asks: edit these lines in T16, or a follow-up branch
-  after `docs/lessons-fold-2026-12-24` merges. The in-branch answer adds the two skill files to the T16 `Files` and to the `docs` row of `## Ownership` in the approval commit. The pin control still uses a `title` attribute
+  except a new lesson). The start bundle asked: edit these lines in T16, or a follow-up branch
+  after `docs/lessons-fold-2026-12-24` merges. User answer 2026-12-24: follow-up branch; the PR
+  text lists it. The in-branch answer adds the two skill files to the T16 `Files` and to the `docs` row of `## Ownership` in the approval commit. The pin control still uses a `title` attribute
   (`column-pin-control.tsx:29`, DS-N04) on tables that keep it: follow-up for the DataTable
   Fiori branch.
 
@@ -318,15 +319,15 @@ Notes:
 
 ## Execution Context
 
-- Plan approved: PENDING (start bundle)
-- Execution mode: PENDING
+- Plan approved: user, 2026-12-24 (start bundle: design and plan, DESIGN r3 and PLAN r2 APPROVED; BR10 rewording approved)
+- Execution mode: 1 (Full execution; user, 2026-12-24)
 - Transport: `cli` (this session is not an Orca terminal)
 - Orchestrator: claude:opus-5-5 (this session)
 - Doc author: claude:opus-5-5 (this session), for SA and ARC = Mikael Aditya N
 - Doc reviewer: agy:gemini-4-neon-high (effort high in the model id, L231), `--mode plan --sandbox`, background, timeout 2400000 ms (L232)
 - Main executor (the only track, `fe`): codex:gpt-6.2-sol, effort medium (`-c model_reasoning_effort=medium`), user 2026-12-24. Launched only with `env CODEX_HOME=/Users/mandalika/.codex` (the Pro/Max login), never the Orca `CODEX_HOME` (user, 2026-12-24; L218)
 - Parallel executors: `be = none` (no backend track); `fe` = the Main executor
-- Worker permission flag: `--dangerously-bypass-approvals-and-sandbox` for the track worktree only: PENDING (start bundle)
+- Worker permission flag: `--dangerously-bypass-approvals-and-sandbox`, approved by the user 2026-12-24 for the track worktree `/Users/mandalika/orca/workspaces/ticketing/fiori-ticket-assignment-fe` only (L092). The worker spec limits writes to the `fe` ownership row
 - Code reviewer: agy:gemini-4-neon-high, `--mode plan --sandbox`. Slices split by author family: Codex-written files go to AGY; files this session writes (records, fixes by Claude) go to a non-Claude reviewer, AGY
 - Review cap: 3
 - Finish: push + draft PR into `dev` + CI check. The user merges
