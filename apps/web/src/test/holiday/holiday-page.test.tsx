@@ -53,6 +53,17 @@ function renderPage(permissions: string[] = [READ, MANAGE]) {
 beforeEach(() => { mocks.useHolidays.mockReturnValue(listOf()); });
 afterEach(() => { vi.clearAllMocks(); });
 
+test("uses standard-sized holiday headers and lets the name and left-aligned date wrap", () => {
+    const { container } = renderPage();
+    const date = screen.getByRole("cell", { name: "Jumat, 25 Des 2026" });
+    expect(date.classList.contains("text-right")).toBe(false);
+    expect(date.querySelector(".font-bold")).toBeTruthy();
+    expect(container.querySelector('thead [class~="text-[9px]"]')).toBeNull();
+    expect(date.classList.contains("whitespace-normal")).toBe(true);
+    const nameCell = container.querySelector('tbody td[data-column-id="name"]');
+    expect(nameCell?.classList.contains("whitespace-normal")).toBe(true);
+});
+
 describe("HolidayPage list", () => {
     test("shows the title, the description, and the rows with the weekday label", async () => {
         renderPage();
@@ -146,7 +157,7 @@ describe("HolidayPage accessible text is Indonesian (QA r2)", () => {
         await screen.findByText("Hari Raya Natal");
         const names = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? "");
         expect(names.filter((name) => /^Atur pin (date|name|actions)$/.test(name))).toEqual([]);
-        expect(names).toContain("Atur pin NAMA");
+        expect(names).toContain("Atur pin Nama");
     });
 
     test("the close button of a dialog says Tutup", async () => {

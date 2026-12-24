@@ -18,6 +18,7 @@ import * as work from "@/features/ticket/work/work.service";
 import { ApiClientError } from "@/lib/api";
 import { PERMISSIONS } from "@/shared/permissions";
 import { errorAtom } from "@/shared/store";
+import { stubTableContainerWidth } from "@/test/components/table/table-container.fixture";
 import { makeSession } from "@/test/auth/session.fixture";
 import { createdAt, makeTicket, stubFormObservers } from "../ticket.fixture";
 import { makeWorklistItem } from "../work/work.fixture";
@@ -80,6 +81,7 @@ describe("ticket work gaps: Antrean Saya", () => {
     it("AC6: Riwayat keeps the server order, T-9 closed on Tuesday above T-5 closed on Monday", async () => {
         const tuesday = new Date("2026-12-15T05:00:00Z");
         const monday = new Date("2026-12-14T05:00:00Z");
+        stubTableContainerWidth(1200);
         setupWorklist({ tab: "history" }, [
             makeWorklistItem({ number: 9, title: "Tiket sembilan", status: "closed", allowed_actions: [], updated_at: tuesday }),
             makeWorklistItem({ number: 5, title: "Tiket lima", status: "closed", allowed_actions: [], updated_at: monday }),

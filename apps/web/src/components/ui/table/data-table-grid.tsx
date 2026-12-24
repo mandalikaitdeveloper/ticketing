@@ -17,6 +17,7 @@ declare module "@tanstack/react-table" {
         label?: string;
         popIn?: boolean;
         align?: "end";
+        date?: true;
     }
 }
 
@@ -75,7 +76,7 @@ const BodyRow = memo(function BodyRow<TData extends RowData>({ row, measureEleme
         // stays visible while the table scrolls sideways. Measured like any other row.
         return (
             <tr ref={measureElement} data-index={measureElement ? row.index : undefined} data-full-width-row="">
-                <td colSpan={colSpan} className="border-b border-r border-border bg-muted p-0 text-[11px] text-foreground">
+                <td colSpan={colSpan} className="border-b border-r border-border bg-muted p-0 text-xs text-foreground">
                     <div className="sticky left-0 z-10 w-fit max-w-full">{fullWidth}</div>
                 </td>
             </tr>
@@ -101,12 +102,13 @@ const BodyRow = memo(function BodyRow<TData extends RowData>({ row, measureEleme
                         data-column-id={cell.column.id}
                         data-pin-side={cell.column.getIsPinned() || undefined}
                         className={cn(
-                            "border-b border-r border-border px-4 py-3 text-[11px] whitespace-nowrap text-foreground/80",
+                            "border-b border-r border-border px-4 py-3 text-xs whitespace-nowrap text-foreground/80",
                             cell.column.id === "select" ?
                                 "w-10 px-2 text-center bg-card group-hover:bg-muted transition-colors shadow-card" :
                                 "",
                             popInCells.length > 0 && "border-b-0",
-                            cell.column.columnDef.meta?.align === "end" && "text-right",
+                            (cell.column.columnDef.meta?.date || cell.column.columnDef.meta?.align === "end") && "text-right",
+                            cell.column.columnDef.meta?.date && "tabular-nums",
                             cell.column.columnDef.meta?.getCellClassName?.(row.original, cell),
                             pinClass(cell.column.getIsPinned(), false),
                             stickyFirstColumn && index === 0 && "sticky left-0 z-10 bg-card",
@@ -121,12 +123,12 @@ const BodyRow = memo(function BodyRow<TData extends RowData>({ row, measureEleme
             </tr>
             {popInCells.length > 0 && (
                 <tr className="hover:bg-muted/50" data-pop-in-row="">
-                    <td colSpan={colSpan} className="border-b border-r border-border px-4 pb-3 text-[11px] text-muted-foreground">
+                    <td colSpan={colSpan} className="border-b border-r border-border px-4 pb-3 text-xs text-muted-foreground">
                         <dl className="flex flex-wrap items-baseline gap-x-1 gap-y-1">
                             {popInCells.map(({ cell, label }, index) => (
                                 <div key={cell.id} className="min-w-0">
                                     <dt className="inline text-muted-foreground">{label}</dt>
-                                    <dd className="inline">
+                                    <dd className={cn("inline", cell.column.columnDef.meta?.date && "tabular-nums")}>
                                         <span aria-hidden="true">: </span>
                                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                                         {index < popInCells.length - 1 && <span aria-hidden="true"> · </span>}
@@ -265,7 +267,7 @@ export function DataTableGrid<TData extends RowData>({ table, columnOrder, enabl
                                 colSpan={header.colSpan}
                                 rowSpan={rowSpan}
                                 className={cn(
-                                    "whitespace-nowrap px-4 py-3 text-left text-[10px] font-black uppercase tracking-wider",
+                                    "whitespace-nowrap px-4 py-3 text-left text-xs font-bold uppercase tracking-wider",
                                     headerDepth === 1 && "sticky top-0",
                                     "border-b border-r border-border bg-muted text-muted-foreground",
                                     "transition-colors duration-200",
@@ -289,7 +291,7 @@ export function DataTableGrid<TData extends RowData>({ table, columnOrder, enabl
                                             className={cn(
                                                 "flex flex-1 items-center gap-1",
                                                 header.colSpan > 1 && "justify-center",
-                                                header.column.columnDef.meta?.align === "end" && "justify-end",
+                                                (header.column.columnDef.meta?.date || header.column.columnDef.meta?.align === "end") && "justify-end",
                                                 header.column.getCanSort() &&
                                                     "cursor-pointer select-none",
                                             )}
@@ -305,7 +307,7 @@ export function DataTableGrid<TData extends RowData>({ table, columnOrder, enabl
                                             }[header.column.getIsSorted() as string] ??
                                                 null}
                                         </div>
-                                        {showPinControls && header.column.id !== "select" && header.column.columns.length === 0 && header.column.getCanPin() && <ColumnPinControl column={header.column} />}
+                                        {showPinControls && header.column.id !== "select" && header.column.columns.length === 0 && !header.column.columnDef.meta?.popIn && header.column.getCanPin() && <ColumnPinControl column={header.column} />}
                                     </div>
                                 )}
                             </ColumnHeader>

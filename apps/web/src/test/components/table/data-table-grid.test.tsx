@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { DataTableColumnDef } from "@/components/ui/table/table-features";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { DataTable } from "@/components/ui/table/data";
@@ -213,8 +213,24 @@ describe("DataTable grid borders", () => {
     });
 });
 
+test("uses 12 px text for headers, data cells, and pop-in cells", () => {
+    const responsiveColumns: DataTableColumnDef<Row>[] = [columns[0]!, { ...columns[1]!, meta: { popIn: true } }];
+    render(<DataTable columns={responsiveColumns} data={[{ code: "FG001", name: "Parfum A" }]}
+        page={1} pageSize={25} total={1} onPageChange={vi.fn()} onPageSizeChange={vi.fn()}
+        persistState={false} popInThreshold={800} />);
+    const header = screen.getByRole("columnheader");
+    expect([...header.classList]).toEqual(expect.arrayContaining(["text-xs", "font-bold", "uppercase", "tracking-wider"]));
+    expect(header.classList.contains("text-[10px]")).toBe(false);
+    expect(screen.getByRole("cell", { name: "FG001" }).classList.contains("text-xs")).toBe(true);
+    expect(screen.getByText("Parfum A").closest("td")?.classList.contains("text-xs")).toBe(true);
+});
+
 describe("DataTable flexible pins", () => {
-    beforeEach(() => window.localStorage.clear());
+    beforeEach(() => {
+        window.localStorage.clear();
+        vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} });
+    });
+    afterEach(() => vi.unstubAllGlobals());
     test("shows pin controls by default and can hide them while keeping the end pin", () => {
         const props = {
             columns,
@@ -236,10 +252,10 @@ describe("DataTable flexible pins", () => {
         expect(screen.getByRole("cell", { name: "Parfum A" }).dataset.pinSide).toBe("end");
     });
 
-    function renderTable(tableId = "pin-grid", enableMultiSelect = false) {
+    function renderTable(tableId = "pin-grid", enableMultiSelect = false, enableReorder = false) {
         return render(<DataTable tableId={tableId} columns={columns} data={[{ code: "FG001", name: "Parfum A" }]}
             page={1} pageSize={25} total={1} onPageChange={() => {}} onPageSizeChange={() => {}}
-            enableMultiSelect={enableMultiSelect} enableReorder={false} />);
+            enableMultiSelect={enableMultiSelect} enableReorder={enableReorder} />);
     }
     function openSettings() {
         fireEvent.click(screen.getByRole("button", { name: "Kolom" }));
@@ -268,6 +284,93 @@ describe("DataTable flexible pins", () => {
         fireEvent.click(screen.getByRole("button", { name: "Lepas pin Kode" }));
         await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Atur pin Kode" })));
     });
+    test("shows the pin tooltip on focus and updates its text after pinning", async () => {
+        renderTable();
+        const pinTrigger = () => screen.getByRole("button", { name: "Atur pin Kode" });
+        act(() => pinTrigger().focus());
+        expect((await screen.findByRole("tooltip")).textContent).toBe("Atur pin Kode");
+        expect(pinTrigger().hasAttribute("title")).toBe(false);
+        fireEvent.click(pinTrigger());
+        fireEvent.click(screen.getByRole("button", { name: "Pin kiri Kode" }));
+        await waitFor(() => expect(document.activeElement).toBe(pinTrigger()));
+        act(() => { pinTrigger().blur(); pinTrigger().focus(); });
+        expect((await screen.findByRole("tooltip")).textContent).toBe("Atur pin Kode (pin kiri)");
+    });
+
+    test("keeps the tooltip closed on focus return after pinning and Escape", async () => {
+        renderTable();
+        const pinTrigger = () => screen.getByRole("button", { name: "Atur pin Kode" });
+        act(() => pinTrigger().focus());
+        expect((await screen.findByRole("tooltip")).textContent).toBe("Atur pin Kode");
+        fireEvent.click(pinTrigger());
+        fireEvent.click(screen.getByRole("button", { name: "Pin kiri Kode" }));
+        await waitFor(() => expect(document.activeElement).toBe(pinTrigger()));
+        expect(screen.queryByRole("tooltip")).toBeNull();
+
+        fireEvent.click(pinTrigger());
+        fireEvent.keyDown(screen.getByRole("dialog", { name: "Pin kolom Kode" }), { key: "Escape" });
+        await waitFor(() => expect(document.activeElement).toBe(pinTrigger()));
+        expect(screen.queryByRole("tooltip")).toBeNull();
+    });
+
+    test.each([
+        { side: "kiri", interaction: "focus" },
+        { side: "kanan", interaction: "focus" },
+        { side: "kiri", interaction: "pointer" },
+        { side: "kanan", interaction: "pointer" },
+    ])("restores focus after pin $side and unpin with reordering, then shows the tooltip on $interaction", async ({ side, interaction }) => {
+        renderTable("pin-grid", false, true);
+        const pinTrigger = () => screen.getByRole("button", { name: "Atur pin Kode" });
+
+        for (const [action, label] of [
+            [`Pin ${side} Kode`, `Atur pin Kode (pin ${side})`],
+            ["Lepas pin Kode", "Atur pin Kode"],
+        ]) {
+            const original = pinTrigger();
+            fireEvent.click(original);
+            fireEvent.click(screen.getByRole("button", { name: action }));
+            const replacement = pinTrigger();
+
+            expect(replacement).not.toBe(original);
+            await waitFor(() => expect(document.activeElement).toBe(replacement));
+            expect(screen.queryByRole("tooltip")).toBeNull();
+            expect(replacement.dataset.pinFocusReturn).toBe("true");
+
+            if (interaction === "pointer") {
+                fireEvent.pointerEnter(replacement);
+                fireEvent.pointerMove(replacement);
+            } else {
+                act(() => { replacement.blur(); replacement.focus(); });
+            }
+            expect(replacement.dataset.pinFocusReturn).toBeUndefined();
+            expect((await screen.findByRole("tooltip")).textContent).toBe(label);
+        }
+    });
+
+    test("shows the pin tooltip when focus returns after an outside dismissal", async () => {
+        vi.useFakeTimers();
+        try {
+            renderTable();
+            const trigger = screen.getByRole("button", { name: "Atur pin Kode" });
+            fireEvent.click(trigger);
+            const dialog = screen.getByRole("dialog", { name: "Pin kolom Kode" });
+            await act(() => vi.runOnlyPendingTimersAsync());
+            expect(dialog.contains(document.activeElement)).toBe(true);
+
+            const outside = screen.getByRole("cell", { name: "FG001" });
+            fireEvent(outside, new MouseEvent("pointerdown", { bubbles: true, button: 0 }));
+            fireEvent.click(outside);
+            expect(screen.queryByRole("dialog", { name: "Pin kolom Kode" })).toBeNull();
+            await act(() => vi.runOnlyPendingTimersAsync());
+            expect(document.activeElement).not.toBe(trigger);
+
+            act(() => trigger.focus());
+            expect(screen.getByRole("tooltip").textContent).toBe("Atur pin Kode");
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+
     test("header pin controls do not sort and are absent from column settings", () => {
         const onSortingChange = vi.fn();
         render(<DataTable tableId="header-controls" columns={columns} data={[{ code: "FG001", name: "Parfum A" }]}

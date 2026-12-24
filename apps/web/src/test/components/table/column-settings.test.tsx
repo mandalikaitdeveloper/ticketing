@@ -41,3 +41,25 @@ describe("ColumnSettings labels", () => {
         expect(screen.getByRole("checkbox", { name: "in_qc" })).toBeTruthy();
     });
 });
+
+
+test("toggles user visibility for a column in the pop-in line", async () => {
+    const responsiveColumns: DataTableColumnDef<Row>[] = [
+        columns[0]!,
+        { accessorKey: "net_stock", header: "Net Stock", meta: { popIn: true } },
+    ];
+    const view = render(<DataTable columns={responsiveColumns} data={data} page={1} pageSize={25} total={1}
+        onPageChange={() => {}} onPageSizeChange={() => {}} persistState={false} popInThreshold={800} />);
+    const popInLabel = () => view.container.querySelector("tbody dl dt")?.textContent;
+    expect(popInLabel()).toBe("Net Stock");
+
+    fireEvent.click(screen.getByRole("button", { name: "Kolom" }));
+    const checkbox = await screen.findByRole("checkbox", { name: "Net Stock" });
+    expect(checkbox.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(checkbox);
+    expect(checkbox.getAttribute("aria-checked")).toBe("false");
+    expect(popInLabel()).toBeUndefined();
+    fireEvent.click(checkbox);
+    expect(checkbox.getAttribute("aria-checked")).toBe("true");
+    expect(popInLabel()).toBe("Net Stock");
+});
