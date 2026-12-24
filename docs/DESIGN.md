@@ -889,9 +889,10 @@ primitives.
 > `docs/plans/2026-12-24-fe-fiori-foundation.md`. `palette.arch.test.ts` locks the
 > values. The ratios are **observed** with the WCAG 2.x relative luminance
 > formula of the script in [ADR 0028](architecture/0028-responsive-fiori-merge.md)
-> → Appendix. That script checks `card` and `background` only. The `muted`
-> ratios and the `--input` and `--ring` values come from the ADR amendment. Each value is the value
-> closest to the old token, in the same hue family, that reaches the target ratio.
+> → Appendix. For `--input` and `--ring`, that script checks `card` and
+> `background` only. Their `muted` ratios and their values come from the ADR
+> amendment. Each value is the value closest to the old token, in the same hue
+> family, that reaches the target ratio.
 
 | Token or pair | Before (observed) | Value | Observed ratio |
 | --- | --- | --- | --- |

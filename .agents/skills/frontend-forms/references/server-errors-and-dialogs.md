@@ -111,6 +111,6 @@ const blocker = useBlocker({
     files as dirty.
   - Wire `onOpenChange` to `Dialog`, `onInteractOutside` to `DialogContent`, and `onCancel` to
     "Batal". Render `confirm` inside the dialog.
-  - An outside click does nothing while the dialog is dirty or busy.
-  - Escape, X, or "Batal" on a dirty dialog opens the `ConfirmDialog` "Buang isian?" with the
-    verb "Buang". On a clean dialog they close it without a question.
+  - While `busy`, nothing closes the dialog. An outside click also does nothing while it is dirty.
+  - When not busy, Escape, X, or "Batal" on a dirty dialog opens the `ConfirmDialog` "Buang isian?"
+    with the verb "Buang". On a clean dialog they close it without a question.
