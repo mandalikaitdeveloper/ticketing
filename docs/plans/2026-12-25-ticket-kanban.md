@@ -159,7 +159,7 @@ Notes (only decisions a skill template cannot show):
 - Team mode: team (`bun run team:whoami`, 2026-12-25)
 - Positions: `SA=Mikael; ARC=Mikael; BE=Mikael; FE=Kujangga; QA=Mikael` (this run: SA, ARC, BE; FE and QA later)
 - QA report: `docs/qa/2026-12-25-ticket-kanban.md` (black box AC1–AC44, white box BR1–BR26)
-- Contract SHA: `e93eb83b` (T4 `41bc2126`, fix `a5476436`, security fix F1 `90533b73`, CODE r1 fix `e93eb83b`, after the lock)
+- Contract SHA: `00cad07e` (T4 `41bc2126`, fix `a5476436`, security fix F1 `90533b73`, CODE r1 fix `e93eb83b`, CODE r2 fix `00cad07e`, after the lock)
 - Fork SHA (track worktrees start here): `a5476436` plus the docs-only records commit of T6 (the `be` worktree branches from the T6 commit)
 - Base commit: `882d610f` (`origin/dev`)
 - Environment per track (O3, 2026-12-25): one slot, used by the contract track in this worktree, then by the `be` worktree after the contract settles (never at the same time). Dev database `ticketing_ticket_kanban`, test database `ticketing_ticket_kanban_test` (createdb approved by the user). Redis: a second instance `redis-server --port 6380 --save '' --appendonly no` (user choice; the host Redis on 6379 and 6390 have no free index, L105); `.env` `REDIS_DB=0`, `.env.test` `REDIS_DB=1`, both `REDIS_PORT=6380`. API port 4010 (`.env`). Baseline 2026-12-25 on `089d8259`: `test:migration` 207 pass; `route-keys.route.test.ts` 4 pass
@@ -210,3 +210,5 @@ Filled by `github-tracking` after the approval.
 | contract-fix | CODE r1 A-F1, F5, F6 | claude:sonnet (subagent) | `2a5aac30` → `e93eb83b` | `bun test src/ticket/board`; shared gate; api/web typecheck | 0 | Code-point length limits; one base column-name schema; fixture progress. New contract SHA `e93eb83b`. Orchestrator rerun: board schema tests pass |
 | be-fix | CODE r1 (all accepted) | claude:sonnet | `34f93ad4` → `1c33bcd3` | board tests, route-keys, `test:migration`, api gate, shared test, web typecheck, parity | 0 | 229 / 4 / 226 pass; mutation runs for B-F1, B-F2, C1-F2/C2-F2, C1-F3, C1-F4. Orchestrator rerun: race file 15 pass |
 | review-CODE be | r2 | codex:gpt-6.2-sol (medium), 2 slices | `1c33bcd3` | delta `4422b233..1c33bcd3` | S APPROVED (3 low); T REVISE (4 medium, 3 low) | `docs/reviews/2026-12-25-ticket-kanban-code-be-r2-{S,T}.md` |
+| be-fix | CODE r2 (all accepted) | claude:sonnet | `5543f828` → `e8e96485` | board tests (race ×3), route-keys, `test:migration`, api gate, shared test, web typecheck, parity | 0 | 230 / 4 / 226 pass; mutation runs for T-F1, T-F4 |
+| contract-fix | CODE r2 S-F1, S-F2 | claude:sonnet (subagent) | `00cad07e` | shared board test, shared gate, web typecheck | 0 | Aliases removed; `.max` restored (zod counts code points; issue code `too_big`). New contract SHA `00cad07e` |
