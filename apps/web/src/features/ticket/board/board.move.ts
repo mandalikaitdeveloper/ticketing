@@ -29,3 +29,33 @@ export function applyColumnMove(answer: ResponseTicketBoardDTO, columnId: string
     columns.splice(position, 0, moved);
     return { ...answer, board: { ...answer.board, columns: numbered(columns) } };
 }
+
+export interface CardPlace { columnId: string; position: number }
+
+export const columnOfCard = (columns: ResponseTicketBoardColumnDTO[], cardId: string) =>
+    columns.find((column) => column.cards.some((card) => card.id === cardId));
+
+/**
+ * Where a dragged card lands: `overId` is a column (its empty area) or a card. `position` is the index in the final list.
+ * `below` says that the dragged card sits under the middle of the card below the pointer; it counts only across columns.
+ */
+export function dropTarget(columns: ResponseTicketBoardColumnDTO[], cardId: string, overId: string, below: boolean): CardPlace | null {
+    const source = columnOfCard(columns, cardId);
+    const target = columns.find((column) => column.id === overId) ?? columnOfCard(columns, overId);
+    if (!source || !target) return null;
+    const same = source.id === target.id;
+    const index = target.cards.findIndex((card) => card.id === overId);
+    if (index === -1) return { columnId: target.id, position: target.cards.length - (same ? 1 : 0) };
+    return { columnId: target.id, position: index + (!same && below ? 1 : 0) };
+}
+
+export const columnDropPosition = (columns: ResponseTicketBoardColumnDTO[], overId: string): number => {
+    const column = columns.find((item) => item.id === overId) ?? columnOfCard(columns, overId);
+    return column ? columns.indexOf(column) : -1;
+};
+
+const OPEN_STATUSES: ReadonlySet<string> = new Set(["new", "in_progress", "waiting_requester"]);
+
+/** The write window of BR6. Display only: `can_edit` of the board answer decides the controls. */
+export const isBoardWindowOpen = (ticket: { status: string; assignee: { id: string } | null }): boolean =>
+    ticket.assignee !== null && OPEN_STATUSES.has(ticket.status);

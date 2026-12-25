@@ -1,0 +1,120 @@
+import { describe, expect, it } from "vitest";
+import {
+    applyCardMove, columnDropPosition, dropTarget, isBoardWindowOpen,
+} from "@/features/ticket/board/board.move";
+import { cardAnnouncement, columnAnnouncement } from "@/features/ticket/board/board.announcements";
+import {
+    assigneeOptions, CardFormSchema, NO_ASSIGNEE, QuickAddFormSchema, toCardCreateRequest, toCardFormValues, toCardMoveRequest,
+    toCardUpdateRequest,
+} from "@/features/ticket/board/board-form.schema";
+import { ids, layout, makeBoard, makeCard } from "./board.fixture";
+
+const columns = () => makeBoard().board!.columns;
+
+describe("drop place of a dragged card", () => {
+    it("takes the index of the card under it in the same column, in both directions", () => {
+        expect(dropTarget(columns(), ids.a, ids.b, false)).toEqual({ columnId: ids.todo, position: 1 });
+        expect(dropTarget(columns(), ids.b, ids.a, false)).toEqual({ columnId: ids.todo, position: 0 });
+    });
+
+    it("goes before or after a card of another column by the half under the pointer", () => {
+        expect(dropTarget(columns(), ids.a, ids.c, false)).toEqual({ columnId: ids.done, position: 0 });
+        expect(dropTarget(columns(), ids.a, ids.c, true)).toEqual({ columnId: ids.done, position: 1 });
+    });
+
+    it("goes to the end of a column that is under it", () => {
+        expect(dropTarget(columns(), ids.a, ids.doing, false)).toEqual({ columnId: ids.doing, position: 0 });
+        expect(dropTarget(columns(), ids.a, ids.done, false)).toEqual({ columnId: ids.done, position: 1 });
+        expect(dropTarget(columns(), ids.a, ids.todo, false)).toEqual({ columnId: ids.todo, position: 1 });
+    });
+
+    it("has no place for an unknown card or target", () => {
+        expect(dropTarget(columns(), "x", ids.todo, false)).toBeNull();
+        expect(dropTarget(columns(), ids.a, "x", false)).toBeNull();
+    });
+
+    it("gives the column position under a dragged column, also when a card is under it", () => {
+        expect(columnDropPosition(columns(), ids.done)).toBe(2);
+        expect(columnDropPosition(columns(), ids.c)).toBe(2);
+        expect(columnDropPosition(columns(), "x")).toBe(-1);
+    });
+
+    it("keeps the card out of the late mark in the done column", () => {
+        const late = makeBoard();
+        late.board!.columns[0]!.cards[0] = makeCard({ is_late: true });
+        const moved = applyCardMove(late, ids.a, ids.done, 0);
+        expect(moved.board!.columns[2]!.cards[0]!.is_late).toBe(false);
+        expect(layout(moved)?.[0]).toEqual(["Belum mulai", ["Uji ekspor"]]);
+    });
+});
+
+describe("Indonesian drag announcements", () => {
+    it("names the card, the column, and the position", () => {
+        const place = { columnId: ids.doing, position: 0 };
+        expect(cardAnnouncement("lift", columns(), ids.a)).toBe("Kartu Siapkan server diangkat dari Belum mulai, posisi 1 dari 2.");
+        expect(cardAnnouncement("over", columns(), ids.a, place)).toBe("Kartu Siapkan server berada di Dikerjakan, posisi 1 dari 1.");
+        expect(cardAnnouncement("drop", columns(), ids.a, place)).toBe("Kartu Siapkan server dipindah ke Dikerjakan, posisi 1 dari 1.");
+        expect(cardAnnouncement("drop", columns(), ids.a, { columnId: ids.todo, position: 1 }))
+            .toBe("Kartu Siapkan server dipindah ke Belum mulai, posisi 2 dari 2.");
+        expect(cardAnnouncement("cancel", columns(), ids.a)).toBe("Pemindahan kartu Siapkan server dibatalkan.");
+        expect(cardAnnouncement("drop", columns(), ids.a)).toBe("Pemindahan kartu Siapkan server dibatalkan.");
+    });
+
+    it("names the column and its position", () => {
+        expect(columnAnnouncement("lift", columns(), ids.done)).toBe("Kolom Selesai diangkat dari posisi 3 dari 3.");
+        expect(columnAnnouncement("over", columns(), ids.done, 0)).toBe("Kolom Selesai berada di posisi 1 dari 3.");
+        expect(columnAnnouncement("drop", columns(), ids.done, 0)).toBe("Kolom Selesai dipindah ke posisi 1 dari 3.");
+        expect(columnAnnouncement("cancel", columns(), ids.done)).toBe("Pemindahan kolom Selesai dibatalkan.");
+    });
+});
+
+describe("board write window (BR6)", () => {
+    it("is open only with a PIC on an active ticket", () => {
+        const assignee = { id: "p" };
+        for (const status of ["new", "in_progress", "waiting_requester"]) expect(isBoardWindowOpen({ status, assignee })).toBe(true);
+        for (const status of ["resolved", "closed", "rejected", "cancelled"]) expect(isBoardWindowOpen({ status, assignee })).toBe(false);
+        expect(isBoardWindowOpen({ status: "new", assignee: null })).toBe(false);
+    });
+});
+
+describe("board forms", () => {
+    const stored = makeCard({ notes: "Lama", target_date: "2026-12-24", assignee: { id: ids.b, name: "Bayu", is_member: false } });
+
+    it("loads a card into the form, with the sentinel for no assignee", () => {
+        expect(toCardFormValues(stored)).toEqual({ title: "Siapkan server", notes: "Lama", target_date: "2026-12-24", assignee_id: ids.b });
+        expect(toCardFormValues(makeCard())).toEqual({ title: "Siapkan server", notes: "", target_date: undefined, assignee_id: NO_ASSIGNEE });
+    });
+
+    it("sends only the changed fields, and null clears the date and the assignee", () => {
+        const values = toCardFormValues(stored);
+        expect(toCardUpdateRequest(values, stored)).toBeNull();
+        expect(toCardUpdateRequest({ ...values, title: "Judul baru" }, stored)).toEqual({ title: "Judul baru" });
+        expect(toCardUpdateRequest({ ...values, notes: "", target_date: undefined, assignee_id: NO_ASSIGNEE }, stored))
+            .toEqual({ notes: "", target_date: null, assignee_id: null });
+    });
+
+    it("keeps the shared limits and Indonesian messages, and trims the text", () => {
+        const values = toCardFormValues(makeCard());
+        expect(CardFormSchema.parse({ ...values, title: "  Rapi  " }).title).toBe("Rapi");
+        const errors = CardFormSchema.safeParse({ ...values, title: " ", notes: "a".repeat(2001) }).error?.issues.map((issue) => issue.message);
+        expect(errors).toEqual(["Judul kartu wajib diisi", "Catatan maksimal 2000 karakter"]);
+        expect(QuickAddFormSchema.safeParse({ card_title: "a".repeat(121) }).error?.issues[0]?.message).toBe("Judul kartu maksimal 120 karakter");
+    });
+
+    it("converts the quick add and the move form to the wire body", () => {
+        expect(toCardCreateRequest({ card_title: "Baru" }, ids.doing)).toEqual({ column_id: ids.doing, title: "Baru" });
+        expect(toCardMoveRequest({ column_id: ids.done, position: "top" }, columns(), ids.a)).toEqual({ column_id: ids.done, position: 0 });
+        expect(toCardMoveRequest({ column_id: ids.done, position: "bottom" }, columns(), ids.a)).toEqual({ column_id: ids.done, position: 1 });
+        expect(toCardMoveRequest({ column_id: ids.todo, position: "bottom" }, columns(), ids.a)).toEqual({ column_id: ids.todo, position: 1 });
+    });
+
+    it("offers the PIC and the helpers, and keeps a former member as a marked option", () => {
+        const pic = { id: "p1", name: "Dimas" };
+        const helpers = [{ id: "p2", name: "Sari" }];
+        const members = [{ value: NO_ASSIGNEE, label: "Tanpa pelaksana" }, { value: "p1", label: "Dimas (PIC)" }, { value: "p2", label: "Sari" }];
+        expect(assigneeOptions(pic, helpers, null)).toEqual(members);
+        expect(assigneeOptions(pic, helpers, { id: "p2", name: "Sari", is_member: true })).toEqual(members);
+        expect(assigneeOptions(pic, helpers, { id: "p9", name: "Bayu", is_member: false }))
+            .toEqual([...members, { value: "p9", label: "Bayu (bukan anggota tiket lagi)" }]);
+    });
+});
