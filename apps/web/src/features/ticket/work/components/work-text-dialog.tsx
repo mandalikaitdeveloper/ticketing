@@ -1,7 +1,7 @@
 import { useDiscardGuard } from "@/components/ui/dialog/use-discard-guard";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { UseMutationResult } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import type { RequestTicketReplyDTO } from "@ticketing/shared/ticket/reply/reply.schema";
@@ -26,7 +26,7 @@ export type WorkTextMutation = UseMutationResult<
  * The dialog of the three text actions (request info, resolve, still broken): one text, up to 3 files, one key per open.
  * The key comes from the typed text and the files only, so a retry sends the same key and a changed text a new one (FS10, L035).
  */
-export function WorkTextDialog({ ticket, title, label, fieldsSchema, description, hint, submitLabel, busyLabel, mutation, onClose, onCloseAutoFocus, onMissing }:
+export function WorkTextDialog({ ticket, title, label, fieldsSchema, description, hint, submitLabel, busyLabel, notice, mutation, onClose, onCloseAutoFocus, onMissing }:
     AssignmentDialogProps & {
         ticket: { number: number; version: number };
         title: string;
@@ -37,6 +37,8 @@ export function WorkTextDialog({ ticket, title, label, fieldsSchema, description
         hint?: string;
         submitLabel: string;
         busyLabel: string;
+        /** Shown above the text field, for example the open card warning of the resolve dialog. */
+        notice?: ReactNode;
         mutation: WorkTextMutation;
     }) {
     const { keyFor, forgetKey } = useTicketUploadKey();
@@ -80,6 +82,7 @@ export function WorkTextDialog({ ticket, title, label, fieldsSchema, description
                 </DialogHeader>
                 <Form methods={form} noValidate className="max-sm:flex max-sm:flex-1 max-sm:flex-col grid gap-4" onSubmit={form.handleSubmit(submit)}>
                     {form.formState.errors.root?.message && <Alert variant="destructive"><AlertDescription>{form.formState.errors.root.message}</AlertDescription></Alert>}
+                    {notice}
                     <div className="space-y-1">
                         {/* The DOM id differs from the reply composer's `body` on the same page, so each label finds its own field. */}
                         <TextareaForm control={form.control} name="body" id="work-text-body" label={label} required maxLength={2000}
