@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
 export const formatCardDate = (date: string) => format(parseISO(date), "dd MMM yyyy", { locale: localeId });
@@ -16,11 +17,14 @@ export const formatCardDate = (date: string) => format(parseISO(date), "dd MMM y
 export const cardButtonId = (id: string) => `board-card-${id}`;
 export const cardMenuId = (id: string) => `board-card-menu-${id}`;
 
-export type CardAction = "open" | "move" | "delete";
+/** `open` comes from the card title, `edit` from the card menu; both open the card dialog. */
+export type CardAction = "open" | "edit" | "move" | "delete";
 
 const initials = (name: string) => name.split(" ").slice(0, 2).map((word) => word[0]).join("").toUpperCase();
 
-export function CardFacts({ card }: { card: ResponseTicketBoardCardDTO }) {
+interface CardFactsProps { card: ResponseTicketBoardCardDTO }
+
+export function CardFacts({ card }: CardFactsProps) {
     return (
         <>
             {card.target_date && (
@@ -44,12 +48,14 @@ export function CardFacts({ card }: { card: ResponseTicketBoardCardDTO }) {
     );
 }
 
-export function BoardCard({ card, editable, draggingColumn, onAction }: {
+interface BoardCardProps {
     card: ResponseTicketBoardCardDTO;
     editable: boolean;
     draggingColumn: boolean;
     onAction: (action: CardAction, card: ResponseTicketBoardCardDTO) => void;
-}) {
+}
+
+export function BoardCard({ card, editable, draggingColumn, onAction }: BoardCardProps) {
     const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } = useSortable({
         id: card.id,
         data: { type: "card" },
@@ -79,14 +85,19 @@ export function BoardCard({ card, editable, draggingColumn, onAction }: {
             </div>
             {editable && (
                 <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                        <Button id={cardMenuId(card.id)} type="button" variant="ghost" size="icon" aria-label={`Menu kartu ${card.title}`}
-                            className="absolute right-1.5 top-1.5 text-muted-foreground max-lg:right-0.5 max-lg:top-0.5 max-lg:size-11">
-                            <Ellipsis aria-hidden="true" />
-                        </Button>
-                    </DropdownMenuTrigger>
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <DropdownMenuTrigger asChild>
+                                <Button id={cardMenuId(card.id)} type="button" variant="ghost" size="icon" aria-label={`Menu kartu ${card.title}`}
+                                    className="absolute right-1.5 top-1.5 text-muted-foreground max-lg:right-0.5 max-lg:top-0.5 max-lg:size-11">
+                                    <Ellipsis aria-hidden="true" />
+                                </Button>
+                            </DropdownMenuTrigger>
+                        </TooltipTrigger>
+                        <TooltipContent>Menu kartu {card.title}</TooltipContent>
+                    </Tooltip>
                     <DropdownMenuContent align="end" className="w-52">
-                        <DropdownMenuItem className="max-lg:min-h-11" onSelect={() => onAction("open", card)}>
+                        <DropdownMenuItem className="max-lg:min-h-11" onSelect={() => onAction("edit", card)}>
                             <Pencil aria-hidden="true" />Ubah
                         </DropdownMenuItem>
                         <DropdownMenuItem className="max-lg:min-h-11" onSelect={() => onAction("move", card)}>

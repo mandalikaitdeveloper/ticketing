@@ -15,13 +15,17 @@ import { handleApiFormError } from "@/lib/utils/error";
 import { BOARD_COLUMN_LIMIT_TEXT, BOARD_COLUMN_NAME_TAKEN_TEXT, BOARD_READ_ONLY_TEXT, BOARD_SAVE_FAILED_TEXT } from "../board.errors";
 import { useFormBoardColumn } from "../use.board";
 
-/** Add a column, or rename `column`. */
-export function ColumnDialog({ number, column, onClose, onCloseAutoFocus }: {
+interface ColumnDialogProps {
     number: number;
     column?: ResponseTicketBoardColumnDTO;
+    /** The board turned read only while the dialog was open. */
+    readOnly: boolean;
     onClose: () => void;
     onCloseAutoFocus: (event: Event) => void;
-}) {
+}
+
+/** Add a column, or rename `column`. */
+export function ColumnDialog({ number, column, readOnly, onClose, onCloseAutoFocus }: ColumnDialogProps) {
     const { add, rename } = useFormBoardColumn(number);
     const form = useForm<RequestTicketBoardColumnNameDTO>({
         resolver: zodResolver(RequestTicketBoardColumnNameSchema), defaultValues: { name: column?.name ?? "" },
@@ -31,7 +35,7 @@ export function ColumnDialog({ number, column, onClose, onCloseAutoFocus }: {
     const discard = useDiscardGuard({ dirty: form.formState.isDirty, busy, onClose });
 
     async function submit(body: RequestTicketBoardColumnNameDTO) {
-        if (submitting.current) return;
+        if (submitting.current || readOnly) return;
         if (column && body.name === column.name) return onClose();
         submitting.current = true;
         form.clearErrors("root");
@@ -56,6 +60,7 @@ export function ColumnDialog({ number, column, onClose, onCloseAutoFocus }: {
     }
 
     const title = column ? "Ubah nama kolom" : "Tambah kolom";
+    const problem = readOnly ? BOARD_READ_ONLY_TEXT : form.formState.errors.root?.message;
     return (
         <Dialog open onOpenChange={discard.onOpenChange}>
             <DialogContent fullScreenBelowSm className="sm:max-w-lg" showCloseButton={!busy}
@@ -65,12 +70,12 @@ export function ColumnDialog({ number, column, onClose, onCloseAutoFocus }: {
                     <DialogDescription className="sr-only">{title} pada papan tiket ini.</DialogDescription>
                 </DialogHeader>
                 <Form methods={form} noValidate className="grid gap-4 max-sm:flex max-sm:flex-1 max-sm:flex-col" onSubmit={form.handleSubmit(submit)}>
-                    {form.formState.errors.root?.message && <Alert variant="destructive"><AlertDescription>{form.formState.errors.root.message}</AlertDescription></Alert>}
+                    {problem && <Alert variant="destructive"><AlertDescription>{problem}</AlertDescription></Alert>}
                     <InputForm control={form.control} name="name" label="Nama kolom" required maxLength={40} autoComplete="off"
                         readOnly={busy} className="max-lg:h-11" />
                     <DialogFooter>
                         <Button type="button" variant="outline" className="max-lg:h-11" disabled={busy} onClick={discard.onCancel}>Batal</Button>
-                        <Button type="submit" variant={column ? "success" : "default"} className="max-lg:h-11" disabled={busy}>
+                        <Button type="submit" variant={column ? "success" : "default"} className="max-lg:h-11" disabled={busy || readOnly}>
                             {column ? (busy ? "Menyimpan..." : "Simpan") : (busy ? "Menambahkan..." : "Tambah")}
                         </Button>
                     </DialogFooter>

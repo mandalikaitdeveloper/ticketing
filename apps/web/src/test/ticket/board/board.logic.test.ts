@@ -6,7 +6,7 @@ import { boardErrorText } from "@/features/ticket/board/board.errors";
 import { ApiClientError } from "@/lib/api";
 import { cardAnnouncement, columnAnnouncement } from "@/features/ticket/board/board.announcements";
 import {
-    assigneeOptions, CardFormSchema, NO_ASSIGNEE, QuickAddFormSchema, toCardCreateRequest, toCardFormValues, toCardMoveRequest,
+    assigneeOptions, CardFormSchema, MoveFormSchema, NO_ASSIGNEE, QuickAddFormSchema, toCardCreateRequest, toCardFormValues, toCardMoveRequest,
     toCardUpdateRequest,
 } from "@/features/ticket/board/board-form.schema";
 import { ids, layout, makeBoard, makeCard } from "./board.fixture";
@@ -234,9 +234,21 @@ describe("board forms", () => {
 
     it("converts the quick add and the move form to the wire body", () => {
         expect(toCardCreateRequest({ card_title: "Baru" }, ids.doing)).toEqual({ column_id: ids.doing, title: "Baru" });
-        expect(toCardMoveRequest({ column_id: ids.done, position: "top" }, columns(), ids.a)).toEqual({ column_id: ids.done, position: 0 });
-        expect(toCardMoveRequest({ column_id: ids.done, position: "bottom" }, columns(), ids.a)).toEqual({ column_id: ids.done, position: 1 });
-        expect(toCardMoveRequest({ column_id: ids.todo, position: "bottom" }, columns(), ids.a)).toEqual({ column_id: ids.todo, position: 1 });
+        expect(toCardMoveRequest({ column_id: ids.done, position: "top" })).toEqual({ column_id: ids.done, position: 0 });
+    });
+
+    it("sends the last valid position for Paling bawah, so a card added before the move stays above it (A-F4)", () => {
+        expect(toCardMoveRequest({ column_id: ids.done, position: "bottom" })).toEqual({ column_id: ids.done, position: 199 });
+    });
+
+    it("keeps the date and id rules of the contract in the forms (A-F5, B-F8)", () => {
+        const values = toCardFormValues(makeCard());
+        expect(CardFormSchema.safeParse({ ...values, assignee_id: NO_ASSIGNEE }).success).toBe(true);
+        expect(CardFormSchema.safeParse({ ...values, assignee_id: ids.b, target_date: "2026-12-31" }).success).toBe(true);
+        expect(CardFormSchema.safeParse({ ...values, assignee_id: "bukan-id" }).error?.issues[0]?.message).toBe("Pelaksana kartu tidak valid");
+        expect(CardFormSchema.safeParse({ ...values, target_date: "31/12/2026" }).success).toBe(false);
+        expect(MoveFormSchema.safeParse({ column_id: "", position: "top" }).success).toBe(false);
+        expect(MoveFormSchema.safeParse({ column_id: ids.done, position: "top" }).success).toBe(true);
     });
 
     it("offers the PIC and the helpers, and keeps a former member as a marked option", () => {
@@ -247,5 +259,10 @@ describe("board forms", () => {
         expect(assigneeOptions(pic, helpers, { id: "p2", name: "Sari", is_member: true })).toEqual(members);
         expect(assigneeOptions(pic, helpers, { id: "p9", name: "Bayu", is_member: false }))
             .toEqual([...members, { value: "p9", label: "Bayu (bukan anggota tiket lagi)" }]);
+    });
+
+    it("marks a former member who is still in the cached ticket detail (A-F6)", () => {
+        const options = assigneeOptions(null, [{ id: "p2", name: "Sari" }], { id: "p2", name: "Sari", is_member: false });
+        expect(options).toEqual([{ value: NO_ASSIGNEE, label: "Tanpa pelaksana" }, { value: "p2", label: "Sari (bukan anggota tiket lagi)" }]);
     });
 });

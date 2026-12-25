@@ -17,7 +17,7 @@ const isColumn = (item: Active) => item.data.current?.type === "column";
 const placeOf = (columns: ResponseTicketBoardColumnDTO[], active: Active, over: Over | null): CardPlace | undefined =>
     (over && dropTarget(columns, String(active.id), String(over.id))) ?? undefined;
 
-export function BoardColumns({ columns, editable, onColumnAction, onCardAction, onMoveCard, onMoveColumn, footer }: {
+interface BoardColumnsProps {
     columns: ResponseTicketBoardColumnDTO[];
     editable: boolean;
     onColumnAction: (action: ColumnAction, column: ResponseTicketBoardColumnDTO) => void;
@@ -25,7 +25,9 @@ export function BoardColumns({ columns, editable, onColumnAction, onCardAction, 
     onMoveCard: (cardId: string, place: CardPlace) => void;
     onMoveColumn: (columnId: string, position: number) => void;
     footer: (columnId: string) => ReactNode;
-}) {
+}
+
+export function BoardColumns({ columns, editable, onColumnAction, onCardAction, onMoveCard, onMoveColumn, footer }: BoardColumnsProps) {
     const [drag, setDrag] = useState<{ id: string; column: boolean; overId?: string; place?: CardPlace }>();
     const boardArea = useRef<HTMLDivElement>(null);
     // The target of a keyboard drag comes from the arrows and the columns, never from the nearest rect.

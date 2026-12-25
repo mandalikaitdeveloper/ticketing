@@ -1,4 +1,4 @@
-import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useIsMutating, useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useSetAtom } from "jotai";
 import {
     TICKET_BOARD_ERROR, type RequestTicketBoardCardCreateDTO, type RequestTicketBoardCardMoveDTO,
@@ -118,6 +118,16 @@ export function useFormBoardColumn(number: number) {
             kind: "renameColumn", mutate: ({ columnId, body }) => service.renameColumn(number, columnId, body), shownInForm: columnForm,
         }),
     };
+}
+
+/**
+ * Whether a card create of this ticket is pending, also one that an earlier mount of the form started.
+ * `isAdding` reads it at once, before the next render.
+ */
+export function useBoardCardAdding(number: number) {
+    const client = useQueryClient();
+    const filters = { mutationKey: [...boardMutationKey(number), "addCard"] };
+    return { adding: useIsMutating(filters) > 0, isAdding: () => client.isMutating(filters) > 0 };
 }
 
 export function useFormBoardCard(number: number) {

@@ -16,7 +16,7 @@ import { ApiClientError, apiErrorCode } from "@/lib/api";
 import { ParseDate } from "@/lib/utils";
 import { handleApiFormError } from "@/lib/utils/error";
 import { assigneeOptions, CardFormSchema, toCardFormValues, toCardUpdateRequest, type CardFormValues } from "../board-form.schema";
-import { BOARD_ASSIGNEE_INVALID_TEXT, BOARD_SAVE_FAILED_TEXT } from "../board.errors";
+import { BOARD_ASSIGNEE_INVALID_TEXT, BOARD_READ_ONLY_TEXT, BOARD_SAVE_FAILED_TEXT } from "../board.errors";
 import { useFormBoardCard } from "../use.board";
 import { formatCardDate } from "./board-card";
 
@@ -26,18 +26,24 @@ const SEARCH_ABOVE = 12;
 interface CardDialogProps {
     ticket: ResponseTicketDTO;
     card: ResponseTicketBoardCardDTO;
+    /** The board turned read only while an edit was open: the draft stays, the save is blocked. */
+    locked: boolean;
     onClose: () => void;
     onCloseAutoFocus: (event: Event) => void;
 }
 
-const CardMeta = ({ card }: { card: ResponseTicketBoardCardDTO }) => (
+interface CardMetaProps { card: ResponseTicketBoardCardDTO }
+
+const CardMeta = ({ card }: CardMetaProps) => (
     <p className="text-xs leading-relaxed text-muted-foreground">
         Dibuat {card.created_by.name} · {ParseDate(card.created_at)}<br />
         Diperbarui {card.updated_by.name} · {ParseDate(card.updated_at)}
     </p>
 );
 
-const Fact = ({ label, children }: { label: string; children: ReactNode }) => (
+interface FactProps { label: string; children: ReactNode }
+
+const Fact = ({ label, children }: FactProps) => (
     <div><dt className="text-xs font-semibold text-muted-foreground">{label}</dt><dd className="whitespace-pre-wrap wrap-anywhere text-sm">{children}</dd></div>
 );
 
@@ -66,16 +72,17 @@ function CardView({ card, onClose, onCloseAutoFocus }: CardDialogProps) {
     );
 }
 
-function CardEdit({ ticket, card, onClose, onCloseAutoFocus }: CardDialogProps) {
+function CardEdit({ ticket, card, locked, onClose, onCloseAutoFocus }: CardDialogProps) {
     const { update } = useFormBoardCard(ticket.number);
     const form = useForm<CardFormValues>({ resolver: zodResolver(CardFormSchema), defaultValues: toCardFormValues(card) });
     const submitting = useRef(false);
     const { errors, isSubmitting: busy, isDirty } = form.formState;
     const discard = useDiscardGuard({ dirty: isDirty, busy, onClose });
     const options = assigneeOptions(ticket.assignee, ticket.helpers, card.assignee);
+    const problem = locked ? BOARD_READ_ONLY_TEXT : errors.root?.message;
 
     async function submit(values: CardFormValues) {
-        if (submitting.current) return;
+        if (submitting.current || locked) return;
         const body = toCardUpdateRequest(values, card);
         if (!body) return onClose();
         submitting.current = true;
@@ -106,20 +113,18 @@ function CardEdit({ ticket, card, onClose, onCloseAutoFocus }: CardDialogProps) 
                     <DialogDescription className="sr-only">Ubah judul, catatan, target, dan pelaksana kartu.</DialogDescription>
                 </DialogHeader>
                 <Form methods={form} noValidate className="grid gap-4 max-sm:flex max-sm:flex-1 max-sm:flex-col" onSubmit={form.handleSubmit(submit)}>
-                    {errors.root?.message && <Alert variant="destructive"><AlertDescription>{errors.root.message}</AlertDescription></Alert>}
+                    {problem && <Alert variant="destructive"><AlertDescription>{problem}</AlertDescription></Alert>}
                     <InputForm control={form.control} name="title" label="Judul" required maxLength={120} autoComplete="off"
                         readOnly={busy} className="max-lg:h-11" />
                     <TextareaForm control={form.control} name="notes" label="Catatan" maxLength={2000} readOnly={busy} error={errors.notes} />
-                    <div className="grid gap-4 sm:grid-cols-2">
-                        <DatePickerForm control={form.control} name="target_date" label="Target" clearable disabled={busy}
-                            error={errors.target_date} className="max-lg:[&_button]:min-h-11" />
-                        <SelectForm name="assignee_id" control={form.control} label="Pelaksana" options={options} disabled={busy}
-                            canSearching={ticket.helpers.length + 1 > SEARCH_ABOVE} error={errors.assignee_id} className="max-lg:[&_button]:h-11" />
-                    </div>
+                                        <DatePickerForm control={form.control} name="target_date" label="Target" clearable disabled={busy}
+                        error={errors.target_date} className="max-lg:[&_button]:min-h-11" />
+                    <SelectForm name="assignee_id" control={form.control} label="Pelaksana" options={options} disabled={busy}
+                        canSearching={options.length > SEARCH_ABOVE} error={errors.assignee_id} className="max-lg:[&_button]:h-11" />
                     <CardMeta card={card} />
                     <DialogFooter>
                         <Button type="button" variant="outline" className="max-lg:h-11" disabled={busy} onClick={discard.onCancel}>Batal</Button>
-                        <Button type="submit" variant="success" className="max-lg:h-11" disabled={busy}>{busy ? "Menyimpan..." : "Simpan"}</Button>
+                        <Button type="submit" variant="success" className="max-lg:h-11" disabled={busy || locked}>{busy ? "Menyimpan..." : "Simpan"}</Button>
                     </DialogFooter>
                 </Form>
             </DialogContent>
@@ -128,6 +133,8 @@ function CardEdit({ ticket, card, onClose, onCloseAutoFocus }: CardDialogProps) 
     );
 }
 
-export function CardDialog({ editable, ...props }: CardDialogProps & { editable: boolean }) {
+type CardDialogModeProps = CardDialogProps & { editable: boolean };
+
+export function CardDialog({ editable, ...props }: CardDialogModeProps) {
     return editable ? <CardEdit {...props} /> : <CardView {...props} />;
 }

@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { columnOfCard, isBoardWindowOpen, type CardPlace } from "../board.move";
-import { useActionBoard, useShownBoard } from "../use.board";
+import { useActionBoard, useBoardCardAdding, useShownBoard } from "../use.board";
 import { BoardColumns } from "./board-columns";
 import { cardButtonId, cardMenuId } from "./board-card";
 import { columnMenuId } from "./board-column";
@@ -19,7 +19,9 @@ import { MoveCardDialog } from "./move-card-dialog";
 import { QuickAdd } from "./quick-add";
 import type { BoardDialog } from "./board-dialog";
 
-function LoadFailed({ retrying, onRetry }: { retrying: boolean; onRetry: () => void }) {
+interface LoadFailedProps { retrying: boolean; onRetry: () => void }
+
+function LoadFailed({ retrying, onRetry }: LoadFailedProps) {
     return (
         <div role="alert" className="grid justify-items-center gap-3 rounded-md border bg-card px-4 py-10 text-center">
             <p className="text-sm font-medium">Papan gagal dimuat.</p>
@@ -28,14 +30,20 @@ function LoadFailed({ retrying, onRetry }: { retrying: boolean; onRetry: () => v
     );
 }
 
+interface BoardTabProps {
+    ticket: ResponseTicketDTO;
+    query: UseQueryResult<ResponseTicketBoardDTO>;
+}
+
 /** The content of the "Papan" tab. The ticket detail owns the query, because its answer also shows the tab. */
-export function BoardTab({ ticket, query }: { ticket: ResponseTicketDTO; query: UseQueryResult<ResponseTicketBoardDTO> }) {
+export function BoardTab({ ticket, query }: BoardTabProps) {
     const { number } = ticket;
     const actions = useActionBoard(number);
     const [dialog, setDialog] = useState<BoardDialog>();
     const [quickAdd, setQuickAdd] = useState<string>();
     const root = useRef<HTMLDivElement>(null);
     const shown = useShownBoard(number, query.data);
+    const { adding } = useBoardCardAdding(number);
     const retry = () => { void query.refetch(); };
     // A card in another column is a new element. The focus follows a moved card there, also back after a failed write.
     const [moved, setMoved] = useState<{ cardId: string; focusId: string }>();
@@ -60,10 +68,12 @@ export function BoardTab({ ticket, query }: { ticket: ResponseTicketDTO; query: 
 
     const { board, can_edit: editable } = shown;
     const open = (next: BoardDialog) => {
-        setQuickAdd(undefined);
+        // The quick add stays while its create is pending.
+        if (!adding) setQuickAdd(undefined);
         setDialog(next);
     };
-    const close = () => setDialog(undefined);
+    // A late answer of one dialog never closes a dialog that opened after it.
+    const close = () => setDialog((current) => (current === dialog ? undefined : current));
     const focusOnClose = (id: string) => (event: Event) => {
         event.preventDefault();
         // After a delete the card or column is gone, so the board takes the focus.
@@ -111,9 +121,9 @@ export function BoardTab({ ticket, query }: { ticket: ResponseTicketDTO; query: 
                             else actions.moveColumn.mutate({ columnId: column.id, position: column.position + (action === "left" ? -1 : 1) });
                         }}
                         onCardAction={(action, card) => {
-                            if (action === "open") open({ kind: "card", card, editable });
-                            else if (action === "move") open({ kind: "move-card", card });
-                            else open({ kind: "delete-card", card });
+                            if (action === "move") open({ kind: "move-card", card });
+                            else if (action === "delete") open({ kind: "delete-card", card });
+                            else open({ kind: "card", card, editable, returnId: action === "edit" ? cardMenuId(card.id) : cardButtonId(card.id) });
                         }}
                         footer={(columnId) => (
                             <QuickAdd number={number} columnId={columnId} open={quickAdd === columnId}
@@ -122,25 +132,26 @@ export function BoardTab({ ticket, query }: { ticket: ResponseTicketDTO; query: 
                 </>
             )}
             {(dialog?.kind === "add-column" || dialog?.kind === "rename-column") && (
-                <ColumnDialog number={number} column={dialog.kind === "rename-column" ? dialog.column : undefined} onClose={close}
+                <ColumnDialog number={number} column={dialog.kind === "rename-column" ? dialog.column : undefined} readOnly={!editable}
+                    onClose={close}
                     onCloseAutoFocus={dialog.kind === "rename-column" ? focusOnClose(columnMenuId(dialog.column.id)) : () => undefined} />
             )}
             {dialog?.kind === "card" && (
-                <CardDialog ticket={ticket} card={dialog.card} editable={dialog.editable} onClose={close}
-                    onCloseAutoFocus={focusOnClose(cardButtonId(dialog.card.id))} />
+                <CardDialog ticket={ticket} card={dialog.card} editable={dialog.editable} locked={dialog.editable && !editable} onClose={close}
+                    onCloseAutoFocus={focusOnClose(dialog.returnId)} />
             )}
             {dialog?.kind === "delete-column" && (
-                <DeleteDialog title={`Hapus kolom ${dialog.column.name}?`} description="Kolom yang kosong dihapus permanen."
+                <DeleteDialog title={`Hapus kolom ${dialog.column.name}?`} description="Kolom yang kosong dihapus permanen." readOnly={!editable}
                     onDelete={() => actions.deleteColumn.mutateAsync({ columnId: dialog.column.id })} onClose={close}
                     onCloseAutoFocus={focusOnClose(columnMenuId(dialog.column.id))} />
             )}
             {dialog?.kind === "delete-card" && (
-                <DeleteDialog title={`Hapus kartu ${dialog.card.title}?`} description="Kartu dihapus permanen."
+                <DeleteDialog title={`Hapus kartu ${dialog.card.title}?`} description="Kartu dihapus permanen." readOnly={!editable}
                     onDelete={() => actions.deleteCard.mutateAsync({ cardId: dialog.card.id })} onClose={close}
                     onCloseAutoFocus={focusOnClose(cardMenuId(dialog.card.id))} />
             )}
             {dialog?.kind === "move-card" && board && (
-                <MoveCardDialog card={dialog.card} columns={board.columns} onClose={close}
+                <MoveCardDialog card={dialog.card} columns={board.columns} readOnly={!editable} onClose={close}
                     onCloseAutoFocus={focusOnClose(cardMenuId(dialog.card.id))}
                     onMove={(body) => moveCard(dialog.card.id, { columnId: body.column_id, position: body.position }, cardMenuId(dialog.card.id))} />
             )}

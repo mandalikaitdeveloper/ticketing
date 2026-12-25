@@ -35,6 +35,8 @@ beforeEach(() => {
 });
 afterEach(() => { vi.resetAllMocks(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
+const former = "99999999-9999-4999-8999-999999999999";
+
 describe("Papan tab gate", () => {
     it("stays hidden without an IT read key and sends no board request", async () => {
         vi.mocked(boards.get).mockResolvedValue(makeBoard());
@@ -154,7 +156,7 @@ describe("board states", () => {
 
     it("shows the progress, the columns, and the card facts", async () => {
         const answer = makeBoard();
-        answer.board!.columns[0]!.cards[0] = makeCard({ target_date: "2026-12-24", is_late: true, assignee: { id: "p9", name: "Bayu", is_member: false } });
+        answer.board!.columns[0]!.cards[0] = makeCard({ target_date: "2026-12-24", is_late: true, assignee: { id: former, name: "Bayu", is_member: false } });
         await open(answer);
         expect(screen.getByText("1 dari 3 kartu selesai")).toBeTruthy();
         expect(screen.getByRole("progressbar", { name: "Progres papan" })).toBeTruthy();
@@ -245,7 +247,7 @@ describe("cards", () => {
 
     it("saves the changed fields and keeps a former member as an option", async () => {
         const answer = makeBoard();
-        answer.board!.columns[0]!.cards[0] = makeCard({ notes: "Lama", assignee: { id: "p9", name: "Bayu", is_member: false } });
+        answer.board!.columns[0]!.cards[0] = makeCard({ notes: "Lama", assignee: { id: former, name: "Bayu", is_member: false } });
         vi.mocked(boards.updateCard).mockResolvedValue(answer);
         await open(answer);
         fireEvent.click(screen.getByRole("button", { name: "Siapkan server" }));
@@ -296,7 +298,7 @@ describe("cards", () => {
         fireEvent.click(await screen.findByRole("option", { name: "Selesai" }));
         fireEvent.click(move.getByRole("radio", { name: "Paling bawah" }));
         fireEvent.click(move.getByRole("button", { name: "Pindahkan" }));
-        await waitFor(() => expect(boards.moveCard).toHaveBeenCalledExactlyOnceWith(1087, ids.a, { column_id: ids.done, position: 1 }));
+        await waitFor(() => expect(boards.moveCard).toHaveBeenCalledExactlyOnceWith(1087, ids.a, { column_id: ids.done, position: 199 }));
         // The new place shows before the answer.
         expect(column("Selesai").getByRole("button", { name: "Siapkan server" })).toBeTruthy();
         // The focus follows the card to its new column.
@@ -337,7 +339,7 @@ describe("cards", () => {
         const submit = move.getByRole("button", { name: "Pindahkan" });
         submit.focus();
         fireEvent.click(submit);
-        await waitFor(() => expect(boards.moveCard).toHaveBeenCalledExactlyOnceWith(1087, ids.a, { column_id: ids.done, position: 1 }));
+        await waitFor(() => expect(boards.moveCard).toHaveBeenCalledExactlyOnceWith(1087, ids.a, { column_id: ids.done, position: 199 }));
         await waitFor(() => expect(document.activeElement).toBe(column("Selesai").getByRole("button", { name: "Menu kartu Siapkan server" })));
     });
 
