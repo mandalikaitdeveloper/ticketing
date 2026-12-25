@@ -303,6 +303,35 @@ describe("getBoard: order and load (BR14, BR26, AC43)", () => {
         expect(answer.board!.columns[0]!.cards.map((card) => card.title)).toEqual(["Awal", "Akhir"]);
     });
 
+    test("CODE r1 C1 F4: equal positions are broken by creation time, then by id", async () => {
+        const ticket = await insertBoardTicket(world);
+        await prisma.ticketBoard.create({ data: { ticket_number: ticket.number, created_by_id: world.budi.person.id } });
+        const at = (offsetSeconds: number) => new Date(Date.UTC(2026, 11, 20, 8, 0, offsetSeconds));
+        const id = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
+        const column = (name: string, createdAt: Date, columnId: string) =>
+            prisma.ticketBoardColumn.create({ data: { id: columnId, ticket_number: ticket.number, name, position: 0, created_at: createdAt } });
+        // The later column is inserted first, and the pair with the same time is inserted with the larger id first.
+        await column("Terlambat", at(30), id(1));
+        await column("Kembar B", at(10), id(3));
+        await column("Kembar A", at(10), id(2));
+        await column("Awal", at(5), id(4));
+        const [first] = await prisma.ticketBoardColumn.findMany({ where: { ticket_number: ticket.number }, orderBy: { name: "asc" } });
+        const card = (title: string, createdAt: Date, cardId: string) =>
+            prisma.ticketBoardCard.create({
+                data: { id: cardId, ticket_number: ticket.number, column_id: first!.id, title, position: 0, created_at: createdAt, created_by_id: world.budi.person.id, updated_by_id: world.budi.person.id },
+            });
+        await card("Terlambat", at(30), id(1));
+        await card("Kembar B", at(10), id(3));
+        await card("Kembar A", at(10), id(2));
+        await card("Awal", at(5), id(4));
+
+        const answer = await getBoard(world.budi.sub, ticket.number, world.sessions.budi, TODAY);
+
+        const expected = ["Awal", "Kembar A", "Kembar B", "Terlambat"];
+        expect(answer.board!.columns.map((item) => item.name)).toEqual(expected);
+        expect(answer.board!.columns.find((item) => item.id === first!.id)!.cards.map((item) => item.title)).toEqual(expected);
+    });
+
     test("the answer never carries a ticket id, a person email, or the board key of a server field", async () => {
         const ticket = await insertBoardTicket(world);
         const [todo] = await insertBoard(ticket, world.budi);
