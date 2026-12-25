@@ -136,16 +136,24 @@ export async function boardSummary(number: number): Promise<string[]> {
 }
 
 /**
- * The race helpers hold the board row lock with a separate `pg` client, so the holder and the lock count never take a connection of the
+ * The race helpers hold a row lock with a separate `pg` client, so the holder and the lock count never take a connection of the
  * Prisma pool (10 connections). A caller that waits for the lock keeps its connection; a pool that is full would hang the count.
+ * The client closes on any failure of the set-up, also after the lock was taken (CODE r2 T F6).
  */
-async function holdBoardLock(number: number) {
+async function openHolder(lockSql: string, values: unknown[]) {
     const client = new Client({ connectionString: env.DATABASE_URL });
-    await client.connect();
-    await client.query("BEGIN");
-    await client.query("SELECT ticket_number FROM ticket_boards WHERE ticket_number = $1 FOR UPDATE", [number]);
-    const { rows: [self] } = await client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
-    // The sessions that the holder blocks, with the sessions queued behind them (a waiter for a row lock queues behind the first waiter).
+    let pid: number;
+    try {
+        await client.connect();
+        await client.query("BEGIN");
+        await client.query(lockSql, values);
+        const { rows: [self] } = await client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+        pid = self!.pid;
+    } catch (error) {
+        await client.end().catch(() => undefined);
+        throw error;
+    }
+    // Only the sessions that the holder blocks, with the sessions queued behind them (a waiter for a row lock queues behind the first waiter).
     const waiting = async (): Promise<number> => {
         const { rows } = await client.query<{ waiting: number }>(
             `WITH RECURSIVE chain(pid) AS (
@@ -153,19 +161,28 @@ async function holdBoardLock(number: number) {
                 UNION
                 SELECT a.pid FROM pg_stat_activity a JOIN chain ON chain.pid = ANY(pg_blocking_pids(a.pid)) WHERE a.datname = current_database()
             ) SELECT COUNT(*)::int AS waiting FROM chain`,
-            [self!.pid],
+            [pid],
         );
         return rows[0]?.waiting ?? 0;
     };
-    const release = async () => {
+    /** Run `write` (a statement of a ticket writer) and commit. A failure rolls back; the client always closes. */
+    const release = async (write?: { text: string; values: unknown[] }) => {
         try {
+            if (write) await client.query(write.text, write.values);
             await client.query("COMMIT");
+        } catch (error) {
+            await client.query("ROLLBACK").catch(() => undefined);
+            throw error;
         } finally {
-            await client.end();
+            await client.end().catch(() => undefined);
         }
     };
     return { waiting, release };
 }
+
+type Holder = Awaited<ReturnType<typeof openHolder>>;
+const holdBoardLock = (number: number) => openHolder("SELECT ticket_number FROM ticket_boards WHERE ticket_number = $1 FOR UPDATE", [number]);
+const holdTicketLock = (number: number) => openHolder("SELECT number FROM tickets WHERE number = $1 FOR UPDATE", [number]);
 
 /**
  * Poll the lock count until `count` sessions wait. The first poll comes after a pause: a poll loop that starts at once starved the
@@ -184,24 +201,25 @@ const settle = (call: Promise<unknown>): Promise<PromiseSettledResult<unknown>> 
     call.then((value): PromiseSettledResult<unknown> => ({ status: "fulfilled", value }), (reason: unknown): PromiseSettledResult<unknown> => ({ status: "rejected", reason }));
 
 /**
- * Run one race: `arrange` starts the calls (and waits for them to queue). The lock is always released and every call is awaited before the
- * helper returns or throws, so no write of a failed race runs on into the cleanup of the next test (CODE r1 C1 F1).
+ * Run one race: `arrange` starts the calls (and waits for them to queue). The lock is always released and the holder and every started
+ * call are awaited before the helper returns or throws, so no write of a failed race runs on into the cleanup of the next test
+ * (CODE r1 C1 F1, CODE r2 T F2).
  */
 async function runRace(
-    number: number,
-    arrange: (holder: Awaited<ReturnType<typeof holdBoardLock>>, calls: Promise<PromiseSettledResult<unknown>>[]) => Promise<void>,
+    holder: Holder,
+    arrange: (calls: Promise<PromiseSettledResult<unknown>>[]) => Promise<void>,
     beforeRelease?: () => void,
+    write?: { text: string; values: unknown[] },
 ): Promise<PromiseSettledResult<unknown>[]> {
-    const holder = await holdBoardLock(number);
     const calls: Promise<PromiseSettledResult<unknown>>[] = [];
     let failure: unknown = null;
     try {
-        await arrange(holder, calls);
+        await arrange(calls);
         beforeRelease?.();
     } catch (error) {
         failure = error;
     }
-    await holder.release().catch((error: unknown) => { failure ??= error; });
+    await holder.release(write).catch((error: unknown) => { failure ??= error; });
     const results = await Promise.all(calls);
     if (failure !== null) throw failure;
     return results;
@@ -211,23 +229,42 @@ async function runRace(
  * Hold the board row lock of one ticket, start every caller, wait until `waiters` sessions wait for it, then release (N2, L036).
  * The `.then()` of `settle` starts each call before the wait (L042). Every caller reaches the lock before any of them can commit.
  */
-export const raceOnBoardLock = (number: number, waiters: number, start: () => Promise<unknown>[], beforeRelease?: () => void) =>
-    runRace(number, async (holder, calls) => {
+export async function raceOnBoardLock(number: number, waiters: number, start: () => Promise<unknown>[], beforeRelease?: () => void) {
+    const holder = await holdBoardLock(number);
+    return runRace(holder, async (calls) => {
         calls.push(...start().map(settle));
         await waitForWaiters(holder.waiting, waiters);
     }, beforeRelease);
+}
 
 /**
  * The same race with a fixed arrival order: call 1 waits for the lock, then call 2 starts and waits, and so on. The lock queue is first in,
  * first out, so the calls commit in the order of the list. It sets "the later commit wins" (AC39) and the order of a delete and a move (AC21).
  */
-export const raceInOrder = (number: number, starts: Array<() => Promise<unknown>>, beforeRelease?: () => void) =>
-    runRace(number, async (holder, calls) => {
+export async function raceInOrder(number: number, starts: Array<() => Promise<unknown>>, beforeRelease?: () => void) {
+    const holder = await holdBoardLock(number);
+    return runRace(holder, async (calls) => {
         for (const [index, start] of starts.entries()) {
             calls.push(settle(start()));
             await waitForWaiters(holder.waiting, index + 1);
         }
     }, beforeRelease);
+}
+
+/**
+ * Hold the ticket row `FOR UPDATE` like a ticket writer and start the calls one by one: each waits in the lock chain of the holder, in
+ * this order. Then the holder runs `write` (a statement of the ticket writer, for example a helper delete) and commits, and the calls run in
+ * the order of the lock queue (CODE r1 C1 F2, C2 F2; CODE r2 T F1). The count includes only sessions blocked by the holder.
+ */
+export async function raceBehindTicketWriter(number: number, starts: Array<() => Promise<unknown>>, write?: { text: string; values: unknown[] }) {
+    const holder = await holdTicketLock(number);
+    return runRace(holder, async (calls) => {
+        for (const [index, start] of starts.entries()) {
+            calls.push(settle(start()));
+            await waitForWaiters(holder.waiting, index + 1);
+        }
+    }, undefined, write);
+}
 
 /** Delete the board rows of the tickets of one test file (cards, columns, boards: children first), then the ticket rows (L144). */
 export async function cleanupBoards(prefix: string): Promise<void> {
