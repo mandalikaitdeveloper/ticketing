@@ -311,6 +311,19 @@ describe("cards", () => {
         const press = async (element: Element, key: string) => {
             await act(async () => { fireEvent.keyDown(element, { key }); fireEvent.keyUp(element, { key }); });
         };
+        /** Tab as a browser does it: the next element of the tab order. jsdom moves no focus by itself. */
+        const tabTo = async (target: Element) => {
+            const scope = target.closest('[role="dialog"]')!;
+            for (let step = 0; step < 20 && document.activeElement !== target; step += 1) {
+                const stops = [...scope.querySelectorAll<HTMLElement>("button, input, select, textarea, a[href], [tabindex]")]
+                    .filter((element) => element.tabIndex >= 0 && !element.matches(":disabled, [aria-hidden='true']"));
+                const next = stops[(stops.indexOf(document.activeElement as HTMLElement) + 1) % stops.length]!;
+                await act(async () => { if (fireEvent.keyDown(document.activeElement!, { key: "Tab" })) next.focus(); });
+            }
+            expect(document.activeElement).toBe(target);
+        };
+        /** Enter on a native button: a click, which jsdom does not add by itself. */
+        const enter = (button: HTMLElement) => act(async () => { if (fireEvent.keyDown(button, { key: "Enter" })) button.click(); });
         screen.getByRole("button", { name: "Menu kartu Siapkan server" }).focus();
         await press(document.activeElement!, "Enter");
         const menu = await screen.findByRole("menu");
@@ -321,24 +334,24 @@ describe("cards", () => {
 
         const move = await dialog("Pindahkan kartu");
         const columns = move.getByRole("combobox", { name: /Kolom/ });
-        columns.focus();
-        // A native button turns Enter into a click; jsdom does not.
-        fireEvent.click(columns);
+        await tabTo(columns);
+        await enter(columns);
         await screen.findByRole("option", { name: "Selesai" });
         await press(document.activeElement!, "ArrowDown");
         await press(document.activeElement!, "ArrowDown");
         await press(document.activeElement!, "Enter");
         await waitFor(() => expect(columns.textContent).toContain("Selesai"));
+        await waitFor(() => expect(document.activeElement).toBe(columns));
 
         const top = move.getByRole("radio", { name: "Paling atas" });
-        top.focus();
+        await tabTo(top);
         // The radio group checks the item that takes the focus while the arrow key is still down.
         await act(async () => { fireEvent.keyDown(top, { key: "ArrowDown" }); await new Promise((resolve) => setTimeout(resolve, 10)); });
         fireEvent.keyUp(document.activeElement!, { key: "ArrowDown" });
         await waitFor(() => expect(move.getByRole("radio", { name: "Paling bawah" }).getAttribute("aria-checked")).toBe("true"));
         const submit = move.getByRole("button", { name: "Pindahkan" });
-        submit.focus();
-        fireEvent.click(submit);
+        await tabTo(submit);
+        await enter(submit);
         await waitFor(() => expect(boards.moveCard).toHaveBeenCalledExactlyOnceWith(1087, ids.a, { column_id: ids.done, position: 199 }));
         await waitFor(() => expect(document.activeElement).toBe(column("Selesai").getByRole("button", { name: "Menu kartu Siapkan server" })));
     });

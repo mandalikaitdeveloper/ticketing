@@ -87,14 +87,23 @@ describe("open card warning in the resolve dialog", () => {
         expect(boards.get).not.toHaveBeenCalled();
     });
 
+    /** An answer that no GET of these tests gives: it would show "7 kartu". */
+    const written = () => {
+        const answer = makeBoard();
+        answer.board!.progress = { done: 1, total: 8 };
+        return answer;
+    };
+    /** A card move that succeeds while the dialog is open. */
     const writeWhileOpen = async (client: QueryClient) => {
-        vi.mocked(boards.moveCard).mockResolvedValue(makeBoard());
+        const answer = written();
+        vi.mocked(boards.moveCard).mockResolvedValue(answer);
         const wrapper = ({ children }: { children: ReactNode }) => (
             <Provider store={createStore()}><QueryClientProvider client={client}>{children}</QueryClientProvider></Provider>
         );
         const writer = renderHook(() => useActionBoard(ticket.number), { wrapper });
         await act(async () => {
-            await writer.result.current.moveCard.mutateAsync({ cardId: ids.a, body: { column_id: ids.doing, position: 0 } }).catch(() => undefined);
+            await expect(writer.result.current.moveCard.mutateAsync({ cardId: ids.a, body: { column_id: ids.doing, position: 0 } }))
+                .resolves.toBe(answer);
             await new Promise((resolve) => setTimeout(resolve, 10));
         });
     };
@@ -123,6 +132,8 @@ describe("open card warning in the resolve dialog", () => {
         setup(undefined, client);
         await waitFor(() => expect(boards.get).toHaveBeenCalled());
         await writeWhileOpen(client);
+        // The answer is in the cache, so the dialog had the chance to show its count.
+        expect(client.getQueryData(boardQueries.detail(ticket.number).queryKey)).toMatchObject({ board: { progress: written().board!.progress } });
         expect(screen.queryByText(warning)).toBeNull();
     });
 
@@ -132,6 +143,7 @@ describe("open card warning in the resolve dialog", () => {
         setup(undefined, client);
         await waitFor(() => expect(client.getQueryData(boardQueries.detail(ticket.number).queryKey)).toBeNull());
         await writeWhileOpen(client);
+        expect(client.getQueryData(boardQueries.detail(ticket.number).queryKey)).toBeNull();
         expect(screen.queryByText(warning)).toBeNull();
     });
 });

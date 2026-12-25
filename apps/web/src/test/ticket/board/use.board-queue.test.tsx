@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
-import type { ReactNode } from "react";
+import { useLayoutEffect, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ResponseTicketBoardDTO } from "@ticketing/shared/ticket/board/board.schema";
 import { ApiClientError } from "@/lib/api";
@@ -38,14 +38,18 @@ async function setup() {
         <Provider store={store}><QueryClientProvider client={client}>{children}</QueryClientProvider></Provider>
     );
     vi.mocked(service.get).mockResolvedValueOnce(makeBoard());
+    /** The layout of every committed render. */
+    const committed: unknown[] = [];
     const hook = renderHook(() => {
         const query = useBoard(42, true);
-        return { action: useActionBoard(42), shown: useShownBoard(42, query.data) };
+        const board = useShownBoard(42, query.data);
+        useLayoutEffect(() => { committed.push(layout(board)); });
+        return { action: useActionBoard(42), shown: board };
     }, { wrapper });
     await waitFor(() => expect(hook.result.current.shown).toBeDefined());
     const shown = () => layout(hook.result.current.shown);
     const stored = () => layout(client.getQueryData(boardQueries.detail(42).queryKey));
-    return { client, result: hook.result, shown, stored };
+    return { client, result: hook.result, shown, stored, committed };
 }
 
 describe("pending moves over the server answer (A-F2, A-F3, B-F4, D-F1)", () => {
@@ -92,28 +96,30 @@ describe("pending moves over the server answer (A-F2, A-F3, B-F4, D-F1)", () => 
         await waitFor(() => expect(shown()).toEqual(layout(makeBoard())));
     });
 
-    it("keeps two queued moves in place while the answers arrive one by one", async () => {
-        const column = deferred<ResponseTicketBoardDTO>();
-        const card = deferred<ResponseTicketBoardDTO>();
-        vi.mocked(service.moveColumn).mockReturnValueOnce(column.promise);
-        vi.mocked(service.moveCard).mockReturnValueOnce(card.promise);
-        const { result, shown } = await setup();
+    it("keeps two queued moves into the same slot in click order while the answers arrive one by one", async () => {
+        const first = deferred<ResponseTicketBoardDTO>();
+        const second = deferred<ResponseTicketBoardDTO>();
+        vi.mocked(service.moveCard).mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+        const { result, shown, stored } = await setup();
         vi.mocked(service.get).mockReturnValue(new Promise(() => undefined));
         act(() => {
-            result.current.action.moveColumn.mutate({ columnId: ids.done, position: 0 });
             result.current.action.moveCard.mutate(toMiddle);
+            result.current.action.moveCard.mutate({ cardId: ids.b, body: { column_id: ids.doing, position: 0 } });
         });
-        const both = [["Selesai", ["Reproduksi galat"]], ["Belum mulai", ["Uji ekspor"]], ["Dikerjakan", ["Siapkan server"]]];
+        // The later click wins the top of the column; the other order would swap the two cards.
+        const both = [["Belum mulai", []], ["Dikerjakan", ["Uji ekspor", "Siapkan server"]], ["Selesai", ["Reproduksi galat"]]];
         await waitFor(() => expect(shown()).toEqual(both));
-        const first = makeBoard();
-        first.board!.columns.unshift(first.board!.columns.pop()!);
-        await act(async () => { column.resolve(first); });
-        await waitFor(() => expect(service.moveCard).toHaveBeenCalledOnce());
+        const afterFirst = makeBoard();
+        afterFirst.board!.columns[1]!.cards = [afterFirst.board!.columns[0]!.cards.shift()!];
+        await act(async () => { first.resolve(afterFirst); });
+        await waitFor(() => expect(service.moveCard).toHaveBeenCalledTimes(2));
+        expect(stored()).toEqual(layout(afterFirst));
         expect(shown()).toEqual(both);
-        const second = structuredClone(first);
-        second.board!.columns[2]!.cards = [second.board!.columns[1]!.cards.shift()!];
-        await act(async () => { card.resolve(second); });
-        await waitFor(() => expect(shown()).toEqual(both));
+        const afterSecond = structuredClone(afterFirst);
+        afterSecond.board!.columns[1]!.cards.unshift(afterSecond.board!.columns[0]!.cards.shift()!);
+        await act(async () => { second.resolve(afterSecond); });
+        await waitFor(() => expect(stored()).toEqual(both));
+        expect(shown()).toEqual(both);
     });
 
     it("keeps the change of another editor that a GET brought before the move failed", async () => {
@@ -133,21 +139,22 @@ describe("pending moves over the server answer (A-F2, A-F3, B-F4, D-F1)", () => 
     it("never flashes back to the old place between the answer and the end of the write", async () => {
         const move = deferred<ResponseTicketBoardDTO>();
         vi.mocked(service.moveCard).mockReturnValueOnce(move.promise);
-        const { result, shown } = await setup();
+        const { client, result, shown, stored, committed } = await setup();
         vi.mocked(service.get).mockReturnValue(new Promise(() => undefined));
         act(() => { result.current.action.moveCard.mutate(toMiddle); });
         await waitFor(() => expect(shown()).toEqual(inMiddle("Dikerjakan")));
         const answer = makeBoard();
         answer.board!.columns[1]!.cards = [answer.board!.columns[0]!.cards.shift()!];
-        const seen: unknown[] = [];
-        await act(async () => {
-            move.resolve(answer);
-            for (let step = 0; step < 5; step += 1) {
-                await new Promise((resolve) => setTimeout(resolve, 0));
-                seen.push(shown());
-            }
-        });
-        expect(seen).toEqual(Array(5).fill(inMiddle("Dikerjakan")));
+        committed.length = 0;
+        // Outside `act`: React then commits each state of the settlement on its own, and `waitFor` lets it.
+        move.resolve(answer);
+        await waitFor(() => expect(client.isMutating()).toBe(0));
+        await waitFor(() => expect(committed.length).toBeGreaterThan(0));
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        expect(committed).toEqual(committed.map(() => inMiddle("Dikerjakan")));
+        // The answer is in the cache, and the final GET is still pending.
+        expect(stored()).toEqual(layout(answer));
+        expect(service.get).toHaveBeenCalledTimes(2);
     });
 
     it("never takes the edit right from a write answer, also when the final GET fails (R2-S-F3)", async () => {
