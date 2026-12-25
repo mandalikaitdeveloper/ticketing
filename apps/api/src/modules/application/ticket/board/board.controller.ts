@@ -7,7 +7,7 @@ import { sessionActor, sessionSub } from "../internal/session.shared.js";
 import type {
     ParamTicketBoardCardDTO, ParamTicketBoardColumnDTO, ParamTicketBoardDTO,
     RequestTicketBoardCardCreateDTO, RequestTicketBoardCardMoveDTO, RequestTicketBoardCardUpdateDTO,
-    RequestTicketBoardColumnCreateDTO, RequestTicketBoardColumnMoveDTO, RequestTicketBoardColumnRenameDTO,
+    RequestTicketBoardColumnMoveDTO, RequestTicketBoardColumnNameDTO,
 } from "./board.schema.js";
 import * as boardService from "./board.service.js";
 
@@ -34,7 +34,7 @@ export const createBoardHandler = async (c: Context) => {
 
 export const addColumnHandler = async (c: Context) => {
     const { number } = getValidated<ParamTicketBoardDTO>(c, "param");
-    const body = getValidated<RequestTicketBoardColumnCreateDTO>(c, "json");
+    const body = getValidated<RequestTicketBoardColumnNameDTO>(c, "json");
     const result = await boardService.addColumn(sessionSub(c), number, body, sessionActor(c));
     if (result.change !== null) await logActivity(c, "CREATE", logText(number, result.change));
     return sendSuccess(c, result.answer, 201);
@@ -42,7 +42,7 @@ export const addColumnHandler = async (c: Context) => {
 
 export const renameColumnHandler = async (c: Context) => {
     const { number, column_id } = getValidated<ParamTicketBoardColumnDTO>(c, "param");
-    const body = getValidated<RequestTicketBoardColumnRenameDTO>(c, "json");
+    const body = getValidated<RequestTicketBoardColumnNameDTO>(c, "json");
     const result = await boardService.renameColumn(sessionSub(c), number, column_id, body, sessionActor(c));
     if (result.change !== null) await logActivity(c, "UPDATE", logText(number, result.change));
     return sendSuccess(c, result.answer, 200);

@@ -11,8 +11,8 @@ import {
 import {
     ParamTicketBoardCardSchema, ParamTicketBoardColumnSchema, ParamTicketBoardSchema,
     RequestTicketBoardCardCreateSchema, RequestTicketBoardCardMoveSchema, RequestTicketBoardCardUpdateSchema,
-    RequestTicketBoardColumnCreateSchema, RequestTicketBoardColumnDoneSchema, RequestTicketBoardColumnMoveSchema,
-    RequestTicketBoardColumnRenameSchema, RequestTicketBoardCreateSchema,
+    RequestTicketBoardColumnDoneSchema, RequestTicketBoardColumnMoveSchema,
+    RequestTicketBoardColumnNameSchema, RequestTicketBoardCreateSchema,
 } from "./board.schema.js";
 
 /**
@@ -44,7 +44,7 @@ boardRoute.post(
     requireAnyPerm(PERMISSIONS.ticketing.ticketWork, PERMISSIONS.ticketing.ticketAssign),
     limitDeleteBody,
     validate("param", ParamTicketBoardSchema),
-    validate("json", RequestTicketBoardColumnCreateSchema),
+    validate("json", RequestTicketBoardColumnNameSchema),
     addColumnHandler,
 );
 boardRoute.patch(
@@ -52,7 +52,7 @@ boardRoute.patch(
     requireAnyPerm(PERMISSIONS.ticketing.ticketWork, PERMISSIONS.ticketing.ticketAssign),
     limitDeleteBody,
     validate("param", ParamTicketBoardColumnSchema),
-    validate("json", RequestTicketBoardColumnRenameSchema),
+    validate("json", RequestTicketBoardColumnNameSchema),
     renameColumnHandler,
 );
 boardRoute.post(

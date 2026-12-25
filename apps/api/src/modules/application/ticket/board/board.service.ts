@@ -11,7 +11,7 @@ import type { SessionActor } from "../ticket.utils.js";
 import {
     BOARD_MAX_CARDS, BOARD_MAX_COLUMNS, TICKET_BOARD_ERROR,
     type RequestTicketBoardCardCreateDTO, type RequestTicketBoardCardMoveDTO, type RequestTicketBoardCardUpdateDTO,
-    type RequestTicketBoardColumnCreateDTO, type RequestTicketBoardColumnMoveDTO, type RequestTicketBoardColumnRenameDTO,
+    type RequestTicketBoardColumnMoveDTO, type RequestTicketBoardColumnNameDTO,
     type ResponseTicketBoardCardDTO, type ResponseTicketBoardDTO,
 } from "./board.schema.js";
 
@@ -288,7 +288,7 @@ export async function createBoard(sub: string, number: number, session: SessionA
 }
 
 /** Add a column at the end (BR7, BR8). The limit answers before the name (api.md → Error codes). */
-export async function addColumn(sub: string, number: number, body: RequestTicketBoardColumnCreateDTO, session: SessionActor): Promise<BoardWriteResult> {
+export async function addColumn(sub: string, number: number, body: RequestTicketBoardColumnNameDTO, session: SessionActor): Promise<BoardWriteResult> {
     const person = await requirePerson(sub);
     assertTicketNumber(number);
     return prisma.$transaction(async (tx) => {
@@ -312,7 +312,7 @@ export async function renameColumn(
     sub: string,
     number: number,
     columnId: string,
-    body: RequestTicketBoardColumnRenameDTO,
+    body: RequestTicketBoardColumnNameDTO,
     session: SessionActor,
 ): Promise<BoardWriteResult> {
     const person = await requirePerson(sub);
