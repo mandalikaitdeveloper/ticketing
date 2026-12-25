@@ -18,8 +18,11 @@ export type ColumnAction = "rename" | "mark-done" | "left" | "right" | "delete";
 export const stillStrategy: SortingStrategy = () => null;
 
 const DropLine = () => (
-    <li aria-hidden="true" data-testid="drop-line" className="flex items-center">
-        <span className="size-2 rounded-full border-2 border-primary bg-card" /><span className="h-0.5 flex-1 bg-primary" />
+    // No height and no extra gap: a line that shifted the cards would move them away from their measured places.
+    <li aria-hidden="true" data-testid="drop-line" className="relative -mt-2 h-0">
+        <span className="absolute inset-x-0 top-0 flex items-center">
+            <span className="size-2 rounded-full border-2 border-primary bg-card" /><span className="h-0.5 flex-1 bg-primary" />
+        </span>
     </li>
 );
 

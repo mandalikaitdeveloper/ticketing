@@ -1,38 +1,21 @@
 import {
-    closestCenter, closestCorners, DndContext, DragOverlay, KeyboardSensor, MouseSensor, pointerWithin, TouchSensor,
-    useSensor, useSensors, type Active, type CollisionDetection, type DragEndEvent, type KeyboardCoordinateGetter, type Over,
+    DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors, type Active, type CollisionDetection,
+    type DragEndEvent, type KeyboardCoordinateGetter, type Over,
 } from "@dnd-kit/core";
 import { SortableContext } from "@dnd-kit/sortable";
 import { useRef, useState, type ReactNode } from "react";
 import type { ResponseTicketBoardCardDTO, ResponseTicketBoardColumnDTO } from "@ticketing/shared/ticket/board/board.schema";
 import { cardAnnouncement, columnAnnouncement, DRAG_INSTRUCTIONS } from "../board.announcements";
 import {
-    columnDropPosition, columnOfCard, dropTarget, keyboardCardStep, keyboardColumnStep, type CardPlace,
+    columnDropPosition, columnOfCard, dropTarget, keyboardCardStep, keyboardColumnStep, pointerOverId, type CardPlace,
 } from "../board.move";
 import { CardFacts, type CardAction } from "./board-card";
 import { BoardColumn, stillStrategy, type ColumnAction } from "./board-column";
 
 const isColumn = (item: Active) => item.data.current?.type === "column";
 
-const pointerCollisions: CollisionDetection = (args) => {
-    if (args.active.data.current?.type === "column") {
-        return closestCenter({ ...args, droppableContainers: args.droppableContainers.filter((item) => item.data.current?.type === "column") });
-    }
-    const hits = pointerWithin(args);
-    const cards = hits.filter((hit) => hit.data?.droppableContainer.data.current?.type === "card");
-    if (cards.length > 0) return cards;
-    return hits.length > 0 ? hits : closestCorners(args);
-};
-
-function placeOf(
-    columns: ResponseTicketBoardColumnDTO[], active: Active, over: Over | null, keyboard: boolean,
-): CardPlace | undefined {
-    if (!over) return undefined;
-    // A keyboard drag has no pointer: its target names the place itself, so no half of a card counts.
-    const dragged = keyboard ? null : active.rect.current.translated;
-    const below = dragged !== null && dragged.top > over.rect.top + over.rect.height / 2;
-    return dropTarget(columns, String(active.id), String(over.id), below) ?? undefined;
-}
+const placeOf = (columns: ResponseTicketBoardColumnDTO[], active: Active, over: Over | null): CardPlace | undefined =>
+    (over && dropTarget(columns, String(active.id), String(over.id))) ?? undefined;
 
 export function BoardColumns({ columns, editable, onColumnAction, onCardAction, onMoveCard, onMoveColumn, footer }: {
     columns: ResponseTicketBoardColumnDTO[];
@@ -44,10 +27,17 @@ export function BoardColumns({ columns, editable, onColumnAction, onCardAction, 
     footer: (columnId: string) => ReactNode;
 }) {
     const [drag, setDrag] = useState<{ id: string; column: boolean; overId?: string; place?: CardPlace }>();
+    const boardArea = useRef<HTMLDivElement>(null);
     // The target of a keyboard drag comes from the arrows and the columns, never from the nearest rect.
-    const keyed = useRef<{ overId?: string }>(undefined);
-    const collisions: CollisionDetection = (args) =>
-        args.pointerCoordinates ? pointerCollisions(args) : [{ id: keyed.current?.overId ?? args.active.id }];
+    const keyed = useRef<string>(undefined);
+    // `over` is the one destination of a drag: the drop line, the announcement, and the write all come from it.
+    const collisions: CollisionDetection = ({ active, pointerCoordinates, droppableRects }) => {
+        if (!pointerCoordinates) return [{ id: keyed.current ?? active.id }];
+        const area = boardArea.current?.getBoundingClientRect();
+        const overId = area && pointerOverId(columns, { id: String(active.id), column: isColumn(active) }, pointerCoordinates, area,
+            (id) => droppableRects.get(id));
+        return overId ? [{ id: overId }] : [];
+    };
 
     /** The top left of the drag overlay on the next target. Every target has its own point, so the sensor sees each step. */
     const arrowKeys: KeyboardCoordinateGetter = (event, { context }) => {
@@ -57,13 +47,13 @@ export function BoardColumns({ columns, editable, onColumnAction, onCardAction, 
         const { active, droppableRects } = context;
         if (!active) return undefined;
         const id = String(active.id);
-        const current = keyed.current?.overId ?? id;
+        const current = keyed.current ?? id;
         const next = isColumn(active)
             ? keyboardColumnStep(columns, current, event.code)
             : keyboardCardStep(columns, id, current, event.code);
         const rect = next ? droppableRects.get(next) : undefined;
         if (!next || !rect) return undefined;
-        keyed.current = { overId: next };
+        keyed.current = next;
         const column = isColumn(active) ? undefined : columns.find((item) => item.id === next);
         if (!column) return { x: rect.left, y: rect.top };
         // The end of a column: under its last card, or under its header when it is empty.
@@ -86,18 +76,17 @@ export function BoardColumns({ columns, editable, onColumnAction, onCardAction, 
     const announce = (kind: "lift" | "over" | "drop" | "cancel", active: Active, over: Over | null) =>
         isColumn(active)
             ? columnAnnouncement(kind, columns, String(active.id), over ? columnDropPosition(columns, String(over.id)) : undefined)
-            : cardAnnouncement(kind, columns, String(active.id), placeOf(columns, active, over, keyed.current !== undefined));
+            : cardAnnouncement(kind, columns, String(active.id), placeOf(columns, active, over));
 
     function end({ active, over }: DragEndEvent) {
         setDrag(undefined);
-        const keyboard = keyed.current !== undefined;
         const id = String(active.id);
         if (isColumn(active)) {
             const position = over ? columnDropPosition(columns, String(over.id)) : -1;
             if (position >= 0 && position !== columns.findIndex((column) => column.id === id)) onMoveColumn(id, position);
             return;
         }
-        const place = placeOf(columns, active, over, keyboard);
+        const place = placeOf(columns, active, over);
         const source = columnOfCard(columns, id);
         if (!place || !source) return;
         if (place.columnId === source.id && source.cards[place.position]?.id === id) return;
@@ -130,17 +119,17 @@ export function BoardColumns({ columns, editable, onColumnAction, onCardAction, 
                     onDragCancel: ({ active }) => announce("cancel", active, null),
                 },
             }}
-            onDragStart={({ active, activatorEvent }) => {
-                keyed.current = activatorEvent instanceof KeyboardEvent ? {} : undefined;
+            onDragStart={({ active }) => {
+                keyed.current = undefined;
                 setDrag({ id: String(active.id), column: isColumn(active) });
             }}
             onDragOver={({ active, over }) => setDrag({
                 id: String(active.id), column: isColumn(active), overId: over ? String(over.id) : undefined,
-                place: isColumn(active) ? undefined : placeOf(columns, active, over, keyed.current !== undefined),
+                place: isColumn(active) ? undefined : placeOf(columns, active, over),
             })}
             onDragCancel={() => setDrag(undefined)}
             onDragEnd={end}>
-            <div className="flex min-w-0 snap-x gap-3 overflow-x-auto pb-3">
+            <div ref={boardArea} className="flex min-w-0 snap-x gap-3 overflow-x-auto pb-3">
                 <SortableContext items={columns.map((column) => column.id)} strategy={stillStrategy}>
                     {columns.map((column) => (
                         <BoardColumn key={column.id} column={column} count={columns.length} editable={editable}

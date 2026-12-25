@@ -36,17 +36,19 @@ export const columnOfCard = (columns: ResponseTicketBoardColumnDTO[], cardId: st
     columns.find((column) => column.cards.some((card) => card.id === cardId));
 
 /**
- * Where a dragged card lands: `overId` is a column (its empty area) or a card. `position` is the index in the final list.
- * `below` says that the dragged card sits under the middle of the card below the pointer; it counts only across columns.
+ * The `overId` of a card drop at `position` of `target`: the card that holds that row, or the column for its end.
+ * `dropTarget` reads it back as the same place.
  */
-export function dropTarget(columns: ResponseTicketBoardColumnDTO[], cardId: string, overId: string, below: boolean): CardPlace | null {
+const overIdAt = (target: ResponseTicketBoardColumnDTO, position: number): string => target.cards[position]?.id ?? target.id;
+
+/** Where a dragged card lands: `overId` is a column (its end) or a card. `position` is the index in the final list. */
+export function dropTarget(columns: ResponseTicketBoardColumnDTO[], cardId: string, overId: string): CardPlace | null {
     const source = columnOfCard(columns, cardId);
     const target = columns.find((column) => column.id === overId) ?? columnOfCard(columns, overId);
     if (!source || !target) return null;
-    const same = source.id === target.id;
     const index = target.cards.findIndex((card) => card.id === overId);
-    if (index === -1) return { columnId: target.id, position: target.cards.length - (same ? 1 : 0) };
-    return { columnId: target.id, position: index + (!same && below ? 1 : 0) };
+    if (index === -1) return { columnId: target.id, position: target.cards.length - (source.id === target.id ? 1 : 0) };
+    return { columnId: target.id, position: index };
 }
 
 export const columnDropPosition = (columns: ResponseTicketBoardColumnDTO[], overId: string): number => {
@@ -63,7 +65,7 @@ const ROW_STEPS: Readonly<Record<string, number>> = { ArrowUp: -1, ArrowDown: 1 
  */
 export function keyboardCardStep(columns: ResponseTicketBoardColumnDTO[], cardId: string, overId: string, key: string): string | null {
     const source = columnOfCard(columns, cardId);
-    const place = dropTarget(columns, cardId, overId, false);
+    const place = dropTarget(columns, cardId, overId);
     if (!source || !place) return null;
     const index = columns.findIndex((column) => column.id === place.columnId);
     const target = columns[index + (COLUMN_STEPS[key] ?? 0)];
@@ -71,8 +73,7 @@ export function keyboardCardStep(columns: ResponseTicketBoardColumnDTO[], cardId
     const end = target.cards.length - (target.id === source.id ? 1 : 0);
     const position = key in COLUMN_STEPS ? Math.min(place.position, end) : place.position + ROW_STEPS[key]!;
     if (position < 0 || position > end) return null;
-    // The id that `dropTarget` reads back as this place: the card at the row, or the column for its end.
-    return target.cards[position]?.id ?? target.id;
+    return overIdAt(target, position);
 }
 
 /** One arrow press of a keyboard column drag: the column one place left or right, or null. */
@@ -80,6 +81,34 @@ export function keyboardColumnStep(columns: ResponseTicketBoardColumnDTO[], over
     const index = columnDropPosition(columns, overId);
     const step = COLUMN_STEPS[key];
     return index < 0 || step === undefined ? null : columns[index + step]?.id ?? null;
+}
+
+export interface Area { left: number; top: number; width: number; height: number }
+
+/** Half of the gap between two columns (`gap-3`), so a pointer in the gap takes the nearer column. */
+const HALF_COLUMN_GAP = 6;
+
+/**
+ * The `overId` under a mouse or touch pointer, or null outside the board. A dragged card takes the row after the other
+ * cards whose middle is above the pointer: a gap means the slot at that gap, and below the last card means the end.
+ */
+export function pointerOverId(
+    columns: ResponseTicketBoardColumnDTO[], drag: { id: string; column: boolean }, pointer: { x: number; y: number },
+    board: Area, rectOf: (id: string) => Area | undefined,
+): string | null {
+    const within = (value: number, start: number, size: number) => value >= start && value <= start + size;
+    if (!within(pointer.x, board.left, board.width) || !within(pointer.y, board.top, board.height)) return null;
+    const target = columns.find((column) => {
+        const rect = rectOf(column.id);
+        return rect !== undefined && within(pointer.x, rect.left - HALF_COLUMN_GAP, rect.width + 2 * HALF_COLUMN_GAP);
+    });
+    if (!target) return null;
+    if (drag.column) return target.id;
+    const position = target.cards.filter((card) => {
+        const rect = card.id === drag.id ? undefined : rectOf(card.id);
+        return rect !== undefined && rect.top + rect.height / 2 < pointer.y;
+    }).length;
+    return overIdAt(target, position);
 }
 
 const OPEN_STATUSES: ReadonlySet<string> = new Set(["new", "in_progress", "waiting_requester"]);

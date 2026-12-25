@@ -15,6 +15,7 @@ export function cardAnnouncement(kind: Moment, columns: ResponseTicketBoardColum
         return `Kartu ${title} diangkat dari ${source.name}, posisi ${source.cards.findIndex((card) => card.id === cardId) + 1} dari ${source.cards.length}.`;
     }
     const target = columns.find((column) => column.id === place?.columnId);
+    if (kind === "over" && (!place || !target)) return `Kartu ${title} di luar papan.`;
     if (kind === "cancel" || !place || !target) return `Pemindahan kartu ${title} dibatalkan.`;
     const count = target.cards.length + (target.id === source.id ? 0 : 1);
     return `Kartu ${title} ${kind === "over" ? "berada di" : "dipindah ke"} ${target.name}, posisi ${place.position + 1} dari ${count}.`;
@@ -25,6 +26,8 @@ export function columnAnnouncement(kind: Moment, columns: ResponseTicketBoardCol
     const column = columns[index];
     if (!column) return "";
     if (kind === "lift") return `Kolom ${column.name} diangkat dari posisi ${index + 1} dari ${columns.length}.`;
-    if (kind === "cancel" || position === undefined || position < 0) return `Pemindahan kolom ${column.name} dibatalkan.`;
+    const outside = position === undefined || position < 0;
+    if (kind === "over" && outside) return `Kolom ${column.name} di luar papan.`;
+    if (kind === "cancel" || outside) return `Pemindahan kolom ${column.name} dibatalkan.`;
     return `Kolom ${column.name} ${kind === "over" ? "berada di" : "dipindah ke"} posisi ${position + 1} dari ${columns.length}.`;
 }

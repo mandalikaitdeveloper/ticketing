@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-    applyCardMove, columnDropPosition, dropTarget, isBoardWindowOpen, keyboardCardStep, keyboardColumnStep,
+    applyCardMove, columnDropPosition, dropTarget, isBoardWindowOpen, keyboardCardStep, keyboardColumnStep, pointerOverId,
 } from "@/features/ticket/board/board.move";
 import { boardErrorText } from "@/features/ticket/board/board.errors";
 import { ApiClientError } from "@/lib/api";
@@ -15,24 +15,23 @@ const columns = () => makeBoard().board!.columns;
 
 describe("drop place of a dragged card", () => {
     it("takes the index of the card under it in the same column, in both directions", () => {
-        expect(dropTarget(columns(), ids.a, ids.b, false)).toEqual({ columnId: ids.todo, position: 1 });
-        expect(dropTarget(columns(), ids.b, ids.a, false)).toEqual({ columnId: ids.todo, position: 0 });
+        expect(dropTarget(columns(), ids.a, ids.b)).toEqual({ columnId: ids.todo, position: 1 });
+        expect(dropTarget(columns(), ids.b, ids.a)).toEqual({ columnId: ids.todo, position: 0 });
     });
 
-    it("goes before or after a card of another column by the half under the pointer", () => {
-        expect(dropTarget(columns(), ids.a, ids.c, false)).toEqual({ columnId: ids.done, position: 0 });
-        expect(dropTarget(columns(), ids.a, ids.c, true)).toEqual({ columnId: ids.done, position: 1 });
+    it("goes before a card of another column that is under it", () => {
+        expect(dropTarget(columns(), ids.a, ids.c)).toEqual({ columnId: ids.done, position: 0 });
     });
 
     it("goes to the end of a column that is under it", () => {
-        expect(dropTarget(columns(), ids.a, ids.doing, false)).toEqual({ columnId: ids.doing, position: 0 });
-        expect(dropTarget(columns(), ids.a, ids.done, false)).toEqual({ columnId: ids.done, position: 1 });
-        expect(dropTarget(columns(), ids.a, ids.todo, false)).toEqual({ columnId: ids.todo, position: 1 });
+        expect(dropTarget(columns(), ids.a, ids.doing)).toEqual({ columnId: ids.doing, position: 0 });
+        expect(dropTarget(columns(), ids.a, ids.done)).toEqual({ columnId: ids.done, position: 1 });
+        expect(dropTarget(columns(), ids.a, ids.todo)).toEqual({ columnId: ids.todo, position: 1 });
     });
 
     it("has no place for an unknown card or target", () => {
-        expect(dropTarget(columns(), "x", ids.todo, false)).toBeNull();
-        expect(dropTarget(columns(), ids.a, "x", false)).toBeNull();
+        expect(dropTarget(columns(), "x", ids.todo)).toBeNull();
+        expect(dropTarget(columns(), ids.a, "x")).toBeNull();
     });
 
     it("gives the column position under a dragged column, also when a card is under it", () => {
@@ -50,6 +49,66 @@ describe("drop place of a dragged card", () => {
     });
 });
 
+describe("pointer drag target (B-F1, B-F2, B-F3)", () => {
+    /** "Belum mulai" = [a, b, d], "Dikerjakan" = [], "Selesai" = [c]. */
+    const board = () => {
+        const list = columns();
+        list[0]!.cards.push(makeCard({ id: "d", title: "Ketiga", position: 2 }));
+        return list;
+    };
+    // Columns of 288 px with a gap of 12 px; cards of 40 px with a gap of 8 px from y 50. The done column is short.
+    const rects: Record<string, { left: number; top: number; width: number; height: number }> = {
+        [ids.todo]: { left: 0, top: 0, width: 288, height: 300 },
+        [ids.doing]: { left: 300, top: 0, width: 288, height: 100 },
+        [ids.done]: { left: 600, top: 0, width: 288, height: 130 },
+        [ids.a]: { left: 8, top: 50, width: 272, height: 40 },
+        [ids.b]: { left: 8, top: 98, width: 272, height: 40 },
+        d: { left: 8, top: 146, width: 272, height: 40 },
+        [ids.c]: { left: 608, top: 50, width: 272, height: 40 },
+    };
+    const area = { left: 0, top: 0, width: 1200, height: 312 };
+    const place = (cardId: string, x: number, y: number) => {
+        const over = pointerOverId(board(), { id: cardId, column: false }, { x, y }, area, (id) => rects[id]);
+        return over && dropTarget(board(), cardId, over);
+    };
+
+    it("goes before or after one card by the side of its middle", () => {
+        expect(place(ids.a, 700, 69)).toEqual({ columnId: ids.done, position: 0 });
+        expect(place(ids.a, 700, 71)).toEqual({ columnId: ids.done, position: 1 });
+    });
+
+    it("takes the slot of a gap inside a filled column, and the end below the last card", () => {
+        expect(place(ids.c, 100, 94)).toEqual({ columnId: ids.todo, position: 1 });
+        expect(place(ids.c, 100, 142)).toEqual({ columnId: ids.todo, position: 2 });
+        expect(place(ids.c, 100, 250)).toEqual({ columnId: ids.todo, position: 3 });
+        expect(place(ids.c, 100, 10)).toEqual({ columnId: ids.todo, position: 0 });
+    });
+
+    it("counts only the other cards in the own column", () => {
+        expect(place(ids.a, 100, 70)).toEqual({ columnId: ids.todo, position: 0 });
+        expect(place(ids.a, 100, 119)).toEqual({ columnId: ids.todo, position: 1 });
+        expect(place("d", 100, 60)).toEqual({ columnId: ids.todo, position: 0 });
+    });
+
+    it("takes an empty column, the space below a short one, and the near side of a column gap", () => {
+        expect(place(ids.a, 400, 60)).toEqual({ columnId: ids.doing, position: 0 });
+        expect(place(ids.a, 700, 250)).toEqual({ columnId: ids.done, position: 1 });
+        expect(place(ids.a, 295, 60)).toEqual({ columnId: ids.doing, position: 0 });
+        expect(place(ids.a, 290, 60)).toEqual({ columnId: ids.todo, position: 0 });
+    });
+
+    it("has no target outside the board, also beside the last column", () => {
+        for (const [x, y] of [[100, -5], [100, 400], [-5, 60], [1300, 60], [1000, 60]] as const) {
+            expect(place(ids.a, x, y)).toBeNull();
+            expect(pointerOverId(board(), { id: ids.done, column: true }, { x, y }, area, (id) => rects[id])).toBeNull();
+        }
+    });
+
+    it("gives the column under a dragged column", () => {
+        expect(pointerOverId(board(), { id: ids.todo, column: true }, { x: 650, y: 200 }, area, (id) => rects[id])).toBe(ids.done);
+    });
+});
+
 describe("keyboard drag steps", () => {
     /** "Belum mulai" = [a, b, d], "Dikerjakan" = [], "Selesai" = [c]. */
     const threeCards = () => {
@@ -62,7 +121,7 @@ describe("keyboard drag steps", () => {
         const board = threeCards();
         let over: string | null = cardId;
         for (const key of keys) over = over && keyboardCardStep(board, cardId, over, key);
-        return over && dropTarget(board, cardId, over, false);
+        return over && dropTarget(board, cardId, over);
     };
 
     it("moves a middle card one place up and down inside its column", () => {
@@ -96,7 +155,7 @@ describe("keyboard drag steps", () => {
     it("reaches the end of another column and the places before its cards", () => {
         const board = threeCards();
         const over = keyboardCardStep(board, ids.a, ids.c, "ArrowDown")!;
-        expect(dropTarget(board, ids.a, over, false)).toEqual({ columnId: ids.done, position: 1 });
+        expect(dropTarget(board, ids.a, over)).toEqual({ columnId: ids.done, position: 1 });
         expect(keyboardCardStep(board, ids.a, over, "ArrowDown")).toBeNull();
         expect(keyboardCardStep(board, ids.a, over, "ArrowUp")).toBe(ids.c);
     });
