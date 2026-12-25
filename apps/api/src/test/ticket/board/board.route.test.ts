@@ -737,7 +737,7 @@ describe("activity log (BR21, AC38, Q17, Q18)", () => {
         const { ticket, todo } = await openBoard();
         const error = spyOn(logger, "error").mockImplementation(() => logger);
         try {
-            const res = await withFailingLogInsert(PREFIX, () =>
+            const res = await withFailingLogInsert(() =>
                 call("POST", `/${ticket.number}/board/cards`, tokens.budi, { column_id: todo.id, title: "Tetap tersimpan" }));
 
             expect(res.status).toBe(201);
