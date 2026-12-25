@@ -1,6 +1,6 @@
 # Ticket board
 
-Status: ready (discovery 2026-12-25, branch `feature/ticket-kanban`)
+Status: designed (discovery and design 2026-12-25; plan [`2026-12-25-ticket-kanban`](../../../plans/2026-12-25-ticket-kanban.md), branch `feature/ticket-kanban`)
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Base path: `/api/app/tickets/:number/board` (web: tab `papan` of `/ticket/$number`). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md)
 Plans: none yet

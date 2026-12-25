@@ -48,7 +48,7 @@ meets BR3. The web app has no person id of the viewer (`/me` holds `sub`, not th
 `packages/shared/src/me/me.schema.ts:4-15`), so the board answer decides. When the ticket detail
 opens and the viewer holds `ticket:read-all` or `ticket:read-assigned`, the board query runs at once.
 The tab shows only after that query answers 200 (also with `board: null`) in this visit: the query
-uses `refetchOnMount: "always"`, and the tab reads a 200 whose `dataUpdatedAt` is later than the
+uses `refetchOnMount: "always"`, and the tab reads a 200 whose `dataUpdatedAt` is at or after the
 mount of the detail, never a cached answer of an earlier visit (DESIGN review r3 F5). Any other answer (403,
 404, 5xx, network) keeps the tab hidden; the query retries on window focus and on reload. A direct
 `?tab=papan` shows the description tab until the 200 arrives, and stays there without it. This is UX
