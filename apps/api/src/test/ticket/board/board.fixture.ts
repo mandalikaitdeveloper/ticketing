@@ -1,10 +1,9 @@
 import type { Category, Ticket, TicketBoardCard, TicketBoardColumn } from "@prisma/client";
-import { PERMISSIONS } from "../../../lib/permissions.js";
+import { Client } from "pg";
+import { env } from "../../../config/env.js";
 import prisma from "../../../config/prisma.js";
-import {
-    addHelpers, cleanupTickets, createPerson, insertTicket, presetKeys, seedCategory, sessionOf, waitUntil, lockWaiters,
-    type TestPerson,
-} from "../ticket.fixture.js";
+import { PERMISSIONS } from "../../../lib/permissions.js";
+import { addHelpers, cleanupTickets, createPerson, insertTicket, presetKeys, seedCategory, sessionOf, type TestPerson } from "../ticket.fixture.js";
 import type { SessionActor } from "../../../modules/application/ticket/ticket.utils.js";
 
 /**
@@ -137,26 +136,78 @@ export async function boardSummary(number: number): Promise<string[]> {
 }
 
 /**
- * Hold the board row lock of one ticket, start the callers, wait until `waiters` sessions wait for a lock, then release (N2, L036, L042).
- * `.then()` on each call starts its Prisma work before the wait, so the call reaches the lock.
+ * The race helpers hold the board row lock with a separate `pg` client, so the holder and the lock count never take a connection of the
+ * Prisma pool (10 connections). A caller that waits for the lock keeps its connection; a pool that is full would hang the count.
+ */
+async function holdBoardLock(number: number) {
+    const client = new Client({ connectionString: env.DATABASE_URL });
+    await client.connect();
+    await client.query("BEGIN");
+    await client.query("SELECT ticket_number FROM ticket_boards WHERE ticket_number = $1 FOR UPDATE", [number]);
+    const waiting = async (): Promise<number> => {
+        const { rows } = await client.query<{ waiting: number }>(
+            "SELECT COUNT(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()",
+        );
+        return rows[0]?.waiting ?? 0;
+    };
+    const release = async () => {
+        await client.query("COMMIT");
+        await client.end();
+    };
+    return { waiting, release };
+}
+
+/**
+ * Poll the lock count until `count` sessions wait. The first poll comes after a pause: a poll loop that starts at once starved the
+ * new connections of the Prisma pool in this runner, so the count stayed at 1 until the timeout.
+ */
+async function waitForWaiters(waiting: () => Promise<number>, count: number): Promise<void> {
+    await Bun.sleep(100);
+    for (let attempt = 0; attempt < 100; attempt += 1) {
+        if ((await waiting()) >= count) return;
+        await Bun.sleep(50);
+    }
+    throw new Error(`race setup timed out: fewer than ${count} sessions wait for the board lock`);
+}
+
+const settle = (call: Promise<unknown>): Promise<PromiseSettledResult<unknown>> =>
+    call.then((value): PromiseSettledResult<unknown> => ({ status: "fulfilled", value }), (reason: unknown): PromiseSettledResult<unknown> => ({ status: "rejected", reason }));
+
+/**
+ * Hold the board row lock of one ticket, start every caller, wait until `waiters` sessions wait for a lock, then release (N2, L036).
+ * The `.then()` of `settle` starts each call before the wait (L042). Every caller reaches the lock before any of them can commit.
  */
 export async function raceOnBoardLock(number: number, waiters: number, start: () => Promise<unknown>[]): Promise<PromiseSettledResult<unknown>[]> {
-    let release!: () => void;
-    const released = new Promise<void>((resolve) => { release = resolve; });
-    let taken!: () => void;
-    const lockTaken = new Promise<void>((resolve) => { taken = resolve; });
-    const holder = prisma.$transaction(async (tx) => {
-        await tx.$queryRaw`SELECT ticket_number FROM ticket_boards WHERE ticket_number = ${number} FOR UPDATE`;
-        taken();
-        await released;
-    }, { timeout: 20_000 });
-    await lockTaken;
-    const calls = start().map((call): Promise<PromiseSettledResult<unknown>> =>
-        call.then((value) => ({ status: "fulfilled", value }), (reason: unknown) => ({ status: "rejected", reason })));
-    await waitUntil(async () => (await lockWaiters()) >= waiters);
-    release();
-    await holder;
-    return Promise.all(calls);
+    const holder = await holdBoardLock(number);
+    try {
+        const calls = start().map(settle);
+        await waitForWaiters(holder.waiting, waiters);
+        await holder.release();
+        return await Promise.all(calls);
+    } catch (error) {
+        await holder.release().catch(() => undefined);
+        throw error;
+    }
+}
+
+/**
+ * The same race with a fixed arrival order: call 1 waits for the lock, then call 2 starts and waits, and so on. The lock queue is first in,
+ * first out, so the calls commit in the order of the list. It sets "the later commit wins" (AC39) and the order of a delete and a move (AC21).
+ */
+export async function raceInOrder(number: number, starts: Array<() => Promise<unknown>>): Promise<PromiseSettledResult<unknown>[]> {
+    const holder = await holdBoardLock(number);
+    try {
+        const calls: Promise<PromiseSettledResult<unknown>>[] = [];
+        for (const [index, start] of starts.entries()) {
+            calls.push(settle(start()));
+            await waitForWaiters(holder.waiting, index + 1);
+        }
+        await holder.release();
+        return await Promise.all(calls);
+    } catch (error) {
+        await holder.release().catch(() => undefined);
+        throw error;
+    }
 }
 
 /** Delete the board rows of the tickets of one test file (cards, columns, boards: children first), then the ticket rows (L144). */
