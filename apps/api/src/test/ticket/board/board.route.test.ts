@@ -46,6 +46,10 @@ const stripVolatile = (value: unknown): unknown =>
         : typeof value === "object" && value !== null
             ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "generated_at" && key !== "requestId").map(([key, item]) => [key, stripVolatile(item)]))
             : value;
+/** The status and the code of an error answer (T10 N6: both are asserted). The guard answers 403 `FORBIDDEN`; `validate()` answers 422 `VALIDATION_ERROR`. */
+const expectCode = async (res: Response, status: number, code: string) => {
+    expect({ status: res.status, code: (await errorOf(res)).code }).toEqual({ status, code });
+};
 const logsOf = (who: keyof typeof tokens) => prisma.loggingActivity.findMany({ where: { email: world[who].person.email }, orderBy: { created_at: "asc" } });
 
 /** A ticket with the default board: `[ticket, todo, doing, done]`. */
@@ -62,7 +66,7 @@ describe("401 and the key guard (AB1, AB12, AC8, AC10)", () => {
         ["DELETE", `/1/board/columns/${crypto.randomUUID()}`], ["POST", "/1/board/cards"], ["PATCH", `/1/board/cards/${crypto.randomUUID()}`],
         ["POST", `/1/board/cards/${crypto.randomUUID()}/move`], ["DELETE", `/1/board/cards/${crypto.randomUUID()}`],
     ])("%s %s gives 401 with no token", async (method, path) => {
-        expect((await call(method, path)).status).toBe(401);
+        await expectCode(await call(method, path), 401, "UNAUTHORIZED");
     });
 
     test("AC6, AB1: Rina, who holds only the read-own key, gets 403 on a direct board request", async () => {
@@ -70,7 +74,7 @@ describe("401 and the key guard (AB1, AB12, AC8, AC10)", () => {
 
         const res = await call("GET", `/${ticket.number}/board`, tokens.rina);
 
-        expect(res.status).toBe(403);
+        await expectCode(res, 403, "FORBIDDEN");
     });
 
     test("AC8, AB12: a token with read-all only gets 403 on every write (the guard), and nothing changes", async () => {
@@ -90,7 +94,7 @@ describe("401 and the key guard (AB1, AB12, AC8, AC10)", () => {
             call("DELETE", `${base}/cards/${id}`, tokens.viewer),
         ]);
 
-        for (const res of results) expect(res.status).toBe(403);
+        for (const res of results) await expectCode(res, 403, "FORBIDDEN");
         expect(await prisma.ticketBoardColumn.count({ where: { ticket_number: ticket.number } })).toBe(3);
         expect(await prisma.ticketBoardCard.count({ where: { ticket_number: ticket.number } })).toBe(0);
     });
@@ -102,7 +106,7 @@ describe("401 and the key guard (AB1, AB12, AC8, AC10)", () => {
 
         const res = await call("POST", `/${ticket.number}/board/cards/${card.id}/move`, token, { column_id: doing.id, position: 0 });
 
-        expect(res.status).toBe(403);
+        await expectCode(res, 403, "FORBIDDEN");
         expect(await prisma.ticketBoardCard.findUniqueOrThrow({ where: { id: card.id } })).toMatchObject({ column_id: todo.id });
     });
 
@@ -225,7 +229,7 @@ describe("GET /board (AC1, AC4, AC12, AC42, AC43)", () => {
     test.each(["0", "-1", "abc", "1.5"])("a ticket number `%s` gives 422", async (number) => {
         const res = await call("GET", `/${number}/board`, tokens.andi);
 
-        expect(res.status).toBe(422);
+        await expectCode(res, 422, "VALIDATION_ERROR");
     });
 
     test("a ticket number above the Postgres int maximum gives 404 TICKET_NOT_FOUND", async () => {
@@ -285,7 +289,7 @@ describe("POST /board (AC2, AC3, AC12, AC13)", () => {
 
         const res = await call("POST", `/${ticket.number}/board`, tokens.budi, { created_by_id: world.andi.person.id });
 
-        expect(res.status).toBe(422);
+        await expectCode(res, 422, "VALIDATION_ERROR");
         expect(await prisma.ticketBoard.count({ where: { ticket_number: ticket.number } })).toBe(0);
     });
 });
@@ -307,9 +311,9 @@ describe("columns (AC14 to AC22)", () => {
         const { ticket } = await openBoard();
         const post = (name: unknown) => call("POST", `/${ticket.number}/board/columns`, tokens.budi, { name });
 
-        expect((await post("   ")).status).toBe(422);
-        expect((await post("x".repeat(41))).status).toBe(422);
-        expect((await post(7)).status).toBe(422);
+        await expectCode(await post("   "), 422, "VALIDATION_ERROR");
+        await expectCode(await post("x".repeat(41)), 422, "VALIDATION_ERROR");
+        await expectCode(await post(7), 422, "VALIDATION_ERROR");
         expect((await post("x".repeat(40))).status).toBe(201);
     });
 
@@ -340,7 +344,7 @@ describe("columns (AC14 to AC22)", () => {
         expect((await errorOf(taken)).code).toBe("BOARD_COLUMN_NAME_TAKEN");
         expect(missing.status).toBe(404);
         expect((await errorOf(missing)).code).toBe("BOARD_COLUMN_NOT_FOUND");
-        expect(blank.status).toBe(422);
+        await expectCode(blank, 422, "VALIDATION_ERROR");
     });
 
     test("AC22: POST move puts Selesai first; a position of 10 gives 422; an unknown column gives 404", async () => {
@@ -353,7 +357,7 @@ describe("columns (AC14 to AC22)", () => {
 
         expect(ok.status).toBe(200);
         expect((await dataOf(ok)).board.columns.map((column: { name: string }) => column.name)).toEqual(["Selesai", "Belum mulai", "Dikerjakan"]);
-        expect(range.status).toBe(422);
+        await expectCode(range, 422, "VALIDATION_ERROR");
         expect(missing.status).toBe(404);
         expect((await errorOf(missing)).code).toBe("BOARD_COLUMN_NOT_FOUND");
     });
@@ -399,7 +403,7 @@ describe("columns (AC14 to AC22)", () => {
             call("DELETE", base, tokens.budi),
         ]);
 
-        for (const res of results) expect(res.status).toBe(422);
+        for (const res of results) await expectCode(res, 422, "VALIDATION_ERROR");
     });
 });
 
@@ -421,11 +425,11 @@ describe("cards (AC23 to AC31, AB3, AB4, AB8, AB11)", () => {
         const patch = (body: unknown) => call("PATCH", `/${ticket.number}/board/cards/${card.id}`, tokens.budi, body);
 
         const before = await storedBoard(ticket.number);
-        expect((await add("  ")).status).toBe(422);
-        expect((await add("x".repeat(121))).status).toBe(422);
+        await expectCode(await add("  "), 422, "VALIDATION_ERROR");
+        await expectCode(await add("x".repeat(121)), 422, "VALIDATION_ERROR");
         expect(await storedBoard(ticket.number)).toEqual(before);
         expect((await add("x".repeat(120))).status).toBe(201);
-        expect((await patch({ notes: "n".repeat(2001) })).status).toBe(422);
+        await expectCode(await patch({ notes: "n".repeat(2001) }), 422, "VALIDATION_ERROR");
         expect((await prisma.ticketBoardCard.findUniqueOrThrow({ where: { id: card.id } })).notes).toBe("Awal");
         expect((await patch({ notes: "n".repeat(2000) })).status).toBe(200);
     });
@@ -455,7 +459,7 @@ describe("cards (AC23 to AC31, AB3, AB4, AB8, AB11)", () => {
 
         expect(ok.status).toBe(200);
         expect((await dataOf(ok)).board.columns[1].cards.map((item: { title: string }) => item.title)).toEqual(["C", "D"]);
-        expect(range.status).toBe(422);
+        await expectCode(range, 422, "VALIDATION_ERROR");
         expect(missing.status).toBe(404);
         expect((await errorOf(missing)).code).toBe("BOARD_CARD_NOT_FOUND");
     });
@@ -499,11 +503,11 @@ describe("cards (AC23 to AC31, AB3, AB4, AB8, AB11)", () => {
         const cleared = await call("PATCH", path, tokens.budi, { target_date: null });
         const set = await call("PATCH", path, tokens.budi, { target_date: "2026-12-24" });
 
-        expect(empty.status).toBe(422);
-        expect(timestamp.status).toBe(422);
+        await expectCode(empty, 422, "VALIDATION_ERROR");
+        await expectCode(timestamp, 422, "VALIDATION_ERROR");
         expect(unknown.status).toBe(404);
         expect((await errorOf(unknown)).code).toBe("BOARD_CARD_NOT_FOUND");
-        expect(badId.status).toBe(422);
+        await expectCode(badId, 422, "VALIDATION_ERROR");
         expect((await dataOf(cleared)).board.columns[0].cards[0].target_date).toBeNull();
         expect((await dataOf(set)).board.columns[0].cards[0].target_date).toBe("2026-12-24");
     });
@@ -520,7 +524,7 @@ describe("cards (AC23 to AC31, AB3, AB4, AB8, AB11)", () => {
             ["POST", `/${ticket.number}/board/cards/${card.id}/move`, { column_id: todo.id, position: 0, board_id: 1 }],
         ];
 
-        for (const [method, path, body] of bodies) expect((await call(method, path, tokens.budi, body)).status).toBe(422);
+        for (const [method, path, body] of bodies) await expectCode(await call(method, path, tokens.budi, body), 422, "VALIDATION_ERROR");
         expect(await prisma.ticketBoardCard.count({ where: { ticket_number: ticket.number } })).toBe(1);
         expect(await prisma.ticketBoardColumn.count({ where: { ticket_number: ticket.number } })).toBe(3);
     });
@@ -550,7 +554,7 @@ describe("cards (AC23 to AC31, AB3, AB4, AB8, AB11)", () => {
             call("DELETE", base, tokens.budi),
         ]);
 
-        for (const res of results) expect(res.status).toBe(422);
+        for (const res of results) await expectCode(res, 422, "VALIDATION_ERROR");
     });
 });
 
@@ -566,8 +570,7 @@ describe("control characters in board text (security F1, L201, L202)", () => {
 
         for (const res of [created, renamed]) {
             const body = await errorOf(res);
-            expect(res.status).toBe(422);
-            expect(body.code).toBe("VALIDATION_ERROR");
+            expect({ status: res.status, code: body.code }).toEqual({ status: 422, code: "VALIDATION_ERROR" });
             expect(body.details?.find((item) => item.path[0] === "name")?.message).toMatch(/karakter kontrol/);
         }
         expect(await storedBoard(ticket.number)).toEqual(before);
@@ -582,7 +585,7 @@ describe("control characters in board text (security F1, L201, L202)", () => {
 
         for (const res of [created, patched]) {
             const body = await errorOf(res);
-            expect(res.status).toBe(422);
+            expect({ status: res.status, code: body.code }).toEqual({ status: 422, code: "VALIDATION_ERROR" });
             expect(body.details?.find((item) => item.path[0] === "title")?.message).toMatch(/karakter kontrol/);
         }
         expect(await prisma.ticketBoardCard.count({ where: { ticket_number: ticket.number } })).toBe(1);
@@ -595,8 +598,9 @@ describe("control characters in board text (security F1, L201, L202)", () => {
 
         const res = await call("PATCH", `/${ticket.number}/board/cards/${card.id}`, tokens.budi, { notes: value });
 
-        expect(res.status).toBe(422);
-        expect((await errorOf(res)).details?.find((item) => item.path[0] === "notes")?.message).toMatch(/karakter kontrol/);
+        const body = await errorOf(res);
+        expect({ status: res.status, code: body.code }).toEqual({ status: 422, code: "VALIDATION_ERROR" });
+        expect(body.details?.find((item) => item.path[0] === "notes")?.message).toMatch(/karakter kontrol/);
         expect((await prisma.ticketBoardCard.findUniqueOrThrow({ where: { id: card.id } })).notes).toBe("Catatan lama");
     });
 
@@ -642,9 +646,7 @@ describe("N6 error matrix", () => {
     }
     const send = (endpoint: Endpoint, ids: Ids, who: keyof typeof tokens = "budi") =>
         call(endpoint.method, endpoint.path(ids), tokens[who], endpoint.body?.(ids));
-    const expectError = async (res: Response, status: number, code: string) => {
-        expect({ status: res.status, code: (await errorOf(res)).code }).toEqual({ status, code });
-    };
+    const expectError = expectCode;
 
     for (const endpoint of WRITES) {
         test(`${endpoint.name}: TICKET_NOT_FOUND for a missing ticket and for a person outside the board scope`, async () => {
@@ -698,9 +700,13 @@ describe("N6 error matrix", () => {
         const ids = await scenario("board");
         await expectError(await call("DELETE", `${board(ids)}/columns/${crypto.randomUUID()}`, tokens.budi), 404, "BOARD_COLUMN_NOT_FOUND");
         await expectError(await call("DELETE", `${board(ids)}/columns/${ids.done}`, tokens.budi), 409, "BOARD_DONE_COLUMN");
-        await call("POST", `${board(ids)}/cards`, tokens.budi, { column_id: ids.done, title: "Kartu selesai" });
+        const inDone = await call("POST", `${board(ids)}/cards`, tokens.budi, { column_id: ids.done, title: "Kartu selesai" });
+        expect(inDone.status).toBe(201);
+        expect((await dataOf(inDone)).board.columns.find((column: { id: string }) => column.id === ids.done).cards.map((card: { title: string }) => card.title)).toEqual(["Kartu selesai"]);
         await expectError(await call("DELETE", `${board(ids)}/columns/${ids.done}`, tokens.budi), 409, "BOARD_DONE_COLUMN");
-        await call("POST", `${board(ids)}/cards`, tokens.budi, { column_id: ids.doing, title: "Kartu jalan" });
+        const inDoing = await call("POST", `${board(ids)}/cards`, tokens.budi, { column_id: ids.doing, title: "Kartu jalan" });
+        expect(inDoing.status).toBe(201);
+        expect((await dataOf(inDoing)).board.columns.find((column: { id: string }) => column.id === ids.doing).cards.map((card: { title: string }) => card.title)).toEqual(["Kartu jalan"]);
         await expectError(await call("DELETE", `${board(ids)}/columns/${ids.doing}`, tokens.budi), 409, "BOARD_COLUMN_NOT_EMPTY");
     });
 
@@ -730,9 +736,9 @@ describe("N6 error matrix", () => {
 
     test("GET /board: the guard (403), TICKET_NOT_FOUND, and 422 for the number", async () => {
         const ids = await scenario("board");
-        expect((await call("GET", `${board(ids)}`, tokens.rina)).status).toBe(403);
+        await expectCode(await call("GET", `${board(ids)}`, tokens.rina), 403, "FORBIDDEN");
         await expectError(await call("GET", `${board(ids)}`, tokens.dodi), 404, "TICKET_NOT_FOUND");
-        expect((await call("GET", "/0/board", tokens.budi)).status).toBe(422);
+        await expectCode(await call("GET", "/0/board", tokens.budi), 422, "VALIDATION_ERROR");
     });
 });
 
@@ -788,7 +794,7 @@ describe("BOARD_NOT_FOUND and the window on every write (N6)", () => {
 
         const res = await call("POST", `/${ticket.number}/board/cards`, tokens.budi, undefined, JSON.stringify({ column_id: todo.id, title: "x".repeat(40 * 1024) }));
 
-        expect(res.status).toBe(413);
+        await expectCode(res, 413, "PAYLOAD_TOO_LARGE");
     });
 });
 
@@ -889,7 +895,8 @@ describe("the Requester sees no trace of the board (AC6, AB1, AB10, BR4, BR20, A
     const SECRET = "Rahasia-tim-IT-7f3a";
 
     test("AC6, AB10: after board writes, Rina's list, detail, history, thread, and notifications are unchanged and hold no board data", async () => {
-        const { ticket, todo } = await openBoard();
+        // No board exists yet: the first snapshot is taken before the board is created.
+        const ticket = await insertBoardTicket(world);
         const reads = () => Promise.all([
             call("GET", "", tokens.rina),
             call("GET", `/${ticket.number}`, tokens.rina),
@@ -907,6 +914,9 @@ describe("the Requester sees no trace of the board (AC6, AB1, AB10, BR4, BR20, A
         expect(listBefore.data.items.map((item) => item.number)).toContain(ticket.number);
         const ticketBefore = await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } });
 
+        const boardRes = await call("POST", `/${ticket.number}/board`, tokens.budi, {});
+        expect(boardRes.status).toBe(201);
+        const todo = (await dataOf(boardRes)).board.columns[0];
         const created = await call("POST", `/${ticket.number}/board/cards`, tokens.budi, { column_id: todo.id, title: SECRET });
         expect(created.status).toBe(201);
         const card = (await dataOf(created)).board.columns[0].cards[0];
@@ -938,7 +948,7 @@ describe("the Requester sees no trace of the board (AC6, AB1, AB10, BR4, BR20, A
 
         const res = await call("GET", `/${ticket.number}/board`, tokens.rina);
 
-        expect(res.status).toBe(403);
+        await expectCode(res, 403, "FORBIDDEN");
         expect(await prisma.notification.count({ where: { ticket_number: ticket.number } })).toBe(0);
     });
 
