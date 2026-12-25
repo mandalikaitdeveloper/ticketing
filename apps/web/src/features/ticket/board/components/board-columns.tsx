@@ -9,6 +9,7 @@ import { cardAnnouncement, columnAnnouncement, DRAG_INSTRUCTIONS } from "@/featu
 import {
     columnDropPosition, columnOfCard, dropTarget, keyboardCardStep, keyboardColumnStep, pointerOverId, type CardPlace,
 } from "@/features/ticket/board/board.move";
+import { cn } from "@/lib/utils";
 import { CardFacts, type CardAction } from "./board-card";
 import { BoardColumn, stillStrategy, type ColumnAction } from "./board-column";
 
@@ -16,6 +17,12 @@ const isColumn = (item: Active) => item.data.current?.type === "column";
 
 /** The drag overlay is under the pointer, so the release check looks below it. */
 const OVERLAY_CLASS = "board-drag-overlay";
+
+/**
+ * The scroll during a pointer drag. The dnd-kit default (a fifth of the width, 10 px each 5 ms) moves a narrow board by two
+ * columns before the user can stop. At most 400 px/s, from a narrow strip at the side edges; past the edge it still scrolls.
+ */
+const AUTO_SCROLL = { acceleration: 2, threshold: { x: 0.05, y: 0.2 } };
 
 const placeOf = (columns: ResponseTicketBoardColumnDTO[], active: Active, overId: string | undefined): CardPlace | undefined =>
     (overId ? dropTarget(columns, String(active.id), overId) : undefined) ?? undefined;
@@ -152,7 +159,7 @@ export function BoardColumns({ columns, editable, onColumnAction, onCardAction, 
         : drag?.place?.columnId;
 
     return (
-        <DndContext sensors={sensors} collisionDetection={collisions}
+        <DndContext sensors={sensors} collisionDetection={collisions} autoScroll={AUTO_SCROLL}
             accessibility={{
                 screenReaderInstructions: { draggable: DRAG_INSTRUCTIONS },
                 announcements: {
@@ -172,7 +179,8 @@ export function BoardColumns({ columns, editable, onColumnAction, onCardAction, 
             })}
             onDragCancel={() => setDrag(undefined)}
             onDragEnd={end}>
-            <div ref={boardArea} className="flex min-w-0 snap-x gap-3 overflow-x-auto pb-3">
+            {/* No snap during a drag: the browser turns each small auto-scroll step into a jump to the next column. */}
+            <div ref={boardArea} className={cn("flex min-w-0 gap-3 overflow-x-auto pb-3", !drag && "snap-x")}>
                 <SortableContext items={columns.map((column) => column.id)} strategy={stillStrategy}>
                     {columns.map((column) => (
                         <BoardColumn key={column.id} column={column} count={columns.length} editable={editable}

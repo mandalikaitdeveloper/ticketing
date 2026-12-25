@@ -67,6 +67,8 @@ async function lift(element: Element, x: number, y: number) {
     pointer = { x: x + 10, y };
     fireEvent.mouseMove(document, { clientX: x + 10, clientY: y });
     await pause();
+    // The release check looks below the overlay, so the overlay must carry its class.
+    expect(document.querySelector(".board-drag-overlay")).not.toBeNull();
 }
 async function moveTo(x: number, y: number) {
     pointer = { x, y };
@@ -186,5 +188,18 @@ describe("the destination at release (R2-S-F4, R2-T-F2)", () => {
         fireEvent.touchEnd(source, { touches: [], changedTouches: point(700, y) });
         await pause(10);
         expect(boards.moveCard).toHaveBeenCalledTimes(writes);
+    });
+});
+
+describe("auto-scroll during a drag (R2-V4)", () => {
+    // Scroll snap turns each small auto-scroll step into a jump to the next column, so it is off while a drag runs.
+    it("has no scroll snap while a card is in the air", async () => {
+        await open(threeCards());
+        const board = () => document.querySelector(".overflow-x-auto")!.classList;
+        expect(board().contains("snap-x")).toBe(true);
+        await lift(card("Siapkan server"), 100, 60);
+        expect(board().contains("snap-x")).toBe(false);
+        await release();
+        expect(board().contains("snap-x")).toBe(true);
     });
 });
