@@ -68,6 +68,8 @@ export function BoardTab({ ticket, query }: BoardTabProps) {
     }
 
     const { board, can_edit: editable } = shown;
+    // A delete confirmation has no draft, so it closes when the board turns read only (DS-O03).
+    if (!editable && (dialog?.kind === "delete-column" || dialog?.kind === "delete-card")) setDialog(undefined);
     const open = (next: BoardDialog) => {
         // The quick add stays while its create is pending.
         if (!adding) setQuickAdd(undefined);
@@ -142,12 +144,12 @@ export function BoardTab({ ticket, query }: BoardTabProps) {
                     onCloseAutoFocus={focusOnClose(dialog.returnId)} />
             )}
             {dialog?.kind === "delete-column" && (
-                <DeleteDialog title={`Hapus kolom ${dialog.column.name}?`} description="Kolom yang kosong dihapus permanen." readOnly={!editable}
+                <DeleteDialog title={`Hapus kolom ${dialog.column.name}?`} description="Kolom yang kosong dihapus permanen."
                     onDelete={() => actions.deleteColumn.mutateAsync({ columnId: dialog.column.id })} onClose={close}
                     onCloseAutoFocus={focusOnClose(columnMenuId(dialog.column.id))} />
             )}
             {dialog?.kind === "delete-card" && (
-                <DeleteDialog title={`Hapus kartu ${dialog.card.title}?`} description="Kartu dihapus permanen." readOnly={!editable}
+                <DeleteDialog title={`Hapus kartu ${dialog.card.title}?`} description="Kartu dihapus permanen."
                     onDelete={() => actions.deleteCard.mutateAsync({ cardId: dialog.card.id })} onClose={close}
                     onCloseAutoFocus={focusOnClose(cardMenuId(dialog.card.id))} />
             )}

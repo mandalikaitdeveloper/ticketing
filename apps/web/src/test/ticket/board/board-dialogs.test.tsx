@@ -53,7 +53,6 @@ describe("a dialog that is open when the board turns read only (B-F6, C-F3)", ()
 
     it.each([
         ["Ubah kartu", "Simpan"], ["Tambah kolom", "Tambah"], ["Pindahkan kartu", "Pindahkan"],
-        ["Hapus kartu Siapkan server?", "Hapus"], ["Hapus kolom Dikerjakan?", "Hapus"],
     ] as const)("keeps %s with the reason and sends nothing", async (name, submit) => {
         const { client } = await open();
         await openers[name]();
@@ -67,6 +66,22 @@ describe("a dialog that is open when the board turns read only (B-F6, C-F3)", ()
         expect(screen.getByRole("dialog", { name })).toBeTruthy();
         if (name === "Ubah kartu") expect(shown.getByRole("textbox", { name: /Judul/ })).toHaveProperty("value", "Draf");
         if (name === "Tambah kolom") expect(shown.getByRole("textbox", { name: /Nama kolom/ })).toHaveProperty("value", "Draf");
+    });
+
+    // A delete confirmation has no draft to keep, so no destructive button stays on a read-only board (DS-O03).
+    it.each(["Hapus kartu Siapkan server?", "Hapus kolom Dikerjakan?"] as const)("closes %s and keeps it closed", async (name) => {
+        const { client } = await open();
+        await openers[name]();
+        await dialog(name);
+        await reload(client, makeBoard(false));
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        expect(screen.queryByRole("button", { name: "Hapus" })).toBeNull();
+        expect(document.activeElement).toBe(screen.getByTestId("board"));
+        // The dialog does not come back when the board is editable again.
+        await reload(client, makeBoard());
+        await pause(10);
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(writes()).toEqual([]);
     });
 });
 
