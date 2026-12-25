@@ -224,6 +224,7 @@ describe("the window (BR6, AC11, AC12, AB9)", () => {
             const session = world.sessions[who];
             const results = await Promise.all([
                 failure(addColumn(sub, ticket.number, { name: "Baru" }, session)),
+                failure(renameColumn(sub, ticket.number, doing.id, { name: "Ubah nama" }, session)),
                 failure(moveColumn(sub, ticket.number, doing.id, { position: 0 }, session)),
                 failure(markColumnDone(sub, ticket.number, doing.id, session)),
                 failure(deleteColumn(sub, ticket.number, doing.id, session)),

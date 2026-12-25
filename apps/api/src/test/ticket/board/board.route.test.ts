@@ -40,6 +40,12 @@ const call = (method: string, path: string, token?: string, body?: unknown, raw?
     }));
 const dataOf = async (res: Response) => (await res.json()).data;
 const errorOf = async (res: Response) => (await res.json()) as { code: string; message: string; details?: { path: unknown[]; message: string }[] };
+/** A parsed answer without the metadata that changes between two requests (`generated_at`, `requestId`). */
+const stripVolatile = (value: unknown): unknown =>
+    Array.isArray(value) ? value.map(stripVolatile)
+        : typeof value === "object" && value !== null
+            ? Object.fromEntries(Object.entries(value).filter(([key]) => key !== "generated_at" && key !== "requestId").map(([key, item]) => [key, stripVolatile(item)]))
+            : value;
 const logsOf = (who: keyof typeof tokens) => prisma.loggingActivity.findMany({ where: { email: world[who].person.email }, orderBy: { created_at: "asc" } });
 
 /** A ticket with the default board: `[ticket, todo, doing, done]`. */
@@ -414,8 +420,10 @@ describe("cards (AC23 to AC31, AB3, AB4, AB8, AB11)", () => {
         const add = (title: string) => call("POST", `/${ticket.number}/board/cards`, tokens.budi, { column_id: todo.id, title });
         const patch = (body: unknown) => call("PATCH", `/${ticket.number}/board/cards/${card.id}`, tokens.budi, body);
 
+        const before = await storedBoard(ticket.number);
         expect((await add("  ")).status).toBe(422);
         expect((await add("x".repeat(121))).status).toBe(422);
+        expect(await storedBoard(ticket.number)).toEqual(before);
         expect((await add("x".repeat(120))).status).toBe(201);
         expect((await patch({ notes: "n".repeat(2001) })).status).toBe(422);
         expect((await prisma.ticketBoardCard.findUniqueOrThrow({ where: { id: card.id } })).notes).toBe("Awal");
@@ -603,6 +611,131 @@ describe("control characters in board text (security F1, L201, L202)", () => {
     });
 });
 
+/** The N6 matrix of the plan: status and code per endpoint and error, with valid payloads (CODE r1 C2 F1). */
+describe("N6 error matrix", () => {
+    type Ids = { n: number; todo: string; doing: string; done: string; card: string };
+    type Endpoint = { name: string; method: string; path: (ids: Ids) => string; body?: (ids: Ids) => unknown };
+    const board = (ids: Ids) => `/${ids.n}/board`;
+    const WRITES: Endpoint[] = [
+        { name: "POST /board", method: "POST", path: board, body: () => ({}) },
+        { name: "POST /board/columns", method: "POST", path: (ids) => `${board(ids)}/columns`, body: () => ({ name: "Baru" }) },
+        { name: "PATCH /board/columns/:id", method: "PATCH", path: (ids) => `${board(ids)}/columns/${ids.doing}`, body: () => ({ name: "Baru" }) },
+        { name: "POST /board/columns/:id/move", method: "POST", path: (ids) => `${board(ids)}/columns/${ids.doing}/move`, body: () => ({ position: 0 }) },
+        { name: "POST /board/columns/:id/done", method: "POST", path: (ids) => `${board(ids)}/columns/${ids.doing}/done`, body: () => ({}) },
+        { name: "DELETE /board/columns/:id", method: "DELETE", path: (ids) => `${board(ids)}/columns/${ids.doing}` },
+        { name: "POST /board/cards", method: "POST", path: (ids) => `${board(ids)}/cards`, body: (ids) => ({ column_id: ids.todo, title: "Baru" }) },
+        { name: "PATCH /board/cards/:id", method: "PATCH", path: (ids) => `${board(ids)}/cards/${ids.card}`, body: () => ({ title: "Baru" }) },
+        { name: "POST /board/cards/:id/move", method: "POST", path: (ids) => `${board(ids)}/cards/${ids.card}/move`, body: (ids) => ({ column_id: ids.doing, position: 0 }) },
+        { name: "DELETE /board/cards/:id", method: "DELETE", path: (ids) => `${board(ids)}/cards/${ids.card}` },
+    ];
+    const byName = (name: string): Endpoint => WRITES.find((item) => item.name === name)!;
+
+    /** A ticket with a board and one card, or a ticket without a board (random ids). */
+    async function scenario(kind: "board" | "resolved" | "none"): Promise<Ids> {
+        if (kind === "none") {
+            const ticket = await insertBoardTicket(world);
+            return { n: ticket.number, todo: crypto.randomUUID(), doing: crypto.randomUUID(), done: crypto.randomUUID(), card: crypto.randomUUID() };
+        }
+        const { ticket, todo, doing, done } = await openBoard(kind === "resolved" ? { status: "resolved" } : {});
+        const card = await insertCard(ticket, todo, world.budi, "Kartu", 0);
+        return { n: ticket.number, todo: todo.id, doing: doing.id, done: done.id, card: card.id };
+    }
+    const send = (endpoint: Endpoint, ids: Ids, who: keyof typeof tokens = "budi") =>
+        call(endpoint.method, endpoint.path(ids), tokens[who], endpoint.body?.(ids));
+    const expectError = async (res: Response, status: number, code: string) => {
+        expect({ status: res.status, code: (await errorOf(res)).code }).toEqual({ status, code });
+    };
+
+    for (const endpoint of WRITES) {
+        test(`${endpoint.name}: TICKET_NOT_FOUND for a missing ticket and for a person outside the board scope`, async () => {
+            const ids = await scenario("board");
+            await expectError(await send(endpoint, { ...ids, n: 2_000_000_000 }), 404, "TICKET_NOT_FOUND");
+            await expectError(await send(endpoint, ids, "dodi"), 404, "TICKET_NOT_FOUND");
+        });
+
+        test(`${endpoint.name}: BOARD_EDIT_FORBIDDEN for a reader who is not an editor`, async () => {
+            await expectError(await send(endpoint, await scenario("board"), "wanda"), 403, "BOARD_EDIT_FORBIDDEN");
+        });
+
+        test(`${endpoint.name}: BOARD_READ_ONLY on a resolved ticket that has a board`, async () => {
+            await expectError(await send(endpoint, await scenario("resolved")), 409, "BOARD_READ_ONLY");
+        });
+
+        if (endpoint.name !== "POST /board") {
+            test(`${endpoint.name}: BOARD_NOT_FOUND on a ticket without a board`, async () => {
+                await expectError(await send(endpoint, await scenario("none")), 404, "BOARD_NOT_FOUND");
+            });
+        }
+    }
+
+    test("POST /board: BOARD_EXISTS", async () => {
+        await expectError(await send(byName("POST /board"), await scenario("board")), 409, "BOARD_EXISTS");
+    });
+
+    test("POST /board/columns: BOARD_COLUMN_LIMIT (also with a used name) and BOARD_COLUMN_NAME_TAKEN", async () => {
+        const ids = await scenario("board");
+        const taken = await call("POST", `${board(ids)}/columns`, tokens.budi, { name: "Dikerjakan" });
+        await expectError(taken, 409, "BOARD_COLUMN_NAME_TAKEN");
+        for (let index = 0; index < 7; index += 1) expect((await call("POST", `${board(ids)}/columns`, tokens.budi, { name: `Tambahan ${index}` })).status).toBe(201);
+        await expectError(await call("POST", `${board(ids)}/columns`, tokens.budi, { name: "Kolom baru" }), 409, "BOARD_COLUMN_LIMIT");
+        await expectError(await call("POST", `${board(ids)}/columns`, tokens.budi, { name: "Dikerjakan" }), 409, "BOARD_COLUMN_LIMIT");
+    });
+
+    test("PATCH /board/columns/:id: BOARD_COLUMN_NOT_FOUND and BOARD_COLUMN_NAME_TAKEN", async () => {
+        const ids = await scenario("board");
+        await expectError(await call("PATCH", `${board(ids)}/columns/${crypto.randomUUID()}`, tokens.budi, { name: "Baru" }), 404, "BOARD_COLUMN_NOT_FOUND");
+        await expectError(await call("PATCH", `${board(ids)}/columns/${ids.doing}`, tokens.budi, { name: "Selesai" }), 409, "BOARD_COLUMN_NAME_TAKEN");
+    });
+
+    test("POST /board/columns/:id/move and /done: BOARD_COLUMN_NOT_FOUND", async () => {
+        const ids = await scenario("board");
+        const missing = crypto.randomUUID();
+        await expectError(await call("POST", `${board(ids)}/columns/${missing}/move`, tokens.budi, { position: 0 }), 404, "BOARD_COLUMN_NOT_FOUND");
+        await expectError(await call("POST", `${board(ids)}/columns/${missing}/done`, tokens.budi, {}), 404, "BOARD_COLUMN_NOT_FOUND");
+    });
+
+    test("DELETE /board/columns/:id: BOARD_COLUMN_NOT_FOUND, BOARD_DONE_COLUMN (also with cards), and BOARD_COLUMN_NOT_EMPTY", async () => {
+        const ids = await scenario("board");
+        await expectError(await call("DELETE", `${board(ids)}/columns/${crypto.randomUUID()}`, tokens.budi), 404, "BOARD_COLUMN_NOT_FOUND");
+        await expectError(await call("DELETE", `${board(ids)}/columns/${ids.done}`, tokens.budi), 409, "BOARD_DONE_COLUMN");
+        await call("POST", `${board(ids)}/cards`, tokens.budi, { column_id: ids.done, title: "Kartu selesai" });
+        await expectError(await call("DELETE", `${board(ids)}/columns/${ids.done}`, tokens.budi), 409, "BOARD_DONE_COLUMN");
+        await call("POST", `${board(ids)}/cards`, tokens.budi, { column_id: ids.doing, title: "Kartu jalan" });
+        await expectError(await call("DELETE", `${board(ids)}/columns/${ids.doing}`, tokens.budi), 409, "BOARD_COLUMN_NOT_EMPTY");
+    });
+
+    test("POST /board/cards: BOARD_COLUMN_NOT_FOUND and BOARD_CARD_LIMIT", async () => {
+        const ids = await scenario("board");
+        await expectError(await call("POST", `${board(ids)}/cards`, tokens.budi, { column_id: crypto.randomUUID(), title: "Baru" }), 404, "BOARD_COLUMN_NOT_FOUND");
+        await insertCards({ number: ids.n }, { id: ids.todo }, world.budi, 199, 1);
+        await expectError(await call("POST", `${board(ids)}/cards`, tokens.budi, { column_id: ids.todo, title: "Ke 201" }), 409, "BOARD_CARD_LIMIT");
+    });
+
+    test("PATCH /board/cards/:id: BOARD_CARD_NOT_FOUND and BOARD_CARD_ASSIGNEE_INVALID (422)", async () => {
+        const ids = await scenario("board");
+        await expectError(await call("PATCH", `${board(ids)}/cards/${crypto.randomUUID()}`, tokens.budi, { title: "Baru" }), 404, "BOARD_CARD_NOT_FOUND");
+        await expectError(await call("PATCH", `${board(ids)}/cards/${ids.card}`, tokens.budi, { assignee_id: world.dodi.person.id }), 422, "BOARD_CARD_ASSIGNEE_INVALID");
+    });
+
+    test("POST /board/cards/:id/move: BOARD_CARD_NOT_FOUND and BOARD_COLUMN_NOT_FOUND", async () => {
+        const ids = await scenario("board");
+        await expectError(await call("POST", `${board(ids)}/cards/${crypto.randomUUID()}/move`, tokens.budi, { column_id: ids.doing, position: 0 }), 404, "BOARD_CARD_NOT_FOUND");
+        await expectError(await call("POST", `${board(ids)}/cards/${ids.card}/move`, tokens.budi, { column_id: crypto.randomUUID(), position: 0 }), 404, "BOARD_COLUMN_NOT_FOUND");
+    });
+
+    test("DELETE /board/cards/:id: BOARD_CARD_NOT_FOUND", async () => {
+        const ids = await scenario("board");
+        await expectError(await call("DELETE", `${board(ids)}/cards/${crypto.randomUUID()}`, tokens.budi), 404, "BOARD_CARD_NOT_FOUND");
+    });
+
+    test("GET /board: the guard (403), TICKET_NOT_FOUND, and 422 for the number", async () => {
+        const ids = await scenario("board");
+        expect((await call("GET", `${board(ids)}`, tokens.rina)).status).toBe(403);
+        await expectError(await call("GET", `${board(ids)}`, tokens.dodi), 404, "TICKET_NOT_FOUND");
+        expect((await call("GET", "/0/board", tokens.budi)).status).toBe(422);
+    });
+});
+
 describe("BOARD_NOT_FOUND and the window on every write (N6)", () => {
     test("every write but create gives 404 BOARD_NOT_FOUND on a ticket without a board", async () => {
         const ticket = await insertBoardTicket(world);
@@ -755,30 +888,47 @@ describe("activity log (BR21, AC38, Q17, Q18)", () => {
 describe("the Requester sees no trace of the board (AC6, AB1, AB10, BR4, BR20, AC33)", () => {
     const SECRET = "Rahasia-tim-IT-7f3a";
 
-    test("AC6, AB10: after board writes, Rina's list, detail, history, thread, and notifications hold no board data, and `updated_at` stays", async () => {
+    test("AC6, AB10: after board writes, Rina's list, detail, history, thread, and notifications are unchanged and hold no board data", async () => {
         const { ticket, todo } = await openBoard();
-        const before = await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } });
-        const created = await dataOf(await call("POST", `/${ticket.number}/board/cards`, tokens.budi, { column_id: todo.id, title: SECRET }));
-        const card = created.board.columns[0].cards[0];
-        await call("PATCH", `/${ticket.number}/board/cards/${card.id}`, tokens.budi, { notes: SECRET, assignee_id: world.sari.person.id, target_date: "2026-12-24" });
-        await call("POST", `/${ticket.number}/board/cards`, tokens.budi, { column_id: todo.id, title: "Kartu dua" });
-
-        const responses = await Promise.all([
+        const reads = () => Promise.all([
             call("GET", "", tokens.rina),
             call("GET", `/${ticket.number}`, tokens.rina),
             call("GET", `/${ticket.number}/changes`, tokens.rina),
             call("GET", `/${ticket.number}/replies`, tokens.rina),
-            app.request("/api/app/notifications", { headers: { Authorization: `Bearer ${tokens.rina}` } }),
+            Promise.resolve(app.request("/api/app/notifications", { headers: { Authorization: `Bearer ${tokens.rina}` } })),
         ]);
+        const snapshot = async () => {
+            const responses = await reads();
+            for (const res of responses) expect(res.status).toBe(200);
+            return Promise.all(responses.map(async (res) => stripVolatile(await res.json())));
+        };
+        const before = await snapshot();
+        const listBefore = before[0] as { data: { items: Array<{ number: number }> } };
+        expect(listBefore.data.items.map((item) => item.number)).toContain(ticket.number);
+        const ticketBefore = await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } });
 
-        for (const res of responses) {
-            expect(res.status).toBe(200);
-            const text = await res.text();
-            for (const word of [SECRET, "Belum mulai", "Dikerjakan", "Kartu dua", "\"progress\"", "\"columns\"", "\"cards\"", "\"board\"", "Papan"]) expect(text).not.toContain(word);
+        const created = await call("POST", `/${ticket.number}/board/cards`, tokens.budi, { column_id: todo.id, title: SECRET });
+        expect(created.status).toBe(201);
+        const card = (await dataOf(created)).board.columns[0].cards[0];
+        const patched = await call("PATCH", `/${ticket.number}/board/cards/${card.id}`, tokens.budi, { notes: SECRET, assignee_id: world.sari.person.id, target_date: "2026-12-24" });
+        expect(patched.status).toBe(200);
+        expect((await dataOf(patched)).board.columns[0].cards[0]).toMatchObject({ notes: SECRET, target_date: "2026-12-24", assignee: { name: "Sari" } });
+        expect((await call("POST", `/${ticket.number}/board/cards`, tokens.budi, { column_id: todo.id, title: "Kartu dua" })).status).toBe(201);
+
+        const after = await snapshot();
+        expect(after).toEqual(before);
+        const BOARD_KEY = /^(board|boards|columns|cards|card|progress|can_edit|is_done|target_date|is_member)$/;
+        const keys = (value: unknown): string[] =>
+            Array.isArray(value) ? value.flatMap(keys)
+                : typeof value === "object" && value !== null ? Object.entries(value).flatMap(([key, item]) => [key, ...keys(item)]) : [];
+        for (const body of after) {
+            expect(keys(body).filter((key) => BOARD_KEY.test(key))).toEqual([]);
+            const text = JSON.stringify(body);
+            for (const word of [SECRET, "Belum mulai", "Dikerjakan", "Kartu dua", "Papan"]) expect(text).not.toContain(word);
         }
-        const after = await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } });
-        expect(after.updated_at.getTime()).toBe(before.updated_at.getTime());
-        expect(after.version).toBe(before.version);
+        const ticketAfter = await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } });
+        expect(ticketAfter.updated_at.getTime()).toBe(ticketBefore.updated_at.getTime());
+        expect(ticketAfter.version).toBe(ticketBefore.version);
         expect(await prisma.ticketChange.count({ where: { ticket_number: ticket.number, type: { not: "created" } } })).toBe(0);
     });
 
@@ -794,16 +944,25 @@ describe("the Requester sees no trace of the board (AC6, AB1, AB10, BR4, BR20, A
 
     test("AC33: a late card and a card assignee create no notification and leave the Dasbor IT answers and the counters unchanged", async () => {
         const { ticket, todo } = await openBoard();
-        const dashboard = () => Promise.all([
-            call("GET", "/dashboard/late", tokens.andi), call("GET", "/dashboard/workload", tokens.andi),
-            call("GET", "/dashboard/status-counts", tokens.andi), call("GET", "/dashboard/priority-counts", tokens.andi), call("GET", "/counters", tokens.budi),
-        ].map(async (pending) => (await (await pending).text()).replace(/"generated_at":"[^"]*"/g, "")));
+        const dashboard = async () => {
+            const responses = await Promise.all([
+                call("GET", "/dashboard/late", tokens.andi), call("GET", "/dashboard/workload", tokens.andi),
+                call("GET", "/dashboard/status-counts", tokens.andi), call("GET", "/dashboard/priority-counts", tokens.andi), call("GET", "/counters", tokens.budi),
+            ]);
+            for (const res of responses) expect(res.status).toBe(200);
+            return Promise.all(responses.map(async (res) => stripVolatile((await res.json()).data)));
+        };
         const before = await dashboard();
 
-        const created = await dataOf(await call("POST", `/${ticket.number}/board/cards`, tokens.budi, { column_id: todo.id, title: "Lewat" }));
-        const card = created.board.columns[0].cards[0];
-        await call("PATCH", `/${ticket.number}/board/cards/${card.id}`, tokens.budi, { target_date: "2020-01-01", assignee_id: world.sari.person.id });
+        const createdRes = await call("POST", `/${ticket.number}/board/cards`, tokens.budi, { column_id: todo.id, title: "Lewat" });
+        expect(createdRes.status).toBe(201);
+        const card = (await dataOf(createdRes)).board.columns[0].cards[0];
+        const patched = await call("PATCH", `/${ticket.number}/board/cards/${card.id}`, tokens.budi, { target_date: "2020-01-01", assignee_id: world.sari.person.id });
 
+        expect(patched.status).toBe(200);
+        expect((await dataOf(patched)).board.columns[0].cards[0]).toMatchObject({
+            target_date: "2020-01-01", is_late: true, assignee: { id: world.sari.person.id, name: "Sari" },
+        });
         expect(await dashboard()).toEqual(before);
         expect(await prisma.notification.count({ where: { ticket_number: ticket.number } })).toBe(0);
     });
