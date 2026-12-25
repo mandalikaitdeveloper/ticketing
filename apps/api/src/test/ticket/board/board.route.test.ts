@@ -546,6 +546,63 @@ describe("cards (AC23 to AC31, AB3, AB4, AB8, AB11)", () => {
     });
 });
 
+describe("control characters in board text (security F1, L201, L202)", () => {
+    const BAD = [["NUL", "a\u0000b"], ["line feed", "a\nb"], ["U+202E", "a\u202eb"]] as const;
+
+    test.each(BAD)("a %s in a column name gives 422 on create and rename, and nothing changes", async (_label, value) => {
+        const { ticket, todo } = await openBoard();
+        const before = await storedBoard(ticket.number);
+
+        const created = await call("POST", `/${ticket.number}/board/columns`, tokens.budi, { name: value });
+        const renamed = await call("PATCH", `/${ticket.number}/board/columns/${todo.id}`, tokens.budi, { name: value });
+
+        for (const res of [created, renamed]) {
+            const body = await errorOf(res);
+            expect(res.status).toBe(422);
+            expect(body.code).toBe("VALIDATION_ERROR");
+            expect(body.details?.find((item) => item.path[0] === "name")?.message).toMatch(/karakter kontrol/);
+        }
+        expect(await storedBoard(ticket.number)).toEqual(before);
+    });
+
+    test.each(BAD)("a %s in a card title gives 422 on create and PATCH, and nothing changes", async (_label, value) => {
+        const { ticket, todo } = await openBoard();
+        const card = await insertCard(ticket, todo, world.budi, "Awal", 0);
+
+        const created = await call("POST", `/${ticket.number}/board/cards`, tokens.budi, { column_id: todo.id, title: value });
+        const patched = await call("PATCH", `/${ticket.number}/board/cards/${card.id}`, tokens.budi, { title: value });
+
+        for (const res of [created, patched]) {
+            const body = await errorOf(res);
+            expect(res.status).toBe(422);
+            expect(body.details?.find((item) => item.path[0] === "title")?.message).toMatch(/karakter kontrol/);
+        }
+        expect(await prisma.ticketBoardCard.count({ where: { ticket_number: ticket.number } })).toBe(1);
+        expect((await prisma.ticketBoardCard.findUniqueOrThrow({ where: { id: card.id } })).title).toBe("Awal");
+    });
+
+    test.each([["NUL", "a\u0000b"], ["U+202E", "a\u202eb"]] as const)("a %s in notes gives 422, and the notes stay", async (_label, value) => {
+        const { ticket, todo } = await openBoard();
+        const card = await insertCard(ticket, todo, world.budi, "Awal", 0, { notes: "Catatan lama" });
+
+        const res = await call("PATCH", `/${ticket.number}/board/cards/${card.id}`, tokens.budi, { notes: value });
+
+        expect(res.status).toBe(422);
+        expect((await errorOf(res)).details?.find((item) => item.path[0] === "notes")?.message).toMatch(/karakter kontrol/);
+        expect((await prisma.ticketBoardCard.findUniqueOrThrow({ where: { id: card.id } })).notes).toBe("Catatan lama");
+    });
+
+    test("a line feed and a tab in notes are accepted and stored", async () => {
+        const { ticket, todo } = await openBoard();
+        const card = await insertCard(ticket, todo, world.budi, "Awal", 0);
+
+        const res = await call("PATCH", `/${ticket.number}/board/cards/${card.id}`, tokens.budi, { notes: "baris satu\n\tbaris dua" });
+
+        expect(res.status).toBe(200);
+        expect((await prisma.ticketBoardCard.findUniqueOrThrow({ where: { id: card.id } })).notes).toBe("baris satu\n\tbaris dua");
+    });
+});
+
 describe("BOARD_NOT_FOUND and the window on every write (N6)", () => {
     test("every write but create gives 404 BOARD_NOT_FOUND on a ticket without a board", async () => {
         const ticket = await insertBoardTicket(world);
