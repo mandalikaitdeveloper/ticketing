@@ -281,3 +281,24 @@ describe("a board that turns read only during a drag (R3-F2)", () => {
         expect(dragStatus()).toBe(announcement);
     });
 });
+
+describe("the edge of the auto-scroll (R3-F3)", () => {
+    // The board is 900 px wide with 1200 px of columns; the strip that scrolls is 45 px wide.
+    it("does not scroll 60 px from the edge and scrolls slowly at the edge", async () => {
+        await open(threeCards());
+        const area = document.querySelector<HTMLElement>(".overflow-x-auto")!;
+        const scrollBy = vi.fn();
+        area.style.overflowX = "auto";
+        Object.defineProperties(area, { scrollWidth: { value: 1200 }, clientWidth: { value: 900 }, scrollBy: { value: scrollBy } });
+        await lift(card("Siapkan server"), 100, 150);
+        await moveTo(840, 150);
+        await pause(50);
+        expect(scrollBy).not.toHaveBeenCalled();
+        await moveTo(895, 150);
+        await pause(50);
+        expect(scrollBy).toHaveBeenCalled();
+        // At most `acceleration` px for each step at the edge.
+        expect(Math.max(...scrollBy.mock.calls.map(([x]) => x as number))).toBeLessThanOrEqual(2);
+        await release();
+    });
+});
