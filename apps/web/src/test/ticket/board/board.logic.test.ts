@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-    applyCardMove, columnDropPosition, dropTarget, isBoardWindowOpen,
+    applyCardMove, columnDropPosition, dropTarget, isBoardWindowOpen, keyboardCardStep, keyboardColumnStep,
 } from "@/features/ticket/board/board.move";
 import { cardAnnouncement, columnAnnouncement } from "@/features/ticket/board/board.announcements";
 import {
@@ -45,6 +45,68 @@ describe("drop place of a dragged card", () => {
         const moved = applyCardMove(late, ids.a, ids.done, 0);
         expect(moved.board!.columns[2]!.cards[0]!.is_late).toBe(false);
         expect(layout(moved)?.[0]).toEqual(["Belum mulai", ["Uji ekspor"]]);
+    });
+});
+
+describe("keyboard drag steps", () => {
+    /** "Belum mulai" = [a, b, d], "Dikerjakan" = [], "Selesai" = [c]. */
+    const threeCards = () => {
+        const board = columns();
+        board[0]!.cards.push(makeCard({ id: "d", title: "Ketiga", position: 2 }));
+        return board;
+    };
+    /** The place after the arrow presses, or null when the last press has nowhere to go. */
+    const press = (cardId: string, ...keys: string[]) => {
+        const board = threeCards();
+        let over: string | null = cardId;
+        for (const key of keys) over = over && keyboardCardStep(board, cardId, over, key);
+        return over && dropTarget(board, cardId, over, false);
+    };
+
+    it("moves a middle card one place up and down inside its column", () => {
+        expect(press(ids.b, "ArrowUp")).toEqual({ columnId: ids.todo, position: 0 });
+        expect(press(ids.b, "ArrowDown")).toEqual({ columnId: ids.todo, position: 2 });
+    });
+
+    it("has no step above the first card or below the last card", () => {
+        expect(press(ids.a, "ArrowUp")).toBeNull();
+        expect(press("d", "ArrowDown")).toBeNull();
+    });
+
+    it("goes to the neighbor column, also an empty one, and keeps the row where it can", () => {
+        expect(press(ids.b, "ArrowRight")).toEqual({ columnId: ids.doing, position: 0 });
+        expect(press(ids.a, "ArrowRight", "ArrowRight")).toEqual({ columnId: ids.done, position: 0 });
+        expect(press(ids.b, "ArrowRight", "ArrowRight")).toEqual({ columnId: ids.done, position: 0 });
+        expect(press(ids.c, "ArrowLeft")).toEqual({ columnId: ids.doing, position: 0 });
+    });
+
+    it("has no step left of the first column or right of the last column", () => {
+        expect(press(ids.a, "ArrowLeft")).toBeNull();
+        expect(press(ids.c, "ArrowRight")).toBeNull();
+    });
+
+    it("takes two moves in a row, from the place of the last one", () => {
+        expect(press(ids.a, "ArrowDown", "ArrowDown")).toEqual({ columnId: ids.todo, position: 2 });
+        expect(press(ids.a, "ArrowDown", "ArrowUp")).toEqual({ columnId: ids.todo, position: 0 });
+        expect(press(ids.c, "ArrowLeft", "ArrowLeft")).toEqual({ columnId: ids.todo, position: 0 });
+    });
+
+    it("reaches the end of another column and the places before its cards", () => {
+        const board = threeCards();
+        const over = keyboardCardStep(board, ids.a, ids.c, "ArrowDown")!;
+        expect(dropTarget(board, ids.a, over, false)).toEqual({ columnId: ids.done, position: 1 });
+        expect(keyboardCardStep(board, ids.a, over, "ArrowDown")).toBeNull();
+        expect(keyboardCardStep(board, ids.a, over, "ArrowUp")).toBe(ids.c);
+    });
+
+    it("moves a column one place per Left or Right, and ignores Up and Down", () => {
+        const board = columns();
+        expect(keyboardColumnStep(board, ids.todo, "ArrowRight")).toBe(ids.doing);
+        expect(keyboardColumnStep(board, ids.doing, "ArrowRight")).toBe(ids.done);
+        expect(keyboardColumnStep(board, ids.done, "ArrowLeft")).toBe(ids.doing);
+        expect(keyboardColumnStep(board, ids.todo, "ArrowLeft")).toBeNull();
+        expect(keyboardColumnStep(board, ids.done, "ArrowRight")).toBeNull();
+        expect(keyboardColumnStep(board, ids.doing, "ArrowUp")).toBeNull();
     });
 });
 

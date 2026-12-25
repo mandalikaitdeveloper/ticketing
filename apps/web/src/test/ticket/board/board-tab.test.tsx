@@ -305,6 +305,48 @@ describe("cards", () => {
         await waitFor(() => expect(document.activeElement).toBe(column("Selesai").getByRole("button", { name: "Menu kartu Siapkan server" })));
     });
 
+    it.each([
+        ["keeps the focus on the card menu in the new column", () => new Promise<ResponseTicketBoardDTO>(() => {}), "Dikerjakan"],
+        ["returns the focus to the card menu when the write fails", () => Promise.reject(new ApiClientError(500, "Gagal")), "Belum mulai"],
+    ] as const)("after a menu move to another column, %s", async (_name, answer, ends) => {
+        const { store, client } = await open();
+        // The new place renders after the dialog has given the focus back to the menu of the old card.
+        vi.spyOn(client, "cancelQueries").mockImplementation(() => new Promise((resolve) => setTimeout(resolve, 10)));
+        let fail: () => void = () => undefined;
+        // The write answers after the dialog has closed, as on a real network.
+        vi.mocked(boards.moveCard).mockImplementation(() => new Promise((resolve, reject) => { fail = () => { answer().then(resolve, reject); }; }));
+        await choose("Menu kartu Siapkan server", "Pindahkan ke…");
+        const move = await dialog("Pindahkan kartu");
+        fireEvent.click(move.getByRole("combobox", { name: /Kolom/ }));
+        fireEvent.click(await screen.findByRole("option", { name: "Dikerjakan" }));
+        fireEvent.click(move.getByRole("button", { name: "Pindahkan" }));
+        await waitFor(() => expect(column("Dikerjakan").getByRole("button", { name: "Siapkan server" })).toBeTruthy());
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+        const menuIn = (name: string) => column(name).getByRole("button", { name: "Menu kartu Siapkan server" });
+        expect(document.activeElement).toBe(menuIn("Dikerjakan"));
+        if (ends === "Dikerjakan") return;
+        await act(async () => { fail(); });
+        await waitFor(() => expect(store.get(errorAtom).message).toBeTruthy());
+        await waitFor(() => expect(document.activeElement).toBe(menuIn(ends)));
+    });
+
+    it("moves a card to the next column with the arrow keys and keeps the focus on it", async () => {
+        const { client } = await open();
+        vi.spyOn(client, "cancelQueries").mockImplementation(() => new Promise((resolve) => setTimeout(resolve, 10)));
+        vi.mocked(boards.moveCard).mockReturnValue(new Promise(() => undefined));
+        const card = screen.getByRole("button", { name: "Siapkan server" });
+        const tick = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 0)));
+        card.focus();
+        fireEvent.keyDown(card, { code: "Space" });
+        await tick();
+        fireEvent.keyDown(card, { code: "ArrowRight" });
+        await waitFor(() => expect(dragStatus()).toBe("Kartu Siapkan server berada di Dikerjakan, posisi 1 dari 1."));
+        fireEvent.keyDown(card, { code: "Space" });
+        await waitFor(() => expect(boards.moveCard).toHaveBeenCalledExactlyOnceWith(1087, ids.a, { column_id: ids.doing, position: 0 }));
+        await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+        expect(document.activeElement).toBe(column("Dikerjakan").getByRole("button", { name: "Siapkan server" }));
+    });
+
     it("announces a keyboard drag in Indonesian and cancels it with Escape", async () => {
         await open();
         const card = screen.getByRole("button", { name: "Siapkan server" });

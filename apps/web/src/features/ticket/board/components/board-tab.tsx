@@ -1,13 +1,13 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Info, Plus } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ResponseTicketBoardDTO } from "@ticketing/shared/ticket/board/board.schema";
 import type { ResponseTicketDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { isBoardWindowOpen } from "../board.move";
+import { columnOfCard, isBoardWindowOpen, type CardPlace } from "../board.move";
 import { useActionBoard } from "../use.board";
 import { BoardColumns } from "./board-columns";
 import { cardButtonId, cardMenuId } from "./board-card";
@@ -36,6 +36,17 @@ export function BoardTab({ ticket, query }: { ticket: ResponseTicketDTO; query: 
     const [quickAdd, setQuickAdd] = useState<string>();
     const root = useRef<HTMLDivElement>(null);
     const retry = () => { void query.refetch(); };
+    // A card in another column is a new element. The focus follows a moved card there, also back after a failed write.
+    const [moved, setMoved] = useState<{ cardId: string; focusId: string }>();
+    const movedColumn = moved ? columnOfCard(query.data?.board?.columns ?? [], moved.cardId)?.id : undefined;
+    useEffect(() => {
+        const focused = document.activeElement;
+        if (moved && (!focused || focused === document.body)) document.getElementById(moved.focusId)?.focus();
+    }, [moved, movedColumn]);
+    const moveCard = (cardId: string, place: CardPlace, focusId: string) => {
+        setMoved({ cardId, focusId });
+        actions.moveCard.mutate({ cardId, body: { column_id: place.columnId, position: place.position } });
+    };
 
     if (!query.data) {
         if (query.isError) return <LoadFailed retrying={query.isFetching} onRetry={retry} />;
@@ -90,7 +101,7 @@ export function BoardTab({ ticket, query }: { ticket: ResponseTicketDTO; query: 
                         )}
                     </div>
                     <BoardColumns columns={board.columns} editable={editable}
-                        onMoveCard={(cardId, place) => actions.moveCard.mutate({ cardId, body: { column_id: place.columnId, position: place.position } })}
+                        onMoveCard={(cardId, place) => moveCard(cardId, place, cardButtonId(cardId))}
                         onMoveColumn={(columnId, position) => actions.moveColumn.mutate({ columnId, position })}
                         onColumnAction={(action, column) => {
                             if (action === "rename") open({ kind: "rename-column", column });
@@ -130,7 +141,7 @@ export function BoardTab({ ticket, query }: { ticket: ResponseTicketDTO; query: 
             {dialog?.kind === "move-card" && board && (
                 <MoveCardDialog card={dialog.card} columns={board.columns} onClose={close}
                     onCloseAutoFocus={focusOnClose(cardMenuId(dialog.card.id))}
-                    onMove={(body) => actions.moveCard.mutate({ cardId: dialog.card.id, body })} />
+                    onMove={(body) => moveCard(dialog.card.id, { columnId: body.column_id, position: body.position }, cardMenuId(dialog.card.id))} />
             )}
         </div>
     );

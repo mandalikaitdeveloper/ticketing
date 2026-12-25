@@ -54,6 +54,34 @@ export const columnDropPosition = (columns: ResponseTicketBoardColumnDTO[], over
     return column ? columns.indexOf(column) : -1;
 };
 
+const COLUMN_STEPS: Readonly<Record<string, number>> = { ArrowLeft: -1, ArrowRight: 1 };
+const ROW_STEPS: Readonly<Record<string, number>> = { ArrowUp: -1, ArrowDown: 1 };
+
+/**
+ * One arrow press of a keyboard card drag: the next `overId` for `dropTarget`, or null when the arrow has nowhere to go.
+ * Left and Right take the neighbor column and keep the row where it can. Up and Down move one row inside the column.
+ */
+export function keyboardCardStep(columns: ResponseTicketBoardColumnDTO[], cardId: string, overId: string, key: string): string | null {
+    const source = columnOfCard(columns, cardId);
+    const place = dropTarget(columns, cardId, overId, false);
+    if (!source || !place) return null;
+    const index = columns.findIndex((column) => column.id === place.columnId);
+    const target = columns[index + (COLUMN_STEPS[key] ?? 0)];
+    if (!target || (!(key in COLUMN_STEPS) && !(key in ROW_STEPS))) return null;
+    const end = target.cards.length - (target.id === source.id ? 1 : 0);
+    const position = key in COLUMN_STEPS ? Math.min(place.position, end) : place.position + ROW_STEPS[key]!;
+    if (position < 0 || position > end) return null;
+    // The id that `dropTarget` reads back as this place: the card at the row, or the column for its end.
+    return target.cards[position]?.id ?? target.id;
+}
+
+/** One arrow press of a keyboard column drag: the column one place left or right, or null. */
+export function keyboardColumnStep(columns: ResponseTicketBoardColumnDTO[], overId: string, key: string): string | null {
+    const index = columnDropPosition(columns, overId);
+    const step = COLUMN_STEPS[key];
+    return index < 0 || step === undefined ? null : columns[index + step]?.id ?? null;
+}
+
 const OPEN_STATUSES: ReadonlySet<string> = new Set(["new", "in_progress", "waiting_requester"]);
 
 /** The write window of BR6. Display only: `can_edit` of the board answer decides the controls. */

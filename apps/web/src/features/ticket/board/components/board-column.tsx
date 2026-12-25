@@ -50,7 +50,7 @@ export function BoardColumn({ column, count, editable, draggingColumn, highlight
     return (
         <section ref={setNodeRef} aria-labelledby={headingId}
             className={cn("flex w-[85vw] shrink-0 snap-start flex-col self-start rounded-md border bg-muted md:w-72",
-                highlighted && "border-primary ring-1 ring-primary", isDragging && "border-dashed opacity-40")}>
+                highlighted && "border-primary ring-1 ring-inset ring-primary", isDragging && "border-dashed opacity-40")}>
             <header className="flex min-h-12 items-center gap-1 px-2">
                 {editable && (
                     <Button ref={setActivatorNodeRef} {...attributes} {...listeners} type="button" variant="ghost" size="icon"
