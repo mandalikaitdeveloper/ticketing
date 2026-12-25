@@ -219,4 +219,24 @@ export async function cleanupBoards(prefix: string): Promise<void> {
     await cleanupTickets(prefix);
 }
 
+/**
+ * Force a failure of the activity log insert of one test file while `run` works (BR21, Q18; T04: no Prisma mock). A `spyOn` on
+ * `prisma.loggingActivity.create` does not reach the model delegate of the Prisma proxy, so a temporary BEFORE INSERT trigger raises the
+ * exception instead. The trigger fires only for an email with the prefix of the test file. The tests run serial on the `_test` database.
+ */
+export async function withFailingLogInsert<T>(prefix: string, run: () => Promise<T>): Promise<T> {
+    await prisma.$executeRaw`
+        CREATE OR REPLACE FUNCTION board_test_fail_log() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'forced logging_activities failure'; END $$`;
+    await prisma.$executeRawUnsafe(
+        `CREATE TRIGGER board_test_fail_log BEFORE INSERT ON logging_activities FOR EACH ROW WHEN (NEW.email LIKE '${prefix.replace(/[^a-z0-9-]/g, "")}%') EXECUTE FUNCTION board_test_fail_log()`,
+    );
+    try {
+        return await run();
+    } finally {
+        await prisma.$executeRaw`DROP TRIGGER IF EXISTS board_test_fail_log ON logging_activities`;
+        await prisma.$executeRaw`DROP FUNCTION IF EXISTS board_test_fail_log()`;
+    }
+}
+
 export const failure = (promise: Promise<unknown>) => promise.then(() => null, (error: unknown) => error);

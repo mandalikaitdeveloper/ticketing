@@ -5,6 +5,7 @@ import { PERMISSIONS } from "../../../lib/permissions.js";
 import { validate } from "../../../lib/validator.js";
 import { requireAnyPerm, requirePerm } from "../../../middleware/permission.js";
 import type { RequestUser } from "../../../types/index.js";
+import boardRoute from "./board/board.route.js";
 import { limitUpload } from "./internal/body-limit.shared.js";
 import replyRoute from "./reply/reply.route.js";
 import summaryRoute from "./summary/summary.route.js";
@@ -48,6 +49,9 @@ ticketRoute.get("/categories", requirePerm(PERMISSIONS.ticketing.categoryRead), 
 
 // The work endpoints (S6): `/worklist` and the five actions. Mounted before `/:number`, so the word `worklist` never reaches the lookup.
 ticketRoute.route("/", workRoute);
+
+// The board endpoints (`/:number/board...`). Their paths have more than one segment after the number, so they never meet `/:number`.
+ticketRoute.route("/", boardRoute);
 
 // The summary reads (S7): `/counters` and `/dashboard/*`. Mounted before `/:number`, so `counters` never reaches the lookup.
 ticketRoute.route("/", summaryRoute);

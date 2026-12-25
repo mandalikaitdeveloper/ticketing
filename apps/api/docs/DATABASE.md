@@ -31,6 +31,12 @@ erDiagram
     PERSON ||--o{ NOTIFICATION : "receives (recipient_id)"
     PERSON |o--o{ NOTIFICATION : "is named (staff_id, nullable)"
     TICKET ||--o{ NOTIFICATION : "raises (ticket_number)"
+    TICKET ||--o| TICKET_BOARD : "has a board (ticket_number, 0..1)"
+    PERSON ||--o{ TICKET_BOARD : "creates (created_by_id)"
+    TICKET_BOARD ||--|{ TICKET_BOARD_COLUMN : "has columns (ticket_number, 1..10)"
+    TICKET_BOARD_COLUMN ||--o{ TICKET_BOARD_CARD : "holds (column_id, ticket_number)"
+    PERSON |o--o{ TICKET_BOARD_CARD : "is card assignee (assignee_id, nullable)"
+    PERSON ||--o{ TICKET_BOARD_CARD : "creates and changes (created_by_id, updated_by_id)"
     TICKET_TARGET_DEFAULT {
         enum priority PK "high, medium, low"
         int resolution_hours "1 to 720"
@@ -50,6 +56,30 @@ erDiagram
         int ticket_number PK, FK
         string person_id PK, FK "never the PIC"
         datetime created_at
+    }
+    TICKET_BOARD {
+        int ticket_number PK, FK "one board per ticket"
+        string created_by_id FK
+        datetime created_at
+    }
+    TICKET_BOARD_COLUMN {
+        string id PK "uuid"
+        int ticket_number FK "with id: target of the card FK"
+        string name "1 to 40, unique per board without case"
+        int position "0 to 9"
+        boolean is_done "at most one per board"
+    }
+    TICKET_BOARD_CARD {
+        string id PK "uuid"
+        int ticket_number FK "with column_id: composite FK to the column"
+        string column_id FK
+        string title "1 to 120, not blank"
+        string notes "0 to 2000"
+        date target_date "nullable, no time zone"
+        string assignee_id FK "nullable"
+        int position "0 to 199"
+        string created_by_id FK
+        string updated_by_id FK
     }
     NOTIFICATION {
         int id PK "identity, order key"
@@ -205,6 +235,9 @@ erDiagram
 | `Category` (`categories`) | Ticket categories. Seed rows (migration `20261218101400_category_software_list`): ERP, POS, HRIS, DRP, Lainnya, in this order. Old rows become inactive. `sort_order` defaults to 1. CHECKs `categories_name_not_blank`, `categories_sort_order_range` (1 to 999). Unique index `categories_name_lower_key` on `lower(name)`. The IT Admin adds, renames, orders, and deactivates categories | `category`, `ticket` |
 | `Ticket` (`tickets`) | One ticket of a Requester with its status, version, and idempotency record. See the column list below | `ticket`, `ticket/work`, `ticket/summary`, `ticket/dashboard` |
 | `TicketHelper` (`ticket_helpers`) | One helper IT staff member of a ticket, next to the PIC. PK `(ticket_number, person_id)`. Hard delete. Two deferred constraint triggers: `ticket_helpers_need_pic` and `tickets_pic_not_helper`. Migration `20261218160000_ticket_helpers_live_row` makes the first trigger skip a helper row that the same transaction deleted: only a live row must obey the PIC rule | `ticket` (assign, reassign, change priority) |
+| `TicketBoard` (`ticket_boards`) | The optional kanban board of one ticket. PK `ticket_number`, so a ticket has at most one board. FKs to `tickets` and `persons` (`created_by_id`), both `RESTRICT`. Never deleted. Migration `20261225071743_ticket_board`. A board write never changes the ticket row, `ticket_changes`, or `tickets.version` | `ticket/board` |
+| `TicketBoardColumn` (`ticket_board_columns`) | One column of a board. Hard delete, only when empty and not done. FK to `ticket_boards` `RESTRICT`. Unique `(id, ticket_number)` (target of the card FK). Partial unique `ticket_board_columns_one_done` (at most one done column). Unique index `ticket_board_columns_name_ci` on `(ticket_number, lower(name))`. CHECKs `ticket_board_columns_name_not_blank`, `ticket_board_columns_position_range` (0 to 9). The limits of 10 columns and "at least one done column" hold in the service under the board lock only (no trigger) | `ticket/board` |
+| `TicketBoardCard` (`ticket_board_cards`) | One card. Hard delete. Composite FK `(column_id, ticket_number)` to the column `RESTRICT`, so a card cannot point to a column of another board. FKs `assignee_id`, `created_by_id`, `updated_by_id` to `persons` `RESTRICT`. CHECKs `ticket_board_cards_title_not_blank`, `ticket_board_cards_position_range` (0 to 199). `target_date` is a `date`. The limit of 200 cards holds in the service under the board lock only | `ticket/board` |
 | `TicketChange` (`ticket_changes`) | Append-only history of a ticket. `actor_id` is null for the system. CHECKs `ticket_changes_version_positive`, `ticket_changes_system_actor` (null actor only for the type `priority_dropped`). Unique `(ticket_number, version)` | `ticket` |
 | `TicketReply` (`ticket_replies`) | One entry of the ticket thread. The text is erased on delete and the row stays as a mark. `kind` defaults to `reply`. CHECKs `ticket_replies_version_min`, `ticket_replies_body_not_blank`, `ticket_replies_body_deleted_pair`, `ticket_replies_request_hash_format`, `ticket_replies_kind_sender`, `ticket_replies_delete_scope` | `ticket/reply`, `ticket/work` |
 | `TicketAttachment` (`ticket_attachments`) | One file of a ticket: the storage key, the detected kind, the cleaned name, the size, and the `uploader_id`. CHECKs `ticket_attachments_position_range`, `ticket_attachments_size_range`, `ticket_attachments_name_deleted_pair`, `ticket_attachments_name_not_blank`. Partial unique index `ticket_attachments_create_position_key` for files without a reply | `ticket/reply` |
