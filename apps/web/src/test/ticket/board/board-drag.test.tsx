@@ -32,7 +32,22 @@ function layoutRect(this: Element): DOMRect {
     return rect(0, 0, 0, 0);
 }
 
+/** The height of a sticky page header over the board; 0 means none. */
+let headerBottom = 0;
+let pointer = { x: 0, y: 0 };
+
+/** What the browser finds at a point: the drag overlay first, then the header, the board, or the page. */
+function elementsFromPoint(x: number, y: number): Element[] {
+    const overlay = document.querySelector(".board-drag-overlay");
+    const board = document.querySelector(".overflow-x-auto")!;
+    const inBoard = x >= 0 && x <= 900 && y >= 0 && y <= 312;
+    const below = y < headerBottom ? document.querySelector("header")! : inBoard ? board : document.body;
+    return overlay ? [overlay, below] : [below];
+}
+
 beforeEach(() => {
+    headerBottom = 0;
+    document.elementsFromPoint = elementsFromPoint;
     prepareTicket();
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(layoutRect);
     vi.mocked(boards.moveCard).mockReturnValue(new Promise(() => undefined));
@@ -49,15 +64,18 @@ const threeCards = () => {
 
 async function lift(element: Element, x: number, y: number) {
     fireEvent.mouseDown(element, { button: 0, clientX: x, clientY: y });
+    pointer = { x: x + 10, y };
     fireEvent.mouseMove(document, { clientX: x + 10, clientY: y });
     await pause();
 }
 async function moveTo(x: number, y: number) {
+    pointer = { x, y };
     fireEvent.mouseMove(document, { clientX: x, clientY: y });
     await pause();
 }
-async function release() {
-    fireEvent.mouseUp(document);
+/** A real mouseup carries its own position, which can be newer than the last move that the screen has drawn. */
+async function release(x = pointer.x, y = pointer.y) {
+    fireEvent.mouseUp(document, { clientX: x, clientY: y });
     await pause(10);
 }
 const card = (name: string) => screen.getByRole("button", { name });
@@ -117,5 +135,56 @@ describe("pointer drag of a column", () => {
         await moveTo(700, 500);
         await release();
         expect(boards.moveColumn).not.toHaveBeenCalled();
+    });
+});
+
+describe("the destination at release (R2-S-F4, R2-T-F2)", () => {
+    it.each([
+        ["card", () => card("Siapkan server"), 100, 60, "moveCard"],
+        ["column", () => handle("Belum mulai"), 20, 20, "moveColumn"],
+    ] as const)("sends no %s move for a release under the sticky header", async (_kind, element, x, y, write) => {
+        headerBottom = 30;
+        await open(threeCards());
+        await lift(element(), x, y);
+        await moveTo(700, 10);
+        await release();
+        expect(boards[write]).not.toHaveBeenCalled();
+        expect(dragStatus()).toContain("dibatalkan");
+    });
+
+    it.each([
+        ["card", () => card("Siapkan server"), 100, 60, "moveCard"],
+        ["column", () => handle("Belum mulai"), 20, 20, "moveColumn"],
+    ] as const)("sends no %s move for a release outside, right after a preview inside", async (_kind, element, x, y, write) => {
+        await open(threeCards());
+        await lift(element(), x, y);
+        await moveTo(700, 60);
+        await release(700, -40);
+        expect(boards[write]).not.toHaveBeenCalled();
+        expect(dragStatus()).toContain("dibatalkan");
+    });
+
+    it("moves to the release point when the last preview was outside", async () => {
+        await open(threeCards());
+        await lift(card("Siapkan server"), 100, 60);
+        await moveTo(400, -40);
+        await release(700, 78);
+        expect(boards.moveCard).toHaveBeenCalledExactlyOnceWith(1087, ids.a, { column_id: ids.done, position: 1 });
+    });
+
+    it.each([
+        ["inside", 62, 1],
+        ["outside", -40, 0],
+    ])("takes the point of the lifted finger, %s the board", async (_name, y, writes) => {
+        await open(threeCards());
+        const point = (clientX: number, clientY: number) => [{ clientX, clientY, identifier: 0 }];
+        const source = card("Siapkan server");
+        fireEvent.touchStart(source, { touches: point(100, 60) });
+        await pause(300);
+        fireEvent.touchMove(source, { touches: point(700, 62) });
+        await pause();
+        fireEvent.touchEnd(source, { touches: [], changedTouches: point(700, y) });
+        await pause(10);
+        expect(boards.moveCard).toHaveBeenCalledTimes(writes);
     });
 });
