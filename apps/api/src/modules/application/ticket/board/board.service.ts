@@ -135,7 +135,7 @@ const assigneeInvalid = () =>
 /** What a write returns: the whole board answer and the change for the activity log, or `null` when nothing changed (flow.md → Done mark). */
 export type BoardWriteResult = { answer: ResponseTicketBoardDTO; change: string | null };
 
-type WriteContext = { tx: Tx; ticket: TicketFacts; personId: string };
+type WriteContext = { ticket: TicketFacts; personId: string };
 
 /** The default columns of a new board (BR2). Selesai is the done column. */
 const DEFAULT_COLUMNS = [
@@ -147,37 +147,30 @@ const DEFAULT_COLUMNS = [
 const ORDER = [{ position: "asc" as const }, { created_at: "asc" as const }, { id: "asc" as const }];
 
 /**
- * One board write in one transaction, in the lock order of flow.md: the ticket row `FOR SHARE`, the helper ids in a query of their own,
- * then the board row `FOR UPDATE` (ADR 0025, D14, L061). The checks run in the order of api.md → Error codes: the `board` family (404), the
- * `boardEdit` family (403), the window (409), the board row (404 or, on create, 409). `run` does the entity checks and the write, and
- * returns the change text. The answer is read inside the transaction, after the write (flow.md step 10). The write never touches the
- * ticket row, so no `version`, no `updated_at`, and no history row change (BR20).
+ * Steps 3 to 7 of the write sequence, inside the transaction of the caller, in the lock order of flow.md: the ticket row `FOR SHARE`, the
+ * helper ids in a query of their own, then the board row `FOR UPDATE` (ADR 0025, D14, L061). The checks run in the order of
+ * api.md → Error codes: the `board` family (404), the `boardEdit` family (403), the window (409), the board row (404 or, on create, 409).
+ * The write never touches the ticket row, so no `version`, no `updated_at`, and no history row change (BR20).
  */
-async function writeBoard(
-    sub: string,
-    number: number,
-    session: SessionActor,
-    mode: "existing" | "create",
-    run: (context: WriteContext) => Promise<string | null>,
-): Promise<BoardWriteResult> {
-    const person = await requirePerson(sub);
-    assertTicketNumber(number);
-    return prisma.$transaction(async (tx) => {
-        const [locked] = await tx.$queryRaw<Array<Omit<TicketFacts, "helper_ids">>>`
-            SELECT number, status, assignee_id, requester_id FROM tickets WHERE number = ${number} FOR SHARE`;
-        if (!locked) throw ticketNotFound();
-        const ticket: TicketFacts = { ...locked, helper_ids: await readHelperIds(tx, number) };
-        const scope = ticketScope(session.keys);
-        if (!scopeCovers(scope.board, person.id, ticket)) throw ticketNotFound();
-        if (!scopeCovers(scope.boardEdit, person.id, ticket)) throw editForbidden();
-        if (!windowOpen(ticket)) throw readOnly();
-        const [board] = await tx.$queryRaw<Array<{ ticket_number: number }>>`
-            SELECT ticket_number FROM ticket_boards WHERE ticket_number = ${number} FOR UPDATE`;
-        if (mode === "create" && board) throw boardExists();
-        if (mode === "existing" && !board) throw boardNotFound();
-        const change = await run({ tx, ticket, personId: person.id });
-        return { answer: await readBoardAnswer(tx, ticket, person.id, session, businessNow()), change };
-    }, TX_OPTIONS);
+async function lockBoard(tx: Tx, number: number, personId: string, session: SessionActor, mode: "existing" | "create"): Promise<WriteContext> {
+    const [locked] = await tx.$queryRaw<Array<Omit<TicketFacts, "helper_ids">>>`
+        SELECT number, status, assignee_id, requester_id FROM tickets WHERE number = ${number} FOR SHARE`;
+    if (!locked) throw ticketNotFound();
+    const ticket: TicketFacts = { ...locked, helper_ids: await readHelperIds(tx, number) };
+    const scope = ticketScope(session.keys);
+    if (!scopeCovers(scope.board, personId, ticket)) throw ticketNotFound();
+    if (!scopeCovers(scope.boardEdit, personId, ticket)) throw editForbidden();
+    if (!windowOpen(ticket)) throw readOnly();
+    const [board] = await tx.$queryRaw<Array<{ ticket_number: number }>>`
+        SELECT ticket_number FROM ticket_boards WHERE ticket_number = ${number} FOR UPDATE`;
+    if (mode === "create" && board) throw boardExists();
+    if (mode === "existing" && !board) throw boardNotFound();
+    return { ticket, personId };
+}
+
+/** Step 10: read the answer inside the transaction, after the write (flow.md). `change` goes to the controller for the activity log. */
+async function finishWrite(tx: Tx, context: WriteContext, session: SessionActor, change: string | null): Promise<BoardWriteResult> {
+    return { answer: await readBoardAnswer(tx, context.ticket, context.personId, session, businessNow()), change };
 }
 
 /** A copy of `list` with `item` inserted at `position`, clamped to the list (flow.md → Order: past the end means last). */
@@ -265,10 +258,13 @@ const cardsOf = (tx: Tx, number: number, columnIds: string[]) =>
 // ---- Board and columns ----
 
 /** Create the board with the three default columns (BR2). A parallel second create hits the primary key: 409 `BOARD_EXISTS` (AC3). */
-export const createBoard = (sub: string, number: number, session: SessionActor): Promise<BoardWriteResult> =>
-    writeBoard(sub, number, session, "create", async ({ tx, personId }) => {
+export async function createBoard(sub: string, number: number, session: SessionActor): Promise<BoardWriteResult> {
+    const person = await requirePerson(sub);
+    assertTicketNumber(number);
+    return prisma.$transaction(async (tx) => {
+        const context = await lockBoard(tx, number, person.id, session, "create");
         try {
-            await tx.ticketBoard.create({ data: { ticket_number: number, created_by_id: personId } });
+            await tx.ticketBoard.create({ data: { ticket_number: number, created_by_id: person.id } });
         } catch (error) {
             if (isPrismaUniqueError(error)) throw boardExists();
             throw error;
@@ -276,12 +272,16 @@ export const createBoard = (sub: string, number: number, session: SessionActor):
         await tx.ticketBoardColumn.createMany({
             data: DEFAULT_COLUMNS.map((column, position) => ({ ticket_number: number, name: column.name, position, is_done: column.is_done })),
         });
-        return "buat papan";
-    });
+        return finishWrite(tx, context, session, "buat papan");
+    }, TX_OPTIONS);
+}
 
 /** Add a column at the end (BR7, BR8). The limit answers before the name (api.md → Error codes). */
-export const addColumn = (sub: string, number: number, body: RequestTicketBoardColumnCreateDTO, session: SessionActor): Promise<BoardWriteResult> =>
-    writeBoard(sub, number, session, "existing", async ({ tx }) => {
+export async function addColumn(sub: string, number: number, body: RequestTicketBoardColumnCreateDTO, session: SessionActor): Promise<BoardWriteResult> {
+    const person = await requirePerson(sub);
+    assertTicketNumber(number);
+    return prisma.$transaction(async (tx) => {
+        const context = await lockBoard(tx, number, person.id, session, "existing");
         const columns = await tx.ticketBoardColumn.findMany({ where: { ticket_number: number }, select: { name: true } });
         if (columns.length >= BOARD_MAX_COLUMNS) throw columnLimit();
         if (columns.some((column) => sameName(column.name, body.name))) throw columnNameTaken();
@@ -292,18 +292,22 @@ export const addColumn = (sub: string, number: number, body: RequestTicketBoardC
             if (isPrismaUniqueError(error)) throw columnNameTaken();
             throw error;
         }
-        return "tambah kolom";
-    });
+        return finishWrite(tx, context, session, "tambah kolom");
+    }, TX_OPTIONS);
+}
 
 /** Rename a column (BR7). The column may change only the case of its own name. */
-export const renameColumn = (
+export async function renameColumn(
     sub: string,
     number: number,
     columnId: string,
     body: RequestTicketBoardColumnRenameDTO,
     session: SessionActor,
-): Promise<BoardWriteResult> =>
-    writeBoard(sub, number, session, "existing", async ({ tx }) => {
+): Promise<BoardWriteResult> {
+    const person = await requirePerson(sub);
+    assertTicketNumber(number);
+    return prisma.$transaction(async (tx) => {
+        const context = await lockBoard(tx, number, person.id, session, "existing");
         await findColumn(tx, number, columnId);
         const others = await tx.ticketBoardColumn.findMany({ where: { ticket_number: number, id: { not: columnId } }, select: { name: true } });
         if (others.some((column) => sameName(column.name, body.name))) throw columnNameTaken();
@@ -313,66 +317,83 @@ export const renameColumn = (
             if (isPrismaUniqueError(error)) throw columnNameTaken();
             throw error;
         }
-        return "ubah nama kolom";
-    });
+        return finishWrite(tx, context, session, "ubah nama kolom");
+    }, TX_OPTIONS);
+}
 
 /** Put a column at `position` (BR11). A position past the end puts it last (flow.md → Order). */
-export const moveColumn = (
+export async function moveColumn(
     sub: string,
     number: number,
     columnId: string,
     body: RequestTicketBoardColumnMoveDTO,
     session: SessionActor,
-): Promise<BoardWriteResult> =>
-    writeBoard(sub, number, session, "existing", async ({ tx }) => {
+): Promise<BoardWriteResult> {
+    const person = await requirePerson(sub);
+    assertTicketNumber(number);
+    return prisma.$transaction(async (tx) => {
+        const context = await lockBoard(tx, number, person.id, session, "existing");
         await findColumn(tx, number, columnId);
         const columns = await tx.ticketBoardColumn.findMany({ where: { ticket_number: number }, select: { id: true, position: true }, orderBy: ORDER });
         const rest = columns.filter((column) => column.id !== columnId).map((column) => column.id);
         await writeColumnOrder(tx, number, columns, placeAt(rest, columnId, body.position), columnId);
-        return "geser kolom";
-    });
+        return finishWrite(tx, context, session, "geser kolom");
+    }, TX_OPTIONS);
+}
 
 /**
  * Move the done mark to this column (BR9). When the column is already done, nothing changes: the answer is the board and `change` is null,
  * so the controller writes no log row. Else clear the mark, then set it, in one transaction. The partial unique index refuses a second one.
  */
-export const markColumnDone = (sub: string, number: number, columnId: string, session: SessionActor): Promise<BoardWriteResult> =>
-    writeBoard(sub, number, session, "existing", async ({ tx }) => {
+export async function markColumnDone(sub: string, number: number, columnId: string, session: SessionActor): Promise<BoardWriteResult> {
+    const person = await requirePerson(sub);
+    assertTicketNumber(number);
+    return prisma.$transaction(async (tx) => {
+        const context = await lockBoard(tx, number, person.id, session, "existing");
         const column = await findColumn(tx, number, columnId);
-        if (column.is_done) return null;
+        if (column.is_done) return finishWrite(tx, context, session, null);
         await tx.ticketBoardColumn.updateMany({ where: { ticket_number: number, is_done: true }, data: { is_done: false } });
         await tx.ticketBoardColumn.update({ where: { id: columnId }, data: { is_done: true } });
-        return "pindahkan tanda kolom selesai";
-    });
+        return finishWrite(tx, context, session, "pindahkan tanda kolom selesai");
+    }, TX_OPTIONS);
+}
 
 /** Delete an empty column that is not the done column (BR9, BR10). The done check answers before the empty check (api.md → Error codes). */
-export const deleteColumn = (sub: string, number: number, columnId: string, session: SessionActor): Promise<BoardWriteResult> =>
-    writeBoard(sub, number, session, "existing", async ({ tx }) => {
+export async function deleteColumn(sub: string, number: number, columnId: string, session: SessionActor): Promise<BoardWriteResult> {
+    const person = await requirePerson(sub);
+    assertTicketNumber(number);
+    return prisma.$transaction(async (tx) => {
+        const context = await lockBoard(tx, number, person.id, session, "existing");
         const column = await findColumn(tx, number, columnId);
         if (column.is_done) throw doneColumn();
         if ((await tx.ticketBoardCard.count({ where: { column_id: columnId } })) > 0) throw columnNotEmpty();
         await tx.ticketBoardColumn.delete({ where: { id: columnId } });
         const columns = await tx.ticketBoardColumn.findMany({ where: { ticket_number: number }, select: { id: true, position: true }, orderBy: ORDER });
         await writeColumnOrder(tx, number, columns, columns.map((item) => item.id), null);
-        return "hapus kolom";
-    });
+        return finishWrite(tx, context, session, "hapus kolom");
+    }, TX_OPTIONS);
+}
 
 // ---- Cards ----
 
 /** Add a card at the bottom of the column (BR12, BR13, BR14). The column check answers before the card limit. */
-export const addCard = (sub: string, number: number, body: RequestTicketBoardCardCreateDTO, session: SessionActor): Promise<BoardWriteResult> =>
-    writeBoard(sub, number, session, "existing", async ({ tx, personId }) => {
+export async function addCard(sub: string, number: number, body: RequestTicketBoardCardCreateDTO, session: SessionActor): Promise<BoardWriteResult> {
+    const person = await requirePerson(sub);
+    assertTicketNumber(number);
+    return prisma.$transaction(async (tx) => {
+        const context = await lockBoard(tx, number, person.id, session, "existing");
         const column = await findColumn(tx, number, body.column_id);
         const cards = await tx.ticketBoardCard.findMany({ where: { ticket_number: number }, select: { column_id: true } });
         if (cards.length >= BOARD_MAX_CARDS) throw cardLimit();
         await tx.ticketBoardCard.create({
             data: {
                 ticket_number: number, column_id: column.id, title: body.title, position: cards.filter((card) => card.column_id === column.id).length,
-                created_by_id: personId, updated_by_id: personId,
+                created_by_id: person.id, updated_by_id: person.id,
             },
         });
-        return "tambah kartu";
-    });
+        return finishWrite(tx, context, session, "tambah kartu");
+    }, TX_OPTIONS);
+}
 
 /** The `YYYY-MM-DD` of the request as the `@db.Date` value, with no time zone step (api.md). */
 const dateColumn = (value: string): Date => new Date(`${value}T00:00:00.000Z`);
@@ -381,17 +402,21 @@ const dateColumn = (value: string): Date => new Date(`${value}T00:00:00.000Z`);
  * Change the fields that the request names (BR12, BR15). A card assignee that differs from the stored one must be the PIC or a helper
  * read after the lock (AB4). The stored value passes even when that person left the ticket (BR16). The last write wins (BR22).
  */
-export const updateCard = (
+export async function updateCard(
     sub: string,
     number: number,
     cardId: string,
     body: RequestTicketBoardCardUpdateDTO,
     session: SessionActor,
-): Promise<BoardWriteResult> =>
-    writeBoard(sub, number, session, "existing", async ({ tx, ticket, personId }) => {
+): Promise<BoardWriteResult> {
+    const person = await requirePerson(sub);
+    assertTicketNumber(number);
+    return prisma.$transaction(async (tx) => {
+        const context = await lockBoard(tx, number, person.id, session, "existing");
         const card = await findCard(tx, number, cardId);
         const assigneeId = body.assignee_id === undefined || body.assignee_id === null ? body.assignee_id : body.assignee_id.toLowerCase();
         if (assigneeId !== undefined && assigneeId !== null && assigneeId !== card.assignee_id) {
+            const { ticket } = context;
             const members = new Set([...(ticket.assignee_id !== null ? [ticket.assignee_id] : []), ...ticket.helper_ids]);
             if (!members.has(assigneeId)) throw assigneeInvalid();
         }
@@ -402,44 +427,52 @@ export const updateCard = (
                 ...(body.notes !== undefined ? { notes: body.notes } : {}),
                 ...(body.target_date !== undefined ? { target_date: body.target_date === null ? null : dateColumn(body.target_date) } : {}),
                 ...(assigneeId !== undefined ? { assignee_id: assigneeId } : {}),
-                updated_by_id: personId,
+                updated_by_id: person.id,
             },
         });
-        return "ubah kartu";
-    });
+        return finishWrite(tx, context, session, "ubah kartu");
+    }, TX_OPTIONS);
+}
 
 /**
  * Put a card in `column_id` at `position` (BR14). Same column: one final list. Another column: the source list without the card and the
  * target list with it, two statements. The moved card gets `updated_at` and `updated_by_id`; a neighbour keeps its metadata (BR21).
  * A column of another board is not found by `id` AND `ticket_number`: 404 (AB3, AC28).
  */
-export const moveCard = (
+export async function moveCard(
     sub: string,
     number: number,
     cardId: string,
     body: RequestTicketBoardCardMoveDTO,
     session: SessionActor,
-): Promise<BoardWriteResult> =>
-    writeBoard(sub, number, session, "existing", async ({ tx, personId }) => {
+): Promise<BoardWriteResult> {
+    const person = await requirePerson(sub);
+    assertTicketNumber(number);
+    return prisma.$transaction(async (tx) => {
+        const context = await lockBoard(tx, number, person.id, session, "existing");
         const card = await findCard(tx, number, cardId);
         const target = await findColumn(tx, number, body.column_id);
         const cards = await cardsOf(tx, number, [...new Set([card.column_id, target.id])]);
-        const moved = { id: card.id, actorId: personId };
         const inTarget = cards.filter((item) => item.column_id === target.id && item.id !== card.id).map((item) => item.id);
         if (card.column_id !== target.id) {
             const inSource = cards.filter((item) => item.column_id === card.column_id && item.id !== card.id).map((item) => item.id);
             await writeCardOrder(tx, number, card.column_id, cards, inSource, null);
         }
-        await writeCardOrder(tx, number, target.id, cards, placeAt(inTarget, card.id, body.position), moved);
-        return "pindahkan kartu";
-    });
+        await writeCardOrder(tx, number, target.id, cards, placeAt(inTarget, card.id, body.position), { id: card.id, actorId: person.id });
+        return finishWrite(tx, context, session, "pindahkan kartu");
+    }, TX_OPTIONS);
+}
 
 /** Delete a card for good (BR23). The change text holds the card title: the activity log is the only audit of it (Q17, BR21). */
-export const deleteCard = (sub: string, number: number, cardId: string, session: SessionActor): Promise<BoardWriteResult> =>
-    writeBoard(sub, number, session, "existing", async ({ tx }) => {
+export async function deleteCard(sub: string, number: number, cardId: string, session: SessionActor): Promise<BoardWriteResult> {
+    const person = await requirePerson(sub);
+    assertTicketNumber(number);
+    return prisma.$transaction(async (tx) => {
+        const context = await lockBoard(tx, number, person.id, session, "existing");
         const card = await findCard(tx, number, cardId);
         await tx.ticketBoardCard.delete({ where: { id: cardId } });
         const rest = await cardsOf(tx, number, [card.column_id]);
         await writeCardOrder(tx, number, card.column_id, rest, rest.map((item) => item.id), null);
-        return `hapus kartu "${card.title}"`;
-    });
+        return finishWrite(tx, context, session, `hapus kartu "${card.title}"`);
+    }, TX_OPTIONS);
+}
