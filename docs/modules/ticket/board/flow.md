@@ -45,8 +45,8 @@ sequenceDiagram
     A-->>C: 200 { can_edit, board | null }
 ```
 
-The read runs in one read-only transaction with `isolation: RepeatableRead` (Prisma
-`$transaction` option). Every query of the read (ticket, helpers, board, columns, cards) sees one
+The read runs in one read-only transaction with
+`isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead` (Prisma `$transaction` option). Every query of the read (ticket, helpers, board, columns, cards) sees one
 snapshot, taken at the first query. So the scope, the window, the membership marks, the columns, and
 the cards always come from one state, and `progress` never mixes two states (DESIGN review r1 F3).
 A helper removed after the snapshot still gets this one answer; the next request gives 404. The read

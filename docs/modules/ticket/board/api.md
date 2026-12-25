@@ -96,8 +96,10 @@ empty.
 When two codes apply, the first in this order wins (flow.md → Write sequence): 403 guard → 404
 `TICKET_NOT_FOUND` → 403 `BOARD_EDIT_FORBIDDEN` → 409 `BOARD_READ_ONLY` → 404 `BOARD_NOT_FOUND` or
 409 `BOARD_EXISTS` → 404 column or card → 409 `BOARD_DONE_COLUMN` → 409 `BOARD_COLUMN_NOT_EMPTY` →
-the other 409 and 422 codes. Examples: a create on a `resolved` ticket with a board gives
-`BOARD_READ_ONLY`; a delete of the done column that holds cards gives `BOARD_DONE_COLUMN`. The
+409 `BOARD_COLUMN_LIMIT` or `BOARD_CARD_LIMIT` → 409 `BOARD_COLUMN_NAME_TAKEN` → 422
+`BOARD_CARD_ASSIGNEE_INVALID`. Examples: a create on a `resolved` ticket with a board gives
+`BOARD_READ_ONLY`; a delete of the done column that holds cards gives `BOARD_DONE_COLUMN`; an eleventh column with a
+name already in use gives `BOARD_COLUMN_LIMIT`. The
 schema 422 comes from `validate` before the service. The plan holds the per-endpoint
 error table and the test list (L062).
 

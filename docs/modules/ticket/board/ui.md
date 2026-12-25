@@ -45,10 +45,12 @@ flowchart LR
 Floorplan: object page (DS-F03). The board is a section (tab) of the ticket object; the header of
 the ticket (title, status, PIC actions) stays as it is. The tab trigger shows only when the viewer
 meets BR3. The web app has no person id of the viewer (`/me` holds `sub`, not the person id,
-`packages/shared/src/me/me.schema.ts:4-15`), so the board answer decides: the board query runs when
-the viewer holds `ticket:read-all` or `ticket:read-assigned`; the tab shows when that query does not
-answer 403 or 404. A 403 or 404 hides the tab, and a direct `?tab=papan` then falls back to
-`deskripsi`. While the query loads, the tab is not shown. This is UX only; the API is the authority. The tab id
+`packages/shared/src/me/me.schema.ts:4-15`), so the board answer decides. When the ticket detail
+opens and the viewer holds `ticket:read-all` or `ticket:read-assigned`, the board query runs at once.
+The tab shows only after that query answers 200 (also with `board: null`). Any other answer (403,
+404, 5xx, network) keeps the tab hidden; the query retries on window focus and on reload. A direct
+`?tab=papan` shows the description tab until the 200 arrives, and stays there without it. This is UX
+only; the API is the authority. The tab id
 `papan` joins the existing URL param `tab` (`deskripsi`, `balasan`, `riwayat`).
 
 ```wireframe
@@ -62,7 +64,7 @@ Progres: 2 dari 5 kartu selesai ▮▮▯▯▯ | + Kolom
 
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| Tab trigger "Papan" | – | open tab → `GET /api/app/tickets/:number/board` | read-all, or read-assigned as PIC/helper | AC4, AC6 |
+| Tab trigger "Papan" | – | detail open → `GET /api/app/tickets/:number/board`; the tab shows after a 200 | read-all, or read-assigned as PIC/helper | AC4, AC6 |
 | Empty state, editor | text "Belum ada papan untuk tiket ini." | "Buat papan" (outline) → `POST /api/app/tickets/:number/board` | `can_edit` | AC1, AC2 |
 | Empty state, reader | text "Belum ada papan untuk tiket ini." | – | read | AC1 |
 | Read-only `Alert` (info) | ticket `status`; text "Papan hanya bisa dibaca karena tiket tidak aktif." | – | read, `can_edit` false because of the window | AC12, AC42 |
@@ -90,8 +92,10 @@ Layout:
   cache. A failed write restores the board from the server and shows the error toast.
 - Board mutations of one ticket run one at a time: every board `useMutation` shares the TanStack
   Query mutation `scope` `board-<number>`, so the answers arrive in the order of the writes. Each
-  mutation cancels a running board `GET` in `onMutate` (`cancelQueries`), so an old `GET` answer never
-  replaces a newer write answer (DESIGN review r1 F14). The API keeps last write wins (no version).
+  mutation cancels a running board `GET` in `onMutate` and again in `onSuccess` before it writes the
+  answer with `setQueryData` (`cancelQueries`). When the last board mutation of the scope settles
+  (`useIsMutating` for the board mutation key is 0), the board query is invalidated once, so a `GET`
+  that started between two writes never stays as the final state (DESIGN review r1 F14, r2 F14). The API keeps last write wins (no version).
 - Title, notes, and column names render as text, never as HTML (BR7, BR12; AC25).
 
 ### Dialog kolom (add or rename)
