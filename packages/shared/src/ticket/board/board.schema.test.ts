@@ -161,6 +161,31 @@ describe("control characters (S26, L139, L201)", () => {
   });
 });
 
+describe("length counts code points, like varchar(n)", () => {
+  const emoji = (count: number) => "😀".repeat(count);
+
+  test("a column name of 40 non-BMP characters passes and 41 fails", () => {
+    expect(RequestTicketBoardColumnCreateSchema.safeParse({ name: emoji(40) }).success).toBe(true);
+    expect(RequestTicketBoardColumnCreateSchema.safeParse({ name: emoji(41) }).success).toBe(false);
+  });
+
+  test("a card title of 120 non-BMP characters passes and 121 fails", () => {
+    expect(RequestTicketBoardCardCreateSchema.safeParse({ column_id: ID, title: emoji(120) }).success).toBe(true);
+    expect(RequestTicketBoardCardCreateSchema.safeParse({ column_id: ID, title: emoji(121) }).success).toBe(false);
+  });
+
+  test("notes of 2000 non-BMP characters pass and 2001 fail", () => {
+    expect(RequestTicketBoardCardUpdateSchema.safeParse({ notes: emoji(2000) }).success).toBe(true);
+    expect(RequestTicketBoardCardUpdateSchema.safeParse({ notes: emoji(2001) }).success).toBe(false);
+  });
+
+  test("the messages stay the Indonesian ones", () => {
+    expect(messages(RequestTicketBoardColumnCreateSchema.safeParse({ name: emoji(41) }))).toContain("Nama kolom maksimal 40 karakter");
+    expect(messages(RequestTicketBoardCardUpdateSchema.safeParse({ title: emoji(121) }))).toContain("Judul kartu maksimal 120 karakter");
+    expect(messages(RequestTicketBoardCardUpdateSchema.safeParse({ notes: emoji(2001) }))).toContain("Catatan maksimal 2000 karakter");
+  });
+});
+
 describe("card move", () => {
   test("position is an integer from 0 to 199", () => {
     expect(RequestTicketBoardCardMoveSchema.safeParse({ column_id: ID, position: 0 }).success).toBe(true);
@@ -189,7 +214,7 @@ describe("ResponseTicketBoardSchema", () => {
   };
   const board = {
     created_at: at,
-    progress: { done: 0, total: 1 },
+    progress: { done: 1, total: 1 },
     columns: [{ id: ID, name: "Siap", position: 0, is_done: true, cards: [card] }],
   };
 
