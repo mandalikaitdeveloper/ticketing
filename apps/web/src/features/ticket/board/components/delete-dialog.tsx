@@ -9,7 +9,7 @@ export function DeleteDialog({ title, description, onDelete, onClose, onCloseAut
     onClose: () => void;
     onCloseAutoFocus: (event: Event) => void;
 }) {
-    async function confirm() {
+    async function remove() {
         try {
             await onDelete();
         } catch (error) {
@@ -19,6 +19,6 @@ export function DeleteDialog({ title, description, onDelete, onClose, onCloseAut
 
     return (
         <ConfirmDialog open onOpenChange={(open) => { if (!open) onClose(); }} onCloseAutoFocus={onCloseAutoFocus}
-            title={title} description={description} confirmLabel="Hapus" variant="destructive" onConfirm={confirm} />
+            title={title} description={description} confirmLabel="Hapus" variant="destructive" onConfirm={remove} />
     );
 }
