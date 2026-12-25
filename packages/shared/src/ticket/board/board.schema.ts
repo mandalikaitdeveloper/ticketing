@@ -29,29 +29,27 @@ const BOARD_COLUMN_NAME_MAX = 40;
 const BOARD_CARD_TITLE_MAX = 120;
 const BOARD_CARD_NOTES_MAX = 2000;
 
-// Postgres varchar(n) counts code points, not UTF-16 units. The check counts them explicitly, so the limit never depends on the zod version.
-const maxCodePoints = (max: number, message: string) => z.refine<string>((value) => [...value].length <= max, { message });
-
+// zod 4 `.max(n)` counts code points, like Postgres varchar(n); tests cover non-BMP text.
 const IdSchema =(label: string) => z.guid({ message: `${label} tidak valid` });
 
 const ColumnNameSchema = z
   .string({ message: "Nama kolom wajib diisi" })
   .trim()
   .min(1, "Nama kolom wajib diisi")
-  .check(maxCodePoints(BOARD_COLUMN_NAME_MAX, `Nama kolom maksimal ${BOARD_COLUMN_NAME_MAX} karakter`))
+  .max(BOARD_COLUMN_NAME_MAX, `Nama kolom maksimal ${BOARD_COLUMN_NAME_MAX} karakter`)
   .check(noControlCharacters("Nama kolom"));
 
 const CardTitleSchema = z
   .string({ message: "Judul kartu wajib diisi" })
   .trim()
   .min(1, "Judul kartu wajib diisi")
-  .check(maxCodePoints(BOARD_CARD_TITLE_MAX, `Judul kartu maksimal ${BOARD_CARD_TITLE_MAX} karakter`))
+  .max(BOARD_CARD_TITLE_MAX, `Judul kartu maksimal ${BOARD_CARD_TITLE_MAX} karakter`)
   .check(noControlCharacters("Judul kartu"));
 
 const CardNotesSchema = z
   .string({ message: "Catatan tidak valid" })
   .trim()
-  .check(maxCodePoints(BOARD_CARD_NOTES_MAX, `Catatan maksimal ${BOARD_CARD_NOTES_MAX} karakter`))
+  .max(BOARD_CARD_NOTES_MAX, `Catatan maksimal ${BOARD_CARD_NOTES_MAX} karakter`)
   .check(noControlCharactersMultiline("Catatan"));
 
 const positionSchema = (max: number) =>
@@ -75,15 +73,9 @@ export type ParamTicketBoardCardDTO = z.infer<typeof ParamTicketBoardCardSchema>
 export const RequestTicketBoardCreateSchema = z.strictObject({}, { error: rejectUnknownField });
 export type RequestTicketBoardCreateDTO = z.input<typeof RequestTicketBoardCreateSchema>;
 
-// Create and rename take the same body. The Create and Rename names stay as aliases for the importers.
+// Column create and rename take the same body.
 export const RequestTicketBoardColumnNameSchema = z.strictObject({ name: ColumnNameSchema }, { error: rejectUnknownField });
 export type RequestTicketBoardColumnNameDTO = z.input<typeof RequestTicketBoardColumnNameSchema>;
-
-export const RequestTicketBoardColumnCreateSchema = RequestTicketBoardColumnNameSchema;
-export type RequestTicketBoardColumnCreateDTO = RequestTicketBoardColumnNameDTO;
-
-export const RequestTicketBoardColumnRenameSchema = RequestTicketBoardColumnNameSchema;
-export type RequestTicketBoardColumnRenameDTO = RequestTicketBoardColumnNameDTO;
 
 export const RequestTicketBoardColumnMoveSchema = z.strictObject(
   { position: positionSchema(BOARD_MAX_COLUMNS - 1) },
