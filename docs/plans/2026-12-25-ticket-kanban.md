@@ -158,8 +158,8 @@ Notes (only decisions a skill template cannot show):
 - Team mode: team (`bun run team:whoami`, 2026-12-25)
 - Positions: `SA=Mikael; ARC=Mikael; BE=Mikael; FE=Kujangga; QA=Mikael` (this run: SA, ARC, BE; FE and QA later)
 - QA report: `docs/qa/2026-12-25-ticket-kanban.md` (black box AC1–AC44, white box BR1–BR26)
-- Contract SHA: `PENDING`
-- Fork SHA (track worktrees start here): `PENDING`
+- Contract SHA: `a5476436` (T4 `41bc2126` + fix `a5476436`)
+- Fork SHA (track worktrees start here): `a5476436` plus the docs-only records commit of T6 (the `be` worktree branches from the T6 commit)
 - Base commit: `882d610f` (`origin/dev`)
 - Environment per track (O3, 2026-12-25): one slot, used by the contract track in this worktree, then by the `be` worktree after the contract settles (never at the same time). Dev database `ticketing_ticket_kanban`, test database `ticketing_ticket_kanban_test` (createdb approved by the user). Redis: a second instance `redis-server --port 6380 --save '' --appendonly no` (user choice; the host Redis on 6379 and 6390 have no free index, L105); `.env` `REDIS_DB=0`, `.env.test` `REDIS_DB=1`, both `REDIS_PORT=6380`. API port 4010 (`.env`). Baseline 2026-12-25 on `089d8259`: `test:migration` 207 pass; `route-keys.route.test.ts` 4 pass
 
@@ -189,3 +189,6 @@ Filled by `github-tracking` after the approval.
 | start-bundle | – | user | `db615260` | AskUserQuestion | approved | Docs + plan approved with BR4, BR5, BR19, BR21, AC44 changes; mode 1; executors contract, be, fe = `claude:sonnet`; createdb yes; Redis = second instance on port 6380 |
 | readiness | – | claude:sonnet (Agent tool) | `089d8259` | smoke probe: read, write `/tmp/ticket-kanban/sonnet-probe.txt`, `bun --version`, `git status` | pass | Sonnet 5.5 subagent; Codex `gpt-6.2-sol` reviewer probe passed earlier (read ran, write refused) |
 | baseline | – | claude:claude-opus-5-5 | `089d8259` | `bun run --cwd apps/api test:migration`; `bun run --cwd apps/api test src/test/ticket/route-keys.route.test.ts` | 0, 0 | 207 pass; 4 pass (worktree env: databases `ticketing_ticket_kanban*`, Redis 6380) |
+| contract | T4 | claude:sonnet (subagent) | `c5e35a0d` → `41bc2126` | migrate deploy dev/test, status, generate, `test:migration`, shared tests and gate, api/web typecheck, `check:parity` | 0 | RED→GREEN scope (8 fail → 26 pass), board schema (no module → 19 pass); shared gate 786 pass; migration suite 207 pass; `ticket_board_columns_one_done` once. Orchestrator check: migration checksum `398123e4…` equals `shasum -a 256` on dev and test DB; shared tests rerun 79 pass |
+| contract-fix | T4 | claude:sonnet (subagent) | `41bc2126` → `a5476436` | `bun test src/ticket/board`; `bun run --cwd packages/shared gate` | 0, 0 | Orchestrator finding: assignee message used "Penanggung jawab"; now "Pelaksana kartu" |
+| hand-off | T6 | claude:claude-opus-5-5 (ARC Mikael) | `a5476436` → this commit | – | – | Contract SHA `a5476436`; PRD `contract-locked`, `Next: BE, FE`; next BE (Mikael) now, FE (Kujangga) later from issue #225 |
