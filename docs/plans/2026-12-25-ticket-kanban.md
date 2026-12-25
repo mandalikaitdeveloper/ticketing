@@ -167,9 +167,9 @@ Notes (only decisions a skill template cannot show):
 
 Filled by `github-tracking` after the approval.
 
-- Milestone: `PENDING`
-- Issues: `PENDING`
-- Branch cleanup: `PENDING`
+- Milestone: #13 (`ticket-kanban`, https://github.com/mandalikaitdeveloper/ticketing/milestone/13)
+- Issues: contract #223, be #224, fe #225, qa #226 (qa also holds the ARC records tasks T19–T20; T26 is in be #224, T18 in fe #225). No assignee and no @-mention (ask the user first)
+- Branch cleanup: ask after merge (repo setting `delete_branch_on_merge` off, `POLICY.md`)
 
 ## Ledger
 
