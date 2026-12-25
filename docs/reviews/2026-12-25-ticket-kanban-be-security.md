@@ -4,16 +4,16 @@ Skill: backend-security-review
 Scope: apps/api (`git diff 1abcf863..HEAD`: `modules/application/ticket/board/` schema re-export, service, controller, route; the mount in `ticket.route.ts`; 14 files, tests and `apps/api/docs/DATABASE.md` included), with the contract it imports (`packages/shared/src/ticket/board/board.schema.ts`, `packages/shared/src/rbac/scope.ts`).
 Reviewer: claude:sonnet (BE self-review, `backend-security-review`, T11). Launch ends at `Outcome: checkpoint`. No finding is fixed in this launch.
 
-Findings: 1 high (F1), 1 low (F2). Details below.
-Remediation: proposed for each finding below. Nothing is applied yet. F1 needs the contract owner (ARC), then a BE test commit.
-Re-review: not run yet. After the fixes, rerun `bun run --cwd apps/api test src/test/ticket/board/`, `bun run --cwd packages/shared gate`, and `bun run check:security -- --base "$(bun scripts/branch-base.ts --merge-base)" --head HEAD`.
-Status: OPEN (F1 is not fixed; the status becomes PASS after the fix and the re-review)
+Findings: 1 high (F1), 1 low (F2). Both fixed. Details below.
+Remediation: F1 fixed in the contract by ARC (`90533b73`) and tested by BE (`d56ec536`). F2 fixed by BE (`031f3eb4`).
+Re-review: 2026-12-25, commits `90533b73`, `d56ec536`, `031f3eb4`. NUL, LF, and U+202E in a column name (create, rename) and a card title (create, PATCH) give 422 and change nothing; NUL and U+202E in notes give 422; LF and tab in notes are accepted. Mutation run: without the title check the three card-title tests fail. `grep Unsafe` in `src/test/ticket/board/` finds nothing. Board tests, route-key test, migration tests, gate, shared tests, web typecheck, and parity pass (see the ledger of the launch).
+Status: PASS
 
 Routes reviewed: 11 (`GET /:number/board`; `POST /:number/board`; `POST /:number/board/columns`; `PATCH`, `DELETE`, `POST …/move`, `POST …/done` on `/:number/board/columns/:column_id`; `POST /:number/board/cards`; `PATCH`, `DELETE`, `POST …/move` on `/:number/board/cards/:card_id`). Sibling routes of the ticket module: no change.
 
 ## Findings
 
-### 🔴 F1 — Control characters and NUL pass the board text schemas (S26, E04, H02, A10, API3; L201, L202, L139)
+### F1 (high, fixed) — Control characters and NUL pass the board text schemas (S26, E04, H02, A10, API3; L201, L202, L139)
 
 Where: `packages/shared/src/ticket/board/board.schema.ts` — `ColumnNameSchema`, `CardTitleSchema`, `CardNotesSchema`. None has the check of `packages/shared/src/lib/text.ts` (`noControlCharacters`, `noControlCharactersMultiline`). Every other free-text body of the ticket contract has it (for example `ticketTextRequest` in `reply.schema.ts:12-17`).
 
@@ -35,15 +35,15 @@ Proposed fix (owner: ARC for the contract, then BE for the tests):
 3. BE: add a route test per field in `apps/api/src/test/ticket/board/board.route.test.ts`: NUL gives 422 `VALIDATION_ERROR` with a `karakter kontrol` message on the field, and no row is written (as `ticket.text-nul.route.test.ts`).
 4. The S26 log test (`control characters in a card title never reach the log row`) keeps its fixture through Prisma, so it stays valid after the fix.
 
-Disposition: open. This is a contract defect (the contract is locked and belongs to ARC). The BE launch did not change `packages/`.
+Disposition: fixed. Contract: `90533b73` (ARC). BE route tests: `d56ec536`.
 
-### 🟡 F2 — A test helper uses `$executeRawUnsafe` (D04, BSEC003 scope note)
+### F2 (low, fixed) — A test helper uses `$executeRawUnsafe` (D04, BSEC003 scope note)
 
 Where: `apps/api/src/test/ticket/board/board.fixture.ts` → `withFailingLogInsert`. A DDL statement (`CREATE TRIGGER … WHEN (NEW.email LIKE '<prefix>%')`) cannot take a bound parameter, so the helper builds it from the test prefix after it removes every character outside `[a-z0-9-]`.
 
 Risk: low. The helper is test code on the `_test` database, the only caller passes the constant `tbo-`, and `check:security` scans production source only. A later caller could pass a value from outside.
 
-Proposed fix: replace the prefix parameter with the constant `tbo-` in a tagged `$executeRaw` template (`WHEN (NEW.email LIKE 'tbo-%')`), so the file has no Unsafe call. Disposition: proposed, not applied.
+Proposed fix: replace the prefix parameter with the constant `tbo-` in a tagged `$executeRaw` template (`WHEN (NEW.email LIKE 'tbo-%')`), so the file has no Unsafe call. Disposition: fixed in `031f3eb4`: the helper hard-codes `tbo-` and uses a tagged `$executeRaw`.
 
 ## Checked, no issue
 
