@@ -60,12 +60,19 @@ async function insertColumn(ticket: number, name: string, position: number, isDo
     return id;
 }
 
-async function insertCard(fixture: Fixture, ticket: number, column: string, title: string, position: number): Promise<string> {
+async function insertCard(
+    fixture: Fixture,
+    ticket: number,
+    column: string,
+    title: string,
+    position: number,
+    people: { creator?: string; updater?: string } = {},
+): Promise<string> {
     const id = crypto.randomUUID();
     await client.query(
         `INSERT INTO ticket_board_cards (id, ticket_number, column_id, title, position, created_by_id, updated_by_id, updated_at)
-         VALUES ($1, $2, $3, $4, $5, $6, $6, ${NOW})`,
-        [id, ticket, column, title, position, fixture.person],
+         VALUES ($1, $2, $3, $4, $5, $6, $7, ${NOW})`,
+        [id, ticket, column, title, position, people.creator ?? fixture.person, people.updater ?? people.creator ?? fixture.person],
     );
     return id;
 }
@@ -210,6 +217,15 @@ describe("ticket board migration (ticket_board)", () => {
             expect(failure).toEqual(check("ticket_board_cards_title_not_blank"));
         });
 
+        it("refuses a card position of -1 with SQLSTATE 23514 and the constraint name", async () => {
+            const failure = await inRollback(async (fixture) => {
+                await withBoard(fixture);
+                const column = await insertColumn(fixture.ticketA, "Belum mulai", 0);
+                await insertCard(fixture, fixture.ticketA, column, "Kartu", -1);
+            });
+            expect(failure).toEqual(check("ticket_board_cards_position_range"));
+        });
+
         it("refuses a card position outside 0..199 and accepts the bounds", async () => {
             const high = await inRollback(async (fixture) => {
                 await withBoard(fixture);
@@ -282,7 +298,26 @@ describe("ticket board migration (ticket_board)", () => {
             expectRestrict(failure, "ticket_boards_ticket_number_fkey");
         });
 
-        it("refuses the delete of the person who created a board or a card, or who is a card assignee", async () => {
+        it("refuses the delete of the person who created a card, and of the person who changed it last, each on its own foreign key", async () => {
+            const creator = await inRollback(async (fixture) => {
+                await withBoard(fixture);
+                const column = await insertColumn(fixture.ticketA, "Belum mulai", 0);
+                const maker = await insertPerson("Maker");
+                await insertCard(fixture, fixture.ticketA, column, "Kartu", 0, { creator: maker, updater: fixture.person });
+                await client.query("DELETE FROM persons WHERE id = $1", [maker]);
+            });
+            const updater = await inRollback(async (fixture) => {
+                await withBoard(fixture);
+                const column = await insertColumn(fixture.ticketA, "Belum mulai", 0);
+                const editor = await insertPerson("Editor");
+                await insertCard(fixture, fixture.ticketA, column, "Kartu", 0, { creator: fixture.person, updater: editor });
+                await client.query("DELETE FROM persons WHERE id = $1", [editor]);
+            });
+            expectRestrict(creator, "ticket_board_cards_created_by_id_fkey");
+            expectRestrict(updater, "ticket_board_cards_updated_by_id_fkey");
+        });
+
+        it("refuses the delete of the person who created a board, or who is a card assignee", async () => {
             // The creators below own no ticket, so no other key fires first.
             const boardOnly = await inRollback(async (fixture) => {
                 const other = await insertPerson("Sari");
