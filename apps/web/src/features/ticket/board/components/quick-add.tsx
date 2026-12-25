@@ -7,9 +7,9 @@ import { Form } from "@/components/ui/form/main";
 import { InputForm } from "@/components/ui/form/input";
 import { ApiClientError } from "@/lib/api";
 import { handleApiFormError } from "@/lib/utils/error";
-import { BOARD_SAVE_FAILED_TEXT } from "../board.errors";
-import { QuickAddFormSchema, toCardCreateRequest, type QuickAddFormValues } from "../board-form.schema";
-import { useBoardCardAdding, useFormBoardCard } from "../use.board";
+import { BOARD_SAVE_FAILED_TEXT } from "@/features/ticket/board/board.errors";
+import { QuickAddFormSchema, toCardCreateRequest, type QuickAddFormValues } from "@/features/ticket/board/board-form.schema";
+import { useBoardCardAdding, useFormBoardCard } from "@/features/ticket/board/use.board";
 
 interface QuickAddFormProps {
     number: number;

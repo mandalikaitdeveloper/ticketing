@@ -15,9 +15,9 @@ import { TextareaForm } from "@/components/ui/form/text.area";
 import { ApiClientError, apiErrorCode } from "@/lib/api";
 import { ParseDate } from "@/lib/utils";
 import { handleApiFormError } from "@/lib/utils/error";
-import { assigneeOptions, CardFormSchema, toCardFormValues, toCardUpdateRequest, type CardFormValues } from "../board-form.schema";
-import { BOARD_ASSIGNEE_INVALID_TEXT, BOARD_READ_ONLY_TEXT, BOARD_SAVE_FAILED_TEXT } from "../board.errors";
-import { useFormBoardCard } from "../use.board";
+import { assigneeOptions, CardFormSchema, toCardFormValues, toCardUpdateRequest, type CardFormValues } from "@/features/ticket/board/board-form.schema";
+import { BOARD_ASSIGNEE_INVALID_TEXT, BOARD_READ_ONLY_TEXT, BOARD_SAVE_FAILED_TEXT } from "@/features/ticket/board/board.errors";
+import { useFormBoardCard } from "@/features/ticket/board/use.board";
 import { formatCardDate } from "./board-card";
 
 /** Above this number of people the picker gets a search box (DS-O02). */

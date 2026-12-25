@@ -12,8 +12,8 @@ import { ResolveDialog } from "@/features/ticket/work/components/resolve-dialog"
 import * as work from "@/features/ticket/work/work.service";
 import { ApiClientError } from "@/lib/api";
 import { PERMISSIONS } from "@/shared/permissions";
-import { cached, ids, makeBoard } from "../board/board.fixture";
-import { assignmentStore, makeTicket, stubFormObservers } from "../ticket.fixture";
+import { cached, ids, makeBoard } from "@/test/ticket/board/board.fixture";
+import { assignmentStore, makeTicket, stubFormObservers } from "@/test/ticket/ticket.fixture";
 
 vi.mock("@/features/ticket/work/work.service", () => ({ resolve: vi.fn() }));
 vi.mock("@/features/ticket/board/board.service", () => ({ get: vi.fn(), moveCard: vi.fn() }));

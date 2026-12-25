@@ -12,8 +12,8 @@ import { InputForm } from "@/components/ui/form/input";
 import { Form } from "@/components/ui/form/main";
 import { ApiClientError, apiErrorCode } from "@/lib/api";
 import { handleApiFormError } from "@/lib/utils/error";
-import { BOARD_COLUMN_LIMIT_TEXT, BOARD_COLUMN_NAME_TAKEN_TEXT, BOARD_READ_ONLY_TEXT, BOARD_SAVE_FAILED_TEXT } from "../board.errors";
-import { useFormBoardColumn } from "../use.board";
+import { BOARD_COLUMN_LIMIT_TEXT, BOARD_COLUMN_NAME_TAKEN_TEXT, BOARD_READ_ONLY_TEXT, BOARD_SAVE_FAILED_TEXT } from "@/features/ticket/board/board.errors";
+import { useFormBoardColumn } from "@/features/ticket/board/use.board";
 
 interface ColumnDialogProps {
     number: number;

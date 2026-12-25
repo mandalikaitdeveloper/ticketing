@@ -10,9 +10,9 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Form } from "@/components/ui/form/main";
 import { RadioGroupForm } from "@/components/ui/form/radio-group";
 import { SelectForm } from "@/components/ui/form/select";
-import { MoveFormSchema, toCardMoveRequest, type MoveFormValues } from "../board-form.schema";
-import { BOARD_READ_ONLY_TEXT } from "../board.errors";
-import { columnOfCard } from "../board.move";
+import { MoveFormSchema, toCardMoveRequest, type MoveFormValues } from "@/features/ticket/board/board-form.schema";
+import { BOARD_READ_ONLY_TEXT } from "@/features/ticket/board/board.errors";
+import { columnOfCard } from "@/features/ticket/board/board.move";
 
 const POSITIONS = [{ value: "top", label: "Paling atas" }, { value: "bottom", label: "Paling bawah" }] as const;
 

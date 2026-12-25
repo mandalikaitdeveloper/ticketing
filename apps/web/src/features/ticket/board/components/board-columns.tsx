@@ -5,10 +5,10 @@ import {
 import { SortableContext } from "@dnd-kit/sortable";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ResponseTicketBoardCardDTO, ResponseTicketBoardColumnDTO } from "@ticketing/shared/ticket/board/board.schema";
-import { cardAnnouncement, columnAnnouncement, DRAG_INSTRUCTIONS } from "../board.announcements";
+import { cardAnnouncement, columnAnnouncement, DRAG_INSTRUCTIONS } from "@/features/ticket/board/board.announcements";
 import {
     columnDropPosition, columnOfCard, dropTarget, keyboardCardStep, keyboardColumnStep, pointerOverId, type CardPlace,
-} from "../board.move";
+} from "@/features/ticket/board/board.move";
 import { CardFacts, type CardAction } from "./board-card";
 import { BoardColumn, stillStrategy, type ColumnAction } from "./board-column";
 

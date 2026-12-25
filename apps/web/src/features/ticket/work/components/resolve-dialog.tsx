@@ -21,7 +21,9 @@ function useOpenCardCount(number: number) {
     return progress ? progress.total - progress.done : 0;
 }
 
-export function ResolveDialog({ ticket, ...dialog }: AssignmentDialogProps & { ticket: { number: number; version: number } }) {
+type ResolveDialogProps = AssignmentDialogProps & { ticket: { number: number; version: number } };
+
+export function ResolveDialog({ ticket, ...dialog }: ResolveDialogProps) {
     const openCards = useOpenCardCount(ticket.number);
     return (
         <WorkTextDialog {...dialog} ticket={ticket} title="Tandai Selesai" label="Solusi" fieldsSchema={ResolveFieldsSchema}

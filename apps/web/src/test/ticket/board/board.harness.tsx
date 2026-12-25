@@ -13,7 +13,7 @@ import { TicketDetailPage } from "@/features/ticket/components/ticket-detail-pag
 import * as replies from "@/features/ticket/reply/reply.service";
 import * as tickets from "@/features/ticket/ticket.service";
 import { PERMISSIONS } from "@/shared/permissions";
-import { assignmentStore, makeTicket, stubFormObservers } from "../ticket.fixture";
+import { assignmentStore, makeTicket, stubFormObservers } from "@/test/ticket/ticket.fixture";
 import { makeBoard } from "./board.fixture";
 
 export const K = PERMISSIONS.ticketing;

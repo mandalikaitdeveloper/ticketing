@@ -10,7 +10,7 @@ import * as boards from "@/features/ticket/board/board.service";
 import * as tickets from "@/features/ticket/ticket.service";
 import { ApiClientError } from "@/lib/api";
 import { errorAtom } from "@/shared/store";
-import { assignmentStore } from "../ticket.fixture";
+import { assignmentStore } from "@/test/ticket/ticket.fixture";
 import { cached, ids, makeBoard, makeCard, makeColumn } from "./board.fixture";
 import {
     activeTicket, boardTab, choose, column, dialog, dragStatus, K, newClient, open, openMenu, prepareTicket, sari, setup, STAFF, type,

@@ -1,6 +1,6 @@
 import { queryOptions, skipToken } from "@tanstack/react-query";
 import type { ResponseTicketBoardDTO } from "@ticketing/shared/ticket/board/board.schema";
-import { TICKET_KEY } from "../ticket.queries";
+import { TICKET_KEY } from "@/features/ticket/ticket.queries";
 import { isBoardDenied } from "./board.errors";
 import * as service from "./board.service";
 
