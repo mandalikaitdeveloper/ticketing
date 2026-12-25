@@ -161,7 +161,7 @@ Notes (only decisions a skill template cannot show):
 - Contract SHA: `PENDING`
 - Fork SHA (track worktrees start here): `PENDING`
 - Base commit: `882d610f` (`origin/dev`)
-- Environment per track: `PENDING` (O3). Databases `ticketing_ticket_kanban` and `ticketing_ticket_kanban_test`. Redis: every index 0–15 of the host Redis holds data (`redis-cli -n <n> dbsize`, 2026-12-25), so no index is free (L105). The O3 question proposes an isolated Redis for this worktree; no API test runs before it exists. The `be` worktree reuses the same slot after the contract track settles (they never run at the same time)
+- Environment per track (O3, 2026-12-25): one slot, used by the contract track in this worktree, then by the `be` worktree after the contract settles (never at the same time). Dev database `ticketing_ticket_kanban`, test database `ticketing_ticket_kanban_test` (createdb approved by the user). Redis: a second instance `redis-server --port 6380 --save '' --appendonly no` (user choice; the host Redis on 6379 and 6390 have no free index, L105); `.env` `REDIS_DB=0`, `.env.test` `REDIS_DB=1`, both `REDIS_PORT=6380`. API port 4010 (`.env`). Baseline 2026-12-25 on `089d8259`: `test:migration` 207 pass; `route-keys.route.test.ts` 4 pass
 
 ## GitHub
 
@@ -187,3 +187,5 @@ Filled by `github-tracking` after the approval.
 | review-PLAN | r4 | codex:gpt-6.2-sol (medium) | `38126a7e` | `codex exec -s read-only` (fix-only, delta `e9ef007a..38126a7e`) | APPROVED, 0 findings | `docs/reviews/2026-12-25-ticket-kanban-plan-r4.md` |
 | lesson | – | claude:claude-opus-5-5 | `38126a7e` → this commit | `bun .agents/skills/lessons-learned/scripts/lessons.ts check` | ok | L245 (DESIGN r1 F5, PLAN r1 F12) |
 | start-bundle | – | user | `db615260` | AskUserQuestion | approved | Docs + plan approved with BR4, BR5, BR19, BR21, AC44 changes; mode 1; executors contract, be, fe = `claude:sonnet`; createdb yes; Redis = second instance on port 6380 |
+| readiness | – | claude:sonnet (Agent tool) | `089d8259` | smoke probe: read, write `/tmp/ticket-kanban/sonnet-probe.txt`, `bun --version`, `git status` | pass | Sonnet 5.5 subagent; Codex `gpt-6.2-sol` reviewer probe passed earlier (read ran, write refused) |
+| baseline | – | claude:claude-opus-5-5 | `089d8259` | `bun run --cwd apps/api test:migration`; `bun run --cwd apps/api test src/test/ticket/route-keys.route.test.ts` | 0, 0 | 207 pass; 4 pass (worktree env: databases `ticketing_ticket_kanban*`, Redis 6380) |
