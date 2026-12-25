@@ -213,3 +213,6 @@ Filled by `github-tracking` after the approval.
 | be-fix | CODE r2 (all accepted) | claude:sonnet | `5543f828` → `e8e96485` | board tests (race ×3), route-keys, `test:migration`, api gate, shared test, web typecheck, parity | 0 | 230 / 4 / 226 pass; mutation runs for T-F1, T-F4 |
 | contract-fix | CODE r2 S-F1, S-F2 | claude:sonnet (subagent) | `00cad07e` | shared board test, shared gate, web typecheck | 0 | Aliases removed; `.max` restored (zod counts code points; issue code `too_big`). New contract SHA `00cad07e` |
 | review-CODE be | r3 (cap) | codex:gpt-6.2-sol (medium) | `894039e0` | delta `1c33bcd3..894039e0` | REVISE: 0 high, 1 medium, 2 low | `docs/reviews/2026-12-25-ticket-kanban-code-be-r3.md`; all accepted; fix-only r4 next |
+| be-fix | CODE r3 F1–F3 | claude:sonnet | `7754e696` → `dfbcdcb4` | race file ×3; board tests; api gate; parity | 0 | 16 pass ×3; 230 pass; gate 0 error. Orchestrator rerun: race file 16 pass |
+| review-CODE be | r4 (fix-only) | codex:gpt-6.2-sol (medium) | `dfbcdcb4` | delta `894039e0..dfbcdcb4` | APPROVED, 0 high, 0 medium, 1 low (accepted risk) | `docs/reviews/2026-12-25-ticket-kanban-code-be-r4.md` (T12 done) |
+| hand-off | T13 | claude:claude-opus-5-5 (BE Mikael) | `dfbcdcb4` | – | – | Branch `feature/ticket-kanban-be` ready; next ARC (Mikael) merges it (T26) |
