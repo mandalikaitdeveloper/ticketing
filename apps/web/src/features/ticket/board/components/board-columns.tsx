@@ -45,13 +45,15 @@ export function BoardColumns({ columns, editable, onColumnAction, onCardAction, 
     const rects = useRef<Parameters<CollisionDetection>[0]["droppableRects"]>(undefined);
     // Where the mouse button or the finger came up. The sensors of dnd-kit do not report it.
     const release = useRef<{ x: number; y: number }>(undefined);
+    // The finger that started a touch drag. Only its lift gives a release point.
+    const touched = useRef<number>(undefined);
     // The target that `end` took. dnd-kit announces the drop right after `onDragEnd`, with the older `over`.
     const ended = useRef<string>(undefined);
     useEffect(() => {
         const mouse = (event: MouseEvent) => { release.current = { x: event.clientX, y: event.clientY }; };
         const touch = (event: TouchEvent) => {
-            const finger = event.changedTouches[0];
-            if (finger) release.current = { x: finger.clientX, y: finger.clientY };
+            const finger = Array.from(event.changedTouches).find((item) => item.identifier === touched.current);
+            release.current = finger && { x: finger.clientX, y: finger.clientY };
         };
         // Capture: these run before the sensor ends the drag.
         window.addEventListener("mouseup", mouse, true);
@@ -115,6 +117,8 @@ export function BoardColumns({ columns, editable, onColumnAction, onCardAction, 
      * older, and only the visible board counts, not a point under the sticky header or in a clipped part.
      */
     function endTarget({ active, over, activatorEvent }: DragEndEvent): string | undefined {
+        // The board turned read only during the drag (BR6).
+        if (!editable) return undefined;
         if (activatorEvent instanceof KeyboardEvent) return over ? String(over.id) : undefined;
         const point = release.current;
         const area = boardArea.current;
@@ -169,15 +173,21 @@ export function BoardColumns({ columns, editable, onColumnAction, onCardAction, 
                     onDragCancel: ({ active }) => announce("cancel", active),
                 },
             }}
-            onDragStart={({ active }) => {
+            onDragStart={({ active, activatorEvent }) => {
                 keyed.current = undefined;
+                release.current = undefined;
+                // Not `instanceof TouchEvent`: a browser without touch has no such class.
+                touched.current = "changedTouches" in activatorEvent ? (activatorEvent as TouchEvent).changedTouches[0]?.identifier : undefined;
                 setDrag({ id: String(active.id), column: isColumn(active) });
             }}
             onDragOver={({ active, over }) => setDrag({
                 id: String(active.id), column: isColumn(active), overId: over ? String(over.id) : undefined,
                 place: isColumn(active) ? undefined : placeOf(columns, active, over ? String(over.id) : undefined),
             })}
-            onDragCancel={() => setDrag(undefined)}
+            onDragCancel={() => {
+                release.current = undefined;
+                setDrag(undefined);
+            }}
             onDragEnd={end}>
             {/* No snap during a drag: the browser turns each small auto-scroll step into a jump to the next column. */}
             <div ref={boardArea} className={cn("flex min-w-0 gap-3 overflow-x-auto pb-3", !drag && "snap-x")}>

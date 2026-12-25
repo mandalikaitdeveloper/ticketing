@@ -3,8 +3,9 @@
  * A mouse drag over a stubbed layout: jsdom has no layout, so every rect comes from here.
  * Columns are 288 px wide with a gap of 12 px; cards are 40 px high with a gap of 8 px from y 50.
  */
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { boardQueries } from "@/features/ticket/board/board.queries";
 import * as boards from "@/features/ticket/board/board.service";
 import { ids, makeBoard, makeCard } from "./board.fixture";
 import { column, dragStatus, open, pause, prepareTicket } from "./board.harness";
@@ -181,7 +182,7 @@ describe("the destination at release (R2-S-F4, R2-T-F2)", () => {
         await open(threeCards());
         const point = (clientX: number, clientY: number) => [{ clientX, clientY, identifier: 0 }];
         const source = card("Siapkan server");
-        fireEvent.touchStart(source, { touches: point(100, 60) });
+        fireEvent.touchStart(source, { touches: point(100, 60), changedTouches: point(100, 60) });
         await pause(300);
         fireEvent.touchMove(source, { touches: point(700, 62) });
         await pause();
@@ -201,5 +202,82 @@ describe("auto-scroll during a drag (R2-V4)", () => {
         expect(board().contains("snap-x")).toBe(false);
         await release();
         expect(board().contains("snap-x")).toBe(true);
+    });
+});
+
+const finger = (identifier: number, clientX: number, clientY: number) => ({ identifier, clientX, clientY });
+/** A long press of finger 0 on an element, then a move to the done column. */
+async function touchLift(source: Element) {
+    const start = [finger(0, 100, 60)];
+    fireEvent.touchStart(source, { touches: start, changedTouches: start });
+    await pause(300);
+    fireEvent.touchMove(source, { touches: [finger(0, 700, 62)] });
+    await pause();
+}
+async function touchDrop(source: Element) {
+    fireEvent.touchEnd(source, { touches: [], changedTouches: [finger(0, 700, 62)] });
+    await pause(10);
+}
+
+describe("the release of a touch drag (R3-F1, R3-F2)", () => {
+    it("ignores a second finger on the same card that moves away and lifts first", async () => {
+        await open(threeCards());
+        const source = card("Siapkan server");
+        const first = finger(0, 100, 60);
+        fireEvent.touchStart(source, { touches: [first], changedTouches: [first] });
+        await pause(300);
+        const second = finger(1, 120, 70);
+        fireEvent.touchStart(source, { touches: [first, second], changedTouches: [second] });
+        const away = finger(1, 700, 62);
+        fireEvent.touchMove(source, { touches: [first, away], changedTouches: [away] });
+        await pause();
+        fireEvent.touchEnd(source, { touches: [first], changedTouches: [away] });
+        await pause(10);
+        expect(boards.moveCard).not.toHaveBeenCalled();
+        expect(dragStatus()).toBe("Pemindahan kartu Siapkan server dibatalkan.");
+    });
+
+    it("never takes the point of an earlier drag, also when the lift does not reach the window", async () => {
+        // The first move must answer: a second one would only wait behind a pending first one.
+        vi.mocked(boards.moveCard).mockResolvedValue(threeCards());
+        await open(threeCards());
+        const moved = card("Siapkan server");
+        await touchLift(moved);
+        await touchDrop(moved);
+        expect(boards.moveCard).toHaveBeenCalledOnce();
+
+        const source = card("Uji ekspor");
+        await touchLift(source);
+        // As when a reload removes the handle: the sensor still hears its target, the window does not.
+        source.remove();
+        await touchDrop(source);
+        expect(boards.moveCard).toHaveBeenCalledOnce();
+    });
+});
+
+describe("a board that turns read only during a drag (R3-F2)", () => {
+    const keys = async (element: Element, code: string) => {
+        fireEvent.keyDown(element, { code });
+        await pause(10);
+    };
+
+    it.each([
+        ["a card, mouse", "moveCard", "Pemindahan kartu Siapkan server dibatalkan.",
+            async () => { await lift(card("Siapkan server"), 100, 60); await moveTo(700, 62); }, () => release()],
+        ["a column, mouse", "moveColumn", "Pemindahan kolom Belum mulai dibatalkan.",
+            async () => { await lift(handle("Belum mulai"), 20, 20); await moveTo(700, 20); }, () => release()],
+        ["a card, keyboard", "moveCard", "Pemindahan kartu Siapkan server dibatalkan.",
+            async () => { await keys(card("Siapkan server"), "Space"); await keys(document.body, "ArrowRight"); }, () => keys(document.body, "Space")],
+        ["a column, keyboard", "moveColumn", "Pemindahan kolom Belum mulai dibatalkan.",
+            async () => { await keys(handle("Belum mulai"), "Space"); await keys(document.body, "ArrowRight"); }, () => keys(document.body, "Space")],
+    ] as const)("sends nothing when %s is dropped", async (_name, write, announcement, start, drop) => {
+        const { client } = await open(threeCards());
+        await start();
+        vi.mocked(boards.get).mockResolvedValue({ ...threeCards(), can_edit: false });
+        await act(() => client.refetchQueries({ queryKey: boardQueries.detail(1087).queryKey }));
+        await pause(10);
+        await drop();
+        expect(boards[write]).not.toHaveBeenCalled();
+        expect(dragStatus()).toBe(announcement);
     });
 });
