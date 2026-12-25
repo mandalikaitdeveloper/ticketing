@@ -73,7 +73,7 @@ permissions (`docs/architecture/0007-drp-foundation.md`, renamed by `docs/archit
 | Person (Orang) | A local record of an ERP account that holds a Ticketing key. Ticketing keys it on the ERP `sub` and updates it at each login. Tickets and assignments point to it. It is the person directory. |
 | Jabatan | The position of a person in ERP. Ticketing shows it and does not manage it. A Jabatan with `is_system` passes every permission check. |
 | Activity log | Record of the actions in the app. It does not replace a permission check or a business rule. |
-| Board (Papan) | An optional kanban of one ticket for the IT side: free columns and cards. Only IT readers of the ticket see it; the Requester never does (`docs/modules/ticket/board/`). |
+| Board (Papan) | An optional kanban of one ticket for the IT side: free columns and cards. Only a reader of the ticket through an IT key sees it (`ticket:read-all`, or `ticket:read-assigned` as PIC or helper); a person who reads the ticket only as its Requester never does (`docs/modules/ticket/board/`). |
 | Column (Kolom) | A named step of a board. A board has 1 to 10 columns. |
 | Done column (Kolom selesai) | The one column of a board whose cards count as done for the progress. |
 | Card (Kartu) | One piece of work on a board: title, notes, optional target date, optional card assignee. |

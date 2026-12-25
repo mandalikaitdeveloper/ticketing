@@ -45,8 +45,13 @@ sequenceDiagram
     A-->>C: 200 { can_edit, board | null }
 ```
 
-The read takes no lock. It loads the columns and cards of one board in one query each, with the
-person names joined (D05, no N+1). `is_late`, `is_member`, and `progress` are computed in the
+The read runs in one read-only transaction with `isolation: RepeatableRead` (Prisma
+`$transaction` option). Every query of the read (ticket, helpers, board, columns, cards) sees one
+snapshot, taken at the first query. So the scope, the window, the membership marks, the columns, and
+the cards always come from one state, and `progress` never mixes two states (DESIGN review r1 F3).
+A helper removed after the snapshot still gets this one answer; the next request gives 404. The read
+takes no row lock. It loads the columns and cards of one board in one query each, with the person
+names joined (D09, no N+1). `is_late`, `is_member`, and `progress` are computed in the
 service, not stored.
 
 - `is_member` = `assignee_id` is the ticket's `assignee_id` or in its helper ids (BR16).
@@ -65,8 +70,8 @@ One transaction (`TX_OPTIONS`), in this order:
 3. Lock the ticket row: `SELECT number, status, assignee_id, requester_id FROM tickets WHERE number = $1 FOR SHARE`.
    Missing → 404 `TICKET_NOT_FOUND`.
 4. Read the helper ids in a separate query (assignment flow.md → Lock, then read helpers).
-5. `boardEdit` covers → go on. Else `board` covers → 403 `BOARD_EDIT_FORBIDDEN`. Else 404
-   `TICKET_NOT_FOUND` (BR3, BR5).
+5. `board` (read) covers → go on; else 404 `TICKET_NOT_FOUND` (BR3). Then `boardEdit` covers → go
+   on; else 403 `BOARD_EDIT_FORBIDDEN` (BR5). An editor therefore always reads the board (AC44).
 6. Window: `assignee_id` not null AND status in `new`, `in_progress`, `waiting_requester` → go on;
    else 409 `BOARD_READ_ONLY` (BR6).
 7. Lock the board row: `SELECT ticket_number FROM ticket_boards WHERE ticket_number = $1 FOR UPDATE`.
@@ -76,7 +81,7 @@ One transaction (`TX_OPTIONS`), in this order:
    done, empty, assignee → 409 or 422 per api.md → Error codes).
 9. Write. Renumber positions when the order changed (below).
 10. Read the board answer inside the transaction, then commit.
-11. After the commit: `logActivity` (R002, R011). No notification (BR24). No `ticket_changes` row.
+11. After the commit, in the controller: `logActivity` (R002, S02). No notification (BR24). No `ticket_changes` row.
 
 ### Lock order
 
@@ -105,19 +110,25 @@ Inside the transaction after step 6: insert `ticket_boards`, then three columns 
 
 ## Order
 
-Positions are 0-based and contiguous after each write of one board.
+Positions are 0-based and contiguous after each write of one board. A requested `position` is the
+index in the final list, after the moved item left its old place.
 
 - Add a column: `position = count` (BR8 checked first).
 - Add a card: `position = count of cards in the column` (bottom, A2).
-- Move a column to `p`: clamp `p` to `0..count-1`, take the column out of the ordered list, insert
-  it at `p`, write `position = index` for each column whose index changed.
-- Move a card to `(column, p)`: take it out of its column list, renumber the source column, clamp
-  `p` to `0..count of target`, insert, renumber the target column; set `column_id`, `updated_by_id`.
-- Delete a column or a card: renumber the rest of its list.
+- Move a column to `p`: read the ordered list, remove the column, clamp `p` to `0..length`, insert it
+  at `p`. The final list sets `position = index` for every column.
+- Move a card to `(column, p)`, same column: remove the card from the list, clamp `p`, insert; one
+  final list. Other column: the source list without the card, and the target list with the card
+  inserted at the clamped `p`; two final lists.
+- Delete a column or a card: the final list is the rest of its list.
 
-A list holds at most 10 columns or 200 cards, so renumbering is a bounded set of `UPDATE`s inside
-the lock. Use one `UPDATE ... FROM (VALUES ...)` tagged statement per list (no `await` in a loop,
-D05; `Prisma.sql` + `Prisma.join`, no `$queryRawUnsafe`).
+Write each final list with one tagged `UPDATE ... FROM (VALUES ...)` per list that sets `position`
+(and `column_id` for the moved card); no `await` in a loop (D09); `Prisma.sql` + `Prisma.join`, no
+`$queryRawUnsafe`. Raw SQL skips Prisma `@updatedAt`, so the moved card gets
+`updated_at = now()` and `updated_by_id = <actor>` in the same statement (BR21). A card or column
+whose position changed only because another item moved keeps its `updated_at` and `updated_by_id`.
+A column move sets `updated_at` on the moved column only. A list holds at most 10 columns or 200
+cards, so each statement is bounded.
 
 ## Done mark (`POST /columns/:columnId/done`)
 

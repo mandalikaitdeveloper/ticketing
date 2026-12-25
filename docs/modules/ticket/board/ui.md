@@ -44,7 +44,11 @@ flowchart LR
 
 Floorplan: object page (DS-F03). The board is a section (tab) of the ticket object; the header of
 the ticket (title, status, PIC actions) stays as it is. The tab trigger shows only when the viewer
-holds `ticket:read-all` or `ticket:read-assigned` (UX only; the API is the authority). The tab id
+meets BR3. The web app has no person id of the viewer (`/me` holds `sub`, not the person id,
+`packages/shared/src/me/me.schema.ts:4-15`), so the board answer decides: the board query runs when
+the viewer holds `ticket:read-all` or `ticket:read-assigned`; the tab shows when that query does not
+answer 403 or 404. A 403 or 404 hides the tab, and a direct `?tab=papan` then falls back to
+`deskripsi`. While the query loads, the tab is not shown. This is UX only; the API is the authority. The tab id
 `papan` joins the existing URL param `tab` (`deskripsi`, `balasan`, `riwayat`).
 
 ```wireframe
@@ -75,14 +79,19 @@ Progres: 2 dari 5 kartu selesai ▮▮▯▯▯ | + Kolom
 Layout:
 - Columns sit in one row with horizontal scroll inside the tab. A column is 288px wide from `md`,
   85% of the viewport below `md`, with scroll snap.
-- Every action of the board is secondary (outline or ghost). The page keeps at most one primary
-  action, the PIC action in the header (DS-B01).
+- Every action on the board area itself ("Buat papan", "+ Kolom", "+ Kartu", menus) is secondary
+  (outline or ghost). The page keeps at most one primary action, the PIC action in the header
+  (DS-B01). A dialog keeps its own one primary action ("Tambah", "Simpan", "Pindahkan").
 - Drag uses `@dnd-kit/core` and `@dnd-kit/sortable` (already in `apps/web`), with the pointer, touch
   (press delay), and keyboard sensors. The screen-reader text names the column and the position,
   in Indonesian (for example "Kartu Siapkan server dipindah ke Dikerjakan, posisi 1 dari 3"). The
   menus "Pindahkan ke…" and "Geser ke kiri/kanan" are the non-drag path (DESIGN → Accessibility).
 - A drag shows the new place at once (optimistic). The write answer replaces the board in the
   cache. A failed write restores the board from the server and shows the error toast.
+- Board mutations of one ticket run one at a time: every board `useMutation` shares the TanStack
+  Query mutation `scope` `board-<number>`, so the answers arrive in the order of the writes. Each
+  mutation cancels a running board `GET` in `onMutate` (`cancelQueries`), so an old `GET` answer never
+  replaces a newer write answer (DESIGN review r1 F14). The API keeps last write wins (no version).
 - Title, notes, and column names render as text, never as HTML (BR7, BR12; AC25).
 
 ### Dialog kolom (add or rename)
@@ -115,7 +124,7 @@ footer action (DS-O03). A dirty notes field follows DS-O05 (outside click ignore
 | "Judul" | `title` (1 to 120) | – | `can_edit` | AC24 |
 | "Catatan" (`Textarea`) | `notes` (0 to 2000) | – | `can_edit` | AC24 |
 | "Target" (`DatePicker`, date only, clearable) | `target_date` | – | `can_edit` | AC32 |
-| "Pelaksana" (`Select`, clearable) | the PIC and the helpers from the ticket detail (`assignee`, `helpers`); a stored card assignee who is no longer a member shows as an extra option with "(bukan anggota tiket lagi)" | – | `can_edit` | AC29, AC30, AC31 |
+| "Pelaksana" (`Select` up to 12 options, `Combobox` above, DS-O02; clearable) | the PIC and the helpers from the ticket detail (`assignee`, `helpers`); a stored card assignee who is no longer a member shows as an extra option with "(bukan anggota tiket lagi)" | – | `can_edit` | AC29, AC30, AC31 |
 | Meta line | `created_by.name`, `created_at`, `updated_by.name`, `updated_at` | – | read | AC38 |
 | "Simpan" (`success`) | – | `PATCH /api/app/tickets/:number/board/cards/:cardId` | `can_edit` | AC29, AC31 |
 
@@ -140,7 +149,7 @@ Text: "Hapus kartu <title>?" with "Kartu dihapus permanen." Confirm label "Hapus
 
 | Element | Data shown (names) | Action → endpoint | Permission | AC |
 |---|---|---|---|---|
-| `Alert` (warning) above the solution field, only when the open count is above 0 | `progress.total - progress.done` as "<n> kartu di papan belum selesai. Tiket tetap bisa ditandai selesai." | reads `GET /api/app/tickets/:number/board` when the dialog opens | `ticket:work` (PIC) | AC35, AC36 |
+| `Alert` (warning) above the solution field, only when the open count is above 0 | `progress.total - progress.done` as "<n> kartu di papan belum selesai. Tiket tetap bisa ditandai selesai." | reads `GET /api/app/tickets/:number/board` when the dialog opens, only when the PIC meets BR3 (normally `ticket:read-assigned`) | `ticket:work` (PIC) | AC35, AC36 |
 
 The dialog never blocks "Tandai Selesai" because of the count (BR19). A failed board read shows no
 `Alert` and does not block the dialog.

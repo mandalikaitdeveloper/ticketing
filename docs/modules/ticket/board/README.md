@@ -151,7 +151,7 @@ No new key (Q12). Scope follows S05.
 | IT Staff not on the ticket, without `ticket:read-all` | Nothing: 404 as for a missing ticket (BR3) | none | none | planned |
 | `is_system` account | Passes the non-actor keys `ticket:read-all` and `ticket:assign`, so it reads and edits every board (rbac BR8) | none (bypass) | all tickets | planned |
 
-A system position passes every permission check. Do not use it to show a 403 or a hidden control.
+An `is_system` account passes every non-actor key (`scope.ts:5-8`). Do not use it to show a 403 or a hidden control.
 
 ## Scope
 
@@ -173,8 +173,8 @@ Out of scope: see Non-goals.
 | BR1 | A ticket has zero or one board. Any request type can have a board. A ticket has no board until an editor creates it. | user Q2 | DB constraint + service | planned |
 | BR2 | "Buat papan" creates the board with three columns in this order: Belum mulai, Dikerjakan, Selesai. Selesai is the done column. A second create on the same ticket makes no second board and refuses with 409. | user Q10; D13 | service transaction + DB constraint | planned |
 | BR3 | A person reads the board of a ticket when the person holds `ticket:read-all`, or holds `ticket:read-assigned` and is the PIC or a helper of the ticket. A person who holds neither `ticket:read-all` nor `ticket:read-assigned` gets 403 before any row read. Any other person gets 404, the same answer as a missing ticket. | user Q3, Q12; work BR3; assignment BR38; OWASP API1 | guard + service | planned |
-| BR4 | A person who reads the ticket only as its Requester (`ticket:read-own`) never receives board data: no board, card, column, count, progress, or mark in any screen, answer, history row, or notification. | user Q3, Q11 | service + web | planned |
-| BR5 | A person edits the board of a ticket when the person holds `ticket:assign`, or holds `ticket:work` and is the PIC or a helper of the ticket. A person who holds neither key gets 403 before any row read. A holder of `ticket:work` who cannot read the ticket gets 404. A board reader who is not an editor gets 403. | user Q5, Q12; assignment BR37 | guard + service | planned |
+| BR4 | A person who reads the ticket only as its Requester (`ticket:read-own`) never receives board data: no board, card, column, count, progress, or mark in any ticket screen, ticket answer, history row, or notification. Exception: the activity log is an admin audit screen (`activity-log:read`), not a ticket screen; its board rows hold the ticket number and, on a card delete, the card title (Q17). | user Q3, Q11, Q17 | service + web | planned |
+| BR5 | A person edits the board of a ticket when the person reads the board (BR3) and holds `ticket:assign`, or holds `ticket:work` and is the PIC or a helper of the ticket. A person who holds neither `ticket:work` nor `ticket:assign` gets 403 before any row read. A person who cannot read the board gets 404, the same answer as a missing ticket. A board reader who is not an editor gets 403. | user Q5, Q12; assignment BR37; DESIGN review r1 F1 | guard + service | planned |
 | BR6 | A board changes only while the ticket has a PIC and the status `new`, `in_progress`, or `waiting_requester`. On any other ticket the board is read only, and a change refuses with 409. Create (BR2) follows the same window. | user Q9; assignment BR40 | service | planned |
 | BR7 | A column name is 1 to 40 characters after trim and plain text. Two columns of one board cannot have the same name, compared without case (A1). | A1; ticket BR10 | shared schema + DB constraint | planned |
 | BR8 | A board has 1 to 10 columns. An eleventh column refuses with 409. | user Q16 ("option 1") | service + lock | planned |
@@ -188,7 +188,7 @@ Out of scope: see Non-goals.
 | BR16 | A reassign or a helper removal does not change a card. A card whose assignee is no longer the PIC or a helper shows the mark "Bukan anggota tiket lagi". | user Q13; assignment BR41 | service + web | planned |
 | BR17 | A card shows "Lewat target" when it has a target date, it is not in the done column, and the current date in Asia/Jakarta is after the target date. Working days, holidays, and hours play no part. The mark is not in the Dasbor IT, a notification, or the ticket target mark. | user Q8; ticket BR18 | service + web | planned |
 | BR18 | The progress of a board is the count of cards in the done column and the count of all cards. A board without cards shows 0 of 0. Every board reader sees it (A5). | user Q6; A5 | service | planned |
-| BR19 | The resolve dialog of the PIC shows the count of cards outside the done column when it is above 0. The server never refuses a resolve because of open cards. Resolve keeps the rules of work BR7. | user Q4 | web + service (count) | planned |
+| BR19 | The resolve dialog of the PIC shows the count of cards outside the done column when it is above 0 and the PIC reads the board (BR3). The server never refuses a resolve because of open cards. Resolve keeps the rules of work BR7. | user Q4; DESIGN review r1 F4 | web + service (count) | planned |
 | BR20 | A board change writes no ticket history row and changes neither `tickets.version` nor `tickets.updated_at`. A ticket action never changes a card. | user Q11; ticket BR14, BR16, BR23 | service | planned |
 | BR21 | Each board change writes an activity log row with the actor, the ticket number, and the change. A card delete row holds the ticket number and the card title. Each card keeps who created it, who changed it last, and when. | user Q11, Q14; R002 | controller + service | planned |
 | BR22 | Board changes have no version check: the last write wins for card fields, card moves, column names, and column order (Q15). Parallel changes still keep BR2, BR8, BR9, BR10, BR13, and BR15: one board lock per change, plus constraints. | user Q15; D13, D14 | DB constraint + lock | planned |
@@ -211,12 +211,12 @@ Asia/Jakarta unless a row says otherwise.
 | AC4 | BR3 | Given TKT-1 has a board, when Andi (read-all), Budi, or Sari opens it, then each one gets the board. | ticket detail | BE test |
 | AC5 | BR3 | Given TKT-1 has a board, when Dodi (`ticket:read-assigned`, not on TKT-1) requests it, then Dodi gets 404 as for a missing ticket. | - | BE test |
 | AC6 | BR4 | Given TKT-1 has a board with 3 cards, when Rina opens the ticket detail, the history, the list, and the notifications of Rina, then no answer and no screen holds a board field, a card title, a count, or a mark; a direct board request gets 403 (Rina holds neither IT read key). | ticket detail | BE test + QA |
-| AC7 | BR5 | Given Andi holds `ticket:assign`, when Andi adds a card to TKT-1 without being PIC or helper, then the card is created. | ticket detail | BE test |
+| AC7 | BR5 | Given Andi holds `ticket:read-all` and `ticket:assign`, when Andi adds a card to TKT-1 without being PIC or helper, then the card is created. | ticket detail | BE test |
 | AC8 | BR5 | Given a person with only `ticket:read-all` (no `ticket:assign`, no `ticket:work`), when the person adds a card, then 403 and nothing changes. | - | BE test |
 | AC9 | BR5 | Given Dodi holds `ticket:work` and is not on TKT-1, when Dodi adds a card, then 404 and nothing changes. | - | BE test |
 | AC10 | BR5 | Given Sari holds `ticket:read-assigned` but lost `ticket:work`, when Sari moves a card, then 403. | - | BE test |
 | AC11 | BR6 | Given TKT-1 has the status `waiting_requester`, when Budi adds a card, then the card is created. | ticket detail | BE test |
-| AC12 | BR6 | Given TKT-1 has the status `resolved` (also `closed`, `rejected`, `cancelled`), when Budi or Andi changes a card or a column, or creates a board, then 409 and nothing changes; the screen shows the board read only. | ticket detail | BE test + QA |
+| AC12 | BR6 | Given TKT-1 has the status `resolved` (also `closed` or `rejected`), when Budi or Andi changes a card or a column, or creates a board, then 409 and nothing changes; the screen shows the board read only. Given ticket TKT-3 is `cancelled` (it never had a PIC), when Andi creates a board, then 409. | ticket detail | BE test + QA |
 | AC13 | BR6 | Given ticket TKT-2 has the status `new` and no PIC, when Andi creates a board, then 409. | - | BE test |
 | AC14 | BR7 | Given the board has the column "Dikerjakan", when Budi adds a column "dikerjakan " , then 409 (same name without case after trim); "Uji coba" is accepted. | ticket detail | BE test |
 | AC15 | BR7 | Given Budi adds a column with a blank name or a name of 41 characters, then 422. | - | BE test |
@@ -227,11 +227,11 @@ Asia/Jakarta unless a row says otherwise.
 | AC20 | BR10 | Given "Dikerjakan" holds 1 card, when Budi deletes it, then 409; after Budi moves the card away, the delete succeeds and the column is gone. | ticket detail | BE test |
 | AC21 | BR10 | Given an empty column "Uji coba", when Budi deletes it while Sari moves a card into it at the same moment, then either the delete fails with 409 and the card is in "Uji coba", or the delete succeeds and the move fails; no card is left without a column. | - | BE test |
 | AC22 | BR11 | Given the order Belum mulai, Dikerjakan, Selesai, when Budi puts Selesai first, then the board returns Selesai, Belum mulai, Dikerjakan, and Selesai stays the done column. | ticket detail | BE test |
-| AC23 | BR12 | Given Budi adds a card with title "Siapkan server staging", notes "", and no target date, then the card is created. | ticket detail | BE test |
-| AC24 | BR12 | Given Budi adds a card with a blank title, a title of 121 characters, or notes of 2001 characters, then 422 and nothing changes. | - | BE test |
+| AC23 | BR12 | Given Budi adds a card with the title "Siapkan server staging" in "Belum mulai", then the card is created with empty notes, no target date, and no card assignee. | ticket detail | BE test |
+| AC24 | BR12 | Given Budi adds a card with a blank title or a title of 121 characters, then 422 and nothing changes. Given Budi changes the notes of card A to 2001 characters, then 422 and A keeps its notes; 2000 characters are accepted. | - | BE test |
 | AC25 | BR12 | Given Budi adds a card with the title `<script>alert(1)</script>`, then the board shows the text as typed and no script runs. | ticket detail | FE test + QA |
 | AC26 | BR13 | Given the board holds 200 cards, when Sari adds one more (also two adds in parallel at 199), then the board holds at most 200 cards and the refused request gets 409. | - | BE test |
-| AC27 | BR14 | Given "Belum mulai" holds cards A, B, when Budi adds card C there, then the order is A, B, C. When Budi moves C to position 1 of "Dikerjakan", then "Dikerjakan" starts with C. | ticket detail | BE test |
+| AC27 | BR14 | Given "Belum mulai" holds cards A, B and "Dikerjakan" holds D, E, when Budi adds card C to "Belum mulai", then its order is A, B, C. When Budi moves C to the first place of "Dikerjakan" (`position` 0), then "Dikerjakan" is C, D, E and "Belum mulai" is A, B. | ticket detail | BE test |
 | AC28 | BR14 | Given card A is on the board of TKT-1, when Budi moves A to a column of the board of TKT-2, then 404 and A stays. | - | BE test |
 | AC29 | BR15 | Given Budi sets the card assignee of card A to Sari (a helper), then A shows Sari. | ticket detail | BE test |
 | AC30 | BR15 | Given Budi sets the card assignee of card A to Dodi (not on TKT-1), then 422 and A keeps its assignee. | - | BE test |
@@ -242,14 +242,15 @@ Asia/Jakarta unless a row says otherwise.
 | AC35 | BR19 | Given TKT-1 is `in_progress` and 3 cards are outside the done column, when Budi opens "Tandai selesai", then the dialog says 3 cards are open, and the resolve with a solution succeeds. | resolve dialog | FE test + QA |
 | AC36 | BR19 | Given all cards are in the done column (or there is no board), when Budi opens "Tandai selesai", then the dialog shows no warning. | resolve dialog | FE test |
 | AC37 | BR20 | Given TKT-1 has version 4 and `updated_at` T, when Budi adds, moves, and deletes cards, then TKT-1 still has version 4, `updated_at` T, and no new history row; a resolve with version 4 succeeds. | - | BE test |
-| AC38 | BR21 | Given Budi deletes card "Siapkan server staging", then the activity log has a delete row with the name of Budi, TKT-1, and the title. A new card holds Budi as creator; after Sari edits it, it holds Sari as last editor. | - | BE test |
-| AC39 | BR22 | Given Budi and Sari change the title of card A at the same moment, then both requests succeed and A holds one of the two titles. | - | BE test |
+| AC38 | BR21 | Given Budi deletes card "Siapkan server staging", then the activity log has a `DELETE` row with the email of Budi and a text that holds TKT-1 and the title. A new card holds Budi as creator; after Sari edits it, it holds Sari as last editor. | - | BE test |
+| AC39 | BR22 | Given Budi and Sari change the title of card A, and the change of Sari commits after the change of Budi (the test holds the board lock to set the order), then both requests succeed and A holds the title of Sari. | - | BE test |
 | AC40 | BR23 | Given Budi presses delete on card A, then a confirmation shows; cancel keeps A, confirm deletes it for good. | ticket detail | FE test + QA |
-| AC41 | BR24 | Given Budi adds a card with Sari as card assignee, then no notification is created for anyone. | - | BE test |
+| AC41 | BR24 | Given Budi adds a card and then sets Sari as its card assignee, then no notification is created for anyone. | - | BE test |
 | AC42 | BR25 | Given TKT-1 is `closed`, then its board still loads read only, with every card. | ticket detail | BE test |
+| AC44 | BR5 | Given a person holds `ticket:read-own` and `ticket:assign` but neither IT read key, when the person adds a card to an own ticket, then 404 and nothing changes. Given Budi (PIC) holds `ticket:work` but not `ticket:read-assigned`, when Budi adds a card, then 404. | - | BE test |
 | AC43 | BR26 | Given the board holds 10 columns and 200 cards, when Andi opens it, then one answer holds all columns and all cards in order. | - | BE test |
 
-QA scope: report needed: black box AC1–AC43, white box BR1–BR26 (QA report in `docs/qa/`, by the
+QA scope: report needed: black box AC1–AC44, white box BR1–BR26 (QA report in `docs/qa/`, by the
 `QA` holder after the FE track).
 
 ## Abuse cases
@@ -278,8 +279,8 @@ QA scope: report needed: black box AC1–AC43, white box BR1–BR26 (QA report i
 | D13, D14 | Constraints and one board lock for BR2, BR8, BR9, BR10, BR13, BR15 | Invariants must hold under parallel requests (BR22) |
 | S05 | Scope = ticket reader gate without `read-own` | Q3 |
 | S11 | No idempotency key on board writes. A repeated create gets 409 `BOARD_EXISTS`; a repeated card create makes a second card that the editor deletes | Board writes are working notes with no money, stock, or external effect; the inline add needs no key per open (design D2) |
-| D13 | "At least one done column" and the caps (10 columns, 200 cards) hold in the service under the board lock; the DB holds "at most one done" (partial unique), the position ranges, and the FKs. No trigger | A cross-row count needs a trigger; the lock serializes every writer of the board (flow.md → Lock order) |
-| D05 | Renumbering uses one `UPDATE ... FROM (VALUES ...)` per list | No await in a loop; lists are bounded (10, 200) |
+| D13 | Exception recorded by ARC: "at least one done column" and the caps (10 columns, 200 cards) hold in the service under the board lock only. The DB holds "at most one done" (partial unique), the value range of `position`, the unique name, and the FKs. No trigger | A cross-row count or an "exactly one" needs a trigger; every writer of the three tables is the board service, and it takes the board lock first (flow.md → Lock order). DESIGN review r1 F7 |
+| D09 | Renumbering uses one `UPDATE ... FROM (VALUES ...)` per list | No await in a loop; lists are bounded (10, 200) |
 
 ## Coverage
 
@@ -288,7 +289,7 @@ QA scope: report needed: black box AC1–AC43, white box BR1–BR26 (QA report i
 | C1 | Problem and outcome | Clear | user request 2026-12-25; Problem and impact |
 | C2 | Actors, permissions, scope | Clear | user Q3, Q5, Q12; `permissions.ts:14-22` |
 | C3 | Scope and non-goals | Clear | user Q1–Q16; A3, A6 |
-| C4 | Rules and examples | Clear | BR1–BR26, AC1–AC43 |
+| C4 | Rules and examples | Clear | BR1–BR26, AC1–AC44 |
 | C5 | Data, lifecycle, delete strategy | Clear | user Q11, Q14; A4 |
 | C6 | States and transitions | Clear | user Q9; the board has no status of its own; ticket statuses unchanged (BR19, BR20) |
 | C7 | UX flow and list mode | Partial | board loads whole (BR26); screens and keyboard path go to `ui.md` (SA, `feature-design`) |
@@ -297,7 +298,7 @@ QA scope: report needed: black box AC1–AC43, white box BR1–BR26 (QA report i
 | C10 | Non-functional, privacy, compliance | Clear | caps BR8, BR13, BR26; audit BR21; personal data: card assignee is an existing person record |
 | C11 | Impact on modules and the contract | Clear | Affected; `docs/product-context.md` change (Q3) |
 | C12 | Terminology | Clear | new terms Papan (board), Kolom, Kartu, Kolom selesai, Pelaksana kartu (card assignee): approved by the user at the Ready stop 2026-12-25; added to `docs/product-context.md` in design |
-| C13 | Completion signal | Clear | AC1–AC43 |
+| C13 | Completion signal | Clear | AC1–AC44 |
 
 ## Clarifications
 
@@ -318,6 +319,7 @@ QA scope: report needed: black box AC1–AC43, white box BR1–BR26 (QA report i
 - Q13: Pelaksana kartu? → A: optional, one PIC or helper; kept with a mark after the person leaves (user).
 - Q14: Hapus kartu? → A: permanent, with a confirmation; the activity log keeps the title (user).
 - Q15: Bentrok? → A: last write wins, no version check (user). Board invariants still use constraints and a lock (BR22, told to the user).
+- Q17: Isi log saat kartu dihapus, given the activity log has no ticket scope? → A: ticket number and card title; BR4 names the activity log as an admin audit exception (user, after DESIGN review r1 F2).
 - Q16: Batas? → A: "1, intinya konsep bisa anda pelajari dari notion" (user): 10 columns, 200 cards, title 120, notes 2000; the board loads whole; Notion is the reference for the concept (Practice lines).
 - ASSUMPTION A1: column name 1 to 40 characters after trim, unique per board without case → BR7.
 - ASSUMPTION A2: a new card goes to the bottom of its column → BR14.
@@ -337,6 +339,13 @@ QA scope: report needed: black box AC1–AC43, white box BR1–BR26 (QA report i
 ## Ready
 
 Ready: 2026-12-25, user (SA Mikael) — the Definition of Ready holds (`feature-discovery` step 7). The user approved the terms of C12 and the `docs/product-context.md` change at the Ready stop. Next: `SA` writes the `ui.md` requirements (`feature-design` step 6 part A).
+
+### SA hand-off (2026-12-25, `SA` Mikael, `feature-design` step 6 part A)
+
+- Files: README.md (discovery, design clarifications D1, D2) and ui.md (Screen flow, Elements, Permission matrix), commit `ddfa646b`; `docs/product-context.md` terms and scope line.
+- Self-review result: PASS. Every user answer Q1–Q16, D1, D2 is in the docs. Every BR has an AC; every rejecting BR (BR2, BR3, BR5–BR10, BR12, BR13, BR15) has a negative AC. Every `Elements` row names its data and endpoint. No permission matrix cell is empty. Assumptions are rows A1–A7.
+- Open questions for `ARC`: none. ARC decides the lock order, the `ticketScope` families, and the error codes (api.md, flow.md).
+- Next: `ARC` (Mikael).
 
 ## Open questions
 

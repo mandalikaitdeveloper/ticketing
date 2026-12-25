@@ -10,14 +10,16 @@ endpoints, the gate, and the error codes. It does not copy Zod fields. Error env
 Base path: `/api/app/tickets/:number/board`. The board route mounts on the ticket route like
 `work` and `reply` (`ticketRoute.route("/", boardRoute)`). The ticket is named by its `number`;
 columns and cards by their UUID `id`. Names are `snake_case`; times are ISO 8601 UTC; a card
-`target_date` is a calendar date `YYYY-MM-DD` (`zDate` date-only form, A7).
+`target_date` is a calendar date string `YYYY-MM-DD` in both directions: the request uses
+`zCalendarDate` (`packages/shared/src/lib/boundary.ts:73`, as the holiday module), which refuses a
+timestamp; the answer writes the stored `@db.Date` back as the same string, with no time zone step (A7).
 
 ## Gate of every endpoint
 
 | Route group | Key guard (403 before any row read) | Row scope (404 outside it) |
 |---|---|---|
 | `GET /board` | `requireAnyPerm(ticket:read-all, ticket:read-assigned)` | `board` read family: all with `read-all`; PIC or helper with `read-assigned` (BR3) |
-| Every write | `requireAnyPerm(ticket:work, ticket:assign)` | `boardEdit` family: all with `assign`; PIC or helper with `work` (BR5). A person whose `board` read family covers the ticket but whose `boardEdit` family does not gets 403 `BOARD_EDIT_FORBIDDEN` |
+| Every write | `requireAnyPerm(ticket:work, ticket:assign)` | First the `board` read family (BR3): not covered → 404 `TICKET_NOT_FOUND`. Then the `boardEdit` family: all with `assign`; PIC or helper with `work` (BR5): not covered → 403 `BOARD_EDIT_FORBIDDEN`. So an editor always reads the board, and the write answer never reaches a person outside BR3 (AC44) |
 
 The two families are new members of `ticketScope` in `packages/shared/src/rbac/scope.ts`. They
 reuse existing keys only (Q12): no new permission key and no ERP manifest change. The `is_system`
@@ -76,7 +78,7 @@ empty.
 | HTTP | Code | When | Rule |
 |---|---|---|---|
 | 403 | (guard) | No key of the route group | BR3, BR5 |
-| 403 | `BOARD_EDIT_FORBIDDEN` | The viewer reads the board but is not an editor | BR5 |
+| 403 | `BOARD_EDIT_FORBIDDEN` | The person reads the board but is not an editor | BR5 |
 | 404 | `TICKET_NOT_FOUND` | Ticket missing or out of the read scope (same answer, OWASP API1) | BR3 |
 | 404 | `BOARD_NOT_FOUND` | A write other than create on a ticket without a board | BR1 |
 | 404 | `BOARD_COLUMN_NOT_FOUND` | `:columnId` or `column_id` not on this board | BR14, AB3 |
@@ -91,14 +93,22 @@ empty.
 | 422 | `VALIDATION_ERROR` | Schema failure | BR7, BR12 |
 | 422 | `BOARD_CARD_ASSIGNEE_INVALID` | `assignee_id` is set to a person who is not the PIC or a helper now, and differs from the stored one | BR15 |
 
-The check order of a write is in [flow.md](flow.md) → Write sequence. The plan holds the per-endpoint
+When two codes apply, the first in this order wins (flow.md → Write sequence): 403 guard → 404
+`TICKET_NOT_FOUND` → 403 `BOARD_EDIT_FORBIDDEN` → 409 `BOARD_READ_ONLY` → 404 `BOARD_NOT_FOUND` or
+409 `BOARD_EXISTS` → 404 column or card → 409 `BOARD_DONE_COLUMN` → 409 `BOARD_COLUMN_NOT_EMPTY` →
+the other 409 and 422 codes. Examples: a create on a `resolved` ticket with a board gives
+`BOARD_READ_ONLY`; a delete of the done column that holds cards gives `BOARD_DONE_COLUMN`. The
+schema 422 comes from `validate` before the service. The plan holds the per-endpoint
 error table and the test list (L062).
 
 ## Activity log
 
-Every write calls `logActivity` after the commit (R002, R011): action `CREATE`, `UPDATE`, or
+Every write calls `logActivity` after the service succeeds (R002, S02), as every other ticket
+handler does (`ticket.controller.ts:60-135`): action `CREATE`, `UPDATE`, or
 `DELETE`; text `Papan TKT-<n>: <change>`, for example `Papan TKT-12: hapus kartu "Siapkan server"`,
-cut to 255 characters. The log is the only audit of the board (BR21, Q11).
+cut to 255 characters. The row stores the actor email (`LoggingActivity.email`). The log is the only
+audit of the board (BR21, Q11). It is an admin audit screen behind `activity-log:read` with no ticket
+scope; the card title in a delete row is the user's choice (Q17, BR4 exception).
 
 ## Compatibility (H06)
 
