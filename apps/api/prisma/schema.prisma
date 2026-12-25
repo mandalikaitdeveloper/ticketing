@@ -117,6 +117,10 @@ model Person {
   uploaded_attachments   TicketAttachment[]     @relation("TicketAttachmentUploader")
   notifications          Notification[]         @relation("NotificationRecipient")
   named_in_notifications Notification[]         @relation("NotificationStaff")
+  created_boards         TicketBoard[]          @relation("TicketBoardCreator")
+  assigned_board_cards   TicketBoardCard[]      @relation("TicketBoardCardAssignee")
+  created_board_cards    TicketBoardCard[]      @relation("TicketBoardCardCreator")
+  updated_board_cards    TicketBoardCard[]      @relation("TicketBoardCardUpdater")
 
   @@index([department_id])
   @@map("persons")
@@ -295,6 +299,7 @@ model Ticket {
   attachments   TicketAttachment[]
   notifications Notification[]
   helpers       TicketHelper[]
+  board         TicketBoard?
 
   @@unique([requester_id, idempotency_key])
   @@index([requester_id, updated_at, number])
@@ -479,4 +484,70 @@ model StorageCleanup {
 
   @@index([attempts, created_at])
   @@map("storage_cleanup")
+}
+
+/// One board per ticket (PK ticket_number). Delete strategy: never (BR25).
+model TicketBoard {
+  ticket_number Int      @id
+  created_by_id String
+  created_at    DateTime @default(now())
+
+  ticket     Ticket              @relation(fields: [ticket_number], references: [number], onDelete: Restrict)
+  created_by Person              @relation("TicketBoardCreator", fields: [created_by_id], references: [id], onDelete: Restrict)
+  columns    TicketBoardColumn[]
+
+  @@index([created_by_id])
+  @@map("ticket_boards")
+}
+
+/// Delete strategy: hard, only when empty and not done (BR10).
+/// Hand SQL (migration ticket_board): UNIQUE INDEX ticket_board_columns_name_ci ON (ticket_number, lower(name)),
+/// CHECK ticket_board_columns_name_not_blank (name ~ '[^[:space:]]'),
+/// CHECK ticket_board_columns_position_range (position BETWEEN 0 AND 9).
+model TicketBoardColumn {
+  id            String   @id @default(uuid())
+  ticket_number Int
+  name          String   @db.VarChar(40)
+  position      Int
+  is_done       Boolean  @default(false)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  board TicketBoard       @relation(fields: [ticket_number], references: [ticket_number], onDelete: Restrict)
+  cards TicketBoardCard[]
+
+  @@unique([id, ticket_number])
+  @@unique([ticket_number], where: raw("is_done"), map: "ticket_board_columns_one_done")
+  @@index([ticket_number, position])
+  @@map("ticket_board_columns")
+}
+
+/// Delete strategy: hard (BR23).
+/// Hand SQL (migration ticket_board): CHECK ticket_board_cards_title_not_blank (title ~ '[^[:space:]]'),
+/// CHECK ticket_board_cards_position_range (position BETWEEN 0 AND 199).
+model TicketBoardCard {
+  id            String    @id @default(uuid())
+  ticket_number Int
+  column_id     String
+  title         String    @db.VarChar(120)
+  notes         String    @default("") @db.VarChar(2000)
+  target_date   DateTime? @db.Date
+  assignee_id   String?
+  position      Int
+  created_by_id String
+  updated_by_id String
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+
+  column     TicketBoardColumn @relation(fields: [column_id, ticket_number], references: [id, ticket_number], onDelete: Restrict)
+  assignee   Person?           @relation("TicketBoardCardAssignee", fields: [assignee_id], references: [id], onDelete: Restrict)
+  created_by Person            @relation("TicketBoardCardCreator", fields: [created_by_id], references: [id], onDelete: Restrict)
+  updated_by Person            @relation("TicketBoardCardUpdater", fields: [updated_by_id], references: [id], onDelete: Restrict)
+
+  @@index([column_id, position])
+  @@index([ticket_number])
+  @@index([assignee_id])
+  @@index([created_by_id])
+  @@index([updated_by_id])
+  @@map("ticket_board_cards")
 }
