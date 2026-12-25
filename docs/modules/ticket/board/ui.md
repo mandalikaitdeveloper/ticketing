@@ -47,7 +47,9 @@ the ticket (title, status, PIC actions) stays as it is. The tab trigger shows on
 meets BR3. The web app has no person id of the viewer (`/me` holds `sub`, not the person id,
 `packages/shared/src/me/me.schema.ts:4-15`), so the board answer decides. When the ticket detail
 opens and the viewer holds `ticket:read-all` or `ticket:read-assigned`, the board query runs at once.
-The tab shows only after that query answers 200 (also with `board: null`). Any other answer (403,
+The tab shows only after that query answers 200 (also with `board: null`) in this visit: the query
+uses `refetchOnMount: "always"`, and the tab reads a 200 whose `dataUpdatedAt` is later than the
+mount of the detail, never a cached answer of an earlier visit (DESIGN review r3 F5). Any other answer (403,
 404, 5xx, network) keeps the tab hidden; the query retries on window focus and on reload. A direct
 `?tab=papan` shows the description tab until the 200 arrives, and stays there without it. This is UX
 only; the API is the authority. The tab id
@@ -171,7 +173,7 @@ The dialog never blocks "Tandai Selesai" because of the count (BR19). A failed b
 ## List loading mode (user decision, FD04)
 
 The board is not a list screen: it loads whole, with no paging (BR26; user Q16, 2026-12-25).
-`staleTime` 30 s; the tab refetches on focus.
+`staleTime` 30 s for the open tab; the query refetches on mount (`"always"`) and on focus.
 
 ## List state in the URL (FD04)
 

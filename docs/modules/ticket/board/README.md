@@ -190,7 +190,7 @@ Out of scope: see Non-goals.
 | BR18 | The progress of a board is the count of cards in the done column and the count of all cards. A board without cards shows 0 of 0. Every board reader sees it (A5). | user Q6; A5 | service | planned |
 | BR19 | The resolve dialog of the PIC shows the count of cards outside the done column when it is above 0 and the PIC reads the board (BR3). The server never refuses a resolve because of open cards. Resolve keeps the rules of work BR7. | user Q4; DESIGN review r1 F4 | web + service (count) | planned |
 | BR20 | A board change writes no ticket history row and changes neither `tickets.version` nor `tickets.updated_at`. A ticket action never changes a card. | user Q11; ticket BR14, BR16, BR23 | service | planned |
-| BR21 | Each board change writes an activity log row with the actor, the ticket number, and the change. A card delete row holds the ticket number and the card title. Each card keeps who created it, who changed it last, and when. | user Q11, Q14; R002 | controller + service | planned |
+| BR21 | Each board change writes an activity log row with the actor, the ticket number, and the change, after the change commits, as every other ticket action does. A card delete row holds the ticket number and the card title. The write is best effort: a failed insert keeps the change and writes the same data to the server log (user Q18). Each card keeps who created it, who changed it last, and when. | user Q11, Q14, Q18; R002, S02 | controller + service | planned |
 | BR22 | Board changes have no version check: the last write wins for card fields, card moves, column names, and column order (Q15). Parallel changes still keep BR2, BR8, BR9, BR10, BR13, and BR15: one board lock per change, plus constraints. | user Q15; D13, D14 | DB constraint + lock | planned |
 | BR23 | A card delete is permanent and needs a confirmation in the screen. | user Q14; D11; DESIGN DS-O | web + service | planned |
 | BR24 | No board change sends a notification (A3). | A3 | service | planned |
@@ -320,6 +320,7 @@ QA scope: report needed: black box AC1–AC44, white box BR1–BR26 (QA report i
 - Q14: Hapus kartu? → A: permanent, with a confirmation; the activity log keeps the title (user).
 - Q15: Bentrok? → A: last write wins, no version check (user). Board invariants still use constraints and a lock (BR22, told to the user).
 - Q17: Isi log saat kartu dihapus, given the activity log has no ticket scope? → A: ticket number and card title; BR4 names the activity log as an admin audit exception (user, after DESIGN review r1 F2).
+- Q18: Audit when the activity log insert fails after the commit? → A: accept the repo pattern; the board change stays and the server log keeps the row data; BR21 says "best effort" (user, after DESIGN review r3 F6).
 - Q16: Batas? → A: "1, intinya konsep bisa anda pelajari dari notion" (user): 10 columns, 200 cards, title 120, notes 2000; the board loads whole; Notion is the reference for the concept (Practice lines).
 - ASSUMPTION A1: column name 1 to 40 characters after trim, unique per board without case → BR7.
 - ASSUMPTION A2: a new card goes to the bottom of its column → BR14.
