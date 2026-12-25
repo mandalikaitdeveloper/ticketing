@@ -25,7 +25,8 @@ export const boardQueries = {
     detail: (number: number, active = true) => queryOptions({
         queryKey: [TICKET_KEY, "board", number],
         queryFn: active ? () => read(number) : skipToken,
-        staleTime: 30_000,
+        // A refused read is a cached `null`, not an error: it stays stale, so a window focus asks again (ui.md).
+        staleTime: ({ state }) => (state.data === null ? 0 : 30_000),
         // The tab shows only after an answer of this visit, so a cached answer never skips the request (ui.md).
         refetchOnMount: "always",
         refetchOnWindowFocus: true,

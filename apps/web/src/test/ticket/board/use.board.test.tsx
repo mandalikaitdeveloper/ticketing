@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { focusManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { Provider, createStore } from "jotai";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -17,7 +17,8 @@ vi.mock("@/features/ticket/board/board.service", () => ({
     get: vi.fn(), create: vi.fn(), addColumn: vi.fn(), renameColumn: vi.fn(), moveColumn: vi.fn(), markDone: vi.fn(),
     deleteColumn: vi.fn(), addCard: vi.fn(), updateCard: vi.fn(), moveCard: vi.fn(), deleteCard: vi.fn(),
 }));
-afterEach(() => { vi.resetAllMocks(); focusManager.setFocused(undefined); });
+// Unmount first: a mounted observer of an earlier test would answer the focus reset with a request.
+afterEach(() => { cleanup(); vi.resetAllMocks(); focusManager.setFocused(undefined); });
 
 function setup() {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
@@ -54,7 +55,50 @@ describe("board query", () => {
     });
 
     it("asks again on every mount and on window focus", () => {
-        expect(boardQueries.detail(42)).toMatchObject({ refetchOnMount: "always", refetchOnWindowFocus: true, staleTime: 30_000 });
+        expect(boardQueries.detail(42)).toMatchObject({ refetchOnMount: "always", refetchOnWindowFocus: true });
+    });
+
+    const focus = () => act(async () => { focusManager.setFocused(false); focusManager.setFocused(true); });
+
+    it("sends no request on a window focus within 30 s of a board answer", async () => {
+        const { wrapper } = setup();
+        vi.mocked(service.get).mockResolvedValue(makeBoard());
+        const { result } = renderHook(() => useBoard(42, true), { wrapper });
+        await waitFor(() => expect(result.current.data).toBeTruthy());
+        await focus();
+        expect(service.get).toHaveBeenCalledOnce();
+    });
+
+    it.each([
+        ["a 403", new ApiClientError(403, "Ditolak")],
+        ["a 404", new ApiClientError(404, "Tiket tidak ditemukan")],
+        ["a 500", new ApiClientError(500, "Server rusak")],
+        ["a network failure", new TypeError("Failed to fetch")],
+    ])("asks again on a window focus right after %s, and a 200 brings the board back (ui.md)", async (_name, refusal) => {
+        const { wrapper } = setup();
+        vi.mocked(service.get).mockRejectedValueOnce(refusal).mockResolvedValue(makeBoard());
+        const { result } = renderHook(() => useBoard(42, true), { wrapper });
+        await waitFor(() => expect(result.current.isFetched).toBe(true));
+        expect(result.current.data).toBeFalsy();
+        await focus();
+        await waitFor(() => expect(layout(result.current.data)).toEqual(layout(makeBoard())));
+        expect(service.get).toHaveBeenCalledTimes(2);
+    });
+
+    // A refused read is always stale, so a second observer must not turn that into a request loop.
+    it("sends one request for each new observer and each focus after a refused read", async () => {
+        const { wrapper } = setup();
+        vi.mocked(service.get).mockRejectedValue(new ApiClientError(403, "Ditolak"));
+        const page = renderHook(() => useBoard(42, true), { wrapper });
+        await waitFor(() => expect(page.result.current.data).toBeNull());
+        expect(service.get).toHaveBeenCalledOnce();
+        const resolveDialog = renderHook(() => useBoard(42, true), { wrapper });
+        await waitFor(() => expect(resolveDialog.result.current.isFetching).toBe(false));
+        await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+        expect(service.get).toHaveBeenCalledTimes(2);
+        await focus();
+        await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+        expect(service.get).toHaveBeenCalledTimes(3);
     });
 
     it("refetches on a new mount although the cache holds a fresh answer", async () => {
