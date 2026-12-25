@@ -294,6 +294,24 @@ describe("columns (BR7 to BR11)", () => {
         expect(names(sameCase.answer)).toEqual(["Antrean", "DIKERJAKAN", "Selesai"]);
     });
 
+    test("CODE r1 B F2: the duplicate-name check follows Postgres lower() like the unique index, for an add and for a rename (ΟΣ and ος)", async () => {
+        const [row] = await prisma.$queryRaw<Array<{ same: boolean }>>`SELECT lower('ΟΣ'::text) = lower('ος'::text) AS same`;
+        const { ticket, todo } = await openBoard();
+        const other = await openBoard();
+        await addColumn(world.budi.sub, ticket.number, { name: "ΟΣ" }, world.sessions.budi);
+        await addColumn(world.budi.sub, other.ticket.number, { name: "ΟΣ" }, world.sessions.budi);
+
+        const added = await failure(addColumn(world.budi.sub, ticket.number, { name: "ος" }, world.sessions.budi));
+        const renamed = await failure(renameColumn(world.budi.sub, other.ticket.number, other.todo.id, { name: "ος" }, world.sessions.budi));
+
+        const same = row!.same;
+        for (const error of [added, renamed]) {
+            if (same) expect(error).toMatchObject({ statusCode: 409, code: "BOARD_COLUMN_NAME_TAKEN" });
+            else expect(error).toBeNull();
+        }
+        expect(todo.id).toBeString();
+    });
+
     test("AC17: moving the done mark to Uji coba leaves Uji coba as the only done column, and Selesai a normal one", async () => {
         const { ticket } = await openBoard();
         const { answer: added } = await addColumn(world.budi.sub, ticket.number, { name: "Uji coba" }, world.sessions.budi);

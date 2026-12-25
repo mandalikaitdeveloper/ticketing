@@ -180,7 +180,18 @@ function placeAt<T>(list: readonly T[], item: T, position: number): T[] {
     return copy;
 }
 
-const sameName = (left: string, right: string): boolean => left.toLowerCase() === right.toLowerCase();
+/**
+ * Whether another column of the board has the name, compared in SQL with Postgres `lower()`: the same function as the unique index
+ * `ticket_board_columns_name_ci`, so the pre-check and the index never disagree (BR7). JavaScript `toLowerCase()` folds some Unicode
+ * letters differently. The index stays the backstop (P2002 maps to 409).
+ */
+async function columnNameInUse(tx: Tx, number: number, name: string, exceptId: string | null): Promise<boolean> {
+    const rows = await tx.$queryRaw<Array<{ found: number }>>`
+        SELECT 1 AS found FROM ticket_board_columns
+        WHERE ticket_number = ${number} AND lower(name) = lower(${name}::text) ${exceptId === null ? Prisma.empty : Prisma.sql`AND id <> ${exceptId}`}
+        LIMIT 1`;
+    return rows.length > 0;
+}
 
 const findColumn = async (tx: Tx, number: number, id: string) => {
     const column = await tx.ticketBoardColumn.findFirst({ where: { id, ticket_number: number }, select: { id: true, name: true, position: true, is_done: true } });
@@ -211,7 +222,7 @@ async function writeColumnOrder(
     const values = changed.map(({ id, position }) => Prisma.sql`(${id}::text, ${position}::int)`);
     const touched = movedId === null
         ? Prisma.empty
-        : Prisma.sql`, updated_at = CASE WHEN c.id = ${movedId}::text THEN (NOW() AT TIME ZONE 'UTC') ELSE c.updated_at END`;
+        : Prisma.sql`, updated_at = CASE WHEN c.id = ${movedId}::text THEN (statement_timestamp() AT TIME ZONE 'UTC') ELSE c.updated_at END`;
     await tx.$executeRaw`
         UPDATE ticket_board_columns AS c SET position = v.position ${touched}
         FROM (VALUES ${Prisma.join(values)}) AS v(id, position)
@@ -240,7 +251,7 @@ async function writeCardOrder(
     const touched = moved === null
         ? Prisma.empty
         : Prisma.sql`,
-            updated_at = CASE WHEN c.id = ${moved.id}::text THEN (NOW() AT TIME ZONE 'UTC') ELSE c.updated_at END,
+            updated_at = CASE WHEN c.id = ${moved.id}::text THEN (statement_timestamp() AT TIME ZONE 'UTC') ELSE c.updated_at END,
             updated_by_id = CASE WHEN c.id = ${moved.id}::text THEN ${moved.actorId}::text ELSE c.updated_by_id END`;
     await tx.$executeRaw`
         UPDATE ticket_board_cards AS c SET position = v.position, column_id = ${columnId}::text ${touched}
@@ -282,9 +293,9 @@ export async function addColumn(sub: string, number: number, body: RequestTicket
     assertTicketNumber(number);
     return prisma.$transaction(async (tx) => {
         const context = await lockBoard(tx, number, person.id, session, "existing");
-        const columns = await tx.ticketBoardColumn.findMany({ where: { ticket_number: number }, select: { name: true } });
+        const columns = await tx.ticketBoardColumn.findMany({ where: { ticket_number: number }, select: { id: true } });
         if (columns.length >= BOARD_MAX_COLUMNS) throw columnLimit();
-        if (columns.some((column) => sameName(column.name, body.name))) throw columnNameTaken();
+        if (await columnNameInUse(tx, number, body.name, null)) throw columnNameTaken();
         try {
             await tx.ticketBoardColumn.create({ data: { ticket_number: number, name: body.name, position: columns.length } });
         } catch (error) {
@@ -309,8 +320,7 @@ export async function renameColumn(
     return prisma.$transaction(async (tx) => {
         const context = await lockBoard(tx, number, person.id, session, "existing");
         await findColumn(tx, number, columnId);
-        const others = await tx.ticketBoardColumn.findMany({ where: { ticket_number: number, id: { not: columnId } }, select: { name: true } });
-        if (others.some((column) => sameName(column.name, body.name))) throw columnNameTaken();
+        if (await columnNameInUse(tx, number, body.name, columnId)) throw columnNameTaken();
         try {
             await tx.ticketBoardColumn.update({ where: { id: columnId }, data: { name: body.name } });
         } catch (error) {

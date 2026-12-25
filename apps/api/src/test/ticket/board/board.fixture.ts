@@ -144,15 +144,25 @@ async function holdBoardLock(number: number) {
     await client.connect();
     await client.query("BEGIN");
     await client.query("SELECT ticket_number FROM ticket_boards WHERE ticket_number = $1 FOR UPDATE", [number]);
+    const { rows: [self] } = await client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
+    // The sessions that the holder blocks, with the sessions queued behind them (a waiter for a row lock queues behind the first waiter).
     const waiting = async (): Promise<number> => {
         const { rows } = await client.query<{ waiting: number }>(
-            "SELECT COUNT(*)::int AS waiting FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock' AND pid <> pg_backend_pid()",
+            `WITH RECURSIVE chain(pid) AS (
+                SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND $1::int = ANY(pg_blocking_pids(pid))
+                UNION
+                SELECT a.pid FROM pg_stat_activity a JOIN chain ON chain.pid = ANY(pg_blocking_pids(a.pid)) WHERE a.datname = current_database()
+            ) SELECT COUNT(*)::int AS waiting FROM chain`,
+            [self!.pid],
         );
         return rows[0]?.waiting ?? 0;
     };
     const release = async () => {
-        await client.query("COMMIT");
-        await client.end();
+        try {
+            await client.query("COMMIT");
+        } finally {
+            await client.end();
+        }
     };
     return { waiting, release };
 }
@@ -174,41 +184,50 @@ const settle = (call: Promise<unknown>): Promise<PromiseSettledResult<unknown>> 
     call.then((value): PromiseSettledResult<unknown> => ({ status: "fulfilled", value }), (reason: unknown): PromiseSettledResult<unknown> => ({ status: "rejected", reason }));
 
 /**
- * Hold the board row lock of one ticket, start every caller, wait until `waiters` sessions wait for a lock, then release (N2, L036).
+ * Run one race: `arrange` starts the calls (and waits for them to queue). The lock is always released and every call is awaited before the
+ * helper returns or throws, so no write of a failed race runs on into the cleanup of the next test (CODE r1 C1 F1).
+ */
+async function runRace(
+    number: number,
+    arrange: (holder: Awaited<ReturnType<typeof holdBoardLock>>, calls: Promise<PromiseSettledResult<unknown>>[]) => Promise<void>,
+    beforeRelease?: () => void,
+): Promise<PromiseSettledResult<unknown>[]> {
+    const holder = await holdBoardLock(number);
+    const calls: Promise<PromiseSettledResult<unknown>>[] = [];
+    let failure: unknown = null;
+    try {
+        await arrange(holder, calls);
+        beforeRelease?.();
+    } catch (error) {
+        failure = error;
+    }
+    await holder.release().catch((error: unknown) => { failure ??= error; });
+    const results = await Promise.all(calls);
+    if (failure !== null) throw failure;
+    return results;
+}
+
+/**
+ * Hold the board row lock of one ticket, start every caller, wait until `waiters` sessions wait for it, then release (N2, L036).
  * The `.then()` of `settle` starts each call before the wait (L042). Every caller reaches the lock before any of them can commit.
  */
-export async function raceOnBoardLock(number: number, waiters: number, start: () => Promise<unknown>[]): Promise<PromiseSettledResult<unknown>[]> {
-    const holder = await holdBoardLock(number);
-    try {
-        const calls = start().map(settle);
+export const raceOnBoardLock = (number: number, waiters: number, start: () => Promise<unknown>[], beforeRelease?: () => void) =>
+    runRace(number, async (holder, calls) => {
+        calls.push(...start().map(settle));
         await waitForWaiters(holder.waiting, waiters);
-        await holder.release();
-        return await Promise.all(calls);
-    } catch (error) {
-        await holder.release().catch(() => undefined);
-        throw error;
-    }
-}
+    }, beforeRelease);
 
 /**
  * The same race with a fixed arrival order: call 1 waits for the lock, then call 2 starts and waits, and so on. The lock queue is first in,
  * first out, so the calls commit in the order of the list. It sets "the later commit wins" (AC39) and the order of a delete and a move (AC21).
  */
-export async function raceInOrder(number: number, starts: Array<() => Promise<unknown>>): Promise<PromiseSettledResult<unknown>[]> {
-    const holder = await holdBoardLock(number);
-    try {
-        const calls: Promise<PromiseSettledResult<unknown>>[] = [];
+export const raceInOrder = (number: number, starts: Array<() => Promise<unknown>>, beforeRelease?: () => void) =>
+    runRace(number, async (holder, calls) => {
         for (const [index, start] of starts.entries()) {
             calls.push(settle(start()));
             await waitForWaiters(holder.waiting, index + 1);
         }
-        await holder.release();
-        return await Promise.all(calls);
-    } catch (error) {
-        await holder.release().catch(() => undefined);
-        throw error;
-    }
-}
+    }, beforeRelease);
 
 /** Delete the board rows of the tickets of one test file (cards, columns, boards: children first), then the ticket rows (L144). */
 export async function cleanupBoards(prefix: string): Promise<void> {
@@ -225,17 +244,21 @@ export async function cleanupBoards(prefix: string): Promise<void> {
  * exception instead. The trigger fires only for an email with the prefix `tbo-` of that file. The tests run serial on the `_test` database.
  */
 export async function withFailingLogInsert<T>(run: () => Promise<T>): Promise<T> {
-    await prisma.$executeRaw`
-        CREATE OR REPLACE FUNCTION board_test_fail_log() RETURNS trigger LANGUAGE plpgsql AS $$
-        BEGIN RAISE EXCEPTION 'forced logging_activities failure'; END $$`;
-    await prisma.$executeRaw`
-        CREATE TRIGGER board_test_fail_log BEFORE INSERT ON logging_activities FOR EACH ROW
-        WHEN (NEW.email LIKE 'tbo-%') EXECUTE FUNCTION board_test_fail_log()`;
     try {
+        await prisma.$executeRaw`
+            CREATE OR REPLACE FUNCTION board_test_fail_log() RETURNS trigger LANGUAGE plpgsql AS $$
+            BEGIN RAISE EXCEPTION 'forced logging_activities failure'; END $$`;
+        await prisma.$executeRaw`
+            CREATE TRIGGER board_test_fail_log BEFORE INSERT ON logging_activities FOR EACH ROW
+            WHEN (NEW.email LIKE 'tbo-%') EXECUTE FUNCTION board_test_fail_log()`;
         return await run();
     } finally {
-        await prisma.$executeRaw`DROP TRIGGER IF EXISTS board_test_fail_log ON logging_activities`;
-        await prisma.$executeRaw`DROP FUNCTION IF EXISTS board_test_fail_log()`;
+        // Each object is dropped on its own, so a failed trigger drop never leaves the function behind.
+        try {
+            await prisma.$executeRaw`DROP TRIGGER IF EXISTS board_test_fail_log ON logging_activities`;
+        } finally {
+            await prisma.$executeRaw`DROP FUNCTION IF EXISTS board_test_fail_log()`;
+        }
     }
 }
 

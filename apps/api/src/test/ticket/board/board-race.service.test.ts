@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import prisma from "../../../config/prisma.js";
-import { addCard, addColumn, createBoard, deleteColumn, markColumnDone, moveCard, updateCard } from "../../../modules/application/ticket/board/board.service.js";
-import { raceOnHeldLock } from "../ticket.fixture.js";
+import { addCard, addColumn, createBoard, deleteColumn, markColumnDone, moveCard, moveColumn, renameColumn, updateCard } from "../../../modules/application/ticket/board/board.service.js";
+import { resolveTicket } from "../../../modules/application/ticket/work/work.service.js";
+import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
+import { lockWaiters, raceOnHeldLock, waitUntil } from "../ticket.fixture.js";
 import {
     boardSummary, cleanupBoards, createBoardWorld, insertBoard, insertBoardTicket, insertCard, insertCards, raceInOrder, raceOnBoardLock, type BoardWorld,
 } from "./board.fixture.js";
@@ -11,13 +13,53 @@ import {
 const PREFIX = "tbc-";
 
 let world: BoardWorld;
+let fake: FakeStorage;
 
 beforeEach(async () => {
+    fake = installFakeStorage();
     world = await createBoardWorld(PREFIX);
 });
 afterEach(async () => {
+    fake.restore();
     await cleanupBoards(PREFIX);
 });
+
+/**
+ * Hold the ticket row `FOR UPDATE` like a ticket writer, start the calls one by one (each waits at the ticket lock, in this order), then
+ * let the holder run `write` and commit. The calls then run in the order of the lock queue (CODE r1 C1 F2, C2 F2).
+ */
+async function raceBehindTicketWriter(
+    number: number,
+    starts: Array<() => Promise<unknown>>,
+    write: (tx: Parameters<Parameters<typeof prisma.$transaction>[0]>[0]) => Promise<unknown> = async () => undefined,
+): Promise<PromiseSettledResult<unknown>[]> {
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => { release = resolve; });
+    let taken!: () => void;
+    const lockTaken = new Promise<void>((resolve) => { taken = resolve; });
+    const holder = prisma.$transaction(async (tx) => {
+        await tx.$queryRaw`SELECT number FROM tickets WHERE number = ${number} FOR UPDATE`;
+        taken();
+        await released;
+        await write(tx);
+    }, { timeout: 20_000 });
+    await lockTaken;
+    const calls: Promise<PromiseSettledResult<unknown>>[] = [];
+    let failure: unknown = null;
+    try {
+        for (const [index, start] of starts.entries()) {
+            calls.push(start().then((value): PromiseSettledResult<unknown> => ({ status: "fulfilled", value }), (reason: unknown): PromiseSettledResult<unknown> => ({ status: "rejected", reason })));
+            await waitUntil(async () => (await lockWaiters()) >= index + 1);
+        }
+    } catch (error) {
+        failure = error;
+    }
+    release();
+    await holder;
+    const results = await Promise.all(calls);
+    if (failure !== null) throw failure;
+    return results;
+}
 
 const fulfilled = (results: PromiseSettledResult<unknown>[]) => results.filter((result) => result.status === "fulfilled");
 const rejections = (results: PromiseSettledResult<unknown>[]) =>
@@ -188,5 +230,72 @@ describe("races on the board lock", () => {
         const positions = (await prisma.ticketBoardCard.findMany({ where: { ticket_number: ticket.number } })).map((card) => card.position).sort();
         expect(positions).toEqual([0, 1, 2, 3, 4]);
         expect(await boardSummary(ticket.number)).toHaveLength(3);
+    });
+
+    test("CODE r1 B F1: a card move that waited for the lock stores `updated_at` not before the commit that ran first", async () => {
+        const ticket = await insertBoardTicket(world);
+        const [todo, doing] = await insertBoard(ticket, world.budi);
+        const card = await insertCard(ticket, todo!, world.budi, "Kartu", 0);
+        let released = new Date();
+
+        await raceInOrder(ticket.number, [
+            () => updateCard(world.sari.sub, ticket.number, card.id, { title: "Dari Sari" }, world.sessions.sari),
+            () => moveCard(world.budi.sub, ticket.number, card.id, { column_id: doing!.id, position: 0 }, world.sessions.budi),
+        ], () => { released = new Date(); });
+
+        const stored = await prisma.ticketBoardCard.findUniqueOrThrow({ where: { id: card.id } });
+        expect(stored).toMatchObject({ title: "Dari Sari", column_id: doing!.id, updated_by_id: world.budi.person.id });
+        expect(stored.updated_at.getTime()).toBeGreaterThanOrEqual(released.getTime());
+    });
+
+    test("CODE r1 B F1: a column move that waited for the lock stores `updated_at` not before the commit that ran first", async () => {
+        const ticket = await insertBoardTicket(world);
+        const [todo] = await insertBoard(ticket, world.budi);
+        let released = new Date();
+
+        await raceInOrder(ticket.number, [
+            () => renameColumn(world.sari.sub, ticket.number, todo!.id, { name: "Antrean" }, world.sessions.sari),
+            () => moveColumn(world.budi.sub, ticket.number, todo!.id, { position: 2 }, world.sessions.budi),
+        ], () => { released = new Date(); });
+
+        const stored = await prisma.ticketBoardColumn.findUniqueOrThrow({ where: { id: todo!.id } });
+        expect(stored).toMatchObject({ name: "Antrean", position: 2 });
+        expect(stored.updated_at.getTime()).toBeGreaterThanOrEqual(released.getTime());
+    });
+});
+
+describe("a board write that waits for a ticket writer reads the ticket again after the lock (D12, D14; CODE r1 C1 F2, C2 F2)", () => {
+    test("a helper removal that commits while Sari's board write waits gives Sari 404 TICKET_NOT_FOUND, and the board stays", async () => {
+        const ticket = await insertBoardTicket(world);
+        const [todo] = await insertBoard(ticket, world.budi);
+        await insertCard(ticket, todo!, world.budi, "Kartu", 0);
+        const before = await boardSummary(ticket.number);
+
+        const results = await raceBehindTicketWriter(
+            ticket.number,
+            [() => addCard(world.sari.sub, ticket.number, { column_id: todo!.id, title: "Dari helper lama" }, world.sessions.sari)],
+            (tx) => tx.ticketHelper.deleteMany({ where: { ticket_number: ticket.number, person_id: world.sari.person.id } }),
+        );
+
+        expect(rejections(results)).toMatchObject([{ statusCode: 404, code: "TICKET_NOT_FOUND" }]);
+        expect(await boardSummary(ticket.number)).toEqual(before);
+    });
+
+    test("a resolve that commits while a board write waits gives the board write 409 BOARD_READ_ONLY, and the board stays", async () => {
+        const ticket = await insertBoardTicket(world);
+        const [todo] = await insertBoard(ticket, world.budi);
+        await insertCard(ticket, todo!, world.budi, "Kartu", 0);
+        const before = await boardSummary(ticket.number);
+
+        // The resolve queues first (a ticket writer), then the board write, so the resolve commits first.
+        const results = await raceBehindTicketWriter(ticket.number, [
+            () => resolveTicket(world.budi.sub, ticket.number, { body: "Sudah selesai", version: ticket.version, idempotency_key: crypto.randomUUID() }, [], world.sessions.budi),
+            () => addCard(world.budi.sub, ticket.number, { column_id: todo!.id, title: "Setelah resolve" }, world.sessions.budi),
+        ]);
+
+        expect(results[0]?.status).toBe("fulfilled");
+        expect(rejections(results)).toMatchObject([{ statusCode: 409, code: "BOARD_READ_ONLY" }]);
+        expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).status).toBe("resolved");
+        expect(await boardSummary(ticket.number)).toEqual(before);
     });
 });
