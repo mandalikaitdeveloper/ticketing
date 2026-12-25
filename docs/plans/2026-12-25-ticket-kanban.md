@@ -212,3 +212,4 @@ Filled by `github-tracking` after the approval.
 | review-CODE be | r2 | codex:gpt-6.2-sol (medium), 2 slices | `1c33bcd3` | delta `4422b233..1c33bcd3` | S APPROVED (3 low); T REVISE (4 medium, 3 low) | `docs/reviews/2026-12-25-ticket-kanban-code-be-r2-{S,T}.md` |
 | be-fix | CODE r2 (all accepted) | claude:sonnet | `5543f828` → `e8e96485` | board tests (race ×3), route-keys, `test:migration`, api gate, shared test, web typecheck, parity | 0 | 230 / 4 / 226 pass; mutation runs for T-F1, T-F4 |
 | contract-fix | CODE r2 S-F1, S-F2 | claude:sonnet (subagent) | `00cad07e` | shared board test, shared gate, web typecheck | 0 | Aliases removed; `.max` restored (zod counts code points; issue code `too_big`). New contract SHA `00cad07e` |
+| review-CODE be | r3 (cap) | codex:gpt-6.2-sol (medium) | `894039e0` | delta `1c33bcd3..894039e0` | REVISE: 0 high, 1 medium, 2 low | `docs/reviews/2026-12-25-ticket-kanban-code-be-r3.md`; all accepted; fix-only r4 next |
