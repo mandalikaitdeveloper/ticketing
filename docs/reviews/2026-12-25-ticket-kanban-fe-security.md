@@ -2,11 +2,12 @@
 
 Skill: frontend-security-review
 Scope: apps/web/src/features/ticket/board, apps/web/src/features/ticket/components/ticket-detail-page.tsx, apps/web/src/features/ticket/components/ticket-section-nav.tsx, apps/web/src/features/ticket/work/components/resolve-dialog.tsx, apps/web/src/features/ticket/work/components/work-text-dialog.tsx, apps/web/src/app/(application)/ticket/$number.tsx. Diff reviewed: `6c8fbec4..e0f96d54`, then the fixes `e0f96d54..ec84337f`, then the CODE review r1 fixes `ecae6b92..e74c0c0c`, then the CODE review r2 fixes `1d060a40..17c38e98`.
-Findings: 2 medium and 2 low, all fixed. No high finding.
+Findings: 3 medium and 2 low, all fixed. No high finding.
 1. F1 (low, FS06) `apps/web/src/features/ticket/board/board.errors.ts`, `boardErrorText`. A failed board write that is not an `ApiClientError` (for example a network failure) put the raw browser text, such as "Failed to fetch", in the error toast. Disposition: accepted, fixed in `ec84337f`.
 2. F2 (low, FF05) `apps/web/src/features/ticket/board/components/column-dialog.tsx` and `quick-add.tsx`. A 422 with no detail for a field showed nothing. Disposition: accepted, fixed in `ec84337f`.
 3. F3 (medium, FS01, BR3) `apps/web/src/features/ticket/components/ticket-detail-page.tsx` and `work/components/resolve-dialog.tsx`. A write answer or a rollback updated the cached board, so a cached board could show after a 403 or 404 of the GET. CODE review fe r1 found it (A-F1, B-F5, C-F1, C-F2); the first pass of this security review missed it. Disposition: accepted, fixed in `51fa7604`. CODE review fe r2 found one case still open (R2-S-F1): after a 404, a later failed GET replaced the error and the cached board showed again. Fixed in `fd911c0d`.
 4. F4 (medium, BR11, BR14) `apps/web/src/features/ticket/board/components/board-columns.tsx`. A release over the sticky ticket header, or outside the board right after a preview inside, sent the last previewed move. CODE review fe r2 found it (R2-S-F4, R2-T-F2); the earlier passes missed it. Disposition: accepted, fixed in `8519b96f`.
+5. F5 (medium, BR6, BR11, BR14) `apps/web/src/features/ticket/board/components/board-columns.tsx`. A second finger on the same card, or the point of an earlier touch drag, could decide a drop, and a drop on a board that turned read only was still sent. CODE review fe r3 found it (R3-F1, R3-F2); the earlier passes missed it. Disposition: accepted, fixed in `83c5bcb9`.
 Remediation: Applied.
 1. F1: `boardErrorText` returns "Terjadi kesalahan. Silakan coba lagi." for an error that is not an `ApiClientError`.
 2. F2: for a 422 that maps to no field, the column dialog sets a root form error and the quick add sets an error on `card_title`: "Perubahan tidak dapat disimpan. Coba lagi.".
@@ -29,6 +30,13 @@ Re-review of CODE review r2 fixes: Done on `17c38e98`.
 - `bun run --cwd apps/web test:ui src/test/ticket`: exit 0 (487 tests).
 - `verify-greps.ts --include-ui`: exit 0, "no hit (6a-6i, 3676 added line(s))".
 Delta `548dcb3e` (T14, FS01, BR3): a refused read (`null`) is stale at once, so a window focus asks again (`ui.md` → tab "Papan"). Only a GET 200 shows the board; no new call, key, storage, or `console` call. The tests for 403 and 404 failed before the change and pass after it. `test:logic src/test/ticket` (344 tests), `test:ui src/test/ticket` (487 tests), type check, conventions (0 error), and arch tests (10) exit 0.
+Delta of CODE review r3, `c6786e5b..a12e2262`:
+- F5: a touch release counts only for the finger that started the drag, the point is cleared at each drag start and on cancel, and a drop needs `can_edit`. Six tests in `board-drag.test.tsx` failed before `83c5bcb9` and pass after it; a mutation shows that the clear at drag start is needed.
+- R2-S-F2 (BR19): a write answer keeps the fact that the last GET failed, so the resolve warning stays hidden until a GET answers 200 (`a12e2262`). Its test failed before the fix. The tab behaves as before.
+- R3-F3: a test now fails without the `autoScroll` setting (`0adba6b0`).
+- Added lines: no new API call, endpoint, permission key, storage, redirect, HTML rendering, env read, or `console` call. No change to auth code, shared components, or dependencies.
+- `test:logic src/test/ticket` (344 tests), `test:ui src/test/ticket` (495 tests), type check, conventions (0 error), arch tests (10), and `verify-greps.ts --include-ui` exit 0.
+- Not run in a browser here: touch with two fingers, and a drop on a board that turns read only.
 Status: PASS
 
 ## Entry points
