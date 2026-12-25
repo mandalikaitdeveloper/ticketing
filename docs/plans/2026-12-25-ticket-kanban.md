@@ -136,21 +136,21 @@ Notes (only decisions a skill template cannot show):
 
 | Track | Owner | Worktree / branch | May write | Must not write |
 |---|---|---|---|---|
-| contract | `ARC` Mikael; executor `PENDING` | `feature/ticket-kanban` (this worktree) | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/`, `apps/api/src/test/setup.ts`, `packages/shared/src/ticket/board/`, `packages/shared/src/rbac/scope.ts`, `packages/shared/src/rbac/scope.test.ts`. ARC keeps these after the lock (team mode) | `apps/web/`, `apps/api/src/modules/`, other `apps/api/src/test/` paths |
-| be | `BE` Mikael; executor `PENDING` | `feature/ticket-kanban-be` (worktree from the contract SHA) | `apps/api/src/modules/application/ticket/board/`, `apps/api/src/modules/application/ticket/ticket.route.ts`, `apps/api/src/test/migration/ticket-board.migration.test.ts`, `apps/api/src/test/ticket/board/`, `apps/api/src/test/ticket/ticket-route-keys.table.ts`, `apps/api/src/test/ticket/route-keys.route.test.ts`, `apps/api/docs/DATABASE.md`, `docs/reviews/2026-12-25-ticket-kanban-be-*`, ledger rows of the plan | `apps/web/`, `packages/`, `apps/api/prisma/`, `apps/api/src/test/setup.ts` |
-| fe | `FE` Kujangga; executor `PENDING` (answered for Kujangga's session) | `feature/ticket-kanban-fe` (from the contract SHA) | `apps/web/src/features/ticket/board/`, `apps/web/src/features/ticket/components/ticket-detail-page.tsx`, `apps/web/src/features/ticket/components/ticket-section-nav.tsx`, `apps/web/src/features/ticket/work/components/resolve-dialog.tsx`, `apps/web/src/features/ticket/work/components/work-text-dialog.tsx`, `apps/web/src/app/(application)/ticket/$number.tsx`, `apps/web/src/test/ticket/board/`, `apps/web/src/test/ticket/work/resolve-dialog-board.test.tsx`, `apps/web/src/routeTree.gen.ts`, `docs/reviews/2026-12-25-ticket-kanban-fe-*`, ledger rows of the plan | `apps/api/`, `packages/` |
+| contract | `ARC` Mikael; executor `claude:sonnet` | `feature/ticket-kanban` (this worktree) | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/`, `apps/api/src/test/setup.ts`, `packages/shared/src/ticket/board/`, `packages/shared/src/rbac/scope.ts`, `packages/shared/src/rbac/scope.test.ts`. ARC keeps these after the lock (team mode) | `apps/web/`, `apps/api/src/modules/`, other `apps/api/src/test/` paths |
+| be | `BE` Mikael; executor `claude:sonnet` | `feature/ticket-kanban-be` (worktree from the contract SHA) | `apps/api/src/modules/application/ticket/board/`, `apps/api/src/modules/application/ticket/ticket.route.ts`, `apps/api/src/test/migration/ticket-board.migration.test.ts`, `apps/api/src/test/ticket/board/`, `apps/api/src/test/ticket/ticket-route-keys.table.ts`, `apps/api/src/test/ticket/route-keys.route.test.ts`, `apps/api/docs/DATABASE.md`, `docs/reviews/2026-12-25-ticket-kanban-be-*`, ledger rows of the plan | `apps/web/`, `packages/`, `apps/api/prisma/`, `apps/api/src/test/setup.ts` |
+| fe | `FE` Kujangga; executor `claude:sonnet` (answered for Kujangga's session) | `feature/ticket-kanban-fe` (from the contract SHA) | `apps/web/src/features/ticket/board/`, `apps/web/src/features/ticket/components/ticket-detail-page.tsx`, `apps/web/src/features/ticket/components/ticket-section-nav.tsx`, `apps/web/src/features/ticket/work/components/resolve-dialog.tsx`, `apps/web/src/features/ticket/work/components/work-text-dialog.tsx`, `apps/web/src/app/(application)/ticket/$number.tsx`, `apps/web/src/test/ticket/board/`, `apps/web/src/test/ticket/work/resolve-dialog-board.test.tsx`, `apps/web/src/routeTree.gen.ts`, `docs/reviews/2026-12-25-ticket-kanban-fe-*`, ledger rows of the plan | `apps/api/`, `packages/` |
 | docs | `ARC` Mikael (orchestrator) | `feature/ticket-kanban`: T26 after the `be` hand-off (T13); T18–T20 after the `fe` hand-off (T17) | merges (T26, T18), `docs/modules/ticket/board/`, `docs/prd/README.md`, `docs/modules/rbac/api.md`, Postman collection, the plan's ledger | `apps/*/src/`, `packages/` |
 | qa | `QA` Mikael | `feature/ticket-kanban`, after the records commit | `docs/qa/2026-12-25-ticket-kanban.md`, its review records in `docs/reviews/`, the plan's ledger | `apps/`, `packages/`, `docs/modules/` |
 
 ## Execution Context
 
-- Execution mode: `PENDING`
+- Execution mode: `1` (Full execution; user, start bundle 2026-12-25)
 - Transport: `cli` (orchestrator session; reviewers through `codex exec`)
 - Orchestrator: `claude:claude-opus-5-5` (this session)
 - Doc author: `claude:claude-opus-5-5` (orchestrator)
 - Doc reviewer: `codex:gpt-6.2-sol`, effort medium, read-only, `CODEX_HOME=/Users/mandalika/.codex`
-- Main executor (contract): `PENDING`
-- Parallel executors: `be = PENDING; fe = PENDING` (the `fe` answer stays for Kujangga's session)
+- Main executor (contract): `claude:sonnet` subagent (Agent tool) in this worktree; migration phase A/B per N1 (user, start bundle)
+- Parallel executors: `be = claude:sonnet` subagent in worktree `feature/ticket-kanban-be`; `fe = claude:sonnet` for Kujangga's session (user, start bundle)
 - Code reviewer: `codex:gpt-6.2-sol`, effort medium, read-only (another family when an executor is Codex, N8)
 - Review cap: 3
 - Finish: push `feature/ticket-kanban` (docs, contract, be) and keep the milestone current; no PR into `dev` in this run
@@ -186,3 +186,4 @@ Filled by `github-tracking` after the approval.
 | review-PLAN | r3 | codex:gpt-6.2-sol (medium) | `e9ef007a` | `codex exec -s read-only` (delta `06ef1c9b..e9ef007a`) | REVISE, 0 high, 1 medium, 1 low (cap) | `docs/reviews/2026-12-25-ticket-kanban-plan-r3.md`; fixed in the next commit |
 | review-PLAN | r4 | codex:gpt-6.2-sol (medium) | `38126a7e` | `codex exec -s read-only` (fix-only, delta `e9ef007a..38126a7e`) | APPROVED, 0 findings | `docs/reviews/2026-12-25-ticket-kanban-plan-r4.md` |
 | lesson | – | claude:claude-opus-5-5 | `38126a7e` → this commit | `bun .agents/skills/lessons-learned/scripts/lessons.ts check` | ok | L245 (DESIGN r1 F5, PLAN r1 F12) |
+| start-bundle | – | user | `db615260` | AskUserQuestion | approved | Docs + plan approved with BR4, BR5, BR19, BR21, AC44 changes; mode 1; executors contract, be, fe = `claude:sonnet`; createdb yes; Redis = second instance on port 6380 |
