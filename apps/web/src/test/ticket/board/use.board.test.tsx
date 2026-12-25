@@ -41,7 +41,7 @@ const named = (name: string): ResponseTicketBoardDTO => {
     answer.board!.columns[1]!.name = name;
     return answer;
 };
-const secondName = (answer: ResponseTicketBoardDTO | undefined) => answer?.board?.columns[1]?.name;
+const secondName = (answer: ResponseTicketBoardDTO | null | undefined) => answer?.board?.columns[1]?.name;
 
 describe("board query", () => {
     it("lives under the ticket root and sends no request without a read key", async () => {

@@ -130,7 +130,7 @@ describe("open card warning in the resolve dialog", () => {
         const client = cachedClient();
         vi.mocked(boards.get).mockRejectedValueOnce(new ApiClientError(404, "Tiket tidak ditemukan")).mockReturnValue(new Promise(() => undefined));
         setup(undefined, client);
-        await waitFor(() => expect(client.getQueryState(boardQueries.detail(ticket.number).queryKey)?.status).toBe("error"));
+        await waitFor(() => expect(client.getQueryData(boardQueries.detail(ticket.number).queryKey)).toBeNull());
         await writeWhileOpen(client);
         expect(screen.queryByText(warning)).toBeNull();
     });

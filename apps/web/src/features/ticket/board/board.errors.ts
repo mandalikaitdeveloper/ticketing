@@ -1,7 +1,7 @@
 import { TICKET_BOARD_ERROR } from "@ticketing/shared/ticket/board/board.schema";
 import { ApiClientError, apiErrorCode } from "@/lib/api";
 
-/** The viewer may not read this board: the tab hides, and no write answer brings it back. */
+/** The viewer may not read this board: the tab hides until a GET answers again. */
 export const isBoardDenied = (error: unknown): boolean =>
     error instanceof ApiClientError && (error.status === 403 || error.status === 404);
 

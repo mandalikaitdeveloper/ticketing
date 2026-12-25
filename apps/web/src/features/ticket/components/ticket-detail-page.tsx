@@ -10,7 +10,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { usePageTitle } from "@/components/providers/page-title";
 import { usePermissions } from "@/features/auth/use.permissions";
 import { BoardTab } from "../board/components/board-tab";
-import { isBoardDenied } from "../board/board.errors";
 import { useBoard } from "../board/use.board";
 import { ApiClientError } from "@/lib/api";
 import { isAuthError } from "@/lib/list-page";
@@ -83,7 +82,7 @@ export function TicketDetailPage({ number, tab, onTabChange, page, onHistoryPage
     const [openedAt] = useState(() => Date.now());
     const board = useBoard(number, canReadBoard);
     // `readAt` is the time of the GET: a write answer that updates the cache does not count as a read.
-    const showBoard = canReadBoard && board.data !== undefined && board.data.readAt >= openedAt && !isBoardDenied(board.error);
+    const showBoard = canReadBoard && !!board.data && board.data.readAt >= openedAt;
     const activeTab = tab === "papan" && !showBoard ? "deskripsi" : tab;
     const ticket = query.data;
     // The person who reads every ticket returns to the queue, the assignee to the worklist (ui.md → Back link).

@@ -6,7 +6,7 @@ import {
 } from "@ticketing/shared/ticket/board/board.schema";
 import { apiErrorCode, type ApiClientError } from "@/lib/api";
 import { errorAtom, notificationAtom } from "@/shared/store";
-import { boardErrorText, isBoardDenied } from "./board.errors";
+import { boardErrorText } from "./board.errors";
 import { applyCardMove, applyColumnMove } from "./board.move";
 import { boardMutationKey, boardQueries, type BoardRead } from "./board.queries";
 import * as service from "./board.service";
@@ -20,7 +20,7 @@ type ColumnMove = { columnId: string; position: number };
  * The board to show: the last server answer with the pending moves on top, in queue order. The cache holds server answers only,
  * so a failed move disappears by itself and a newer answer is never overwritten by an older board.
  */
-export function useShownBoard(number: number, answer: ResponseTicketBoardDTO | undefined): ResponseTicketBoardDTO | undefined {
+export function useShownBoard(number: number, answer: ResponseTicketBoardDTO | null | undefined): ResponseTicketBoardDTO | undefined {
     const pending = useMutationState({
         filters: { mutationKey: boardMutationKey(number), status: "pending" },
         select: (mutation) => ({ kind: mutation.options.mutationKey?.at(-1), variables: mutation.state.variables }),
@@ -36,7 +36,7 @@ export function useShownBoard(number: number, answer: ResponseTicketBoardDTO | u
             return applyColumnMove(board, columnId, position);
         }
         return board;
-    }, answer);
+    }, answer ?? undefined);
 }
 
 interface BoardWrite<Variables> {
@@ -67,9 +67,9 @@ function useActionBoardWrite<Variables>(number: number, { kind, mutate, success,
         onMutate: cancel,
         onSuccess: async (answer) => {
             await cancel();
-            // Only over a GET answer that no refusal followed. The write answer is not a read, so it keeps `readAt` (BR3).
-            const denied = isBoardDenied(client.getQueryState(queryKey)?.error);
-            client.setQueryData<BoardRead>(queryKey, (read) => (read && !denied ? { ...answer, readAt: read.readAt } : undefined));
+            // Only over a GET answer. The write answer is not a read, so it keeps `readAt` (BR3), and only a GET tells whether
+            // the viewer may still edit: the answer can be older than the last GET.
+            client.setQueryData<BoardRead>(queryKey, (read) => read && { ...answer, can_edit: read.can_edit, readAt: read.readAt });
             if (success) notify({ title: "Papan", message: success });
         },
         onError: (error) => {

@@ -149,4 +149,19 @@ describe("pending moves over the server answer (A-F2, A-F3, B-F4, D-F1)", () => 
         });
         expect(seen).toEqual(Array(5).fill(inMiddle("Dikerjakan")));
     });
+
+    it("never takes the edit right from a write answer, also when the final GET fails (R2-S-F3)", async () => {
+        const move = deferred<ResponseTicketBoardDTO>();
+        vi.mocked(service.moveCard).mockReturnValueOnce(move.promise);
+        const { client, result } = await setup();
+        act(() => { result.current.action.moveCard.mutate(toMiddle); });
+        await waitFor(() => expect(service.moveCard).toHaveBeenCalledOnce());
+        // The ticket is resolved by another session: this GET says read only, and the write was answered before that.
+        vi.mocked(service.get).mockResolvedValueOnce(makeBoard(false)).mockRejectedValue(refused());
+        await act(() => client.refetchQueries({ queryKey: boardQueries.detail(42).queryKey }));
+        await waitFor(() => expect(result.current.shown?.can_edit).toBe(false));
+        await act(async () => { move.resolve(makeBoard(true)); });
+        await waitFor(() => expect(service.get).toHaveBeenCalledTimes(3));
+        expect(result.current.shown?.can_edit).toBe(false);
+    });
 });

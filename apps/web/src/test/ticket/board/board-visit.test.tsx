@@ -5,6 +5,7 @@ import { Provider, createStore } from "jotai";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResponseTicketBoardDTO } from "@ticketing/shared/ticket/board/board.schema";
+import { boardQueries } from "@/features/ticket/board/board.queries";
 import * as boards from "@/features/ticket/board/board.service";
 import { useActionBoard, useBoard } from "@/features/ticket/board/use.board";
 import { ApiClientError } from "@/lib/api";
@@ -85,5 +86,30 @@ describe("a write of an earlier visit (A-F1, B-F5, C-F1)", () => {
         await act(async () => { settle(write); });
         await pause(10);
         hidden();
+    });
+});
+
+describe("a denied read during one visit (R2-S-F1)", () => {
+    it("stays hidden through a later failed GET and a late write, until a GET answers 200", async () => {
+        const { client, write } = await leaveWithMove();
+        const get = await reopen(client);
+        await act(async () => { get.resolve(makeBoard()); });
+        await screen.findByRole("tab", { name: "Papan" });
+        const read = async (answer: Promise<ResponseTicketBoardDTO>) => {
+            vi.mocked(boards.get).mockReturnValueOnce(answer);
+            await act(() => client.refetchQueries({ queryKey: boardQueries.detail(1087).queryKey }));
+            await pause(10);
+        };
+        await read(Promise.reject(notFound));
+        hidden();
+        await read(Promise.reject(new ApiClientError(500, "Server rusak")));
+        hidden();
+        // The reload after the write stays open, so only the write answer can change the cache.
+        vi.mocked(boards.get).mockReturnValue(new Promise(() => undefined));
+        await act(async () => { write.resolve(makeBoard()); });
+        await pause(10);
+        hidden();
+        await read(Promise.resolve(makeBoard()));
+        expect(boardTab()).not.toBeNull();
     });
 });

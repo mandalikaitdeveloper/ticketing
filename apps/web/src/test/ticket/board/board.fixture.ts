@@ -42,7 +42,7 @@ export function makeBoard(canEdit = true): ResponseTicketBoardDTO {
 }
 
 /** The card titles of each column, in order. */
-export const layout = (answer: ResponseTicketBoardDTO | undefined) =>
+export const layout = (answer: ResponseTicketBoardDTO | null | undefined) =>
     answer?.board?.columns.map((column) => [column.name, column.cards.map((card) => card.title)]);
 
 /** A board that an earlier visit left in the cache: its GET answered a minute ago. */

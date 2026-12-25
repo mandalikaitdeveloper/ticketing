@@ -16,8 +16,8 @@ function useOpenCardCount(number: number) {
     const [openedAt] = useState(() => Date.now());
     const board = useBoard(number, canRead);
     // Only a GET answer of this opening counts, never a cached one or a write answer.
-    const fresh = canRead && !board.isError && board.data !== undefined && board.data.readAt >= openedAt;
-    const progress = fresh ? board.data?.board?.progress : undefined;
+    const read = canRead && !board.isError && board.data && board.data.readAt >= openedAt ? board.data : undefined;
+    const progress = read?.board?.progress;
     return progress ? progress.total - progress.done : 0;
 }
 

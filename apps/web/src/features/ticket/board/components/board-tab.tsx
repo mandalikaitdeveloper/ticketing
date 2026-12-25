@@ -32,7 +32,8 @@ function LoadFailed({ retrying, onRetry }: LoadFailedProps) {
 
 interface BoardTabProps {
     ticket: ResponseTicketDTO;
-    query: UseQueryResult<ResponseTicketBoardDTO>;
+    /** `null` is a refused read; the page shows no tab for it. */
+    query: UseQueryResult<ResponseTicketBoardDTO | null>;
 }
 
 /** The content of the "Papan" tab. The ticket detail owns the query, because its answer also shows the tab. */
