@@ -120,8 +120,9 @@ Notes (only decisions a skill template cannot show):
   | `DELETE /board/cards/:card_id` | 200 | + `BOARD_NOT_FOUND`, `BOARD_CARD_NOT_FOUND` |
 
   "+" means the codes of `POST /board` except `BOARD_EXISTS` and the body 422 also apply. Every
-  route with `:column_id` or `:card_id` answers 422 for a non-UUID param (`validate("param")`), and
-  `:number` 422 for a non-positive or too large number. The two `DELETE` routes take no body. Every
+  route with `:column_id` or `:card_id` answers 422 for a non-UUID param (`validate("param")`).
+  `:number` answers 422 for a non-positive or non-integer value, and 404 `TICKET_NOT_FOUND` for an
+  integer above the Postgres `int` range (H03, `assertTicketNumber`; CODE review be r1 A-F2). The two `DELETE` routes take no body. Every
   successful write answers the same board answer as `GET /board`. Every route answers 401 without a
   token (route-key test).
 - N7 (abuse cases → tests): AB1, AB10 → T10 (Rina); AB2 → T8; AB3 → T10 (AC28); AB4 → T9 (AC30);
@@ -158,7 +159,7 @@ Notes (only decisions a skill template cannot show):
 - Team mode: team (`bun run team:whoami`, 2026-12-25)
 - Positions: `SA=Mikael; ARC=Mikael; BE=Mikael; FE=Kujangga; QA=Mikael` (this run: SA, ARC, BE; FE and QA later)
 - QA report: `docs/qa/2026-12-25-ticket-kanban.md` (black box AC1–AC44, white box BR1–BR26)
-- Contract SHA: `90533b73` (T4 `41bc2126`, fix `a5476436`, security fix F1 `90533b73` after the lock)
+- Contract SHA: `e93eb83b` (T4 `41bc2126`, fix `a5476436`, security fix F1 `90533b73`, CODE r1 fix `e93eb83b`, after the lock)
 - Fork SHA (track worktrees start here): `a5476436` plus the docs-only records commit of T6 (the `be` worktree branches from the T6 commit)
 - Base commit: `882d610f` (`origin/dev`)
 - Environment per track (O3, 2026-12-25): one slot, used by the contract track in this worktree, then by the `be` worktree after the contract settles (never at the same time). Dev database `ticketing_ticket_kanban`, test database `ticketing_ticket_kanban_test` (createdb approved by the user). Redis: a second instance `redis-server --port 6380 --save '' --appendonly no` (user choice; the host Redis on 6379 and 6390 have no free index, L105); `.env` `REDIS_DB=0`, `.env.test` `REDIS_DB=1`, both `REDIS_PORT=6380`. API port 4010 (`.env`). Baseline 2026-12-25 on `089d8259`: `test:migration` 207 pass; `route-keys.route.test.ts` 4 pass
@@ -200,3 +201,10 @@ Filled by `github-tracking` after the approval.
 | security | T11 | claude:sonnet | `db272286` → `3cdbd534` | backend-security-review on `1abcf863..HEAD` | checkpoint | `docs/reviews/2026-12-25-ticket-kanban-be-security.md`: F1 high (no control-character check on name, title, notes in the contract: NUL → 500), F2 low (test helper raw call). Orchestrator check: commits exist; board tests rerun 164 pass; test titles cover AC rows and races |
 | disposition | T11 | claude:claude-opus-5-5 (orchestrator) | `3cdbd534` | – | – | F1 accepted: contract change after the lock = ARC dispatch to the contract executor (fe not started, nothing to pause); then merge into the `be` worktree and a `be` continuation with NUL/LF/bidi 422 route tests. F2 accepted |
 | contract-fix | T4 (F1) | claude:sonnet (subagent) | `1abcf863` → `90533b73` | `bun test src/ticket/board`; `packages/shared gate`; api/web typecheck | 0 | RED 2 fail → GREEN 21 pass; gate 788 pass. New contract SHA `90533b73`; lesson L246 |
+| be-fix | F1 BE part | claude:sonnet | `e42f81c3` → `d56ec536` | `bun run --cwd apps/api test src/test/ticket/board/board.route.test.ts` | 0 | 76 pass; mutation without the title check: 3 card-title tests fail |
+| be-fix | F2 | claude:sonnet | `d56ec536` → `031f3eb4` | api typecheck; Q18 test | 0 | No unsafe raw call in the board tests |
+| security | T11 re-review | claude:sonnet | `031f3eb4` → `4422b233` | `docs/reviews/2026-12-25-ticket-kanban-be-security.md` | PASS | F1, F2 fixed. Orchestrator: `check:security` on `882d610f..4422b233` PASS (41 files); route tests rerun 76 pass |
+| be-final | track checks | claude:sonnet | `4422b233` | board tests, route-keys, `test:migration`, `apps/api gate`, shared test, web typecheck, `check:parity` | 0 | 173 / 4 / 224 pass; gate 0 error; shared 788 pass; parity 0 error |
+| review-CODE be | r1 launch | codex:gpt-6.2-sol (medium) | `4422b233` | 4 slices (A contract, B source, C1, C2 tests), diff `c5e35a0d..4422b233`, prompts `/tmp/ticket-kanban/code/prompt-*.txt` | running | – |
+| review-CODE be | r1 | codex:gpt-6.2-sol (medium), 4 slices | `4422b233` | `codex exec -s read-only` per slice | REVISE: 0 high, 11 medium, 16 low | `docs/reviews/2026-12-25-ticket-kanban-code-be-r1-{A,B,C1,C2}.md`; dispositions there; 3 low accepted risks (A-F3, A-F4, B-F3); N6 fixed in this commit |
+| contract-fix | CODE r1 A-F1, F5, F6 | claude:sonnet (subagent) | `2a5aac30` → `e93eb83b` | `bun test src/ticket/board`; shared gate; api/web typecheck | 0 | Code-point length limits; one base column-name schema; fixture progress. New contract SHA `e93eb83b`. Orchestrator rerun: board schema tests pass |
