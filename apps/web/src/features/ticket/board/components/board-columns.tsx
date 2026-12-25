@@ -20,7 +20,7 @@ const OVERLAY_CLASS = "board-drag-overlay";
 
 /**
  * The scroll during a pointer drag. The dnd-kit default (a fifth of the width, 10 px each 5 ms) moves a narrow board by two
- * columns before the user can stop. At most 400 px/s, from a narrow strip at the side edges; past the edge it still scrolls.
+ * columns before the user can stop. Here: a narrow strip at the side edges, 400 px/s at the edge, faster past it.
  */
 const AUTO_SCROLL = { acceleration: 2, threshold: { x: 0.05, y: 0.2 } };
 
