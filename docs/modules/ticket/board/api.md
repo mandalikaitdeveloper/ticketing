@@ -35,14 +35,14 @@ the guard (AB1). No existing ticket response gains a board field (L034, BR4).
 | GET | `/api/app/tickets/:number/board` | The board answer: `can_edit` and the board or `null` (ui.md → Tab Papan; Resolve dialog Alert) | 200 | 401, 403, 404, 422 | AC1, AC4–AC6, AC12, AC17, AC31–AC34, AC42, AC43 | planned |
 | POST | `/api/app/tickets/:number/board` | Create the board with the three default columns (ui.md → Buat papan). Activity log `CREATE` | 201 | 401, 403, 404, 409, 422 | AC2, AC3, AC13 | planned |
 | POST | `/api/app/tickets/:number/board/columns` | Add a column at the end (Dialog kolom → Tambah). Activity log `CREATE` | 201 | 401, 403, 404, 409, 422 | AC14–AC16 | planned |
-| PATCH | `/api/app/tickets/:number/board/columns/:columnId` | Rename a column (Dialog kolom → Simpan). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC14 | planned |
-| POST | `/api/app/tickets/:number/board/columns/:columnId/move` | Put a column at `position` (0-based) (drag; Geser ke kiri/kanan). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC22 | planned |
-| POST | `/api/app/tickets/:number/board/columns/:columnId/done` | Move the done mark to this column (Jadikan kolom selesai). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC17, AC19 | planned |
-| DELETE | `/api/app/tickets/:number/board/columns/:columnId` | Delete an empty, not-done column (ConfirmDialog hapus kolom). Activity log `DELETE` | 200 | 401, 403, 404, 409, 422 | AC18, AC20, AC21 | planned |
+| PATCH | `/api/app/tickets/:number/board/columns/:column_id` | Rename a column (Dialog kolom → Simpan). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC14 | planned |
+| POST | `/api/app/tickets/:number/board/columns/:column_id/move` | Put a column at `position` (0-based) (drag; Geser ke kiri/kanan). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC22 | planned |
+| POST | `/api/app/tickets/:number/board/columns/:column_id/done` | Move the done mark to this column (Jadikan kolom selesai). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC17, AC19 | planned |
+| DELETE | `/api/app/tickets/:number/board/columns/:column_id` | Delete an empty, not-done column (ConfirmDialog hapus kolom). Activity log `DELETE` | 200 | 401, 403, 404, 409, 422 | AC18, AC20, AC21 | planned |
 | POST | `/api/app/tickets/:number/board/cards` | Add a card at the bottom of `column_id` (+ Kartu). Activity log `CREATE` | 201 | 401, 403, 404, 409, 422 | AC23–AC27 | planned |
-| PATCH | `/api/app/tickets/:number/board/cards/:cardId` | Change title, notes, target date, card assignee (Dialog Ubah kartu). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC29–AC31, AC38, AC39 | planned |
-| POST | `/api/app/tickets/:number/board/cards/:cardId/move` | Put a card in `column_id` at `position` (0-based) (drag; Dialog Pindahkan kartu). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC27, AC28 | planned |
-| DELETE | `/api/app/tickets/:number/board/cards/:cardId` | Delete a card permanently (ConfirmDialog hapus kartu). Activity log `DELETE` with the ticket number and the card title | 200 | 401, 403, 404, 409, 422 | AC38, AC40 | planned |
+| PATCH | `/api/app/tickets/:number/board/cards/:card_id` | Change title, notes, target date, card assignee (Dialog Ubah kartu). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC29–AC31, AC38, AC39 | planned |
+| POST | `/api/app/tickets/:number/board/cards/:card_id/move` | Put a card in `column_id` at `position` (0-based) (drag; Dialog Pindahkan kartu). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC27, AC28 | planned |
+| DELETE | `/api/app/tickets/:number/board/cards/:card_id` | Delete a card permanently (ConfirmDialog hapus kartu). Activity log `DELETE` with the ticket number and the card title | 200 | 401, 403, 404, 409, 422 | AC38, AC40 | planned |
 
 Every write answers the whole board answer (same shape as `GET`), so the client replaces its cache
 with one object and sees the last-write-wins result of other editors (BR22). No write takes a
@@ -51,7 +51,7 @@ create gets 409 `BOARD_EXISTS`; a repeated card create makes a second card (acce
 delete it; no business harm; SOP decisions S11).
 
 The `:number` param is a positive integer within the Postgres `int` range (`assertTicketNumber`);
-`:columnId` and `:cardId` are UUIDs (`validate("param", ...)`).
+`:column_id` and `:card_id` are UUIDs (`validate("param", ...)`).
 
 ## Request and answer shapes (names only)
 
@@ -60,14 +60,14 @@ The `:number` param is a positive integer within the Postgres `int` range (`asse
 | `GET /board` | param `number` | `can_edit` (boolean: `boardEdit` covers the viewer AND the window of BR6 is open), `board`: `null` or `{ created_at, progress: { done, total }, columns: [ { id, name, position, is_done, cards: [ { id, title, notes, target_date, is_late, position, assignee: { id, name, is_member } or null, created_by: { id, name }, updated_by: { id, name }, created_at, updated_at } ] } ] }`. Columns by `position`; cards by `position` |
 | `POST /board` | none (strict empty object) | the board answer |
 | `POST /board/columns` | `name` | the board answer |
-| `PATCH /board/columns/:columnId` | `name` | the board answer |
-| `POST /board/columns/:columnId/move` | `position` (int 0..9; a value past the end puts the column last) | the board answer |
-| `POST /board/columns/:columnId/done` | none (strict empty object) | the board answer |
-| `DELETE /board/columns/:columnId` | none | the board answer |
+| `PATCH /board/columns/:column_id` | `name` | the board answer |
+| `POST /board/columns/:column_id/move` | `position` (int 0..9; a value past the end puts the column last) | the board answer |
+| `POST /board/columns/:column_id/done` | none (strict empty object) | the board answer |
+| `DELETE /board/columns/:column_id` | none | the board answer |
 | `POST /board/cards` | `column_id`, `title` | the board answer |
-| `PATCH /board/cards/:cardId` | at least one of `title`, `notes`, `target_date` (nullable), `assignee_id` (nullable) | the board answer |
-| `POST /board/cards/:cardId/move` | `column_id`, `position` (int 0..199; past the end = last) | the board answer |
-| `DELETE /board/cards/:cardId` | none | the board answer |
+| `PATCH /board/cards/:card_id` | at least one of `title`, `notes`, `target_date` (nullable), `assignee_id` (nullable) | the board answer |
+| `POST /board/cards/:card_id/move` | `column_id`, `position` (int 0..199; past the end = last) | the board answer |
+| `DELETE /board/cards/:card_id` | none | the board answer |
 
 Every request schema is `.strict()`: a server field (`created_by_id`, `is_done` on a card,
 `ticket_number`, `id`) gives 422 (AB11). Text fields trim before the length check; `notes` may be
@@ -81,8 +81,8 @@ empty.
 | 403 | `BOARD_EDIT_FORBIDDEN` | The person reads the board but is not an editor | BR5 |
 | 404 | `TICKET_NOT_FOUND` | Ticket missing or out of the read scope (same answer, OWASP API1) | BR3 |
 | 404 | `BOARD_NOT_FOUND` | A write other than create on a ticket without a board | BR1 |
-| 404 | `BOARD_COLUMN_NOT_FOUND` | `:columnId` or `column_id` not on this board | BR14, AB3 |
-| 404 | `BOARD_CARD_NOT_FOUND` | `:cardId` not on this board | AB3 |
+| 404 | `BOARD_COLUMN_NOT_FOUND` | `:column_id` or `column_id` not on this board | BR14, AB3 |
+| 404 | `BOARD_CARD_NOT_FOUND` | `:card_id` not on this board | AB3 |
 | 409 | `BOARD_EXISTS` | Create on a ticket that has a board | BR2 |
 | 409 | `BOARD_READ_ONLY` | The ticket has no PIC, or its status is not `new`, `in_progress`, `waiting_requester` | BR6 |
 | 409 | `BOARD_COLUMN_LIMIT` | An eleventh column | BR8 |

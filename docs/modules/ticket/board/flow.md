@@ -130,7 +130,7 @@ whose position changed only because another item moved keeps its `updated_at` an
 A column move sets `updated_at` on the moved column only. A list holds at most 10 columns or 200
 cards, so each statement is bounded.
 
-## Done mark (`POST /columns/:columnId/done`)
+## Done mark (`POST /columns/:column_id/done`)
 
 Inside the lock: when the target is already done, return the board (no change, no log row). Else
 `UPDATE ... SET is_done = false WHERE ticket_number = $1 AND is_done`, then

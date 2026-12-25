@@ -12,83 +12,118 @@ The Requester never sees the board (BR4). Board writes never touch the ticket ro
 its version (BR20). Access reuses existing keys through two new `ticketScope` families, so no ERP
 registry change is needed ([api.md](../modules/ticket/board/api.md) → Gate). Data: three new tables
 with constraints and one board lock per write ([data.md](../modules/ticket/board/data.md),
-[flow.md](../modules/ticket/board/flow.md)). Screens: a fourth tab "Papan" on the ticket detail and
-the resolve dialog `Alert` ([ui.md](../modules/ticket/board/ui.md)). `docs/product-context.md`
-gains the board terms and the scope line (user, Ready stop 2026-12-25).
+[flow.md](../modules/ticket/board/flow.md)). Screens: a fourth tab "Papan" (hash `#papan`) on the
+ticket detail and the resolve dialog `Alert` ([ui.md](../modules/ticket/board/ui.md)).
+`docs/product-context.md` gains the board terms and the scope line (user, Ready stop 2026-12-25).
 
 Non-goals: README → Problem and impact → Non-goals (no notifications, no board data outside the tab,
 no version check, no board delete, no new permission key).
 
 Scope of the first pipeline run (user, 2026-12-25): discovery → design → this plan → reviews → start
 bundle → contract lock → `be` track → CODE review of `be` → push `feature/ticket-kanban`. The `fe`
-track (FE Kujangga) and the `qa` group (QA Mikael) follow later from the GitHub milestone. No PR into
-`dev` in this run.
+track (FE Kujangga), the records step, and the `qa` group (QA Mikael) follow later from the GitHub
+milestone. No PR into `dev` in this run.
 
 ## Per position
 
-Hand-off order: SA → ARC → BE / FE → ARC (records) → QA (`docs/team.md` → Hand-offs).
+Hand-off order: SA → ARC → BE / FE → ARC (records) → QA (`docs/team.md` → Hand-offs). Every
+position appends its own rows to the ledger of this plan on the branch it works on (`docs/plans/**`
+is `all` in `docs/team.md` → Path ownership).
 
 | Position | Holder | Tasks | Done when | Hand-off to |
 |---|---|---|---|---|
 | SA | Mikael | T1–T3 | Ready stop passed (2026-12-25); `ui.md` requirements written; SA hand-off note with the self-review | ARC (Mikael) |
-| ARC | Mikael | T4–T6, T17–T18 | Start bundle approved, `self-review ARC` row, contract SHA (`packages/shared` gate green, migration applied and tested). Records: module docs `implemented`, PRD row, rbac guard rows, Postman | BE (Mikael), FE (Kujangga); after T17: QA (Mikael) |
-| BE | Mikael | T7–T11 | `be` tasks in the ledger, affected tests and API type check green, security evidence file, `be` CODE review `APPROVED`, `feature/ticket-kanban-be` merged into `feature/ticket-kanban` | ARC (Mikael) for records, after FE |
-| FE | Kujangga | T12–T16 | `fe` tasks in the ledger, affected tests and web type check green, security evidence file, `fe` CODE review `APPROVED`, `feature/ticket-kanban-fe` merged into `feature/ticket-kanban` | ARC (Mikael) for records |
-| QA | Mikael | T19–T22 | CODE branch review `APPROVED`, QA report PASS, no open high or medium finding, sign-off | User (end stop) |
+| ARC | Mikael | T4–T6, T18–T21 | Start bundle approved, `self-review ARC` row, contract SHA (`packages/shared` gate green, migration applied, existing migration suite green). Records: track merges, strict parity, module docs `implemented`, PRD row, rbac guard rows, Postman | BE (Mikael), FE (Kujangga); after T20: QA (Mikael) |
+| BE | Mikael | T7–T13 | `be` tasks in the ledger, affected tests and API type check green, security evidence file, `be` CODE review `APPROVED`, branch `feature/ticket-kanban-be` ready | ARC (Mikael), who merges it (T18) |
+| FE | Kujangga | T14–T17 | `fe` tasks in the ledger, affected tests and web type check green, non-strict parity, security evidence file, `fe` CODE review `APPROVED`, branch `feature/ticket-kanban-fe` ready | ARC (Mikael), who merges it (T18) |
+| QA | Mikael | T22–T25 | Full gate baseline after T20 (`orchestrator` O7 step 1, `docs/team.md` → Hand-offs), CODE branch review `APPROVED`, QA report PASS, no open high or medium finding, sign-off | User (end stop) |
 
-The full gate (`backend-verify`, `frontend-verify`) runs once on the final commit in
-`branch-finish` §2, in the QA holder's session (flow §1 principle 8). It is not a task.
+The full gate (`backend-verify`, `frontend-verify`) runs once, in the QA holder's session, after the
+records commit (T20) and before the CODE branch review and T23–T24. `branch-finish` §2 reuses that
+evidence when later commits only add the QA report, review records, or ledger rows.
 
 ## Tasks
 
 | # | Track | Owner | Layer | Files | REQUIRED SKILL | Rules | Verification | Depends |
 |---|---|---|---|---|---|---|---|---|
-| T1 | docs | SA | discovery | `docs/modules/ticket/board/README.md`, `docs/modules/ticket/board/ui.md`, `docs/product-context.md`, `docs/prd/README.md` (row) | `feature-discovery`, `feature-design`, `module-documentation` | – | Ready stop recorded 2026-12-25 (commit `f62bd983`); ui.md in `ddfa646b` | – |
+| T1 | docs | SA | discovery | `docs/modules/ticket/board/README.md`, `docs/modules/ticket/board/ui.md`, `docs/product-context.md`, `docs/prd/README.md` (row) | `feature-discovery`, `feature-design`, `module-documentation` | – | Ready stop recorded 2026-12-25 (commit `f62bd983`); ui.md in `ddfa646b`; DESIGN review APPROVED at `73b72137` | – |
 | T2 | docs | SA | self-review | – | `feature-discovery` | – | Ledger row `self-review SA`: every BR has an AC, every rejecting BR has a negative AC, every ui.md element names its data and endpoint, no empty permission cell | T1 |
 | T3 | docs | SA | hand-off | – | none (hand-off) | – | Hand-off note in README `## Ready`: commit, self-review, next ARC (Mikael). SA stops | T2 |
-| T4 | contract | ARC | migration, shared contract | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/<ts>_ticket_board/migration.sql`, `apps/api/src/test/migration/ticket-board.migration.test.ts`, `packages/shared/src/ticket/board/board.schema.ts`, `packages/shared/src/ticket/board/board.schema.test.ts`, `packages/shared/src/rbac/scope.ts`, `packages/shared/src/rbac/scope.test.ts` | `backend-database`, `backend-module`, `backend-auth` | D01, D11, D13, H01, H06, H07, S01, S10, L014, L131 | One contract-lock commit (L111). Two phases (`orchestrator` O4, see N1): schema edit → `migrate diff` by the main session (L085) → SQL reviewed (no unintended `DROP`; hand SQL of data.md added). From `apps/api`: `env DATABASE_URL=<dev db> bunx prisma migrate deploy`; `env DATABASE_URL=<dev db> bunx prisma migrate status`; `bunx prisma generate`; `env DATABASE_URL=<test db> bunx prisma migrate deploy`; `bun run test:migration` (the new file fails first: constraint names, partial unique, composite FK, RESTRICT 23001 or 23503 per L214). Then `cd packages/shared && bun test src/ticket/board src/rbac` (fails first); `bun run --cwd packages/shared gate`; `bun run --cwd apps/api typecheck`; `bun run --cwd apps/web typecheck`; `bun run check:parity` | T5 |
-| T5 | contract | ARC | self-review | – | `feature-plan` | – | Ledger row `self-review ARC` before the start bundle: plan checklist, every endpoint has a consumer, every BR and AC maps to a Verification (N4) | T3 |
-| T6 | contract | ARC | hand-off | – | none (hand-off) | – | Contract SHA recorded in Execution Context; PRD row `contract-locked`, `Next: BE, FE`; next BE (Mikael) and FE (Kujangga). ARC stops until the T11 and T16 hand-offs | T4, T5 |
-| T7 | be | BE | service (read, access) | `apps/api/src/modules/application/ticket/board/board.schema.ts`, `apps/api/src/modules/application/ticket/board/board.service.ts`, `apps/api/src/test/setup.ts` (reset order, L144), `apps/api/src/test/ticket/board/board-read.service.test.ts` | `backend-module`, `backend-auth`, `backend-testing` | A01, A04, A05, D09, S05, S09, T09, T10 | `bun run --cwd apps/api test src/test/ticket/board/board-read.service.test.ts` (fails first): AC1, AC4–AC6, AC31–AC34, AC42, AC43, AB1, AB2 at service level; `can_edit` per window and per family; `is_late` with `businessNow()` at 2026-12-25 Asia/Jakarta; `bun run --cwd apps/api typecheck` | T6 |
-| T8 | be | BE | service (writes) | `apps/api/src/modules/application/ticket/board/board.service.ts`, `apps/api/src/test/ticket/board/board-write.service.test.ts`, `apps/api/src/test/ticket/board/board-race.service.test.ts` | `backend-database`, `backend-testing` | D09, D11, D12, D13, D14, S10, S11, T07, T11, L042, L061 | `bun run --cwd apps/api test src/test/ticket/board/` (fails first): AC2, AC3, AC7, AC9, AC11–AC24, AC26–AC30, AC37–AC39, AC41; races AC3, AC16, AC19, AC21, AC26, AC39 with `Promise.all` (AB5–AB7); AC37 asserts `tickets.version`, `updated_at`, and the change count unchanged; `bun run --cwd apps/api typecheck` | T7 |
-| T9 | be | BE | endpoint | `apps/api/src/modules/application/ticket/board/board.route.ts`, `apps/api/src/modules/application/ticket/board/board.controller.ts`, `apps/api/src/modules/application/ticket/ticket.route.ts` (mount), `apps/api/src/test/ticket/ticket-route-keys.table.ts` (11 rows), `apps/api/src/test/ticket/board/board.route.test.ts` | `backend-endpoint`, `backend-auth`, `backend-testing` | A01, R002, R011, S01, S02, S05, S10, H06, T11 | `bun run --cwd apps/api test src/test/ticket/board/board.route.test.ts src/test/ticket/route-keys.route.test.ts` (fails first): 401, 403 per route group, 403 `BOARD_EDIT_FORBIDDEN` (AC8, AC10, AB12), 404 (AC5, AC9, AC28, AC44, AB3), 422 strict body (AB11), AC6 and AB10 through `GET /tickets/:number`, `/changes`, the list, and notifications as Rina, activity log row per write (AC38); `bun run --cwd apps/api check:arch`; `bun run --cwd apps/api typecheck`; `bun run --cwd apps/web typecheck` | T8 |
-| T10 | be | BE | self-review | – | `backend-security-review` | – | Affected tests and `bun run --cwd apps/api typecheck` green; `docs/reviews/2026-12-25-ticket-kanban-be-security.md`; ledger row `self-review BE` with the security checklist. No full gate here | T9 |
-| T11 | be | BE | hand-off | – | none (hand-off) | – | `be` CODE review `APPROVED` (Codex reviewer, N5); `feature/ticket-kanban-be` merged into `feature/ticket-kanban` with `git merge --no-ff`; next ARC (Mikael) for records after FE. BE stops | T10 |
-| T12 | fe | FE | api-client | `apps/web/src/features/ticket/board/board.service.ts`, `apps/web/src/features/ticket/board/board.queries.ts`, `apps/web/src/features/ticket/board/use.board.ts`, `apps/web/src/test/ticket/board/board.service.test.ts`, `apps/web/src/test/ticket/board/use.board.test.tsx` | `frontend-api-client`, `frontend-testing` | FA01, FA02, FA05, FQ01, FQ07, FT02 | `bun run --cwd apps/web test:logic src/test/ticket/board` (fails first): exact `apiFetch` calls per endpoint, `useAction*` mutations write the board answer with `setQueryData`, optimistic move with rollback on error; `bun run --cwd apps/web typecheck` | T6 |
-| T13 | fe | FE | ui | `apps/web/src/features/ticket/board/components/`, `apps/web/src/features/ticket/components/ticket-detail-page.tsx`, `apps/web/src/features/ticket/components/ticket-section-nav.tsx`, `apps/web/src/app/(application)/ticket/$number.tsx` (tab `papan` in the search schema), `apps/web/src/test/ticket/board/board-tab.test.tsx` | `frontend-design`, `frontend-ui`, `frontend-forms`, `frontend-auth`, `frontend-testing` | FU01–FU10, FF01–FF08, FS01, DS-F03, DS-F04, DS-B01, DS-O03, DS-O05, DS-O06, DS-M03, DS-G06 | `bun run --cwd apps/web test:ui src/test/ticket/board` (fails first): tab hidden without IT read keys, empty states, read-only `Alert`, quick add, card dialog with the non-member option, move dialog, ConfirmDialogs (AC1, AC12, AC25, AC31, AC40); `visual: /ticket/$number?tab=papan` at 375, 768, 1440 px; keyboard move path; `bun run --cwd apps/web typecheck` | T12 |
-| T14 | fe | FE | ui | `apps/web/src/features/ticket/work/components/resolve-dialog.tsx`, `apps/web/src/test/ticket/work/resolve-dialog-board.test.tsx` | `frontend-ui`, `frontend-testing` | FU01, DS-M01 | `bun run --cwd apps/web test:ui src/test/ticket/work/resolve-dialog-board.test.tsx` (fails first): AC35, AC36, failed board read shows no `Alert`; `bun run --cwd apps/web typecheck`; `bun scripts/check-parity.ts --strict` after the `be` merge | T12 |
-| T15 | fe | FE | self-review | – | `frontend-security-review` | – | Affected tests and `bun run --cwd apps/web typecheck` green; `docs/reviews/2026-12-25-ticket-kanban-fe-security.md`; ledger row `self-review FE`. No full gate here | T13, T14 |
-| T16 | fe | FE | hand-off | – | none (hand-off) | – | `fe` CODE review `APPROVED` by a reviewer of another model family than the `fe` executor; `feature/ticket-kanban-fe` merged into `feature/ticket-kanban`; next ARC (Mikael) for records. FE stops | T15 |
-| T17 | docs | ARC | docs | `docs/modules/ticket/board/`, `docs/prd/README.md`, `docs/modules/rbac/api.md` (Guard per route rows), `apps/api/docs/DATABASE.md`, `apps/api/docs/postman/ticketing.postman_collection.json` | `module-documentation` | – | Links resolve; status `implemented`; PRD row `qa`, `Next: QA`; `bun run --cwd apps/api postman:validate`; committed before the CODE branch review | T11, T16 |
-| T18 | docs | ARC | hand-off | – | none (hand-off) | – | Records commit, next QA (Mikael). ARC stops | T17 |
-| T19 | qa | QA | black box | `docs/qa/2026-12-25-ticket-kanban.md` → Black box | `frontend-testing`, `backend-testing` | – | `docs/qa/README.md` → Black box: one case per AC1–AC44, with permission cases for Requester, IT Staff off the ticket, read-only IT Admin; every row PASS | T18 |
-| T20 | qa | QA | white box | `docs/qa/2026-12-25-ticket-kanban.md` → White box, Security review | `backend-security-review`, `frontend-security-review`, `backend-code-review`, `frontend-code-review` | – | One WB row per BR1–BR26 with `path:line` and its test; both security evidence files PASS; CODE branch review `APPROVED` | T18 |
-| T21 | qa | QA | self-review | – | none (QA checklist: docs/qa/README.md) | – | Ledger row `self-review QA`; QA final review round `APPROVED` (`.agents/prompt-review.md` → Team mode) | T19, T20 |
-| T22 | qa | QA | hand-off | `docs/qa/2026-12-25-ticket-kanban.md` → Sign-off | none (hand-off) | – | QA sign-off, then `branch-finish`, end stop to the user. QA stops | T21 |
+| T4 | contract | ARC | migration, shared contract | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/<ts>_ticket_board/migration.sql`, `apps/api/src/test/setup.ts` (reset of the three tables before `tickets` and `persons`, L144), `packages/shared/src/ticket/board/board.schema.ts`, `packages/shared/src/ticket/board/board.schema.test.ts`, `packages/shared/src/rbac/scope.ts`, `packages/shared/src/rbac/scope.test.ts` | `backend-database`, `backend-module`, `backend-auth` | D01, D02, D11, D13, H01, H06, H07, S01, S10, L014, L131, L144, L148 | One contract-lock commit (L111). Two phases (`orchestrator` O4, N1). From `apps/api`: `env DATABASE_URL=<dev db> bunx prisma migrate deploy`; `env DATABASE_URL=<dev db> bunx prisma migrate status`; `bunx prisma generate`; `env DATABASE_URL=<test db> bunx prisma migrate deploy`; `bun run test:migration` (the existing suites stay green with the new RESTRICT tables, which proves the reset). Then `cd packages/shared && bun test src/ticket/board src/rbac` (fails first; N3); `bun run --cwd packages/shared gate`; `bun run --cwd apps/api typecheck`; `bun run --cwd apps/web typecheck`; `bun run check:parity` | T5 |
+| T5 | contract | ARC | self-review | – | `feature-plan` | – | Ledger row `self-review ARC` before the start bundle: plan checklist, every endpoint has a consumer, every BR, AC, and AB maps to a Verification (N4, N7) | T3 |
+| T6 | contract | ARC | hand-off | – | none (hand-off) | – | Contract SHA recorded in Execution Context; PRD row `contract-locked`, `Next: BE, FE`; next BE (Mikael) and FE (Kujangga). ARC stops until the T13 and T17 hand-offs | T4, T5 |
+| T7 | be | BE | migration test | `apps/api/src/test/migration/ticket-board.migration.test.ts` | `backend-database`, `backend-testing` | D13, L021, L210, L214 | `bun run --cwd apps/api test:migration` (the new file fails first on a database without the migration): constraint names, partial unique `ticket_board_columns_one_done`, `ticket_board_columns_name_ci`, the four CHECKs, the composite FK refusing a column of another board, RESTRICT on a column with a card (23001 or 23503, assert the constraint name, L214) | T6 |
+| T8 | be | BE | service (read, access) | `apps/api/src/modules/application/ticket/board/board.schema.ts`, `apps/api/src/modules/application/ticket/board/board.service.ts`, `apps/api/src/test/ticket/board/board-read.service.test.ts` | `backend-module`, `backend-auth`, `backend-testing` | A01, A04, A05, D09, S05, S09, T09, T10 | `bun run --cwd apps/api test src/test/ticket/board/board-read.service.test.ts` (fails first): AC1, AC4, AC5, AC31 (read part: the mark), AC32, AC33 (board part), AC34, AC42, AC43, AB2; `can_edit` per window and per family; `is_late` with `businessNow()` at 2026-12-25 Asia/Jakarta; `target_date` round trip `2026-12-24` with no day shift; `bun run --cwd apps/api typecheck` | T7 |
+| T9 | be | BE | service (writes) | `apps/api/src/modules/application/ticket/board/board.service.ts`, `apps/api/src/test/ticket/board/board-write.service.test.ts`, `apps/api/src/test/ticket/board/board-race.service.test.ts` | `backend-database`, `backend-testing` | D09, D11, D12, D13, D14, S10, S11, T07, T11, L042, L061 | `bun run --cwd apps/api test src/test/ticket/board/` (fails first): AC2, AC3, AC7, AC9, AC11–AC24, AC26, AC27, AC29, AC30, AC31 (write part: a title edit that keeps the former helper passes), AC37 (version, `updated_at`, change count unchanged, then a resolve with the old version succeeds), AC38 (creator and editor), AC39, AC41, AC44; the error branches of N6; races (N2): AC3, AC16, AC19, AC21, AC39 and AB5 with 20 parallel creates at 199 cards; done mark on the done column = no change, no log (flow.md → Done mark); `bun run --cwd apps/api typecheck` | T8 |
+| T10 | be | BE | endpoint | `apps/api/src/modules/application/ticket/board/board.route.ts`, `apps/api/src/modules/application/ticket/board/board.controller.ts`, `apps/api/src/modules/application/ticket/ticket.route.ts` (mount), `apps/api/src/test/ticket/ticket-route-keys.table.ts` (11 rows), `apps/api/src/test/ticket/route-keys.route.test.ts` (`urlOf` replaces `:column_id` and `:card_id` with a UUID), `apps/api/src/test/ticket/board/board.route.test.ts`, `apps/api/docs/DATABASE.md` (three tables) | `backend-endpoint`, `backend-auth`, `backend-testing` | A01, R002, S01, S02, S05, S10, H06, T11 | `bun run --cwd apps/api test src/test/ticket/board/board.route.test.ts src/test/ticket/route-keys.route.test.ts` (fails first): N5 fixtures (guard 403, scope 404, `BOARD_EDIT_FORBIDDEN`); AC6 and AB1, AB10 as Rina through `GET /tickets`, `/tickets/:number`, `/changes`, the thread, and the notifications; 404 AC28, AB3; 422 strict body AB11 and timestamp `target_date`; the status and body of every row of N6; activity log row per write with the actor email (AC38, Q17 title on delete); a failed log insert (`spyOn` on `prisma.loggingActivity.create` rejecting) keeps the change, answers 2xx, and calls `logger.error` with the description (BR21, Q18); AC33 (no notification row, no Dasbor IT count change); `bun run --cwd apps/api check:arch`; `bun run --cwd apps/api typecheck`; `bun run --cwd apps/web typecheck` | T9 |
+| T11 | be | BE | self-review | – | `backend-security-review` | – | Affected tests and `bun run --cwd apps/api typecheck` green; `docs/reviews/2026-12-25-ticket-kanban-be-security.md` (label lines per L222); ledger row `self-review BE` with the security checklist. No full gate here | T10 |
+| T12 | be | BE | review | – | `backend-code-review` (run by the reviewer) | – | CODE review of `git diff <contract SHA>..<be head>` by a reviewer of another model family than the `be` executor (N8), loop until `APPROVED` (cap 3) | T11 |
+| T13 | be | BE | hand-off | – | none (hand-off) | – | Branch `feature/ticket-kanban-be` ready with the review record; ledger row; next ARC (Mikael), who merges it (T18). BE stops | T12 |
+| T14 | fe | FE | api-client | `apps/web/src/features/ticket/board/board.service.ts`, `apps/web/src/features/ticket/board/board.queries.ts`, `apps/web/src/features/ticket/board/use.board.ts`, `apps/web/src/test/ticket/board/board.service.test.ts`, `apps/web/src/test/ticket/board/use.board.test.tsx` | `frontend-api-client`, `frontend-testing` | FA01, FA02, FA05, FQ01, FQ07, FT02 | `bun run --cwd apps/web test:logic src/test/ticket/board` (fails first): exact `apiFetch` calls per endpoint; `useAction*` mutations share the scope `board-<number>`; two mutations and a delayed `GET`: the writes run in order, the final cache is the last write answer, one invalidation after the queue settles, also when one mutation fails; optimistic move with rollback; `refetchOnMount: "always"`; `bun run --cwd apps/web typecheck` | T6 |
+| T15 | fe | FE | ui | `apps/web/src/features/ticket/board/components/`, `apps/web/src/features/ticket/components/ticket-detail-page.tsx`, `apps/web/src/features/ticket/components/ticket-section-nav.tsx`, `apps/web/src/app/(application)/ticket/$number.tsx` (hash `papan`), `apps/web/src/test/ticket/board/board-tab.test.tsx` | `frontend-design`, `frontend-ui`, `frontend-forms`, `frontend-auth`, `frontend-testing` | FU01–FU10, FF01–FF08, FS01, DS-F03, DS-F04, DS-B01, DS-O02, DS-O03, DS-O05, DS-O06, DS-M03, DS-G06 | `bun run --cwd apps/web test:ui src/test/ticket/board` (fails first): tab hidden without IT read keys; hidden until a 200 of this visit (a cached 200 of an earlier visit does not show it); hidden after a 404; `#papan` direct link; switching to `#balasan` and `#riwayat` keeps `page` and `reply_page`; empty states; read-only `Alert`; quick add; card dialog with the non-member option; move dialog; ConfirmDialogs; column name and card title with HTML render as text (AC1, AC12, AC25, AC31, AC40, AB8); `visual: /ticket/$number#papan` at 375, 768, 1440 px; keyboard move path; `bun run --cwd apps/web typecheck` | T14 |
+| T16 | fe | FE | ui | `apps/web/src/features/ticket/work/components/resolve-dialog.tsx`, `apps/web/src/features/ticket/work/components/work-text-dialog.tsx` (a slot above the text field), `apps/web/src/test/ticket/work/resolve-dialog-board.test.tsx` | `frontend-design`, `frontend-ui`, `frontend-testing` | FU01, FU10, DS-M01 | `bun run --cwd apps/web test:ui src/test/ticket/work/resolve-dialog-board.test.tsx src/test/ticket/work/text-dialogs.test.tsx` (the new file fails first): AC35, AC36; a failed board read shows no `Alert`; a PIC without an IT read key sends no board `GET` and still resolves; the existing dialog tests stay green; `bun run --cwd apps/web typecheck`; `bun run check:parity` (non-strict in the `fe` worktree) | T14 |
+| T17 | fe | FE | self-review, hand-off | – | `frontend-security-review` | – | Affected tests and `bun run --cwd apps/web typecheck` green; `docs/reviews/2026-12-25-ticket-kanban-fe-security.md`; ledger row `self-review FE`; `fe` CODE review `APPROVED` by a reviewer of another model family than the `fe` executor; branch `feature/ticket-kanban-fe` ready; next ARC (Mikael), who merges it (T18). FE stops | T15, T16 |
+| T18 | docs | ARC | integration | `feature/ticket-kanban` (merges only) | `orchestrator` (O7) | – | `git merge --no-ff feature/ticket-kanban-be` and `git merge --no-ff feature/ticket-kanban-fe` without `-m`; ledger rows `hand-off be`, `hand-off fe`; PRD row `built`; `bun scripts/check-parity.ts --strict` on `feature/ticket-kanban` after both merges | T13, T17 |
+| T19 | docs | ARC | docs | `docs/modules/ticket/board/`, `docs/prd/README.md`, `docs/modules/rbac/api.md` (Guard per route rows), `apps/api/docs/postman/ticketing.postman_collection.json` | `module-documentation` | – | Links resolve; status `implemented`; PRD row `qa`, `Next: QA`; `bun run --cwd apps/api postman:validate`; committed before the full gate and the CODE branch review | T18 |
+| T20 | docs | ARC | hand-off | – | none (hand-off) | – | Records commit, next QA (Mikael). ARC stops | T19 |
+| T21 | qa | QA | baseline | – | `backend-verify`, `frontend-verify` | – | Full gate once on the records commit (AGENTS.md → Definition of done, backend and frontend); ledger row with the SHA; then the CODE branch review loop (QA coordinates, another model family) until `APPROVED` | T20 |
+| T22 | qa | QA | black box | `docs/qa/2026-12-25-ticket-kanban.md` → Black box | `frontend-testing`, `backend-testing` | – | `docs/qa/README.md` → Black box: one case per AC1–AC44, with permission cases for Requester, IT Staff off the ticket, read-only IT Admin; every row PASS | T21 |
+| T23 | qa | QA | white box | `docs/qa/2026-12-25-ticket-kanban.md` → White box, Security review | `backend-security-review`, `frontend-security-review`, `backend-code-review`, `frontend-code-review` | – | One WB row per BR1–BR26 with `path:line` and its test; both security evidence files PASS; CODE branch review `APPROVED` | T21 |
+| T24 | qa | QA | self-review | – | none (QA checklist: docs/qa/README.md) | – | Ledger row `self-review QA`; QA final review round `APPROVED` (`.agents/prompt-review.md` → Team mode) | T22, T23 |
+| T25 | qa | QA | hand-off | `docs/qa/2026-12-25-ticket-kanban.md` → Sign-off | none (hand-off) | – | QA sign-off, then `branch-finish` (reuses the T21 evidence), end stop to the user. QA stops | T24 |
 
 Notes (only decisions a skill template cannot show):
 
-- N1 (migration phases): the contract executor edits `schema.prisma` and stops with
+- N1 (migration phases): the contract executor edits `schema.prisma` (the partial unique
+  `ticket_board_columns_one_done` is in `schema.prisma`, data.md) and stops with
   `Outcome: checkpoint`. The orchestrator writes `migration.sql` with
   `bunx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --script` against
-  the fully migrated contract dev database (L085), then the executor adds the hand SQL of data.md
-  (partial unique `ticket_board_columns_one_done`, expression unique `ticket_board_columns_name_ci`,
-  four CHECKs), applies, tests, and commits. When the contract executor is the orchestrator session
-  itself (inline), both phases run in this session.
-- N2 (lock order): every board write locks `tickets` `FOR SHARE`, reads `ticket_helpers`, then locks
-  `ticket_boards` `FOR UPDATE` (flow.md → Lock order). The race tests hold the board lock in one
-  transaction and start the second call with `.then()` before the wait (L042).
-- N3 (contract content): `board.schema.ts` exports the param schemas (`number`, `columnId`,
-  `cardId`), the request schemas of api.md (all `.strict()`, trimmed text, `zDate` date-only target,
-  `position` int ranges), the board answer schema, and the error code constants of api.md. `scope.ts`
-  gains the families `board` and `boardEdit`; `scope.test.ts` line 57 asserts the whole
-  `ticketScope` object and must list the new families (L148). The other `ticketScope` callers
+  the fully migrated contract dev database (L085). Then the executor adds only the hand SQL of
+  data.md: the expression unique `ticket_board_columns_name_ci` and the four CHECKs. It checks that
+  the final SQL creates `ticket_board_columns_one_done` once. It edits `setup.ts`, applies, tests,
+  and commits. When the contract executor is this orchestrator session, both phases run here.
+- N2 (lock order and races): every board write locks `tickets` `FOR SHARE`, reads `ticket_helpers`,
+  then locks `ticket_boards` `FOR UPDATE` (flow.md → Lock order). A race test holds the board lock in
+  one transaction and starts the second call with `.then()` before the wait (L042). AC39 sets the
+  commit order this way and expects the later title.
+- N3 (contract content): `board.schema.ts` exports the param schemas (`number`, `column_id`,
+  `card_id`), the request schemas of api.md (all `.strict()`, trimmed text, `target_date` with
+  `zCalendarDate` in the request and a `YYYY-MM-DD` string in the answer, never `zDate`; `position`
+  int ranges), the board answer schema, and the error code constants of api.md. Its test proves:
+  a timestamp `target_date` is refused, `null` is accepted on PATCH, an unknown key is refused.
+  `scope.ts` gains the families `board` and `boardEdit`. `scope.test.ts` asserts the whole
+  `ticketScope` object at line 57 and at lines 103–108; both list the new families, plus a case that
+  no key and an unknown key give no rows in both families (L148). The other `ticketScope` callers
   (`it-calendar`, `ticket`, `reply`, `work`, `summary` services, `ticket-access.ts`) read single
   families only and need no change.
-- N4 (traceability): AC1–AC44 and AB1–AB12 map to T7–T9 (backend behavior), T12–T14 (screens), and
-  T19 (black box). BR1–BR26 map to T20 (white box). AC25, AC35, AC36, AC40 are FE tests; AC34 is also
-  visual.
-- N5 (review roster): DESIGN, PLAN, and CODE reviews use Codex `gpt-6.2-sol`, effort medium, cap 3,
+- N4 (traceability): AC1–AC44 map to T8–T10 (backend), T14–T16 (screens), and T22 (black box);
+  BR1–BR26 map to T23 (white box). AC25, AC35, AC36, AC40 are FE tests; AC34 is also visual.
+- N5 (403 and 404 fixtures, T10): guard 403 = a person with no key of the route group (AC8: only
+  `ticket:read-all` on a write; AC10: Sari without `ticket:work`; AB12). Scope 404 = a write key but
+  no board read scope (AC9: Dodi with `ticket:work` off the ticket; AC44). `BOARD_EDIT_FORBIDDEN` =
+  a person with `ticket:read-all` and `ticket:work`, not PIC or helper, without `ticket:assign`.
+- N6 (error matrix per endpoint; precedence of api.md → Error codes):
+
+  | Endpoint | Success | Error codes the test hits |
+  |---|---|---|
+  | `GET /board` | 200 board answer (`board` null or set) | guard 403, `TICKET_NOT_FOUND`, 422 param |
+  | `POST /board` | 201 | guard 403, `TICKET_NOT_FOUND`, `BOARD_EDIT_FORBIDDEN`, `BOARD_READ_ONLY` (also with a board on a `resolved` ticket), `BOARD_EXISTS`, 422 body |
+  | `POST /board/columns` | 201 | + `BOARD_NOT_FOUND`, `BOARD_COLUMN_LIMIT` (also with a used name), `BOARD_COLUMN_NAME_TAKEN`, 422 |
+  | `PATCH /board/columns/:column_id` | 200 | + `BOARD_NOT_FOUND`, `BOARD_COLUMN_NOT_FOUND`, `BOARD_COLUMN_NAME_TAKEN`, 422 |
+  | `POST /board/columns/:column_id/move` | 200 | + `BOARD_NOT_FOUND`, `BOARD_COLUMN_NOT_FOUND`, 422 (`position` out of 0..9) |
+  | `POST /board/columns/:column_id/done` | 200 | + `BOARD_NOT_FOUND`, `BOARD_COLUMN_NOT_FOUND` |
+  | `DELETE /board/columns/:column_id` | 200 | + `BOARD_NOT_FOUND`, `BOARD_COLUMN_NOT_FOUND`, `BOARD_DONE_COLUMN` (also when it holds cards), `BOARD_COLUMN_NOT_EMPTY` |
+  | `POST /board/cards` | 201 | + `BOARD_NOT_FOUND`, `BOARD_COLUMN_NOT_FOUND`, `BOARD_CARD_LIMIT`, 422 |
+  | `PATCH /board/cards/:card_id` | 200 | + `BOARD_NOT_FOUND`, `BOARD_CARD_NOT_FOUND`, `BOARD_CARD_ASSIGNEE_INVALID`, 422 (empty body, timestamp date) |
+  | `POST /board/cards/:card_id/move` | 200 | + `BOARD_NOT_FOUND`, `BOARD_CARD_NOT_FOUND`, `BOARD_COLUMN_NOT_FOUND`, 422 |
+  | `DELETE /board/cards/:card_id` | 200 | + `BOARD_NOT_FOUND`, `BOARD_CARD_NOT_FOUND` |
+
+  "+" means the codes of `POST /board` except `BOARD_EXISTS` also apply. Every write answers 401
+  without a token (route-key test).
+- N7 (abuse cases → tests): AB1, AB10 → T10 (Rina); AB2 → T8; AB3 → T10 (AC28); AB4 → T9 (AC30);
+  AB5 → T9 (20 parallel creates at 199); AB6 → T9 (AC21); AB7 → T9 (AC19); AB8 → T15 (column name
+  and card title); AB9 → T9 (AC12 on `closed`); AB11 → T10; AB12 → T10 (N5).
+- N8 (review roster): DESIGN, PLAN, and CODE reviews use Codex `gpt-6.2-sol`, effort medium, cap 3,
   read-only, launched with `env CODEX_HOME=/Users/mandalika/.codex`. If a contract or `be` executor is
   Codex, its CODE review needs another family (AGY `gemini-4-neon-high` or Claude); the user chooses
   then.
@@ -97,10 +132,10 @@ Notes (only decisions a skill template cannot show):
 
 | Track | Owner | Worktree / branch | May write | Must not write |
 |---|---|---|---|---|
-| contract | `ARC` Mikael; executor `PENDING` | `feature/ticket-kanban` (this worktree) | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/`, `apps/api/src/test/migration/ticket-board.migration.test.ts`, `packages/shared/src/ticket/board/`, `packages/shared/src/rbac/scope.ts`, `packages/shared/src/rbac/scope.test.ts`. Team mode: ARC keeps these after the lock | `apps/web/`, `apps/api/src/modules/`, other `apps/api/src/test/` paths |
-| be | `BE` Mikael; executor `PENDING` | `feature/ticket-kanban-be` (worktree from the contract SHA) | `apps/api/src/modules/application/ticket/board/`, `apps/api/src/modules/application/ticket/ticket.route.ts`, `apps/api/src/test/ticket/board/`, `apps/api/src/test/ticket/ticket-route-keys.table.ts`, `apps/api/src/test/setup.ts`, `docs/reviews/2026-12-25-ticket-kanban-be-security.md` | `apps/web/`, `packages/`, `apps/api/prisma/` |
-| fe | `FE` Kujangga; executor `PENDING` (answered for Kujangga's session) | `feature/ticket-kanban-fe` (from the contract SHA) | `apps/web/src/features/ticket/board/`, `apps/web/src/features/ticket/components/ticket-detail-page.tsx`, `apps/web/src/features/ticket/components/ticket-section-nav.tsx`, `apps/web/src/features/ticket/work/components/resolve-dialog.tsx`, `apps/web/src/app/(application)/ticket/$number.tsx`, `apps/web/src/test/ticket/board/`, `apps/web/src/test/ticket/work/resolve-dialog-board.test.tsx`, `apps/web/src/routeTree.gen.ts`, `docs/reviews/2026-12-25-ticket-kanban-fe-security.md` | `apps/api/`, `packages/` |
-| docs | `ARC` Mikael (orchestrator) | `feature/ticket-kanban`, after the tracks merge | `docs/modules/ticket/board/`, `docs/prd/README.md`, `docs/modules/rbac/api.md`, `apps/api/docs/DATABASE.md`, Postman collection, the plan's ledger | `apps/*/src/`, `packages/` |
+| contract | `ARC` Mikael; executor `PENDING` | `feature/ticket-kanban` (this worktree) | `apps/api/prisma/schema.prisma`, `apps/api/prisma/migrations/`, `apps/api/src/test/setup.ts`, `packages/shared/src/ticket/board/`, `packages/shared/src/rbac/scope.ts`, `packages/shared/src/rbac/scope.test.ts`. ARC keeps these after the lock (team mode) | `apps/web/`, `apps/api/src/modules/`, other `apps/api/src/test/` paths |
+| be | `BE` Mikael; executor `PENDING` | `feature/ticket-kanban-be` (worktree from the contract SHA) | `apps/api/src/modules/application/ticket/board/`, `apps/api/src/modules/application/ticket/ticket.route.ts`, `apps/api/src/test/migration/ticket-board.migration.test.ts`, `apps/api/src/test/ticket/board/`, `apps/api/src/test/ticket/ticket-route-keys.table.ts`, `apps/api/src/test/ticket/route-keys.route.test.ts`, `apps/api/docs/DATABASE.md`, `docs/reviews/2026-12-25-ticket-kanban-be-*`, ledger rows of the plan | `apps/web/`, `packages/`, `apps/api/prisma/`, `apps/api/src/test/setup.ts` |
+| fe | `FE` Kujangga; executor `PENDING` (answered for Kujangga's session) | `feature/ticket-kanban-fe` (from the contract SHA) | `apps/web/src/features/ticket/board/`, `apps/web/src/features/ticket/components/ticket-detail-page.tsx`, `apps/web/src/features/ticket/components/ticket-section-nav.tsx`, `apps/web/src/features/ticket/work/components/resolve-dialog.tsx`, `apps/web/src/features/ticket/work/components/work-text-dialog.tsx`, `apps/web/src/app/(application)/ticket/$number.tsx`, `apps/web/src/test/ticket/board/`, `apps/web/src/test/ticket/work/resolve-dialog-board.test.tsx`, `apps/web/src/routeTree.gen.ts`, `docs/reviews/2026-12-25-ticket-kanban-fe-*`, ledger rows of the plan | `apps/api/`, `packages/` |
+| docs | `ARC` Mikael (orchestrator) | `feature/ticket-kanban`, after the track hand-offs | merges (T18), `docs/modules/ticket/board/`, `docs/prd/README.md`, `docs/modules/rbac/api.md`, Postman collection, the plan's ledger | `apps/*/src/`, `packages/` |
 | qa | `QA` Mikael | `feature/ticket-kanban`, after the records commit | `docs/qa/2026-12-25-ticket-kanban.md`, its review records in `docs/reviews/`, the plan's ledger | `apps/`, `packages/`, `docs/modules/` |
 
 ## Execution Context
@@ -112,7 +147,7 @@ Notes (only decisions a skill template cannot show):
 - Doc reviewer: `codex:gpt-6.2-sol`, effort medium, read-only, `CODEX_HOME=/Users/mandalika/.codex`
 - Main executor (contract): `PENDING`
 - Parallel executors: `be = PENDING; fe = PENDING` (the `fe` answer stays for Kujangga's session)
-- Code reviewer: `codex:gpt-6.2-sol`, effort medium, read-only (another family when an executor is Codex, N5)
+- Code reviewer: `codex:gpt-6.2-sol`, effort medium, read-only (another family when an executor is Codex, N8)
 - Review cap: 3
 - Finish: push `feature/ticket-kanban` (docs, contract, be) and keep the milestone current; no PR into `dev` in this run
 - GitHub tracking: yes
@@ -122,7 +157,7 @@ Notes (only decisions a skill template cannot show):
 - Contract SHA: `PENDING`
 - Fork SHA (track worktrees start here): `PENDING`
 - Base commit: `882d610f` (`origin/dev`)
-- Environment per track: `PENDING` (O3: `ticketing_ticket_kanban` and `ticketing_ticket_kanban_test`, one free `REDIS_DB` pair; the `be` track reuses the slot after the contract settles)
+- Environment per track: `PENDING` (O3: `ticketing_ticket_kanban` and `ticketing_ticket_kanban_test`; Redis: no free index on the host, see O3; the `be` track reuses the slot after the contract settles)
 
 ## GitHub
 
@@ -142,3 +177,4 @@ Filled by `github-tracking` after the approval.
 | review-DESIGN | r3 | codex:gpt-6.2-sol (medium) | `3e69beb1` | `codex exec -s read-only` (delta `bfdc6269..3e69beb1`) | REVISE, 0 high, 2 medium (cap) | `docs/reviews/2026-12-25-ticket-kanban-design-r3.md`; F5 fixed, F6 user decision Q18 (accepted risk), in `73b72137` |
 | review-DESIGN | r4 | codex:gpt-6.2-sol (medium) | `73b72137` | `codex exec -s read-only` (fix-only, delta `3e69beb1..73b72137`) | APPROVED, 0 high, 0 medium, 1 low | `docs/reviews/2026-12-25-ticket-kanban-design-r4.md`; low fixed in the next commit |
 | self-review ARC | – | claude:claude-opus-5-5 (ARC Mikael) | `73b72137` → this commit | `feature-plan` checklist; `feature-design` step 6 part B | PASS | Every task has Owner, REQUIRED SKILL, Rules, Verification; groups in hand-off order with self-review and hand-off rows; QA group complete; no two tracks share a path; every endpoint has a consumer (ui.md Elements); AC1–AC44 and BR1–BR26 map to T7–T9, T12–T14, T19, T20 (N4); `fe` tasks depend on T6 |
+| review-PLAN | r1 | codex:gpt-6.2-sol (medium) | `063b1b84` | `codex exec -s read-only` (prompt `/tmp/ticket-kanban/plan-r1.txt`) | REVISE, 2 high, 15 medium, 1 low | `docs/reviews/2026-12-25-ticket-kanban-plan-r1.md`; all accepted, fixed in the next commit |

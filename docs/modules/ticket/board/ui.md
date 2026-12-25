@@ -35,7 +35,7 @@ flowchart LR
 
 | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|
-| `/ticket/$number?tab=papan` (`app/(application)/ticket/$number.tsx`) | Board of one ticket, a fourth tab of the object page | `ticket:read-all`, or `ticket:read-assigned` as PIC or helper | create board, columns, cards (`ticket:work` as PIC or helper, or `ticket:assign`) | planned |
+| `/ticket/$number#papan` (`app/(application)/ticket/$number.tsx`) | Board of one ticket, a fourth tab of the object page | `ticket:read-all`, or `ticket:read-assigned` as PIC or helper | create board, columns, cards (`ticket:work` as PIC or helper, or `ticket:assign`) | planned |
 | Resolve dialog (`features/ticket/work/components/resolve-dialog.tsx`) | Adds the open-card warning | as today (`ticket:work`, PIC) | unchanged | planned |
 
 ## Elements
@@ -51,9 +51,10 @@ The tab shows only after that query answers 200 (also with `board: null`) in thi
 uses `refetchOnMount: "always"`, and the tab reads a 200 whose `dataUpdatedAt` is at or after the
 mount of the detail, never a cached answer of an earlier visit (DESIGN review r3 F5). Any other answer (403,
 404, 5xx, network) keeps the tab hidden; the query retries on window focus and on reload. A direct
-`?tab=papan` shows the description tab until the 200 arrives, and stays there without it. This is UX
+`#papan` shows the description tab until the 200 arrives, and stays there without it. This is UX
 only; the API is the authority. The tab id
-`papan` joins the existing URL param `tab` (`deskripsi`, `balasan`, `riwayat`).
+`papan` joins the existing tab hash of the route (`#balasan`, `#riwayat`; no hash = `deskripsi`,
+`$number.tsx:41-47`). The search params `page` and `reply_page` stay as they are.
 
 ```wireframe
 Header tiket: TKT-12 · Judul · Status · aksi PIC @primary
@@ -73,10 +74,10 @@ Progres: 2 dari 5 kartu selesai ▮▮▯▯▯ | + Kolom
 | Progress | `progress.done`, `progress.total` as "<done> dari <total> kartu selesai" and a bar | – | read | AC34 |
 | "+ Kolom" (outline, toolbar right) | – | → Dialog kolom (add) | `can_edit` | AC14, AC16 |
 | Column header | `name`, card count, badge "Selesai" when `is_done` | – | read | AC17 |
-| Column menu (`DropdownMenu`, icon `aria-label="Menu kolom <name>"`) | – | Ubah nama → Dialog kolom; Jadikan kolom selesai → `POST /board/columns/:columnId/done`; Geser ke kiri / Geser ke kanan → `POST /board/columns/:columnId/move`; separator; Hapus kolom → ConfirmDialog | `can_edit` | AC17, AC18, AC20, AC22 |
-| Column drag handle | – | drag the column → `POST /board/columns/:columnId/move` with the new `position` | `can_edit` | AC22 |
+| Column menu (`DropdownMenu`, icon `aria-label="Menu kolom <name>"`) | – | Ubah nama → Dialog kolom; Jadikan kolom selesai → `POST /board/columns/:column_id/done`; Geser ke kiri / Geser ke kanan → `POST /board/columns/:column_id/move`; separator; Hapus kolom → ConfirmDialog | `can_edit` | AC17, AC18, AC20, AC22 |
+| Column drag handle | – | drag the column → `POST /board/columns/:column_id/move` with the new `position` | `can_edit` | AC22 |
 | Card | `title`, `target_date` (DD MMM YYYY), mark "Lewat target" when `is_late`, `assignee.name`, mark "Bukan anggota tiket lagi" when `assignee.is_member` is false | click → Dialog Ubah kartu (editor) or the same dialog read only (reader) | read | AC29, AC31, AC32, AC33 |
-| Card drag | – | drag to any column and position → `POST /board/cards/:cardId/move` | `can_edit` | AC27 |
+| Card drag | – | drag to any column and position → `POST /board/cards/:card_id/move` | `can_edit` | AC27 |
 | Card menu (`DropdownMenu`) | – | Ubah → Dialog Ubah kartu; Pindahkan ke… → Dialog Pindahkan kartu; separator; Hapus → ConfirmDialog | `can_edit` | AC27, AC40 |
 | "+ Kartu" at the bottom of each column | – | opens one inline `Input` (label "Judul kartu"); Enter or "Tambah" → `POST /board/cards` with `column_id`, `title`; Escape or "Batal" closes it; the input stays open for the next card | `can_edit` | AC23, AC24, AC26 |
 
@@ -108,7 +109,7 @@ Floorplan: dialog, one field (DS-F04).
 |---|---|---|---|---|
 | Field "Nama kolom" | `name` (1 to 40 after trim) | – | `can_edit` | AC14, AC15 |
 | "Tambah" (add) | – | `POST /api/app/tickets/:number/board/columns` | `can_edit` | AC14, AC16 |
-| "Simpan" (rename, `success`) | – | `PATCH /api/app/tickets/:number/board/columns/:columnId` | `can_edit` | AC14 |
+| "Simpan" (rename, `success`) | – | `PATCH /api/app/tickets/:number/board/columns/:column_id` | `can_edit` | AC14 |
 
 409 `BOARD_COLUMN_NAME_TAKEN` maps to the field: "Nama kolom sudah dipakai di papan ini." 409
 `BOARD_COLUMN_LIMIT` shows in the dialog: "Papan sudah punya 10 kolom."
@@ -116,7 +117,7 @@ Floorplan: dialog, one field (DS-F04).
 ### ConfirmDialog hapus kolom
 
 Text: "Hapus kolom <name>?" with "Kolom yang kosong dihapus permanen." Confirm label "Hapus"
-(`destructive`) → `DELETE /api/app/tickets/:number/board/columns/:columnId` (AC20). The menu item
+(`destructive`) → `DELETE /api/app/tickets/:number/board/columns/:column_id` (AC20). The menu item
 is hidden on the done column (AC18). 409 `BOARD_COLUMN_NOT_EMPTY` shows "Pindahkan semua kartu dari
 kolom ini dulu." (AC20).
 
@@ -132,7 +133,7 @@ footer action (DS-O03). A dirty notes field follows DS-O05 (outside click ignore
 | "Target" (`DatePicker`, date only, clearable) | `target_date` | – | `can_edit` | AC32 |
 | "Pelaksana" (`Select` up to 12 options, `Combobox` above, DS-O02; clearable) | the PIC and the helpers from the ticket detail (`assignee`, `helpers`); a stored card assignee who is no longer a member shows as an extra option with "(bukan anggota tiket lagi)" | – | `can_edit` | AC29, AC30, AC31 |
 | Meta line | `created_by.name`, `created_at`, `updated_by.name`, `updated_at` | – | read | AC38 |
-| "Simpan" (`success`) | – | `PATCH /api/app/tickets/:number/board/cards/:cardId` | `can_edit` | AC29, AC31 |
+| "Simpan" (`success`) | – | `PATCH /api/app/tickets/:number/board/cards/:card_id` | `can_edit` | AC29, AC31 |
 
 422 `BOARD_CARD_ASSIGNEE_INVALID` maps to "Pelaksana": "Pilih PIC atau Pendamping tiket ini."
 
@@ -144,12 +145,12 @@ Floorplan: dialog, two fields. The keyboard and phone path of a move.
 |---|---|---|---|---|
 | "Kolom" (`Select`) | column `name` list | – | `can_edit` | AC27 |
 | "Posisi" (`RadioGroup`: Paling atas, Paling bawah) | – | – | `can_edit` | AC27 |
-| "Pindahkan" | – | `POST /api/app/tickets/:number/board/cards/:cardId/move` | `can_edit` | AC27 |
+| "Pindahkan" | – | `POST /api/app/tickets/:number/board/cards/:card_id/move` | `can_edit` | AC27 |
 
 ### ConfirmDialog hapus kartu
 
 Text: "Hapus kartu <title>?" with "Kartu dihapus permanen." Confirm label "Hapus" (`destructive`)
-→ `DELETE /api/app/tickets/:number/board/cards/:cardId` (AC40, DS-O06, BR23).
+→ `DELETE /api/app/tickets/:number/board/cards/:card_id` (AC40, DS-O06, BR23).
 
 ### Resolve dialog (delta)
 
@@ -179,7 +180,7 @@ The board is not a list screen: it loads whole, with no paging (BR26; user Q16, 
 
 | URL param | Control | Default |
 |---|---|---|
-| `tab` | ticket section tabs, new value `papan` | `deskripsi` |
+| URL hash (not a search param) | ticket section tabs, new value `#papan` (`$number.tsx:43-44`) | no hash = `deskripsi` |
 
 ## Forms
 
