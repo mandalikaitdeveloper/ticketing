@@ -44,3 +44,6 @@ export function makeBoard(canEdit = true): ResponseTicketBoardDTO {
 /** The card titles of each column, in order. */
 export const layout = (answer: ResponseTicketBoardDTO | undefined) =>
     answer?.board?.columns.map((column) => [column.name, column.cards.map((card) => card.title)]);
+
+/** A board that an earlier visit left in the cache: its GET answered a minute ago. */
+export const cached = (answer: ResponseTicketBoardDTO = makeBoard()) => ({ ...answer, readAt: Date.now() - 60_000 });

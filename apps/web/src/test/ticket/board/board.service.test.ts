@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { apiFetch } from "@/lib/api";
+import { ApiClientError, apiFetch } from "@/lib/api";
 import * as board from "@/features/ticket/board/board.service";
-import { ids } from "./board.fixture";
+import { ids, makeBoard } from "./board.fixture";
 
 vi.mock("@/lib/api", async (importOriginal) => ({
     ...await importOriginal<typeof import("@/lib/api")>(),
@@ -48,5 +48,19 @@ describe("board API client", () => {
             [`/tickets/42/board/cards/${ids.a}/move`, { method: "POST", json: { column_id: ids.doing, position: 0 } }],
             [`/tickets/42/board/cards/${ids.a}`, { method: "DELETE" }],
         ]);
+    });
+
+    it("hands the answer of the API to the caller, for a read and a write (D-F3)", async () => {
+        const answer = makeBoard();
+        vi.mocked(apiFetch).mockResolvedValue(answer);
+        await expect(board.get(42)).resolves.toBe(answer);
+        await expect(board.moveCard(42, ids.a, { column_id: ids.doing, position: 0 })).resolves.toBe(answer);
+    });
+
+    it("hands the refusal of the API to the caller (D-F3)", async () => {
+        const refusal = new ApiClientError(409, "Papan hanya bisa dibaca", { code: "BOARD_READ_ONLY" });
+        vi.mocked(apiFetch).mockRejectedValue(refusal);
+        await expect(board.get(42)).rejects.toBe(refusal);
+        await expect(board.create(42)).rejects.toBe(refusal);
     });
 });

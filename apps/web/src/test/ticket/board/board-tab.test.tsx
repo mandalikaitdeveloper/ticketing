@@ -1,22 +1,20 @@
 /** @vitest-environment jsdom */
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { Provider } from "jotai";
-import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResponseTicketBoardDTO } from "@ticketing/shared/ticket/board/board.schema";
-import type { ResponseTicketDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { Route } from "@/app/(application)/ticket/$number";
 import { boardQueries } from "@/features/ticket/board/board.queries";
 import * as boards from "@/features/ticket/board/board.service";
-import { TicketDetailPage } from "@/features/ticket/components/ticket-detail-page";
-import * as replies from "@/features/ticket/reply/reply.service";
 import * as tickets from "@/features/ticket/ticket.service";
 import { ApiClientError } from "@/lib/api";
-import { PERMISSIONS } from "@/shared/permissions";
 import { errorAtom } from "@/shared/store";
-import { assignmentStore, makeTicket, stubFormObservers } from "../ticket.fixture";
-import { ids, makeBoard, makeCard, makeColumn } from "./board.fixture";
+import { assignmentStore } from "../ticket.fixture";
+import { cached, ids, makeBoard, makeCard, makeColumn } from "./board.fixture";
+import {
+    activeTicket, boardTab, choose, column, dialog, dragStatus, K, newClient, open, openMenu, prepareTicket, sari, setup, STAFF, type,
+} from "./board.harness";
 
 const location = vi.hoisted(() => ({ hash: "" }));
 vi.mock("@tanstack/react-router", async (importOriginal) => ({
@@ -31,55 +29,11 @@ vi.mock("@/features/ticket/board/board.service", () => ({
     deleteColumn: vi.fn(), addCard: vi.fn(), updateCard: vi.fn(), moveCard: vi.fn(), deleteCard: vi.fn(),
 }));
 
-const K = PERMISSIONS.ticketing;
-const STAFF = [K.ticketReadAssigned, K.ticketWork];
-const dimas = { id: "p-dimas", name: "Dimas Staf IT" };
-const sari = { id: "p-sari", name: "Sari Staf IT" };
-const activeTicket = (overrides: Partial<ResponseTicketDTO> = {}) =>
-    makeTicket({ status: "in_progress", assignee: dimas, helpers: [sari], viewer_relation: "pic", allowed_actions: [], ...overrides });
-
 beforeEach(() => {
     location.hash = "";
-    stubFormObservers();
-    vi.mocked(tickets.detail).mockResolvedValue(activeTicket());
-    vi.mocked(tickets.changes).mockResolvedValue({ items: [], total: 0, page: 1, take: 20, query: { page: 1, take: 20 } });
-    vi.mocked(replies.list).mockResolvedValue({ items: [], total: 0, page: 1, take: 20, query: { page: 1, take: 20 } });
+    prepareTicket();
 });
 afterEach(() => { vi.resetAllMocks(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
-
-const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
-
-function Detail({ initialTab }: { initialTab: string }) {
-    const [tab, setTab] = useState(initialTab);
-    return <TicketDetailPage number={1087} page={1} tab={tab} onTabChange={setTab} onHistoryPageChange={() => undefined} />;
-}
-
-function setup({ permissions = STAFF, client = newClient(), tab = "papan" }: { permissions?: string[]; client?: QueryClient; tab?: string } = {}) {
-    const store = assignmentStore(permissions);
-    render(<Provider store={store}><QueryClientProvider client={client}><Detail initialTab={tab} /></QueryClientProvider></Provider>);
-    return { client, store };
-}
-
-/** The board answer of this visit, with the tab open. */
-async function open(answer: ResponseTicketBoardDTO = makeBoard(), options: Parameters<typeof setup>[0] = {}) {
-    vi.mocked(boards.get).mockResolvedValue(answer);
-    const result = setup(options);
-    await screen.findByRole("tab", { name: "Papan" });
-    return result;
-}
-
-// The page has other status regions; the drag library names its live region by id.
-const dragStatus = () => document.querySelector('[id^="DndLiveRegion"]')?.textContent ?? "";
-const boardTab = () => screen.queryByRole("tab", { name: "Papan" });
-const column = (name: string) => within(screen.getByRole("region", { name }));
-const openMenu = async (name: string) => {
-    fireEvent.keyDown(screen.getByRole("button", { name }), { key: "Enter" });
-    return within(await screen.findByRole("menu"));
-};
-const choose = async (menu: string, item: string) => fireEvent.click((await openMenu(menu)).getByRole("menuitem", { name: item }));
-const dialog = async (name: string | RegExp) => within(await screen.findByRole("dialog", { name }));
-const type = (scope: ReturnType<typeof within>, name: RegExp, value: string) =>
-    fireEvent.change(scope.getByRole("textbox", { name }), { target: { value } });
 
 describe("Papan tab gate", () => {
     it("stays hidden without an IT read key and sends no board request", async () => {
@@ -94,7 +48,7 @@ describe("Papan tab gate", () => {
 
     it("waits for a 200 of this visit, never a cached answer", async () => {
         const client = newClient();
-        client.setQueryData(boardQueries.detail(1087).queryKey, makeBoard(), { updatedAt: Date.now() - 60_000 });
+        client.setQueryData(boardQueries.detail(1087).queryKey, cached(), { updatedAt: Date.now() - 60_000 });
         let answer: (value: ResponseTicketBoardDTO) => void = () => undefined;
         vi.mocked(boards.get).mockReturnValue(new Promise((resolve) => { answer = resolve; }));
         setup({ client });
@@ -108,7 +62,7 @@ describe("Papan tab gate", () => {
 
     it("stays hidden after a 404, also with a cached board", async () => {
         const client = newClient();
-        client.setQueryData(boardQueries.detail(1087).queryKey, makeBoard(), { updatedAt: Date.now() - 60_000 });
+        client.setQueryData(boardQueries.detail(1087).queryKey, cached(), { updatedAt: Date.now() - 60_000 });
         vi.mocked(boards.get).mockRejectedValue(new ApiClientError(404, "Tiket tidak ditemukan"));
         setup({ client });
         await screen.findByRole("tab", { name: "Deskripsi" });
@@ -125,6 +79,30 @@ describe("Papan tab gate", () => {
         expect(await screen.findByText("Papan gagal dimuat.")).toBeTruthy();
         fireEvent.click(screen.getByRole("button", { name: "Coba lagi" }));
         await waitFor(() => expect(screen.queryByText("Papan gagal dimuat.")).toBeNull());
+    });
+});
+
+describe("Papan tab gate of the two read keys and a refusal (D-F4)", () => {
+    it("shows the tab to a reader with read-all alone", async () => {
+        await open(makeBoard(false), { permissions: [K.ticketReadAll] });
+        expect(column("Belum mulai").getByRole("button", { name: "Siapkan server" })).toBeTruthy();
+    });
+
+    it("never shows a cached board while the GET answers 403, and after it", async () => {
+        const client = newClient();
+        client.setQueryData(boardQueries.detail(1087).queryKey, cached(), { updatedAt: Date.now() - 60_000 });
+        let refuse: (error: unknown) => void = () => undefined;
+        vi.mocked(boards.get).mockReturnValue(new Promise((_resolve, reject) => { refuse = reject; }));
+        setup({ client });
+        await screen.findByRole("tab", { name: "Deskripsi" });
+        await waitFor(() => expect(boards.get).toHaveBeenCalled());
+        const hidden = () => {
+            expect(boardTab()).toBeNull();
+            expect(screen.queryByRole("button", { name: "Siapkan server" })).toBeNull();
+        };
+        hidden();
+        await act(async () => { refuse(new ApiClientError(403, "Dilarang")); });
+        hidden();
     });
 });
 
@@ -232,6 +210,26 @@ describe("cards", () => {
         expect(screen.queryByRole("textbox", { name: "Judul kartu" })).toBeNull();
     });
 
+    it("sends one create while it is pending, and the next one after it (D-F5)", async () => {
+        let answer: (value: ResponseTicketBoardDTO) => void = () => undefined;
+        vi.mocked(boards.addCard).mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+        await open();
+        fireEvent.click(column("Dikerjakan").getByRole("button", { name: "Kartu" }));
+        const input = column("Dikerjakan").getByRole("textbox", { name: "Judul kartu" });
+        const send = async (title: string) => {
+            fireEvent.change(input, { target: { value: title } });
+            await act(async () => { fireEvent.submit(input.closest("form")!); });
+        };
+        await send("Pertama");
+        await send("Pertama");
+        expect(boards.addCard).toHaveBeenCalledOnce();
+        await act(async () => { answer(makeBoard()); });
+        await waitFor(() => expect(input).toHaveProperty("value", ""));
+        await send("Kedua");
+        await waitFor(() => expect(boards.addCard).toHaveBeenLastCalledWith(1087, { column_id: ids.doing, title: "Kedua" }));
+        expect(boards.addCard).toHaveBeenCalledTimes(2);
+    });
+
     it("maps a 422 to the inline field and sends nothing for a blank title", async () => {
         vi.mocked(boards.addCard).mockRejectedValue(new ApiClientError(422, "x", { details: [{ path: "title", message: "Judul ditolak" }] }));
         await open();
@@ -262,7 +260,7 @@ describe("cards", () => {
         fireEvent.click(screen.getByRole("option", { name: "Sari Staf IT" }));
         type(card, /Catatan/, "Baru");
         fireEvent.click(card.getByRole("button", { name: "Simpan" }));
-        await waitFor(() => expect(boards.updateCard).toHaveBeenCalledExactlyOnceWith(1087, ids.a, { notes: "Baru", assignee_id: "p-sari" }));
+        await waitFor(() => expect(boards.updateCard).toHaveBeenCalledExactlyOnceWith(1087, ids.a, { notes: "Baru", assignee_id: sari.id }));
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     });
 
@@ -302,6 +300,44 @@ describe("cards", () => {
         // The new place shows before the answer.
         expect(column("Selesai").getByRole("button", { name: "Siapkan server" })).toBeTruthy();
         // The focus follows the card to its new column.
+        await waitFor(() => expect(document.activeElement).toBe(column("Selesai").getByRole("button", { name: "Menu kartu Siapkan server" })));
+    });
+
+    it("moves a card through the menu and the dialog with keys only (D-F6)", async () => {
+        vi.mocked(boards.moveCard).mockReturnValue(new Promise(() => undefined));
+        await open();
+        const press = async (element: Element, key: string) => {
+            await act(async () => { fireEvent.keyDown(element, { key }); fireEvent.keyUp(element, { key }); });
+        };
+        screen.getByRole("button", { name: "Menu kartu Siapkan server" }).focus();
+        await press(document.activeElement!, "Enter");
+        const menu = await screen.findByRole("menu");
+        await press(document.activeElement!, "ArrowDown");
+        await waitFor(() => expect(document.activeElement?.textContent).toBe("Pindahkan ke…"));
+        expect(menu.contains(document.activeElement)).toBe(true);
+        await press(document.activeElement!, "Enter");
+
+        const move = await dialog("Pindahkan kartu");
+        const columns = move.getByRole("combobox", { name: /Kolom/ });
+        columns.focus();
+        // A native button turns Enter into a click; jsdom does not.
+        fireEvent.click(columns);
+        await screen.findByRole("option", { name: "Selesai" });
+        await press(document.activeElement!, "ArrowDown");
+        await press(document.activeElement!, "ArrowDown");
+        await press(document.activeElement!, "Enter");
+        await waitFor(() => expect(columns.textContent).toContain("Selesai"));
+
+        const top = move.getByRole("radio", { name: "Paling atas" });
+        top.focus();
+        // The radio group checks the item that takes the focus while the arrow key is still down.
+        await act(async () => { fireEvent.keyDown(top, { key: "ArrowDown" }); await new Promise((resolve) => setTimeout(resolve, 10)); });
+        fireEvent.keyUp(document.activeElement!, { key: "ArrowDown" });
+        await waitFor(() => expect(move.getByRole("radio", { name: "Paling bawah" }).getAttribute("aria-checked")).toBe("true"));
+        const submit = move.getByRole("button", { name: "Pindahkan" });
+        submit.focus();
+        fireEvent.click(submit);
+        await waitFor(() => expect(boards.moveCard).toHaveBeenCalledExactlyOnceWith(1087, ids.a, { column_id: ids.done, position: 1 }));
         await waitFor(() => expect(document.activeElement).toBe(column("Selesai").getByRole("button", { name: "Menu kartu Siapkan server" })));
     });
 
@@ -362,16 +398,25 @@ describe("cards", () => {
         expect(boards.moveCard).not.toHaveBeenCalled();
     });
 
-    it("confirms a card delete", async () => {
-        vi.mocked(boards.deleteCard).mockResolvedValue(makeBoard());
+    it("cancels a card delete, then confirms it and the card is gone", async () => {
+        const after = makeBoard();
+        after.board!.columns[0]!.cards = after.board!.columns[0]!.cards.slice(1);
+        vi.mocked(boards.deleteCard).mockResolvedValue(after);
         await open();
         await choose("Menu kartu Siapkan server", "Hapus");
-        const confirm = await dialog("Hapus kartu Siapkan server?");
-        expect(confirm.getByText("Kartu dihapus permanen.")).toBeTruthy();
+        const first = await dialog("Hapus kartu Siapkan server?");
+        expect(first.getByText("Kartu dihapus permanen.")).toBeTruthy();
+        fireEvent.click(first.getByRole("button", { name: "Batal" }));
+        await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
         expect(boards.deleteCard).not.toHaveBeenCalled();
-        fireEvent.click(confirm.getByRole("button", { name: "Hapus" }));
+        expect(column("Belum mulai").getByRole("button", { name: "Siapkan server" })).toBeTruthy();
+
+        vi.mocked(boards.get).mockResolvedValue(after);
+        await choose("Menu kartu Siapkan server", "Hapus");
+        fireEvent.click((await dialog("Hapus kartu Siapkan server?")).getByRole("button", { name: "Hapus" }));
         await waitFor(() => expect(boards.deleteCard).toHaveBeenCalledExactlyOnceWith(1087, ids.a));
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+        await waitFor(() => expect(screen.queryByRole("button", { name: "Siapkan server" })).toBeNull());
     });
 
     it("keeps the focus on the board after the card is gone", async () => {
