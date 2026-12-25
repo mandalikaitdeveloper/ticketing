@@ -184,3 +184,5 @@ Filled by `github-tracking` after the approval.
 | review-PLAN | r1 | codex:gpt-6.2-sol (medium) | `063b1b84` | `codex exec -s read-only` (prompt `/tmp/ticket-kanban/plan-r1.txt`) | REVISE, 2 high, 15 medium, 1 low | `docs/reviews/2026-12-25-ticket-kanban-plan-r1.md`; all accepted, fixed in the next commit |
 | review-PLAN | r2 | codex:gpt-6.2-sol (medium) | `06ef1c9b` | `codex exec -s read-only` (delta `063b1b84..06ef1c9b`) | REVISE, 0 high, 6 medium, 2 low | `docs/reviews/2026-12-25-ticket-kanban-plan-r2.md`; all accepted, fixed in the next commit |
 | review-PLAN | r3 | codex:gpt-6.2-sol (medium) | `e9ef007a` | `codex exec -s read-only` (delta `06ef1c9b..e9ef007a`) | REVISE, 0 high, 1 medium, 1 low (cap) | `docs/reviews/2026-12-25-ticket-kanban-plan-r3.md`; fixed in the next commit |
+| review-PLAN | r4 | codex:gpt-6.2-sol (medium) | `38126a7e` | `codex exec -s read-only` (fix-only, delta `e9ef007a..38126a7e`) | APPROVED, 0 findings | `docs/reviews/2026-12-25-ticket-kanban-plan-r4.md` |
+| lesson | – | claude:claude-opus-5-5 | `38126a7e` → this commit | `bun .agents/skills/lessons-learned/scripts/lessons.ts check` | ok | L245 (DESIGN r1 F5, PLAN r1 F12) |

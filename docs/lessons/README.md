@@ -264,3 +264,4 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L242 | 2026-12-25 | frontend | Call markFocusReturn only when the close moves the focus back to the trigger; skip it after an outside dismissal. | tooltip, focus return, onCloseAutoFocus, onInteractOutside, popover, radix, useTooltipFocusReturn | active |
 | L243 | 2026-12-25 | process | Before you ask or set a width threshold, check it against every AC that names a width. | threshold, pop-in, popInThreshold, acceptance criteria, width, measure, decision, AskUserQuestion | active |
 | L244 | 2026-12-25 | process | Add the PRD row at discovery, also for a change over several modules; name the main module. | prd, row, discovery, team:queue, multi-module, records | active |
+| L245 | 2026-12-25 | docs | Before ui.md names a URL param or a viewer-identity check, read the route file and the /me schema. | ui.md, design, hash, tab, search param, me, person id, viewer, route | active |
