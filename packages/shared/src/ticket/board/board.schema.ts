@@ -96,7 +96,7 @@ export const RequestTicketBoardCardUpdateSchema = z
       title: CardTitleSchema.optional(),
       notes: CardNotesSchema.optional(),
       target_date: zCalendarDate.nullable().optional(),
-      assignee_id: IdSchema("Penanggung jawab").nullable().optional(),
+      assignee_id: IdSchema("Pelaksana kartu").nullable().optional(),
     },
     { error: rejectUnknownField },
   )
