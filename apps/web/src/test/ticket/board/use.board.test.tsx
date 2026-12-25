@@ -95,7 +95,8 @@ describe("board mutations", () => {
         expect(invalidate).not.toHaveBeenCalled();
 
         const between = deferred<ResponseTicketBoardDTO>();
-        vi.mocked(service.get).mockReturnValueOnce(between.promise).mockResolvedValue(named("Jawaban 2"));
+        // The final reload stays open, so only the answer of the last write can give the expected name (D-F1).
+        vi.mocked(service.get).mockReturnValueOnce(between.promise).mockReturnValue(new Promise(() => undefined));
         act(() => { void client.refetchQueries({ queryKey: KEY() }); });
         await act(async () => { second.resolve(named("Jawaban 2")); });
         await waitFor(() => expect(invalidate).toHaveBeenCalledOnce());

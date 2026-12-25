@@ -92,6 +92,30 @@ describe("pending moves over the server answer (A-F2, A-F3, B-F4, D-F1)", () => 
         await waitFor(() => expect(shown()).toEqual(layout(makeBoard())));
     });
 
+    it("keeps two queued moves in place while the answers arrive one by one", async () => {
+        const column = deferred<ResponseTicketBoardDTO>();
+        const card = deferred<ResponseTicketBoardDTO>();
+        vi.mocked(service.moveColumn).mockReturnValueOnce(column.promise);
+        vi.mocked(service.moveCard).mockReturnValueOnce(card.promise);
+        const { result, shown } = await setup();
+        vi.mocked(service.get).mockReturnValue(new Promise(() => undefined));
+        act(() => {
+            result.current.action.moveColumn.mutate({ columnId: ids.done, position: 0 });
+            result.current.action.moveCard.mutate(toMiddle);
+        });
+        const both = [["Selesai", ["Reproduksi galat"]], ["Belum mulai", ["Uji ekspor"]], ["Dikerjakan", ["Siapkan server"]]];
+        await waitFor(() => expect(shown()).toEqual(both));
+        const first = makeBoard();
+        first.board!.columns.unshift(first.board!.columns.pop()!);
+        await act(async () => { column.resolve(first); });
+        await waitFor(() => expect(service.moveCard).toHaveBeenCalledOnce());
+        expect(shown()).toEqual(both);
+        const second = structuredClone(first);
+        second.board!.columns[2]!.cards = [second.board!.columns[1]!.cards.shift()!];
+        await act(async () => { card.resolve(second); });
+        await waitFor(() => expect(shown()).toEqual(both));
+    });
+
     it("keeps the change of another editor that a GET brought before the move failed", async () => {
         const move = deferred<ResponseTicketBoardDTO>();
         vi.mocked(service.moveCard).mockReturnValueOnce(move.promise);
