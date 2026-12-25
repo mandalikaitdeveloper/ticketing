@@ -6,7 +6,7 @@ Reviewer: claude:sonnet (BE self-review, `backend-security-review`, T11). Launch
 
 Findings: 1 high (F1), 1 low (F2). Both fixed. Details below.
 Remediation: F1 fixed in the contract by ARC (`90533b73`) and tested by BE (`d56ec536`). F2 fixed by BE (`031f3eb4`).
-Re-review: 2026-12-25, commits `90533b73`, `d56ec536`, `031f3eb4`. NUL, LF, and U+202E in a column name (create, rename) and a card title (create, PATCH) give 422 and change nothing; NUL and U+202E in notes give 422; LF and tab in notes are accepted. Mutation run: without the title check the three card-title tests fail. `grep Unsafe` in `src/test/ticket/board/` finds nothing. Board tests, route-key test, migration tests, gate, shared tests, web typecheck, and parity pass (see the ledger of the launch).
+Re-review: 2026-12-25, commits `90533b73`, `d56ec536`, `031f3eb4`; CODE r1 fixes `faace39b`, `13102f9c`, `b116d4db`, `29ac8e34` (race timing of moves, duplicate-name check in SQL, test gaps); records `docs/reviews/2026-12-25-ticket-kanban-code-be-r1-{B,C1,C2}.md`. NUL, LF, and U+202E in a column name (create, rename) and a card title (create, PATCH) give 422 and change nothing; NUL and U+202E in notes give 422; LF and tab in notes are accepted. Mutation run: without the title check the three card-title tests fail. `grep Unsafe` in `src/test/ticket/board/` finds nothing. Board tests, route-key test, migration tests, gate, shared tests, web typecheck, and parity pass (see the ledger of the launch).
 Status: PASS
 
 Routes reviewed: 11 (`GET /:number/board`; `POST /:number/board`; `POST /:number/board/columns`; `PATCH`, `DELETE`, `POST …/move`, `POST …/done` on `/:number/board/columns/:column_id`; `POST /:number/board/cards`; `PATCH`, `DELETE`, `POST …/move` on `/:number/board/cards/:card_id`). Sibling routes of the ticket module: no change.
@@ -74,18 +74,18 @@ Proposed fix: replace the prefix parameter with the constant `tbo-` in a tagged 
 ## Coverage (owasp.md)
 
 - Idempotency: n/a. Board writes carry no idempotency key (SOP S11 decision in the README: working notes, no money, stock, or external effect). A repeated create gets 409 `BOARD_EXISTS`; a repeated card create makes a second card that the editor deletes.
-- Race conditions: not found. One board lock per write, constraints behind it, held-lock race tests for AC3, AC16, AC19, AC21, AC39, and AB5 (20 parallel creates at 199 cards end at 200). Mutation run: without the `FOR UPDATE`, 9 of 11 race tests fail.
+- Race conditions: not found. One board lock per write, constraints behind it, held-lock race tests for AC3, AC16, AC19, AC21, AC39, and AB5 (20 parallel creates at 199 cards end at 200). Mutation run: without the `FOR UPDATE`, 9 of 11 race tests fail. CODE r1 added: two races behind a ticket writer (a helper removal and a resolve commit while a board write waits: 404 `TICKET_NOT_FOUND` and 409 `BOARD_READ_ONLY`; without the `FOR SHARE` both fail), and moves time `updated_at` with `statement_timestamp()` (with `NOW()` both move tests fail).
 - N+1: not found. Hand review (T09: no statement-count helper exists, so "T09 helper missing"): no `await` in a loop; the answer takes three queries; each order write is one statement per list.
 - A01 Access control / API1 / API5 / API7: not found. Guards, scope families, 404 for hidden boards, 403 for readers who cannot edit; tests listed above. Tenant isolation: n/a (S09). No outbound request (API7 n/a).
 - A02 Misconfiguration / API8: not found. Body limit on every write; no CORS, header, or debug route change.
 - A03 Supply chain: n/a. No dependency changed; `bun audit` not needed.
 - A04 Cryptography: n/a. No token, key, or secret code changed.
-- A05 Injection: found, F1 (control characters in stored text; the log text is stripped). SQL: not found (tagged templates only; F2 is test code).
+- A05 Injection: not found after the re-review. F1 (control characters in stored text) was fixed in the contract (`90533b73`) and is tested through the routes (`d56ec536`); the log text is stripped. SQL: not found (tagged templates only; the duplicate-name check is a tagged query with `lower()`; F2 was test code, fixed in `031f3eb4`).
 - A06 Insecure design / API6: not found. Abuse-case walk below; invariants have constraints; the server computes creator, last editor, positions, and marks.
 - A07 Authentication / API2: n/a. No authentication or session code changed; the routes sit behind `authenticate`.
 - A08 Data integrity: not found. Activity log on every changing write (best effort by decision Q18); board writes never touch the ticket row, its version, or its history (AC37).
 - A09 Logging and alerting: not found. Controlled log text; no secret in a log row; alerting has no rule (as `owasp.md`).
-- A10 Exceptional conditions: found, F1 (NUL gives 500). All other failures are `AppError` subclasses with Indonesian messages and no Prisma text.
+- A10 Exceptional conditions: not found after the re-review. A NUL byte now gives 422 (F1 fixed); the original 500 stays in Findings as history. All failures are `AppError` subclasses with Indonesian messages and no Prisma text.
 - API3 Object properties: not found. Strict request schemas; a mapped response DTO; the server sets creator, last editor, and marks. F1 touches the text values only.
 - API4 Resource consumption: not found. Caps in the schema and under the lock; body 32 KiB; no new unbounded query.
 - API9 Inventory: n/a for this launch. The 11 routes are in `docs/modules/ticket/board/api.md`; the Postman collection and `docs/modules/rbac/api.md` rows belong to the ARC records task (T19).
@@ -96,6 +96,6 @@ Proposed fix: replace the prefix parameter with the constant `tbo-` in a tagged 
 | Endpoint | 1 tamper | 2 repeat | 3 low-priv | 4 other scope | 5 amount | 6 posted | 7 file/CSV |
 |---|---|---|---|---|---|---|---|
 | `POST /board` | ok (strict body, AB11) | ok (409 `BOARD_EXISTS`, race test) | ok (403, 404) | ok (404) | n/a | ok (409 `BOARD_READ_ONLY` on a closed ticket) | n/a |
-| `POST /board/columns`, `PATCH`, `…/move`, `…/done`, `DELETE` | ok (strict body) | ok (name taken 409; done mark on the done column no change) | ok | ok (column of another board 404) | ok (position 0..9, 10 columns) | ok (409 read only) | F1 (text) |
-| `POST /board/cards`, `PATCH`, `…/move`, `DELETE` | ok (strict body; creator and editor from the session) | ok (a repeated create makes a second card by SOP S11) | ok | ok (card or column of another board 404, AB3) | ok (position 0..199, 200 cards, title 120, notes 2000) | ok (409 read only) | F1 (text) |
+| `POST /board/columns`, `PATCH`, `…/move`, `…/done`, `DELETE` | ok (strict body) | ok (name taken 409; done mark on the done column no change) | ok | ok (column of another board 404) | ok (position 0..9, 10 columns) | ok (409 read only) | ok (F1 fixed: control characters give 422, `d56ec536`) |
+| `POST /board/cards`, `PATCH`, `…/move`, `DELETE` | ok (strict body; creator and editor from the session) | ok (a repeated create makes a second card by SOP S11) | ok | ok (card or column of another board 404, AB3) | ok (position 0..199, 200 cards, title 120, notes 2000) | ok (409 read only) | ok (F1 fixed: control characters give 422, `d56ec536`) |
 | `GET /board` | n/a | n/a | ok (Rina 403, Dodi 404) | ok | n/a | ok (loads read only) | n/a |
