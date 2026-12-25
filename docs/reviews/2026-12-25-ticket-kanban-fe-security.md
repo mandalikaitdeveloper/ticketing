@@ -28,6 +28,7 @@ Re-review of CODE review r2 fixes: Done on `17c38e98`.
 - `bun run --cwd apps/web gate`: exit 0 (913 logic tests, 10 arch tests, conventions 0 error, 3 warn).
 - `bun run --cwd apps/web test:ui src/test/ticket`: exit 0 (487 tests).
 - `verify-greps.ts --include-ui`: exit 0, "no hit (6a-6i, 3676 added line(s))".
+Delta `548dcb3e` (T14, FS01, BR3): a refused read (`null`) is stale at once, so a window focus asks again (`ui.md` → tab "Papan"). Only a GET 200 shows the board; no new call, key, storage, or `console` call. The tests for 403 and 404 failed before the change and pass after it. `test:logic src/test/ticket` (344 tests), `test:ui src/test/ticket` (487 tests), type check, conventions (0 error), and arch tests (10) exit 0.
 Status: PASS
 
 ## Entry points
