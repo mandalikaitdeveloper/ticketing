@@ -4,7 +4,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { usePermissions } from "@/features/auth/use.permissions";
 import { PERMISSIONS } from "@/shared/permissions";
 import { useBoard } from "@/features/ticket/board/use.board";
-import type { AssignmentDialogProps } from "../../components/assignment/dialog-feedback";
+import type { AssignmentDialogProps } from "@/features/ticket/components/assignment/dialog-feedback";
 import { useFormTicketResolve } from "../use.work";
 import { ResolveFieldsSchema } from "../work-form.schema";
 import { WorkTextDialog } from "./work-text-dialog";
@@ -16,7 +16,8 @@ function useOpenCardCount(number: number) {
     const [openedAt] = useState(() => Date.now());
     const board = useBoard(number, canRead);
     // Only a GET answer of this opening counts, never a cached one or a write answer.
-    const read = canRead && !board.isError && board.data && board.data.readAt >= openedAt ? board.data : undefined;
+    const read = canRead && !board.isError && board.data && !board.data.readFailed && board.data.readAt >= openedAt
+        ? board.data : undefined;
     const progress = read?.board?.progress;
     return progress ? progress.total - progress.done : 0;
 }

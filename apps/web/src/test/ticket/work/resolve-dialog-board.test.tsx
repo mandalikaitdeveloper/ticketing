@@ -137,6 +137,28 @@ describe("open card warning in the resolve dialog", () => {
         expect(screen.queryByText(warning)).toBeNull();
     });
 
+    it("shows no count after a failed read until a GET answers 200, also when a write answers in between (R2-S-F2)", async () => {
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        const { queryKey } = boardQueries.detail(ticket.number);
+        let answer: (value: ResponseTicketBoardDTO) => void = () => undefined;
+        vi.mocked(boards.get).mockResolvedValueOnce(makeBoard()).mockRejectedValueOnce(new ApiClientError(500, "Server rusak"))
+            .mockReturnValue(new Promise((resolve) => { answer = resolve; }));
+        setup(undefined, client);
+        expect(await screen.findByText(warning)).toBeTruthy();
+        await act(() => client.refetchQueries({ queryKey }));
+        await waitFor(() => expect(screen.queryByText(warning)).toBeNull());
+        await writeWhileOpen(client);
+        expect(client.getQueryData(queryKey)).toMatchObject({ board: { progress: written().board!.progress } });
+        expect(screen.queryByText(warning)).toBeNull();
+        // A second write answer keeps it hidden too.
+        await writeWhileOpen(client);
+        expect(screen.queryByText(warning)).toBeNull();
+        const next = makeBoard();
+        next.board!.progress = { done: 1, total: 6 };
+        await act(async () => { answer(next); });
+        expect(await screen.findByText(/^5 kartu di papan belum selesai/)).toBeTruthy();
+    });
+
     it("never counts a write answer after a 404 of the GET (C-F2)", async () => {
         const client = cachedClient();
         vi.mocked(boards.get).mockRejectedValueOnce(new ApiClientError(404, "Tiket tidak ditemukan")).mockReturnValue(new Promise(() => undefined));

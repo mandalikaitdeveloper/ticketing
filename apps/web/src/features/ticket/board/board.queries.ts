@@ -9,7 +9,7 @@ import * as service from "./board.service";
  * so it never counts as a read of a later visit (BR3). `null` is a refused read: only a GET answer replaces it, so a later
  * failed GET or a late write answer never brings the board back.
  */
-export type BoardRead = (ResponseTicketBoardDTO & { readAt: number }) | null;
+export type BoardRead = (ResponseTicketBoardDTO & { readAt: number; readFailed?: boolean }) | null;
 
 const read = async (number: number): Promise<BoardRead> => {
     try {

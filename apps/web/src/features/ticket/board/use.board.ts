@@ -69,7 +69,11 @@ function useActionBoardWrite<Variables>(number: number, { kind, mutate, success,
             await cancel();
             // Only over a GET answer. The write answer is not a read, so it keeps `readAt` (BR3), and only a GET tells whether
             // the viewer may still edit: the answer can be older than the last GET.
-            client.setQueryData<BoardRead>(queryKey, (read) => read && { ...answer, can_edit: read.can_edit, readAt: read.readAt });
+            // `setQueryData` clears the error of a failed GET, so the answer keeps that fact until the next GET (BR19).
+            const failed = client.getQueryState(queryKey)?.status === "error";
+            client.setQueryData<BoardRead>(queryKey, (read) => read && {
+                ...answer, can_edit: read.can_edit, readAt: read.readAt, readFailed: failed || read.readFailed,
+            });
             if (success) notify({ title: "Papan", message: success });
         },
         onError: (error) => {
