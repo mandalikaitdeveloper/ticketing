@@ -1,15 +1,21 @@
 # Frontend security evidence — ticket-kanban
 
 Skill: frontend-security-review
-Scope: apps/web/src/features/ticket/board, apps/web/src/features/ticket/components/ticket-detail-page.tsx, apps/web/src/features/ticket/components/ticket-section-nav.tsx, apps/web/src/features/ticket/work/components/resolve-dialog.tsx, apps/web/src/features/ticket/work/components/work-text-dialog.tsx, apps/web/src/app/(application)/ticket/$number.tsx. Diff reviewed: `6c8fbec4..e0f96d54`.
-Findings: 2 low, both open. No high or medium finding.
-1. F1 (low, FS06) `apps/web/src/features/ticket/board/board.errors.ts:23`. A failed board write that is not an `ApiClientError` (for example a network failure, a `TypeError` of `fetch`) puts the raw browser text, such as "Failed to fetch", in the error toast. FS06 asks for a generic Indonesian message for an unknown error. The text holds no internal data.
-2. F2 (low, FF05) `apps/web/src/features/ticket/board/components/column-dialog.tsx:49` and `quick-add.tsx:29`, with `use.board.ts:91-92`. The hook sends no toast for a 422, and these two forms show nothing when the 422 has no detail that maps to a field. The write then fails with no message. The current API validator gives a field detail for each known case, so this is defensive.
-Remediation: Proposed, not applied in this launch.
-1. F1: in `boardErrorText`, return "Terjadi kesalahan. Silakan coba lagi." when the error is not an `ApiClientError`. Add a logic test with a `TypeError`.
-2. F2: when `handleApiFormError` returns `false` for a 422, set a form error (root in the column dialog, `card_title` in the quick add), as `card-dialog.tsx` already does. Add a UI test with a 422 without details.
-Re-review: Not done. No fix is applied yet.
-Status: OPEN
+Scope: apps/web/src/features/ticket/board, apps/web/src/features/ticket/components/ticket-detail-page.tsx, apps/web/src/features/ticket/components/ticket-section-nav.tsx, apps/web/src/features/ticket/work/components/resolve-dialog.tsx, apps/web/src/features/ticket/work/components/work-text-dialog.tsx, apps/web/src/app/(application)/ticket/$number.tsx. Diff reviewed: `6c8fbec4..e0f96d54`, then the fixes `e0f96d54..ec84337f`.
+Findings: 2 low, both fixed in `ec84337f`. No high or medium finding.
+1. F1 (low, FS06) `apps/web/src/features/ticket/board/board.errors.ts`, `boardErrorText`. A failed board write that is not an `ApiClientError` (for example a network failure) put the raw browser text, such as "Failed to fetch", in the error toast. Disposition: accepted, fixed in `ec84337f`.
+2. F2 (low, FF05) `apps/web/src/features/ticket/board/components/column-dialog.tsx` and `quick-add.tsx`. A 422 with no detail for a field showed nothing. Disposition: accepted, fixed in `ec84337f`.
+Remediation: Applied in `ec84337f`.
+1. F1: `boardErrorText` returns "Terjadi kesalahan. Silakan coba lagi." for an error that is not an `ApiClientError`.
+2. F2: for a 422 that maps to no field, the column dialog sets a root form error and the quick add sets an error on `card_title`: "Perubahan tidak dapat disimpan. Coba lagi.".
+Re-review: Done on `ec84337f`, which also holds the board fixes `c0498096` (arrow keys, focus, column ring; no new request, key, or stored value).
+- Tests failed before the fixes: 1 logic test (F1, "Failed to fetch") and 2 UI tests (F2). They pass after.
+- `bun run --cwd apps/web gate`: exit 0 (896 logic tests, 10 arch tests, conventions 0 error, 3 warn).
+- `bun run --cwd apps/web test:ui src/test/ticket`: exit 0 (442 tests).
+- `verify-greps.ts --include-ui`: exit 0, "no hit (6a-6i, 2417 added line(s))".
+- `bun run check:parity`: exit 0 (0 error, 0 warn).
+- Added lines of `e0f96d54..ec84337f`: no new API call, permission key, storage, redirect, HTML rendering, env read, or `console` call. No dependency change.
+Status: PASS
 
 ## Entry points
 
@@ -43,7 +49,7 @@ Each call goes component → hook (`use.board.ts`) → `board.service.ts` → `a
 - A07 Authentication / API2: n/a: no authentication code changes.
 - A08 Data integrity: not found: a failed optimistic move is rolled back and the board reloads.
 - A09 Logging and alerting: not found: no `console` call in the added code.
-- A10 Exceptional conditions: found: F1, F2.
+- A10 Exceptional conditions: found: F1, F2, both fixed in `ec84337f`.
 - API3 Object properties: not found: checked the request converters; they send listed fields only.
 - API4 Resource consumption: not found: checked the input lengths; the API holds the limits.
 - API9 Inventory: n/a: no new route.
