@@ -159,7 +159,7 @@ Notes (only decisions a skill template cannot show):
 - Team mode: team (`bun run team:whoami`, 2026-12-25)
 - Positions: `SA=Mikael; ARC=Mikael; BE=Mikael; FE=Kujangga; QA=Mikael` (this run: SA, ARC, BE; FE and QA later)
 - QA report: `docs/qa/2026-12-25-ticket-kanban.md` (black box AC1–AC44, white box BR1–BR26)
-- Contract SHA: `90533b73` (T4 `41bc2126`, fix `a5476436`, security fix F1 `90533b73` after the lock)
+- Contract SHA: `e93eb83b` (T4 `41bc2126`, fix `a5476436`, security fix F1 `90533b73`, CODE r1 fix `e93eb83b`, after the lock)
 - Fork SHA (track worktrees start here): `a5476436` plus the docs-only records commit of T6 (the `be` worktree branches from the T6 commit)
 - Base commit: `882d610f` (`origin/dev`)
 - Environment per track (O3, 2026-12-25): one slot, used by the contract track in this worktree, then by the `be` worktree after the contract settles (never at the same time). Dev database `ticketing_ticket_kanban`, test database `ticketing_ticket_kanban_test` (createdb approved by the user). Redis: a second instance `redis-server --port 6380 --save '' --appendonly no` (user choice; the host Redis on 6379 and 6390 have no free index, L105); `.env` `REDIS_DB=0`, `.env.test` `REDIS_DB=1`, both `REDIS_PORT=6380`. API port 4010 (`.env`). Baseline 2026-12-25 on `089d8259`: `test:migration` 207 pass; `route-keys.route.test.ts` 4 pass
@@ -207,3 +207,4 @@ Filled by `github-tracking` after the approval.
 | be-final | track checks | claude:sonnet | `4422b233` | board tests, route-keys, `test:migration`, `apps/api gate`, shared test, web typecheck, `check:parity` | 0 | 173 / 4 / 224 pass; gate 0 error; shared 788 pass; parity 0 error |
 | review-CODE be | r1 launch | codex:gpt-6.2-sol (medium) | `4422b233` | 4 slices (A contract, B source, C1, C2 tests), diff `c5e35a0d..4422b233`, prompts `/tmp/ticket-kanban/code/prompt-*.txt` | running | – |
 | review-CODE be | r1 | codex:gpt-6.2-sol (medium), 4 slices | `4422b233` | `codex exec -s read-only` per slice | REVISE: 0 high, 11 medium, 16 low | `docs/reviews/2026-12-25-ticket-kanban-code-be-r1-{A,B,C1,C2}.md`; dispositions there; 3 low accepted risks (A-F3, A-F4, B-F3); N6 fixed in this commit |
+| contract-fix | CODE r1 A-F1, F5, F6 | claude:sonnet (subagent) | `2a5aac30` → `e93eb83b` | `bun test src/ticket/board`; shared gate; api/web typecheck | 0 | Code-point length limits; one base column-name schema; fixture progress. New contract SHA `e93eb83b`. Orchestrator rerun: board schema tests pass |
