@@ -10,8 +10,8 @@ import { errorAtom, notificationAtom } from "@/shared/store";
 import { TICKET_KEY } from "@/features/ticket/ticket.queries";
 import { boardQueries } from "@/features/ticket/board/board.queries";
 import * as service from "@/features/ticket/board/board.service";
-import { useActionBoard, useBoard, useFormBoardCard, useFormBoardColumn } from "@/features/ticket/board/use.board";
-import { ids, layout, makeBoard } from "./board.fixture";
+import { useActionBoard, useBoard, useFormBoardCard, useFormBoardColumn, useShownBoard } from "@/features/ticket/board/use.board";
+import { cached, ids, layout, makeBoard } from "./board.fixture";
 
 vi.mock("@/features/ticket/board/board.service", () => ({
     get: vi.fn(), create: vi.fn(), addColumn: vi.fn(), renameColumn: vi.fn(), moveColumn: vi.fn(), markDone: vi.fn(),
@@ -59,7 +59,7 @@ describe("board query", () => {
 
     it("refetches on a new mount although the cache holds a fresh answer", async () => {
         const { client, wrapper } = setup();
-        client.setQueryData(KEY(), makeBoard());
+        client.setQueryData(KEY(), cached());
         vi.mocked(service.get).mockResolvedValue(named("Baru"));
         const { result } = renderHook(() => useBoard(42, true), { wrapper });
         await waitFor(() => expect(secondName(result.current.data)).toBe("Baru"));
@@ -124,39 +124,46 @@ describe("board mutations", () => {
         await waitFor(() => expect(invalidate).toHaveBeenCalledOnce());
     });
 
-    it("shows a card move at once and restores the board when the write fails", async () => {
+    const useShownActions = () => {
+        const query = useBoard(42, true);
+        return { query, action: useActionBoard(42), shown: useShownBoard(42, query.data) };
+    };
+
+    it("shows a card move at once and the server board when the write fails", async () => {
         const { client, store, wrapper, invalidate } = setup();
-        client.setQueryData(KEY(), makeBoard());
+        vi.mocked(service.get).mockResolvedValue(makeBoard());
         const write = deferred<ResponseTicketBoardDTO>();
         vi.mocked(service.moveCard).mockReturnValueOnce(write.promise);
-        const { result } = renderHook(() => useActionBoard(42), { wrapper });
-        act(() => { result.current.moveCard.mutate({ cardId: ids.a, body: { column_id: ids.done, position: 0 } }); });
-        await waitFor(() => expect(layout(client.getQueryData(KEY()))).toEqual([
+        const { result } = renderHook(useShownActions, { wrapper });
+        await waitFor(() => expect(result.current.shown).toBeDefined());
+        act(() => { result.current.action.moveCard.mutate({ cardId: ids.a, body: { column_id: ids.done, position: 0 } }); });
+        await waitFor(() => expect(layout(result.current.shown)).toEqual([
             ["Belum mulai", ["Uji ekspor"]], ["Dikerjakan", []], ["Selesai", ["Siapkan server", "Reproduksi galat"]],
         ]));
-        expect(client.getQueryData<ResponseTicketBoardDTO>(KEY())?.board?.progress).toEqual({ done: 2, total: 3 });
+        expect(result.current.shown?.board?.progress).toEqual({ done: 2, total: 3 });
+        expect(layout(client.getQueryData(KEY()))).toEqual(layout(makeBoard()));
 
         await act(async () => { write.reject(new ApiClientError(500, "Server rusak")); });
         await waitFor(() => expect(invalidate).toHaveBeenCalledOnce());
-        expect(layout(client.getQueryData(KEY()))).toEqual(layout(makeBoard()));
+        await waitFor(() => expect(layout(result.current.shown)).toEqual(layout(makeBoard())));
         expect(store.get(errorAtom).message).toBe("Server rusak");
     });
 
-    it("cancels a running GET before the optimistic write and again before the answer", async () => {
+    it("cancels a running GET at the start of a write and again before the answer", async () => {
         const { client, wrapper } = setup();
         const stale = deferred<ResponseTicketBoardDTO>();
         const write = deferred<ResponseTicketBoardDTO>();
         vi.mocked(service.get).mockResolvedValueOnce(makeBoard()).mockReturnValueOnce(stale.promise).mockResolvedValue(named("Jawaban"));
         vi.mocked(service.moveCard).mockReturnValueOnce(write.promise);
-        const { result } = renderHook(() => ({ query: useBoard(42, true), action: useActionBoard(42) }), { wrapper });
+        const { result } = renderHook(useShownActions, { wrapper });
         await waitFor(() => expect(result.current.query.data).toBeDefined());
         act(() => { void client.refetchQueries({ queryKey: KEY() }); });
         const cancel = vi.spyOn(client, "cancelQueries");
 
         act(() => { result.current.action.moveCard.mutate({ cardId: ids.a, body: { column_id: ids.doing, position: 0 } }); });
-        await waitFor(() => expect(layout(client.getQueryData(KEY()))?.[1]).toEqual(["Dikerjakan", ["Siapkan server"]]));
-        await act(async () => { stale.resolve(makeBoard()); });
-        expect(layout(client.getQueryData(KEY()))?.[1]).toEqual(["Dikerjakan", ["Siapkan server"]]);
+        await waitFor(() => expect(layout(result.current.shown)?.[1]).toEqual(["Dikerjakan", ["Siapkan server"]]));
+        await act(async () => { stale.resolve(named("Usang")); });
+        expect(secondName(client.getQueryData(KEY()))).toBe("Dikerjakan");
         expect(cancel.mock.calls).toEqual([[{ queryKey: KEY(), exact: true }]]);
 
         await act(async () => { write.resolve(named("Jawaban")); });
@@ -165,12 +172,13 @@ describe("board mutations", () => {
     });
 
     it("shows a column move at once", async () => {
-        const { client, wrapper } = setup();
-        client.setQueryData(KEY(), makeBoard());
+        const { wrapper } = setup();
+        vi.mocked(service.get).mockResolvedValue(makeBoard());
         vi.mocked(service.moveColumn).mockReturnValueOnce(deferred<ResponseTicketBoardDTO>().promise);
-        const { result } = renderHook(() => useActionBoard(42), { wrapper });
-        act(() => { result.current.moveColumn.mutate({ columnId: ids.done, position: 0 }); });
-        await waitFor(() => expect(client.getQueryData<ResponseTicketBoardDTO>(KEY())?.board?.columns.map((column) => [column.name, column.position]))
+        const { result } = renderHook(useShownActions, { wrapper });
+        await waitFor(() => expect(result.current.shown).toBeDefined());
+        act(() => { result.current.action.moveColumn.mutate({ columnId: ids.done, position: 0 }); });
+        await waitFor(() => expect(result.current.shown?.board?.columns.map((column) => [column.name, column.position]))
             .toEqual([["Selesai", 0], ["Belum mulai", 1], ["Dikerjakan", 2]]));
     });
 

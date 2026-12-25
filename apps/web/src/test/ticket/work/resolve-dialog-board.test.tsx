@@ -1,20 +1,22 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { Provider } from "jotai";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { createStore, Provider } from "jotai";
+import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ResponseTicketBoardDTO } from "@ticketing/shared/ticket/board/board.schema";
 import { boardQueries } from "@/features/ticket/board/board.queries";
 import * as boards from "@/features/ticket/board/board.service";
+import { useActionBoard } from "@/features/ticket/board/use.board";
 import { ResolveDialog } from "@/features/ticket/work/components/resolve-dialog";
 import * as work from "@/features/ticket/work/work.service";
 import { ApiClientError } from "@/lib/api";
 import { PERMISSIONS } from "@/shared/permissions";
-import { makeBoard } from "../board/board.fixture";
+import { cached, ids, makeBoard } from "../board/board.fixture";
 import { assignmentStore, makeTicket, stubFormObservers } from "../ticket.fixture";
 
 vi.mock("@/features/ticket/work/work.service", () => ({ resolve: vi.fn() }));
-vi.mock("@/features/ticket/board/board.service", () => ({ get: vi.fn() }));
+vi.mock("@/features/ticket/board/board.service", () => ({ get: vi.fn(), moveCard: vi.fn() }));
 
 beforeEach(() => { stubFormObservers(); });
 afterEach(() => { vi.resetAllMocks(); vi.unstubAllGlobals(); });
@@ -63,7 +65,7 @@ describe("open card warning in the resolve dialog", () => {
 
     it("shows no Alert after a failed read, also with a cached count, and does not block", async () => {
         const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-        client.setQueryData(boardQueries.detail(ticket.number).queryKey, makeBoard(), { updatedAt: Date.now() - 60_000 });
+        client.setQueryData(boardQueries.detail(ticket.number).queryKey, cached(), { updatedAt: Date.now() - 60_000 });
         vi.mocked(boards.get).mockRejectedValue(new ApiClientError(500, "Server rusak"));
         const onClose = setup(undefined, client);
         await waitFor(() => expect(boards.get).toHaveBeenCalled());
@@ -83,5 +85,53 @@ describe("open card warning in the resolve dialog", () => {
         const onClose = setup([K.ticketWork]);
         await resolveTicket(onClose);
         expect(boards.get).not.toHaveBeenCalled();
+    });
+
+    const writeWhileOpen = async (client: QueryClient) => {
+        vi.mocked(boards.moveCard).mockResolvedValue(makeBoard());
+        const wrapper = ({ children }: { children: ReactNode }) => (
+            <Provider store={createStore()}><QueryClientProvider client={client}>{children}</QueryClientProvider></Provider>
+        );
+        const writer = renderHook(() => useActionBoard(ticket.number), { wrapper });
+        await act(async () => {
+            await writer.result.current.moveCard.mutateAsync({ cardId: ids.a, body: { column_id: ids.doing, position: 0 } }).catch(() => undefined);
+            await new Promise((resolve) => setTimeout(resolve, 10));
+        });
+    };
+    const cachedClient = () => {
+        const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+        client.setQueryData(boardQueries.detail(ticket.number).queryKey, cached(), { updatedAt: Date.now() - 60_000 });
+        return client;
+    };
+
+    it("shows no cached count while the GET of this opening is pending, or after it fails (D-F7)", async () => {
+        let fail: (error: unknown) => void = () => undefined;
+        vi.mocked(boards.get).mockReturnValue(new Promise((_resolve, reject) => { fail = reject; }));
+        const onClose = setup(undefined, cachedClient());
+        await waitFor(() => expect(boards.get).toHaveBeenCalled());
+        expect(screen.queryByText(warning)).toBeNull();
+        expect(screen.getByRole("button", { name: "Tandai Selesai" })).toHaveProperty("disabled", false);
+        await act(async () => { fail(new ApiClientError(500, "Server rusak")); });
+        expect(screen.queryByText(warning)).toBeNull();
+        await resolveTicket(onClose);
+    });
+
+    it("never counts a write answer that arrives before the GET of this opening (C-F2)", async () => {
+        const client = cachedClient();
+        // The GET of the opening and the reload after the write stay open.
+        vi.mocked(boards.get).mockReturnValue(new Promise(() => undefined));
+        setup(undefined, client);
+        await waitFor(() => expect(boards.get).toHaveBeenCalled());
+        await writeWhileOpen(client);
+        expect(screen.queryByText(warning)).toBeNull();
+    });
+
+    it("never counts a write answer after a 404 of the GET (C-F2)", async () => {
+        const client = cachedClient();
+        vi.mocked(boards.get).mockRejectedValueOnce(new ApiClientError(404, "Tiket tidak ditemukan")).mockReturnValue(new Promise(() => undefined));
+        setup(undefined, client);
+        await waitFor(() => expect(client.getQueryState(boardQueries.detail(ticket.number).queryKey)?.status).toBe("error"));
+        await writeWhileOpen(client);
+        expect(screen.queryByText(warning)).toBeNull();
     });
 });

@@ -1,6 +1,10 @@
 import { TICKET_BOARD_ERROR } from "@ticketing/shared/ticket/board/board.schema";
 import { ApiClientError, apiErrorCode } from "@/lib/api";
 
+/** The viewer may not read this board: the tab hides, and no write answer brings it back. */
+export const isBoardDenied = (error: unknown): boolean =>
+    error instanceof ApiClientError && (error.status === 403 || error.status === 404);
+
 /** For a form error whose answer names no field. */
 export const BOARD_SAVE_FAILED_TEXT = "Perubahan tidak dapat disimpan. Coba lagi.";
 export const BOARD_READ_ONLY_TEXT = "Tiket tidak aktif lagi. Papan sekarang hanya bisa dibaca.";

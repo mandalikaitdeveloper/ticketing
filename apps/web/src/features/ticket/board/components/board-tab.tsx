@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { columnOfCard, isBoardWindowOpen, type CardPlace } from "../board.move";
-import { useActionBoard } from "../use.board";
+import { useActionBoard, useShownBoard } from "../use.board";
 import { BoardColumns } from "./board-columns";
 import { cardButtonId, cardMenuId } from "./board-card";
 import { columnMenuId } from "./board-column";
@@ -35,10 +35,11 @@ export function BoardTab({ ticket, query }: { ticket: ResponseTicketDTO; query: 
     const [dialog, setDialog] = useState<BoardDialog>();
     const [quickAdd, setQuickAdd] = useState<string>();
     const root = useRef<HTMLDivElement>(null);
+    const shown = useShownBoard(number, query.data);
     const retry = () => { void query.refetch(); };
     // A card in another column is a new element. The focus follows a moved card there, also back after a failed write.
     const [moved, setMoved] = useState<{ cardId: string; focusId: string }>();
-    const movedColumn = moved ? columnOfCard(query.data?.board?.columns ?? [], moved.cardId)?.id : undefined;
+    const movedColumn = moved ? columnOfCard(shown?.board?.columns ?? [], moved.cardId)?.id : undefined;
     useEffect(() => {
         const focused = document.activeElement;
         if (moved && (!focused || focused === document.body)) document.getElementById(moved.focusId)?.focus();
@@ -48,7 +49,7 @@ export function BoardTab({ ticket, query }: { ticket: ResponseTicketDTO; query: 
         actions.moveCard.mutate({ cardId, body: { column_id: place.columnId, position: place.position } });
     };
 
-    if (!query.data) {
+    if (!shown) {
         if (query.isError) return <LoadFailed retrying={query.isFetching} onRetry={retry} />;
         return (
             <div aria-busy="true" aria-label="Memuat papan" className="flex gap-3">
@@ -57,7 +58,7 @@ export function BoardTab({ ticket, query }: { ticket: ResponseTicketDTO; query: 
         );
     }
 
-    const { board, can_edit: editable } = query.data;
+    const { board, can_edit: editable } = shown;
     const open = (next: BoardDialog) => {
         setQuickAdd(undefined);
         setDialog(next);
