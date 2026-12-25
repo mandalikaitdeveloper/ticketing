@@ -140,6 +140,27 @@ describe("card update (PATCH)", () => {
   });
 });
 
+describe("control characters (S26, L139, L201)", () => {
+  const NUL = "\u0000";
+  const LF = "\n";
+  const BIDI = "\u202e";
+
+  test("the column name and the card title refuse NUL, line feed, and a bidi control", () => {
+    for (const bad of [`a${NUL}b`, `a${LF}b`, `a${BIDI}b`]) {
+      expect(RequestTicketBoardColumnCreateSchema.safeParse({ name: bad }).success).toBe(false);
+      expect(RequestTicketBoardColumnRenameSchema.safeParse({ name: bad }).success).toBe(false);
+      expect(RequestTicketBoardCardCreateSchema.safeParse({ column_id: ID, title: bad }).success).toBe(false);
+      expect(RequestTicketBoardCardUpdateSchema.safeParse({ title: bad }).success).toBe(false);
+    }
+  });
+
+  test("the notes refuse NUL and a bidi control, and accept a line feed and a tab", () => {
+    expect(RequestTicketBoardCardUpdateSchema.safeParse({ notes: `a${NUL}b` }).success).toBe(false);
+    expect(RequestTicketBoardCardUpdateSchema.safeParse({ notes: `a${BIDI}b` }).success).toBe(false);
+    expect(RequestTicketBoardCardUpdateSchema.safeParse({ notes: `a${LF}b\tc` }).success).toBe(true);
+  });
+});
+
 describe("card move", () => {
   test("position is an integer from 0 to 199", () => {
     expect(RequestTicketBoardCardMoveSchema.safeParse({ column_id: ID, position: 0 }).success).toBe(true);

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { zCalendarDate, zDate } from "../../lib/boundary.js";
 import { rejectUnknownField } from "../../lib/list-query.js";
+import { noControlCharacters, noControlCharactersMultiline } from "../../lib/text.js";
 import { ParamTicketSchema } from "../ticket.schema.js";
 
 // Limits of one board (BR8, BR13). The service counts them under the board lock; the position CHECKs bound the values only.
@@ -34,18 +35,21 @@ const ColumnNameSchema = z
   .string({ message: "Nama kolom wajib diisi" })
   .trim()
   .min(1, "Nama kolom wajib diisi")
-  .max(BOARD_COLUMN_NAME_MAX, `Nama kolom maksimal ${BOARD_COLUMN_NAME_MAX} karakter`);
+  .max(BOARD_COLUMN_NAME_MAX, `Nama kolom maksimal ${BOARD_COLUMN_NAME_MAX} karakter`)
+  .check(noControlCharacters("Nama kolom"));
 
 const CardTitleSchema = z
   .string({ message: "Judul kartu wajib diisi" })
   .trim()
   .min(1, "Judul kartu wajib diisi")
-  .max(BOARD_CARD_TITLE_MAX, `Judul kartu maksimal ${BOARD_CARD_TITLE_MAX} karakter`);
+  .max(BOARD_CARD_TITLE_MAX, `Judul kartu maksimal ${BOARD_CARD_TITLE_MAX} karakter`)
+  .check(noControlCharacters("Judul kartu"));
 
 const CardNotesSchema = z
   .string({ message: "Catatan tidak valid" })
   .trim()
-  .max(BOARD_CARD_NOTES_MAX, `Catatan maksimal ${BOARD_CARD_NOTES_MAX} karakter`);
+  .max(BOARD_CARD_NOTES_MAX, `Catatan maksimal ${BOARD_CARD_NOTES_MAX} karakter`)
+  .check(noControlCharactersMultiline("Catatan"));
 
 const positionSchema = (max: number) =>
   z
