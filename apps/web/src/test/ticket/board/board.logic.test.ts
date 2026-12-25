@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
     applyCardMove, columnDropPosition, dropTarget, isBoardWindowOpen, keyboardCardStep, keyboardColumnStep,
 } from "@/features/ticket/board/board.move";
+import { boardErrorText } from "@/features/ticket/board/board.errors";
+import { ApiClientError } from "@/lib/api";
 import { cardAnnouncement, columnAnnouncement } from "@/features/ticket/board/board.announcements";
 import {
     assigneeOptions, CardFormSchema, NO_ASSIGNEE, QuickAddFormSchema, toCardCreateRequest, toCardFormValues, toCardMoveRequest,
@@ -127,6 +129,14 @@ describe("Indonesian drag announcements", () => {
         expect(columnAnnouncement("over", columns(), ids.done, 0)).toBe("Kolom Selesai berada di posisi 1 dari 3.");
         expect(columnAnnouncement("drop", columns(), ids.done, 0)).toBe("Kolom Selesai dipindah ke posisi 1 dari 3.");
         expect(columnAnnouncement("cancel", columns(), ids.done)).toBe("Pemindahan kolom Selesai dibatalkan.");
+    });
+});
+
+describe("board write errors (FS06)", () => {
+    it("shows the API text of a refusal, and a generic Indonesian text for any other error", () => {
+        expect(boardErrorText(new ApiClientError(500, "Terjadi kesalahan server"))).toBe("Terjadi kesalahan server");
+        // A network failure is a TypeError of fetch with a browser text.
+        expect(boardErrorText(new TypeError("Failed to fetch") as ApiClientError)).toBe("Terjadi kesalahan. Silakan coba lagi.");
     });
 });
 

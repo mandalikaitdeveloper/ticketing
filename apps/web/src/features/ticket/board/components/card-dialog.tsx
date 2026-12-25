@@ -16,7 +16,7 @@ import { ApiClientError, apiErrorCode } from "@/lib/api";
 import { ParseDate } from "@/lib/utils";
 import { handleApiFormError } from "@/lib/utils/error";
 import { assigneeOptions, CardFormSchema, toCardFormValues, toCardUpdateRequest, type CardFormValues } from "../board-form.schema";
-import { BOARD_ASSIGNEE_INVALID_TEXT } from "../board.errors";
+import { BOARD_ASSIGNEE_INVALID_TEXT, BOARD_SAVE_FAILED_TEXT } from "../board.errors";
 import { useFormBoardCard } from "../use.board";
 import { formatCardDate } from "./board-card";
 
@@ -90,7 +90,7 @@ function CardEdit({ ticket, card, onClose, onCloseAutoFocus }: CardDialogProps) 
                 // The card is gone or the board is read only: the hook toasts and the board reloads.
                 onClose();
             } else if (!handleApiFormError(error, form.setError)) {
-                form.setError("root", { message: "Perubahan tidak dapat disimpan. Coba lagi." });
+                form.setError("root", { message: BOARD_SAVE_FAILED_TEXT });
             }
         } finally {
             submitting.current = false;

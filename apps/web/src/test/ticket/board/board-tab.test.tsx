@@ -444,3 +444,28 @@ describe("columns", () => {
         await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     });
 });
+
+describe("a 422 without a field detail", () => {
+    const refused = new ApiClientError(422, "Data tidak valid");
+
+    it("shows in the column dialog", async () => {
+        vi.mocked(boards.addColumn).mockRejectedValue(refused);
+        await open();
+        fireEvent.click(screen.getByRole("button", { name: "Kolom" }));
+        const add = await dialog("Tambah kolom");
+        type(add, /Nama kolom/, "Uji");
+        fireEvent.click(add.getByRole("button", { name: "Tambah" }));
+        expect((await add.findByRole("alert")).textContent).toBe("Perubahan tidak dapat disimpan. Coba lagi.");
+    });
+
+    it("shows under the quick add input", async () => {
+        vi.mocked(boards.addCard).mockRejectedValue(refused);
+        await open();
+        fireEvent.click(column("Dikerjakan").getByRole("button", { name: "Kartu" }));
+        const input = column("Dikerjakan").getByRole("textbox", { name: "Judul kartu" });
+        fireEvent.change(input, { target: { value: "Uji" } });
+        fireEvent.submit(input.closest("form")!);
+        expect(await column("Dikerjakan").findByText("Perubahan tidak dapat disimpan. Coba lagi.")).toBeTruthy();
+        expect(input).toHaveProperty("value", "Uji");
+    });
+});

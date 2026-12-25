@@ -1,6 +1,8 @@
 import { TICKET_BOARD_ERROR } from "@ticketing/shared/ticket/board/board.schema";
-import { apiErrorCode, type ApiClientError } from "@/lib/api";
+import { ApiClientError, apiErrorCode } from "@/lib/api";
 
+/** For a form error whose answer names no field. */
+export const BOARD_SAVE_FAILED_TEXT = "Perubahan tidak dapat disimpan. Coba lagi.";
 export const BOARD_READ_ONLY_TEXT = "Tiket tidak aktif lagi. Papan sekarang hanya bisa dibaca.";
 export const BOARD_COLUMN_LIMIT_TEXT = "Papan sudah punya 10 kolom.";
 export const BOARD_COLUMN_NAME_TAKEN_TEXT = "Nama kolom sudah dipakai di papan ini.";
@@ -19,6 +21,8 @@ const TEXT_BY_CODE: Readonly<Record<string, string>> = {
 
 /** The toast text of a failed board write (ui.md → States). */
 export function boardErrorText(error: ApiClientError): string {
+    // A network failure has only the English text of the browser (FS06).
+    if (!(error instanceof ApiClientError)) return "Terjadi kesalahan. Silakan coba lagi.";
     if (error.status === 404) return "Kartu atau kolom sudah tidak ada. Papan dimuat ulang.";
     return TEXT_BY_CODE[apiErrorCode(error) ?? ""] ?? error.message;
 }

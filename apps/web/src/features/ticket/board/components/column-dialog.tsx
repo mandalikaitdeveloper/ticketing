@@ -12,7 +12,7 @@ import { InputForm } from "@/components/ui/form/input";
 import { Form } from "@/components/ui/form/main";
 import { ApiClientError, apiErrorCode } from "@/lib/api";
 import { handleApiFormError } from "@/lib/utils/error";
-import { BOARD_COLUMN_LIMIT_TEXT, BOARD_COLUMN_NAME_TAKEN_TEXT, BOARD_READ_ONLY_TEXT } from "../board.errors";
+import { BOARD_COLUMN_LIMIT_TEXT, BOARD_COLUMN_NAME_TAKEN_TEXT, BOARD_READ_ONLY_TEXT, BOARD_SAVE_FAILED_TEXT } from "../board.errors";
 import { useFormBoardColumn } from "../use.board";
 
 /** Add a column, or rename `column`. */
@@ -46,7 +46,10 @@ export function ColumnDialog({ number, column, onClose, onCloseAutoFocus }: {
             else if (code === TICKET_BOARD_ERROR.BOARD_READ_ONLY) form.setError("root", { message: BOARD_READ_ONLY_TEXT });
             // The column is gone: the hook toasts and the board reloads.
             else if (error instanceof ApiClientError && error.status === 404) onClose();
-            else handleApiFormError(error, form.setError);
+            else if (!handleApiFormError(error, form.setError) && error instanceof ApiClientError && error.status === 422) {
+                // The hook sends no toast for a 422, so the dialog must show it.
+                form.setError("root", { message: BOARD_SAVE_FAILED_TEXT });
+            }
         } finally {
             submitting.current = false;
         }

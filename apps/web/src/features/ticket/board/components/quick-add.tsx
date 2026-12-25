@@ -5,7 +5,9 @@ import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form/main";
 import { InputForm } from "@/components/ui/form/input";
+import { ApiClientError } from "@/lib/api";
 import { handleApiFormError } from "@/lib/utils/error";
+import { BOARD_SAVE_FAILED_TEXT } from "../board.errors";
 import { QuickAddFormSchema, toCardCreateRequest, type QuickAddFormValues } from "../board-form.schema";
 import { useFormBoardCard } from "../use.board";
 
@@ -26,7 +28,10 @@ function QuickAddForm({ number, columnId, onClose }: { number: number; columnId:
             setFocus("card_title");
         } catch (error) {
             // Other failures show as a toast of the hook; the typed title stays.
-            handleApiFormError(error, form.setError, { mapPath: () => "card_title" });
+            const mapped = handleApiFormError(error, form.setError, { mapPath: () => "card_title" });
+            if (!mapped && error instanceof ApiClientError && error.status === 422) {
+                form.setError("card_title", { message: BOARD_SAVE_FAILED_TEXT });
+            }
         } finally {
             submitting.current = false;
         }
