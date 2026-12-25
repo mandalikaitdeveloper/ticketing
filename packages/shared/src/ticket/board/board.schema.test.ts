@@ -8,10 +8,9 @@ import {
   RequestTicketBoardCardCreateSchema,
   RequestTicketBoardCardMoveSchema,
   RequestTicketBoardCardUpdateSchema,
-  RequestTicketBoardColumnCreateSchema,
   RequestTicketBoardColumnDoneSchema,
   RequestTicketBoardColumnMoveSchema,
-  RequestTicketBoardColumnRenameSchema,
+  RequestTicketBoardColumnNameSchema,
   RequestTicketBoardCreateSchema,
   ResponseTicketBoardSchema,
   TICKET_BOARD_ERROR,
@@ -49,8 +48,8 @@ describe("empty requests", () => {
 });
 
 describe("column name (BR7)", () => {
-  test("trims and accepts 1 to 40 characters on create and rename", () => {
-    for (const schema of [RequestTicketBoardColumnCreateSchema, RequestTicketBoardColumnRenameSchema]) {
+  test("trims and accepts 1 to 40 characters (create and rename share the schema)", () => {
+    for (const schema of [RequestTicketBoardColumnNameSchema]) {
       expect(schema.parse({ name: "  Siap  " })).toEqual({ name: "Siap" });
       expect(schema.safeParse({ name: "a".repeat(40) }).success).toBe(true);
       expect(schema.safeParse({ name: "a".repeat(41) }).success).toBe(false);
@@ -61,8 +60,8 @@ describe("column name (BR7)", () => {
   });
 
   test("refuses an unknown key (AB11)", () => {
-    expect(RequestTicketBoardColumnCreateSchema.safeParse({ name: "A", is_done: true }).success).toBe(false);
-    expect(RequestTicketBoardColumnRenameSchema.safeParse({ name: "A", position: 1 }).success).toBe(false);
+    expect(RequestTicketBoardColumnNameSchema.safeParse({ name: "A", is_done: true }).success).toBe(false);
+    expect(RequestTicketBoardColumnNameSchema.safeParse({ name: "A", position: 1 }).success).toBe(false);
   });
 });
 
@@ -147,8 +146,7 @@ describe("control characters (S26, L139, L201)", () => {
 
   test("the column name and the card title refuse NUL, line feed, and a bidi control", () => {
     for (const bad of [`a${NUL}b`, `a${LF}b`, `a${BIDI}b`]) {
-      expect(RequestTicketBoardColumnCreateSchema.safeParse({ name: bad }).success).toBe(false);
-      expect(RequestTicketBoardColumnRenameSchema.safeParse({ name: bad }).success).toBe(false);
+      expect(RequestTicketBoardColumnNameSchema.safeParse({ name: bad }).success).toBe(false);
       expect(RequestTicketBoardCardCreateSchema.safeParse({ column_id: ID, title: bad }).success).toBe(false);
       expect(RequestTicketBoardCardUpdateSchema.safeParse({ title: bad }).success).toBe(false);
     }
@@ -165,8 +163,8 @@ describe("length counts code points, like varchar(n)", () => {
   const emoji = (count: number) => "😀".repeat(count);
 
   test("a column name of 40 non-BMP characters passes and 41 fails", () => {
-    expect(RequestTicketBoardColumnCreateSchema.safeParse({ name: emoji(40) }).success).toBe(true);
-    expect(RequestTicketBoardColumnCreateSchema.safeParse({ name: emoji(41) }).success).toBe(false);
+    expect(RequestTicketBoardColumnNameSchema.safeParse({ name: emoji(40) }).success).toBe(true);
+    expect(RequestTicketBoardColumnNameSchema.safeParse({ name: emoji(41) }).success).toBe(false);
   });
 
   test("a card title of 120 non-BMP characters passes and 121 fails", () => {
@@ -179,8 +177,20 @@ describe("length counts code points, like varchar(n)", () => {
     expect(RequestTicketBoardCardUpdateSchema.safeParse({ notes: emoji(2001) }).success).toBe(false);
   });
 
+  test("the length issue is too_big with the limit as maximum", () => {
+    const issueOf = (result: { error?: { issues: Array<{ code: string; maximum?: unknown }> } }) => result.error?.issues[0];
+    for (const [result, limit] of [
+      [RequestTicketBoardColumnNameSchema.safeParse({ name: emoji(41) }), 40],
+      [RequestTicketBoardCardCreateSchema.safeParse({ column_id: ID, title: emoji(121) }), 120],
+      [RequestTicketBoardCardUpdateSchema.safeParse({ notes: emoji(2001) }), 2000],
+    ] as const) {
+      expect(issueOf(result)?.code).toBe("too_big");
+      expect(issueOf(result)?.maximum).toBe(limit);
+    }
+  });
+
   test("the messages stay the Indonesian ones", () => {
-    expect(messages(RequestTicketBoardColumnCreateSchema.safeParse({ name: emoji(41) }))).toContain("Nama kolom maksimal 40 karakter");
+    expect(messages(RequestTicketBoardColumnNameSchema.safeParse({ name: emoji(41) }))).toContain("Nama kolom maksimal 40 karakter");
     expect(messages(RequestTicketBoardCardUpdateSchema.safeParse({ title: emoji(121) }))).toContain("Judul kartu maksimal 120 karakter");
     expect(messages(RequestTicketBoardCardUpdateSchema.safeParse({ notes: emoji(2001) }))).toContain("Catatan maksimal 2000 karakter");
   });
