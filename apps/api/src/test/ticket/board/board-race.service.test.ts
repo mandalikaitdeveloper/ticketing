@@ -5,7 +5,7 @@ import { resolveTicket } from "../../../modules/application/ticket/work/work.ser
 import { installFakeStorage, type FakeStorage } from "../../helpers/fake-storage.js";
 import { raceOnHeldLock } from "../ticket.fixture.js";
 import {
-    boardSummary, cleanupBoards, createBoardWorld, insertBoard, insertBoardTicket, insertCard, insertCards, raceBehindTicketWriter, raceInOrder, raceOnBoardLock, type BoardWorld,
+    boardSummary, cleanupBoards, storedBoardRows, createBoardWorld, insertBoard, insertBoardTicket, insertCard, insertCards, raceBehindTicketWriter, raceInOrder, raceOnBoardLock, type BoardWorld,
 } from "./board.fixture.js";
 
 // T9: the races of the board (AC3, AC16, AC19, AC21, AC39, AB5, AB6, AB7). The test holds a lock, starts every call, waits until the calls wait,
@@ -251,6 +251,7 @@ describe("a board write that waits for a ticket writer reads the ticket again af
         const [todo] = await insertBoard(ticket, world.budi);
         await insertCard(ticket, todo!, world.budi, "Kartu", 0);
         const before = await getBoard(world.budi.sub, ticket.number, world.sessions.budi);
+        const rowsBefore = await storedBoardRows(ticket.number);
 
         const results = await raceBehindTicketWriter(
             ticket.number,
@@ -260,6 +261,7 @@ describe("a board write that waits for a ticket writer reads the ticket again af
 
         expect(rejections(results)).toMatchObject([{ statusCode: 404, code: "TICKET_NOT_FOUND" }]);
         expect((await getBoard(world.budi.sub, ticket.number, world.sessions.budi)).board).toEqual(before.board);
+        expect(await storedBoardRows(ticket.number)).toEqual(rowsBefore);
     });
 
     test("a resolve that commits while a board write waits gives the board write 409 BOARD_READ_ONLY, and the board stays", async () => {
@@ -267,6 +269,7 @@ describe("a board write that waits for a ticket writer reads the ticket again af
         const [todo] = await insertBoard(ticket, world.budi);
         await insertCard(ticket, todo!, world.budi, "Kartu", 0);
         const before = await getBoard(world.budi.sub, ticket.number, world.sessions.budi);
+        const rowsBefore = await storedBoardRows(ticket.number);
 
         // The resolve queues first (a ticket writer), then the board write, so the resolve commits first.
         const results = await raceBehindTicketWriter(ticket.number, [
@@ -278,5 +281,6 @@ describe("a board write that waits for a ticket writer reads the ticket again af
         expect(rejections(results)).toMatchObject([{ statusCode: 409, code: "BOARD_READ_ONLY" }]);
         expect((await prisma.ticket.findUniqueOrThrow({ where: { number: ticket.number } })).status).toBe("resolved");
         expect((await getBoard(world.budi.sub, ticket.number, world.sessions.budi)).board).toEqual(before.board);
+        expect(await storedBoardRows(ticket.number)).toEqual(rowsBefore);
     });
 });

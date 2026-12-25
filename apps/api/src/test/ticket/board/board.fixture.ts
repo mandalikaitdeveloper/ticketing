@@ -130,6 +130,15 @@ export async function storedBoard(number: number) {
     return columns.map((column) => ({ ...column, cards: cards.filter((card) => card.column_id === column.id) }));
 }
 
+/** Every stored row of the three board tables, all columns, ordered by key: the strict before and after of a race (CODE r3 F3). */
+export async function storedBoardRows(number: number) {
+    return {
+        boards: await prisma.ticketBoard.findMany({ where: { ticket_number: number }, orderBy: { ticket_number: "asc" } }),
+        columns: await prisma.ticketBoardColumn.findMany({ where: { ticket_number: number }, orderBy: { id: "asc" } }),
+        cards: await prisma.ticketBoardCard.findMany({ where: { ticket_number: number }, orderBy: { id: "asc" } }),
+    };
+}
+
 /** `["Belum mulai: A, B", "Dikerjakan: C"]`: the short form of a stored board, for one `toEqual`. */
 export async function boardSummary(number: number): Promise<string[]> {
     return (await storedBoard(number)).map((column) => `${column.name}${column.is_done ? "*" : ""}: ${column.cards.map((card) => card.title).join(", ")}`);
@@ -141,21 +150,29 @@ export async function boardSummary(number: number): Promise<string[]> {
  * The client closes on any failure of the set-up, also after the lock was taken (CODE r2 T F6).
  */
 async function openHolder(lockSql: string, values: unknown[]) {
-    const client = new Client({ connectionString: env.DATABASE_URL });
+    // The timeouts end a stuck holder before the test timeout (60 s), so it fails and closes instead of outliving the test (CODE r3 F2).
+    const config = {
+        connectionString: env.DATABASE_URL, connectionTimeoutMillis: 10_000, statement_timeout: 30_000, lock_timeout: 30_000,
+        idle_in_transaction_session_timeout: 45_000,
+    };
+    const client = new Client(config);
+    // The observer runs in autocommit on its own connection: inside the open transaction of the holder, `pg_stat_activity` keeps one
+    // snapshot, so a waiter that starts later would be missed (CODE r3 F1).
+    const observer = new Client({ ...config, idle_in_transaction_session_timeout: undefined });
     let pid: number;
     try {
-        await client.connect();
+        await Promise.all([client.connect(), observer.connect()]);
         await client.query("BEGIN");
         await client.query(lockSql, values);
         const { rows: [self] } = await client.query<{ pid: number }>("SELECT pg_backend_pid() AS pid");
         pid = self!.pid;
     } catch (error) {
-        await client.end().catch(() => undefined);
+        await Promise.all([client.end().catch(() => undefined), observer.end().catch(() => undefined)]);
         throw error;
     }
     // Only the sessions that the holder blocks, with the sessions queued behind them (a waiter for a row lock queues behind the first waiter).
     const waiting = async (): Promise<number> => {
-        const { rows } = await client.query<{ waiting: number }>(
+        const { rows } = await observer.query<{ waiting: number }>(
             `WITH RECURSIVE chain(pid) AS (
                 SELECT pid FROM pg_stat_activity WHERE datname = current_database() AND $1::int = ANY(pg_blocking_pids(pid))
                 UNION
@@ -165,7 +182,7 @@ async function openHolder(lockSql: string, values: unknown[]) {
         );
         return rows[0]?.waiting ?? 0;
     };
-    /** Run `write` (a statement of a ticket writer) and commit. A failure rolls back; the client always closes. */
+    /** Run `write` (a statement of a ticket writer) and commit. A failure rolls back; both connections always close. */
     const release = async (write?: { text: string; values: unknown[] }) => {
         try {
             if (write) await client.query(write.text, write.values);
@@ -174,7 +191,7 @@ async function openHolder(lockSql: string, values: unknown[]) {
             await client.query("ROLLBACK").catch(() => undefined);
             throw error;
         } finally {
-            await client.end().catch(() => undefined);
+            await Promise.all([client.end().catch(() => undefined), observer.end().catch(() => undefined)]);
         }
     };
     return { waiting, release };
