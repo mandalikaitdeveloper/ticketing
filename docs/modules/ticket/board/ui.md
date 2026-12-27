@@ -132,8 +132,8 @@ footer action (DS-O03). A dirty notes field follows DS-O05 (outside click ignore
 | "Catatan" (`Textarea`) | `notes` (0 to 2000) | – | `can_edit` | AC24 |
 | "Target" (`DatePicker`, date only, clearable) | `target_date` | – | `can_edit` | AC32 |
 | "Pelaksana" (`Select` up to 12 options, `Combobox` above, DS-O02; clearable) | the PIC and the helpers from the ticket detail (`assignee`, `helpers`); a stored card assignee who is no longer a member shows as an extra option with "(bukan anggota tiket lagi)" | – | `can_edit` | AC29, AC30, AC31 |
-| Meta line | `created_by.name`, `created_at`, `updated_by.name`, `updated_at` | – | read | AC38 |
-| "Simpan" (`success`) | – | `PATCH /api/app/tickets/:number/board/cards/:card_id` | `can_edit` | AC29, AC31 |
+| Meta line | "Dibuat" `created_by.name`, `created_at`; "Diperbarui" `updated_by.name`, `updated_at` | – | read | AC38 |
+| "Simpan" (`success`; "Menyimpan..." while the save runs) | – | `PATCH /api/app/tickets/:number/board/cards/:card_id` | `can_edit` | AC29, AC31 |
 
 422 `BOARD_CARD_ASSIGNEE_INVALID` maps to "Pelaksana": "Pilih PIC atau Pendamping tiket ini." The "Pelaksana" list starts with "Tanpa pelaksana" (sends `null`); the PIC shows as "<name> (PIC)". A reader sees the dialog title "Detail kartu".
 
@@ -205,9 +205,9 @@ The board is not a list screen: it loads whole, with no paging (BR26; user Q16, 
 | Load failed | "Papan gagal dimuat." + "Coba lagi" (DS-G06) |
 | 404 on a write (card or column gone) | toast "Kartu atau kolom sudah tidak ada. Papan dimuat ulang." and refetch |
 | 404 `BOARD_NOT_FOUND` on a write | toast "Papan belum dibuat. Papan dimuat ulang." and refetch |
-| 404 `TICKET_NOT_FOUND` on a write (read right lost) | toast "Tiket tidak ditemukan atau Anda tidak punya akses lagi." and refetch; the tab hides after the refetch |
+| 404 `TICKET_NOT_FOUND` on a write (read right lost) | toast "Tiket tidak ditemukan atau Anda tidak punya akses lagi." and refetch; the tab hides when the refetch answers 403 or 404. When the refetch fails (5xx, network), the last board stays with the edit controls off |
 | 409 `BOARD_READ_ONLY` on a write | toast "Tiket tidak aktif lagi. Papan sekarang hanya bisa dibaca." and refetch. Exception: the column dialog shows it as its `Alert` (Forms) |
-| 409 `BOARD_READ_ONLY` or 403 `BOARD_EDIT_FORBIDDEN` on a write | the add, menu, and drag controls go off at once and come back only when a GET answers `can_edit` true, also when the refetch fails |
+| 409 `BOARD_READ_ONLY` or 403 `BOARD_EDIT_FORBIDDEN` on a write | the add, menu, and drag controls go off at once and come back only when a GET answers `can_edit` true, also when the refetch fails; a GET that started before the refusal is dropped. An open dialog keeps its draft, blocks the save, and shows "Anda tidak bisa mengubah papan ini." after `BOARD_EDIT_FORBIDDEN`, else "Tiket tidak aktif lagi. Papan sekarang hanya bisa dibaca." |
 | Drag over no target (screen reader) | the live region says "Kartu <title> di luar papan." or "Kolom <name> di luar papan."; a release there sends no write |
 
 Success toasts follow DS-W03 (no "berhasil"): "Kartu ditambahkan.", "Kartu disimpan.", "Kartu
