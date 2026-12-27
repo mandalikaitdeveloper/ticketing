@@ -16,7 +16,7 @@ import { ApiClientError, apiErrorCode } from "@/lib/api";
 import { ParseDate } from "@/lib/utils";
 import { handleApiFormError } from "@/lib/utils/error";
 import { assigneeOptions, CardFormSchema, toCardFormValues, toCardUpdateRequest, type CardFormValues } from "@/features/ticket/board/board-form.schema";
-import { BOARD_ASSIGNEE_INVALID_TEXT, BOARD_READ_ONLY_TEXT, BOARD_SAVE_FAILED_TEXT } from "@/features/ticket/board/board.errors";
+import { BOARD_ASSIGNEE_INVALID_TEXT, BOARD_SAVE_FAILED_TEXT } from "@/features/ticket/board/board.errors";
 import { useFormBoardCard } from "@/features/ticket/board/use.board";
 import { formatCardDate } from "./board-card";
 
@@ -28,6 +28,8 @@ interface CardDialogProps {
     card: ResponseTicketBoardCardDTO;
     /** The board turned read only while an edit was open: the draft stays, the save is blocked. */
     locked: boolean;
+    /** The reason that shows while `locked` is true. */
+    lockedText: string;
     onClose: () => void;
     onCloseAutoFocus: (event: Event) => void;
 }
@@ -72,14 +74,14 @@ function CardView({ card, onClose, onCloseAutoFocus }: CardDialogProps) {
     );
 }
 
-function CardEdit({ ticket, card, locked, onClose, onCloseAutoFocus }: CardDialogProps) {
+function CardEdit({ ticket, card, locked, lockedText, onClose, onCloseAutoFocus }: CardDialogProps) {
     const { update } = useFormBoardCard(ticket.number);
     const form = useForm<CardFormValues>({ resolver: zodResolver(CardFormSchema), defaultValues: toCardFormValues(card) });
     const submitting = useRef(false);
     const { errors, isSubmitting: busy, isDirty } = form.formState;
     const discard = useDiscardGuard({ dirty: isDirty, busy, onClose });
     const options = assigneeOptions(ticket.assignee, ticket.helpers, card.assignee);
-    const problem = locked ? BOARD_READ_ONLY_TEXT : errors.root?.message;
+    const problem = locked ? lockedText : errors.root?.message;
 
     async function submit(values: CardFormValues) {
         if (submitting.current || locked) return;

@@ -78,11 +78,17 @@ function useActionBoardWrite<Variables>(number: number, { kind, mutate, success,
             });
             if (success) notify({ title: "Papan", message: success });
         },
-        onError: (error) => {
+        onError: async (error) => {
             // The server refused the edit right. The controls go off now and come back only with a GET answer,
-            // so a failed reload never leaves an editable board on screen (BR5, BR6).
-            if (EDIT_REFUSED_CODES.has(apiErrorCode(error) ?? "")) {
-                client.setQueryData<BoardRead>(queryKey, (read) => read && { ...read, can_edit: false });
+            // so a failed reload never leaves an editable board on screen (BR5, BR6). A GET that started before the refusal
+            // can hold the old right, so it is cancelled first. The fact of a failed GET stays (BR19).
+            const code = apiErrorCode(error) ?? "";
+            if (EDIT_REFUSED_CODES.has(code)) {
+                await cancel();
+                const failed = client.getQueryState(queryKey)?.status === "error";
+                client.setQueryData<BoardRead>(queryKey, (read) => read && {
+                    ...read, can_edit: false, editRefused: code, readFailed: failed || read.readFailed,
+                });
             }
             if (!shownInForm?.(error)) showError({ message: boardErrorText(error) });
         },

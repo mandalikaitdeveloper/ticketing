@@ -194,6 +194,53 @@ describe("board mutations", () => {
         await waitFor(() => expect(result.current.query.data?.can_edit).toBe(true));
     });
 
+    it("drops a GET that started before a refused write, also with a second write in the queue and a failed reload", async () => {
+        const { client, wrapper } = setup();
+        vi.mocked(service.get).mockResolvedValueOnce(makeBoard());
+        const { result } = renderHook(() => ({ query: useBoard(42, true), action: useActionBoard(42) }), { wrapper });
+        await waitFor(() => expect(result.current.query.data?.can_edit).toBe(true));
+
+        const stale = deferred<ResponseTicketBoardDTO>();
+        const first = deferred<ResponseTicketBoardDTO>();
+        const second = deferred<ResponseTicketBoardDTO>();
+        vi.mocked(service.markDone).mockReturnValueOnce(first.promise);
+        vi.mocked(service.deleteCard).mockReturnValueOnce(second.promise);
+        act(() => {
+            result.current.action.markDone.mutate({ columnId: ids.doing });
+            result.current.action.deleteCard.mutate({ cardId: ids.a });
+        });
+        await waitFor(() => expect(service.markDone).toHaveBeenCalledOnce());
+        // A GET (window focus) starts while the first write runs; it reads the board while the right still held.
+        vi.mocked(service.get).mockReturnValueOnce(stale.promise);
+        act(() => { void client.refetchQueries({ queryKey: KEY() }); });
+        await act(async () => { first.reject(new ApiClientError(409, "x", { code: "BOARD_READ_ONLY" })); });
+        await waitFor(() => expect(client.getQueryData<{ can_edit: boolean }>(KEY())?.can_edit).toBe(false));
+        await act(async () => { stale.resolve(makeBoard()); });
+        expect(client.getQueryData<{ can_edit: boolean }>(KEY())?.can_edit).toBe(false);
+
+        vi.mocked(service.get).mockRejectedValueOnce(new ApiClientError(500, "Server rusak"));
+        await act(async () => { second.reject(new ApiClientError(500, "Server rusak")); });
+        await waitFor(() => expect(client.getQueryState(KEY())?.status).toBe("error"));
+        expect(client.getQueryData<{ can_edit: boolean }>(KEY())?.can_edit).toBe(false);
+    });
+
+    it("keeps the fact of a failed GET when a refused write turns editing off", async () => {
+        const { client, wrapper } = setup();
+        vi.mocked(service.get).mockResolvedValueOnce(makeBoard());
+        const { result } = renderHook(() => ({ query: useBoard(42, true), action: useActionBoard(42) }), { wrapper });
+        await waitFor(() => expect(result.current.query.data?.can_edit).toBe(true));
+        vi.mocked(service.get).mockRejectedValueOnce(new ApiClientError(500, "Server rusak"));
+        await act(async () => { await client.refetchQueries({ queryKey: KEY() }); });
+        expect(client.getQueryState(KEY())?.status).toBe("error");
+
+        // The reload after the refused write stays open, so only the refusal writes the cache.
+        vi.mocked(service.get).mockReturnValue(new Promise(() => undefined));
+        vi.mocked(service.markDone).mockRejectedValueOnce(new ApiClientError(409, "x", { code: "BOARD_READ_ONLY" }));
+        await act(async () => { result.current.action.markDone.mutate({ columnId: ids.doing }); });
+        await waitFor(() => expect(client.getQueryData<{ can_edit: boolean }>(KEY())?.can_edit).toBe(false));
+        expect(client.getQueryData<{ readFailed?: boolean; editRefused?: string }>(KEY())).toMatchObject({ readFailed: true, editRefused: "BOARD_READ_ONLY" });
+    });
+
     const useShownActions = () => {
         const query = useBoard(42, true);
         return { query, action: useActionBoard(42), shown: useShownBoard(42, query.data) };

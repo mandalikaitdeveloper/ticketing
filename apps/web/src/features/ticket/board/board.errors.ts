@@ -8,6 +8,7 @@ export const isBoardDenied = (error: unknown): boolean =>
 /** For a form error whose answer names no field. */
 export const BOARD_SAVE_FAILED_TEXT = "Perubahan tidak dapat disimpan. Coba lagi.";
 export const BOARD_READ_ONLY_TEXT = "Tiket tidak aktif lagi. Papan sekarang hanya bisa dibaca.";
+export const BOARD_EDIT_FORBIDDEN_TEXT = "Anda tidak bisa mengubah papan ini.";
 export const BOARD_COLUMN_LIMIT_TEXT = "Papan sudah punya 10 kolom.";
 export const BOARD_COLUMN_NAME_TAKEN_TEXT = "Nama kolom sudah dipakai di papan ini.";
 export const BOARD_ASSIGNEE_INVALID_TEXT = "Pilih PIC atau Pendamping tiket ini.";
@@ -20,10 +21,14 @@ const TEXT_BY_CODE: Readonly<Record<string, string>> = {
     [TICKET_BOARD_ERROR.BOARD_COLUMN_NAME_TAKEN]: BOARD_COLUMN_NAME_TAKEN_TEXT,
     [TICKET_BOARD_ERROR.BOARD_CARD_LIMIT]: "Papan sudah punya 200 kartu.",
     [TICKET_BOARD_ERROR.BOARD_EXISTS]: "Papan sudah dibuat. Papan dimuat ulang.",
-    [TICKET_BOARD_ERROR.BOARD_EDIT_FORBIDDEN]: "Anda tidak bisa mengubah papan ini.",
+    [TICKET_BOARD_ERROR.BOARD_EDIT_FORBIDDEN]: BOARD_EDIT_FORBIDDEN_TEXT,
     [TICKET_BOARD_ERROR.BOARD_NOT_FOUND]: "Papan belum dibuat. Papan dimuat ulang.",
     TICKET_NOT_FOUND: "Tiket tidak ditemukan atau Anda tidak punya akses lagi.",
 };
+
+/** The text of an open dialog after the board turned read only: the code of the refused write names the reason (ui.md → States). */
+export const boardLockedText = (refusedCode: string | undefined): string =>
+    refusedCode === TICKET_BOARD_ERROR.BOARD_EDIT_FORBIDDEN ? BOARD_EDIT_FORBIDDEN_TEXT : BOARD_READ_ONLY_TEXT;
 
 /** The toast text of a failed board write (ui.md → States). */
 export function boardErrorText(error: ApiClientError): string {

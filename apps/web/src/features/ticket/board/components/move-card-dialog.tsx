@@ -11,7 +11,6 @@ import { Form } from "@/components/ui/form/main";
 import { RadioGroupForm } from "@/components/ui/form/radio-group";
 import { SelectForm } from "@/components/ui/form/select";
 import { MoveFormSchema, toCardMoveRequest, type MoveFormValues } from "@/features/ticket/board/board-form.schema";
-import { BOARD_READ_ONLY_TEXT } from "@/features/ticket/board/board.errors";
 import { columnOfCard } from "@/features/ticket/board/board.move";
 
 const POSITIONS = [{ value: "top", label: "Paling atas" }, { value: "bottom", label: "Paling bawah" }] as const;
@@ -21,13 +20,15 @@ interface MoveCardDialogProps {
     columns: ResponseTicketBoardColumnDTO[];
     /** The board turned read only while the dialog was open. */
     readOnly: boolean;
+    /** The reason that shows while `readOnly` is true. */
+    lockedText: string;
     onMove: (body: RequestTicketBoardCardMoveDTO) => void;
     onClose: () => void;
     onCloseAutoFocus: (event: Event) => void;
 }
 
 /** The keyboard and phone path of a card move (ui.md → Dialog Pindahkan kartu). */
-export function MoveCardDialog({ card, columns, readOnly, onMove, onClose, onCloseAutoFocus }: MoveCardDialogProps) {
+export function MoveCardDialog({ card, columns, readOnly, lockedText, onMove, onClose, onCloseAutoFocus }: MoveCardDialogProps) {
     const form = useForm<MoveFormValues>({
         resolver: zodResolver(MoveFormSchema),
         defaultValues: { column_id: columnOfCard(columns, card.id)?.id ?? "", position: "top" },
@@ -54,7 +55,7 @@ export function MoveCardDialog({ card, columns, readOnly, onMove, onClose, onClo
                     <DialogDescription className="wrap-anywhere">{card.title}</DialogDescription>
                 </DialogHeader>
                 <Form methods={form} noValidate className="grid gap-4 max-sm:flex max-sm:flex-1 max-sm:flex-col" onSubmit={form.handleSubmit(submit)}>
-                    {readOnly && <Alert variant="destructive"><AlertDescription>{BOARD_READ_ONLY_TEXT}</AlertDescription></Alert>}
+                    {readOnly && <Alert variant="destructive"><AlertDescription>{lockedText}</AlertDescription></Alert>}
                     <SelectForm name="column_id" control={form.control} label="Kolom" className="max-lg:[&_button]:h-11"
                         error={form.formState.errors.column_id}
                         options={columns.map((column) => ({ value: column.id, label: column.name }))} />

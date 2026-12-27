@@ -20,12 +20,14 @@ interface ColumnDialogProps {
     column?: ResponseTicketBoardColumnDTO;
     /** The board turned read only while the dialog was open. */
     readOnly: boolean;
+    /** The reason that shows while `readOnly` is true. */
+    lockedText: string;
     onClose: () => void;
     onCloseAutoFocus: (event: Event) => void;
 }
 
 /** Add a column, or rename `column`. */
-export function ColumnDialog({ number, column, readOnly, onClose, onCloseAutoFocus }: ColumnDialogProps) {
+export function ColumnDialog({ number, column, readOnly, lockedText, onClose, onCloseAutoFocus }: ColumnDialogProps) {
     const { add, rename } = useFormBoardColumn(number);
     const form = useForm<RequestTicketBoardColumnNameDTO>({
         resolver: zodResolver(RequestTicketBoardColumnNameSchema), defaultValues: { name: column?.name ?? "" },
@@ -60,7 +62,7 @@ export function ColumnDialog({ number, column, readOnly, onClose, onCloseAutoFoc
     }
 
     const title = column ? "Ubah nama kolom" : "Tambah kolom";
-    const problem = readOnly ? BOARD_READ_ONLY_TEXT : form.formState.errors.root?.message;
+    const problem = readOnly ? lockedText : form.formState.errors.root?.message;
     return (
         <Dialog open onOpenChange={discard.onOpenChange}>
             <DialogContent fullScreenBelowSm className="sm:max-w-lg" showCloseButton={!busy}

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
     applyCardMove, columnDropPosition, dropTarget, isBoardWindowOpen, keyboardCardStep, keyboardColumnStep, pointerOverId,
 } from "@/features/ticket/board/board.move";
-import { boardErrorText } from "@/features/ticket/board/board.errors";
+import { boardErrorText, boardLockedText } from "@/features/ticket/board/board.errors";
 import { ApiClientError } from "@/lib/api";
 import { cardAnnouncement, columnAnnouncement } from "@/features/ticket/board/board.announcements";
 import {
@@ -264,5 +264,13 @@ describe("board forms", () => {
     it("marks a former member who is still in the cached ticket detail (A-F6)", () => {
         const options = assigneeOptions(null, [{ id: "p2", name: "Sari" }], { id: "p2", name: "Sari", is_member: false });
         expect(options).toEqual([{ value: NO_ASSIGNEE, label: "Tanpa pelaksana" }, { value: "p2", label: "Sari (bukan anggota tiket lagi)" }]);
+    });
+});
+
+describe("text of a dialog after the board turned read only", () => {
+    it("names the edit right after BOARD_EDIT_FORBIDDEN and the ticket state otherwise", () => {
+        expect(boardLockedText("BOARD_EDIT_FORBIDDEN")).toBe("Anda tidak bisa mengubah papan ini.");
+        expect(boardLockedText("BOARD_READ_ONLY")).toBe("Tiket tidak aktif lagi. Papan sekarang hanya bisa dibaca.");
+        expect(boardLockedText(undefined)).toBe("Tiket tidak aktif lagi. Papan sekarang hanya bisa dibaca.");
     });
 });

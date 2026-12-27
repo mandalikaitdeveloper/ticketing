@@ -1,13 +1,14 @@
 import type { UseQueryResult } from "@tanstack/react-query";
 import { Info, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import type { ResponseTicketBoardDTO } from "@ticketing/shared/ticket/board/board.schema";
 import type { ResponseTicketDTO } from "@ticketing/shared/ticket/ticket.schema";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { columnOfCard, isBoardWindowOpen, type CardPlace } from "@/features/ticket/board/board.move";
+import { boardLockedText } from "@/features/ticket/board/board.errors";
+import type { BoardRead } from "@/features/ticket/board/board.queries";
 import { useActionBoard, useBoardCardAdding, useShownBoard } from "@/features/ticket/board/use.board";
 import { BoardColumns } from "./board-columns";
 import { cardButtonId, cardMenuId } from "./board-card";
@@ -33,7 +34,7 @@ function LoadFailed({ retrying, onRetry }: LoadFailedProps) {
 interface BoardTabProps {
     ticket: ResponseTicketDTO;
     /** `null` is a refused read; the page shows no tab for it. */
-    query: UseQueryResult<ResponseTicketBoardDTO | null>;
+    query: UseQueryResult<BoardRead>;
 }
 
 /** The content of the "Papan" tab. The ticket detail owns the query, because its answer also shows the tab. */
@@ -68,6 +69,7 @@ export function BoardTab({ ticket, query }: BoardTabProps) {
     }
 
     const { board, can_edit: editable } = shown;
+    const lockedText = boardLockedText(query.data?.editRefused);
     // A delete confirmation has no draft, so it closes when the board turns read only (DS-O03).
     if (!editable && (dialog?.kind === "delete-column" || dialog?.kind === "delete-card")) setDialog(undefined);
     const open = (next: BoardDialog) => {
@@ -136,11 +138,11 @@ export function BoardTab({ ticket, query }: BoardTabProps) {
             )}
             {(dialog?.kind === "add-column" || dialog?.kind === "rename-column") && (
                 <ColumnDialog number={number} column={dialog.kind === "rename-column" ? dialog.column : undefined} readOnly={!editable}
-                    onClose={close}
+                    lockedText={lockedText} onClose={close}
                     onCloseAutoFocus={dialog.kind === "rename-column" ? focusOnClose(columnMenuId(dialog.column.id)) : () => undefined} />
             )}
             {dialog?.kind === "card" && (
-                <CardDialog ticket={ticket} card={dialog.card} editable={dialog.editable} locked={dialog.editable && !editable} onClose={close}
+                <CardDialog ticket={ticket} card={dialog.card} editable={dialog.editable} locked={dialog.editable && !editable} lockedText={lockedText} onClose={close}
                     onCloseAutoFocus={focusOnClose(dialog.returnId)} />
             )}
             {dialog?.kind === "delete-column" && (
@@ -154,7 +156,7 @@ export function BoardTab({ ticket, query }: BoardTabProps) {
                     onCloseAutoFocus={focusOnClose(cardMenuId(dialog.card.id))} />
             )}
             {dialog?.kind === "move-card" && board && (
-                <MoveCardDialog card={dialog.card} columns={board.columns} readOnly={!editable} onClose={close}
+                <MoveCardDialog card={dialog.card} columns={board.columns} readOnly={!editable} lockedText={lockedText} onClose={close}
                     onCloseAutoFocus={focusOnClose(cardMenuId(dialog.card.id))}
                     onMove={(body) => moveCard(dialog.card.id, { columnId: body.column_id, position: body.position }, cardMenuId(dialog.card.id))} />
             )}
