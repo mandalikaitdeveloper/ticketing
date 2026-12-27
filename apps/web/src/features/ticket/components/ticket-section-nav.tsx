@@ -4,12 +4,13 @@ import { formatNumber } from "@/lib/utils";
 import { REPLY_PAGE_SIZE } from "../reply/reply.queries";
 import { useReplies } from "../reply/use.reply";
 
-export function TicketSectionNav({ number, replyPage, tab }: { number: number; replyPage: number; tab: string }) {
+export function TicketSectionNav({ number, replyPage, tab, showBoard }: { number: number; replyPage: number; tab: string; showBoard: boolean }) {
     const replies = useReplies(number, { page: replyPage, take: REPLY_PAGE_SIZE });
     const labels = {
         deskripsi: "Deskripsi",
         balasan: replies.data ? `Balasan (${formatNumber(replies.data.total)})` : "Balasan",
         riwayat: "Riwayat",
+        ...(showBoard && { papan: "Papan" }),
     };
     const bar = useRef<HTMLDivElement>(null);
     useLayoutEffect(() => {

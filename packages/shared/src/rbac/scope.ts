@@ -13,7 +13,15 @@ export function effectiveKeys(input: { is_system: boolean; keys: readonly string
  * or the rows where the person is the PIC only (`assigned`). Read and reply set `team`; close sets `assigned` (ADR 0025).
  */
 export type TicketRowScope = { all: boolean; own: boolean; team: boolean; assigned: boolean };
-export type TicketScope = { read: TicketRowScope; reply: TicketRowScope; close: TicketRowScope };
+export type TicketScope = {
+  read: TicketRowScope;
+  reply: TicketRowScope;
+  close: TicketRowScope;
+  /** Ticket board read: all = read-all, team = read-assigned. Never own, never assigned. */
+  board: TicketRowScope;
+  /** Ticket board write: all = assign, team = work. Never own, never assigned. */
+  boardEdit: TicketRowScope;
+};
 
 function rowScope(held: ReadonlySet<string>, keys: { own?: string; team?: string; assigned?: string; all: string }): TicketRowScope {
   return {
@@ -25,7 +33,7 @@ function rowScope(held: ReadonlySet<string>, keys: { own?: string; team?: string
 }
 
 /**
- * Data scope of the effective keys for the read, reply, and close families (BR3, BR4). Each family reads only
+ * Data scope of the effective keys for the read, reply, close, board, and boardEdit families (BR3, BR4). Each family reads only
  * its own keys. No key gives no rows (deny by default). An unknown key adds nothing.
  */
 export function ticketScope(keys: readonly string[]): TicketScope {
@@ -34,6 +42,8 @@ export function ticketScope(keys: readonly string[]): TicketScope {
     read: rowScope(held, { own: "ticketing:ticket:read-own", team: "ticketing:ticket:read-assigned", all: "ticketing:ticket:read-all" }),
     reply: rowScope(held, { own: "ticketing:ticket:reply-own", team: "ticketing:ticket:reply-assigned", all: "ticketing:ticket:reply-all" }),
     close: rowScope(held, { assigned: "ticketing:ticket:close-assigned", all: "ticketing:ticket:close-all" }),
+    board: rowScope(held, { team: "ticketing:ticket:read-assigned", all: "ticketing:ticket:read-all" }),
+    boardEdit: rowScope(held, { team: "ticketing:ticket:work", all: "ticketing:ticket:assign" }),
   };
 }
 
