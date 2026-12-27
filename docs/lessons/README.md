@@ -266,3 +266,5 @@ Audit (before a fold): `bun .agents/skills/lessons-learned/scripts/lessons.ts au
 | L244 | 2026-12-25 | process | Add the PRD row at discovery, also for a change over several modules; name the main module. | prd, row, discovery, team:queue, multi-module, records | active |
 | L245 | 2026-12-25 | docs | Before ui.md names a URL param or a viewer-identity check, read the route file and the /me schema. | ui.md, design, hash, tab, search param, me, person id, viewer, route | active |
 | L246 | 2026-12-25 | backend | When a contract adds a free-text field, copy the control-character checks of its neighbor schema. | contract, schema, text, control characters, NUL, noControlCharacters, shared, security | active |
+| L247 | 2026-12-25 | frontend | Decide a dnd-kit drop from the release point of the starting finger, and set autoScroll limits for narrow boards. | dnd-kit, drag, drop, touch, release, autoScroll, scroll-snap, kanban | active |
+| L248 | 2026-12-25 | frontend | When setQueryData stores a mutation answer, keep the read time, edit right, and failure of the last GET. | setQueryData, mutation, query-cache, readAt, can_edit, status, error, permission | active |
