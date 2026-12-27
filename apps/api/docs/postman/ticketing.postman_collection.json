@@ -1177,7 +1177,7 @@
     },
     {
       "name": "Ticket board (IT)",
-      "description": "The board of one ticket (docs/modules/ticket/board/api.md). No version and no idempotency key: the last write wins. Set `board_column_id` and `board_card_id` from a board answer.",
+      "description": "The board of one ticket (docs/modules/ticket/board/api.md). A write needs the read right of the board first (ticketing:ticket:read-all, or ticketing:ticket:read-assigned as PIC or helper; else 404), then the edit right (ticketing:ticket:assign for any ticket, or ticketing:ticket:work as PIC or helper; else 403 BOARD_EDIT_FORBIDDEN), and a ticket with a PIC in status new, in_progress, or waiting_requester (else 409 BOARD_READ_ONLY). No version and no idempotency key: the last write wins. Set `board_column_id` and `board_card_id` from a board answer.",
       "item": [
         {
           "name": "Board",
@@ -1223,7 +1223,7 @@
                 "board"
               ]
             },
-            "description": "Permission ticketing:ticket:work (PIC or helper) or ticketing:ticket:assign (any ticket). Answers the whole board. Strict empty body. Creates the three default columns. 409 BOARD_EXISTS on a second call.",
+            "description": "Permission ticketing:ticket:work or ticketing:ticket:assign; see the folder for the read right and the ticket state. Answers the whole board. Strict empty body. Creates the three default columns. 409 BOARD_EXISTS on a second call.",
             "body": {
               "mode": "raw",
               "raw": "{}",
@@ -1259,7 +1259,7 @@
                 "columns"
               ]
             },
-            "description": "Permission ticketing:ticket:work (PIC or helper) or ticketing:ticket:assign (any ticket). Answers the whole board. Adds the column at the end. 409 BOARD_COLUMN_LIMIT at 10 columns.",
+            "description": "Permission ticketing:ticket:work or ticketing:ticket:assign; see the folder for the read right and the ticket state. Answers the whole board. Adds the column at the end. 409 BOARD_COLUMN_LIMIT at 10 columns.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Review\"\n}",
@@ -1296,7 +1296,7 @@
                 "{{board_column_id}}"
               ]
             },
-            "description": "Permission ticketing:ticket:work (PIC or helper) or ticketing:ticket:assign (any ticket). Answers the whole board. 409 BOARD_COLUMN_NAME_TAKEN for a name already on the board (case-insensitive).",
+            "description": "Permission ticketing:ticket:work or ticketing:ticket:assign; see the folder for the read right and the ticket state. Answers the whole board. 409 BOARD_COLUMN_NAME_TAKEN for a name already on the board (case-insensitive).",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"Testing\"\n}",
@@ -1334,7 +1334,7 @@
                 "move"
               ]
             },
-            "description": "Permission ticketing:ticket:work (PIC or helper) or ticketing:ticket:assign (any ticket). Answers the whole board. 0-based; a position past the end puts the column last.",
+            "description": "Permission ticketing:ticket:work or ticketing:ticket:assign; see the folder for the read right and the ticket state. Answers the whole board. 0-based; a position past the end puts the column last.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"position\": 0\n}",
@@ -1372,7 +1372,7 @@
                 "done"
               ]
             },
-            "description": "Permission ticketing:ticket:work (PIC or helper) or ticketing:ticket:assign (any ticket). Answers the whole board. Strict empty body. Moves the done mark to this column.",
+            "description": "Permission ticketing:ticket:work or ticketing:ticket:assign; see the folder for the read right and the ticket state. Answers the whole board. Strict empty body. Moves the done mark to this column.",
             "body": {
               "mode": "raw",
               "raw": "{}",
@@ -1404,7 +1404,7 @@
                 "{{board_column_id}}"
               ]
             },
-            "description": "Permission ticketing:ticket:work (PIC or helper) or ticketing:ticket:assign (any ticket). Answers the whole board. Only an empty column that is not the done column."
+            "description": "Permission ticketing:ticket:work or ticketing:ticket:assign; see the folder for the read right and the ticket state. Answers the whole board. Only an empty column that is not the done column."
           }
         },
         {
@@ -1431,7 +1431,7 @@
                 "cards"
               ]
             },
-            "description": "Permission ticketing:ticket:work (PIC or helper) or ticketing:ticket:assign (any ticket). Answers the whole board. Adds the card at the bottom of the column. 409 BOARD_CARD_LIMIT at 200 cards.",
+            "description": "Permission ticketing:ticket:work or ticketing:ticket:assign; see the folder for the read right and the ticket state. Answers the whole board. Adds the card at the bottom of the column. 409 BOARD_CARD_LIMIT at 200 cards.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"column_id\": \"{{board_column_id}}\",\n  \"title\": \"Install the new switch\"\n}",
@@ -1468,7 +1468,7 @@
                 "{{board_card_id}}"
               ]
             },
-            "description": "Permission ticketing:ticket:work (PIC or helper) or ticketing:ticket:assign (any ticket). Answers the whole board. At least one of title, notes, target_date, assignee_id. The assignee must be the PIC or a helper.",
+            "description": "Permission ticketing:ticket:work or ticketing:ticket:assign; see the folder for the read right and the ticket state. Answers the whole board. At least one of title, notes, target_date, assignee_id. `null` clears target_date or assignee_id. A new assignee must be the PIC or a helper of the ticket; the stored assignee may stay.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"notes\": \"Rack 2\",\n  \"target_date\": \"2027-01-15\",\n  \"assignee_id\": null\n}",
@@ -1506,7 +1506,7 @@
                 "move"
               ]
             },
-            "description": "Permission ticketing:ticket:work (PIC or helper) or ticketing:ticket:assign (any ticket). Answers the whole board. 0-based; a position past the end puts the card last.",
+            "description": "Permission ticketing:ticket:work or ticketing:ticket:assign; see the folder for the read right and the ticket state. Answers the whole board. 0-based; a position past the end puts the card last.",
             "body": {
               "mode": "raw",
               "raw": "{\n  \"column_id\": \"{{board_column_id}}\",\n  \"position\": 0\n}",
@@ -1538,7 +1538,7 @@
                 "{{board_card_id}}"
               ]
             },
-            "description": "Permission ticketing:ticket:work (PIC or helper) or ticketing:ticket:assign (any ticket). Answers the whole board. Deletes the card permanently."
+            "description": "Permission ticketing:ticket:work or ticketing:ticket:assign; see the folder for the read right and the ticket state. Answers the whole board. Deletes the card permanently."
           }
         }
       ]

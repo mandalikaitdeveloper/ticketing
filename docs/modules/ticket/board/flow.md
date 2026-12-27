@@ -125,7 +125,7 @@ index in the final list, after the moved item left its old place.
 Write each final list with one tagged `UPDATE ... FROM (VALUES ...)` per list that sets `position`
 (and `column_id` for the moved card); no `await` in a loop (D09); `Prisma.sql` + `Prisma.join`, no
 `$queryRawUnsafe`. Raw SQL skips Prisma `@updatedAt`, so the moved card gets
-`updated_at = now()` and `updated_by_id = <actor>` in the same statement (BR21). A card or column
+`updated_at = statement_timestamp() AT TIME ZONE 'UTC'` and `updated_by_id = <actor>` in the same statement (BR21). The statement time, not `now()`, keeps the order of a write that waited for the board lock behind the write that finished first. A card or column
 whose position changed only because another item moved keeps its `updated_at` and `updated_by_id`.
 A column move sets `updated_at` on the moved column only. A list holds at most 10 columns or 200
 cards, so each statement is bounded.

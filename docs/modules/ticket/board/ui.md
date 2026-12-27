@@ -48,8 +48,8 @@ meets BR3. The web app has no person id of the viewer (`/me` holds `sub`, not th
 `packages/shared/src/me/me.schema.ts:4-15`), so the board answer decides. When the ticket detail
 opens and the viewer holds `ticket:read-all` or `ticket:read-assigned`, the board query runs at once.
 The tab shows only after that query answers 200 (also with `board: null`) in this visit: the query
-uses `refetchOnMount: "always"`, and the tab reads a 200 whose `dataUpdatedAt` is at or after the
-mount of the detail, never a cached answer of an earlier visit (DESIGN review r3 F5). Any other answer (403,
+uses `refetchOnMount: "always"`, and the tab reads a 200 whose `readAt` (the time of the GET answer; a write answer keeps the `readAt`
+of the GET before it) is at or after the mount of the detail, never a cached answer of an earlier visit (DESIGN review r3 F5). Any other answer (403,
 404, 5xx, network) keeps the tab hidden; the query retries on window focus and on reload. A direct
 `#papan` shows the description tab until the 200 arrives, and stays there without it. This is UX
 only; the API is the authority. The tab id
@@ -135,7 +135,7 @@ footer action (DS-O03). A dirty notes field follows DS-O05 (outside click ignore
 | Meta line | `created_by.name`, `created_at`, `updated_by.name`, `updated_at` | – | read | AC38 |
 | "Simpan" (`success`) | – | `PATCH /api/app/tickets/:number/board/cards/:card_id` | `can_edit` | AC29, AC31 |
 
-422 `BOARD_CARD_ASSIGNEE_INVALID` maps to "Pelaksana": "Pilih PIC atau Pendamping tiket ini."
+422 `BOARD_CARD_ASSIGNEE_INVALID` maps to "Pelaksana": "Pilih PIC atau Pendamping tiket ini." The "Pelaksana" list starts with "Tanpa pelaksana" (sends `null`); the PIC shows as "<name> (PIC)". A reader sees the dialog title "Detail kartu".
 
 ### Dialog Pindahkan kartu
 
@@ -147,7 +147,7 @@ Floorplan: dialog, two fields. The keyboard and phone path of a move.
 | "Posisi" (`RadioGroup`: Paling atas, Paling bawah) | – | – | `can_edit` | AC27 |
 | "Pindahkan" | – | `POST /api/app/tickets/:number/board/cards/:card_id/move` | `can_edit` | AC27 |
 
-A column that disappears before the move (another editor deleted it) gives the field error "Kolom ini sudah tidak ada. Pilih kolom lain." on "Kolom".
+A column that the board on screen no longer holds (another editor deleted it and a reload already ran) gives the field error "Kolom ini sudah tidak ada. Pilih kolom lain." on "Kolom". When the server answers 404 `BOARD_COLUMN_NOT_FOUND` instead, the dialog is already closed: the toast of the 404 row of States shows and the board reloads.
 
 ### ConfirmDialog hapus kartu
 
@@ -204,7 +204,10 @@ The board is not a list screen: it loads whole, with no paging (BR26; user Q16, 
 | Read only (window) | `Alert` info above the board; no add, menu, or drag controls (DS-O03) |
 | Load failed | "Papan gagal dimuat." + "Coba lagi" (DS-G06) |
 | 404 on a write (card or column gone) | toast "Kartu atau kolom sudah tidak ada. Papan dimuat ulang." and refetch |
-| 409 `BOARD_READ_ONLY` on a write | toast "Tiket tidak aktif lagi. Papan sekarang hanya bisa dibaca." and refetch |
+| 404 `BOARD_NOT_FOUND` on a write | toast "Papan belum dibuat. Papan dimuat ulang." and refetch |
+| 404 `TICKET_NOT_FOUND` on a write (read right lost) | toast "Tiket tidak ditemukan atau Anda tidak punya akses lagi." and refetch; the tab hides after the refetch |
+| 409 `BOARD_READ_ONLY` on a write | toast "Tiket tidak aktif lagi. Papan sekarang hanya bisa dibaca." and refetch. Exception: the column dialog shows it as its `Alert` (Forms) |
+| 409 `BOARD_READ_ONLY` or 403 `BOARD_EDIT_FORBIDDEN` on a write | the add, menu, and drag controls go off at once and come back only when a GET answers `can_edit` true, also when the refetch fails |
 | Drag over no target (screen reader) | the live region says "Kartu <title> di luar papan." or "Kolom <name> di luar papan."; a release there sends no write |
 
 Success toasts follow DS-W03 (no "berhasil"): "Kartu ditambahkan.", "Kartu disimpan.", "Kartu
