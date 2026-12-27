@@ -73,7 +73,7 @@ Progres: 2 dari 5 kartu selesai ▮▮▯▯▯ | + Kolom
 | Read-only `Alert` (info) | ticket `status`; text "Papan hanya bisa dibaca karena tiket tidak aktif." | – | read, `can_edit` false because of the window | AC12, AC42 |
 | Progress | `progress.done`, `progress.total` as "<done> dari <total> kartu selesai" and a bar | – | read | AC34 |
 | "+ Kolom" (outline, toolbar right) | – | → Dialog kolom (add) | `can_edit` | AC14, AC16 |
-| Column header | `name`, card count, badge "Selesai" when `is_done` | – | read | AC17 |
+| Column header | `name`, card count, check icon (`success`, accessible name and `Tooltip` "Kolom selesai") when `is_done`; no text badge, because the default done column is already named "Selesai" (user, 2026-12-25) | – | read | AC17 |
 | Column menu (`DropdownMenu`, icon `aria-label="Menu kolom <name>"`) | – | Ubah nama → Dialog kolom; Jadikan kolom selesai → `POST /board/columns/:column_id/done`; Geser ke kiri / Geser ke kanan → `POST /board/columns/:column_id/move`; separator; Hapus kolom → ConfirmDialog | `can_edit` | AC17, AC18, AC20, AC22 |
 | Column drag handle | – | drag the column → `POST /board/columns/:column_id/move` with the new `position` | `can_edit` | AC22 |
 | Card | `title`, `target_date` (DD MMM YYYY), mark "Lewat target" when `is_late`, `assignee.name`, mark "Bukan anggota tiket lagi" when `assignee.is_member` is false | click → Dialog Ubah kartu (editor) or the same dialog read only (reader) | read | AC29, AC31, AC32, AC33 |
