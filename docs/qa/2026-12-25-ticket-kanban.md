@@ -3,7 +3,7 @@
 Date: 2026-12-28 · Branch: `feature/ticket-kanban` · Plan: [2026-12-25-ticket-kanban](../plans/2026-12-25-ticket-kanban.md)
 Modules: [ticket/board](../modules/ticket/board/README.md); the resolve dialog delta of [ticket/work](../modules/ticket/work/ui.md)
 Head commit: `b59182a6`, the code head that this report checks. The report commit and the review records come after it · Team mode: team · QA holder: Mikael Aditya N
-Result: PASS (QA final review r3 APPROVED; Q3 and Q4 wait for the user decision at the end stop) · Sign-off: pending (the user, at the end stop)
+Result: PASS · Sign-off: Mikael Aditya N, 2026-12-28
 
 ## Environment
 
@@ -124,8 +124,8 @@ CODE review (another model family): `codex:gpt-6.2-sol` (medium). Tracks: be r4 
 |---|---|---|---|---|---|
 | Q1 | medium | T21 full gate | `route-keys.scope.route.test.ts` sent `{ version: 3 }` to the strict board writes (422 before the scope), and the TX guard refused the RepeatableRead read. The be track ran only the board tests | BE | fixed in `32206381`, guard narrowed in `61a26c0c` |
 | Q2 | medium | CODE branch r1 S1-F1, r2 F2 | After 409 `BOARD_READ_ONLY` or 403 `BOARD_EDIT_FORBIDDEN` and a failed reload, the board kept its edit controls; a stale GET could bring them back | FE | fixed in `fc239482`, `f70a88fe` |
-| Q3 | low | BB26 first runs | Under a load average of 29, one card create answered 500 after 33 s: the 30 s `TX_OPTIONS` bound of the ticket module ended the transaction. No data broke; the cap held. Environment, not a board defect | BE | proposed accepted risk (machine load); user decision at the end stop |
-| Q4 | low | CODE branch r3 F1 | A GET that answers `can_edit` false clears the refused code, so an open dialog after a lost edit right on an active ticket reads "Tiket tidak aktif lagi." | FE | proposed accepted risk (the GET does not carry the reason; a fix is a contract change); user decision at the end stop |
+| Q3 | low | BB26 first runs | Under a load average of 29, one card create answered 500 after 33 s: the 30 s `TX_OPTIONS` bound of the ticket module ended the transaction. No data broke; the cap held. Environment, not a board defect | BE | accepted (user, 2026-12-28, end stop) |
+| Q4 | low | CODE branch r3 F1 | A GET that answers `can_edit` false clears the refused code, so an open dialog after a lost edit right on an active ticket reads "Tiket tidak aktif lagi." | FE | accepted (user, 2026-12-28, end stop; a fix is a contract change) |
 
 ## Sign-off
 
@@ -133,4 +133,4 @@ CODE review (another model family): `codex:gpt-6.2-sol` (medium). Tracks: be r4 
 - [x] No high or medium finding is open.
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
-QA sign-off: pending the user end stop (QA final review r3 APPROVED, `docs/reviews/2026-12-25-ticket-kanban-qa-final-r3.md`).
+QA sign-off: Mikael Aditya N, 2026-12-28, at the end stop (QA final review r3 APPROVED, `docs/reviews/2026-12-25-ticket-kanban-qa-final-r3.md`).
