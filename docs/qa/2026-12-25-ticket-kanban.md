@@ -3,7 +3,7 @@
 Date: 2026-12-28 · Branch: `feature/ticket-kanban` · Plan: [2026-12-25-ticket-kanban](../plans/2026-12-25-ticket-kanban.md)
 Modules: [ticket/board](../modules/ticket/board/README.md); the resolve dialog delta of [ticket/work](../modules/ticket/work/ui.md)
 Head commit: `b59182a6`, the code head that this report checks. The report commit and the review records come after it · Team mode: team · QA holder: Mikael Aditya N
-Result: PENDING (the QA final review and the user end stop) · Sign-off: pending
+Result: DRAFT (the QA final review is open; the result and the sign-off come after it and the user end stop) · Sign-off: pending
 
 ## Environment
 
@@ -16,14 +16,14 @@ Result: PENDING (the QA final review and the user end stop) · Sign-off: pending
   - Read-only IT Admin → `e2e-viewer` (Vera Hanya Baca, only `ticket:read-all`)
   - Requester → `e2e-rina` (Rina Requester, Requester preset)
   - Requester with `ticket:assign` → `e2e-ana`; PIC without `ticket:read-assigned` → session `budiNoRead` (only `ticket:work`)
-- Tickets: written by `/tmp/kanban-e2e/seed.ts` and `seed2.ts` with the API test fixtures (`insertTicket`, `addHelpers`): active, resolve, closed, new without PIC, `waiting_requester`, resolved, big, helper drop, own ticket of Ana, cancelled. Final run on tickets 31 to 46. AC42 sets ticket 32 to `closed` with SQL as its precondition, because a resolved ticket closes only after `close_allowed_at`
+- Tickets: written by `/tmp/kanban-e2e/seed.ts` and `seed2.ts` with the API test fixtures (`insertTicket`, `addHelpers`): active, resolve, closed, new without PIC, `waiting_requester`, resolved, big, helper drop, own ticket of Ana, cancelled. Final run on tickets 31 to 46; the QA final review r1 cases use tickets 66 to 72 from `seed3.ts` to `seed5.ts` (their status set with SQL as a precondition for AC12). AC42 sets ticket 32 to `closed` with SQL as its precondition, because a resolved ticket closes only after `close_allowed_at`
 - Tools: Chrome 159 through Playwright core 1.67 (`/tmp/kanban-e2e/e2e.mjs`, `rerun.mjs`), `fetch` with a Bearer access token for the API cases, `psql` read queries for the database facts (orphan cards, notifications, activity log)
 - Evidence folder: `/tmp/kanban-e2e/` (`e2e.log`, `results.json`, screenshots in `shots/`). Scratch, not committed
 - Machine load: the load average was 23 to 29 (other sessions). One card create of the first runs answered 500 after 33 s (the 30 s transaction bound of `TX_OPTIONS`); see Q3
 
 ## Black box
 
-Final run: `e2e.mjs` on tickets 31 to 46, then `rerun.mjs` for AC26 and AC42. Every case ran against the running app, not against the test suite.
+Final run: `e2e.mjs` on tickets 31 to 46, then `rerun.mjs` for AC26 and AC42. QA final review r1 added `rerun2.mjs` (tickets 66 to 71: AC6, AC12, AC32 to AC34, AC44, 401) and `rerun3.mjs` (ticket 72: AC39). Every case ran against the running app, not against the test suite.
 
 | ID | AC | Type | Steps | Expected | Actual | Result | Evidence |
 |---|---|---|---|---|---|---|---|
@@ -32,13 +32,13 @@ Final run: `e2e.mjs` on tickets 31 to 46, then `rerun.mjs` for AC26 and AC42. Ev
 | BB3 | AC3 | race | Budi and Sari create in parallel; Sari repeats | one 201, one 409; 1 board | `201,409`; repeat 409 `BOARD_EXISTS`; `ticket_boards` count 1 | PASS | `e2e.log` AC3 |
 | BB4 | AC4 | permission | GET board as Andi, Budi, Sari | 200 with the board for each | 200 board ×3 | PASS | `e2e.log` AC4 |
 | BB5 | AC5 | permission | GET board as Dodi; GET of ticket 999999 | 404, the same code as a missing ticket | 404 `TICKET_NOT_FOUND` for both | PASS | `e2e.log` AC5 |
-| BB6 | AC6 | permission | Rina opens the ticket in the browser; API detail, history, list, notifications; direct board GET | no Papan tab, no board data anywhere; 403 | 0 Papan tabs; no `board`, `cards`, `can_edit` key or card title in four answers or on screen; direct GET 403 | PASS | `shots/ac6-requester.png`; `e2e.log` AC6 |
+| BB6 | AC6 | permission | Board of ticket 68 with 5 cards (2 done, 1 late). Rina opens the ticket in the browser; reads the detail, history, list, and notifications through the API; GETs the board | no Papan tab; no board field, card title, count, or mark in any answer or on screen; 403 | 0 Papan tabs; the pattern `"board"`, `"cards"`, `"can_edit"`, `"progress"`, `"is_late"`, "Kartu A"–"Kartu E", "kartu selesai", "Lewat target", "dari 5" matches none of the four answers and not the screen; direct GET 403 `FORBIDDEN`. First run on ticket 31: same result | PASS | `rerun2.log` AC6; `shots/ac6-requester-fixture.png`, `shots/ac6-requester.png` |
 | BB7 | AC7 | permission | Andi (read-all + assign, not on the ticket) adds a card | 201 | 201 | PASS | `e2e.log` AC7 |
 | BB8 | AC8 | permission | Vera (read-all only) adds a card | 403, count unchanged | 403 (guard), cards 7→7 | PASS | `e2e.log` AC8 |
 | BB9 | AC9 | permission | Dodi (work, off the ticket) adds a card | 404, count unchanged | 404 `TICKET_NOT_FOUND`, cards 7→7 | PASS | `e2e.log` AC9 |
 | BB10 | AC10 | permission | Sari without `ticket:work` moves a card | 403 | 403 (guard) | PASS | `e2e.log` AC10 |
 | BB11 | AC11 | main | Budi creates a board and adds a card on a `waiting_requester` ticket | both succeed | 201, 201 | PASS | `e2e.log` AC11 |
-| BB12 | AC12 | state | On the resolved ticket with a board: Budi adds a card, Andi renames a column; create on resolved, closed, cancelled tickets; Budi opens the board | 409 `BOARD_READ_ONLY` each; nothing changes; read-only Alert, no add controls | five 409 `BOARD_READ_ONLY`; 3 cards unchanged; Alert shown; 0 "+ Kartu" buttons | PASS | `shots/ac12-read-only.png`; `e2e.log` AC12 |
+| BB12 | AC12 | state | Resolved (ticket 31 board, `e2e.mjs`), rejected (66), and closed (67) tickets with a board of 3 cards; the board was made while the ticket was active, then the status was set with SQL (precondition). On each: Budi adds, edits, moves, deletes a card; Andi renames, adds, moves, deletes a column. Create on resolved, closed, cancelled (`e2e.mjs`) and rejected (71) tickets without a board. Budi opens each board | 409 `BOARD_READ_ONLY` each; nothing changes; read-only Alert, no edit controls | Rejected and closed: 8 of 8 writes 409 `BOARD_READ_ONLY`; the API answer (column names, positions, card fields, `updated_at`) and the card rows in the database are the same before and after; `can_edit` false; Alert 1; 0 "+ Kartu", 0 column menus, 0 add-column buttons. Resolved: 2 writes 409, 3 cards unchanged, Alert shown. Create: 409 `BOARD_READ_ONLY` on resolved, closed, cancelled, and rejected (Budi and Andi), boards 0→0 | PASS | `rerun2.log` AC12; `shots/ac12-rejected.png`, `shots/ac12-closed.png`, `shots/ac12-read-only.png`; `e2e.log` AC12 |
 | BB13 | AC13 | state | Andi creates a board on a `new` ticket without PIC | 409 | 409 `BOARD_READ_ONLY` | PASS | `e2e.log` AC13 |
 | BB14 | AC14 | negative | Add column "dikerjakan " then "Uji coba" | 409, then 201 | 409 `BOARD_COLUMN_NAME_TAKEN`; 201 | PASS | `e2e.log` AC14 |
 | BB15 | AC15 | boundary | Add column "   " and a 41-character name | 422 both | 422, 422 | PASS | `e2e.log` AC15 |
@@ -58,21 +58,21 @@ Final run: `e2e.mjs` on tickets 31 to 46, then `rerun.mjs` for AC26 and AC42. Ev
 | BB29 | AC29 | main | Set the card assignee of A to Sari | A shows Sari | 200; "Sari Pendamping" | PASS | `e2e.log` AC29 |
 | BB30 | AC30 | negative | Set the card assignee of A to Dodi | 422, A keeps Sari | 422 `BOARD_CARD_ASSIGNEE_INVALID`; keeps Sari | PASS | `e2e.log` AC30 |
 | BB31 | AC31 | state | Andi removes Sari as helper (`change-priority`, `helper_ids: []`); Budi opens the board; title edit keeping Sari | card keeps Sari with "Bukan anggota tiket lagi"; edit passes | 200; `is_member` false; mark on screen; edit 200 | PASS | `shots/ac31-not-member.png` |
-| BB32 | AC32 | boundary | Card B target yesterday (Asia/Jakarta), card D target today, both outside the done column | B late, D not | `B:true D:false`; one "Lewat target" on screen | PASS | `shots/ac32-late-marks.png` |
-| BB33 | AC33 | state | Card in the done column with a target of yesterday; bell of Budi; Dasbor IT late list | no mark; nothing in the bell or the dashboard | `is_late` false; not in `/notifications`; not in `/tickets/dashboard/late` | PASS | `e2e.log` AC33 |
-| BB34 | AC34 | main, boundary | Progress on screen; a new board without cards | "<done> dari <total> kartu selesai"; 0 of 0 | "1 dari 8 kartu selesai" on screen; new board 0 of 0 | PASS | `shots/ac32-late-marks.png`; `e2e.log` AC34 |
+| BB32 | AC32 | boundary | Ticket 68, run date 2026-12-28 (Asia/Jakarta). The AC dates (24 and 25 December against the day of 25 December) move to the run date with the same offsets: card A in "Dikerjakan" with target 2026-12-27 (yesterday), card B in "Dikerjakan" with target 2026-12-28 (today) | A late, B not | A: `is_late` true and "Lewat target" inside its card; B: `is_late` false and no mark | PASS | `rerun2.log` AC32; `shots/ac32-ac34-fixture.png` |
+| BB33 | AC33 | state | Ticket 68: card C in the done column with target 2026-12-27 (yesterday); bell of Budi; Dasbor IT late list of Andi | no mark on screen; nothing in the bell or the dashboard | C: `is_late` false and no mark inside its card (1 mark on the whole board, the mark of A); not in `/notifications`; not in `/tickets/dashboard/late` | PASS | `rerun2.log` AC33; `shots/ac32-ac34-fixture.png` |
+| BB34 | AC34 | main, boundary | The AC fixture on ticket 68: 5 cards, 2 in the done column; then a new board without cards (ticket of `e2e.mjs`) | "2 dari 5 kartu selesai"; 0 of 0 | API progress 2 of 5 and "2 dari 5 kartu selesai" on screen; new board 0 of 0 | PASS | `rerun2.log` AC34; `shots/ac32-ac34-fixture.png`; `e2e.log` AC34 |
 | BB35 | AC35 | main | 3 cards outside the done column; Budi opens "Tandai Selesai", writes a solution, submits | warning with 3; resolve succeeds | "3 kartu di papan belum selesai. Tiket tetap bisa ditandai selesai."; status `resolved` | PASS | `shots/ac35-resolve-warning.png` |
 | BB36 | AC36 | main | "Tandai Selesai" on a ticket without a board, and on a ticket with all cards done | no warning | 0 warnings in both | PASS | `shots/ac36-no-warning.png` |
 | BB37 | AC37 | integrity | Version, `updated_at`, and history rows of the active ticket before and after all board writes; resolve with the first version | unchanged; resolve 200 | version 4→4; `updated_at` same; history rows 1→1; resolve with version 4 → 200 | PASS | `e2e.log` AC37 |
 | BB38 | AC38 | audit | Budi deletes "Siapkan server staging"; read `logging_activities` | `DELETE` row with the email of Budi, the ticket number, and the title; creator and last editor kept | `budi@e2e.invalid` · `DELETE` · `Papan TKT-31: hapus kartu "Siapkan server staging"`; creator Budi, last editor Sari (BB39) | PASS | `e2e.log` AC38, AC39 |
-| BB39 | AC39 | race | Budi changes the title of A, then Sari | both 200; A holds the title of Sari | 200, 200; "Judul Sari", last editor Sari, creator Budi | PASS | `e2e.log` AC39 |
+| BB39 | AC39 | race | Ticket 72: `psql` holds the board row `FOR UPDATE`; Budi sends a title change and waits on the lock; then Sari sends one and waits; `psql` commits | both 200; A holds the title of Sari | lock waiters 1, then 2 (`pg_stat_activity`); after the release Budi 200, Sari 200; title "Judul Sari", last editor Sari. The commit order follows the lock queue, as in `board-race.service.test.ts` `raceInOrder` | PASS | `rerun3.log` AC39 |
 | BB40 | AC40 | main | Budi opens Hapus on a card, presses Batal, then Hapus again and confirms | cancel keeps it; confirm deletes it | kept; deleted; toast "Kartu dihapus." | PASS | `shots/ac40-confirm.png` |
 | BB41 | AC41 | integrity | Count `notifications` before and after a card add and an assignee change | unchanged | 2→2 | PASS | `e2e.log` AC41 |
 | BB42 | AC42 | state | Closed ticket with a board: GET, add a card, open in the browser | board loads read only with every card; write 409 | 200, `can_edit` false, 3 cards; add 409 `BOARD_READ_ONLY`; Alert and all 3 cards on screen | PASS | `rerun.mjs` AC42; `shots/ac42-closed.png` |
 | BB43 | AC43 | load | Andi GETs the board with 10 columns and 200 cards | one ordered answer | 10 columns, 200 cards, positions in order, 14 ms | PASS | `e2e.log` AC43 |
-| BB44 | AC44 | permission | Ana (read-own + assign) creates and adds on her own ticket; Budi with only `ticket:work` adds | 404 each | 404 `TICKET_NOT_FOUND` ×3 | PASS | `e2e.log` AC44 |
+| BB44 | AC44 | permission | Ana (read-own + assign) creates a board and adds a card on her own ticket 70; Budi with only `ticket:work` adds a card on ticket 68 | 404 each; nothing changes | 404 `TICKET_NOT_FOUND` ×3; boards on ticket 70 0→0; the card rows of ticket 68 are the same before and after | PASS | `rerun2.log` AC44 |
 | BB45 | - | visual | Andi opens the full board at 390 px | columns scroll inside the tab | board of 10 columns and 200 cards shown | PASS | `shots/visual-390-big.png` |
-| BB46 | - | session | Every board route without a token | 401 | covered by `route-keys.route.test.ts` (69 rows, 401 and 403 per row) | PASS | `bun run --cwd apps/api test` |
+| BB46 | - | session | Every board route of the running API (10 method and path pairs) without a token | 401 | 401 on all 10 | PASS | `rerun2.log` 401 |
 
 ## White box
 
@@ -82,8 +82,8 @@ Code at `b59182a6`. Service: `apps/api/src/modules/application/ticket/board/boar
 |---|---|---|---|---|---|---|
 | WB1 | BR1 | `svc:99` `getBoard`, `svc:272` `createBoard` | no board → `board: null`; create once | `board-read.service.test.ts` → "AC1: a ticket without a board answers `board` null…" | PASS | |
 | WB2 | BR2 | `svc:272` | three default columns; second create → 409 `BOARD_EXISTS` | `board-write.service.test.ts` → "AC2…", "AC3: a second create gets 409 BOARD_EXISTS…"; `board-race.service.test.ts` (parallel create) | PASS | |
-| WB3 | BR3 | `svc:99`–`107`, `packages/shared/src/rbac/scope.ts:36` | `board` family covers → read; else 404 as a missing ticket | `board-read.service.test.ts` → "AC5, AB2…"; `board.route.test.ts` → "GET /board (AC1, AC4, AC12, AC42, AC43)" | PASS | |
-| WB4 | BR4 | `board.route.ts:22` guard without `read-own`; no board field in ticket answers | Requester → 403; no trace in detail, history, list, bell | `board.route.test.ts` → "AC6, AB1…", "the Requester sees no trace of the board (AC6, AB1, AB10, BR4, BR20, AC33)" | PASS | |
+| WB3 | BR3 | `svc:99`–`107`, `packages/shared/src/rbac/scope.ts:45` (`board` family) | `board` family covers → read; else 404 as a missing ticket | `board-read.service.test.ts` → "AC5, AB2…"; `board.route.test.ts` → "GET /board (AC1, AC4, AC12, AC42, AC43)" | PASS | |
+| WB4 | BR4 | `board.route.ts:30` guard without `read-own`; no board field in ticket answers | Requester → 403; no trace in detail, history, list, bell | `board.route.test.ts` → "AC6, AB1…", "the Requester sees no trace of the board (AC6, AB1, AB10, BR4, BR20, AC33)" | PASS | |
 | WB5 | BR5 | `svc:155` `lockBoard`, `svc:162` | read family first (404), then `boardEdit` (403 `BOARD_EDIT_FORBIDDEN`) | `board-write.service.test.ts` → "access of a write (BR3, BR5, AC7 to AC10, AC44, AB12)" | PASS | |
 | WB6 | BR6 | `svc:31` `windowOpen`, checked at `svc:45` (read) and `svc:163` (write) | PIC and status `new`, `in_progress`, `waiting_requester` → open; else 409 `BOARD_READ_ONLY` | `board-read.service.test.ts` → "AC11…", "AC12, AC42: the status %s loads the board…"; `board-write.service.test.ts` → "AC12: a cancelled ticket…" | PASS | |
 | WB7 | BR7 | `svc:291` `addColumn`, `svc:311` `renameColumn`; index `ticket_board_columns_name_ci` | same name without case → 409; length and control characters → 422 | `board-write.service.test.ts` → "AC14…"; `board.route.test.ts` → "AC15…"; migration → "ticket_board_columns_name_ci (BR7)" | PASS | |
@@ -95,12 +95,12 @@ Code at `b59182a6`. Service: `apps/api/src/modules/application/ticket/board/boar
 | WB13 | BR13 | `svc:397` | 200 cards → 409 `BOARD_CARD_LIMIT` | `board-write.service.test.ts` → "AC26…"; `board-race.service.test.ts` (AB5) | PASS | |
 | WB14 | BR14 | `svc:390`, `svc:452` `moveCard` | new card last; move to any column of the same board; foreign column → 404 | `board-write.service.test.ts` → "AC27…", "AC28, AB3…"; migration → "composite foreign key of a card (AB3)" | PASS | |
 | WB15 | BR15 | `svc:431` | new assignee not PIC or helper → 422; the stored one may stay | `board-write.service.test.ts` → "AC29…", "AC30, AB4…" | PASS | |
-| WB16 | BR16 | `svc:44` `readBoardAnswer` (`is_member`); `board-form.schema.ts:64` | ticket change never edits a card; mark when not a member | `board-write.service.test.ts` → "AC31 write part…"; web `board-tab.test.tsx` (mark) | PASS | |
+| WB16 | BR16 | `svc:44` `readBoardAnswer` (`is_member`); `apps/web/src/features/ticket/board/components/board-card.tsx:44` (mark) | ticket change never edits a card; mark when not a member | `board-write.service.test.ts` → "AC31 write part…"; web `board-tab.test.tsx` (mark) | PASS | |
 | WB17 | BR17 | `svc:74` | late only with a date, outside the done column, before today in Asia/Jakarta | `board-read.service.test.ts` → "AC32: a card dated 2026-12-24 in Dikerjakan is late…" | PASS | |
 | WB18 | BR18 | `svc:88` | done count and total; 0 of 0 | `board-read.service.test.ts` → "AC34: 5 cards with 2 in the done column read 2 of 5…" | PASS | |
 | WB19 | BR19 | `apps/web/src/features/ticket/work/components/resolve-dialog.tsx:13`–`19`; `use.board.ts` `readFailed` | count only from a GET of this opening; no block | web `resolve-dialog-board.test.tsx` → "shows the count above the solution field and still resolves (AC35)", "shows no Alert after a failed read…" | PASS | |
 | WB20 | BR20 | `svc` writes touch only `ticket_board*` tables (`svc:155` lock reads the ticket `FOR SHARE`) | no history row, no version or `updated_at` change | `board-write.service.test.ts` → "a board write never touches the ticket (BR20, BR24, AC37, AC41)" | PASS | |
-| WB21 | BR21 | `board.controller.ts:31` `logActivity` after commit; `svc` `updated_by_id` | log with actor, ticket number, title; creator and last editor | `board-write.service.test.ts` → "AC38: a card keeps its creator…"; `board.route.test.ts` (log rows) | PASS | Log is best effort (Q18) |
+| WB21 | BR21 | `board.controller.ts:31`–`100` `logActivity` after commit (card delete at 100); `svc` `updated_by_id` | log with actor, ticket number, title; creator and last editor | `board-write.service.test.ts` → "AC38: a card keeps its creator…"; `board.route.test.ts:835` "AC38: a card delete row…", `:875` "Q18: a failed log insert…" | PASS | Log is best effort (Q18) |
 | WB22 | BR22 | `svc:415`, `svc:452` (no version field); web `use.board.ts` queue scope `board-<number>` | last write wins; caps hold under races | `board-race.service.test.ts` → "AC39…"; web `use.board-queue.test.tsx` | PASS | |
 | WB23 | BR23 | `svc:477` `deleteCard`; web `delete-dialog.tsx` | permanent delete after a confirmation | web `board-tab.test.tsx` → "cancels a card delete, then confirms it and the card is gone" | PASS | |
 | WB24 | BR24 | no notification call in `svc` | no notification on any board write | `board-write.service.test.ts` → "AC41: adding a card and setting a card assignee create no notification for anyone" | PASS | |
@@ -124,13 +124,13 @@ CODE review (another model family): `codex:gpt-6.2-sol` (medium). Tracks: be r4 
 |---|---|---|---|---|---|
 | Q1 | medium | T21 full gate | `route-keys.scope.route.test.ts` sent `{ version: 3 }` to the strict board writes (422 before the scope), and the TX guard refused the RepeatableRead read. The be track ran only the board tests | BE | fixed in `32206381`, guard narrowed in `61a26c0c` |
 | Q2 | medium | CODE branch r1 S1-F1, r2 F2 | After 409 `BOARD_READ_ONLY` or 403 `BOARD_EDIT_FORBIDDEN` and a failed reload, the board kept its edit controls; a stale GET could bring them back | FE | fixed in `fc239482`, `f70a88fe` |
-| Q3 | low | BB26 first runs | Under a load average of 29, one card create answered 500 after 33 s: the 30 s `TX_OPTIONS` bound of the ticket module ended the transaction. No data broke; the cap held. Environment, not a board defect | BE | accepted (machine load) |
-| Q4 | low | CODE branch r3 F1 | A GET that answers `can_edit` false clears the refused code, so an open dialog after a lost edit right on an active ticket reads "Tiket tidak aktif lagi." | FE | accepted (the GET does not carry the reason) |
+| Q3 | low | BB26 first runs | Under a load average of 29, one card create answered 500 after 33 s: the 30 s `TX_OPTIONS` bound of the ticket module ended the transaction. No data broke; the cap held. Environment, not a board defect | BE | proposed accepted risk (machine load); user decision at the end stop |
+| Q4 | low | CODE branch r3 F1 | A GET that answers `can_edit` false clears the refused code, so an open dialog after a lost edit right on an active ticket reads "Tiket tidak aktif lagi." | FE | proposed accepted risk (the GET does not carry the reason; a fix is a contract change); user decision at the end stop |
 
 ## Sign-off
 
-- [x] Every BB and WB row is PASS.
-- [x] No high or medium finding is open.
+- [ ] Every BB and WB row is PASS (checked after the QA final review).
+- [ ] No high or medium finding is open (checked after the QA final review).
 - [x] No password, token, cookie, or reset link appears in the evidence.
 
 QA sign-off: pending the QA final review and the user end stop.
