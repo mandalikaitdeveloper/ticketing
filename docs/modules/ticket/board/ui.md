@@ -35,8 +35,8 @@ flowchart LR
 
 | Route | Purpose | Read permission | Actions (permission) | Status |
 |---|---|---|---|---|
-| `/ticket/$number#papan` (`app/(application)/ticket/$number.tsx`) | Board of one ticket, a fourth tab of the object page | `ticket:read-all`, or `ticket:read-assigned` as PIC or helper | create board, columns, cards (`ticket:work` as PIC or helper, or `ticket:assign`) | planned |
-| Resolve dialog (`features/ticket/work/components/resolve-dialog.tsx`) | Adds the open-card warning | as today (`ticket:work`, PIC) | unchanged | planned |
+| `/ticket/$number#papan` (`app/(application)/ticket/$number.tsx`) | Board of one ticket, a fourth tab of the object page | `ticket:read-all`, or `ticket:read-assigned` as PIC or helper | create board, columns, cards (`ticket:work` as PIC or helper, or `ticket:assign`) | implemented |
+| Resolve dialog (`features/ticket/work/components/resolve-dialog.tsx`) | Adds the open-card warning | as today (`ticket:work`, PIC) | unchanged | implemented |
 
 ## Elements
 
@@ -147,6 +147,8 @@ Floorplan: dialog, two fields. The keyboard and phone path of a move.
 | "Posisi" (`RadioGroup`: Paling atas, Paling bawah) | – | – | `can_edit` | AC27 |
 | "Pindahkan" | – | `POST /api/app/tickets/:number/board/cards/:card_id/move` | `can_edit` | AC27 |
 
+A column that disappears before the move (another editor deleted it) gives the field error "Kolom ini sudah tidak ada. Pilih kolom lain." on "Kolom".
+
 ### ConfirmDialog hapus kartu
 
 Text: "Hapus kartu <title>?" with "Kartu dihapus permanen." Confirm label "Hapus" (`destructive`)
@@ -186,10 +188,10 @@ The board is not a list screen: it loads whole, with no paging (BR26; user Q16, 
 
 | Form | Fields (from `@ticketing/shared`) | Server errors mapped | Status |
 |---|---|---|---|
-| column add or rename | `name` | 409 `BOARD_COLUMN_NAME_TAKEN` → `name`; 409 `BOARD_COLUMN_LIMIT`, `BOARD_READ_ONLY` → dialog `Alert`; 422 → `name` | planned |
-| card quick add | `column_id`, `title` | 409 `BOARD_CARD_LIMIT`, `BOARD_READ_ONLY` → toast; 422 → inline field | planned |
-| card edit | `title`, `notes`, `target_date`, `assignee_id` | 422 `BOARD_CARD_ASSIGNEE_INVALID` → `assignee_id`; 422 → fields; 404 → toast + reload | planned |
-| card move | `column_id`, `position` | 404, 409 → toast + reload | planned |
+| column add or rename | `name` | 409 `BOARD_COLUMN_NAME_TAKEN` → `name`; 409 `BOARD_COLUMN_LIMIT`, `BOARD_READ_ONLY` → dialog `Alert`; 422 → `name` | implemented |
+| card quick add | `column_id`, `title` | 409 `BOARD_CARD_LIMIT`, `BOARD_READ_ONLY` → toast; 422 → inline field | implemented |
+| card edit | `title`, `notes`, `target_date`, `assignee_id` | 422 `BOARD_CARD_ASSIGNEE_INVALID` → `assignee_id`; 422 → fields; 404 → toast + reload | implemented |
+| card move | `column_id`, `position` | 404, 409 → toast + reload | implemented |
 
 ## States
 
@@ -203,6 +205,7 @@ The board is not a list screen: it loads whole, with no paging (BR26; user Q16, 
 | Load failed | "Papan gagal dimuat." + "Coba lagi" (DS-G06) |
 | 404 on a write (card or column gone) | toast "Kartu atau kolom sudah tidak ada. Papan dimuat ulang." and refetch |
 | 409 `BOARD_READ_ONLY` on a write | toast "Tiket tidak aktif lagi. Papan sekarang hanya bisa dibaca." and refetch |
+| Drag over no target (screen reader) | the live region says "Kartu <title> di luar papan." or "Kolom <name> di luar papan."; a release there sends no write |
 
 Success toasts follow DS-W03 (no "berhasil"): "Kartu ditambahkan.", "Kartu disimpan.", "Kartu
 dihapus.", "Kolom ditambahkan.", "Kolom dihapus." A move and a done-mark change show no toast (the

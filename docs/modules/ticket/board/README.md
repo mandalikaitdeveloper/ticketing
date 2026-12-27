@@ -1,6 +1,6 @@
 # Ticket board
 
-Status: designed (discovery and design 2026-12-25; plan [`2026-12-25-ticket-kanban`](../../../plans/2026-12-25-ticket-kanban.md), branch `feature/ticket-kanban`)
+Status: implemented (contract `00cad07e`, [plan](../../../plans/2026-12-25-ticket-kanban.md); BE merged `a4807d7a`, FE in PR #227 `7acf0642` on branch `feature/ticket-kanban`; QA pending in issue #226)
 Owner modules: backend `apps/api/src/modules/application/ticket/`, contract `packages/shared/src/ticket/`, frontend `apps/web/src/features/ticket/`
 Base path: `/api/app/tickets/:number/board` (web: tab `papan` of `/ticket/$number`). Files: [ui.md](ui.md), [api.md](api.md), [data.md](data.md), [flow.md](flow.md)
 Plans: none yet
@@ -144,12 +144,12 @@ No new key (Q12). Scope follows S05.
 
 | Actor | Can | Permission key | Scope (S05) | Status |
 |---|---|---|---|---|
-| PIC or helper of the ticket | Read the board; create it; change columns and cards (BR5, BR6) | `ticket:read-assigned` (read); `ticket:work` (edit) | tickets where the person is PIC or helper | planned |
-| IT Admin | Read any board | `ticket:read-all` | all tickets | planned |
-| IT Admin | Create and change any board (BR5, BR6) | `ticket:assign` | all tickets | planned |
-| Requester (only `ticket:read-own` for the ticket) | Nothing: no board, no count, no mark (BR4) | none | none | planned |
-| IT Staff not on the ticket, without `ticket:read-all` | Nothing: 404 as for a missing ticket (BR3) | none | none | planned |
-| `is_system` account | Passes the non-actor keys `ticket:read-all` and `ticket:assign`, so it reads and edits every board (rbac BR8) | none (bypass) | all tickets | planned |
+| PIC or helper of the ticket | Read the board; create it; change columns and cards (BR5, BR6) | `ticket:read-assigned` (read); `ticket:work` (edit) | tickets where the person is PIC or helper | implemented |
+| IT Admin | Read any board | `ticket:read-all` | all tickets | implemented |
+| IT Admin | Create and change any board (BR5, BR6) | `ticket:assign` | all tickets | implemented |
+| Requester (only `ticket:read-own` for the ticket) | Nothing: no board, no count, no mark (BR4) | none | none | implemented |
+| IT Staff not on the ticket, without `ticket:read-all` | Nothing: 404 as for a missing ticket (BR3) | none | none | implemented |
+| `is_system` account | Passes the non-actor keys `ticket:read-all` and `ticket:assign`, so it reads and edits every board (rbac BR8) | none (bypass) | all tickets | implemented |
 
 An `is_system` account passes every non-actor key (`scope.ts:5-8`). Do not use it to show a 403 or a hidden control.
 
@@ -170,32 +170,32 @@ Out of scope: see Non-goals.
 
 | ID | Rule | Source | Enforced in | Status |
 |---|---|---|---|---|
-| BR1 | A ticket has zero or one board. Any request type can have a board. A ticket has no board until an editor creates it. | user Q2 | DB constraint + service | planned |
-| BR2 | "Buat papan" creates the board with three columns in this order: Belum mulai, Dikerjakan, Selesai. Selesai is the done column. A second create on the same ticket makes no second board and refuses with 409. | user Q10; D13 | service transaction + DB constraint | planned |
-| BR3 | A person reads the board of a ticket when the person holds `ticket:read-all`, or holds `ticket:read-assigned` and is the PIC or a helper of the ticket. A person who holds neither `ticket:read-all` nor `ticket:read-assigned` gets 403 before any row read. Any other person gets 404, the same answer as a missing ticket. | user Q3, Q12; work BR3; assignment BR38; OWASP API1 | guard + service | planned |
-| BR4 | A person who reads the ticket only as its Requester (`ticket:read-own`) never receives board data: no board, card, column, count, progress, or mark in any ticket screen, ticket answer, history row, or notification. Exception: the activity log is an admin audit screen (`activity-log:read`), not a ticket screen; its board rows hold the ticket number and, on a card delete, the card title (Q17). | user Q3, Q11, Q17 | service + web | planned |
-| BR5 | A person edits the board of a ticket when the person reads the board (BR3) and holds `ticket:assign`, or holds `ticket:work` and is the PIC or a helper of the ticket. A person who holds neither `ticket:work` nor `ticket:assign` gets 403 before any row read. A person who cannot read the board gets 404, the same answer as a missing ticket. A board reader who is not an editor gets 403. | user Q5, Q12; assignment BR37; DESIGN review r1 F1 | guard + service | planned |
-| BR6 | A board changes only while the ticket has a PIC and the status `new`, `in_progress`, or `waiting_requester`. On any other ticket the board is read only, and a change refuses with 409. Create (BR2) follows the same window. | user Q9; assignment BR40 | service | planned |
-| BR7 | A column name is 1 to 40 characters after trim and plain text. Two columns of one board cannot have the same name, compared without case (A1). | A1; ticket BR10 | shared schema + DB constraint | planned |
-| BR8 | A board has 1 to 10 columns. An eleventh column refuses with 409. | user Q16 ("option 1") | service + lock | planned |
-| BR9 | A board has exactly one done column at all times. An editor moves the done mark to another column of the same board in one change. The done column cannot be deleted. | user Q6 | DB constraint + service | planned |
-| BR10 | A column that holds a card cannot be deleted: 409. An empty column, not the done column, is deleted permanently. | user Q7; D11 | service + lock + FK RESTRICT | planned |
-| BR11 | An editor puts the columns in any order. The done column can stand at any place. | user Q1, Q6 | service | planned |
-| BR12 | A card has a title (1 to 120 characters after trim), notes (0 to 2000 characters), an optional target date (a calendar date, no time), and an optional card assignee. Title and notes are plain text. | user Q16 ("option 1"); ticket BR2, BR10; work BR30 | shared schema | planned |
-| BR13 | A board holds at most 200 cards. A card beyond that refuses with 409. | user Q16 ("option 1") | service + lock | planned |
-| BR14 | A new card goes to the bottom of the column that the editor picks (A2). An editor moves a card to any column of the same board, at any position. The cards of a column keep the order that the editors set. | user Q1; A2; Notion "Board view" | service | planned |
-| BR15 | A card assignee, when set, is the PIC or a helper of the ticket at the moment of the change. Another person refuses with 422. A change that keeps the stored card assignee passes, even when that person left the ticket. | user Q13 | service | planned |
-| BR16 | A reassign or a helper removal does not change a card. A card whose assignee is no longer the PIC or a helper shows the mark "Bukan anggota tiket lagi". | user Q13; assignment BR41 | service + web | planned |
-| BR17 | A card shows "Lewat target" when it has a target date, it is not in the done column, and the current date in Asia/Jakarta is after the target date. Working days, holidays, and hours play no part. The mark is not in the Dasbor IT, a notification, or the ticket target mark. | user Q8; ticket BR18 | service + web | planned |
-| BR18 | The progress of a board is the count of cards in the done column and the count of all cards. A board without cards shows 0 of 0. Every board reader sees it (A5). | user Q6; A5 | service | planned |
-| BR19 | The resolve dialog of the PIC shows the count of cards outside the done column when it is above 0 and the PIC reads the board (BR3). The server never refuses a resolve because of open cards. Resolve keeps the rules of work BR7. | user Q4; DESIGN review r1 F4 | web + service (count) | planned |
-| BR20 | A board change writes no ticket history row and changes neither `tickets.version` nor `tickets.updated_at`. A ticket action never changes a card. | user Q11; ticket BR14, BR16, BR23 | service | planned |
-| BR21 | Each board change writes an activity log row with the actor, the ticket number, and the change, after the change commits, as every other ticket action does. A card delete row holds the ticket number and the card title. The write is best effort: a failed insert keeps the change and writes the same data to the server log (user Q18). Each card keeps who created it, who changed it last, and when. | user Q11, Q14, Q18; R002, S02 | controller + service | planned |
-| BR22 | Board changes have no version check: the last write wins for card fields, card moves, column names, and column order (Q15). Parallel changes still keep BR2, BR8, BR9, BR10, BR13, and BR15: one board lock per change, plus constraints. | user Q15; D13, D14 | DB constraint + lock | planned |
-| BR23 | A card delete is permanent and needs a confirmation in the screen. | user Q14; D11; DESIGN DS-O | web + service | planned |
-| BR24 | No board change sends a notification (A3). | A3 | service | planned |
-| BR25 | A board stays as long as its ticket stays. No action deletes a board (A4). | A4; ticket BR11 | service | planned |
-| BR26 | The board loads whole, with all columns and cards, in one answer. It has no paging; BR8 and BR13 bound its size. | user Q16 ("dimuat utuh tanpa paging"); `AGENTS.md` → Open decisions (list mode) | service | planned |
+| BR1 | A ticket has zero or one board. Any request type can have a board. A ticket has no board until an editor creates it. | user Q2 | DB constraint + service | implemented |
+| BR2 | "Buat papan" creates the board with three columns in this order: Belum mulai, Dikerjakan, Selesai. Selesai is the done column. A second create on the same ticket makes no second board and refuses with 409. | user Q10; D13 | service transaction + DB constraint | implemented |
+| BR3 | A person reads the board of a ticket when the person holds `ticket:read-all`, or holds `ticket:read-assigned` and is the PIC or a helper of the ticket. A person who holds neither `ticket:read-all` nor `ticket:read-assigned` gets 403 before any row read. Any other person gets 404, the same answer as a missing ticket. | user Q3, Q12; work BR3; assignment BR38; OWASP API1 | guard + service | implemented |
+| BR4 | A person who reads the ticket only as its Requester (`ticket:read-own`) never receives board data: no board, card, column, count, progress, or mark in any ticket screen, ticket answer, history row, or notification. Exception: the activity log is an admin audit screen (`activity-log:read`), not a ticket screen; its board rows hold the ticket number and, on a card delete, the card title (Q17). | user Q3, Q11, Q17 | service + web | implemented |
+| BR5 | A person edits the board of a ticket when the person reads the board (BR3) and holds `ticket:assign`, or holds `ticket:work` and is the PIC or a helper of the ticket. A person who holds neither `ticket:work` nor `ticket:assign` gets 403 before any row read. A person who cannot read the board gets 404, the same answer as a missing ticket. A board reader who is not an editor gets 403. | user Q5, Q12; assignment BR37; DESIGN review r1 F1 | guard + service | implemented |
+| BR6 | A board changes only while the ticket has a PIC and the status `new`, `in_progress`, or `waiting_requester`. On any other ticket the board is read only, and a change refuses with 409. Create (BR2) follows the same window. | user Q9; assignment BR40 | service | implemented |
+| BR7 | A column name is 1 to 40 characters after trim and plain text. Two columns of one board cannot have the same name, compared without case (A1). | A1; ticket BR10 | shared schema + DB constraint | implemented |
+| BR8 | A board has 1 to 10 columns. An eleventh column refuses with 409. | user Q16 ("option 1") | service + lock | implemented |
+| BR9 | A board has exactly one done column at all times. An editor moves the done mark to another column of the same board in one change. The done column cannot be deleted. | user Q6 | DB constraint + service | implemented |
+| BR10 | A column that holds a card cannot be deleted: 409. An empty column, not the done column, is deleted permanently. | user Q7; D11 | service + lock + FK RESTRICT | implemented |
+| BR11 | An editor puts the columns in any order. The done column can stand at any place. | user Q1, Q6 | service | implemented |
+| BR12 | A card has a title (1 to 120 characters after trim), notes (0 to 2000 characters), an optional target date (a calendar date, no time), and an optional card assignee. Title and notes are plain text. | user Q16 ("option 1"); ticket BR2, BR10; work BR30 | shared schema | implemented |
+| BR13 | A board holds at most 200 cards. A card beyond that refuses with 409. | user Q16 ("option 1") | service + lock | implemented |
+| BR14 | A new card goes to the bottom of the column that the editor picks (A2). An editor moves a card to any column of the same board, at any position. The cards of a column keep the order that the editors set. | user Q1; A2; Notion "Board view" | service | implemented |
+| BR15 | A card assignee, when set, is the PIC or a helper of the ticket at the moment of the change. Another person refuses with 422. A change that keeps the stored card assignee passes, even when that person left the ticket. | user Q13 | service | implemented |
+| BR16 | A reassign or a helper removal does not change a card. A card whose assignee is no longer the PIC or a helper shows the mark "Bukan anggota tiket lagi". | user Q13; assignment BR41 | service + web | implemented |
+| BR17 | A card shows "Lewat target" when it has a target date, it is not in the done column, and the current date in Asia/Jakarta is after the target date. Working days, holidays, and hours play no part. The mark is not in the Dasbor IT, a notification, or the ticket target mark. | user Q8; ticket BR18 | service + web | implemented |
+| BR18 | The progress of a board is the count of cards in the done column and the count of all cards. A board without cards shows 0 of 0. Every board reader sees it (A5). | user Q6; A5 | service | implemented |
+| BR19 | The resolve dialog of the PIC shows the count of cards outside the done column when it is above 0 and the PIC reads the board (BR3). The server never refuses a resolve because of open cards. Resolve keeps the rules of work BR7. | user Q4; DESIGN review r1 F4 | web + service (count) | implemented |
+| BR20 | A board change writes no ticket history row and changes neither `tickets.version` nor `tickets.updated_at`. A ticket action never changes a card. | user Q11; ticket BR14, BR16, BR23 | service | implemented |
+| BR21 | Each board change writes an activity log row with the actor, the ticket number, and the change, after the change commits, as every other ticket action does. A card delete row holds the ticket number and the card title. The write is best effort: a failed insert keeps the change and writes the same data to the server log (user Q18). Each card keeps who created it, who changed it last, and when. | user Q11, Q14, Q18; R002, S02 | controller + service | implemented |
+| BR22 | Board changes have no version check: the last write wins for card fields, card moves, column names, and column order (Q15). Parallel changes still keep BR2, BR8, BR9, BR10, BR13, and BR15: one board lock per change, plus constraints. | user Q15; D13, D14 | DB constraint + lock | implemented |
+| BR23 | A card delete is permanent and needs a confirmation in the screen. | user Q14; D11; DESIGN DS-O | web + service | implemented |
+| BR24 | No board change sends a notification (A3). | A3 | service | implemented |
+| BR25 | A board stays as long as its ticket stays. No action deletes a board (A4). | A4; ticket BR11 | service | implemented |
+| BR26 | The board loads whole, with all columns and cards, in one answer. It has no paging; BR8 and BR13 bound its size. | user Q16 ("dimuat utuh tanpa paging"); `AGENTS.md` → Open decisions (list mode) | service | implemented |
 
 ## Acceptance criteria
 
@@ -257,18 +257,18 @@ QA scope: report needed: black box AC1–AC44, white box BR1–BR26 (QA report i
 
 | ID | Case | Attack | Expected result | Rule | Test | Status |
 |---|---|---|---|---|---|---|
-| AB1 | Requester reads the board | Rina calls the board endpoint of the ticket that Rina created | 403 (neither IT read key); no board field in the detail answer of Rina | BR3, BR4 | planned | planned |
-| AB2 | IT Staff reads a foreign board | Dodi calls the board of TKT-1 by number | 404, same as a missing ticket | BR3 | planned | planned |
-| AB3 | Card moved across boards | Budi sends a column id of another ticket's board | 404; nothing changes | BR14 | planned | planned |
-| AB4 | Tampered card assignee | Budi sends the id of a person outside TKT-1 | 422; nothing changes | BR15 | planned | planned |
-| AB5 | Cap race | 20 parallel card creates at 199 cards | At most 200 cards; the others get 409 | BR13, BR22 | planned | planned |
-| AB6 | Delete-and-move race | Column delete and a move into that column in parallel | No card without a column (FK RESTRICT + board lock) | BR10, BR22 | planned | planned |
-| AB7 | Two done columns | Two parallel done-mark moves | Exactly one done column (partial unique index) | BR9, BR22 | planned | planned |
-| AB8 | Stored XSS | Card title or column name with HTML | Shown as text | BR7, BR12 | planned | planned |
-| AB9 | Edit after close | Budi changes a card on a `closed` ticket | 409; nothing changes | BR6 | planned | planned |
-| AB10 | Leak through ticket data | Requester reads detail, list, history, notifications | No board data; `tickets.updated_at` unchanged by board edits | BR4, BR20 | planned | planned |
-| AB11 | Server fields from the client | Body carries `created_by`, `is_done` on a card, or a `board_id` | 422 (strict schema); the server sets them | BR21 | planned | planned |
-| AB12 | Read-only IT Admin edits | Holder of `ticket:read-all` only adds a card | 403 | BR5 | planned | planned |
+| AB1 | Requester reads the board | Rina calls the board endpoint of the ticket that Rina created | 403 (neither IT read key); no board field in the detail answer of Rina | BR3, BR4 | `board.route.test.ts` | implemented |
+| AB2 | IT Staff reads a foreign board | Dodi calls the board of TKT-1 by number | 404, same as a missing ticket | BR3 | `board-read.service.test.ts`, `board.route.test.ts` | implemented |
+| AB3 | Card moved across boards | Budi sends a column id of another ticket's board | 404; nothing changes | BR14 | `board-write.service.test.ts`, `migration/ticket-board.migration.test.ts` | implemented |
+| AB4 | Tampered card assignee | Budi sends the id of a person outside TKT-1 | 422; nothing changes | BR15 | `board-write.service.test.ts`, `board.route.test.ts` | implemented |
+| AB5 | Cap race | 20 parallel card creates at 199 cards | At most 200 cards; the others get 409 | BR13, BR22 | `board-race.service.test.ts` | implemented |
+| AB6 | Delete-and-move race | Column delete and a move into that column in parallel | No card without a column (FK RESTRICT + board lock) | BR10, BR22 | `board-race.service.test.ts`, `board-write.service.test.ts` | implemented |
+| AB7 | Two done columns | Two parallel done-mark moves | Exactly one done column (partial unique index) | BR9, BR22 | `board-race.service.test.ts`, `migration/ticket-board.migration.test.ts` | implemented |
+| AB8 | Stored XSS | Card title or column name with HTML | Shown as text | BR7, BR12 | `board.route.test.ts`; web `board-tab.test.tsx` | implemented |
+| AB9 | Edit after close | Budi changes a card on a `closed` ticket | 409; nothing changes | BR6 | `board-write.service.test.ts`, `board.route.test.ts` | implemented |
+| AB10 | Leak through ticket data | Requester reads detail, list, history, notifications | No board data; `tickets.updated_at` unchanged by board edits | BR4, BR20 | `board.route.test.ts` | implemented |
+| AB11 | Server fields from the client | Body carries `created_by`, `is_done` on a card, or a `board_id` | 422 (strict schema); the server sets them | BR21 | `board.route.test.ts` | implemented |
+| AB12 | Read-only IT Admin edits | Holder of `ticket:read-all` only adds a card | 403 | BR5 | `board-write.service.test.ts`, `board.route.test.ts` | implemented |
 
 ## SOP decisions
 

@@ -32,17 +32,17 @@ the guard (AB1). No existing ticket response gains a board field (L034, BR4).
 
 | Method | Path | Purpose (consumer) | Success | Errors | ACs | Status |
 |---|---|---|---|---|---|---|
-| GET | `/api/app/tickets/:number/board` | The board answer: `can_edit` and the board or `null` (ui.md → Tab Papan; Resolve dialog Alert) | 200 | 401, 403, 404, 422 | AC1, AC4–AC6, AC12, AC17, AC31–AC34, AC42, AC43 | planned |
-| POST | `/api/app/tickets/:number/board` | Create the board with the three default columns (ui.md → Buat papan). Activity log `CREATE` | 201 | 401, 403, 404, 409, 422 | AC2, AC3, AC13 | planned |
-| POST | `/api/app/tickets/:number/board/columns` | Add a column at the end (Dialog kolom → Tambah). Activity log `CREATE` | 201 | 401, 403, 404, 409, 422 | AC14–AC16 | planned |
-| PATCH | `/api/app/tickets/:number/board/columns/:column_id` | Rename a column (Dialog kolom → Simpan). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC14 | planned |
-| POST | `/api/app/tickets/:number/board/columns/:column_id/move` | Put a column at `position` (0-based) (drag; Geser ke kiri/kanan). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC22 | planned |
-| POST | `/api/app/tickets/:number/board/columns/:column_id/done` | Move the done mark to this column (Jadikan kolom selesai). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC17, AC19 | planned |
-| DELETE | `/api/app/tickets/:number/board/columns/:column_id` | Delete an empty, not-done column (ConfirmDialog hapus kolom). Activity log `DELETE` | 200 | 401, 403, 404, 409, 422 | AC18, AC20, AC21 | planned |
-| POST | `/api/app/tickets/:number/board/cards` | Add a card at the bottom of `column_id` (+ Kartu). Activity log `CREATE` | 201 | 401, 403, 404, 409, 422 | AC23–AC27 | planned |
-| PATCH | `/api/app/tickets/:number/board/cards/:card_id` | Change title, notes, target date, card assignee (Dialog Ubah kartu). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC29–AC31, AC38, AC39 | planned |
-| POST | `/api/app/tickets/:number/board/cards/:card_id/move` | Put a card in `column_id` at `position` (0-based) (drag; Dialog Pindahkan kartu). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC27, AC28 | planned |
-| DELETE | `/api/app/tickets/:number/board/cards/:card_id` | Delete a card permanently (ConfirmDialog hapus kartu). Activity log `DELETE` with the ticket number and the card title | 200 | 401, 403, 404, 409, 422 | AC38, AC40 | planned |
+| GET | `/api/app/tickets/:number/board` | The board answer: `can_edit` and the board or `null` (ui.md → Tab Papan; Resolve dialog Alert) | 200 | 401, 403, 404, 422 | AC1, AC4–AC6, AC12, AC17, AC31–AC34, AC42, AC43 | implemented |
+| POST | `/api/app/tickets/:number/board` | Create the board with the three default columns (ui.md → Buat papan). Activity log `CREATE` | 201 | 401, 403, 404, 409, 422 | AC2, AC3, AC13 | implemented |
+| POST | `/api/app/tickets/:number/board/columns` | Add a column at the end (Dialog kolom → Tambah). Activity log `CREATE` | 201 | 401, 403, 404, 409, 422 | AC14–AC16 | implemented |
+| PATCH | `/api/app/tickets/:number/board/columns/:column_id` | Rename a column (Dialog kolom → Simpan). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC14 | implemented |
+| POST | `/api/app/tickets/:number/board/columns/:column_id/move` | Put a column at `position` (0-based) (drag; Geser ke kiri/kanan). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC22 | implemented |
+| POST | `/api/app/tickets/:number/board/columns/:column_id/done` | Move the done mark to this column (Jadikan kolom selesai). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC17, AC19 | implemented |
+| DELETE | `/api/app/tickets/:number/board/columns/:column_id` | Delete an empty, not-done column (ConfirmDialog hapus kolom). Activity log `DELETE` | 200 | 401, 403, 404, 409, 422 | AC18, AC20, AC21 | implemented |
+| POST | `/api/app/tickets/:number/board/cards` | Add a card at the bottom of `column_id` (+ Kartu). Activity log `CREATE` | 201 | 401, 403, 404, 409, 422 | AC23–AC27 | implemented |
+| PATCH | `/api/app/tickets/:number/board/cards/:card_id` | Change title, notes, target date, card assignee (Dialog Ubah kartu). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC29–AC31, AC38, AC39 | implemented |
+| POST | `/api/app/tickets/:number/board/cards/:card_id/move` | Put a card in `column_id` at `position` (0-based) (drag; Dialog Pindahkan kartu). Activity log `UPDATE` | 200 | 401, 403, 404, 409, 422 | AC27, AC28 | implemented |
+| DELETE | `/api/app/tickets/:number/board/cards/:card_id` | Delete a card permanently (ConfirmDialog hapus kartu). Activity log `DELETE` with the ticket number and the card title | 200 | 401, 403, 404, 409, 422 | AC38, AC40 | implemented |
 
 Every write answers the whole board answer (same shape as `GET`), so the client replaces its cache
 with one object and sees the last-write-wins result of other editors (BR22). No write takes a
