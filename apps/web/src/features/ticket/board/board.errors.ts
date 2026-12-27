@@ -21,12 +21,16 @@ const TEXT_BY_CODE: Readonly<Record<string, string>> = {
     [TICKET_BOARD_ERROR.BOARD_CARD_LIMIT]: "Papan sudah punya 200 kartu.",
     [TICKET_BOARD_ERROR.BOARD_EXISTS]: "Papan sudah dibuat. Papan dimuat ulang.",
     [TICKET_BOARD_ERROR.BOARD_EDIT_FORBIDDEN]: "Anda tidak bisa mengubah papan ini.",
+    [TICKET_BOARD_ERROR.BOARD_NOT_FOUND]: "Papan belum dibuat. Papan dimuat ulang.",
+    TICKET_NOT_FOUND: "Tiket tidak ditemukan atau Anda tidak punya akses lagi.",
 };
 
 /** The toast text of a failed board write (ui.md → States). */
 export function boardErrorText(error: ApiClientError): string {
     // A network failure has only the English text of the browser (FS06).
     if (!(error instanceof ApiClientError)) return "Terjadi kesalahan. Silakan coba lagi.";
+    const text = TEXT_BY_CODE[apiErrorCode(error) ?? ""];
+    if (text) return text;
     if (error.status === 404) return "Kartu atau kolom sudah tidak ada. Papan dimuat ulang.";
-    return TEXT_BY_CODE[apiErrorCode(error) ?? ""] ?? error.message;
+    return error.message;
 }

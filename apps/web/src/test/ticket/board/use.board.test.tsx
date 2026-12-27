@@ -169,6 +169,31 @@ describe("board mutations", () => {
         await waitFor(() => expect(invalidate).toHaveBeenCalledOnce());
     });
 
+    it.each([
+        ["BOARD_READ_ONLY", 409],
+        ["BOARD_EDIT_FORBIDDEN", 403],
+    ])("turns editing off after %s until a GET answers, also when the reload fails", async (code, status) => {
+        const { client, wrapper } = setup();
+        vi.mocked(service.get).mockResolvedValueOnce(makeBoard());
+        const { result } = renderHook(() => ({ query: useBoard(42, true), action: useActionBoard(42) }), { wrapper });
+        await waitFor(() => expect(result.current.query.data?.can_edit).toBe(true));
+
+        const reload = deferred<ResponseTicketBoardDTO>();
+        vi.mocked(service.get).mockReturnValueOnce(reload.promise);
+        vi.mocked(service.markDone).mockRejectedValueOnce(new ApiClientError(status, "x", { code }));
+        await act(async () => { result.current.action.markDone.mutate({ columnId: ids.doing }); });
+        await waitFor(() => expect(result.current.query.data?.can_edit).toBe(false));
+
+        await act(async () => { reload.reject(new ApiClientError(500, "Server rusak")); });
+        await waitFor(() => expect(client.getQueryState(KEY())?.status).toBe("error"));
+        expect(result.current.query.data?.can_edit).toBe(false);
+
+        // Only a GET answer gives the right back.
+        vi.mocked(service.get).mockResolvedValueOnce(makeBoard());
+        await act(async () => { await client.refetchQueries({ queryKey: KEY() }); });
+        await waitFor(() => expect(result.current.query.data?.can_edit).toBe(true));
+    });
+
     const useShownActions = () => {
         const query = useBoard(42, true);
         return { query, action: useActionBoard(42), shown: useShownBoard(42, query.data) };
@@ -263,6 +288,9 @@ describe("board mutations", () => {
 
     it.each([
         [new ApiClientError(404, "x", { code: "BOARD_CARD_NOT_FOUND" }), "Kartu atau kolom sudah tidak ada. Papan dimuat ulang."],
+        [new ApiClientError(404, "x", { code: "BOARD_COLUMN_NOT_FOUND" }), "Kartu atau kolom sudah tidak ada. Papan dimuat ulang."],
+        [new ApiClientError(404, "x", { code: "BOARD_NOT_FOUND" }), "Papan belum dibuat. Papan dimuat ulang."],
+        [new ApiClientError(404, "x", { code: "TICKET_NOT_FOUND" }), "Tiket tidak ditemukan atau Anda tidak punya akses lagi."],
         [new ApiClientError(409, "x", { code: "BOARD_READ_ONLY" }), "Tiket tidak aktif lagi. Papan sekarang hanya bisa dibaca."],
         [new ApiClientError(409, "x", { code: "BOARD_COLUMN_NOT_EMPTY" }), "Pindahkan semua kartu dari kolom ini dulu."],
     ])("toasts the screen text for %s and reloads the board", async (error, message) => {

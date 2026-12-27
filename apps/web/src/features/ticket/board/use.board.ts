@@ -39,6 +39,8 @@ export function useShownBoard(number: number, answer: ResponseTicketBoardDTO | n
     }, answer ?? undefined);
 }
 
+const EDIT_REFUSED_CODES: ReadonlySet<string> = new Set([TICKET_BOARD_ERROR.BOARD_READ_ONLY, TICKET_BOARD_ERROR.BOARD_EDIT_FORBIDDEN]);
+
 interface BoardWrite<Variables> {
     /** The last part of the mutation key. `useShownBoard` reads it to show a pending move. */
     kind: string;
@@ -77,6 +79,11 @@ function useActionBoardWrite<Variables>(number: number, { kind, mutate, success,
             if (success) notify({ title: "Papan", message: success });
         },
         onError: (error) => {
+            // The server refused the edit right. The controls go off now and come back only with a GET answer,
+            // so a failed reload never leaves an editable board on screen (BR5, BR6).
+            if (EDIT_REFUSED_CODES.has(apiErrorCode(error) ?? "")) {
+                client.setQueryData<BoardRead>(queryKey, (read) => read && { ...read, can_edit: false });
+            }
             if (!shownInForm?.(error)) showError({ message: boardErrorText(error) });
         },
         onSettled: () => {
