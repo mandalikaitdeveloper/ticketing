@@ -54,7 +54,7 @@ describe("effectiveKeys (BR8)", () => {
 
 describe("ticketScope (BR3, BR4)", () => {
   test("no key gives no rows for every family (deny by default)", () => {
-    expect(ticketScope([])).toEqual({ read: NO_ROWS, reply: NO_ROWS, close: NO_ROWS });
+    expect(ticketScope([])).toEqual({ read: NO_ROWS, reply: NO_ROWS, close: NO_ROWS, board: NO_ROWS, boardEdit: NO_ROWS });
   });
 
   test("the read scope is the union of the read keys (AC4)", () => {
@@ -105,7 +105,46 @@ describe("ticketScope (BR3, BR4)", () => {
       read: NO_ROWS,
       reply: NO_ROWS,
       close: NO_ROWS,
+      board: NO_ROWS,
+      boardEdit: NO_ROWS,
     });
+  });
+});
+
+describe("ticketScope board families (ticket board BR3, BR4; L148)", () => {
+  test("read-all gives board.all and read-assigned gives board.team", () => {
+    expect(ticketScope(["ticketing:ticket:read-all"]).board).toEqual({ all: true, own: false, team: false, assigned: false });
+    expect(ticketScope(["ticketing:ticket:read-assigned"]).board).toEqual({ all: false, own: false, team: true, assigned: false });
+  });
+
+  test("read-own alone gives no board and no boardEdit rows", () => {
+    const scope = ticketScope(["ticketing:ticket:read-own"]);
+    expect(scope.board).toEqual(NO_ROWS);
+    expect(scope.boardEdit).toEqual(NO_ROWS);
+  });
+
+  test("assign gives boardEdit.all and work gives boardEdit.team", () => {
+    expect(ticketScope(["ticketing:ticket:assign"]).boardEdit).toEqual({ all: true, own: false, team: false, assigned: false });
+    expect(ticketScope(["ticketing:ticket:work"]).boardEdit).toEqual({ all: false, own: false, team: true, assigned: false });
+  });
+
+  test("the edit keys give no board read rows and the read keys give no edit rows", () => {
+    expect(ticketScope(["ticketing:ticket:assign", "ticketing:ticket:work"]).board).toEqual(NO_ROWS);
+    expect(ticketScope(["ticketing:ticket:read-all", "ticketing:ticket:read-assigned"]).boardEdit).toEqual(NO_ROWS);
+  });
+
+  test("no key and an unknown key give no rows in both families", () => {
+    for (const keys of [[], ["ticketing:role:it-admin", "ticketing:ticket:unknown"]]) {
+      const scope = ticketScope(keys);
+      expect(scope.board).toEqual(NO_ROWS);
+      expect(scope.boardEdit).toEqual(NO_ROWS);
+    }
+  });
+
+  test("an is_system account without a key gets board.all and boardEdit.all (non-actor keys)", () => {
+    const scope = ticketScope(effectiveKeys({ is_system: true, keys: [] }));
+    expect(scope.board).toEqual({ all: true, own: false, team: false, assigned: false });
+    expect(scope.boardEdit).toEqual({ all: true, own: false, team: false, assigned: false });
   });
 });
 

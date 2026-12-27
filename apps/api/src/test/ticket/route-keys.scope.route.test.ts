@@ -33,7 +33,17 @@ let attachmentId: string;
 const subjects = (): RouteKeyRow[] => ROUTE_KEY_TABLE.filter((row) => row.path.includes(":number") && SCOPE_REFUSES.has(row.scope));
 
 const urlOf = (row: RouteKeyRow): string =>
-    `${BASE}${row.prefix}${row.path.replace(":number", String(ticketNumber)).replace(":reply_id", replyId).replace(":attachment_id", attachmentId)}`;
+    `${BASE}${row.prefix}${row.path.replace(":number", String(ticketNumber)).replace(":reply_id", replyId).replace(":attachment_id", attachmentId)
+        .replace(":column_id", crypto.randomUUID()).replace(":card_id", crypto.randomUUID())}`;
+
+/** A valid board body for each board write path. */
+function boardBody(path: string): Record<string, unknown> {
+    if (path.endsWith("/move")) return path.includes("/cards/") ? { column_id: crypto.randomUUID(), position: 0 } : { position: 0 };
+    if (path.endsWith("/board/cards")) return { column_id: crypto.randomUUID(), title: "Uji" };
+    if (path.includes("/cards/")) return { title: "Uji" };
+    if (path.endsWith("/board/columns") || path.endsWith("/columns/:column_id")) return { name: "Uji" };
+    return {};
+}
 
 /** A valid request for each method and path, so the guard and the validation pass and only the scope can refuse. */
 function init(row: RouteKeyRow, token: string): RequestInit {
@@ -42,6 +52,12 @@ function init(row: RouteKeyRow, token: string): RequestInit {
     const text = (extra: Record<string, string> = {}) => multipartBody({ body: "Isi teks", version: 3, idempotency_key: crypto.randomUUID(), ...extra });
     const multipart = ["/replies", "/request-info", "/resolve", "/reopen"].some((tail) => row.path === `/:number${tail}`);
     if (multipart) return { method: row.method, headers, body: text() };
+    // The board bodies are strict and carry no version (docs/modules/ticket/board/api.md). A board DELETE has no body.
+    if (row.path.includes("/board")) {
+        if (row.method === "DELETE") return { method: row.method, headers };
+        const board = boardBody(row.path);
+        return { method: row.method, headers: { ...headers, "Content-Type": "application/json" }, body: JSON.stringify(board) };
+    }
     const json: Record<string, unknown> = { version: 3 };
     if (row.path === "/:number") Object.assign(json, { title: "Judul baru", type: "incident", category_id: category.id, description: "Deskripsi baru" });
     if (row.path.endsWith("/close-without-response")) json["reason"] = "Tidak ada jawaban";
@@ -98,6 +114,7 @@ describe("every ticket route of the table whose scope can refuse (BR18, AC23)", 
             deletedReplies: await prisma.ticketReply.count({ where: { ticket_number: ticketNumber, deleted_at: { not: null } } }),
             files: await prisma.ticketAttachment.count({ where: { ticket_number: ticketNumber, deleted_at: null } }),
             changes: await prisma.ticketChange.count({ where: { ticket_number: ticketNumber } }),
+            boards: await prisma.ticketBoard.count({ where: { ticket_number: ticketNumber } }),
         });
         const before = await stateBefore();
 

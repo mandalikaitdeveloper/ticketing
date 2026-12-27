@@ -22,7 +22,7 @@ Behavior of the guard and the service (accepted by the orchestrator, 2026-12-17)
 1. A missing key answers 403 before any row read.
 2. A ticket outside the key scope answers 404 (README BR5).
 3. A person with `ticket:work` who is not the assignee gets 404 on `POST /tickets/:number/start`.
-4. The route-key table (`apps/api/src/test/`) holds 58 rows. It covers every route under `modules/application/` except `me/` (BR18, AC23). It also lists `activity-log`.
+4. The route-key table (`apps/api/src/test/`) holds 69 rows (58, plus the 11 board routes of [ticket/board](../ticket/board/api.md), 2026-12-28). It covers every route under `modules/application/` except `me/` (BR18, AC23). It also lists `activity-log`.
 
 ### Ticket (`ticket.route.ts`, `work.route.ts`, `reply.route.ts`, `summary.route.ts`)
 
@@ -58,6 +58,20 @@ Behavior of the guard and the service (accepted by the orchestrator, 2026-12-17)
 | POST | `/tickets/:number/attachments/:attachment_id/links` | A: the three `read-*` keys | union | 401, 403, 404 | any role key + role |
 
 The reply `POST` and the three `close` and `read` forms refuse a call whose key does not cover the ticket with 404 (README BR5), not 403.
+
+### Ticket board (`board.route.ts`)
+
+Status: implemented (plan [2026-12-25-ticket-kanban](../../plans/2026-12-25-ticket-kanban.md)). No new key: the board reuses the ticket keys ([ticket/board api.md](../ticket/board/api.md) → Gate). Base path `/tickets/:number/board`.
+
+| Method | Path | Key | Scope the service applies | Errors | Replaces |
+|---|---|---|---|---|---|
+| GET | `/tickets/:number/board` | A: `ticket:read-all`, `ticket:read-assigned` | `board` family: all rows, or PIC and helper rows | 401, 403, 404, 422 | - (new) |
+| POST | `/tickets/:number/board`, `/board/columns`, `/board/cards` | A: `ticket:work`, `ticket:assign` | `board` family (404 outside), then `boardEdit` family: all rows with `assign`, PIC and helper rows with `work` (403 `BOARD_EDIT_FORBIDDEN` outside) | 401, 403, 404, 409, 422 | - (new) |
+| PATCH | `/board/columns/:column_id`, `/board/cards/:card_id` | A: `ticket:work`, `ticket:assign` | same | 401, 403, 404, 409, 422 | - (new) |
+| POST | `/board/columns/:column_id/move`, `/board/columns/:column_id/done`, `/board/cards/:card_id/move` | A: `ticket:work`, `ticket:assign` | same | 401, 403, 404, 409, 422 | - (new) |
+| DELETE | `/board/columns/:column_id`, `/board/cards/:card_id` | A: `ticket:work`, `ticket:assign` | same | 401, 403, 404, 409, 422 | - (new) |
+
+A Requester with only `ticket:read-own` gets 403 from the guard. An IT Admin with `ticket:read-all` but no write key reads every board and gets 403 on a write.
 
 ### Dashboard cards (`summary.route.ts`, `dashboard.route.ts`)
 

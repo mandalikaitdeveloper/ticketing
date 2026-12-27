@@ -23,6 +23,9 @@ const APP = "modules/application";
 const READ_ANY = ["ticketReadOwn", "ticketReadAssigned", "ticketReadAll"] as const;
 const REPLY_ANY = ["ticketReplyOwn", "ticketReplyAssigned", "ticketReplyAll"] as const;
 const CLOSE_ANY = ["ticketCloseAssigned", "ticketCloseAll"] as const;
+// The board (docs/modules/ticket/board/api.md → Gate): the read keys without `read-own`, and the two write keys.
+const BOARD_READ = ["ticketReadAll", "ticketReadAssigned"] as const;
+const BOARD_WRITE = ["ticketWork", "ticketAssign"] as const;
 
 const route = (
     file: string,
@@ -36,6 +39,7 @@ const route = (
 const ticket = "ticket/ticket.route.ts";
 const work = "ticket/work/work.route.ts";
 const reply = "ticket/reply/reply.route.ts";
+const board = "ticket/board/board.route.ts";
 const summary = "ticket/summary/summary.route.ts";
 const T = "/tickets";
 
@@ -70,6 +74,18 @@ export const ROUTE_KEY_TABLE: readonly RouteKeyRow[] = [
     route(reply, T, "DELETE", "/:number/replies/:reply_id", ["ticketReplyOwn"], "own rows"),
     route(reply, T, "DELETE", "/:number/attachments/:attachment_id", ["ticketReplyOwn"], "own rows"),
     route(reply, T, "POST", "/:number/attachments/:attachment_id/links", READ_ANY, "union of the held keys"),
+    // Board
+    route(board, T, "GET", "/:number/board", BOARD_READ, "union of the held keys"),
+    route(board, T, "POST", "/:number/board", BOARD_WRITE, "union of the held keys"),
+    route(board, T, "POST", "/:number/board/columns", BOARD_WRITE, "union of the held keys"),
+    route(board, T, "PATCH", "/:number/board/columns/:column_id", BOARD_WRITE, "union of the held keys"),
+    route(board, T, "POST", "/:number/board/columns/:column_id/move", BOARD_WRITE, "union of the held keys"),
+    route(board, T, "POST", "/:number/board/columns/:column_id/done", BOARD_WRITE, "union of the held keys"),
+    route(board, T, "DELETE", "/:number/board/columns/:column_id", BOARD_WRITE, "union of the held keys"),
+    route(board, T, "POST", "/:number/board/cards", BOARD_WRITE, "union of the held keys"),
+    route(board, T, "PATCH", "/:number/board/cards/:card_id", BOARD_WRITE, "union of the held keys"),
+    route(board, T, "POST", "/:number/board/cards/:card_id/move", BOARD_WRITE, "union of the held keys"),
+    route(board, T, "DELETE", "/:number/board/cards/:card_id", BOARD_WRITE, "union of the held keys"),
     // Summary and dashboard
     route(summary, T, "GET", "/counters", READ_ANY, "per card"),
     route(summary, T, "GET", "/dashboard/status-counts", ["dashboardRead"], "all rows"),

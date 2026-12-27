@@ -18,6 +18,8 @@ const urlOf = (row: RouteKeyRow): string => {
     const path = row.path
         .replace(":number", "1")
         .replace(":reply_id", UUID)
+        .replace(":column_id", UUID)
+        .replace(":card_id", UUID)
         .replace(":attachment_id", UUID)
         .replace(":id", UUID)
         .replace(":jobId", "no-such-job")

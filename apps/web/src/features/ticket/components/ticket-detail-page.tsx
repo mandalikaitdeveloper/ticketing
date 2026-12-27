@@ -9,6 +9,8 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePageTitle } from "@/components/providers/page-title";
 import { usePermissions } from "@/features/auth/use.permissions";
+import { BoardTab } from "@/features/ticket/board/components/board-tab";
+import { useBoard } from "@/features/ticket/board/use.board";
 import { ApiClientError } from "@/lib/api";
 import { isAuthError } from "@/lib/list-page";
 import { STICKY_PAGE_HEADER } from "@/lib/page-sticky";
@@ -75,6 +77,13 @@ export function TicketDetailPage({ number, tab, onTabChange, page, onHistoryPage
     const [removal, setRemoval] = useState<{ target: ReplyDeleteTarget; version: number } | null>(null);
     const trigger = useRef<HTMLButtonElement>(null);
     const heading = useRef<HTMLHeadingElement>(null);
+    // The board answer decides the "Papan" tab (BR3): only a 200 of this visit, never a cached answer (ui.md → Tab Papan).
+    const canReadBoard = has(PERMISSIONS.ticketing.ticketReadAll) || has(PERMISSIONS.ticketing.ticketReadAssigned);
+    const [openedAt] = useState(() => Date.now());
+    const board = useBoard(number, canReadBoard);
+    // `readAt` is the time of the GET: a write answer that updates the cache does not count as a read.
+    const showBoard = canReadBoard && !!board.data && board.data.readAt >= openedAt;
+    const activeTab = tab === "papan" && !showBoard ? "deskripsi" : tab;
     const ticket = query.data;
     // The person who reads every ticket returns to the queue, the assignee to the worklist (ui.md → Back link).
     const back = backTarget(has, ticket?.viewer_relation);
@@ -130,7 +139,7 @@ export function TicketDetailPage({ number, tab, onTabChange, page, onHistoryPage
     }
 
     return (
-        <Tabs value={tab} onValueChange={onTabChange} className="min-w-0 gap-4">
+        <Tabs value={activeTab} onValueChange={onTabChange} className="min-w-0 gap-4">
             {/* DS-F06: the title, the status, and the page actions stay visible during scroll. */}
             <header className={cn("contents md:block md:space-y-2", STICKY_PAGE_HEADER)}>
                 <div className="space-y-3 pb-3">
@@ -172,7 +181,7 @@ export function TicketDetailPage({ number, tab, onTabChange, page, onHistoryPage
                     <Button type="button" variant="outline" disabled={query.isFetching} onClick={() => void query.refetch()}>Coba Lagi</Button>
                 </AlertDescription></Alert>}
                 {note && <Alert role="status"><AlertDescription>{note}</AlertDescription></Alert>}
-                <TicketSectionNav tab={tab} number={number} replyPage={replyPage} />
+                <TicketSectionNav tab={activeTab} number={number} replyPage={replyPage} showBoard={showBoard} />
             </header>
             <TabsContent value="deskripsi" className="space-y-4">
                 <section className="space-y-2 rounded-md border bg-card p-4">
@@ -257,12 +266,17 @@ export function TicketDetailPage({ number, tab, onTabChange, page, onHistoryPage
                 </section>
             </TabsContent>
             {/* Keep the draft and its selected files while the reader checks another tab. */}
-            <TabsContent value="balasan" forceMount hidden={tab !== "balasan"}>
+            <TabsContent value="balasan" forceMount hidden={activeTab !== "balasan"}>
                 <ReplyThread ticket={ticket} page={replyPage} onPageChange={(next) => onReplyPageChange?.(next)} onRemove={beginRemoval} />
             </TabsContent>
             <TabsContent value="riwayat">
                 <TicketHistory number={number} page={page} onPageChange={onHistoryPageChange} />
             </TabsContent>
+            {showBoard && (
+                <TabsContent value="papan" className="min-w-0">
+                    <BoardTab ticket={ticket} query={board} />
+                </TabsContent>
+            )}
             {action?.kind === "edit" && <TicketEditDialog ticket={action.ticket} onClose={() => setAction(null)} onCloseAutoFocus={restoreFocus} />}
             {action?.kind === "cancel" && <TicketCancelDialog ticket={action.ticket} onClose={() => setAction(null)} onCloseAutoFocus={restoreFocus} />}
             {action?.kind === "reject" && <RejectDialog ticket={action.ticket} {...adminDialog} />}
